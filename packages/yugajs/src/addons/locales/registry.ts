@@ -65,6 +65,9 @@ export const lazy = (
     get(this: yuga.Locale) {
       const value = read(this);
 
+      // NOTE: The lists are read-only (`months[0] = "X"`), every factory shares them.
+      if (Array.isArray(value)) Object.freeze(value);
+
       Object.defineProperty(this, key, { value, writable: true });
 
       return value;
@@ -103,7 +106,11 @@ names.forEach(([key, type, style]) =>
       intlName(locale.name),
       isGreek
         ? { calendar: "gregory", dateStyle: "long" }
-        : { calendar: "gregory", [type]: style, day: inDate ? "numeric" : undefined }
+        : {
+            calendar: "gregory",
+            [type]: style,
+            day: inDate ? "numeric" : undefined,
+          }
     );
     // NOTE: Months of 2000 and the week starting on Sunday, January 2nd 2000.
     // NOTE: A name alone has what follows the part (Japanese's "5月").

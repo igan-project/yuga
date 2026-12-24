@@ -876,7 +876,9 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * the factory's (see `yuga.$.calendar.chronology`). An unknown calendar is the next one.
      */
     const resolve = <() => string>factory.locale;
-    const load = factory.locale.load;
+    const setLocale = <
+      (name: string, options?: { preload?: readonly string[] }) => Promise<yuga.Factory<Id>>
+    >(<unknown>factory.locale);
     /**
      * The calendar of a locale tag core resolves, `""` for the others (an unknown locale keeps the
      * locale, and the chronology too).
@@ -1272,7 +1274,9 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     factory.chronology = ((id?: string) =>
       id === undefined
         ? hooks.id
-        : factory.$.derive({ k: canonical(id) || hooks.id })) as yuga.Factory<Id>["chronology"];
+        : factory.$.derive({
+            k: canonical(id) || hooks.id,
+          })) as yuga.Factory<Id>["chronology"];
 
     // NOTE: A locale tag with a calendar sets the chronology too (`"he-u-ca-hebrew"`), core keeps the
     // language. An unknown calendar is ignored, the same as an unknown language.
@@ -1291,18 +1295,19 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
         : result;
     } as yuga.Yuga<Id>["locale"];
 
-    factory.locale = <yuga.Factory<Id>["locale"]>((name?: string) => {
-      if (name === undefined) return resolve();
+    factory.locale = <yuga.Factory<Id>["locale"]>(
+      (<unknown>((name?: string, options?: { preload?: readonly string[] }) => {
+        if (name === undefined) return resolve();
 
-      // NOTE: A factory has the chronology of the tag too: one factory for the locale and the calendar.
-      const { localeName, derive } = factory.$;
-      const l = localeName!(name);
-      const k = resolvedTag(name);
+        // NOTE: A factory has the chronology of the tag too: one factory for the locale and the calendar.
+        // An unknown calendar is ignored, the same as an unknown language.
+        const k = resolvedTag(name);
 
-      return derive({ ...(l ? { l } : {}), ...(k ? { k } : {}) });
-    });
-    // NOTE: The loader of the language packs is the locales addon's, unchanged.
-    factory.locale.load = load;
+        return setLocale(name, options).then((loaded) =>
+          k ? loaded.chronology(<yuga.Chronology>k) : loaded
+        );
+      }))
+    );
 
     prototype.monthCode = function (this: Instance) {
       const id = idOf(this.$k);

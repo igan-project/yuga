@@ -115,8 +115,18 @@ declare module "yugajs" {
        * default locale `l` (a registered name), default time zone `z` (`null` is the system's) and
        * chronology `k` (`yuga.locale`, `yuga.tz.default` and `yuga.chronology` are made with it).
        * The factory itself when nothing differs. A factory never changes after it's made.
+       *
+       * The packs loaded (`p`, the layer of locales they were merged into, and `i`, the name of the
+       * set of packs) are inherited, so a factory made from a loaded one has its packs, and the
+       * factories that differ in them are never the same one. Only the locales addon passes them.
        */
-      derive: (patch: { l?: string; z?: string | null; k?: string }) => Factory<Ids>;
+      derive: (patch: {
+        l?: string;
+        z?: string | null;
+        k?: string;
+        p?: object;
+        i?: string;
+      }) => Factory<Ids>;
 
       /**
        * What `yuga.define` does for each key of `Definitions` (`locales`, `calendars`), set by the

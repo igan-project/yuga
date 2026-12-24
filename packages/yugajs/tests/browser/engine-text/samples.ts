@@ -14,7 +14,7 @@ import { relativeTime } from "@/addons/relative-time/index.js";
 import { yuga as core } from "@/index.js";
 import { chainOf } from "@/shared/locale-chain.js";
 
-const yuga = core.with(
+const base = core.with(
   format,
   advancedFormat,
   localizedFormat,
@@ -25,6 +25,9 @@ const yuga = core.with(
   interval,
   recurrence
 );
+
+// NOTE: The factory with the packs of the loaded tags (packs belong to the factory, see `load`).
+let yuga = base;
 
 export const apis = [
   "format",
@@ -93,9 +96,14 @@ export const locales: string[] = [
 ].toSorted();
 
 /**
- * Loads the packs of a tag, so its texts are CLDR's in every engine.
+ * Loads the packs of the tags into the factory the grid samples, so their texts are CLDR's in every
+ * engine.
  */
-export const load = (tag: string): Promise<void> => yuga.locale.load(tag);
+export const load = async (...tags: string[]): Promise<void> => {
+  const [first = "en", ...rest] = tags;
+
+  yuga = await base.locale(first, { preload: rest });
+};
 
 // NOTE: A text that throws is a text too (the no-throw policy makes it a bug), kept in the grid
 // so the comparison names it.
@@ -184,25 +192,25 @@ const spans: [number, "minute" | "hour" | "day" | "week" | "month" | "year"][] =
 ];
 
 const relatives = (tag: string): Entry[] => {
-  const base = yuga.utc(instants.night).locale(tag);
+  const day = yuga.utc(instants.night).locale(tag);
 
   return entries(
     spans.flatMap(([count, unit]): [string, () => unknown][] => [
-      [`from ${count} ${unit}`, () => base.from(base.add(count, unit))],
-      [`to ${count} ${unit}`, () => base.to(base.add(count, unit))],
-      [`from plain ${count} ${unit}`, () => base.from(base.add(count, unit), true)],
-      [`from ago ${count} ${unit}`, () => base.from(base.subtract(count, unit))],
+      [`from ${count} ${unit}`, () => day.from(day.add(count, unit))],
+      [`to ${count} ${unit}`, () => day.to(day.add(count, unit))],
+      [`from plain ${count} ${unit}`, () => day.from(day.add(count, unit), true)],
+      [`from ago ${count} ${unit}`, () => day.from(day.subtract(count, unit))],
     ])
   );
 };
 
 const calendars = (tag: string): Entry[] => {
-  const base = yuga.utc(instants.noon).locale(tag);
+  const day = yuga.utc(instants.noon).locale(tag);
 
   return entries(
     [-8, -1, 0, 1, 3, 9].flatMap((days): [string, () => unknown][] => [
-      [`day ${days}`, () => base.add(days, "day").calendar(base)],
-      [`day ${days} at night`, () => base.add(days, "day").hour(23).minute(5).calendar(base)],
+      [`day ${days}`, () => day.add(days, "day").calendar(day)],
+      [`day ${days} at night`, () => day.add(days, "day").hour(23).minute(5).calendar(day)],
     ])
   );
 };

@@ -1,5 +1,5 @@
 import type { yuga } from "yugajs";
-import { en, locales } from "../addons/locales/registry.js";
+import { en } from "../addons/locales/registry.js";
 import { cache, dayWord, intlNameOf, rtfOf } from "./rtf.js";
 
 /**
@@ -407,7 +407,7 @@ const phrase = (
  *   minute") never show their count, unless `numeric` is `"always"`.
  * @param count - The count, positive.
  * @param isFuture - "in" rather than "ago".
- * @param localeName - A registered locale (an unknown one is English).
+ * @param locale - The locale (`factory.locales[name]`, English when it is `undefined`).
  * @param withoutSuffix - Drop the "ago" / "in".
  * @param numeric - Words or counts for a single unit, the one of `options` when omitted.
  * @param options - What `relativeTime` was installed with (see `wordsOptions`).
@@ -416,19 +416,11 @@ export const unitWords = (
   key: string,
   count: number,
   isFuture: boolean,
-  localeName: string,
+  locale: yuga.Locale | undefined,
   withoutSuffix?: boolean,
   numeric?: RelativeTimeNumeric,
   options: RelativeTimeConfig = {}
-): string =>
-  phrase(
-    locales[localeName] ?? en,
-    key,
-    count,
-    isFuture,
-    withoutSuffix,
-    numeric ?? options.numeric
-  );
+): string => phrase(locale ?? en, key, count, isFuture, withoutSuffix, numeric ?? options.numeric);
 
 /**
  * A difference in words, what `fromNow`, `from`, `toNow` and `to` use (and what a duration's
@@ -437,7 +429,7 @@ export const unitWords = (
  * @param measure - The signed difference in a unit (`"second"`, `"minute"`, `"hour"`, `"day"`,
  *   `"month"`, `"year"`), positive is the future. Fractions are rounded by the thresholds. It is
  *   only called for the units the steps reach.
- * @param localeName - A registered locale (an unknown one is English).
+ * @param locale - The locale (`factory.locales[name]`, English when it is `undefined`).
  * @param withoutSuffix - Drop the "ago" / "in".
  * @param config - The thresholds, rounding and `numeric`, each the one of `options` when omitted
  *   (Day.js's defaults without them).
@@ -448,12 +440,12 @@ export const unitWords = (
  */
 export const relativeWords = (
   measure: (unit: yuga.Unit) => number,
-  localeName: string,
+  localeOrNone: yuga.Locale | undefined,
   withoutSuffix?: boolean,
   config?: RelativeTimeConfig,
   options: RelativeTimeConfig = {}
 ): string => {
-  const locale = locales[localeName] ?? en;
+  const locale = localeOrNone ?? en;
   const thresholds =
     thresholdsOf(config?.thresholds, locale) ??
     thresholdsOf(options.thresholds, locale) ??

@@ -865,7 +865,7 @@ describe("chronology()", () => {
 
   it.each(ids.filter(([, expected]) => expected !== undefined))(
     "should name the calendar %j %j, the same as Temporal",
-    (id, expected) => {
+    async (id, expected) => {
       const date = yuga.utc("2024-03-20").locale("fa").chronology(id);
 
       expect([date.chronology(), date.locale()]).toEqual([expected, "fa"]);
@@ -876,8 +876,8 @@ describe("chronology()", () => {
       expect(yuga("2024-01-01", { locale: `de-u-ca-${id}` }).chronology()).toBe(expected);
       expect(yuga.chronology(id).chronology()).toBe(expected);
       expect(yuga.chronology()).toBe("iso8601");
-      expect(yuga.locale(`fr-u-ca-${id}`).locale()).toBe("fr");
-      expect(yuga.locale(`fr-u-ca-${id}`).chronology()).toBe(expected);
+      expect((await yuga.locale(`fr-u-ca-${id}`)).locale()).toBe("fr");
+      expect((await yuga.locale(`fr-u-ca-${id}`)).chronology()).toBe(expected);
       expect(yuga.locale()).toBe("en");
     }
   );
@@ -986,8 +986,8 @@ describe("chronology()", () => {
       expect(other.chronology()).toBe("persian");
   });
 
-  it("should be the calendar of new instances of the factory, apart from its locale", () => {
-    expect(yuga.locale("en")).toBe(yuga);
+  it("should be the calendar of new instances of the factory, apart from its locale", async () => {
+    expect(await yuga.locale("en")).toBe(yuga);
     expect(yuga.chronology()).toBe("iso8601");
 
     const persian = yuga.chronology("persian");
@@ -1002,17 +1002,17 @@ describe("chronology()", () => {
     expect(yuga.chronology()).toBe("iso8601");
     expect(yuga.utc("2024-03-20").format("YYYY-MM-DD")).toBe("2024-03-20");
     // NOTE: Another language keeps it, a locale tag with a calendar sets it.
-    const farsi = persian.locale("fa");
+    const farsi = await persian.locale("fa");
 
     expect(farsi.locale()).toBe("fa");
     expect(farsi.chronology()).toBe("persian");
 
-    const hebrew = farsi.locale("he-u-ca-hebrew");
+    const hebrew = await farsi.locale("he-u-ca-hebrew");
 
     expect(hebrew.locale()).toBe("he");
     expect(hebrew.chronology()).toBe("hebrew");
 
-    const german = hebrew.locale("de-u-ca-bogus");
+    const german = await hebrew.locale("de-u-ca-bogus");
 
     expect(german.locale()).toBe("de");
     expect(german.chronology()).toBe("hebrew");
@@ -1093,14 +1093,14 @@ describe("A language switch keeps the calendar", () => {
     expect(date.locale("x-bogus-!").chronology()).toBe("persian");
   });
 
-  it("should keep the calendar of the factory", () => {
+  it("should keep the calendar of the factory", async () => {
     const persian = yuga.chronology("persian");
 
     expect(persian.utc("2024-03-20").locale("fa").chronology()).toBe("persian");
     expect(persian("2024-03-20", { locale: "fa", utc: true }).format("YYYY-MM-DD")).toBe(
       "1403-01-01"
     );
-    expect(persian.locale("fr").chronology()).toBe("persian");
+    expect((await persian.locale("fr")).chronology()).toBe("persian");
     expect(persian.chronology()).toBe("persian");
   });
 
@@ -1113,12 +1113,12 @@ describe("A language switch keeps the calendar", () => {
     expect(persian("2024-05-15", { locale: "he" }).chronology()).toBe("persian");
   });
 
-  it("should leave ISO instances as they were", () => {
+  it("should leave ISO instances as they were", async () => {
     expect(yuga().locale("he").locale()).toBe("he");
     expect(yuga().locale("fa").chronology()).toBe("iso8601");
     expect(yuga("2024-05-15", { locale: "fr" }).locale()).toBe("fr");
-    expect(yuga.locale("de").locale()).toBe("de");
-    expect(yuga.locale("de").chronology()).toBe("iso8601");
+    expect((await yuga.locale("de")).locale()).toBe("de");
+    expect((await yuga.locale("de")).chronology()).toBe("iso8601");
   });
 });
 
@@ -1873,7 +1873,11 @@ describe("Never throws", () => {
   it("should name a month of a custom locale in English", () => {
     yuga.define({
       locales: {
-        de_custom: { months: yuga.en.months, weekdays: yuga.en.weekdays, ordinal: yuga.en.ordinal },
+        de_custom: {
+          months: yuga.en.months,
+          weekdays: yuga.en.weekdays,
+          ordinal: yuga.en.ordinal,
+        },
       },
     });
 
@@ -2439,13 +2443,15 @@ describe("A rejected locale tag", () => {
     // NOTE: A plain object merges over the locale (see below); an array is still ignored.
     ["en-u-ca-persian", <base.Locale>(<unknown>[])],
     ["xx-u-ca-hebrew", undefined],
-  ])("should keep the chronology for %j", (tag, object) => {
+  ])("should keep the chronology for %j", async (tag, object) => {
     const date = yuga.utc("2024-05-15").locale("de").chronology("roc");
 
     // NOTE: The factory has no object: an unknown tag is the same factory, the other resolves.
-    expect(yuga.locale(tag).chronology()).toBe(object ? "persian" : "iso8601");
-    expect(yuga.locale(tag).locale()).toBe("en");
-    expect(object ? undefined : yuga.locale(tag)).toBe(object ? undefined : yuga);
+    const tagged = await yuga.locale(tag);
+
+    expect(tagged.chronology()).toBe(object ? "persian" : "iso8601");
+    expect(tagged.locale()).toBe("en");
+    expect(object ? undefined : tagged).toBe(object ? undefined : yuga);
     expect(yuga.chronology()).toBe("iso8601");
     expect([date.locale(tag, object).locale(), date.locale(tag, object).chronology()]).toEqual([
       "de",
@@ -2455,8 +2461,8 @@ describe("A rejected locale tag", () => {
     expect(yuga("2024-05-15", { locale: tag }).chronology()).toBe(object ? "persian" : "iso8601");
   });
 
-  it("should make a factory with the chronology of a tag it resolves, and leave the first one", () => {
-    const hebrew = yuga.locale("de-u-ca-hebrew");
+  it("should make a factory with the chronology of a tag it resolves, and leave the first one", async () => {
+    const hebrew = await yuga.locale("de-u-ca-hebrew");
 
     expect(hebrew.locale()).toBe("de");
     expect(hebrew.chronology()).toBe("hebrew");
@@ -2576,8 +2582,8 @@ describe("Caches", () => {
 });
 
 describe("A child factory's default chronology", () => {
-  it("copies the default chronology and the locale's calendar of the parent, then is independent", () => {
-    const parent = base.with(chronology).locale("fa-u-ca-persian");
+  it("copies the default chronology and the locale's calendar of the parent, then is independent", async () => {
+    const parent = await base.with(chronology).locale("fa-u-ca-persian");
     const child = parent.with(dayOfYear);
 
     expect(child.chronology()).toBe("persian");

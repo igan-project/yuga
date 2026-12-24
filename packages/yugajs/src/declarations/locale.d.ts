@@ -71,8 +71,8 @@ declare module "yugajs" {
     /**
      * What a word pack (`yugajs/locale/words/fi`) holds: the text of CLDR where the engine's own
      * data differs (Apple's, in Safari, older ICU data, in Safari on Linux): names, templates, day
-     * periods and relative words. `yuga.locale.load(tag)` loads it and replaces the names of the
-     * locale built out of `Intl`.
+     * periods and relative words. `yuga.locale(tag)` loads it and replaces the names of the locale
+     * built out of `Intl`.
      */
     export interface WordsPack extends Partial<
       Pick<

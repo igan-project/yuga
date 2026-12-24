@@ -577,8 +577,8 @@ describe("parseFormat", () => {
     expect(yuga.parseFormat("28 maj 2024", { locale: "pl" })).toBe("D MMMM YYYY");
   });
 
-  it("should use the factory's default locale", () => {
-    const fr = yuga.locale("fr");
+  it("should use the factory's default locale", async () => {
+    const fr = await yuga.locale("fr");
 
     expect(fr.parseFormat("15 janvier 2024")).toBe("D MMMM YYYY");
     expect(fr.parseFormat("15 janvier 2024", { locale: "en" })).toBe("D [janvier] YYYY");

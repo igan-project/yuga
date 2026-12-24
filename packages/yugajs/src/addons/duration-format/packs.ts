@@ -2,8 +2,8 @@ import type { PackLoader } from "../locales/packs.js";
 
 /**
  * The duration packs of `yugajs/locale/duration/*`, each a literal `import()` so that a bundler
- * makes a chunk of every one: the addon holds none of them, `yuga.locale.load(tag)` loads the one
- * of the tag. Keyed by the shortest tag of the locale (`de-AT`), Norwegian's `nb` is `no`.
+ * makes a chunk of every one: the addon holds none of them, `yuga.locale(tag)` loads the one of the
+ * tag. Keyed by the shortest tag of the locale (`de-AT`), Norwegian's `nb` is `no`.
  */
 export default <Record<string, PackLoader>>{
   af: () => import("../../locale/duration/af.js"),

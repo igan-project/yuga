@@ -136,7 +136,12 @@ describe("calendar (en, against Day.js)", () => {
   });
 
   it("Should fall back to English for empty formats, like Day.js", () => {
-    const formats = { sameDay: "", nextDay: null, lastDay: undefined, nextWeek: "" };
+    const formats = {
+      sameDay: "",
+      nextDay: null,
+      lastDay: undefined,
+      nextWeek: "",
+    };
 
     for (const offset of offsets) {
       const at = start + offset;
@@ -348,13 +353,13 @@ describe("word packs of the day words (#444)", () => {
   it.skipIf(Intl.RelativeTimeFormat.supportedLocalesOf("rw").length === 0)(
     "should write CLDR's yesterday, today and tomorrow of Kinyarwanda from its pack",
     async () => {
-      await yuga.locale.load("rw");
+      const loaded = await yuga.locale("rw");
 
-      const now = yuga("2024-05-15T10:20:30").locale("rw");
+      const now = loaded("2024-05-15T10:20:30").locale("rw");
 
-      expect(yuga("2024-05-14T12:30:00").locale("rw").calendar(now)).toBe("Ejo 12:30");
-      expect(yuga("2024-05-15T12:30:00").locale("rw").calendar(now)).toBe("Uyu munsi 12:30");
-      expect(yuga("2024-05-16T12:30:00").locale("rw").calendar(now)).toBe("Ejo 12:30");
+      expect(loaded("2024-05-14T12:30:00").locale("rw").calendar(now)).toBe("Ejo 12:30");
+      expect(loaded("2024-05-15T12:30:00").locale("rw").calendar(now)).toBe("Uyu munsi 12:30");
+      expect(loaded("2024-05-16T12:30:00").locale("rw").calendar(now)).toBe("Ejo 12:30");
     }
   );
   // cspell:enable

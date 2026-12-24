@@ -575,6 +575,8 @@ const make = (
   if (changes) {
     settings.l = changes.l;
     settings.z = changes.z;
+    settings.p = changes.p;
+    settings.i = changes.i;
   }
   const $ = createUtils(settings);
   const { parse: coreParse, zone: coreZone } = $;
@@ -755,19 +757,27 @@ const make = (
   // needed, a program that makes them from user input has the one per value it gets.
   const derived = family ?? new Map<string, yuga.Factory>();
 
-  derived.set(`${settings.l}|${settings.z}|${$.calendar.id}`, yuga);
+  // NOTE: The packs loaded are part of what a factory is (`i` names them), two with different packs
+  // are never one.
+  derived.set(`${settings.l}|${settings.z}|${$.calendar.id}|${settings.i}`, yuga);
 
   $.derive = (patch) => {
     const l = patch.l ?? settings.l;
     const z = patch.z === undefined ? settings.z : (patch.z ?? undefined);
     const k = patch.k ?? $.calendar.id;
-    const key = `${l}|${z}|${k}`;
+    const i = patch.i ?? settings.i;
+    const key = `${l}|${z}|${k}|${i}`;
 
-    if (l === settings.l && z === settings.z && k === $.calendar.id) return yuga;
+    if (l === settings.l && z === settings.z && k === $.calendar.id && i === settings.i)
+      return yuga;
 
     let found = derived.get(key);
 
-    if (!found) derived.set(key, (found = fork([...Class.a], { l, z, k }, derived)));
+    if (!found)
+      derived.set(
+        key,
+        (found = fork([...Class.a], { l, z, k, i, p: patch.p ?? settings.p }, derived))
+      );
 
     return found;
   };
@@ -1204,7 +1214,13 @@ declare namespace yuga {
    * by declaration merging (`locales`, `calendars`), and a handler (`yuga.$.definers`).
    */
   // oxlint-disable-next-line typescript/no-empty-object-type
-  export interface Definitions<Ids extends string = never> {}
+  export interface Definitions<
+    Ids extends string = never,
+    // oxlint-disable-next-line no-unused-vars
+    W extends number = number,
+    // oxlint-disable-next-line no-unused-vars
+    Y extends number = number,
+  > {}
 
   export interface FactoryMembers<Ids extends string = never> {
     readonly [idsOf]?: IdsOf<Ids>;
@@ -1323,7 +1339,9 @@ declare namespace yuga {
      * when it's installed: a key of an addon the factory doesn't have is ignored. Returns `null`.
      * The only way to register global data, a factory is never changed by it (it makes none).
      */
-    define(definitions: Definitions<Ids>): null;
+    define<W extends number = number, Y extends number = number>(
+      definitions: Definitions<Ids, W, Y>
+    ): null;
 
     /**
      * A new factory with addons installed, the factory it's called on is left as it is, and calls

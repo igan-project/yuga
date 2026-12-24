@@ -11,7 +11,11 @@ import { useSystemZone } from "./helpers.js";
 const yuga = base.with(weeks, customParseFormat, chronology, recurrence, localizedFormat, diff);
 
 const strict = (text: string) =>
-  yuga(text, { format: "YYYY/MM/DD", chronology: "persian", strict: true }).isValid();
+  yuga(text, {
+    format: "YYYY/MM/DD",
+    chronology: "persian",
+    strict: true,
+  }).isValid();
 
 describe("Calendar changes", () => {
   it("should read the fields again when a locale tag changes the calendar", () => {
@@ -97,7 +101,10 @@ describe("Parsing", () => {
   });
 
   it("should ignore an unknown calendar option", () => {
-    const date = yuga("2024-03-20", { chronology: <base.Chronology>"bogus", utc: true });
+    const date = yuga("2024-03-20", {
+      chronology: <base.Chronology>"bogus",
+      utc: true,
+    });
 
     expect([date.year(), date.chronology()]).toEqual([2024, "iso8601"]);
   });
@@ -289,10 +296,10 @@ describe("Intl names", () => {
 });
 
 describe("Factories", () => {
-  it("should keep the default chronology and the locale of each factory", () => {
+  it("should keep the default chronology and the locale of each factory", async () => {
     const root = base.with(chronology);
     const first = root.chronology("persian");
-    const second = root.locale("he-u-ca-hebrew");
+    const second = await root.locale("he-u-ca-hebrew");
 
     expect(first("2024-05-15", { zone: "UTC" }).chronology()).toBe("persian");
     expect(second("2024-05-15", { zone: "UTC" }).chronology()).toBe("hebrew");
@@ -305,7 +312,7 @@ describe("Factories", () => {
     expect(root.chronology()).toBe("iso8601");
   });
 
-  it("should make a new factory for a chronology, and keep the factory for the one it has", () => {
+  it("should make a new factory for a chronology, and keep the factory for the one it has", async () => {
     const root = base.with(chronology);
     const hebrew = root.chronology("hebrew");
 
@@ -317,7 +324,7 @@ describe("Factories", () => {
     // NOTE: An unknown id is the same factory.
     expect(hebrew.chronology(<base.Chronology>"no-such-calendar")).toBe(hebrew);
     // NOTE: A locale tag with a calendar is a factory with both.
-    const tagged = root.locale("he-u-ca-hebrew");
+    const tagged = await root.locale("he-u-ca-hebrew");
 
     expect(tagged.locale()).toBe("he");
     expect(tagged.chronology()).toBe("hebrew");

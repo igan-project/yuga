@@ -106,16 +106,16 @@ describe("relativeTime thresholds and rounding", () => {
       { l: "hh", d: "hour" as const },
     ];
 
-    expect(relativeWords(measure(-5), "en", false, { thresholds })).toBe("a few seconds ago");
-    expect(relativeWords(measure(-30), "en", false, { thresholds })).toBe("a minute ago");
-    expect(relativeWords(measure(-1800), "en", false, { thresholds })).toBe("30 minutes ago");
-    expect(relativeWords(measure(-86400 * 3), "en", false, { thresholds })).toBe("72 hours ago");
+    expect(relativeWords(measure(-5), yuga.en, false, { thresholds })).toBe("a few seconds ago");
+    expect(relativeWords(measure(-30), yuga.en, false, { thresholds })).toBe("a minute ago");
+    expect(relativeWords(measure(-1800), yuga.en, false, { thresholds })).toBe("30 minutes ago");
+    expect(relativeWords(measure(-86400 * 3), yuga.en, false, { thresholds })).toBe("72 hours ago");
   });
 
   it("Should use custom rounding", () => {
-    expect(relativeWords(measure(7500), "en", true, { rounding: Math.floor })).toBe("2 hours");
-    expect(relativeWords(measure(7500), "en", true, { rounding: Math.ceil })).toBe("3 hours");
-    expect(relativeWords(measure(7500), "en", true, {})).toBe("2 hours");
+    expect(relativeWords(measure(7500), yuga.en, true, { rounding: Math.floor })).toBe("2 hours");
+    expect(relativeWords(measure(7500), yuga.en, true, { rounding: Math.ceil })).toBe("3 hours");
+    expect(relativeWords(measure(7500), yuga.en, true, {})).toBe("2 hours");
   });
 
   it("Should use the keys only a locale has", () => {
@@ -130,7 +130,9 @@ describe("relativeTime thresholds and rounding", () => {
     });
 
     expect(
-      relativeWords(measure(-30), "test-qq", false, { thresholds: [{ l: "qq", d: "second" }] })
+      relativeWords(measure(-30), yuga.locales["test-qq"], false, {
+        thresholds: [{ l: "qq", d: "second" }],
+      })
     ).toBe("30 qs ago");
   });
 
@@ -138,11 +140,15 @@ describe("relativeTime thresholds and rounding", () => {
     const last = [{ l: "s", r: 10, d: "second" as const }];
     const two = [...last, { l: "mm", r: 5, d: "minute" as const }];
 
-    expect(relativeWords(measure(-30), "en", false, { thresholds: last })).toBe(
+    expect(relativeWords(measure(-30), yuga.en, false, { thresholds: last })).toBe(
       "a few seconds ago"
     );
-    expect(relativeWords(measure(-30), "en", false, { thresholds: two })).toBe("a few seconds ago");
-    expect(relativeWords(measure(30), "en", false, { thresholds: two })).toBe("in a few seconds");
+    expect(relativeWords(measure(-30), yuga.en, false, { thresholds: two })).toBe(
+      "a few seconds ago"
+    );
+    expect(relativeWords(measure(30), yuga.en, false, { thresholds: two })).toBe(
+      "in a few seconds"
+    );
   });
 
   it("Should use rounding the addon was installed with", () => {
@@ -150,7 +156,7 @@ describe("relativeTime thresholds and rounding", () => {
 
     try {
       expect(yuga(base).from(yuga(base).add(90, "second"))).toBe("a minute ago");
-      expect(relativeWords(measure(-90), "en", undefined, undefined, wordsOptions(yuga))).toBe(
+      expect(relativeWords(measure(-90), yuga.en, undefined, undefined, wordsOptions(yuga))).toBe(
         "a minute ago"
       );
     } finally {
@@ -199,7 +205,11 @@ describe("relativeTime other locales", () => {
   it("Should use Intl.NumberFormat without the suffix", () => {
     for (const locale of ["fr", "de", "ru"]) {
       const number = (unit: string) =>
-        new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" });
+        new Intl.NumberFormat(locale, {
+          style: "unit",
+          unit,
+          unitDisplay: "long",
+        });
 
       expect(at(locale).from(yuga(base).add(2, "hour"), true)).toBe(number("hour").format(2));
       expect(at(locale).to(yuga(base).add(5, "day"), true)).toBe(number("day").format(5));
@@ -273,7 +283,11 @@ const spacedWords = (count: number) => {
         months: yuga.en.months,
         weekdays: yuga.en.weekdays,
         ordinal: String,
-        relativeTime: { future: "in %s", past: "%s back", mm: `mins${" ".repeat(count)}x %d` },
+        relativeTime: {
+          future: "in %s",
+          past: "%s back",
+          mm: `mins${" ".repeat(count)}x %d`,
+        },
       },
     },
   });
@@ -351,10 +365,10 @@ describe("relativeTime numeric", () => {
     try {
       expect(at("en").from(later(60, "second"))).toBe("1 minute ago");
       expect(at("en").from(later(60, "second"), { numeric: "auto" })).toBe("a minute ago");
-      expect(relativeWords(() => -60, "en", undefined, undefined, wordsOptions(yuga))).toBe(
+      expect(relativeWords(() => -60, yuga.en, undefined, undefined, wordsOptions(yuga))).toBe(
         "1 minute ago"
       );
-      expect(unitWords("m", 1, false, "en", undefined, undefined, wordsOptions(yuga))).toBe(
+      expect(unitWords("m", 1, false, yuga.en, undefined, undefined, wordsOptions(yuga))).toBe(
         "1 minute ago"
       );
     } finally {
@@ -514,40 +528,42 @@ describe("relativeTime numeric", () => {
   });
 
   it("Should be English for an unregistered locale name", () => {
-    expect(relativeWords(() => -3, "no-such", false)).toBe("a few seconds ago");
+    expect(relativeWords(() => -3, undefined, false)).toBe("a few seconds ago");
   });
 
-  it("Should have the space before a Japanese unit, whatever the number looks like", () => {
+  it("Should have the space before a Japanese unit, whatever the number looks like", async () => {
     // NOTE: WebKit has no space between the number and the unit ("2か月"), the other engines do.
     for (const [locale, texts] of [
       ["ja", ["1.5 か月", "1,234 か月", "-1 か月", "2 か月"]],
       ["ja-u-nu-hanidec", ["一.五 か月", "一,二三四 か月", "-一 か月", "二 か月"]],
       ["ja-u-nu-fullwide", ["１.５ か月", "１,２３４ か月", "-１ か月", "２ か月"]],
     ] as const) {
-      yuga(base).locale(locale);
+      // eslint-disable-next-line no-await-in-loop
+      const factory = await yuga.locale(locale);
 
       expect(
-        [1.5, 1234, -1, 2].map((n) => unitWords("MM", n, true, locale, true, "always"))
+        [1.5, 1234, -1, 2].map((n) =>
+          unitWords("MM", n, true, factory.locales[locale], true, "always")
+        )
       ).toEqual(texts);
     }
 
     // NOTE: Chinese has no space in any engine.
-    yuga(base).locale("zh");
-    expect(unitWords("MM", 2, true, "zh", true, "always")).toBe("2个月");
+    expect(unitWords("MM", 2, true, (await yuga.locale("zh")).locales["zh"], true, "always")).toBe(
+      "2个月"
+    );
   });
 
-  it("Should give the words of an exact count with unitWords", () => {
-    expect(unitWords("mm", 45, false, "en")).toBe("45 minutes ago");
-    expect(unitWords("m", 1, true, "en", true)).toBe("a minute");
-    expect(unitWords("m", 1, true, "en", false, "always")).toBe("in 1 minute");
+  it("Should give the words of an exact count with unitWords", async () => {
+    expect(unitWords("mm", 45, false, yuga.en)).toBe("45 minutes ago");
+    expect(unitWords("m", 1, true, yuga.en, true)).toBe("a minute");
+    expect(unitWords("m", 1, true, yuga.en, false, "always")).toBe("in 1 minute");
 
-    // NOTE: `unitWords` reads the registered locales, and "fr" registers on its first use, so the
-    // test uses it first instead of relying on an earlier test (the shuffled order).
-    at("fr");
+    const french = (await yuga.locale("fr")).locales["fr"];
 
-    expect(unitWords("ss", 10, true, "fr")).toBe("dans 10 secondes");
-    expect(unitWords("d", 1, false, "fr", false, "auto")).toBe("hier");
-    expect(unitWords("mm", 2, false, "nope")).toBe("2 minutes ago");
+    expect(unitWords("ss", 10, true, french)).toBe("dans 10 secondes");
+    expect(unitWords("d", 1, false, french, false, "auto")).toBe("hier");
+    expect(unitWords("mm", 2, false, undefined)).toBe("2 minutes ago");
   });
 
   it("Should use English's first letter for a key neither the locale nor English has", () => {
@@ -561,7 +577,7 @@ describe("relativeTime numeric", () => {
       },
     });
 
-    expect(unitWords("mx", 3, false, "test-no-m")).toBe("a minute ago");
+    expect(unitWords("mx", 3, false, yuga.locales["test-no-m"])).toBe("a minute ago");
   });
 });
 
@@ -587,7 +603,9 @@ describe("relativeTime never throws", () => {
 
   it("Should be invalid when a rounding makes the difference finite", () => {
     expect(
-      yuga("invalid").from(yuga("2024-01-01"), <never>{ rounding: (n: number) => n | 0 })
+      yuga("invalid").from(yuga("2024-01-01"), <never>{
+        rounding: (n: number) => n | 0,
+      })
     ).toBe("Invalid Date");
   });
 
@@ -616,7 +634,12 @@ describe("relativeTime never throws", () => {
         "en-weeks": <never>{
           ...yuga.en,
           name: "en-weeks",
-          relativeTime: { future: "in %s", past: "%s ago", w: "a week", ww: "%d weeks" },
+          relativeTime: {
+            future: "in %s",
+            past: "%s ago",
+            w: "a week",
+            ww: "%d weeks",
+          },
         },
       },
     });
@@ -686,7 +709,11 @@ describe("the words the same in every engine (#444)", () => {
 
   it("should keep the dual of he's days as the engine writes it", () => {
     expect(from("he", 2, "day", true)).toBe(
-      new Intl.NumberFormat("he", { style: "unit", unit: "day", unitDisplay: "long" }).format(2)
+      new Intl.NumberFormat("he", {
+        style: "unit",
+        unit: "day",
+        unitDisplay: "long",
+      }).format(2)
     );
   });
 
@@ -746,44 +773,46 @@ describe("word packs of relative words (#444)", () => {
   it.skipIf(!nn)(
     "should write CLDR's words of Nynorsk's day, in the past, the future and alone",
     async () => {
-      await intl.locale.load("nn");
+      const loaded = await intl.locale("nn");
 
-      expect(intl("2024-01-13").locale("nn").from("2024-01-14")).toBe("for 1 døgn sidan");
-      expect(intl("2024-01-13").locale("nn").to("2024-01-15")).toBe("om 2 døgn");
-      expect(intl("2024-01-13").locale("nn").from("2024-01-15", true)).toBe("2 døgn");
+      expect(loaded("2024-01-13").locale("nn").from("2024-01-14")).toBe("for 1 døgn sidan");
+      expect(loaded("2024-01-13").locale("nn").to("2024-01-15")).toBe("om 2 døgn");
+      expect(loaded("2024-01-13").locale("nn").from("2024-01-15", true)).toBe("2 døgn");
     }
   );
 
   it("should pick the words by the plural category of the count", async () => {
-    await intl.locale.load("ta");
+    const loaded = await intl.locale("ta");
 
-    expect(intl("2024-01-13T10:00:00").locale("ta").from("2024-01-13T10:01:00")).toBe(
+    expect(loaded("2024-01-13T10:00:00").locale("ta").from("2024-01-13T10:01:00")).toBe(
       "1 நிமிடத்திற்கு முன்"
     );
-    expect(intl("2024-01-13T10:00:00").locale("ta").from("2024-01-13T10:05:00")).toBe(
+    expect(loaded("2024-01-13T10:00:00").locale("ta").from("2024-01-13T10:05:00")).toBe(
       "5 நிமிடங்களுக்கு முன்"
     );
-    expect(intl("2024-01-13T10:00:00").locale("ta").from("2024-01-13T11:00:00", true)).toBe("1 ம.");
+    expect(loaded("2024-01-13T10:00:00").locale("ta").from("2024-01-13T11:00:00", true)).toBe(
+      "1 ம."
+    );
   });
 
   it("should use the words of the other category when the pack leaves out one", async () => {
-    await intl.locale.load("pl");
+    const loaded = await intl.locale("pl");
 
-    expect(intl("2024-01-13").locale("pl").from("2024-01-14", true)).toBe("1 dzień");
-    expect(intl("2024-01-13").locale("pl").from("2024-01-15", true)).toBe("2 dni");
+    expect(loaded("2024-01-13").locale("pl").from("2024-01-14", true)).toBe("1 dzień");
+    expect(loaded("2024-01-13").locale("pl").from("2024-01-15", true)).toBe("2 dni");
   });
   // cspell:enable
 
   it.skipIf(!nn)(
     "should leave the units a pack has no words for, and `numeric: auto`, to the engine",
     async () => {
-      await intl.locale.load("nn");
+      const loaded = await intl.locale("nn");
 
-      expect(intl("2024-01-13T10:00:00").locale("nn").from("2024-01-13T10:05:00")).toBe(
+      expect(loaded("2024-01-13T10:00:00").locale("nn").from("2024-01-13T10:05:00")).toBe(
         new Intl.RelativeTimeFormat("nn", { numeric: "always" }).format(-5, "minute")
       );
       expect(
-        intl("2024-01-13")
+        loaded("2024-01-13")
           .locale("nn")
           .from("2024-01-14", { numeric: "auto", withoutSuffix: false })
       ).toBe(new Intl.RelativeTimeFormat("nn", { numeric: "auto" }).format(-1, "day"));

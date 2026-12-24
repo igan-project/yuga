@@ -4,7 +4,7 @@ import { chainOf } from "../../shared/locale-chain.js";
 import type { Settings } from "../../utils.js";
 import { ancestorOf } from "./ancestor.js";
 import { useAncestor } from "./intl-name.js";
-import { packs, registerPacks } from "./packs.js";
+import { packsOf, registerPacks } from "./packs.js";
 import { en, lazy, locales as registry } from "./registry.js";
 import { hasIntlData, locale } from "./resolve.js";
 
@@ -12,7 +12,13 @@ export { registerPacks, type PackLoader, type PackMap } from "./packs.js";
 
 declare module "yugajs" {
   export namespace yuga {
-    export interface Definitions<Ids extends string = never> {
+    export interface Definitions<
+      Ids extends string = never,
+      // oxlint-disable-next-line no-unused-vars
+      W extends number = number,
+      // oxlint-disable-next-line no-unused-vars
+      Y extends number = number,
+    > {
       /**
        * Locales to register for every factory, by name (lowercase, without a calendar:
        * `"en-u-ca-hebrew"` isn't a name): a locale, or a partial one (without `months`, `weekdays`
@@ -25,10 +31,7 @@ declare module "yugajs" {
        *   yuga.define({ locales: { pirate } });
        *   yuga.locale("pirate")("2024-05-15").format("MMMM"); // "Mayo, matey"
        */
-      locales?: Record<
-        string,
-        LocaleInput<number, number, Ids> | LocalePartial<number, number, Ids>
-      >;
+      locales?: Record<string, LocaleInput<W, Y, Ids> | LocalePartial<W, Y, Ids>>;
     }
 
     /**
@@ -44,10 +47,12 @@ declare module "yugajs" {
           locale(): string;
           /**
            * A clone in another locale, Day.js's `locale`. Names are registered locales (`en` is
-           * built in) or any BCP 47 tag (built out of `Intl`), an object registers it under the
-           * name. An unknown locale keeps the current one. The language only: a calendar in the
-           * name (`"he-u-ca-hebrew"` is `"he"`) is the chronology of `yugajs/addons/chronology`,
-           * ignored without it.
+           * built in) or any BCP 47 tag (built out of `Intl`), an object is the locale of that name
+           * in the factory the instance is from (not registered globally, that's `yuga.define({
+           * locales })`). An unknown locale keeps the current one. The text is the packs the
+           * factory loaded for it (`await yuga.locale(tag)`), the engine's otherwise. The language
+           * only: a calendar in the name (`"he-u-ca-hebrew"` is `"he"`) is the chronology of
+           * `yugajs/addons/chronology`, ignored without it.
            *
            * NOTE: The factory's locale stays as is, see `yuga.locale`.
            *
@@ -68,29 +73,27 @@ declare module "yugajs" {
              */
             (): string;
             /**
-             * A new factory whose locale (the one new instances use) is `name`, the factory it's
-             * called on is left as it is. A name is a registered locale (lowercased: `"en-GB"` is
-             * `"en-gb"`, `en` is built in, `yuga.define({ locales })` registers more) or any BCP 47
-             * tag (built out of `Intl`). An unknown locale is ignored: the result is the same
-             * factory, with its locale. A calendar in the name (`"he-u-ca-hebrew"` is `"he"`) is
-             * the chronology of `yugajs/addons/chronology`, ignored without it.
-             *
-             * NOTE: At most 512 tags are built out of `Intl` (every valid tag is a locale,
-             * `en-x-u123` too), another tag is unknown after that. Locales registered with
-             * `yuga.define({ locales })` aren't limited.
-             *
-             * @example
-             *   const fr = yuga.locale("fr");
-             *   fr("2024-05-15").format("dddd"); // "mercredi"
-             */
-            (name: string): Factory<Ids>;
-            /**
-             * Loads the packs of a language for the addons that have them
+             * Loads the packs of a language for the addons the factory has
              * (`yugajs/locale/recurrence/*` of `recurrence`, a rule's `humanize()`, and
              * `yugajs/locale/range/*` of `interval`, the text of `formatRange()` that Safari writes
-             * differently), as chunks of their own that a bundler splits out, and merges each over
-             * the locale of the tag (`yuga.locale("fr-CA")` has the French pack after `await
-             * yuga.locale.load("fr-CA")`) and over the locale of the pack's language (`fr`).
+             * differently, the word packs of the locales addon), as chunks of their own that a
+             * bundler splits out, and resolves to a new factory whose locale (the one new instances
+             * use) is `name`, with the packs merged over the locale of the tag (`fr-CA` has the
+             * French pack) and over the locale of the pack's language (`fr`). The factory it's
+             * called on is left as it is, and has no packs it didn't load: its text is the
+             * engine's, everything works without them.
+             *
+             * `preload` loads more languages into the same factory, in the same call. The factory
+             * keeps its packs for good: the ones made from it (`with`, `locale`, `tz.default`,
+             * `chronology`) have them, and instances use the ones of their factory
+             * (`yuga("2024-05-15").locale("de")` reads the factory's `de`, the engine's text when
+             * it never loaded it, with a warning in development).
+             *
+             * A name is a registered locale (lowercased: `"en-GB"` is `"en-gb"`, `en` is built in,
+             * `yuga.define({ locales })` registers more) or any BCP 47 tag (built out of `Intl`).
+             * An unknown locale is ignored: the result has the factory's locale. A calendar in the
+             * name (`"he-u-ca-hebrew"` is `"he"`) is the chronology of `yugajs/addons/chronology`,
+             * ignored without it.
              *
              * The pack is looked up by the tag itself (`en-GB`), then by BCP 47 truncation of the
              * tag with its likely script and region added (`zh-TW` is `zh-Hant-TW`, then `zh-Hant`,
@@ -98,9 +101,28 @@ declare module "yugajs" {
              * continues with the parent's chain, not its language's (`en-KE` is `en-001`, then
              * `en`; `es-GT` is `es-419`; `pt-AO` is `pt-PT`), `nb` is `no`. A tag with no pack, or
              * an invalid one, loads nothing and resolves: packs only make the text of a locale more
-             * natural, everything works without them. A chunk that fails to download rejects.
+             * natural, everything works without them. A chunk that fails to download (a network or
+             * module error) rejects. Asking again for the packs a factory has is free, and the same
+             * tags give the same factory.
+             *
+             * NOTE: At most 512 tags are built out of `Intl` (every valid tag is a locale,
+             * `en-x-u123` too), another tag is unknown after that. Locales registered with
+             * `yuga.define({ locales })` aren't limited. A locale registered with `define` after a
+             * factory loaded its packs isn't seen by the factory for the names it has packs for.
+             * Packs are loaded for the addons the factory has when it loads: `with(addon)` after a
+             * load doesn't load that addon's packs, call `locale` after `with`. Locale objects an
+             * instance or a config registers stay with the factory they were given to.
+             *
+             * @example
+             *   const fr = await yuga.locale("fr");
+             *   fr("2024-05-15").format("dddd"); // "mercredi"
+             *   // More languages in the same factory.
+             *   const app = await yuga.locale("fr", { preload: ["de", "he"] });
              */
-            load(tag: string): Promise<void>;
+            (
+              name: string,
+              options?: { readonly preload?: readonly string[] }
+            ): Promise<Factory<Ids>>;
           };
 
           /**
@@ -182,7 +204,7 @@ const built = new Set<string>();
 const pristine = new WeakSet<yuga.Locale>();
 
 /**
- * The packs merged over a locale by `yuga.locale.load`, so a second load of the same packs leaves
+ * The packs merged over a locale by `yuga.locale(tag)`, so a second load of the same packs leaves
  * it as it is.
  */
 const applied = new WeakMap<yuga.Locale, Set<object>>();
@@ -386,7 +408,10 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
               knownPeriods(name) ??
               [9, 15].map((at) =>
                 periodOf(
-                  new Intl.DateTimeFormat(name, { hour: "numeric", hour12: true }),
+                  new Intl.DateTimeFormat(name, {
+                    hour: "numeric",
+                    hour12: true,
+                  }),
                   new Date(2000, 0, 1, at)
                 )
               ))[hour < 12 ? 0 : 1]!;
@@ -402,12 +427,20 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       return own;
     };
 
-    const resolve: yuga.Utils<"locales">["resolveLocale"] = (key, object) => {
+    // NOTE: The locales of this factory: the ones it loaded packs for, over the registry every
+    // factory shares (`settings.p` is the layer of the factory it was made from, see
+    // `yuga.$.derive`), and the objects its own instances and configs registered.
+    const own: Record<string, yuga.Locale> = Object.create(settings.p ?? registry);
+
+    const resolve = (
+      key: string,
+      object?: Partial<yuga.Locale>,
+      table: Record<string, yuga.Locale> = own
+    ): [name: string, locale: yuga.Locale] | undefined => {
       let name = key;
       // NOTE: A name is looked up as given (perf, a registered name has no calendar), then without
       // its calendar.
-      const lookup = () =>
-        registry[name] ?? registry[(name = withoutCalendar(name))] ?? fromIntl(name);
+      const lookup = () => table[name] ?? table[(name = withoutCalendar(name))] ?? fromIntl(name);
       // NOTE: A plain object that isn't a locale is merged over the locale of the name (registered
       // or built out of `Intl`): a copy with the base's own properties then the object's (its
       // `name` is ignored, the name is the key), so the lazy names of an `Intl` locale keep working
@@ -425,16 +458,18 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
     $.resolveLocale = resolve;
     // NOTE: A config's locale: its own, resolved and registered (core falls back to the locale of
     // the instance it parses, or the factory's).
-    $.localeName = (preset, object) => locale(resolve, preset, object);
+    // NOTE: An object isn't registered globally, it is this factory's (the name of a factory is
+    // never changed otherwise, only a name nothing else uses is added).
+    $.localeName = (preset, object) => locale(resolve, preset, object, own);
     // NOTE: perf, `en` is read by name: a lookup by a name that varies (`en`, then `fr`…) is a slow
     // keyed load once it has seen two, and the default is the one most instances have.
     $.localeOf = (that) =>
       (isYuga(that)
         ? that.$l === "en"
-          ? registry["en"]
-          : registry[that.$l]
-        : registry[
-            (that.locale && locale(resolve, that.locale)) ||
+          ? own["en"]
+          : own[that.$l]
+        : own[
+            (that.locale && locale(resolve, that.locale, undefined, own)) ||
               (isYuga(that.parsable) ? that.parsable.$l : settings.l)
           ]) ?? en;
 
@@ -450,38 +485,45 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
         // NOTE: An unknown locale keeps the current one, the same as Day.js. The language only, the
         // chronology (and the fields in it) stays.
-        instance.$l = locale(resolve, preset, object) ?? this.$l;
+        instance.$l = locale(resolve, preset, object, own) ?? this.$l;
+
+        if (typeof preset == "string" && object == null) warn(preset);
 
         return <yuga.Yuga>instance;
       }
     );
 
     $.definers.locales = (data) => {
-      for (const name in data) locale(resolve, name, <yuga.Locale>data[name]);
+      for (const name in data) {
+        const registered = registry[locale(resolve, name, <yuga.Locale>data[name], registry) ?? ""];
+
+        // NOTE: The lists of a locale registered globally (`months[0] = "X"`) are read-only, every
+        // factory shares them. Shallow: the lists, not what is inside a `recurrence` object.
+        for (const key in registered) {
+          const value = registered[<keyof yuga.Locale>key];
+
+          if (Array.isArray(value)) Object.freeze(value);
+        }
+      }
     };
 
-    factory.locale = <typeof factory.locale>(
-      ((name?: string) =>
-        name === undefined ? settings.l : $.derive({ l: locale(resolve, name) ?? settings.l }))
-    );
-
-    // NOTE: Each addon's pack of the tag (the first of its chain, `fr-CA` is `fr-Latn-CA`, `fr-Latn`, `fr`, and
-    // `en-KE` is `en-001` before `en`), loaded together, then merged over the tag's locale and the pack's own.
-    // NOTE: The word packs (names, templates, day periods and relative words), loaded with the packs of the other addons.
-    registerPacks("words", () => import("./word-packs.js"));
-    factory.locale.load = async (tag) => {
+    /**
+     * The packs of the tag found by every addon the factory has, as `[name, pack]` (`name` is the
+     * first of the tag's chain the addon has a pack of), none for an invalid tag.
+     */
+    const fetchPacks = async (tag: string): Promise<(readonly [string, yuga.Locale])[]> => {
       let names: string[];
 
       try {
         names = chainOf(tag);
       } catch {
-        return;
+        return [];
       }
 
       const found = await Promise.all(
-        Object.values(packs).map(async (map) => {
+        Object.values(packsOf(factory)).map(async (map) => {
           const loaders = (await map()).default;
-          const name = names.find((own) => loaders[own]);
+          const name = names.find((key) => loaders[key]);
 
           return name
             ? ([name, <yuga.Locale>(await loaders[name]!()).default] as const)
@@ -489,17 +531,30 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         })
       );
 
-      // NOTE: The packs of a key (the tag and the pack's language) are applied together, a word pack
-      // replaces the names of a locale built out of `Intl`. What a locale registered with an object
-      // already has isn't replaced, the pack only fills in: the user's own `recurrence` stays.
+      return found.filter((pack) => pack !== undefined);
+    };
+
+    // NOTE: The packs of a key (the tag and the pack's language) are applied together, a word pack
+    // replaces the names of a locale built out of `Intl`. What a locale registered with an object
+    // already has isn't replaced, the pack only fills in: the user's own `recurrence` stays. They
+    // are merged into `layer`, not the registry: the factory that has the layer has them.
+    const apply = (
+      tag: string,
+      found: (readonly [string, yuga.Locale])[],
+      layer: Record<string, yuga.Locale>
+    ): void => {
       const byKey: Record<string, object[]> = {};
 
-      for (const [name, pack] of found.filter((own) => own !== undefined))
+      for (const [name, pack] of found)
         for (const key of [tag, name]) (byKey[key] ??= []).push(pack);
 
       for (const [key, list] of Object.entries(byKey)) {
-        const own = resolve(key.toLowerCase())?.[1];
-        const done = own && applied.get(own);
+        const base = resolve(key.toLowerCase(), undefined, layer);
+
+        if (!base) continue;
+
+        const [name, current] = base;
+        const done = applied.get(current);
 
         // NOTE: A locale that has all of the packs is left as it is.
         if (done && list.every((pack) => done.has(pack))) continue;
@@ -511,27 +566,119 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
               // the templates and names of a pack are written for the ones of the language.
               (!(key === tag && /-u-(?:[a-z0-9]+-)*?(?:hc|nu)-/i.test(tag)) ||
                 !/^\$?(?:months|weekdays|formats|meridiem)/.test(part)) &&
-              (!own || pristine.has(own) || !Object.hasOwn(own, part))
+              (pristine.has(current) || !Object.hasOwn(current, part))
           )
         );
 
         // NOTE: A tag the engine has no data for (Chromium's `yo-BJ`) has no locale to merge over.
-        if (own && Object.keys(missing).length) {
-          locale(resolve, key, <yuga.Locale>(<object>missing));
+        if (Object.keys(missing).length) {
+          const packed = (layer[name] = merge(current, missing));
 
           // NOTE: Only packs changed the copy, so the packs of another tag can still replace its names.
-          const packed = resolve(key.toLowerCase())![1];
-
           applied.set(packed, new Set([...(done ?? []), ...list]));
-          if (pristine.has(own)) pristine.add(packed);
+          if (pristine.has(current)) pristine.add(packed);
         }
       }
     };
-    const view = new Proxy(registry, {
+
+    // NOTE: The word packs (names, templates, day periods and relative words), loaded with the packs of the other addons.
+    registerPacks(factory, "words", () => import("./word-packs.js"));
+
+    /**
+     * In development, tells when an instance asks for a locale whose packs weren't loaded (see
+     * `probe`).
+     */
+    const warn = (tag: string): void => {
+      // NOTE: Written as bundlers match it (see `fromIntl`), so a production build has none of
+      // the warning.
+      try {
+        // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+        if (process.env.NODE_ENV !== "production") void probe(tag);
+      } catch {}
+    };
+
+    /**
+     * Development only: an instance asked for the locale of a tag this factory never loaded, when
+     * an addon of the factory has a pack for it the text is the engine's. Warns once per tag (never
+     * throws, a failed import is silent).
+     */
+    // NOTE: The tags probed in this factory, once each.
+    const warned = new Set<string>();
+    const probe = async (tag: string): Promise<void> => {
+      const key = tag.toLowerCase();
+
+      if (warned.has(key)) return;
+      warned.add(key);
+
+      try {
+        // NOTE: A tag the factory loaded packs for, or a language of its chain (`fr` after `fr-CA`).
+        if (
+          chainOf(tag).some((name) => (settings.i?.split(";") ?? []).includes(name.toLowerCase()))
+        )
+          return;
+
+        if ((await fetchPacks(tag)).length) {
+          // NOTE: Taken apart so the bundle has no `console.` call (see `fromIntl`).
+          const { warn: report } = console;
+
+          report(
+            `yugajs: the packs of "${tag}" aren't loaded in this factory, its text is the engine's. Load them with: const factory = await yuga.locale("${tag}").`
+          );
+        }
+      } catch {}
+    };
+
+    factory.locale = <typeof factory.locale>(
+      ((name?: string, options?: { preload?: readonly string[] }) => {
+        if (name === undefined) return settings.l;
+
+        const l = locale(resolve, name, undefined, own) ?? settings.l;
+        const tags = [name, ...(options?.preload ?? [])];
+
+        return Promise.all(tags.map(fetchPacks)).then((fetched) => {
+          // NOTE: One layer over the factory's (references, not copies).
+          const layer: Record<string, yuga.Locale> = Object.create(settings.p ?? registry);
+          const tagged = new Set(settings.i?.split(";"));
+
+          fetched.forEach((found, at) => {
+            if (found.length) {
+              tagged.add(tags[at]!.toLowerCase());
+              apply(tags[at]!, found, layer);
+            }
+          });
+
+          const i = tagged.size ? [...tagged].toSorted().join(";") : undefined;
+
+          // NOTE: The same set of tags is the same factory (`$.derive` is memoized by it).
+          return i === settings.i ? $.derive({ l }) : $.derive({ l, i, p: layer });
+        });
+      })
+    );
+
+    // NOTE: A read-only view of this factory's locales, with its packs over the registry's.
+    const chain = (): (string | symbol)[] => {
+      const keys = new Set<string | symbol>();
+
+      for (let layer: object | null = own; layer; layer = Object.getPrototypeOf(layer))
+        for (const key of Reflect.ownKeys(layer)) keys.add(key);
+
+      return [...keys];
+    };
+    const view = new Proxy(own, {
       set: () => false,
       defineProperty: () => false,
       deleteProperty: () => false,
       setPrototypeOf: () => false,
+      ownKeys: chain,
+      getOwnPropertyDescriptor: (__, key) =>
+        key in own
+          ? {
+              value: own[<string>key],
+              enumerable: true,
+              configurable: true,
+              writable: false,
+            }
+          : undefined,
     });
 
     Object.defineProperties(factory, {

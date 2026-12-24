@@ -3,6 +3,7 @@ import { locales as localesAddon } from "@/addons/locales/index.js";
 import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { build } from "@/addons/duration-format/build.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
+import { preciseDiff } from "@/addons/precise-diff/index.js";
 import loaders from "@/addons/duration-format/packs.js";
 import { duration } from "@/addons/duration/index.js";
 import { test } from "@fast-check/vitest";
@@ -95,9 +96,9 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
   test.prop(
     [durationInput, fc.constantFrom("ko", "nl", "th", "el", "bg"), fc.constantFrom(...styles)],
     { numRuns: 400 }
-  )("Should match Intl.DurationFormat for any duration", (input, locale, style) => {
+  )("Should match Intl.DurationFormat for any duration", async (input, locale, style) => {
     // NOTE: The factory's locale, `duration.locale(name)` balances an object's parts again.
-    const one = yuga.locale(locale).duration(input);
+    const one = (await yuga.locale(locale)).duration(input);
 
     const result = expected(input, locale, style);
 
@@ -1396,15 +1397,13 @@ describe("numbers of the same text in every engine", () => {
 });
 // cspell:enable
 
-describe("yuga.locale.load and the duration packs", () => {
+describe("yuga.locale and the duration packs", () => {
   const input = { years: 2, months: 3, days: 4, hours: 5, minutes: 6, seconds: 7 };
   it.each(["de-AT", "de-Latn-AT", "de-AT-u-ca-gregory"])(
     "should load the pack of %s and format with it afterwards",
     async (tag) => {
-      const one = core.with(localesAddon, durationFormat);
       const pack = packs["../../src/locale/duration/de-AT.ts"]!.default;
-
-      await one.locale.load(tag);
+      const one = await core.with(localesAddon, durationFormat).locale(tag);
 
       expect(one.locales["de-at"]).toMatchObject({ duration: expect.any(Function) });
       expect(one.duration(input).locale("de-AT").toLocaleString({ style: "narrow" })).toBe(
@@ -1416,9 +1415,7 @@ describe("yuga.locale.load and the duration packs", () => {
   );
 
   it("should load the pack of the language for a region without its own", async () => {
-    const one = core.with(localesAddon, durationFormat);
-
-    await one.locale.load("de-DE");
+    const one = await core.with(localesAddon, durationFormat).locale("de-DE");
 
     expect(one.locales["de"]!["duration"]).toBe(
       packs["../../src/locale/duration/de.ts"]!.default.duration
@@ -1431,9 +1428,7 @@ describe("yuga.locale.load and the duration packs", () => {
   it.each(["de-AT-1996", "de-AT-u-ca-gregory", "de-AT-x-foo"])(
     "should load the pack of the region for %s, a variant or extension doesn't block it",
     async (tag) => {
-      const one = core.with(localesAddon, durationFormat);
-
-      await one.locale.load(tag);
+      const one = await core.with(localesAddon, durationFormat).locale(tag);
 
       expect(one.locales["de-at"]!["duration"]).toBe(
         packs["../../src/locale/duration/de-AT.ts"]!.default.duration
@@ -1442,9 +1437,7 @@ describe("yuga.locale.load and the duration packs", () => {
   );
 
   it("should load the pack of the script and region for a tag with an extension", async () => {
-    const one = core.with(localesAddon, durationFormat);
-
-    await one.locale.load("zh-Hant-TW-x-foo");
+    const one = await core.with(localesAddon, durationFormat).locale("zh-Hant-TW-x-foo");
 
     expect(one.locales["zh-tw"]!["duration"]).toBe(
       packs["../../src/locale/duration/zh-TW.ts"]!.default.duration
@@ -1452,12 +1445,9 @@ describe("yuga.locale.load and the duration packs", () => {
   });
 
   it("should load the pack of the region and not the one of the language", async () => {
-    const one = core.with(localesAddon, durationFormat);
-
-    await one.locale.load("zh-TW");
-    await one.locale.load("nb");
-    await one.locale.load("es-419");
-    await one.locale.load("ar-EG");
+    const one = await core
+      .with(localesAddon, durationFormat)
+      .locale("zh-TW", { preload: ["nb", "es-419", "ar-EG"] });
 
     expect(one.locales["zh-tw"]!["duration"]).toBe(
       packs["../../src/locale/duration/zh-TW.ts"]!.default.duration
@@ -1474,10 +1464,10 @@ describe("yuga.locale.load and the duration packs", () => {
   });
 
   it("should leave a locale of a language without a pack as the engine writes it", async () => {
-    const one = core.with(localesAddon, durationFormat);
+    const base = core.with(localesAddon, durationFormat);
+    const one = await base.locale("xx");
 
-    await expect(one.locale.load("xx")).resolves.toBeUndefined();
-    await expect(one.locale.load("not a tag")).resolves.toBeUndefined();
+    await expect(base.locale("not a tag")).resolves.toBeTypeOf("function");
     expect(one.duration(input).locale("xx").toLocaleString()).toBe(
       new Intl.DurationFormat("en").format(input).replace(/[⁨⁩]/g, "")
     );
@@ -1519,11 +1509,11 @@ describe("yuga.locale.load and the duration packs", () => {
 });
 
 describe("the packs of the engine comparison (#444)", () => {
-  const one = core.with(localesAddon, durationFormat);
+  const base = core.with(localesAddon, durationFormat);
 
   // cspell:disable
   it("should write CLDR's words of Kannada's long units", async () => {
-    await one.locale.load("kn");
+    const one = await base.locale("kn");
 
     expect(
       one.duration({ hours: 1, minutes: 30 }).locale("kn").toLocaleString({ style: "long" })
@@ -1533,10 +1523,23 @@ describe("the packs of the engine comparison (#444)", () => {
   // cspell:enable
 
   it("should give the regions whose CLDR text is Portugal's the pack of pt-PT", async () => {
-    await one.locale.load("pt-CH");
+    const one = await base.locale("pt-CH");
 
     expect(one.locales["pt-ch"]!["duration"]).toBe(
       packs["../../src/locale/duration/pt-PT.ts"]!.default.duration
     );
+  });
+});
+
+describe("a duration in a locale name that nothing registered", () => {
+  it("should format with the engine's text and not throw", () => {
+    const own = core.with(localesAddon, durationFormat, preciseDiff);
+    const start = (<yugaType.YugaClass<"locales" | "preciseDiff">>(
+      own("2024-05-15").constructor
+    )).create(0, "UTC", "zz-unregistered");
+    const span = start.preciseDiff(start.add(90, "minute"));
+
+    expect(() => span.toLocaleString()).not.toThrow();
+    expect(typeof span.toLocaleString()).toBe("string");
   });
 });

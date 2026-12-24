@@ -8,7 +8,7 @@ const directory = new URL("./fixtures/", import.meta.url);
 
 describe.skipIf(!process.env["ENGINE_TEXT_UPDATE"])("engine text fixtures", () => {
   it.each(apis)("writes the %s fixture", async (api) => {
-    await Promise.all(locales.map(load));
+    await load(...locales);
 
     const lines = locales.map(
       (tag) => `${JSON.stringify(tag)}:${JSON.stringify(sample(api, tag).map(([, text]) => text))}`

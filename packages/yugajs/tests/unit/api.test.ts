@@ -88,7 +88,11 @@ describe("Factory", () => {
     });
 
     it("should register a locale object", () => {
-      const pirate = { ...yuga.en, name: "pirate", months: yuga.en.months.map((m) => `${m}, arr`) };
+      const pirate = {
+        ...yuga.en,
+        name: "pirate",
+        months: yuga.en.months.map((m) => `${m}, arr`),
+      };
 
       expect(yuga("2024-05-15", { locale: pirate }).format("MMMM")).toBe("May, arr");
       expect(yuga.locales["pirate"]).toBe(pirate);
@@ -133,10 +137,10 @@ describe("Factory", () => {
       expect(yuga.locales["en"]).toBe(yuga.en);
     });
 
-    it("should get the locale of the factory, and make a new factory for another, unlike Day.js's global", () => {
+    it("should get the locale of the factory, and make a new factory for another, unlike Day.js's global", async () => {
       expect(yuga.locale()).toBe(dayjs.locale());
 
-      const british = yuga.locale("en-GB");
+      const british = await yuga.locale("en-GB");
 
       expect(british).not.toBe(yuga);
       expect(british.locale()).toBe("en-gb");
@@ -144,15 +148,15 @@ describe("Factory", () => {
       expect(yuga.locale()).toBe("en");
       expect(yuga().locale()).toBe("en");
       // NOTE: An unknown tag, or the locale it has already, is the same factory.
-      expect(british.locale("xx-unknown-tag-!")).toBe(british);
-      expect(british.locale("en-gb")).toBe(british);
-      expect(yuga.locale("en")).toBe(yuga);
-      expect(british.locale("fr").locale()).toBe("fr");
+      expect(await british.locale("xx-unknown-tag-!")).toBe(british);
+      expect(await british.locale("en-gb")).toBe(british);
+      expect(await yuga.locale("en")).toBe(yuga);
+      expect((await british.locale("fr")).locale()).toBe("fr");
       expect(british.locale()).toBe("en-gb");
     });
 
-    it("should create unix timestamps in the locale of the factory", () => {
-      expect(yuga.locale("fr").unix(1715767230).locale()).toBe("fr");
+    it("should create unix timestamps in the locale of the factory", async () => {
+      expect((await yuga.locale("fr")).unix(1715767230).locale()).toBe("fr");
       expect(yuga.unix(1715767230).locale()).toBe("en");
     });
   });
@@ -166,8 +170,8 @@ describe("Factory", () => {
       expect(yuga.$.unit("fortnight")).toBeNull();
     });
 
-    it("should find the locale of instances and configs", () => {
-      const german = yuga.locale("de");
+    it("should find the locale of instances and configs", async () => {
+      const german = await yuga.locale("de");
 
       expect(german.$.localeOf(german().locale("fr"))).toBe(yuga.locales["fr"]);
       expect(german.$.localeOf(german())).toBe(yuga.locales["de"]);
@@ -191,6 +195,13 @@ const fresh = async () => {
 describe("augment", () => {
   // NOTE: Made before each test: other tests restore every mock, which would undo a spy made once.
   let warn: MockInstance<typeof console.warn>;
+
+  // NOTE: The warnings of augment: the development probe of an earlier test's locale may still be
+  // running, its message is not augment's.
+  const augmentWarnings = () =>
+    warn.mock.calls
+      .map(([message]) => String(message))
+      .filter((message) => !message.includes("aren't loaded in this factory"));
 
   beforeEach(() => {
     warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -360,7 +371,7 @@ describe("augment", () => {
     const { yuga: root } = await freshAugment();
 
     root.augment({ silent: () => {} }, { quiet: true });
-    expect(warn).not.toHaveBeenCalled();
+    expect(augmentWarnings()).toEqual([]);
     root.augment({ first: () => {} });
     root.augment({ second: () => {} });
     root.with().augment({ second: () => {} });
@@ -380,7 +391,7 @@ describe("augment", () => {
     vi.unstubAllEnvs();
     vi.stubGlobal("process", undefined);
     expect(() => root.augment({ "fn-12": () => {} })).not.toThrow();
-    expect(warn).not.toHaveBeenCalled();
+    expect(augmentWarnings()).toEqual([]);
   });
 
   it.runIf(node)("does nothing for an addon, or for what isn't a function", async () => {
@@ -396,7 +407,7 @@ describe("augment", () => {
     root.augment({ "fn-15": <never>null, "fn-16": <never>1 }, { quiet: true });
     expect(ran).toEqual([]);
     expect("isLeapYear" in root("2024-05-15")).toBe(false);
-    expect(warn).not.toHaveBeenCalled();
+    expect(augmentWarnings()).toEqual([]);
     expect(root.with(leap)("2024-05-15").isLeapYear()).toBe(true);
   });
 });
@@ -653,16 +664,16 @@ describe("with", () => {
     expect(first.min(early, late)).toBe(early);
   });
 
-  it("copies the settings of the receiver, then they are independent", () => {
+  it("copies the settings of the receiver, then they are independent", async () => {
     const root = base.with(formatAddon, locales);
-    const parent = root.with(isLeapYear).locale("fr").tz.default("Asia/Tokyo");
+    const parent = (await root.with(isLeapYear).locale("fr")).tz.default("Asia/Tokyo");
     const child = parent.with(isDST);
 
     expect(child.locale()).toBe("fr");
     expect(child("2024-05-15T00:00:00Z").tz()).toBe("Asia/Tokyo");
 
-    const other = child.locale("de").tz.default("America/New_York");
-    const spanish = parent.locale("es");
+    const other = (await child.locale("de")).tz.default("America/New_York");
+    const spanish = await parent.locale("es");
 
     expect(parent.locale()).toBe("fr");
     expect(child.locale()).toBe("fr");
@@ -678,7 +689,7 @@ describe("with", () => {
     expect(root.tz.default()).toBeNull();
   });
 
-  it("shares the registered locales, and keeps the current locale per factory", () => {
+  it("shares the registered locales, and keeps the current locale per factory", async () => {
     const root = base.with(formatAddon, locales);
     const first = root.with(isLeapYear);
     const second = root.with(isDST);
@@ -693,11 +704,11 @@ describe("with", () => {
       },
     });
 
-    expect(second.locale("with-test").locale()).toBe("with-test");
+    expect((await second.locale("with-test")).locale()).toBe("with-test");
     expect(second.locales["with-test"]).toBe(first.locales["with-test"]);
     expect(first.locale()).toBe("en");
 
-    const named = first.locale("with-test");
+    const named = await first.locale("with-test");
 
     expect(named.locale()).toBe("with-test");
     expect(first.locale()).toBe("en");
@@ -830,9 +841,12 @@ describe("Format parsing", () => {
       Date.UTC(2024, 4, 15, 8, 20, 30)
     );
     // NOTE: An offset is a moment, the time zone of the instance doesn't change it.
-    expect(+yuga("2024-05-15T10:20:30+02:00", { format: yuga.$.format, zone: "Asia/Tokyo" })).toBe(
-      Date.UTC(2024, 4, 15, 8, 20, 30)
-    );
+    expect(
+      +yuga("2024-05-15T10:20:30+02:00", {
+        format: yuga.$.format,
+        zone: "Asia/Tokyo",
+      })
+    ).toBe(Date.UTC(2024, 4, 15, 8, 20, 30));
   });
 
   it("should read month names case-insensitively, short or long (the same as Moment.js)", () => {
@@ -842,7 +856,7 @@ describe("Format parsing", () => {
     }
   });
 
-  it("should read month names of the locale the same as Moment.js", () => {
+  it("should read month names of the locale the same as Moment.js", async () => {
     for (const value of ["15 mai 2024", "1 févr. 2024", "31 décembre 1999", "3 août 2024"]) {
       for (const format of ["D MMMM YYYY", "D MMM YYYY"]) {
         const instance = yuga(value, format, "fr");
@@ -851,7 +865,7 @@ describe("Format parsing", () => {
         expect(instance.locale()).toBe("fr");
       }
     }
-    expect(+yuga.locale("fr")("15 mai 2024", "D MMMM YYYY")).toBe(
+    expect(+(await yuga.locale("fr"))("15 mai 2024", "D MMMM YYYY")).toBe(
       +moment("15 mai 2024", "D MMMM YYYY", "fr")
     );
   });
@@ -882,9 +896,9 @@ describe("Format parsing", () => {
 });
 
 describe("Locale on instances", () => {
-  it("should default to the locale of the factory at creation, the same as Day.js's global", () => {
+  it("should default to the locale of the factory at creation, the same as Day.js's global", async () => {
     const before = yuga("2024-05-15");
-    const fr = yuga.locale("fr");
+    const fr = await yuga.locale("fr");
 
     expect(before.locale()).toBe("en");
     expect(yuga("2024-05-15").locale()).toBe("en");
@@ -979,7 +993,10 @@ const unitKey = (value: number, unit: "y" | "Q" | "M" | "w" | "isoWeek" | "d" | 
     case "d":
       return date.toString();
     case "h": {
-      const floor = zoned.round({ smallestUnit: "hour", roundingMode: "floor" }).epochMilliseconds;
+      const floor = zoned.round({
+        smallestUnit: "hour",
+        roundingMode: "floor",
+      }).epochMilliseconds;
       const transition = Temporal.Instant.fromEpochMilliseconds(value + 1)
         .toZonedDateTimeISO(zoned.timeZoneId)
         .getTimeZoneTransition("previous")?.epochMilliseconds;
@@ -1371,7 +1388,9 @@ describe("Methods", () => {
 
 const floor = { rounding: Math.floor };
 const ceil = { rounding: Math.ceil };
-type Probe = { (parsable?: unknown): { option(): number | null; mark?(): string } };
+type Probe = {
+  (parsable?: unknown): { option(): number | null; mark?(): string };
+};
 // NOTE: What a config does, through the factory: `from` rounds as the config says.
 const from = (factory: unknown) =>
   (<{ (p: string): { from(o: string): string } }>factory)("2024-05-15T10:00:00Z").from(

@@ -1119,8 +1119,8 @@ type Id = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setter
 
 const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (__, Yuga, factory) => {
-    // NOTE: The word packs of the languages, loaded by `yuga.locale.load(tag)`.
-    registerPacks("recurrence", () => import("./packs.js"));
+    // NOTE: The word packs of the languages, loaded by `yuga.locale(tag)`.
+    registerPacks(factory, "recurrence", () => import("./packs.js"));
     // NOTE: The duration addon's part of the factory, when it is installed (in either order).
     const durations = (): Partial<yugaType.Factory<"duration">> =>
       <Partial<yugaType.Factory<"duration">>>(<unknown>factory);

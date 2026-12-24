@@ -114,7 +114,13 @@ export interface CustomChronology {
 
 declare module "yugajs" {
   export namespace yuga {
-    export interface Definitions<Ids extends string = never> {
+    export interface Definitions<
+      Ids extends string = never,
+      // oxlint-disable-next-line no-unused-vars
+      W extends number = number,
+      // oxlint-disable-next-line no-unused-vars
+      Y extends number = number,
+    > {
       /**
        * Calendars that `Temporal` and `Intl` don't know to register for every factory that has
        * `customChronology`, by id (lowercase, ids are read case-insensitively). Refused:

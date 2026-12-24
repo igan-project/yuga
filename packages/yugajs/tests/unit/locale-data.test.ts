@@ -5,7 +5,7 @@ import { locales as localesAddon } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
 import { locales as registry } from "@/addons/locales/registry.js";
-import { yuga as base } from "@/index.js";
+import { defineAddon, yuga as base } from "@/index.js";
 import { localeData } from "@/addons/locale-data/index.js";
 import dayjs from "dayjs";
 import "dayjs/locale/de.js";
@@ -16,14 +16,19 @@ import dayjsLocalizedFormat from "dayjs/plugin/localizedFormat.js";
 import dayjsUpdateLocale from "dayjs/plugin/updateLocale.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-const yuga = base.with(
-  localesAddon,
-  format,
-  customParseFormat,
-  localizedFormat,
-  localeData,
-  bounds
-);
+// NOTE: `updateLocale` and the locales of an instance belong to the factory (a factory is cached by
+// its addons): each test gets a factory of its own, an addon of its own makes it.
+const make = () =>
+  base.with(
+    localesAddon,
+    format,
+    customParseFormat,
+    localizedFormat,
+    localeData,
+    bounds,
+    defineAddon<undefined>(() => {})
+  );
+let yuga = make();
 
 dayjs.extend(dayjsLocalizedFormat);
 dayjs.extend(dayjsLocaleData);
@@ -34,14 +39,15 @@ const names = ["months", "monthsShort", "weekdays", "weekdaysShort", "weekdaysMi
 const date = "2024-05-15T10:20:30";
 
 /**
- * The registered locales of both libraries, set back after each test: `updateLocale` replaces
- * yugajs's (a new object, registered for every factory), and changes Day.js's in place. A locale
- * built out of `Intl` during a test is deleted, the next test builds it again. yugajs's are the
- * registry's own (what `yuga.locales` shows, read-only).
+ * The registered locales of both libraries, set back after each test: `define` replaces yugajs's
+ * (for every factory), and `updateLocale` changes Day.js's in place (yugajs's is the factory's). A
+ * locale built out of `Intl` during a test is deleted, the next test builds it again. yugajs's are
+ * the registry's own (what `yuga.locales` shows, read-only).
  */
 let registered: { yuga: typeof registry; dayjs: typeof dayjs.Ls };
 
 beforeEach(() => {
+  yuga = make();
   registered = {
     yuga: { ...registry },
     dayjs: Object.fromEntries(Object.entries(dayjs.Ls).map(([name, data]) => [name, { ...data }])),
@@ -137,8 +143,8 @@ describe("instance locale data in en against Day.js", () => {
 });
 
 describe.each(locales.slice(1))("locale data in %s", (name) => {
-  it("should have names as Day.js and Intl for the locale of the factory", () => {
-    const factory = yuga.locale(name);
+  it("should have names as Day.js and Intl for the locale of the factory", async () => {
+    const factory = await yuga.locale(name);
 
     dayjs.locale(name);
 
@@ -151,8 +157,8 @@ describe.each(locales.slice(1))("locale data in %s", (name) => {
     );
   });
 
-  it("should have names of Intl", () => {
-    const factory = yuga.locale(name);
+  it("should have names of Intl", async () => {
+    const factory = await yuga.locale(name);
     const months = factory.months();
     const short = new Intl.DateTimeFormat(name, { month: "short" });
     const long = new Intl.DateTimeFormat(name, { month: "long" });
@@ -163,10 +169,10 @@ describe.each(locales.slice(1))("locale data in %s", (name) => {
     );
   });
 
-  it("should have an instance's names of its own locale", () => {
+  it("should have an instance's names of its own locale", async () => {
     const data = yuga(date).locale(name).localeData();
 
-    expect(data.months()).toEqual(yuga.locale(name).months());
+    expect(data.months()).toEqual((await yuga.locale(name)).months());
     expect(data.months(yuga(date).locale(name))).toBe(
       new Intl.DateTimeFormat(name, { month: "long" }).format(new Date(2024, 4, 15))
     );
@@ -422,10 +428,10 @@ describe("Mutation gaps of longDateFormat and meridiem", () => {
 });
 
 describe("Factories", () => {
-  it("should read the locale of the factory the data was made by", () => {
+  it("should read the locale of the factory the data was made by", async () => {
     const root = base.with(localesAddon, localeData);
-    const first = root.locale("fr");
-    const second = root.locale("de");
+    const first = await root.locale("fr");
+    const second = await root.locale("de");
 
     expect(first.months()[0]).toBe("janvier");
     expect(second.months()[0]).toBe("Januar");

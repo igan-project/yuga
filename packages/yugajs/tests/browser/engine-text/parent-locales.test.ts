@@ -45,7 +45,7 @@ const differences = async (some: string[]): Promise<[api: Api, tag: string, labe
   const raw = new Map<string, Entry[]>();
 
   for (const api of intlApis) for (const tag of some) raw.set(`${api} ${tag}`, sample(api, tag));
-  await Promise.all(some.map(load));
+  await load(...some);
 
   // NOTE: The day periods of `Intl` itself, which yuga writes out of a table for some locales.
   const periods = some.flatMap((tag): [Api, string, string][] =>
