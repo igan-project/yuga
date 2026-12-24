@@ -798,7 +798,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
       // NOTE: A pack is part of what the factory is (`$.derive` is memoized by `i`), with the name
       // that has it: the same pack is the same token, another pack of the same tag another one. The
-      // tokens are in the order the packs apply (one given again moves to the end), not sorted.
+      // tokens of a name are in the order its packs apply (one given again moves to the end).
       for (const [name, pack] of entries) {
         const part = `${name}#${idOf(pack)}`;
 
@@ -806,7 +806,10 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         tagged.add(part);
       }
 
-      return $.derive({ l, i: [...tagged].join(";"), p: layer });
+      // NOTE: Only the order of one name's packs applies, names are sorted (stably).
+      const i = [...tagged].toSorted((a, b) => a.split("#")[0]!.localeCompare(b.split("#")[0]!));
+
+      return $.derive({ l, i: i.join(";"), p: layer });
     };
 
     factory.locale = <typeof factory.locale>(

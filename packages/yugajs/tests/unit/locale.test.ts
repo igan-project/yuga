@@ -1399,6 +1399,27 @@ describe("yuga.locale, a tag, a pack or packs", () => {
     expect(both.locale("de", [zwei]).locale("fr", [un])).toBe(both);
   });
 
+  it("should return to the same factory when switching back and forth between languages", () => {
+    const intl = make();
+    const fr = [{ kind: "words", tag: "fr", months: Array<string>(12).fill("un") }];
+    const de = [{ kind: "words", tag: "de", months: Array<string>(12).fill("zwei") }];
+    const es = [{ kind: "words", tag: "es", months: Array<string>(12).fill("tres") }];
+    const all = intl.locale("fr", fr).locale("de", de).locale("es", es);
+
+    expect(all.locale("fr", fr).locale("es", es)).toBe(all);
+    expect(all.locale("de", de).locale("fr", fr).locale("es", es)).toBe(all);
+    expect(intl.locale("de", de).locale("fr", fr).locale("es", es)).toBe(all);
+  });
+
+  it("should apply an earlier pack of a tag again when it is given again", () => {
+    const intl = make();
+    const un = { kind: "words", tag: "fr", months: Array<string>(12).fill("un") };
+    const deux = { kind: "words", tag: "fr", months: Array<string>(12).fill("deux") };
+    const again = intl.locale("fr", [un]).locale("fr", [deux]).locale("fr", [un]);
+
+    expect(again("2024-01-05").format("MMMM")).toBe("un");
+  });
+
   it("should use a ready-made pack and a hand-picked one in the order they were given", () => {
     const intl = make();
     const mine = { kind: "words", tag: "el", months: Array<string>(12).fill("mien") };
