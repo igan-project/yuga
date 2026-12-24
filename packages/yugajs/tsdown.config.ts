@@ -218,7 +218,7 @@ export default defineConfig({
       await writeFile(path, `${declarations}\n${await readFile(path, "utf8")}`);
 
       // NOTE: Some addons use types another entry declares (`duration-format` adds to `yuga.Duration`,
-      // `interval` takes `yuga.DurationInput`, `precise-diff` returns `yuga.Duration`, `shift` and
+      // `interval` takes `yuga.DurationInput`, `precise-diff` returns `yuga.Duration`, `periods` and
       // `relative-time` call `diff`, `advanced-format` and `recurrence` read zone names, six addons
       // call `startOf` and the comparisons of `bounds`, `format` and `locales` are what the addons that format or read
       // locales declare). `observable` declares
@@ -249,7 +249,7 @@ export default defineConfig({
           recurrence: ["zone-names", "bounds", "format", "setters"],
           "recurrence-conflicts": ["recurrence"],
           round: ["bounds", "setters"],
-          shift: ["diff", "format", "setters"],
+          periods: ["diff", "format", "setters"],
           "relative-time": ["diff"],
           inputs: ["setters"],
           weeks: ["format", "setters"],

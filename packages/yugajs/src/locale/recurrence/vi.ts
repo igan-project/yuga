@@ -25,7 +25,7 @@ export default <yuga.RecurrencePack>{
     toLast: { D: "ngày thứ {n} tính từ cuối", other: "thứ {n} tính từ cuối" },
     weekStart: "tuần bắt đầu vào {day}",
     extraDates: "thêm {n} ngày",
-    exceptDates: "trừ {n} ngày",
+    excludeDates: "trừ {n} ngày",
     and: "",
     inMonths: [
       "tháng 1",

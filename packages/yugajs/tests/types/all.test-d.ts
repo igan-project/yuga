@@ -29,7 +29,7 @@ import { minMax } from "yugajs/addons/min-max";
 import { parseFormat } from "yugajs/addons/parse-format";
 import { parseZone } from "yugajs/addons/parse-zone";
 import { recurrence } from "yugajs/addons/recurrence";
-import { shift } from "yugajs/addons/shift";
+import { periods } from "yugajs/addons/periods";
 
 const yuga = base
   .with([businessDays, { workingDays: [1, 2], holidays: ["2024-12-25"] }])
@@ -62,7 +62,7 @@ const yuga = base
     parseFormat,
     parseZone,
     recurrence,
-    shift
+    periods
   );
 // NOTE: The built-in addons without a config are `Addon<undefined>`, they take none.
 // @ts-expect-error there is no config to give
@@ -184,11 +184,11 @@ export const calendars: (yugaType.Yuga | string | number)[] = [
   yuga.chronology("persian")("2024-05-15"),
   yuga("2024-05-15", { chronology: "persian" }),
 ];
-// shifted years, months, days and weeks next to core's units
-export const shifted: (number | yugaType.Yuga)[] = [
-  yuga.shifted(day, { year: "10-01" }).year(),
-  yuga.shifted("2024-05-15", { year: "08-01", month: 11, day: "06:00", week: 1 }, { utc: true }),
-  yuga.shifted().startOf("quarter").endOf("year").add(1, "month").unshift(),
+// custom years, months, days and weeks next to core's units
+export const fiscal: (number | yugaType.Yuga)[] = [
+  yuga.periods(day, { year: "10-01" }).year(),
+  yuga.periods("2024-05-15", { year: "08-01", month: 11, day: "06:00", week: 1 }, { utc: true }),
+  yuga.periods().startOf("quarter").endOf("year").add(1, "month").withoutPeriods(),
 ];
 // round, floor and ceil next to core's startOf
 export const rounded: yugaType.Yuga[] = [

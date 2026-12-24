@@ -2942,7 +2942,7 @@ describe("Recurrence rules with durations (#302)", () => {
   });
 
   it("should not list the windows of excluded occurrences, or past the count or until", () => {
-    expect(starts(nightly({ except: [yuga.tz("2024-05-16 23:00", "Europe/Paris")] }))).toEqual([
+    expect(starts(nightly({ exclude: [yuga.tz("2024-05-16 23:00", "Europe/Paris")] }))).toEqual([
       "2024-05-17 23:00+02:00",
       "2024-05-18 23:00+02:00",
     ]);
@@ -3454,7 +3454,7 @@ describe("An all-day rule on a day whose midnight is skipped", () => {
   it("should end the window at the start of the next day, as Temporal does", () => {
     const zone = "America/Sao_Paulo";
     const rule = yuga.recurrence(
-      { frequency: "daily", allDay: true, count: 6, except: ["2018-11-05"] },
+      { frequency: "daily", allDay: true, count: 6, exclude: ["2018-11-05"] },
       yuga.tz("2018-11-01", zone)
     );
     const midnight = Temporal.PlainDate.from("2018-11-04").toZonedDateTime(zone);

@@ -11,7 +11,7 @@ import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { dayOfYear } from "@/addons/day-of-year/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
 import { preciseDiff } from "@/addons/precise-diff/index.js";
-import { shift } from "@/addons/shift/index.js";
+import { periods } from "@/addons/periods/index.js";
 import { yuga as root } from "@/index.js";
 import { interval } from "@/addons/interval/index.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -557,7 +557,7 @@ const library = () =>
     bounds,
     customParseFormat,
     chronology,
-    shift,
+    periods,
     dayOfYear,
     isLeapYear,
     interval,
@@ -572,13 +572,13 @@ type Fresh = ReturnType<typeof library>;
  * one of them (the registry is global to the module: every test uses ids of its own, or
  * `isolated`).
  */
-const fresh = (order: ("chronology" | "shift" | "custom")[], calendars: object): Fresh => {
+const fresh = (order: ("chronology" | "periods" | "custom")[], calendars: object): Fresh => {
   const factory = <Fresh>(
     (<never>(
       order.reduce(
         (current, name) =>
-          name === "shift"
-            ? current.with(shift)
+          name === "periods"
+            ? current.with(periods)
             : name === "custom"
               ? current.with(customChronology)
               : current.with(chronology),
@@ -614,9 +614,9 @@ const isolated = async (calendars: object): Promise<Fresh> => {
 
 describe("customChronology installed with others", () => {
   it.each([
-    ["chronology", "shift", "custom"],
-    ["chronology", "custom", "shift"],
-  ] as const)("should work with shift in the order %s, %s, %s", async (...order) => {
+    ["chronology", "periods", "custom"],
+    ["chronology", "custom", "periods"],
+  ] as const)("should work with periods in the order %s, %s, %s", async (...order) => {
     const lib = fresh([...order], { "fiscal-445": fiscal });
     const date = lib("2024-08-12", { zone: "UTC" });
 
@@ -625,28 +625,28 @@ describe("customChronology installed with others", () => {
     expect(date.chronology("persian").year()).toBe(1403);
     expect(date.format("YYYY-MM-DD MMMM")).toBe("2024-08-12 August");
 
-    const shifted = lib.shifted("2024-08-12T03:00", { year: "08-01" }, { zone: "UTC" });
+    const taxYear = lib.periods("2024-08-12T03:00", { year: "08-01" }, { zone: "UTC" });
 
-    expect(shifted.year()).toBe(2025);
-    expect(shifted.format("MMMM")).toBe("August");
-    expect(shifted.unshift().year()).toBe(2024);
+    expect(taxYear.year()).toBe(2025);
+    expect(taxYear.format("MMMM")).toBe("August");
+    expect(taxYear.withoutPeriods().year()).toBe(2024);
   });
 
   it.each([
-    ["chronology", "shift", "custom"],
-    ["chronology", "custom", "shift"],
+    ["chronology", "periods", "custom"],
+    ["chronology", "custom", "periods"],
   ] as const)(
-    "should make a shifted instance in another calendar invalid in the order %s, %s, %s",
+    "should make an instance with periods in another calendar invalid in the order %s, %s, %s",
     async (...order) => {
       const lib = fresh([...order], { "fiscal-445": fiscal });
-      const shifted = lib.shifted("2024-08-12T03:00", { year: "08-01" }, { zone: "UTC" });
+      const taxYear = lib.periods("2024-08-12T03:00", { year: "08-01" }, { zone: "UTC" });
       const plain = lib("2024-08-12", { zone: "UTC" });
 
       // NOTE: The same as in a built-in calendar.
-      expect(lib(shifted, { chronology: "persian" }).isValid()).toBe(false);
-      expect(lib(shifted, { chronology: <never>"fiscal-445" }).isValid()).toBe(false);
-      expect(lib(shifted, { chronology: <never>"fiscal-445" }).format()).toBe("Invalid Date");
-      expect(lib(shifted, { chronology: <never>"fiscal-445" }).year()).toBeNaN();
+      expect(lib(taxYear, { chronology: "persian" }).isValid()).toBe(false);
+      expect(lib(taxYear, { chronology: <never>"fiscal-445" }).isValid()).toBe(false);
+      expect(lib(taxYear, { chronology: <never>"fiscal-445" }).format()).toBe("Invalid Date");
+      expect(lib(taxYear, { chronology: <never>"fiscal-445" }).year()).toBeNaN();
       // NOTE: An instance in the ISO or a custom calendar is fine.
       expect(lib(plain, { chronology: <never>"fiscal-445" }).format("YYYY-MM-DD")).toBe(
         "2024-08-15"
@@ -657,12 +657,12 @@ describe("customChronology installed with others", () => {
     }
   );
 
-  it("should install chronology as a dependency, after shift", () => {
-    const lib = fresh(["shift", "custom"], { "fiscal-445": fiscal });
+  it("should install chronology as a dependency, after periods", () => {
+    const lib = fresh(["periods", "custom"], { "fiscal-445": fiscal });
     const date = lib("2024-08-12", { zone: "UTC" });
 
     expect(date.chronology("fiscal-445").format("YYYY-MM-DD")).toBe("2024-08-15");
-    expect(lib.shifted("2024-08-12", { year: "08-01" }, { zone: "UTC" }).year()).toBe(2025);
+    expect(lib.periods("2024-08-12", { year: "08-01" }, { zone: "UTC" }).year()).toBe(2025);
   });
 
   it("should register calendars for every factory that has the addon, and only for those", () => {

@@ -25,7 +25,7 @@ export default <yuga.RecurrencePack>{
     toLast: { 2: "penúltim", 3: "antepenúltim", other: "{n}è des del final" },
     weekStart: "la setmana comença el {day}",
     extraDates: { one: "amb {n} data addicional", other: "amb {n} dates addicionals" },
-    exceptDates: { one: "excepte {n} data", other: "excepte {n} dates" },
+    excludeDates: { one: "excepte {n} data", other: "excepte {n} dates" },
     and: "",
     ordinal: { D: "{n}", one: "{n}r", two: "{n}n", few: "{n}t", other: "{n}è" },
     inMonths: [

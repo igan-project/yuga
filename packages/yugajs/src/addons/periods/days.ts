@@ -1,4 +1,4 @@
-// NOTE: Hinnant's day numbers of `yugajs/addons/shift`, a copy of the ones of
+// NOTE: Hinnant's day numbers of `yugajs/addons/periods`, a copy of the ones of
 // `yugajs/addons/chronology` in a module of their own (not an entry point, bundled into the entry,
 // two entries sharing a module would make a chunk of it). `tests/unit/duplicated-helpers.test.ts`
 // pins the copies.

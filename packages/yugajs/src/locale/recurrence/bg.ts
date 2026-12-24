@@ -36,10 +36,10 @@ export default <yuga.RecurrencePack>{
     },
     weekStart: "седмицата започва в {day}",
     extraDates: { one: "с {n} допълнителна дата", other: "с {n} допълнителни дати" },
-    exceptDates: { one: "без {n} дата", other: "без {n} дати" },
+    excludeDates: { one: "без {n} дата", other: "без {n} дати" },
     and: "",
     ordinal: { 0: "{n}-та", 3: "{n}-та", 6: "{n}-та", other: "{n}-ти" },
     order:
-      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {except}",
+      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {exclude}",
   },
 };

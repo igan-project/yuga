@@ -42,7 +42,7 @@ export default <yuga.RecurrencePack>{
     toLast: { 2: { D: "predposledný", other: "{ordinal} od konca" }, other: "{ordinal} od konca" },
     weekStart: "týždeň začína {day}",
     extraDates: "ďalšie dátumy: {n}",
-    exceptDates: "vynechané dátumy: {n}",
+    excludeDates: "vynechané dátumy: {n}",
     and: "",
     ordinal: {
       D: "{n}.",
@@ -78,6 +78,6 @@ export default <yuga.RecurrencePack>{
       "decembri",
     ],
     order:
-      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {except}",
+      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {exclude}",
   },
 };

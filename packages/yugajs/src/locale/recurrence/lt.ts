@@ -75,7 +75,7 @@ export default <yuga.RecurrencePack>{
       few: "su {n} papildomomis datomis",
       other: "su {n} papildomų datų",
     },
-    exceptDates: {
+    excludeDates: {
       one: "išskyrus {n} datą",
       few: "išskyrus {n} datas",
       other: "išskyrus {n} datų",

@@ -33,7 +33,7 @@ export default <yuga.RecurrencePack>{
     toLast: { 2: "ბოლოსწინა", other: "ბოლოდან მე-{n}" },
     weekStart: "კვირა იწყება {day}",
     extraDates: "{n} დამატებითი თარიღით",
-    exceptDates: "{n} თარიღის გამოკლებით",
+    excludeDates: "{n} თარიღის გამოკლებით",
     and: "",
     ordinal: { one: "{n}-ლ", other: "მე-{n}" },
     onDays: ["კვირას", "ორშაბათს", "სამშაბათს", "ოთხშაბათს", "ხუთშაბათს", "პარასკევს", "შაბათს"],

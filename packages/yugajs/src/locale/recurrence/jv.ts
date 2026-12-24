@@ -25,7 +25,7 @@ export default <yuga.RecurrencePack>{
     toLast: { D: "dina kaping {n} saka pungkasan", other: "kaping {n} saka pungkasan" },
     weekStart: "minggu diwiwiti ing dina {day}",
     extraDates: "kanthi {n} tanggal tambahan",
-    exceptDates: "ora kalebu {n} tanggal",
+    excludeDates: "ora kalebu {n} tanggal",
     and: "",
     ordinal: { D: "dina kaping {n}", other: "kaping {n}" },
   },

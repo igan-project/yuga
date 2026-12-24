@@ -27,7 +27,7 @@ const words: yugaType.RecurrenceWords = {
   toLast: "{ordinal} to last",
   weekStart: "week starts on {day}",
   extraDates: { one: "with {n} additional date", other: "with {n} additional dates" },
-  exceptDates: { one: "excluding {n} date", other: "excluding {n} dates" },
+  excludeDates: { one: "excluding {n} date", other: "excluding {n} dates" },
   and: "and",
 };
 // NOTE: What a locale has no pack for: only what `Intl` gives (names, unit nouns, lists, dates, times
@@ -55,12 +55,12 @@ const intlWords: yugaType.RecurrenceWords = {
   toLast: "-{n}",
   weekStart: "[{day}]",
   extraDates: "+{n}",
-  exceptDates: "-{n}",
+  excludeDates: "-{n}",
   and: "",
   ordinal: "{n}",
 };
 const order =
-  "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {skip} {at} {from} {until} {count} {position} {weekStart} {extra} {except}";
+  "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {skip} {at} {from} {until} {count} {position} {weekStart} {extra} {exclude}";
 
 const units = <const>{ yearly: "y", monthly: "M", weekly: "w", daily: "d", hourly: "h" };
 /**
@@ -112,7 +112,7 @@ export const humanize = (
 ): string => {
   const { frequency, interval, count, until, byMonth, byWeekNumber, byYearDay, byMonthDay, byDay } =
     rule;
-  const { byHour, byMinute, bySecond, byPosition, weekStart, dates, except, start, allDay } = rule;
+  const { byHour, byMinute, bySecond, byPosition, weekStart, dates, exclude, start, allDay } = rule;
   // NOTE: The locale in the factory of the rule (its packs), `en` for a name nothing registered.
   const locale = <yugaType.Locale<"recurrence">>(
     ((<yugaType.YugaClass<"locales">>start.constructor).f.locales[start.$l] ?? en)
@@ -336,9 +336,9 @@ export const humanize = (
     parts["extra"] = fill(pick(w.extraDates, plural.select(dates.length)), {
       n: digits(dates.length),
     });
-  if (except.length)
-    parts["except"] = fill(pick(w.exceptDates, plural.select(except.length)), {
-      n: digits(except.length),
+  if (exclude.length)
+    parts["exclude"] = fill(pick(w.excludeDates, plural.select(exclude.length)), {
+      n: digits(exclude.length),
     });
 
   if (terse) return Object.values(parts).filter(Boolean).join(" · ");

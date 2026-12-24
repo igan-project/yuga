@@ -87,7 +87,7 @@ export default <yuga.RecurrencePack>{
       many: "مع {n} تاريخًا إضافيًا",
       other: "مع {n} تاريخ إضافي",
     },
-    exceptDates: {
+    excludeDates: {
       one: "باستثناء تاريخ واحد",
       two: "باستثناء تاريخين",
       few: "باستثناء {n} تواريخ",

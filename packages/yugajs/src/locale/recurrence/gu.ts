@@ -33,10 +33,10 @@ export default <yuga.RecurrencePack>{
     toLast: "છેલ્લેથી {ordinal}",
     weekStart: "અઠવાડિયું {day}થી શરૂ થાય છે",
     extraDates: "{n} વધારાની તારીખ સાથે",
-    exceptDates: "{n} તારીખ સિવાય",
+    excludeDates: "{n} તારીખ સિવાય",
     and: "",
     ordinal: { one: "{n}લા", two: "{n}જા", few: "{n}થા", many: "{n}ઠ્ઠા", other: "{n}મા" },
     order:
-      "{from} {every} {on} {in} {monthDay} {yearDay} {weekNumber} {skip} {position} {at} {until} {count} {weekStart} {extra} {except}",
+      "{from} {every} {on} {in} {monthDay} {yearDay} {weekNumber} {skip} {position} {at} {until} {count} {weekStart} {extra} {exclude}",
   },
 };

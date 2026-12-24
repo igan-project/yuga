@@ -25,7 +25,7 @@ export default <yuga.RecurrencePack>{
     toLast: { D: "နောက်ဆုံးမှ {n} ရက်မြောက်", other: "နောက်ဆုံးမှ {n} ခုမြောက် " },
     weekStart: "အပတ်ကို {day}မှ စတင်သည်",
     extraDates: "ထပ်တိုးရက် {n} ရက်",
-    exceptDates: "ချန်လှပ်ရက် {n} ရက်",
+    excludeDates: "ချန်လှပ်ရက် {n} ရက်",
     and: "",
     onDays: ["တနင်္ဂနွေနေ့", "တနင်္လာနေ့", "အင်္ဂါနေ့", "ဗုဒ္ဓဟူးနေ့", "ကြာသပတေးနေ့", "သောကြာနေ့", "စနေနေ့"],
     inMonths: [

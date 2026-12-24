@@ -29,7 +29,7 @@ export default <yuga.RecurrencePack>{
       few: "cu {n} date suplimentare",
       other: "cu {n} de date suplimentare",
     },
-    exceptDates: { one: "fără {n} dată", few: "fără {n} date", other: "fără {n} de date" },
+    excludeDates: { one: "fără {n} dată", few: "fără {n} date", other: "fără {n} de date" },
     and: "",
     ordinal: { D: "{n}", one: "prima", other: "a {n}-a" },
   },
