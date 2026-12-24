@@ -25,10 +25,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { checkRatio, stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
 
-const node = Boolean(
-  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
-);
-
 const yuga = base.with(
   bounds,
   dayOfYear,
@@ -2220,27 +2216,26 @@ describe("Never throws", () => {
       expect(date.set("date", own + 1).isValid()).toBe(false);
     });
 
-    // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), its
-    // years read before are kept, and which an earlier test of a shuffled run read is not known:
-    // these two tests need years no one has read, so they run in Node.js only. The real dates are
-    // read after (a year the engine can't read is Temporal's, the same dates).
-    it.skipIf(!node)("should use Temporal's date when a month has a day 0", async () => {
+    // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), so its
+    // years read before are kept: each of these two tests has a year (3777, 4321) no other test
+    // reads. The real dates are read after (a year the engine can't read is Temporal's, the same dates).
+    it("should use Temporal's date when a month has a day 0", async () => {
       const fresh = await load();
       let calls = 0;
 
       // NOTE: WebKit has months with a day 0 (2057-09-28 is the Chinese M09 0): not 29 or 30 days.
       fake(([year, , , id]) => {
-        if (id !== "chinese" || year !== 1881 || ++calls !== 2) return undefined;
+        if (id !== "chinese" || year !== 3777 || ++calls !== 2) return undefined;
 
-        const date = new PlainDate(...(<ConstructorParameters<typeof PlainDate>>[1881, 1, 1, id]));
+        const date = new PlainDate(...(<ConstructorParameters<typeof PlainDate>>[3777, 1, 1, id]));
 
         return new Proxy(date, {
           get: (target, key) => (key === "day" ? 0 : Reflect.get(target, key)),
         });
       });
 
-      const date = fresh.utc("1881-03-10").chronology("chinese");
-      const real = yuga.utc("1881-03-10").chronology("chinese");
+      const date = fresh.utc("3777-03-10").chronology("chinese");
+      const real = yuga.utc("3777-03-10").chronology("chinese");
 
       expect(calls).toBeGreaterThan(1);
       expect([date.year(), date.month(), date.date()]).toEqual([
@@ -2251,31 +2246,28 @@ describe("Never throws", () => {
       expect(date.isValid()).toBe(true);
     });
 
-    it.skipIf(!node)(
-      "should use Temporal's date when the engine can't read the first date of a year",
-      async () => {
-        const fresh = await load();
-        let failed = false;
+    it("should use Temporal's date when the engine can't read the first date of a year", async () => {
+      const fresh = await load();
+      let failed = false;
 
-        // NOTE: The first read of the first day of a Chinese year fails: the year has no months.
-        fake(([year, , , id]) => {
-          if (id === "chinese" && !failed && year === 1873) {
-            failed = true;
-            throw new RangeError("Failed to read calendar fields");
-          }
-        });
+      // NOTE: The first read of the first day of a Chinese year fails: the year has no months.
+      fake(([year, , , id]) => {
+        if (id === "chinese" && !failed && year === 4321) {
+          failed = true;
+          throw new RangeError("Failed to read calendar fields");
+        }
+      });
 
-        const date = fresh.utc("1873-03-10").chronology("chinese");
-        const real = yuga.utc("1873-03-10").chronology("chinese");
+      const date = fresh.utc("4321-03-10").chronology("chinese");
+      const real = yuga.utc("4321-03-10").chronology("chinese");
 
-        expect(failed).toBe(true);
-        expect([date.year(), date.month(), date.date()]).toEqual([
-          real.year(),
-          real.month(),
-          real.date(),
-        ]);
-      }
-    );
+      expect(failed).toBe(true);
+      expect([date.year(), date.month(), date.date()]).toEqual([
+        real.year(),
+        real.month(),
+        real.date(),
+      ]);
+    });
 
     it("should write a month before the first of a year the engine can't read the year before", async () => {
       const fresh = await load();

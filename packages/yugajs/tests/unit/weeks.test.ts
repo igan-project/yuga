@@ -26,7 +26,7 @@ import "moment/locale/fr.js";
 import "moment/locale/he.js";
 import "moment/locale/ja.js";
 import { describe, expect, it } from "vitest";
-import { useSystemZone } from "./helpers.js";
+import { isNode, useSystemZone } from "./helpers.js";
 
 // NOTE: Loading a Moment.js locale makes it the global one.
 moment.locale("en");
@@ -394,11 +394,7 @@ describe("week and date in one format", () => {
 });
 
 // NOTE: Node.js only: the system zone can't be changed in a browser.
-const node = Boolean(
-  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
-);
-
-describe.runIf(node)("The week parsed in a system time zone ahead of UTC", () => {
+describe.runIf(isNode)("The week parsed in a system time zone ahead of UTC", () => {
   it("should be the week of the date as written, whatever the zone's offset", () => {
     // NOTE: A Sunday and a Monday, en's weeks start on Sunday: 2024-01-07 is in week 2.
     for (const zone of ["UTC", "Asia/Tokyo", "Pacific/Kiritimati", "Pacific/Pago_Pago"]) {
