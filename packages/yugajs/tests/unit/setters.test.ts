@@ -2,7 +2,6 @@ import { format } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { setters } from "@/addons/setters/index.js";
-import { duration } from "@/addons/duration/index.js";
 import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone.js";
@@ -74,9 +73,9 @@ describe("Setters addon", () => {
   });
 
   it("should be installed by the addons that need it", () => {
-    const withDuration = base.with(duration).utc("2024-05-15T10:20");
+    const withWeeks = base.with(weeks).utc("2024-05-15T10:20");
 
-    expect(withDuration.hour(5).hour()).toBe(5);
+    expect(withWeeks.hour(5).hour()).toBe(5);
   });
 });
 

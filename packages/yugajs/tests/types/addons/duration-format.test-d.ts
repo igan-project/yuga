@@ -6,8 +6,10 @@ import { durationFormat } from "yugajs/addons/duration-format";
 // NOTE: Installs the duration addon too, its types come with this import.
 const factory = yuga.with(durationFormat);
 
-const other: yuga.Duration<"durationFormat" | "duration" | "locales" | "setters"> =
-  factory.duration(5, "minutes");
+const other: yuga.Duration<"durationFormat" | "duration" | "locales"> = factory.duration(
+  5,
+  "minutes"
+);
 
 // NOTE: `Intl.DurationFormat`'s options, every style and the per-unit ones.
 const options: Intl.DurationFormatOptions = {
@@ -60,7 +62,7 @@ const digits: yuga.DurationPrecision = 3;
 const settings: yuga.DurationFormatSettings<
   number,
   string,
-  "durationFormat" | "duration" | "locales" | "setters"
+  "durationFormat" | "duration" | "locales"
 > = {
   precision: computed,
 };
@@ -112,7 +114,7 @@ export const trims: string[] = [
 const trimSettings: yuga.DurationFormatSettings<
   number,
   string,
-  "durationFormat" | "duration" | "locales" | "setters"
+  "durationFormat" | "duration" | "locales"
 > = {
   trim: wideTrim,
 };
@@ -145,6 +147,6 @@ test("addons/duration-format types", () => {
 test("addons/duration-format types install the duration addon", () => {
   expectTypeOf(factory.duration).toBeFunction();
   expectTypeOf(factory().add(other)).toEqualTypeOf<
-    yuga.Yuga<"durationFormat" | "duration" | "locales" | "setters">
+    yuga.Yuga<"durationFormat" | "duration" | "locales">
   >();
 });

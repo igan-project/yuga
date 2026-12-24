@@ -8,7 +8,7 @@ import en from "yugajs/locale/range/en";
 
 const yuga = base.with(interval);
 
-type Ids = "interval" | "duration" | "diff" | "bounds" | "format" | "locales" | "setters";
+type Ids = "interval" | "duration" | "diff" | "bounds" | "format" | "locales";
 type Interval = yugaType.Interval<Ids>;
 type Instance = yugaType.Yuga<Ids>;
 

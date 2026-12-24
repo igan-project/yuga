@@ -899,7 +899,7 @@ function format(
   return output.join("").replace(/^[, :.]+|([^, :.])[, :.]+$/g, "$1");
 }
 
-type Id = "durationFormat" | "duration" | "locales" | "setters";
+type Id = "durationFormat" | "duration" | "locales";
 
 /**
  * Formats durations, `duration.toLocaleString(options)` with `Intl.DurationFormat` and

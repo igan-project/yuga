@@ -1,7 +1,6 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import type { Writable } from "../../internal.js";
 import { locales } from "yugajs/addons/locales";
-import { setters } from "yugajs/addons/setters";
 import {
   relativeWords,
   wordsOptions,
@@ -840,22 +839,22 @@ const dayCount = (year: number, month: number, date: number): number => {
  * years and months in a copy in UTC, its months aren't ISO's.
  */
 const moveDate = (
-  instance: yugaType.Yuga<"setters">,
+  instance: yugaType.Yuga,
   years: number,
   months: number,
   days: number
-): yugaType.Yuga<"setters"> => {
+): yugaType.Yuga => {
   if (years || months) {
     // NOTE: perf, years or months alone are one move of the instance, already resolved once.
     if (!days && !years !== !months)
       return years ? instance.add(years, "y") : instance.add(months, "M");
 
-    if (<number>(<Writable>(<yugaType.Yuga>instance)).$c?.length > 10) {
+    if (<number>(<Writable>instance).$c?.length > 10) {
       const wall = instance.utc(true);
       let moved = wall.add(years, "y").add(months, "M");
 
-      if (years && months && moved.date() < wall.date())
-        moved = moved.date(Math.min(wall.date(), moved.daysInMonth()));
+      if (years && months && moved.D < wall.D)
+        moved = moved.add(Math.min(wall.D, moved.daysInMonth()) - moved.D, "d");
       days += Math.round((moved.valueOf() - wall.valueOf()) / 864e5);
     } else {
       const year = instance.year();
@@ -873,7 +872,7 @@ const moveDate = (
   return days === 0 ? instance : instance.add(days, "d");
 };
 
-type Id = "duration" | "locales" | "setters";
+type Id = "duration" | "locales";
 
 /**
  * Durations, Day.js's `duration` plugin: `yuga.duration()`, `yuga.isDuration()` and
@@ -956,14 +955,9 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: Rounded each the same as `add(weeks, "w")` and `add(days, "d")`.
         const days = Math.round((d["w"] || 0) * sign * 7) + Math.round((d["d"] || 0) * sign);
 
-        return moveDate(
-          <yugaType.Yuga<"setters">>instance,
-          (d["y"] || 0) * sign,
-          (d["M"] || 0) * sign,
-          days
-        ).add(time);
+        return moveDate(instance, (d["y"] || 0) * sign, (d["M"] || 0) * sign, days).add(time);
       },
     });
   },
-  [locales, setters]
+  [locales]
 );
