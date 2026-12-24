@@ -1,4 +1,4 @@
-<a href="https://yuga.igan.dev"><img src="https://yuga.igan.dev/og.png" alt="yuga: a modern date and time API on Temporal" width="100%"></a>
+<a href="https://yuga.igan.dev"><img src="https://raw.githubusercontent.com/igan-project/atmospherics/main/brand/banners/yuga.png" alt="yuga: a modern date and time API on Temporal" width="100%"></a>
 
 <p align="center">
   <a href="https://yuga.igan.dev"><b>DOCS</b></a>
