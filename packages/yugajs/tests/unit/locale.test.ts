@@ -1546,8 +1546,10 @@ describe("date.locale, the warning of a factory without packs", () => {
       intl
         .locale("fy", [{ ...marked, tag: "fy" }])("2024-05-15")
         .locale("fy");
-      intl.locale(frPack)("2024-05-15").locale("fr");
-      intl.locale(frPack)("2024-05-15").locale("fr-CA");
+      const french = intl.locale("fr", [{ ...marked, tag: "fr" }]);
+
+      french("2024-05-15").locale("fr");
+      french("2024-05-15").locale("fr-CA");
       intl("2024-05-15").locale("en");
 
       for (const tag of ["fy", "fr", "fr-CA", "en"]) expect(about(warn, tag)).toEqual([]);
