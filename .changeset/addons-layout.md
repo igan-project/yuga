@@ -15,4 +15,3 @@
 
 - `yugajs/addons` is one entry of every addon, as named exports: `import { recurrence, duration } from "yugajs/addons"`. A bundler keeps only the addons you use, each costs what it does through its own `yugajs/addons/<name>`. Without a bundler (Node.js, a test runner, a CDN) it loads all of them, use `yugajs/addons/<name>` there.
 - `templateFor`, `intlNameOf`, `rtfOf`, `unitWords`, `relativeWords` and `weekYear` are no longer exported: the code addons share is internal, and the addons import each other only when one depends on the other (`duration` for `duration-format`, `interval` and `precise-diff`).
-- The types of `yugajs/addons/custom-chronology` are renamed so they don't read like the `calendar` addon's: `Calendar`, `CalendarDate`, `CalendarFields` and `CalendarNames` are `CustomChronology`, `CustomChronologyDate`, `CustomChronologyFields` and `CustomChronologyNames`.

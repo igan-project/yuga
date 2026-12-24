@@ -2,11 +2,21 @@
 "yugajs": minor
 ---
 
-Choosing a locale is synchronous, and the app imports the packs (#586). `yuga.locale(tag)` returns the new factory at once (no promise), printing the engine's text plus the packs that factory already has. `await yuga.locale(tag, { preload })` (unreleased) and the `import()` tables inside the addons are gone: a bundler no longer emits a chunk for every pack, the app chooses its own split points.
+Every engine can print the same, CLDR text with opt-in **locale packs** (#444, #586): month and weekday names, date templates, day periods, relative time, duration text, date ranges and rule descriptions. Everything works without them, in every locale: the text is then the engine's own, and engines differ (Safari's Apple data, older ICU). A pack is a fix for that, and an app pays only for the ones it imports.
 
-- `import fr from "yugajs/locale/fr"` holds every pack for that locale (words, duration, range, recurrence, the kinds that have text for it): `yuga.locale(fr)`. A module namespace is taken too, `yuga.locale(await import("yugajs/locale/fr"))`, for a lazy import.
-- Per kind, `yugajs/locale/<kind>/<tag>` (unchanged paths) are passed as an array: `yuga.locale("fr", [frRange, frWords])`. Each pack says its kind and tag.
-- A pack for an addon the factory doesn't have is ignored, nothing throws. A tag the factory has packs for keeps them: `yuga.locale(fr).locale("en").locale("fr")` prints CLDR's French again.
-- `yuga("2024-05-15").locale("fr")` is still synchronous and uses its factory's packs; in development it warns once when that factory has none, pointing at the `yugajs/locale/<tag>` that holds the packs, and says nothing for a language that has no packs.
-- Setting a factory's locale and back no longer waits on a promise (#575).
-- `yuga.locale.load(tag)` of 0.4.0: the codemod rewrites a call with a literal tag to `import fr from "yugajs/locale/fr"` and `yuga.locale(fr)`.
+`yuga.locale(pack)` returns a factory that has the pack and whose locale is its tag:
+
+```ts
+import { yuga as base } from "yugajs";
+import { format } from "yugajs/addons";
+import fr from "yugajs/locale/fr";
+
+const yuga = base.with(format).locale(fr);
+
+yuga("2024-05-15").format("dddd D MMMM"); // "mercredi 15 mai"
+```
+
+- `yugajs/locale/<tag>` holds every pack of a tag. `yuga.locale(await import("yugajs/locale/fr"))` loads it lazily, the app chooses its own split points.
+- One kind at a time, `yugajs/locale/<kind>/<tag>` (`words`, `duration`, `range` for `formatRange` of intervals, `recurrence` for `humanize()` of rules), passed as an array: `yuga.locale("fr", [frRange, frRecurrence])`.
+- Packs belong to factories and are inherited through `with`, `locale`, `tz.default` and `chronology`. A pack for an addon the factory doesn't have is ignored, nothing throws.
+- `yuga("2024-05-15").locale("fr")` uses its factory's packs; in development it warns once when that factory has none for a language that has them.
