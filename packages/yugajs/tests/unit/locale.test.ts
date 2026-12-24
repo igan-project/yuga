@@ -1457,6 +1457,8 @@ describe("yuga.locale, a tag, a pack or packs", () => {
     );
     expect(intl.locale("fr-CA", [fr])("2024-01-15").locale("fr-CA").format("ddd")).toBe("b");
 
+    expect(intl.locale("not a tag!", [{ kind: "words", tag: "not a tag!" }]).locale()).toBe("en");
+
     for (const tag of ["__proto__", "constructor", "toString"]) {
       expect(typeof intl.locale("fr", [{ kind: "words", tag }])).toBe("function");
       expect(typeof intl.locale(tag, [fr])).toBe("function");
