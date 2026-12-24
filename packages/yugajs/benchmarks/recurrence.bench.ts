@@ -127,24 +127,33 @@ describe("Recurrence conflicts", () => {
     hooks.force = false;
   });
 
+  // NOTE: Generated, this pair takes about 200 ms a call (4 times that on CI's machines), so 64
+  // samples passed the 60 s limit of a test.
+  const slow = new Set(["every 12th day in Kolkata against secondly at :30 in New York, to 2030"]);
+
   for (const [name, [a, b]] of Object.entries(pairs)) {
     const first = yuga.recurrence(a);
     const second = yuga.recurrence(b);
 
     test(
       `conflicts, ${name}`,
-      compare({
-        calculated: () => {
-          hooks.force = false;
+      compare(
+        {
+          calculated: () => {
+            hooks.force = false;
 
-          return first.conflicts(second);
-        },
-        generated: () => {
-          hooks.force = true;
+            return first.conflicts(second);
+          },
+          generated: () => {
+            hooks.force = true;
 
-          return first.conflicts(second);
+            return first.conflicts(second);
+          },
         },
-      })
+        undefined,
+        undefined,
+        slow.has(name) ? 16 : undefined
+      )
     );
   }
 });
