@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.WordsPack>{
+  kind: "words",
+  tag: "en-JP",
   formats: {
     LT: "H:mm",
     LTS: "H:mm:ss",

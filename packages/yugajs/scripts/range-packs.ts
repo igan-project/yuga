@@ -10,8 +10,7 @@
 //   pnpm range-packs:update              makes the packs from the cache
 //   pnpm range-packs:update --out <dir>  writes the files to a directory (no formatting)
 //
-// NOTE: The generator is the only source of `src/locale/range` (the packs), `src/addons/interval/packs.ts` (their
-// loaders): a run
+// NOTE: The generator is the only source of `src/locale/range` (the packs): a run
 // from the cache (and the same Node.js, whose ICU writes the thin spaces of `t`) leaves `git diff` of them empty, a change in them is made here and the files
 // are made again. The packs have every option set (`options.ts`) an engine writes another text for
 // than Node.js does, thin and no-break spaces of the dash included.
@@ -105,7 +104,7 @@ if (command === "probe") {
   const at = rest.indexOf("--out");
   const directory = at < 0 ? own : pathToFileURL(`${resolve(rest[at + 1]!)}/`);
   const { patterns, chainOf } = await load();
-  const { files, loaders } = generate(
+  const { files } = generate(
     {
       node: read<Probe>("node"),
       mac: read<Probe>("webkit-mac"),
@@ -119,21 +118,12 @@ if (command === "probe") {
 
   mkdirSync(directory, { recursive: true });
 
-  if (at < 0) {
-    writeFileSync(new URL("../src/addons/interval/packs.ts", import.meta.url), loaders);
-  }
-
   for (const [file, text] of Object.entries(files)) writeFileSync(new URL(file, directory), text);
 
   if (at < 0)
     execFileSync(
       "pnpm",
-      [
-        "exec",
-        "oxfmt",
-        "packages/yugajs/src/locale/range",
-        "packages/yugajs/src/addons/interval/packs.ts",
-      ],
+      ["exec", "oxfmt", "packages/yugajs/src/locale/range"],
       {
         cwd: new URL("../../../", import.meta.url),
         stdio: "inherit",

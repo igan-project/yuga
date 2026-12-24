@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RangePack>{
+  kind: "range",
+  tag: "zh-SG",
   range: {
     ".F": "|||1年3月D日X|~",
     ".Fm": "1年3月D日X PH:N:S至1年3月D日X PH:N:S|~|~",

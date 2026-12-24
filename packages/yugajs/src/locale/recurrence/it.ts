@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RecurrencePack>{
+  kind: "recurrence",
+  tag: "it",
   recurrence: {
     every: "ogni {unit}",
     weekday: "ogni giorno feriale",

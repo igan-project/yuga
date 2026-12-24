@@ -1,6 +1,7 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { duration } from "yugajs/addons/duration";
-import { locales, registerPacks } from "yugajs/addons/locales";
+import { locales } from "yugajs/addons/locales";
+import { takePacks } from "../../shared/packs.js";
 import { decimalsOf } from "../locales/decimals.js";
 import { intlName } from "../locales/intl-name.js";
 
@@ -54,7 +55,8 @@ declare module "yugajs" {
     /**
      * A pack of `toLocaleString`'s words, merged into a locale: `yuga.define({ locales: { de } })`.
      */
-    export interface DurationFormatPack {
+    export interface DurationFormatPack extends Pack {
+      readonly kind: "duration";
       duration: DurationFormatter;
     }
 
@@ -918,8 +920,8 @@ export const durationFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, factory) => {
     const { duration: create } = factory;
 
-    // NOTE: The packs of the languages, loaded by `yuga.locale(tag)`.
-    registerPacks(factory, "duration", () => import("./packs.js"));
+    // NOTE: The factory keeps the duration packs it is given (`yuga.locale(tag, packs)`).
+    takePacks(factory, "duration");
     // NOTE: The prototype of the factory's own duration class (`duration` makes one per factory), the
     // addon doesn't export its class. Nothing is shared with another factory.
     const prototype = <Record<string, unknown>>Object.getPrototypeOf(create());

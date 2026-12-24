@@ -2,6 +2,8 @@ import { type yuga } from "yugajs";
 import { build } from "../../addons/duration-format/build.js";
 
 export default <yuga.DurationFormatPack>{
+  kind: "duration",
+  tag: "hi",
   duration: build({
     l: { n: "{0} नैनो सेकंड", L: [" और ", ", ", ", ", ", और "] },
     s: { u: "{0} μs", n: "{0} नैनो से॰" },

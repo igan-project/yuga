@@ -3,6 +3,8 @@ import { build } from "../../addons/duration-format/build.js";
 
 // NOTE: Arabic with the digits the region writes (Arabic-Indic ones), the engine's own: `ar` has Latin digits.
 export default <yuga.DurationFormatPack>{
+  kind: "duration",
+  tag: "ar-BH",
   duration: build({
     n: {
       y: "{0} سنة",

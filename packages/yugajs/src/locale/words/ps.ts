@@ -2,6 +2,8 @@ import { type yuga } from "yugajs";
 import { periods } from "../../addons/locales/periods.js";
 
 export default <yuga.WordsPack>{
+  kind: "words",
+  tag: "ps",
   meridiem: periods("غ.م.|غ.و."),
   relativeWords: {
     second: {

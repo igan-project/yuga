@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RangePack>{
+  kind: "range",
+  tag: "ga",
   range: {
     ".M@hebrew": "D 5 1 – D 5 1 G|D 5 – D 5 1 G|D – D 5 1 G",
     ".S": "E/4/2 – E/4/2|~|D/4/2 – D/4/2|D/3/2|~",

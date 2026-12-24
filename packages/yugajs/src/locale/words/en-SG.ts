@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.WordsPack>{
+  kind: "words",
+  tag: "en-SG",
   monthsShort: [
     "Jan",
     "Feb",

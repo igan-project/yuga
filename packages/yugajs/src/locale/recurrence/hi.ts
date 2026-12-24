@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RecurrencePack>{
+  kind: "recurrence",
+  tag: "hi",
   recurrence: {
     every: {
       y: { one: "हर साल", other: "हर {n} साल" },

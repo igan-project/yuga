@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RecurrencePack>{
+  kind: "recurrence",
+  tag: "ca",
   recurrence: {
     every: "cada {unit}",
     weekday: "cada dia feiner",

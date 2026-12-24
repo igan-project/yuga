@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RangePack>{
+  kind: "range",
+  tag: "zh-Hans-HK",
   range: {
     ".F": "|||1年3月D日X|~",
     ".sH": "|||K:N–K:N|~",

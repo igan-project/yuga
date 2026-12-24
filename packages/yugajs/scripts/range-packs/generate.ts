@@ -683,7 +683,7 @@ export const generate = (
   probes: Probes,
   range: Patterns,
   chainOf: Chain
-): { files: { [file: string]: string }; loaders: string } => {
+): { files: { [file: string]: string } } => {
   const patterns = patternsOf(probes.node, range);
   const packs = packsOf(probes, patterns, thinsOf(range), chainOf);
   const files: { [file: string]: string } = {};
@@ -737,29 +737,10 @@ export const generate = (
 
     made[tag] = true;
     files[`${tag}.ts`] =
-      `import { type yuga } from "yugajs";\n\nexport default <yuga.RangePack>{\n  range: {\n${lines
+      `import { type yuga } from "yugajs";\n\nexport default <yuga.RangePack>{\n  kind: "range",\n  tag: ${JSON.stringify(tag)},\n  range: {\n${lines
         .map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)},`)
         .join("\n")}\n  },\n};\n`;
   }
 
-  const loaders = `import type { PackLoader } from "../locales/packs.js";
-
-/**
- * The range packs of \`yugajs/locale/range/*\`, each a literal \`import()\` so that a bundler makes a chunk of
- * every one: the addon holds none of them, \`yuga.locale(tag)\` loads the one of the tag. Made by
- * \`scripts/range-packs.ts\`, do not edit it.
- */
-export default <Record<string, PackLoader>>{
-${Object.keys(files)
-  .map((file) => file.replace(/\.ts$/, ""))
-  .toSorted((a, b) => (a < b ? -1 : 1))
-  .map(
-    (tag) =>
-      `  ${/^[a-z]+$/.test(tag) ? tag : JSON.stringify(tag)}: () => import("../../locale/range/${tag}.js"),`
-  )
-  .join("\n")}
-};
-`;
-
-  return { files, loaders };
+  return { files };
 };

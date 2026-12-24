@@ -2,6 +2,8 @@ import { type yuga } from "yugajs";
 import { periods } from "../../addons/locales/periods.js";
 
 export default <yuga.WordsPack>{
+  kind: "words",
+  tag: "el",
   meridiem: periods("π.μ.|μ.μ."),
   monthsShort: [
     "Ιαν",

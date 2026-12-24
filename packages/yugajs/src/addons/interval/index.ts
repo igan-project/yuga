@@ -4,7 +4,7 @@ import { diff } from "yugajs/addons/diff";
 import { duration } from "yugajs/addons/duration";
 import { format as formatAddon } from "yugajs/addons/format";
 import { intlName } from "../locales/intl-name.js";
-import { registerPacks } from "../locales/packs.js";
+import { takePacks } from "../../shared/packs.js";
 import { difference, patternText, thinOf } from "./range.js";
 
 declare module "yugajs" {
@@ -232,7 +232,8 @@ declare module "yugajs" {
      * the language's name (`yuga.define({ locales: { en } })`), or loaded with `await
      * yuga.locale("en")`.
      */
-    export interface RangePack {
+    export interface RangePack extends Pack {
+      readonly kind: "range";
       range: RangeRules;
     }
 
@@ -1403,8 +1404,8 @@ const wire = (rule: object, factory: Factory): void => {
  */
 export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, yuga) => {
-    // NOTE: The range packs of the languages, loaded by `yuga.locale(tag)`.
-    registerPacks(yuga, "range", () => import("./packs.js"));
+    // NOTE: The factory keeps the range packs it is given (`yuga.locale(tag, packs)`).
+    takePacks(yuga, "range");
     yuga.interval = Object.assign(
       (
         start: yugaType.Parsable<Id> | yugaType.IntervalObject<Id>,

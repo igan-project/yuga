@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.RangePack>{
+  kind: "range",
+  tag: "dsb",
   range: {
     ".Fs": "X, D. 6 1 zeger J:N – X, D. 6 1 zeger J:N|~|~",
     ".Ls": "D. 6 1 zeger J:N – D. 6 1 zeger J:N|~|~",

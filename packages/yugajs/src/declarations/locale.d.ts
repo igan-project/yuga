@@ -69,12 +69,37 @@ declare module "yugajs" {
     }
 
     /**
+     * What every pack says of itself, so a factory files it: its kind (the addon that reads it) and
+     * the tag of its language. The packs of `yugajs/locale/<kind>/<tag>` are one each.
+     */
+    export interface Pack {
+      /**
+       * The addon that reads the pack: `words` (the locales addon), `duration`, `range` or
+       * `recurrence`.
+       */
+      readonly kind: string;
+      /**
+       * The tag the pack is of (`"fr"`, `"zh-Hant"`).
+       */
+      readonly tag: string;
+    }
+
+    /**
+     * What `yugajs/locale/<tag>` exports as its default: every pack of a tag (the kinds that have
+     * text for it), what `yuga.locale(pack)` takes.
+     */
+    export interface LocalePack {
+      readonly tag: string;
+      readonly packs: readonly Pack[];
+    }
+
+    /**
      * What a word pack (`yugajs/locale/words/fi`) holds: the text of CLDR where the engine's own
      * data differs (Apple's, in Safari, older ICU data, in Safari on Linux): names, templates, day
-     * periods and relative words. `yuga.locale(tag)` loads it and replaces the names of the locale
-     * built out of `Intl`.
+     * periods and relative words. `yuga.locale(tag, [pack])` applies it and replaces the names of
+     * the locale built out of `Intl`.
      */
-    export interface WordsPack extends Partial<
+    export interface WordsPack extends Pack, Partial<
       Pick<
         LocaleMembers,
         | "months"
@@ -87,6 +112,7 @@ declare module "yugajs" {
         | "meridiem"
       >
     > {
+      readonly kind: "words";
       /**
        * Templates of `LT`, `LTS`, `L`, `LL`, `LLL` and `LLLL` (and their short forms), CLDR's.
        */

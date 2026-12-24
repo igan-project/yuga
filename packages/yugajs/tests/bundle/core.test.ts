@@ -91,14 +91,7 @@ describe("One copy of core", () => {
       (file) =>
         !entries.includes(file) &&
         file !== "dist/addons/index.js" &&
-        !file.startsWith("dist/locale/recurrence/") &&
-        !file.startsWith("dist/locale/duration/") &&
-        !file.startsWith("dist/locale/range/") &&
-        // NOTE: The map of an addon's word packs is imported lazily by the addon, `import(\`./packs-<hash>.js\`)`
-        // (`../../` from an addon's own directory).
-        !scripts.some((own) =>
-          [`./`, `../../`].some((path) => read(own).includes(`import(\`${path}${file.slice(5)}\`)`))
-        )
+        !file.startsWith("dist/locale/")
     );
 
     expect(chunks.length).toBeGreaterThan(0);

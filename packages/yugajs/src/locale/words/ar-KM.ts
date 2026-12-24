@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.WordsPack>{
+  kind: "words",
+  tag: "ar-KM",
   formats: {
     LLL: "D MMMM YYYY [في] HH:mm",
     LLLL: "dddd، D MMMM YYYY [في] HH:mm",

@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
 
 export default <yuga.WordsPack>{
+  kind: "words",
+  tag: "zh-Hant-CN",
   formats: {
     LT: "Ah:mm",
     LTS: "Ah:mm:ss",

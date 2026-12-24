@@ -1,0 +1,88 @@
+// NOTE: Makes the per-locale entries, `src/locale/<tag>.ts` (`yugajs/locale/<tag>`): for each tag that
+// has a pack of any kind (`src/locale/<kind>/<tag>.ts`: words, duration, range, recurrence) a module whose
+// default export holds every pack of the tag, `yuga.locale(fr)`. For each kind it holds the first pack of
+// the tag's chain (`fr-CA` has the French packs, `en-KE` the ones of `en-001`), the same lookup the
+// loaders made before packs were imported by the app, and imports only the kinds that have one.
+//
+//   pnpm locale-packs:update
+//
+// NOTE: The generator is the only source of `src/locale/*.ts` (the kinds' folders hold the packs, made
+// by their own generators or kept by hand): a run leaves `git diff` empty, a change in them is made
+// here and the files are made again. Every `.ts` file directly in `src/locale` is the generator's:
+// the ones it makes are written, the others removed.
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import type { Chain } from "./range-packs/generate.ts";
+
+const kinds = ["words", "duration", "range", "recurrence"];
+const root = new URL("../src/locale/", import.meta.url);
+const cache = new URL("../.cache/locale-packs/", import.meta.url);
+
+/**
+ * The chain a tag's packs are looked up by (`chainOf` of `src/shared/locale-chain.ts`), built (with
+ * `tsdown`, to the cache) to be run, Node.js doesn't run the TypeScript of the file.
+ */
+const load = async (): Promise<Chain> => {
+  const { build } = await import("tsdown");
+
+  mkdirSync(cache, { recursive: true });
+  await build({
+    entry: { chain: fileURLToPath(new URL("../src/shared/locale-chain.ts", import.meta.url)) },
+    outDir: fileURLToPath(cache),
+    format: "esm",
+    platform: "node",
+    dts: false,
+    clean: true,
+    config: false,
+    logLevel: "silent",
+  });
+
+  const file = readdirSync(cache).find((name) => name.startsWith("chain."))!;
+
+  return ((await import(new URL(file, cache).href)) as { chainOf: Chain }).chainOf;
+};
+
+const chainOf = await load();
+const packs = Object.fromEntries(
+  kinds.map((kind) => [
+    kind,
+    new Set(
+      readdirSync(new URL(`${kind}/`, root))
+        .filter((file) => file.endsWith(".ts"))
+        .map((file) => file.replace(/\.ts$/, ""))
+    ),
+  ])
+);
+const tags = [...new Set(Object.values(packs).flatMap((set) => [...set]))].toSorted((a, b) =>
+  a < b ? -1 : 1
+);
+const files: Record<string, string> = {};
+
+for (const tag of tags) {
+  const names = chainOf(tag);
+  const found = kinds.flatMap((kind) => {
+    const name = names.find((candidate) => packs[kind]!.has(candidate));
+
+    return name ? [{ kind, name }] : [];
+  });
+
+  files[`${tag}.ts`] = `import { type yuga } from "yugajs";
+${found.map(({ kind, name }) => `import ${kind} from "./${kind}/${name}.js";`).join("\n")}
+
+export default <yuga.LocalePack>{ tag: ${JSON.stringify(tag)}, packs: [${found.map(({ kind }) => kind).join(", ")}] };
+`;
+}
+
+for (const [file, text] of Object.entries(files)) writeFileSync(new URL(file, root), text);
+
+execFileSync("pnpm", ["exec", "oxfmt", "packages/yugajs/src/locale"], {
+  cwd: new URL("../../../", import.meta.url),
+  stdio: "inherit",
+});
+
+const stale = readdirSync(root).filter((file) => file.endsWith(".ts") && !(file in files));
+
+for (const file of stale) rmSync(new URL(file, root));
+
+console.log(`${Object.keys(files).length} entries in ${fileURLToPath(root)}`);
