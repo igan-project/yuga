@@ -1810,7 +1810,7 @@ describe("packs of another tag of the same locale (#598)", () => {
     );
 
   it.skipIf(!has("es-ES"))(
-    "should use the pack of the tag itself over its locale's, when both are given",
+    "should keep one set of packs for a language and its default region, the one given later wins",
     () => {
       const intl = make();
       const language = { ...marked, tag: "es", weekdaysShort: ["a", "b", "c", "d", "e", "f", "g"] };
@@ -1819,11 +1819,101 @@ describe("packs of another tag of the same locale (#598)", () => {
         tag: "es-ES",
         weekdaysShort: ["h", "i", "j", "k", "l", "m", "n"],
       };
-      const both = intl.locale("es-ES", [language, region]);
+      const regionLast = intl.locale("es-ES", [language, region]);
+      const languageLast = make().locale("es-ES", [region, language]);
 
-      expect(aliasText(both, "es-ES")).toBe("m");
-      expect(aliasText(both, "es")).toBe("f");
-      expect(aliasText(intl.locale("es", [language]), "es-ES")).toBe("f");
+      expect(aliasText(regionLast, "es")).toBe("m");
+      expect(aliasText(regionLast, "es-ES")).toBe("m");
+      expect(aliasText(languageLast, "es")).toBe("f");
+      expect(aliasText(languageLast, "es-ES")).toBe("f");
+    }
+  );
+
+  // NOTE: `ar` writes Latin digits, `ar-EG` Arabic-Indic ones: two locales, in both directions.
+  it.skipIf(!has("ar-EG"))("should keep ar and ar-EG apart in both directions", () => {
+    const intl = make();
+    const egypt = intl.locale("ar-EG", [aliasWord("ar-EG")]);
+    const language = intl.locale("ar", [aliasWord("ar")]);
+
+    expect(aliasText(egypt, "ar-EG")).toBe("F");
+    expect(aliasText(egypt, "ar")).not.toBe("F");
+    expect(aliasText(language, "ar")).toBe("F");
+    expect(aliasText(intl.locale("ar", [aliasWord("ar-EG")]), "ar-EG")).not.toBe("F");
+    expect(aliasText(intl.locale("ar", [aliasWord("ar-EG")]), "ar")).not.toBe("F");
+  });
+
+  // NOTE: ICU writes Latin digits for `ar-Arab-EG` in `NumberFormat` and Arabic-Indic ones for `ar-EG`,
+  // the locale is built as `ar-EG`, so it is the engine's text, never the one of `ar`.
+  it.skipIf(!has("ar-Arab-EG"))(
+    "should print the engine's text for ar-Arab-EG whichever pack of Arabic is given",
+    () => {
+      const plain = make()("2027-12-31").locale("ar-Arab-EG").format("ll");
+
+      for (const tag of ["ar", "ar-EG", "ar-SA"]) {
+        const given = make().locale(tag, [aliasWord(tag)]);
+
+        expect(given("2027-12-31").locale("ar-Arab-EG").format("ll")).toBe(plain);
+        expect(aliasText(given, "ar-Arab-EG")).not.toBe("F");
+      }
+    }
+  );
+
+  it.skipIf(!has("iw"))("should use a pack tagged iw for a factory chosen with he", () => {
+    const intl = make();
+    const given = intl.locale("he", [aliasWord("iw")]);
+
+    expect(aliasText(given, "he")).toBe("F");
+    expect(aliasText(given, "iw")).toBe("F");
+    expect(aliasText(intl.locale("iw", [aliasWord("iw")]), "he")).toBe("F");
+    expect(aliasText(intl, "he")).not.toBe("F");
+  });
+
+  it.skipIf(!has("pa-PK") || !has("pa-Arab"))(
+    "should not warn for pa-Arab once the pack of pa-PK is given",
+    () => {
+      const intl = make();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      try {
+        intl("2024-05-15").locale("pa-Arab");
+        intl
+          .locale("pa-PK", [aliasWord("pa-PK")])("2024-05-15")
+          .locale("pa-Arab");
+
+        expect(about(warn, "pa-Arab")).toHaveLength(1);
+        expect(String(about(warn, "pa-Arab")[0])).toContain("yugajs/locale/pa-PK and pass them");
+      } finally {
+        warn.mockRestore();
+      }
+    }
+  );
+
+  it.skipIf(!has("ru-RU"))(
+    "should print a pack for a tag of its locale built before by a factory without packs",
+    () => {
+      const first = make();
+
+      aliasText(first, "ru");
+      aliasText(first, "ru-RU");
+      aliasText(first.locale("ru-RU"), "ru-RU");
+
+      const given = make().locale("ru", [aliasWord("ru")]);
+
+      expect(aliasText(given, "ru-RU")).toBe("F");
+      expect(aliasText(first, "ru-RU")).not.toBe("F");
+      expect(aliasText(make(), "ru-RU")).not.toBe("F");
+    }
+  );
+
+  it.skipIf(!has("ru-RU"))(
+    "should print the engine's text for a tag of another tag's locale chosen without packs",
+    () => {
+      const chosen = make().locale("ru-RU");
+
+      expect(chosen("2027-12-31").format("MMMM")).toBe(
+        make()("2027-12-31").locale("ru").format("MMMM")
+      );
+      expect(chosen("2027-12-31").locale()).toBe("ru-ru");
     }
   );
 
