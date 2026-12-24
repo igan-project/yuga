@@ -1041,7 +1041,10 @@ export default function transform(
       // NOTE: The pack's module is named by the canonical casing (`en-GB`, `zh-Hant`), a text that
       // is not a valid tag never throws, the call stays.
       try {
-        return Intl.getCanonicalLocales(text)[0];
+        const [tag] = Intl.getCanonicalLocales(text);
+
+        // NOTE: A calendar or private use (`he-u-ca-hebrew`) has no pack module of its own.
+        return tag && !/-[ux]-/.test(tag) ? tag : undefined;
       } catch {
         return undefined;
       }

@@ -1444,6 +1444,26 @@ describe("yuga.locale, a tag, a pack or packs", () => {
     expect(intl.locale("th", [first])).not.toBe(intl.locale("th", [second]));
   });
 
+  it("should keep only the packs of the tag's language, and take any pack tag", () => {
+    const intl = make();
+    const fr = <yuga.WordsPack>{
+      kind: "words",
+      tag: "fr",
+      weekdaysShort: "a|b|c|d|e|f|g".split("|"),
+    };
+
+    expect(intl.locale("de", [fr])("2024-01-15").locale("de").format("ddd")).toBe(
+      intl("2024-01-15").locale("de").format("ddd")
+    );
+    expect(intl.locale("fr-CA", [fr])("2024-01-15").locale("fr-CA").format("ddd")).toBe("b");
+
+    for (const tag of ["__proto__", "constructor", "toString"]) {
+      expect(typeof intl.locale("fr", [{ kind: "words", tag }])).toBe("function");
+      expect(typeof intl.locale(tag, [fr])).toBe("function");
+      expect(typeof intl.locale({ tag, packs: [fr] })).toBe("function");
+    }
+  });
+
   it("should never throw for what isn't a tag or a pack, and return a factory", () => {
     const intl = make();
     const junk = <never[]>[null, 1, "x", [], {}, { kind: 1, tag: "fr" }, { kind: "words" }];
@@ -1535,7 +1555,9 @@ describe("date.locale, the warning of a factory without packs", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     try {
-      intl.locale("fy", [marked])("2024-05-15").locale("fy");
+      intl
+        .locale("fy", [{ ...marked, tag: "fy" }])("2024-05-15")
+        .locale("fy");
       intl.locale(frPack)("2024-05-15").locale("fr");
       intl.locale(frPack)("2024-05-15").locale("fr-CA");
       intl("2024-05-15").locale("en");

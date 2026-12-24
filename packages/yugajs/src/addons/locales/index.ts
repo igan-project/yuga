@@ -450,12 +450,12 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
     // already has isn't replaced, the pack only fills in: the user's own `recurrence` stays. They
     // are merged into `layer`, not the registry: the factory that has the layer has them.
     const apply = (tag: string, found: Found, layer: Record<string, yuga.Locale>): void => {
-      const byKey: Record<string, object[]> = {};
+      const byKey = new Map<string, object[]>();
 
       for (const [name, pack] of found)
-        for (const key of [tag, name]) (byKey[key] ??= []).push(pack);
+        for (const key of [tag, name]) byKey.set(key, [...(byKey.get(key) ?? []), pack]);
 
-      for (const [key, list] of Object.entries(byKey)) {
+      for (const [key, list] of byKey) {
         const base = resolve(key.toLowerCase(), undefined, layer);
 
         if (!base) continue;
@@ -568,7 +568,17 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
     // tags are kept (a program that makes them from user input).
     const made = new Map<string, { l: string; factory: yuga.Factory }>();
 
-    const derive = (l: string, tag: string, found: Found): yuga.Factory => {
+    const derive = (l: string, tag: string, all: Found): yuga.Factory => {
+      // NOTE: Only the packs of the tag's language (`fr` for `fr-CA`): a pack of another language
+      // would replace the names of this one.
+      const names = new Set([tag.toLowerCase()]);
+
+      try {
+        for (const name of chainOf(tag)) names.add(name.toLowerCase());
+      } catch {}
+
+      const found = all.filter(([name]) => names.has(name.toLowerCase()));
+
       if (!found.length) return $.derive({ l });
 
       // NOTE: One layer over the factory's (references, not copies).

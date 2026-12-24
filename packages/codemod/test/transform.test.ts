@@ -1604,12 +1604,14 @@ function f(tag) {
   dayjs.locale.load(tag);
   dayjs.locale.load(\`x-\${tag}\`);
   dayjs.locale.load("not a tag");
+  dayjs.locale.load("he-u-ca-hebrew");
   dayjs.locale.load();
 }
 dayjs();
 `);
     expect(output).toContain("yuga.locale.load(tag)");
     expect(output).toContain("yuga.locale.load(`x-${tag}`)");
+    expect(output).toContain('yuga.locale.load("he-u-ca-hebrew")');
     expect(output).not.toContain("import fr");
     expect(todos(output).length).toBeGreaterThan(0);
     expect(output).toContain('import the pack from "yugajs/locale/<tag>"');
