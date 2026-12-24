@@ -354,7 +354,7 @@ declare module "yugajs" {
 }
 
 // NOTE: The ids of a factory with the addon: its own, and `duration` that it installs.
-type Id = "interval" | "duration" | "diff" | "bounds" | "format" | "locales" | "setters";
+type Id = "interval" | "duration" | "diff" | "bounds" | "format" | "locales";
 
 type Factory = yugaType.Factory<Id>;
 

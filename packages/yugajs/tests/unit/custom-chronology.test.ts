@@ -163,6 +163,7 @@ const build = (calendars: Record<string, CustomChronology>) => {
     interval,
     conversions,
     preciseDiff,
+    setters,
     customChronology
   );
 

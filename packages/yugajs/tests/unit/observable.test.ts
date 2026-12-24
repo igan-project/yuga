@@ -1132,7 +1132,7 @@ const loadFresh = async () => {
 };
 
 describe("subscribe", () => {
-  const stream = root.with(observable, interval);
+  const stream = root.with(observable, interval, setters);
 
   afterEach(() => {
     vi.restoreAllMocks();
