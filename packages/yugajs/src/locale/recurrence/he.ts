@@ -41,7 +41,7 @@ export default <yuga.RecurrencePack>{
       two: "עם שני תאריכים נוספים",
       other: "עם {n} תאריכים נוספים",
     },
-    exceptDates: { one: "ללא תאריך אחד", two: "ללא שני תאריכים", other: "ללא {n} תאריכים" },
+    excludeDates: { one: "ללא תאריך אחד", two: "ללא שני תאריכים", other: "ללא {n} תאריכים" },
     and: "",
     ordinal: { D: "{n}", other: "ה-{n}" },
   },

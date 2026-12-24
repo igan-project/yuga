@@ -31,7 +31,7 @@ export default <yuga.RecurrencePack>{
     toLast: { 2: { 6: "προτελευταίο", other: "προτελευταία" }, other: "{ordinal} από το τέλος" },
     weekStart: "η εβδομάδα ξεκινά: {day}",
     extraDates: { one: "με {n} επιπλέον ημερομηνία", other: "με {n} επιπλέον ημερομηνίες" },
-    exceptDates: { one: "εκτός από {n} ημερομηνία", other: "εκτός από {n} ημερομηνίες" },
+    excludeDates: { one: "εκτός από {n} ημερομηνία", other: "εκτός από {n} ημερομηνίες" },
     and: "",
     ordinal: { 6: "{n}ο", other: "{n}η" },
     inMonths: [

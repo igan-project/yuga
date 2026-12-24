@@ -33,7 +33,7 @@ export default <yuga.RecurrencePack>{
     toLast: { D: "ika-{n} na huling araw", other: "ika-{n} na huling" },
     weekStart: "nagsisimula ang linggo sa {day}",
     extraDates: "may {n} karagdagang petsa",
-    exceptDates: "maliban sa {n} petsa",
+    excludeDates: "maliban sa {n} petsa",
     and: "",
     ordinal: { D: "ika-{n}", other: "ika-{n}" },
   },

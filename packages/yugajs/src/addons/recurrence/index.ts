@@ -141,7 +141,7 @@ declare module "yugajs" {
       /**
        * The excluded dates (`"excluding 1 date"`), `{n}`. Like `extraDates`.
        */
-      exceptDates: RecurrencePattern;
+      excludeDates: RecurrencePattern;
       /**
        * Joins the last two items of a list. An empty one (what the packs have) writes the lists
        * with `Intl.ListFormat` of the locale instead.
@@ -168,7 +168,7 @@ declare module "yugajs" {
        * The order of the phrases in the text, each a name in braces that is left out when the rule
        * has none of it: `{every}`, `{on}`, `{in}`, `{monthDay}`, `{yearDay}`, `{weekNumber}`,
        * `{skip}`, `{at}`, `{from}`, `{until}`, `{count}`, `{position}`, `{weekStart}`, `{extra}`
-       * and `{except}` (English's order is the default). The spaces around a phrase that is left
+       * and `{exclude}` (English's order is the default). The spaces around a phrase that is left
        * out are collapsed.
        */
       order?: string;
@@ -590,7 +590,7 @@ declare module "yugajs" {
        * Dates removed from the rule's (at the same moment), RFC 5545's `EXDATE`. Read like `dates`:
        * a string without an offset is in the start's time zone.
        */
-      except?: readonly yugaType.Parsable<Ids>[];
+      exclude?: readonly yugaType.Parsable<Ids>[];
       /**
        * The start is an occurrence even when it doesn't match the rule (it counts toward `count`),
        * rrule-temporal's `includeDtstart`. RFC 5545 has no part for it: `toString` writes it as the
@@ -684,7 +684,7 @@ declare module "yugajs" {
       readonly byPosition: readonly number[] | null;
       readonly weekStart: RecurrenceWeekday;
       readonly dates: readonly yugaType.Yuga<Ids>[];
-      readonly except: readonly yugaType.Yuga<Ids>[];
+      readonly exclude: readonly yugaType.Yuga<Ids>[];
       readonly includeStart: boolean;
       readonly allDay: boolean;
       readonly maximumIterations: number;
@@ -919,7 +919,7 @@ declare module "yugajs" {
        * occurrence is a window, `[start, start + duration)`: a date inside it counts, and so does a
        * window that overlaps the unit (one that ends where the unit starts doesn't), even if it
        * started before. An all-day occurrence without a `duration` lasts one calendar day (RFC
-       * 5545). The answer is the rule's own (`count`, `until`, `dates` and `except`): it isn't cut
+       * 5545). The answer is the rule's own (`count`, `until`, `dates` and `exclude`): it isn't cut
        * at `maximumOccurrences`, as `all()` is: the last occurrence of a `count` is calculated (a
        * rule that can't be calculated is read as its first 200,000 occurrences). `false` for a date
        * or a unit it can't read.
@@ -1967,7 +1967,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     /**
      * The rule's occurrences in its periods `index` to `end` (excluded), from its start and up to
-     * its `until`, without `count`, `dates` and `except`.
+     * its `until`, without `count`, `dates` and `exclude`.
      *
      * Each period is expanded on its own (a year, a month, a week…): its days that match the date
      * parts, at each time of `times`, then `byPosition`. Wall clocks the time zone skips move
@@ -2611,7 +2611,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         sortDates((list ?? []).map((date) => instance(date, inZone)));
 
       options.dates = dates(input.dates);
-      options.except = dates(input.except);
+      options.exclude = dates(input.exclude);
       options.includeStart = !!input.includeStart;
       options.allDay = !!input.allDay;
       // NOTE: The caps of a Gregorian rule default to the guard of its long cycles (200,000 periods and
@@ -2768,13 +2768,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         cut = false;
 
         if (this.$r && to === to) {
-          const { dates, except } = this.$r;
+          const { dates, exclude } = this.$r;
 
           retry(this, (rule) => {
             cut = false;
             result = rulePrevious(rule, to);
 
-            while (result && except.has(result.$e)) result = rulePrevious(rule, result.$e);
+            while (result && exclude.has(result.$e)) result = rulePrevious(rule, result.$e);
 
             return cut;
           });
@@ -2783,7 +2783,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           for (let at = dates.length - 1; at >= 0; at--) {
             const date = dates[at]!;
 
-            if (date.$e < to && !except.has(date.$e)) {
+            if (date.$e < to && !exclude.has(date.$e)) {
               if (!result || date.$e > result.$e) result = date;
               break;
             }
@@ -2971,7 +2971,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       tz(zone: string, keepLocalTime?: boolean): Recurrence {
         if (!this.$r) return this;
 
-        const { start, until, dates, except, allDay } = this.options;
+        const { start, until, dates, exclude, allDay } = this.options;
         // NOTE: An all-day rule keeps its dates.
         const move = (date: yugaType.Yuga<Id>) => date.tz(zone, keepLocalTime || allDay);
 
@@ -2979,7 +2979,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           start: move(start),
           until: until && move(until),
           dates: dates.map(move),
-          except: except.map(move),
+          exclude: exclude.map(move),
         });
       }
 
@@ -3006,7 +3006,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           count,
           weekStart,
           dates,
-          except,
+          exclude,
           duration,
         } = options;
         const zone = start.$z;
@@ -3042,7 +3042,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         if (weekStart !== "monday") rule += `;WKST=${dayCode(weekStart)}`;
 
-        return `${line("DTSTART", [start]).slice(1)}\nRRULE:${rule}${line("RDATE", dates)}${line("EXDATE", except)}${duration === null ? "" : `\nDURATION:${duration}`}${allDay && zone ? `\nX-YUGA-TZID:${zone}` : ""}${options.includeStart ? "\nX-YUGA-INCLUDE-START:TRUE" : ""}`;
+        return `${line("DTSTART", [start]).slice(1)}\nRRULE:${rule}${line("RDATE", dates)}${line("EXDATE", exclude)}${duration === null ? "" : `\nDURATION:${duration}`}${allDay && zone ? `\nX-YUGA-TZID:${zone}` : ""}${options.includeStart ? "\nX-YUGA-INCLUDE-START:TRUE" : ""}`;
       }
 
       toJSON(): string | null {
@@ -3116,7 +3116,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             ? [d]
             : undefined,
         startInstance: start,
-        except: new Set(options.except.map((date) => date.$e)),
+        exclude: new Set(options.exclude.map((date) => date.$e)),
       });
 
       // NOTE: In a calendar (RFC 7529) the months and the day of the month the start's are the
@@ -3307,7 +3307,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     };
 
     /**
-     * The rule's own occurrences (with the start of `includeStart`, without `dates` and `except`)
+     * The rule's own occurrences (with the start of `includeStart`, without `dates` and `exclude`)
      * at or after an epoch.
      *
      * NOTE: perf, a rule without a `count` starts at the period of the epoch, not at its start.
@@ -3343,7 +3343,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     /**
      * Every occurrence at or after an epoch, in order: the rule's and `dates`, without duplicates
-     * and `except`.
+     * and `exclude`.
      *
      * @yields The occurrences, in order.
      */
@@ -3354,7 +3354,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: An invalid rule or date (`NaN`) has none.
       if (!recurrence.$r || from !== from) return;
 
-      const { dates, except } = recurrence.$r;
+      const { dates, exclude } = recurrence.$r;
       let at = 0;
       let last = -Infinity;
 
@@ -3365,10 +3365,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         while (at < dates.length && dates[at]!.$e < instance.$e) {
           const date = dates[at++]!;
 
-          if (!except.has(date.$e) && date.$e > last) yield date;
+          if (!exclude.has(date.$e) && date.$e > last) yield date;
         }
 
-        if (!except.has(instance.$e)) {
+        if (!exclude.has(instance.$e)) {
           last = instance.$e;
 
           yield instance;
@@ -3376,14 +3376,14 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       for (; at < dates.length; at++) {
-        if (!except.has(dates[at]!.$e) && dates[at]!.$e > last) yield dates[at]!;
+        if (!exclude.has(dates[at]!.$e) && dates[at]!.$e > last) yield dates[at]!;
       }
     }
 
     /**
      * The first occurrence of `stream` at or after an epoch, `null` for none.
      *
-     * NOTE: perf, a rule with no `count`, `dates`, `except` or start to include is its own stream:
+     * NOTE: perf, a rule with no `count`, `dates`, `exclude` or start to include is its own stream:
      * the generators of `stream` and `ruleFrom` add nothing.
      */
     const firstFrom = (recurrence: Recurrence, from: number): yugaType.Yuga<Id> | null => {
@@ -3394,7 +3394,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         from === from &&
         rule.count === null &&
         !rule.dates.length &&
-        !rule.except.size &&
+        !rule.exclude.size &&
         !(rule.includeStart && rule.start >= from)
       ) {
         for (const instance of expand(rule, indexAt(rule, from, true), Infinity, undefined, from)) {
@@ -3902,7 +3902,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     /**
      * The epochs in `[from, to)` of the occurrences of a rule's own pattern (not its `dates`,
-     * `except` or `count`), read from its wall clocks, resolved by a time zone's transitions
+     * `exclude` or `count`), read from its wall clocks, resolved by a time zone's transitions
      * exactly as the generator does (`instancesOf`: a gap's wall clocks move forward, a repeated
      * hour's earlier one stays, a moved one that is out of order is passed). Arithmetic on numbers,
      * no `Yuga`: this is how the hours around a clock change, and the occurrences next to an extra
@@ -4789,7 +4789,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           ? Yuga.create(readDate(startLine[1], startLine[2] ?? zone), startLine[2] ?? zone)
           : undefined);
       options["dates"] = read("RDATE");
-      options["except"] = read("EXDATE");
+      options["exclude"] = read("EXDATE");
       if (until !== undefined) options["until"] = readDate(until, zone, true);
 
       return <typeof options & yugaType.RecurrenceOptions>options;

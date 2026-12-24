@@ -1,5 +1,5 @@
 import { conversions } from "@/addons/conversions/index.js";
-import { shift } from "@/addons/shift/index.js";
+import { periods } from "@/addons/periods/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { yuga as base } from "@/index.js";
 import { describe, expect, it } from "vitest";
@@ -52,9 +52,9 @@ describe("Conversions addon", () => {
     ["2024-03-15T12:00:00", "23:00", "2024-03-15"],
     ["2024-03-15T00:30:00", "23:00", "2024-03-15"],
     ["2024-03-15T23:30:00", "23:00", "2024-03-15"],
-  ])("should convert %s shifted to a day at %s to the real date %s", (value, day, expected) => {
-    for (const lib of [base.with(shift, conversions), base.with(conversions, shift)]) {
-      expect(lib.shifted(value, { day }, { zone: "UTC" }).toPlainDate()!.toString()).toBe(expected);
+  ])("should convert %s with days at %s to the real date %s", (value, day, expected) => {
+    for (const lib of [base.with(periods, conversions), base.with(conversions, periods)]) {
+      expect(lib.periods(value, { day }, { zone: "UTC" }).toPlainDate()!.toString()).toBe(expected);
     }
   });
 

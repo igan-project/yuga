@@ -33,7 +33,7 @@ export default <yuga.RecurrencePack>{
     toLast: { D: "最後から{ordinal}目", other: "最後から{n}番目の" },
     weekStart: "週の開始は{day}",
     extraDates: "追加日{n}件",
-    exceptDates: "除外日{n}件",
+    excludeDates: "除外日{n}件",
     and: "",
     ordinal: { D: "{n}日", other: "第{n}" },
   },

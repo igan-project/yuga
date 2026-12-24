@@ -33,7 +33,7 @@ export default <yuga.RecurrencePack>{
     toLast: "{n} site na njedebe",
     weekStart: "izu na-amalite na {day}",
     extraDates: "yana ụbọchị agbakwunyere {n}",
-    exceptDates: "ewezuga ụbọchị {n}",
+    excludeDates: "ewezuga ụbọchị {n}",
     and: "",
     ordinal: "{n}",
   },

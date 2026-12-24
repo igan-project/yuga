@@ -103,7 +103,7 @@ declare module "yugajs" {
            * `INTERVAL`, `BYDAY` (nth weekdays too), `BYMONTH`, `BYMONTHDAY` (negative too),
            * `BYYEARDAY`, `BYWEEKNO`, `BYHOUR`, `BYMINUTE` and `BYSECOND` (an hourly or faster
            * rule's are filters of its steps), `until`, `count` (with `includeStart` too),
-           * `BYSETPOS` (by the picks of each period), all-day rules, `dates` and `except`,
+           * `BYSETPOS` (by the picks of each period), all-day rules, `dates` and `exclude`,
            * durations (of days too), in any time zone. The calendar's days are walked (a month or a
            * year at a time, not occurrence by occurrence), and the hours around each clock change
            * of a time zone, and around each extra date, are resolved by arithmetic on the wall
@@ -555,7 +555,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
 
     /**
      * The windows `[start, end]` of a rule's occurrences in `[from, to)`: its pattern (`patternIn`,
-     * to its last one `last`) and its extra dates, less its `except`.
+     * to its last one `last`) and its extra dates, less its `exclude`.
      */
     const spansOf = (
       recurrence: Recurrence,
@@ -577,7 +577,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       }
 
       return [...epochs]
-        .filter((epoch) => !rule.except.has(epoch))
+        .filter((epoch) => !rule.exclude.has(epoch))
         .toSorted(ascending)
         .map((epoch) => [epoch, endOf$(recurrence, dateIn(rule, epoch))]);
     };
@@ -882,7 +882,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       const [[daysA, la], [daysB, lb]] = [a.$a || [0, 0], b.$a || [0, 0]];
       // NOTE: A window's length where the offsets don't change: its days are 24 hours.
       const totals: [number, number] = [daysA * 864e5 + la, daysB * 864e5 + lb];
-      const exceptions = a.$r.except.size + b.$r.except.size;
+      const excluded = a.$r.exclude.size + b.$r.exclude.size;
       const [arcsA, arcsB] = rules.map((rule, at) => arcsOf(rule, profiles[at]!));
 
       // NOTE: Rules on different times of the day never meet.
@@ -933,7 +933,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
           ...own.$r.dates,
           ...(own.$r.includeStart ? [own.$r.startInstance] : []),
         ]) {
-          if (own.$r.except.has(date.$e)) continue;
+          if (own.$r.exclude.has(date.$e)) continue;
 
           const near = spans(1 - side, date.$e - reachTheirs, date.$e + reachMine + 1);
           const pair = meet([spanOf(own, date)], near);
@@ -1080,7 +1080,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
             let from = start;
 
             // NOTE: An excluded moment of instants goes on past it.
-            for (let tries = 0; tries <= exceptions; tries++) {
+            for (let tries = 0; tries <= excluded; tries++) {
               const range: [number, number] = [from, mathMin(end, farthest)];
               const ranges: [number, number][] = [
                 [a.$r.start, mathMin(<number>ends[0] + 1, farthest)],
@@ -1108,7 +1108,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
               } else at = solve(listA, listB, offsets, totals, ranges[0]!, ranges[1]!, range);
 
               if (at === false) return giveUp();
-              if (!at || !(a.$r.except.has(at[1]) || b.$r.except.has(at[2]))) break;
+              if (!at || !(a.$r.exclude.has(at[1]) || b.$r.exclude.has(at[2]))) break;
 
               // NOTE: An excluded pair: the pairs at most `reach` after it are read (the other
               // occurrences of the windows), and the search goes on past them.

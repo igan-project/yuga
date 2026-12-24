@@ -325,15 +325,15 @@ describe("Against rrule-temporal", () => {
       const origin = base.options.start;
       // NOTE: Added dates days after the start (at its time), excluded ones among the occurrences.
       const dates = added.map((days) => origin.add(days, "day"));
-      const except = excluded.map((at) => yuga(occurrences[at % occurrences.length]));
-      const recurrenceRule = base.with({ dates, except, includeStart });
+      const exclude = excluded.map((at) => yuga(occurrences[at % occurrences.length]));
+      const recurrenceRule = base.with({ dates, exclude, includeStart });
       const text = recurrenceRule.toString();
 
       const expected = theirs(() =>
         new RRuleTemporal({
           rruleString: `${start}\nRRULE:${rule};COUNT=12`,
           rDate: dates.map(toTemporal),
-          exDate: except.map(toTemporal),
+          exDate: exclude.map(toTemporal),
           includeDtstart: includeStart,
           ...theirCaps,
         }).all()

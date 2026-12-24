@@ -33,7 +33,7 @@ export default <yuga.RecurrencePack>{
     toLast: { 2: "eelviimasel", other: "lõpust {n}." },
     weekStart: "nädal algab {day}",
     extraDates: "{n} lisakuupäevaga",
-    exceptDates: "{n} kuupäeva välja arvatud",
+    excludeDates: "{n} kuupäeva välja arvatud",
     and: "",
     ordinal: "{n}.",
     onDays: [

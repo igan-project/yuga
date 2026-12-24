@@ -25,7 +25,7 @@ export default <yuga.RecurrencePack>{
     toLast: { D: "hari ke-{n} dari akhir", other: "ke-{n} dari akhir" },
     weekStart: "minggu bermula pada hari {day}",
     extraDates: "dengan {n} tarikh tambahan",
-    exceptDates: "tidak termasuk {n} tarikh",
+    excludeDates: "tidak termasuk {n} tarikh",
     and: "",
     ordinal: { D: "hari ke-{n}", other: "ke-{n}" },
   },

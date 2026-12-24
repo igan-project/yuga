@@ -25,7 +25,7 @@ export default <yuga.RecurrencePack>{
     toLast: "{n} kutoka mwisho",
     weekStart: "wiki huanza siku ya {day}",
     extraDates: { one: "na tarehe {n} ya ziada", other: "na tarehe {n} za ziada" },
-    exceptDates: "bila tarehe {n}",
+    excludeDates: "bila tarehe {n}",
     and: "",
     ordinal: "{n}",
   },

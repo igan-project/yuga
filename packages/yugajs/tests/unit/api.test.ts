@@ -304,10 +304,10 @@ describe("augment", () => {
     "reaches the methods addons wrap, in factories made before and after",
     async () => {
       const { yuga: root } = await freshAugment();
-      const { shift } = await import("@/addons/shift/index.js");
+      const { periods } = await import("@/addons/periods/index.js");
       const { chronology } = await import("@/addons/chronology/index.js");
       const { duration: durations } = await import("@/addons/duration/index.js");
-      const before = root.with(shift, chronology, durations);
+      const before = root.with(periods, chronology, durations);
 
       root.augment(
         {
@@ -321,7 +321,7 @@ describe("augment", () => {
         { quiet: true }
       );
 
-      const after = root.with(durations, shift).with(chronology);
+      const after = root.with(durations, periods).with(chronology);
 
       for (const factory of [before, after]) {
         const date = <Record<string, (...args: unknown[]) => unknown>>(

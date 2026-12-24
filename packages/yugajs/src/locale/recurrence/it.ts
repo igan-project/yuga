@@ -29,7 +29,7 @@ export default <yuga.RecurrencePack>{
     },
     weekStart: "la settimana inizia di {day}",
     extraDates: { one: "con {n} data aggiuntiva", other: "con {n} date aggiuntive" },
-    exceptDates: { one: "con {n} data esclusa", other: "con {n} date escluse" },
+    excludeDates: { one: "con {n} data esclusa", other: "con {n} date escluse" },
     and: "",
     ordinal: { 0: "la {n}ª", D: "{n}", other: "il {n}º" },
     inMonths: [

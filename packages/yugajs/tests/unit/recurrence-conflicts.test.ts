@@ -345,7 +345,7 @@ describe("conflicts", () => {
   it("should skip excluded occurrences and meet at the extra dates", () => {
     const daily = makeRule({ frequency: "daily", count: 3 }, "2024-01-01 09:00");
     const excluded = makeRule(
-      { frequency: "daily", count: 3, except: ["2024-01-01 09:00", "2024-01-02 09:00"] },
+      { frequency: "daily", count: 3, exclude: ["2024-01-01 09:00", "2024-01-02 09:00"] },
       "2024-01-01 09:00"
     );
     const extra = makeRule(
@@ -356,7 +356,7 @@ describe("conflicts", () => {
     expect(daily.conflicts(excluded).at!.format("YYYY-MM-DD")).toBe("2024-01-03");
     expect(
       makeRule(
-        { frequency: "daily", count: 2, except: ["2024-01-01 09:00", "2024-01-02 09:00"] },
+        { frequency: "daily", count: 2, exclude: ["2024-01-01 09:00", "2024-01-02 09:00"] },
         "2024-01-01 09:00"
       ).conflicts(daily)
     ).toMatchObject({ conflict: false, decided: true, at: null });
@@ -1044,7 +1044,7 @@ const excludedWindows = (end?: string) =>
     {
       frequency: "daily",
       duration: "P2D",
-      except: [yuga.tz("2024-01-02 09:00", "UTC")],
+      exclude: [yuga.tz("2024-01-02 09:00", "UTC")],
       ...(end ? { until: end } : {}),
     },
     "2024-01-02 09:00"
@@ -1237,7 +1237,7 @@ describe("conflicts by calculation", () => {
         dates: input.extra
           .filter(([date]) => date)
           .map(([, at, hour]) => start.add(at, "d").hour(hour)),
-        except: input.extra
+        exclude: input.extra
           .filter(([date]) => !date)
           .map(([, at, hour]) => start.add(at, "d").hour(hour)),
       };
@@ -1540,13 +1540,13 @@ describe("conflicts by calculation", () => {
       expect(hooks.work).toBe(0);
     }
 
-    // NOTE: `except` goes on to the next conflict, `dates` are checked one by one.
+    // NOTE: `exclude` goes on to the next conflict, `dates` are checked one by one.
     hooks.work = 0;
 
     const monday = utcRule({ frequency: "weekly", byDay: ["monday"] }, "2024-01-01 09:00");
     const everyDay = (options: Partial<core.RecurrenceOptions>) =>
       utcRule({ frequency: "daily", ...options }, "2024-01-03 09:00");
-    const skipped = everyDay({ except: [yuga.tz("2024-01-08 09:00", "UTC")] }).conflicts(monday);
+    const skipped = everyDay({ exclude: [yuga.tz("2024-01-08 09:00", "UTC")] }).conflicts(monday);
 
     expect(skipped.method).toBe("calculated");
     expect(skipped.at!.format("YYYY-MM-DD")).toBe("2024-01-15");
@@ -1792,10 +1792,10 @@ describe("conflicts by calculation", () => {
         ),
         zoneRule("Europe/Paris", { frequency: "daily", ...finite }, "2024-03-01 02:30"),
       ],
-      // NOTE: Extra dates and exceptions of both.
+      // NOTE: Extra dates and excluded dates of both.
       [
         utcRule(
-          { frequency: "daily", dates: ["2024-05-05 05:05"], except: ["2024-01-02 09:00"] },
+          { frequency: "daily", dates: ["2024-05-05 05:05"], exclude: ["2024-01-02 09:00"] },
           "2024-01-01 09:00"
         ),
         utcRule(
@@ -2437,18 +2437,18 @@ describe("conflicts by calculation", () => {
     }
   });
 
-  it("should check extra dates and exceptions one by one, staying calculated", () => {
+  it("should check extra dates and excluded dates one by one, staying calculated", () => {
     const rule = utcRule(
       {
         frequency: "monthly",
         byDay: [{ weekday: "monday", nth: 1 }],
         dates: ["2024-02-03T12:00:00Z", "2024-02-03T12:30:00Z"],
-        except: ["2024-02-05T09:00:00Z"],
+        exclude: ["2024-02-05T09:00:00Z"],
       },
       "2024-01-02 09:00"
     );
     const other = utcRule(
-      { frequency: "daily", except: ["2024-03-04T09:00:00Z"], dates: ["2024-02-03T12:00:00Z"] },
+      { frequency: "daily", exclude: ["2024-03-04T09:00:00Z"], dates: ["2024-02-03T12:00:00Z"] },
       "2024-01-02 09:00"
     );
     const [calculated, generated] = bothWays(rule, other);

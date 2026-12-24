@@ -17,7 +17,7 @@ import { interval } from "yugajs/addons/interval";
 import { isDST } from "yugajs/addons/is-dst";
 import { chronology } from "yugajs/addons/chronology";
 import { recurrence } from "yugajs/addons/recurrence";
-import { shift } from "yugajs/addons/shift";
+import { periods } from "yugajs/addons/periods";
 
 // NOTE: Node.js 26 has `Temporal` built in (see `.nvmrc`). Elsewhere, such as StackBlitz's in-browser
 // Node.js, load the polyfill before creating any date.
@@ -31,7 +31,7 @@ if (!native) await import("temporal-polyfill/global");
 const yuga = base
   .with(bounds, conversions, customParseFormat, diff, format, inputs, lenientParse, setters)
   .with(relativeTime, isToday, preciseDiff, round, durationFormat, interval, isDST, chronology)
-  .with(recurrence, shift)
+  .with(recurrence, periods)
   .with([businessDays, { holidays: ["2024-12-25"] }]);
 
 const show = (label: string, value: unknown) => console.log(label.padEnd(48), value);
@@ -52,10 +52,10 @@ show("yuga(Temporal.PlainDate)", yuga(Temporal.PlainDate.from("2024-05-15")).for
 // Get & set, manipulate: instances are immutable, every change returns a new one.
 show("date.month(1)", date.month(1).format("YYYY-MM-DD"));
 show('yuga("2024-01-31").add(1, "month")', yuga("2024-01-31").add(1, "month").format("YYYY-MM-DD"));
-// Shifted periods: the US federal fiscal year starts on October 1st and is named after the year it ends in.
+// Periods that start elsewhere: the US federal fiscal year starts on October 1st and is named after the year it ends in.
 show(
-  'yuga.shifted("2024-10-01", { year: "10-01" }).year()',
-  yuga.shifted("2024-10-01", { year: "10-01" }).year()
+  'yuga.periods("2024-10-01", { year: "10-01" }).year()',
+  yuga.periods("2024-10-01", { year: "10-01" }).year()
 );
 show('date.startOf("week")', date.startOf("week").format("dddd YYYY-MM-DD"));
 show('date.endOf("month")', date.endOf("month").format());
@@ -96,9 +96,9 @@ show(
 );
 show("yuga().isToday()", yuga().isToday());
 // The fiscal year starts on October 1st and is named after the year it ends in: FY2024 Q3.
-const fy = yuga.shifted(date, { year: "10-01" });
+const fy = yuga.periods(date, { year: "10-01" });
 
-show('yuga.shifted(date, { year: "10-01" })', `FY${fy.year()} Q${fy.quarter()}`);
+show('yuga.periods(date, { year: "10-01" })', `FY${fy.year()} Q${fy.quarter()}`);
 show('date.round(15, "minute")', date.round(15, "minute").format("HH:mm"));
 show('date.ceil("hour")', date.ceil("hour").format("HH:mm"));
 show("date.businessAdd(5)", date.businessAdd(5).format("YYYY-MM-DD"));

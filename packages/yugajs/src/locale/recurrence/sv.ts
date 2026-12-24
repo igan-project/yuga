@@ -33,7 +33,7 @@ export default <yuga.RecurrencePack>{
     toLast: { 2: "näst sista", other: "{ordinal} sista" },
     weekStart: "(veckan börjar på {day})",
     extraDates: "med {n} extra datum",
-    exceptDates: "med {n} undantag",
+    excludeDates: "med {n} undantag",
     and: "",
     ordinal: { one: "{n}:a", other: "{n}:e" },
   },

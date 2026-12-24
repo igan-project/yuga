@@ -5,12 +5,12 @@ import { forgetSystemZone, fromWall } from "@/internal.js";
 import { parseZone } from "@/addons/parse-zone/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { preciseDiff } from "@/addons/precise-diff/index.js";
-import { shift } from "@/addons/shift/index.js";
+import { periods } from "@/addons/periods/index.js";
 import moment from "moment";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
 
-const yuga = base.with(parseZone, shift, recurrence, isDST, lenientParse, preciseDiff);
+const yuga = base.with(parseZone, periods, recurrence, isDST, lenientParse, preciseDiff);
 
 // NOTE: Node.js only, excluded from the browser project (see `vitest.config.ts`): browsers can't
 // change their time zone at runtime.
@@ -303,7 +303,7 @@ describe("A system time zone Date has the rules of", () => {
     const { offsetAt } = dstDate("Etc/Unknown");
 
     for (const month of ["01", "07"]) {
-      const start = yuga.shifted(`2024-${month}-15T12:00`, { day: "02:30" }).startOf("day");
+      const start = yuga.periods(`2024-${month}-15T12:00`, { day: "02:30" }).startOf("day");
 
       expect(start.valueOf()).toBe(
         Date.UTC(2024, Number(month) - 1, 15, 2, 30) +
@@ -318,10 +318,10 @@ describe("A system time zone Date has the rules of", () => {
       dstDate(id);
 
       // NOTE: 02:30 on March 10th 2024 doesn't exist, the day starts at the transition (03:00 EDT).
-      expect(yuga.shifted("2024-03-10T12:00", { day: "02:30" }).startOf("day").valueOf()).toBe(
+      expect(yuga.periods("2024-03-10T12:00", { day: "02:30" }).startOf("day").valueOf()).toBe(
         Date.UTC(2024, 2, 10, 7)
       );
-      expect(yuga.shifted("2024-03-11T12:00", { day: "02:30" }).startOf("day").valueOf()).toBe(
+      expect(yuga.periods("2024-03-11T12:00", { day: "02:30" }).startOf("day").valueOf()).toBe(
         Date.UTC(2024, 2, 11, 6, 30)
       );
     }

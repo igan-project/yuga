@@ -25,7 +25,7 @@ export default <yuga.RecurrencePack>{
     toLast: { D: "倒数第{n}天", other: "倒数第{n}个" },
     weekStart: "每周从{day}开始",
     extraDates: "另加{n}个日期",
-    exceptDates: "排除{n}个日期",
+    excludeDates: "排除{n}个日期",
     and: "",
     ordinal: { D: "第{n}天", other: "第{n}个" },
   },

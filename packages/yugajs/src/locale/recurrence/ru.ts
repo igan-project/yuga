@@ -57,10 +57,10 @@ export default <yuga.RecurrencePack>{
       one: "с {n} дополнительной датой",
       other: "с {n} дополнительными датами",
     },
-    exceptDates: { one: "кроме {n} даты", other: "кроме {n} дат" },
+    excludeDates: { one: "кроме {n} даты", other: "кроме {n} дат" },
     and: "",
     order:
-      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {except}",
+      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {exclude}",
     ordinal: { D: "{n}-й", other: "{n}-м" },
     onDays: [
       "воскресеньям",

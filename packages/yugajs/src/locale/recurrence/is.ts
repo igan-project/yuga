@@ -56,7 +56,7 @@ export default <yuga.RecurrencePack>{
       one: "með {n} aukadagsetningu",
       other: "með {n} aukadagsetningum",
     },
-    exceptDates: {
+    excludeDates: {
       one: "með {n} undantekningu",
       other: "með {n} undantekningum",
     },

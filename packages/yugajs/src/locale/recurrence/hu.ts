@@ -33,7 +33,7 @@ export default <yuga.RecurrencePack>{
     toLast: { 2: "utolsó előtti", other: "végétől számított {n}." },
     weekStart: "a hét {day} kezdődik",
     extraDates: "{n} további dátummal",
-    exceptDates: "{n} dátum kivételével",
+    excludeDates: "{n} dátum kivételével",
     and: "",
     ordinal: "{n}.",
     onDays: ["vasárnap", "hétfőn", "kedden", "szerdán", "csütörtökön", "pénteken", "szombaton"],
