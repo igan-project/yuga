@@ -1414,6 +1414,26 @@ describe("yuga.locale and the duration packs", () => {
     }
   );
 
+  // cspell:disable
+  it.each(["AE", "EG", "MA", "SA"])(
+    "should write the narrow days of the pack of ar-%s as one letter after a space",
+    (region) => {
+      const own = core.with(localesAddon, durationFormat);
+      const pack = packs[`../../src/locale/duration/ar-${region}.ts`]!.default;
+
+      own.define({ locales: { [`ar-${region}`]: <never>{ duration: pack.duration } } });
+
+      const written = own
+        .duration({ days: 2, hours: 3 })
+        .locale(`ar-${region}`)
+        .toLocaleString({ style: "narrow" });
+
+      // NOTE: The digits are the engine's (Latin or Arabic-Indic), the words are CLDR's.
+      expect(written.replace(/[\d\u0660-\u0669]+/g, "N")).toBe("N ي وN س");
+    }
+  );
+  // cspell:enable
+
   it("should load the pack of the language for a region without its own", async () => {
     const one = await core.with(localesAddon, durationFormat).locale("de-DE");
 

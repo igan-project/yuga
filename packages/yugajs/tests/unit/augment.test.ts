@@ -1,12 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { isNode } from "./helpers.js";
 
 type Proto = Record<string, (this: unknown, ...args: unknown[]) => unknown>;
-
-// NOTE: `vi.resetModules` doesn't reset modules in the browser projects (Node.js only), where the
-// once-per-process warnings of an earlier test are spent already.
-const node = Boolean(
-  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
-);
 
 const protoOf = (Class: { prototype: unknown }): Proto => <Proto>Class.prototype;
 
@@ -175,6 +170,13 @@ describe("Augment addon", () => {
     const early = factory.with(chronology);
     const base = early("2024-05-15").daysInMonth();
     let runs = 0;
+    let counted = 0;
+
+    // NOTE: A function that makes no factory runs once for each factory made so far (a browser
+    // keeps the ones of earlier tests and files), the bound is on the runs made here, past that count.
+    factory.augment({ "fn-5-count": () => counted++ }, { quiet: true });
+
+    const known = counted;
 
     factory.augment(
       {
@@ -187,7 +189,7 @@ describe("Augment addon", () => {
     );
 
     expect(runs).toBeGreaterThan(0);
-    expect(runs).toBeLessThan(20);
+    expect(runs - known).toBeLessThan(20);
     expect(early("2024-05-15").daysInMonth()).toBe(base);
   });
 
@@ -291,7 +293,9 @@ describe("Augment addon", () => {
     expect([...new Set(calls)]).toEqual(["10", "zulu", "alpha", "mike"]);
   });
 
-  it.runIf(node)("should warn once per key, in development, naming the key", async () => {
+  // NOTE: Node.js only: `vi.resetModules` doesn't reset modules in the browser projects, where the
+  // once-per-process warnings of an earlier test are spent already.
+  it.runIf(isNode)("should warn once per key, in development, naming the key", async () => {
     const { yuga, augment } = await load();
     const warn = vi.mocked(console.warn);
     const factory = yuga.with(augment);
@@ -310,7 +314,7 @@ describe("Augment addon", () => {
     expect(warn.mock.calls[1]![0]).toContain('"later"');
   });
 
-  it.runIf(node)("should silence every key with quiet true, or the listed ones", async () => {
+  it.runIf(isNode)("should silence every key with quiet true, or the listed ones", async () => {
     const { yuga, augment } = await load();
     const warn = vi.mocked(console.warn);
     const factory = yuga.with(augment);
@@ -329,7 +333,7 @@ describe("Augment addon", () => {
     expect(warn).toHaveBeenCalledTimes(3);
   });
 
-  it.runIf(node)(
+  it.runIf(isNode)(
     "should warn when factories exist from before augment was installed, listing the keys",
     async () => {
       const { yuga, augment, setters, chronology } = await load();
@@ -363,7 +367,7 @@ describe("Augment addon", () => {
     }
   );
 
-  it.runIf(node)("should word one earlier factory in the singular", async () => {
+  it.runIf(isNode)("should word one earlier factory in the singular", async () => {
     const { yuga, augment, setters } = await load();
     const warn = vi.mocked(console.warn);
 
@@ -375,7 +379,7 @@ describe("Augment addon", () => {
     expect(messages.some((message) => message.includes("1 factory was made before"))).toBe(true);
   });
 
-  it.runIf(node)(
+  it.runIf(isNode)(
     "should not warn about earlier factories when augment is installed first or every key is quiet",
     async () => {
       const first = await load();
@@ -397,7 +401,7 @@ describe("Augment addon", () => {
     }
   );
 
-  it.runIf(node)(
+  it.runIf(isNode)(
     "should do nothing, silently, for a key applied with the same function",
     async () => {
       const { yuga, augment } = await load();
@@ -418,7 +422,7 @@ describe("Augment addon", () => {
     }
   );
 
-  it.runIf(node)(
+  it.runIf(isNode)(
     "should skip a different function under a key, warning even when quiet",
     async () => {
       const { yuga, augment } = await load();
@@ -441,7 +445,7 @@ describe("Augment addon", () => {
     }
   );
 
-  it.runIf(node)("should say nothing in production, or without a process", async () => {
+  it.runIf(isNode)("should say nothing in production, or without a process", async () => {
     const { yuga, augment, setters } = await load();
     const warn = vi.mocked(console.warn);
     const factory = yuga.with(augment);
@@ -462,18 +466,21 @@ describe("Augment addon", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it.runIf(node)("should never throw when the options throw, and apply the functions", async () => {
-    const { yuga, augment } = await load();
-    const fn = vi.fn<() => void>();
-    const options = <never>{
-      get quiet() {
-        throw new Error("x");
-      },
-    };
+  it.runIf(isNode)(
+    "should never throw when the options throw, and apply the functions",
+    async () => {
+      const { yuga, augment } = await load();
+      const fn = vi.fn<() => void>();
+      const options = <never>{
+        get quiet() {
+          throw new Error("x");
+        },
+      };
 
-    expect(() => yuga.with(augment).augment({ key: fn }, options)).not.toThrow();
-    expect(fn).toHaveBeenCalled();
-  });
+      expect(() => yuga.with(augment).augment({ key: fn }, options)).not.toThrow();
+      expect(fn).toHaveBeenCalled();
+    }
+  );
 
   it("should reach every factory of many, and keep up with the ones made later", async () => {
     const { yuga, augment, chronology } = await load();

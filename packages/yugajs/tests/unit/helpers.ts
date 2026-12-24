@@ -104,6 +104,11 @@ const { process } = <
 >(<unknown>globalThis);
 
 /**
+ * Whether the tests run in Node.js (a browser has no `process`).
+ */
+export const isNode: boolean = Boolean(process?.versions?.node);
+
+/**
  * Node.js's `util.inspect` (what `console.log` prints), typed here since the project doesn't load
  * Node.js's types. `null` in a browser, so the tests that read it run in Node.js only
  * (`describe.runIf(inspect)`). In a Node.js without `process.getBuiltinModule` (before 20.16 and

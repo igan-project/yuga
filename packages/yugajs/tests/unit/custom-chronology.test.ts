@@ -15,6 +15,7 @@ import { shift } from "@/addons/shift/index.js";
 import { yuga as root } from "@/index.js";
 import { interval } from "@/addons/interval/index.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { isNode } from "./helpers.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -748,19 +749,24 @@ describe("customChronology installed with others", () => {
     ).toBe("2024-08-15");
   });
 
-  it("should name the months of a registered built-in id and never write undefined", async () => {
-    // NOTE: Replacing built-in ids is global: on modules of their own.
-    const lib = await isolated({
-      persian: fiscal,
-      coptic: fiscal,
-      thirteen,
-    });
-    const date = lib("2024-08-12", { zone: "UTC" });
+  // NOTE: Node.js only: a registered calendar can't be taken back, and replacing a built-in id
+  // (`persian`, `coptic`) would reach every other test of the run.
+  it.runIf(isNode)(
+    "should name the months of a registered built-in id and never write undefined",
+    async () => {
+      // NOTE: Replacing built-in ids is global: on modules of their own.
+      const lib = await isolated({ persian: fiscal, coptic: fiscal });
+      const date = lib("2024-08-12", { zone: "UTC" });
 
-    expect(date.chronology("persian").format("MMMM MMM D MMMM")).toBe("Period 8 P8 15 Period 8");
-    expect(date.chronology("persian").year()).toBe(2024);
-    // NOTE: Arithmetic built-ins (Coptic) too.
-    expect(date.chronology("coptic").format("MMMM")).toBe("Period 8");
+      expect(date.chronology("persian").format("MMMM MMM D MMMM")).toBe("Period 8 P8 15 Period 8");
+      expect(date.chronology("persian").year()).toBe(2024);
+      // NOTE: Arithmetic built-ins (Coptic) too.
+      expect(date.chronology("coptic").format("MMMM")).toBe("Period 8");
+    }
+  );
+
+  it("should never write undefined in the months of a calendar of 13", async () => {
+    const lib = await isolated({ thirteen });
 
     for (let day = 0; day < 364; day += 14) {
       const month = lib(base * 864e5 + day * 864e5, { zone: "UTC" }).chronology(<never>"thirteen");
@@ -1032,9 +1038,8 @@ describe("customChronology years of a lunisolar calendar", () => {
   });
 });
 
-// NOTE: Node.js only, a library of its own (`fresh`): the calendars it registers (a `persian` one)
-// would otherwise leak into the other suites of the file, or only register after another test has
-// cleared the addon's mark (an addon installs once, the first config wins).
+// NOTE: A library of its own (`isolated`), with ids no other test registers (replacing a built-in id
+// is in the Node.js-only tests above).
 describe("customChronology hardening", () => {
   let lib: Fresh;
 
@@ -1050,7 +1055,6 @@ describe("customChronology hardening", () => {
         fieldsOf: (iso) => ({ ...iso, year: iso.year * 4 }),
         isoOf: (date) => ({ ...date, year: Math.trunc(date.year / 4) }),
       },
-      persian: fiscal,
     });
   });
 
@@ -1085,13 +1089,20 @@ describe("customChronology hardening", () => {
         .chronology(<never>"CASE-id")
         .format("YYYY-MM-DD")
     ).toBe("2024-08-15");
+  });
+
+  // NOTE: Node.js only: a registered calendar can't be taken back, and replacing a built-in id
+  // (`persian`, `coptic`) would reach every other test of the run.
+  it.runIf(isNode)("should read a registered built-in id over the built-in calendar", async () => {
+    const own = await isolated({ persian: fiscal });
+
     expect(
-      inUtc("2024-08-12")
+      own("2024-08-12", { zone: "UTC" })
         .chronology(<never>"Persian")
         .format("YYYY-MM-DD")
     ).toBe("2024-08-15");
     expect(
-      inUtc("2024-08-12")
+      own("2024-08-12", { zone: "UTC" })
         .chronology(<never>"persian")
         .year()
     ).toBe(2024);

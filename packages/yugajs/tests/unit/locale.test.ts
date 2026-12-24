@@ -33,7 +33,7 @@ import "moment/locale/pl.js";
 import "moment/locale/ru.js";
 import "moment/locale/uk.js";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { checkRatio } from "./helpers.js";
+import { checkRatio, isNode } from "./helpers.js";
 
 const yuga = base.with(localesAddon, formatAddon, customParseFormat, bounds);
 
@@ -1540,6 +1540,24 @@ describe("yuga.locale, the word packs of a language", () => {
     await expect(intl.locale("fr")).rejects.toThrow("offline");
   });
 
+  it("should keep a locale an instance asks for after it asked for 512 other tags", () => {
+    const intl = base.with(localesAddon, bounds, formatAddon);
+
+    for (let n = 0; n < 520; n++) intl("2024-05-15").locale(`zz-x-t${n}`);
+
+    expect(intl("2024-05-15").locale("fr").locale()).toBe("fr");
+    expect(intl("2024-05-15").locale("zz-x-t519").locale()).toBe("en");
+  });
+
+  it("should load the packs of a tag after 512 others were asked for", async () => {
+    const intl = base.with(localesAddon, bounds, formatAddon);
+
+    await Promise.all(Array.from({ length: 515 }, (_, n) => intl.locale(`zz-x-t${n}`)));
+
+    expect((await intl.locale("fr")).locale()).toBe("fr");
+    expect((await intl.locale("fr")).locale()).toBe("fr");
+  });
+
   it("should load the packs of more languages into the same factory with preload", async () => {
     const intl = base.with(localesAddon, bounds, localizedFormat, formatAddon);
 
@@ -1638,9 +1656,7 @@ describe("yuga.locale, the word packs of a language", () => {
   });
 
   // NOTE: Node.js only: a browser's bundler replaces `process.env.NODE_ENV`, a stub doesn't reach it.
-  it.runIf(
-    Boolean((<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node)
-  )("should not warn in production", async () => {
+  it.runIf(isNode)("should not warn in production", async () => {
     const intl = base.with(localesAddon, bounds, formatAddon);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
@@ -1744,6 +1760,17 @@ describe("word packs of names, templates and day periods (#444)", () => {
     expect(loaded("2024-06-15T15:00:00").locale("es").format("a A")).toBe("p. m. P. M.");
     expect(loaded("2024-06-15T09:00:00").locale("es").format("a A")).toBe("a. m. A. M.");
     expect(loaded("2024-06-15T15:00:00").locale("es-MX").format("a A")).toBe("p.m. P.M.");
+  });
+
+  // cspell:ignore terça
+  it("should write the abbreviated weekdays of Portugal's regions as CLDR does", async () => {
+    const loaded = await intl.locale("pt-AO", { preload: ["pt-PT", "pt"] });
+
+    expect(loaded("2024-03-05").locale("pt-PT").format("ddd")).toBe("terça");
+    expect(loaded("2024-03-05").locale("pt-AO").format("ddd")).toBe("terça");
+    expect(loaded("2024-03-05").locale("pt-AO").format("llll")).toBe(
+      "terça, 5 de mar. de 2024 às 00:00"
+    );
   });
 
   it("should keep the hour cycle of a tag after the pack of its language is loaded", async () => {

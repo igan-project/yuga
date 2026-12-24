@@ -73,6 +73,7 @@ export default <Record<string, PackLoader>>{
   "pa-PK": () => import("../../locale/words/pa-PK.js"),
   pl: () => import("../../locale/words/pl.js"),
   ps: () => import("../../locale/words/ps.js"),
+  "pt-PT": () => import("../../locale/words/pt-PT.js"),
   rw: () => import("../../locale/words/rw.js"),
   "so-KE": () => import("../../locale/words/so-KE.js"),
   "sv-AX": () => import("../../locale/words/sv-AX.js"),

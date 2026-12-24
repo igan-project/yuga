@@ -10,7 +10,7 @@ import moment from "moment";
 import momentBusinessDays from "moment-business-days/index.js?raw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
-import { useSystemZone } from "./helpers.js";
+import { isNode, useSystemZone } from "./helpers.js";
 
 // NOTE: moment-business-days is a script that `require`s Moment.js (and its `module`). In a browser,
 // the `moment` Vite serves has no `fn` for that `require` to find, so the script is run here with
@@ -902,11 +902,7 @@ describe("never throws", () => {
 });
 
 // NOTE: Node.js only: the system zone can't be changed in a browser.
-const node = Boolean(
-  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
-);
-
-describe.runIf(node)("The calendar day in a system time zone with an offset", () => {
+describe.runIf(isNode)("The calendar day in a system time zone with an offset", () => {
   beforeEach(() => {
     useSystemZone("Asia/Tokyo");
   });
