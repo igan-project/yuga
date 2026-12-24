@@ -588,8 +588,8 @@ const thin = (format: Intl.DateTimeFormat, [first, last]: [number, number]): num
 /**
  * The `t` of a locale's pack (`thinOf`): where Node.js (CLDR) writes the dash of a range between
  * thin spaces, by the key of the options (`thinKey`) and the place the dates differ the most in,
- * for the locales that have any. A key is told apart from the others only when Node.js writes it
- * differently, the most common digit is the default.
+ * for the locales that have any: `F`, then a hex digit for each index of `thinKey` (a shape that
+ * wasn't probed is the most common digit, the zeros at the end are left out).
  */
 const thinsOf = ({ thinKey }: Patterns): { [locale: string]: string } => {
   const out: { [locale: string]: string } = {};
@@ -631,7 +631,9 @@ const thinsOf = ({ thinKey }: Patterns): { [locale: string]: string } => {
     }
 
     if (mixed.size)
-      throw new Error(`Thin spaces of ${locale} differ within ${[...mixed].join(" ")}`);
+      throw new Error(
+        `Thin spaces of ${locale} differ within the shapes of the indexes ${[...mixed].join(" ")}`
+      );
 
     // NOTE: A range of a date with a time of day writes the same where the dates differ by a year, a
     // month or a day, whatever the options.

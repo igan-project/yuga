@@ -262,12 +262,12 @@ export const keyOf = (
 /**
  * The index a range's thin spaces are looked up by (`thinOf`): the options' fields without the ones
  * `Intl` writes the same (a width of the year or day, an era's). For the options with a time it is
- * 496 and the time's (the hour cycle, none, `h` or `H`, then minutes, seconds, a time zone name, a
+ * 496 plus the time's (the hour cycle, none, `h` or `H`, then minutes, seconds, a time zone name, a
  * day period and fractions, a bit each). For the others, the calendar's (the Gregorian's 0, the
- * Hebrew's 1, the Chinese's 2, the one the other ones share 3) 124 and the date's: a style (120 and
- * its place in full, long, medium, short) or the fields (a weekday, none, short or long, an era, a
- * year, a month, none, `1`, `2`, `3` short or `4` long, and a day, in that order as digits of
- * widths 3, 2, 2, 5 and 2).
+ * Hebrew's 1, the Chinese's 2, the one the other ones share 3) times 124 plus the date's: a style
+ * (120 and its place in full, long, medium, short) or the fields (a weekday, none, short or long,
+ * an era, a year, a month, none, `1`, `2`, `3` short or `4` long, and a day, in that order as
+ * digits of widths 3, 2, 2, 5 and 2).
  */
 export const thinKey = (
   resolved: Intl.ResolvedDateTimeFormatOptions,
