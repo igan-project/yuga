@@ -8023,13 +8023,13 @@ describe("A COUNT rule ends in 9999 (#567)", () => {
 describe("a pack's parent in an older ICU", () => {
   it("should write a rule's days as the parent does", () => {
     inOlder(["ja-jp"], () => {
-      const factory = olderCore.with(olderRecurrence).locale("en-SL", [parent("ja-JP", "en-SL")]);
+      const factory = olderCore.with(olderRecurrence).locale("es-BZ", [parent("ja-JP", "es-BZ")]);
       const rule = factory.recurrence(
-        { frequency: "weekly", byDay: "monday", count: 3 },
+        { frequency: "weekly", byDay: ["monday", "wednesday"], count: 3 },
         factory.utc("2024-03-04")
       );
 
-      expect(rule.humanize()).toContain("月曜日");
+      expect(rule.humanize()).toContain("月曜日、水曜日");
     });
   });
 });
