@@ -5,6 +5,7 @@
 import { format } from "@/addons/format/index.js";
 import { decimalsOf } from "@/addons/locales/decimals.js";
 import { resetAncestors } from "@/addons/locales/ancestor.js";
+import { inOlder, parent } from "./helpers.js";
 import { intlName } from "@/addons/locales/intl-name.js";
 import { hasIntlData } from "@/addons/locales/resolve.js";
 import { businessDays } from "@/addons/business-days/index.js";
@@ -118,49 +119,6 @@ describe("intlName", () => {
 });
 
 /**
- * What `Intl.DateTimeFormat` is in an older ICU while `run` runs: it says it supports every tag,
- * has the data of the ones it knows and resolves the others to their language (`en-FR` to `en`,
- * what the GTK build of WebKit does). It formats as the engine does.
- */
-const inOlder = <T>(known: string[], run: () => T): T => {
-  const original = Intl.DateTimeFormat;
-
-  class Older extends original {
-    static override supportedLocalesOf = (tag: unknown): string[] => [<string>tag];
-    private readonly tag: string;
-
-    constructor(tag: string, options?: Intl.DateTimeFormatOptions) {
-      super(tag, options);
-      this.tag = tag;
-    }
-
-    override resolvedOptions(): Intl.ResolvedDateTimeFormatOptions {
-      const [name = ""] = this.tag.split("-u-");
-
-      return {
-        ...super.resolvedOptions(),
-        locale: known.includes(name.toLowerCase()) ? this.tag : name.replace(/-.*/, ""),
-      };
-    }
-  }
-
-  Intl.DateTimeFormat = <never>Older;
-  resetAncestors();
-
-  try {
-    return run();
-  } finally {
-    Intl.DateTimeFormat = original;
-    resetAncestors();
-  }
-};
-
-/**
- * A hand-written words pack of a parent, its names are the engine's for `tag`.
- */
-const parent = (tag: string, serves: string) => ({ kind: "words", tag, serves });
-
-/**
  * The weekday of 2024-03-01, a Friday, in a factory's locale.
  */
 const weekdayOf = (factory: typeof yuga): string => factory("2024-03-01T12:00").format("dddd");
@@ -269,6 +227,32 @@ describe("a pack's parent in an older ICU", () => {
       const first = yuga.locale("en-BZ", [parent("ja-JP", "en-BZ")]);
 
       expect(weekdayOf(first.locale("en-BZ", [{ kind: "words", tag: "en-BZ" }]))).toBe("金曜日");
+    });
+  });
+
+  it("should keep the tag's extension on the parent", () => {
+    inOlder(["ja-jp"], () => {
+      const factory = yuga.locale("en-NR-u-hc-h12", [parent("ja-JP", "en-NR")]);
+
+      expect(factory("2024-03-01T15:00").format("LT")).toMatch(/^PM\s?3:00$/);
+    });
+  });
+
+  it("should not take a language alone for a parent", () => {
+    inOlder(["ja"], () => {
+      expect(weekdayOf(yuga.locale("en-NF", [parent("ja", "en-NF")]))).toBe("Friday");
+    });
+  });
+
+  it("should not replace a tag the engine has", () => {
+    inOlder(["ja-jp", "en-tk"], () => {
+      expect(weekdayOf(yuga.locale("en-TK", [parent("ja-JP", "en-TK")]))).toBe("Friday");
+    });
+  });
+
+  it("should be the parent listed for the language and region of a tag of another script", () => {
+    inOlder(["ja-jp"], () => {
+      expect(weekdayOf(yuga.locale("en-Shaw-BW", [parent("ja-JP", "en-BW")]))).toBe("金曜日");
     });
   });
 

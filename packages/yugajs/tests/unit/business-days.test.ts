@@ -1,3 +1,6 @@
+import { yuga as olderCore } from "@/index.js";
+import { businessDays as olderBusinessDays } from "@/addons/business-days/index.js";
+import { inOlder, parent } from "./helpers.js";
 import { format } from "@/addons/format/index.js";
 import { businessDays } from "@/addons/business-days/index.js";
 import { chronology } from "@/addons/chronology/index.js";
@@ -952,5 +955,32 @@ describe("business days with instances of another factory", () => {
     expect(next.format("YYYY-MM-DD")).toBe("2024-05-07");
     expect(next.constructor).toBe(calendar().constructor);
     expect(holiday.constructor).toBe(second().constructor);
+  });
+});
+
+describe("a pack's parent in an older ICU", () => {
+  it("should have the parent's weekend", () => {
+    // NOTE: Not every engine has `getWeekInfo`: Friday and Saturday for Arabic here.
+    const original = Object.getOwnPropertyDescriptor(Intl.Locale.prototype, "getWeekInfo");
+
+    Object.defineProperty(Intl.Locale.prototype, "getWeekInfo", {
+      configurable: true,
+      value(this: Intl.Locale) {
+        return { weekend: this.language === "ar" ? [5, 6] : [6, 7] };
+      },
+    });
+
+    try {
+      inOlder(["ar-eg"], () => {
+        const factory = olderCore
+          .with(olderBusinessDays)
+          .locale("en-KI", [parent("ar-EG", "en-KI")]);
+
+        expect(factory.utc("2024-03-01").isBusinessDay()).toBe(false);
+      });
+    } finally {
+      if (original) Object.defineProperty(Intl.Locale.prototype, "getWeekInfo", original);
+      else delete (<{ getWeekInfo?: unknown }>(<unknown>Intl.Locale.prototype)).getWeekInfo;
+    }
   });
 });

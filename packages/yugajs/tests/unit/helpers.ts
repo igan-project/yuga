@@ -1,3 +1,4 @@
+import { resetAncestors } from "@/addons/locales/ancestor.js";
 import { expect, onTestFinished, vi } from "vitest";
 import { yuga, type yuga as Types } from "@/index.js";
 import { forgetSystemZone } from "@/internal.js";
@@ -208,3 +209,49 @@ export const packed = async <F extends { locale: (tag: string, packs: readonly P
 
   return factory.locale(tag, found ? (await found()).default.packs : []);
 };
+
+/**
+ * What `Intl.DateTimeFormat` is in an older ICU while `run` runs: it says it supports every tag,
+ * has the data of the ones it knows and resolves the others to their language (`en-FR` to `en`,
+ * what the GTK build of WebKit does). It formats as the engine does.
+ */
+export const inOlder = <T>(known: string[], run: () => T): T => {
+  const original = Intl.DateTimeFormat;
+
+  class Older extends original {
+    static override supportedLocalesOf = (tag: unknown): string[] => [<string>tag];
+    private readonly tag: string;
+
+    constructor(tag: string, options?: Intl.DateTimeFormatOptions) {
+      super(tag, options);
+      this.tag = tag;
+    }
+
+    override resolvedOptions(): Intl.ResolvedDateTimeFormatOptions {
+      // NOTE: A formatter made without a locale is the engine's own.
+      if (typeof this.tag !== "string") return super.resolvedOptions();
+
+      const [name = ""] = this.tag.split("-u-");
+
+      return {
+        ...super.resolvedOptions(),
+        locale: known.includes(name.toLowerCase()) ? this.tag : name.replace(/-.*/, ""),
+      };
+    }
+  }
+
+  Intl.DateTimeFormat = <never>Older;
+  resetAncestors();
+
+  try {
+    return run();
+  } finally {
+    Intl.DateTimeFormat = original;
+    resetAncestors();
+  }
+};
+
+/**
+ * A hand-written words pack of a parent, its names are the engine's for `tag`.
+ */
+export const parent = (tag: string, serves: string) => ({ kind: "words", tag, serves });

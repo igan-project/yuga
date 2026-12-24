@@ -1,3 +1,6 @@
+import { yuga as olderCore } from "@/index.js";
+import { recurrence as olderRecurrence } from "@/addons/recurrence/index.js";
+import { inOlder, parent } from "./helpers.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
 // cspell:ignore ومايو BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS
@@ -8015,4 +8018,18 @@ describe("A COUNT rule ends in 9999 (#567)", () => {
       expect(rule.all().at(-1)?.$e).toBeLessThanOrEqual(253402300799999);
     });
   }
+});
+
+describe("a pack's parent in an older ICU", () => {
+  it("should write a rule's days as the parent does", () => {
+    inOlder(["ja-jp"], () => {
+      const factory = olderCore.with(olderRecurrence).locale("en-SL", [parent("ja-JP", "en-SL")]);
+      const rule = factory.recurrence(
+        { frequency: "weekly", byDay: "monday", count: 3 },
+        factory.utc("2024-03-04")
+      );
+
+      expect(rule.humanize()).toContain("月曜日");
+    });
+  });
 });

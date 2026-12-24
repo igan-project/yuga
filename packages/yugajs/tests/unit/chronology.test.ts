@@ -1,3 +1,6 @@
+import { yuga as olderCore } from "@/index.js";
+import { chronology as olderChronology } from "@/addons/chronology/index.js";
+import { inOlder, parent } from "./helpers.js";
 import { conversions } from "@/addons/conversions/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
@@ -2604,5 +2607,15 @@ describe("A child factory's default chronology", () => {
     expect(child.chronology()).toBe("hebrew");
     expect(child("2024-03-05").chronology()).toBe("hebrew");
     expect(base.with(chronology).chronology()).toBe("iso8601");
+  });
+});
+
+describe("a pack's parent in an older ICU", () => {
+  it("should write a month of another calendar as the parent does", () => {
+    inOlder(["ja-jp"], () => {
+      const factory = olderCore.with(olderChronology).locale("en-SC", [parent("ja-JP", "en-SC")]);
+
+      expect(factory.utc("2024-03-01").chronology("persian").format("MMMM")).toBe("12月");
+    });
   });
 });

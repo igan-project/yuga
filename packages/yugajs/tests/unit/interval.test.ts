@@ -1,3 +1,6 @@
+import { yuga as olderCore } from "@/index.js";
+import { interval as olderInterval } from "@/addons/interval/index.js";
+import { inOlder, parent } from "./helpers.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
 import { setters } from "@/addons/setters/index.js";
@@ -3554,5 +3557,16 @@ describe("interval with instances of another factory", () => {
     expect(results.every((item) => item.end.constructor === own)).toBe(true);
     expect(theirs.start.constructor).toBe(other);
     expect(mine.overlaps(theirs)).toBe(true);
+  });
+});
+
+describe("a pack's parent in an older ICU", () => {
+  it("should write a range as the parent does", () => {
+    inOlder(["ja-jp"], () => {
+      const factory = olderCore.with(olderInterval).locale("en-NU", [parent("ja-JP", "en-NU")]);
+      const range = factory.interval(factory.utc("2024-03-01"), factory.utc("2024-03-05"));
+
+      expect(range.formatRange({ month: "long", day: "numeric" })).toContain("～");
+    });
   });
 });

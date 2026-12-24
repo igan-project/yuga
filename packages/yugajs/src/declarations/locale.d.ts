@@ -87,7 +87,9 @@ declare module "yugajs" {
        * `pt-PT`'s). A pack is used for its own tag, the tags that shorten to it (`fr`'s for
        * `fr-CA`) and the ones listed here, so CLDR's children of a locale (`en-AU` of `en-001`) are
        * only served when listed. In a factory given the pack, an engine without a listed tag's data
-       * formats it as this pack's tag (the nearest of them: the one with the shortest list).
+       * formats it as this pack's tag (the nearest of them: the one with the shortest list), when
+       * that tag has a region (or a script, for a listed tag written with one): a language alone
+       * (`ja`) is never taken for a parent.
        */
       readonly serves?: string;
     }
