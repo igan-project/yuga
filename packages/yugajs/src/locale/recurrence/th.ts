@@ -25,7 +25,7 @@ export default <yuga.RecurrencePack>{
     toLast: { D: "วันที่ {n} จากท้าย", other: "ที่ {n} จากท้าย" },
     weekStart: "สัปดาห์เริ่มต้นที่{day}",
     extraDates: "มี {n} วันที่เพิ่มเติม",
-    exceptDates: "ยกเว้น {n} วันที่",
+    excludeDates: "ยกเว้น {n} วันที่",
     and: "",
     ordinal: { D: "วันที่ {n}", other: "ที่ {n}" },
   },

@@ -30,7 +30,7 @@ const options: yugaType.RecurrenceOptions = {
   byPosition: -1,
   weekStart: "sunday",
   dates: ["2024-02-01", start],
-  except: [new Date()],
+  exclude: [new Date()],
   includeStart: true,
   allDay: false,
   maximumIterations: 100,
@@ -441,11 +441,11 @@ test("addons/recurrence types, the options take the factory's inputs", () => {
     start: [2024, 5, 1],
     until: [2024, 5, 1],
     dates: [[2024, 5, 2]],
-    except: [[2024, 5, 3]],
+    exclude: [[2024, 5, 3]],
   });
   withInputs
     .recurrence({ frequency: "daily" })
-    .with({ until: [2024, 5, 1], except: [[2024, 5, 3]] });
+    .with({ until: [2024, 5, 1], exclude: [[2024, 5, 3]] });
   expectTypeOf<
     yugaType.RecurrenceOptions<number, number, number, number, "inputs">["until"]
   >().toEqualTypeOf<yugaType.Parsable<"inputs"> | undefined>();
@@ -457,7 +457,7 @@ test("addons/recurrence types, the options take the factory's inputs", () => {
   // @ts-expect-error -- arrays are the inputs addon's.
   yuga.recurrence({ frequency: "daily", dates: [[2024, 5, 2]] });
   // @ts-expect-error -- arrays are the inputs addon's.
-  yuga.recurrence({ frequency: "daily", except: [[2024, 5, 3]] });
+  yuga.recurrence({ frequency: "daily", exclude: [[2024, 5, 3]] });
 });
 
 test("addons/recurrence types, any rule is a rule of any factory", () => {

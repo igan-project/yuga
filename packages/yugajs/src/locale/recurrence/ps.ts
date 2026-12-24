@@ -25,7 +25,7 @@ export default <yuga.RecurrencePack>{
     toLast: { 2: "له وروستۍ مخکې", other: "له پای څخه {ordinal}" },
     weekStart: "اونۍ د {day} په ورځ پیلیږي",
     extraDates: "د {n} اضافي نېټې سره",
-    exceptDates: "پرته له {n} نېټې",
+    excludeDates: "پرته له {n} نېټې",
     and: "",
     ordinal: { D: "{n}", other: "{n}م" },
   },

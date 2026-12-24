@@ -42,7 +42,7 @@ export default <yuga.RecurrencePack>{
     toLast: { 2: { D: "przedostatni", other: "{ordinal} od końca" }, other: "{ordinal} od końca" },
     weekStart: "tydzień zaczyna się {day}",
     extraDates: { one: "z {n} dodatkową datą", other: "z {n} dodatkowymi datami" },
-    exceptDates: { one: "z wyłączeniem {n} daty", other: "z wyłączeniem {n} dat" },
+    excludeDates: { one: "z wyłączeniem {n} daty", other: "z wyłączeniem {n} dat" },
     and: "",
     ordinal: {
       D: "{n}.",
@@ -78,6 +78,6 @@ export default <yuga.RecurrencePack>{
       "grudniu",
     ],
     order:
-      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {except}",
+      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {exclude}",
   },
 };

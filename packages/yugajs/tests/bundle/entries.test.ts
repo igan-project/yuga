@@ -631,10 +631,10 @@ describe("Addons that read other addons", () => {
     expect(yuga.parseFormat("hello")).toBeNull();
   });
 
-  it("shift: years, months, days and weeks that start elsewhere", async () => {
-    await load("shift", "shift");
+  it("periods: years, months, days and weeks that start elsewhere", async () => {
+    await load("periods", "periods");
 
-    const date = yuga.shifted(
+    const date = yuga.periods(
       "2024-08-12T03:00:00",
       { year: "08-01", month: 11, day: "06:00" },
       { zone: "UTC" }
@@ -646,7 +646,7 @@ describe("Addons that read other addons", () => {
       "2024-08-11T00:00:00.000Z".replace("00:00", "06:00")
     );
     expect(date.add(1, "month").toISOString()).toBe("2024-09-12T03:00:00.000Z");
-    expect(date.unshift().hour()).toBe(3);
+    expect(date.withoutPeriods().hour()).toBe(3);
   });
 
   it("recurrence: RFC 5545 rules", async () => {

@@ -73,7 +73,7 @@ export type Compiled = {
   maximumOccurrences: number;
   startInstance: yugaType.Yuga<Id>;
   dates: readonly yugaType.Yuga<Id>[];
-  except: Set<number>;
+  exclude: Set<number>;
 };
 
 /**

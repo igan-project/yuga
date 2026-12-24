@@ -41,7 +41,7 @@ export default <yuga.RecurrencePack>{
     },
     weekStart: "teden se začne v {day}",
     extraDates: "dodatnih datumov: {n}",
-    exceptDates: "izvzetih datumov: {n}",
+    excludeDates: "izvzetih datumov: {n}",
     and: "",
     ordinal: "{n}.",
     onDays: ["nedeljo", "ponedeljek", "torek", "sredo", "četrtek", "petek", "soboto"],
@@ -60,6 +60,6 @@ export default <yuga.RecurrencePack>{
       "decembru",
     ],
     order:
-      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {except}",
+      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {exclude}",
   },
 };

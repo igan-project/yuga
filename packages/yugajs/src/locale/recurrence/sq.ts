@@ -33,7 +33,7 @@ export default <yuga.RecurrencePack>{
     toLast: { 2: "e parafundit", other: "{ordinal} nga fundi" },
     weekStart: "(java fillon {day})",
     extraDates: { one: "me {n} datë shtesë", other: "me {n} data shtesë" },
-    exceptDates: { one: "me {n} përjashtim", other: "me {n} përjashtime" },
+    excludeDates: { one: "me {n} përjashtim", other: "me {n} përjashtime" },
     and: "",
     ordinal: { one: "e {n}-rë", many: "e {n}-t", other: "e {n}-të" },
     onDays: [

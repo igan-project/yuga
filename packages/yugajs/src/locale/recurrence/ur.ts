@@ -33,7 +33,7 @@ export default <yuga.RecurrencePack>{
     },
     weekStart: "ہفتہ {day} سے شروع ہوتا ہے",
     extraDates: "{n} اضافی تاریخ کے ساتھ",
-    exceptDates: "{n} تاریخ کے علاوہ",
+    excludeDates: "{n} تاریخ کے علاوہ",
     and: "",
     ordinal: { D: "{n}", other: "{n}واں" },
   },

@@ -225,7 +225,7 @@ describe("One entry of every addon", () => {
   it("should cost nothing for an addon that is imported and not used", async () => {
     const used = await bundled(
       "used",
-      `import { shift, recurrence } from ${JSON.stringify(join(output, "addons/index.js"))};\nconsole.log(recurrence);\n`
+      `import { periods, recurrence } from ${JSON.stringify(join(output, "addons/index.js"))};\nconsole.log(recurrence);\n`
     );
     const alone = await bundled(
       "alone",

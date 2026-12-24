@@ -33,7 +33,7 @@ export default <yuga.RecurrencePack>{
     toLast: { 2: "olaf ond un", other: "{ordinal} o'r diwedd" },
     weekStart: "(mae'r wythnos yn dechrau ar {day})",
     extraDates: "gyda {n} dyddiad ychwanegol",
-    exceptDates: "ac eithrio {n} dyddiad",
+    excludeDates: "ac eithrio {n} dyddiad",
     and: "",
     ordinal: { one: "{n}af", two: "{n}il", few: "{n}ydd", many: "{n}ed", other: "{n}fed" },
     onDays: [

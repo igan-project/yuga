@@ -28,7 +28,7 @@ export default <yuga.RecurrencePack>{
     toLast: "{n}-so fi nwie mu",
     weekStart: "nnawɔtwe no fi ase wɔ {day}",
     extraDates: "ne da {n} foforo",
-    exceptDates: "gye da {n}",
+    excludeDates: "gye da {n}",
     and: "",
     ordinal: "{n}-so",
   },

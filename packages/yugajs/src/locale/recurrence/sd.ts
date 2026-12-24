@@ -25,7 +25,7 @@ export default <yuga.RecurrencePack>{
     toLast: { 2: "آخري کان اڳيون", other: "آخر کان {ordinal}" },
     weekStart: "هفتو {day} کان شروع ٿئي ٿو",
     extraDates: "{n} اضافي تاريخ سان",
-    exceptDates: "{n} تاريخ کان سواءِ",
+    excludeDates: "{n} تاريخ کان سواءِ",
     and: "",
     ordinal: { D: "{n}", other: "{n}ون" },
   },

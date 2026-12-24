@@ -38,7 +38,7 @@ export default <yuga.RecurrencePack>{
     toLast: { 2: "dàrna mu dheireadh", other: "{ordinal} on deireadh" },
     weekStart: "(tòisichidh an t-seachdain {day})",
     extraDates: { 1: "le {n} cheann-latha a bharrachd", other: "le {n} cinn-latha a bharrachd" },
-    exceptDates: { 1: "às aonais {n} cheann-latha", other: "às aonais {n} cinn-latha" },
+    excludeDates: { 1: "às aonais {n} cheann-latha", other: "às aonais {n} cinn-latha" },
     and: "",
     onDays: [
       "Didòmhnaich",

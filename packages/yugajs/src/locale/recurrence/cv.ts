@@ -33,10 +33,10 @@ export default <yuga.RecurrencePack>{
     toLast: "вӗҫӗнчен {ordinal}",
     weekStart: "эрне {day} пуҫланать",
     extraDates: "{n} хушма кун",
-    exceptDates: "{n} кун кӑлармасӑр",
+    excludeDates: "{n} кун кӑлармасӑр",
     and: "",
     ordinal: "{n}-мӗш",
     order:
-      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {except}",
+      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {exclude}",
   },
 };

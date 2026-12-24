@@ -57,10 +57,11 @@ export const conversions: Addon<undefined, "conversions"> = defineAddon<undefine
 
     prototype.toPlainDate = function (this: yuga.Yuga) {
       // NOTE: The date of the real moment: in another calendar (`yugajs/addons/chronology`) the
-      // instance's own fields are the calendar's, and a shifted instance (`yugajs/addons/shift`)
-      // has the shifted day (before its start it is the day before), `unshift` is the real one.
+      // instance's own fields are the calendar's, and an instance with periods (`yugajs/addons/periods`)
+      // has the custom day (before its start it is the day before), `withoutPeriods` is the real one.
       // Read when called, so the order the addons are installed in doesn't matter.
-      const real: yuga.Yuga = (<yuga.Yuga & { unshift?(): yuga.Yuga }>this).unshift?.() ?? this;
+      const real: yuga.Yuga =
+        (<yuga.Yuga & { withoutPeriods?(): yuga.Yuga }>this).withoutPeriods?.() ?? this;
       const [y, M, D] = isoWallOf(real);
 
       return this.$v ? new Temporal.PlainDate(y!, M! + 1, D!) : null;

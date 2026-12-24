@@ -52,7 +52,7 @@ export default <yuga.RecurrencePack>{
       one: "з {n} додатковою датою",
       other: "з {n} додатковими датами",
     },
-    exceptDates: { one: "крім {n} дати", other: "крім {n} дат" },
+    excludeDates: { one: "крім {n} дати", other: "крім {n} дат" },
     and: "",
     ordinal: { D: "{n}-й", other: "{n}-х" },
     onDays: ["неділях", "понеділках", "вівторках", "середах", "четвергах", "п’ятницях", "суботах"],
@@ -71,6 +71,6 @@ export default <yuga.RecurrencePack>{
       "грудні",
     ],
     order:
-      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {except}",
+      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {exclude}",
   },
 };

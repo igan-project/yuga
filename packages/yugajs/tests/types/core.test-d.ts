@@ -364,10 +364,10 @@ day.round("hour");
 day.floor("hour");
 // @ts-expect-error -- yugajs/addons/round.
 day.ceil("hour");
-// @ts-expect-error -- yugajs/addons/shift.
-day.unshift();
-// @ts-expect-error -- yugajs/addons/shift.
-yuga.shifted("2024-01-01", { year: "08-01" });
+// @ts-expect-error -- yugajs/addons/periods.
+day.withoutPeriods();
+// @ts-expect-error -- yugajs/addons/periods.
+yuga.periods("2024-01-01", { year: "08-01" });
 // @ts-expect-error -- yugajs/addons/precise-diff.
 day.preciseDiff("2024-01-31");
 // @ts-expect-error -- yugajs/addons/precise-diff.

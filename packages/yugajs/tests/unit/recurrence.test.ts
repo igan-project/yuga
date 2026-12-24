@@ -373,7 +373,7 @@ describe("Creating", () => {
         byHour: [10, 9],
         until: "2025-01-01",
         dates: ["2024-05-02", "2024-05-01", "2024-05-01"],
-        except: [yuga.utc("2024-06-01")],
+        exclude: [yuga.utc("2024-06-01")],
       },
       paris("2024-01-01 09:00:00.500")
     );
@@ -396,7 +396,7 @@ describe("Creating", () => {
     expect(options.start.millisecond()).toBe(0);
     expect(options.until!.tz()).toBe("Europe/Paris");
     expect(options.dates).toHaveLength(2);
-    expect(options.except[0]!.tz()).toBe("Europe/Paris");
+    expect(options.exclude[0]!.tz()).toBe("Europe/Paris");
     expect(options.includeStart).toBe(false);
     expect(options.allDay).toBe(false);
     expect(options.maximumIterations).toBe(2e5);
@@ -926,7 +926,7 @@ describe("Output", () => {
         weekStart: "sunday",
         // NOTE: In New York, an hour ahead of Chicago.
         dates: [yuga.tz("2024-02-14 12:00", "America/New_York")],
-        except: [yuga.tz("2024-03-01 09:30:15", "America/New_York")],
+        exclude: [yuga.tz("2024-03-01 09:30:15", "America/New_York")],
       },
       yuga.tz("2024-01-01 09:00", "America/Chicago")
     );
@@ -958,7 +958,7 @@ describe("Querying", () => {
       frequency: "weekly",
       byDay: ["monday", "friday"],
       dates: ["2024-01-03 12:00"],
-      except: ["2024-01-08 09:00"],
+      exclude: ["2024-01-08 09:00"],
     },
     yuga("2024-01-01 09:00")
   );
@@ -1352,13 +1352,13 @@ describe("Changing", () => {
         count: undefined,
         until: "2024-01-02 09:00",
         dates: ["2024-02-01"],
-        except: ["2024-01-02 09:00"],
+        exclude: ["2024-01-02 09:00"],
       })
       .tz("Asia/Tokyo");
 
     expect(moved.options.until!.tz()).toBe("Asia/Tokyo");
     expect(moved.options.dates[0]!.tz()).toBe("Asia/Tokyo");
-    expect(moved.options.except[0]!.tz()).toBe("Asia/Tokyo");
+    expect(moved.options.exclude[0]!.tz()).toBe("Asia/Tokyo");
   });
 
   it("should change the locale of the occurrences", () => {
@@ -1802,7 +1802,7 @@ describe("Time zones and all-day rules", () => {
         count: 2,
         allDay: true,
         dates: [paris("2024-01-10 10:30")],
-        except: [paris("2024-01-02 23:00")],
+        exclude: [paris("2024-01-02 23:00")],
       },
       paris("2024-01-01 10:30")
     );
@@ -1972,13 +1972,13 @@ describe("Dates and exceptions in the rule's time zone (RFC 5545 RDATE and EXDAT
       stubSystemZone(system);
 
       const rule = rdateRule(
-        { dates: ["2024-02-03 12:00"], except: ["2024-02-04 09:00"] },
+        { dates: ["2024-02-03 12:00"], exclude: ["2024-02-04 09:00"] },
         yuga.tz("2024-01-02 09:00", "UTC")
       );
 
       expect(iso(rule.options.dates)).toEqual(["2024-02-03T12:00:00+00:00"]);
       expect(rule.options.dates.map(Number)).toEqual([epochIn("2024-02-03T12:00:00")]);
-      expect(rule.options.except.map(Number)).toEqual([epochIn("2024-02-04T09:00:00")]);
+      expect(rule.options.exclude.map(Number)).toEqual([epochIn("2024-02-04T09:00:00")]);
       expect(epochList(rule.all())).toEqual([
         epochIn("2024-01-02T09:00:00"),
         epochIn("2024-02-03T12:00:00"),
@@ -1990,7 +1990,7 @@ describe("Dates and exceptions in the rule's time zone (RFC 5545 RDATE and EXDAT
     stubSystemZone("Pacific/Chatham");
 
     const rule = yuga.recurrence(
-      { frequency: "daily", count: 3, except: ["2024-01-03 09:00"] },
+      { frequency: "daily", count: 3, exclude: ["2024-01-03 09:00"] },
       yuga.tz("2024-01-02 09:00", "UTC")
     );
 
@@ -2064,7 +2064,7 @@ describe("Dates and exceptions in the rule's time zone (RFC 5545 RDATE and EXDAT
     expect(rdateRule({ dates: ["nope"] }, yuga.tz("2024-01-02 09:00", "UTC")).isValid()).toBe(
       false
     );
-    expect(rdateRule({ except: ["nope"] }, yuga.tz("2024-01-02 09:00", "UTC")).isValid()).toBe(
+    expect(rdateRule({ exclude: ["nope"] }, yuga.tz("2024-01-02 09:00", "UTC")).isValid()).toBe(
       false
     );
   });
@@ -2106,9 +2106,9 @@ describe("Dates and exceptions in the rule's time zone (RFC 5545 RDATE and EXDAT
         (zone, at, wall) => {
           const text = new Date(at).toISOString().slice(0, 16).replace("T", " ");
           const start = yuga.tz("2024-01-02 09:00", zone);
-          const rule = rdateRule(wall ? { dates: [text] } : { except: [text] }, start);
+          const rule = rdateRule(wall ? { dates: [text] } : { exclude: [text] }, start);
 
-          expect((wall ? rule.options.dates : rule.options.except).map(Number)).toEqual([
+          expect((wall ? rule.options.dates : rule.options.exclude).map(Number)).toEqual([
             Number(yuga.tz(text, zone).startOf("second")),
           ]);
         }
@@ -3690,7 +3690,7 @@ describe("humanize (#388)", () => {
     }
   }
 
-  it("should be the same for all-day rules, dates and exceptions", () => {
+  it("should be the same for all-day rules, dates and excluded dates", () => {
     for (const text of [
       "DTSTART;VALUE=DATE;TZID=America/New_York:20250106\nRRULE:FREQ=DAILY",
       "DTSTART;VALUE=DATE;TZID=America/New_York:20250106\nRRULE:FREQ=WEEKLY;BYDAY=MO,FR;COUNT=4",
@@ -3969,7 +3969,7 @@ describe("humanize (#388)", () => {
       name: "en-x-humanize-phrases",
       recurrence: {
         and: "",
-        order: "{at} {every} {in} {on} {monthDay} {count} {extra} {except}",
+        order: "{at} {every} {in} {on} {monthDay} {count} {extra} {exclude}",
         every: { d: { one: "daily", other: "each {n} days ({unit})" }, other: "{unit}" },
         on: "@{days}",
         in: "#{months}",
@@ -3982,7 +3982,7 @@ describe("humanize (#388)", () => {
         monthDay: "days {days}",
         count: { one: "once", other: "{n} times" },
         extraDates: { one: "+{n}", other: "+{n}s" },
-        exceptDates: { other: "-{n}" },
+        excludeDates: { other: "-{n}" },
       },
     };
 
@@ -4214,7 +4214,7 @@ describe("contains with a unit", () => {
     expect(small.contains(start.add(9, "d"))).toBe(true);
     expect(small.contains(start.add(19, "d"))).toBe(true);
     expect(small.contains(start.add(20, "d"))).toBe(false);
-    expect(small.with({ except: [start.add(9, "d")] }).contains(start.add(9, "d"))).toBe(false);
+    expect(small.with({ exclude: [start.add(9, "d")] }).contains(start.add(9, "d"))).toBe(false);
 
     // NOTE: The first Monday or Tuesday of each month, 30 of them.
     const picks = yuga.recurrence(
@@ -4248,12 +4248,12 @@ describe("contains with a unit", () => {
     expect("conflicts" in yuga.recurrence).toBe(false);
   });
 
-  it("should leave out the exceptions and add the dates", () => {
+  it("should leave out the excluded dates and add the dates", () => {
     const rule = yuga.recurrence(
       {
         frequency: "daily",
         count: 10,
-        except: [york("2024-01-02 09:00")],
+        exclude: [york("2024-01-02 09:00")],
         dates: [york("2024-01-20 12:00"), york("2024-03-05 12:00")],
       },
       york("2024-01-01 09:00")
@@ -4393,12 +4393,12 @@ describe("contains with a duration", () => {
   });
 
   it("should leave out the windows of excluded, past-the-count and past-the-until occurrences", () => {
-    const except = nightly({ except: [york("2024-03-05 23:00")] });
+    const exclude = nightly({ exclude: [york("2024-03-05 23:00")] });
 
-    expect(except.contains(york("2024-03-06 00:30"), "hour")).toBe(false);
-    expect(except.contains(york("2024-03-06 00:30"))).toBe(false);
-    expect(except.contains(york("2024-03-05 00:30"))).toBe(true);
-    expect(except.contains(york("2024-03-07 00:30"), "hour")).toBe(true);
+    expect(exclude.contains(york("2024-03-06 00:30"), "hour")).toBe(false);
+    expect(exclude.contains(york("2024-03-06 00:30"))).toBe(false);
+    expect(exclude.contains(york("2024-03-05 00:30"))).toBe(true);
+    expect(exclude.contains(york("2024-03-07 00:30"), "hour")).toBe(true);
 
     const counted = nightly({ count: 2 });
 
@@ -4681,7 +4681,7 @@ describe("contains on a day whose midnight is skipped", () => {
   it("should end an all-day occurrence at the start of the next day, as Temporal does", () => {
     const zone = "America/Sao_Paulo";
     const rule = yuga.recurrence(
-      { frequency: "daily", allDay: true, count: 6, except: ["2018-11-05"] },
+      { frequency: "daily", allDay: true, count: 6, exclude: ["2018-11-05"] },
       yuga.tz("2018-11-01", zone)
     );
     const end = Temporal.PlainDate.from("2018-11-05").toZonedDateTime(zone).epochMilliseconds;
@@ -6871,7 +6871,7 @@ describe("humanize in the language packs (#491)", () => {
     );
   const required = [
     "every weekday on in monthDay yearDay weekNumber position skipBackward skipForward",
-    "at atMinute atSecond from until count nth last toLast weekStart extraDates exceptDates and",
+    "at atMinute atSecond from until count nth last toLast weekStart extraDates excludeDates and",
   ].flatMap((line) => line.split(" "));
 
   describe("without a pack", () => {
@@ -7612,7 +7612,7 @@ describe("searches calculate far occurrences instead of stopping at a cap (#520)
     );
   });
 
-  it("should count whole cycles of a COUNT, with its dates and except", () => {
+  it("should count whole cycles of a COUNT, with its dates and exclude", () => {
     // NOTE: Every second Monday at 08:00 from 2024-01-01 (a Monday), 150,000 of them.
     const counted = yuga.recurrence(
       "DTSTART:20240101T080000Z\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;COUNT=150000\n" +
@@ -7950,7 +7950,7 @@ describe("searches calculate far occurrences instead of stopping at a cap (#520)
     ],
     { numRuns: 150 }
   )(
-    "should find a COUNT past maximumOccurrences as its own list does, with dates and except",
+    "should find a COUNT past maximumOccurrences as its own list does, with dates and exclude",
     (frequency, interval, count, dateDays, exceptDays, from) => {
       const step = interval * (frequency === "DAILY" ? 1 : 7) * day;
       const start = Date.UTC(2024, 0, 1, 8);

@@ -1,7 +1,7 @@
 import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
-import { shift } from "@/addons/shift/index.js";
+import { periods } from "@/addons/periods/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { yuga as base } from "@/index.js";
 import { weekYear as weekYearOf } from "@/shared/week-year.js";
@@ -470,9 +470,9 @@ describe("week() of the weeks addon", () => {
 describe("week(n) and isoWeek(n)", () => {
   const factories = {
     "weeks only": base.with(weeks),
-    "shift only": base.with(shift),
-    "shift then weeks": base.with(shift, weeks),
-    "weeks then shift": base.with(weeks, shift),
+    "shift only": base.with(periods),
+    "shift then weeks": base.with(periods, weeks),
+    "weeks then shift": base.with(weeks, periods),
   };
 
   it.each(Object.keys(factories))("should be the same ISO week with %s", (name) => {

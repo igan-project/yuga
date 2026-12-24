@@ -64,7 +64,7 @@ export default <yuga.RecurrencePack>{
       one: "ar {n} papildu datumu",
       other: "ar {n} papildu datumiem",
     },
-    exceptDates: { one: "izņemot {n} datumu", other: "izņemot {n} datumus" },
+    excludeDates: { one: "izņemot {n} datumu", other: "izņemot {n} datumus" },
     and: "",
     ordinal: "{n}.",
     onDays: [
