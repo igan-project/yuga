@@ -10,6 +10,11 @@ import "moment/locale/fr.js";
 import { Bench, type Task } from "tinybench";
 import type { TestContext } from "vitest";
 
+// NOTE: Benchmarks measure the production build: Vitest sets `NODE_ENV` to `"test"`, which keeps
+// yugajs's development-only guards (a warning probe on `date.locale(tag)`, the inspect hooks) on
+// the measured paths, and each reads `process.env` (bundlers replace it, Node.js doesn't).
+process.env["NODE_ENV"] = "production";
+
 // NOTE: Day.js's plugins are installed by each benchmark file, and yugajs's addons by building a
 // factory with `yuga.with(...)`, only the ones its benchmarks use: a plugin wraps core methods
 // (`advancedFormat` wraps `format`, `utc` wraps parsing and offsets), installing one a file doesn't
