@@ -93,13 +93,13 @@ declare module "yugajs" {
             (tag: string): Factory<Ids>;
             /**
              * The same, with every pack of a locale, what the app imports from
-             * `yugajs/locale/<tag>` (a module namespace of it is taken too: `yuga.locale(await
-             * import("yugajs/locale/fr"))`, at the app's own split point). The packs are merged
-             * over the locale of the pack's tag (`fr-CA` has the French pack) and over the locale
-             * of the pack's language (`fr`), for the addons the factory has: a pack for another
-             * addon is ignored. The factory keeps them for good: the ones made from it (`with`,
-             * `locale`, `tz.default`, `chronology`) have them, and instances use the ones of their
-             * factory (`yuga("2024-05-15").locale("fr")` reads the factory's `fr`).
+             * `yugajs/locale/<tag>` (a module namespace of it is taken too, so a lazy dynamic
+             * import of it works, at the app's own split point). The packs are merged over the
+             * locale of the pack's tag (`fr-CA` has the French pack) and over the locale of the
+             * pack's language (`fr`), for the addons the factory has: a pack for another addon is
+             * ignored. The factory keeps them for good: the ones made from it (`with`, `locale`,
+             * `tz.default`, `chronology`) have them, and instances use the ones of their factory
+             * (`yuga("2024-05-15").locale("fr")` reads the factory's `fr`).
              *
              * @example
              *   import fr from "yugajs/locale/fr";
@@ -581,7 +581,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       ) => {
         if (input === undefined) return settings.l;
 
-        // NOTE: A pack of a tag, or the module of one (`await import(...)`).
+        // NOTE: A pack of a tag, or the module of one (a lazy dynamic import).
         const pack =
           typeof input === "object" && input !== null
             ? "default" in input
