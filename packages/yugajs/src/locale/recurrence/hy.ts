@@ -33,7 +33,7 @@ export default <yuga.RecurrencePack>{
     toLast: { 2: "նախավերջին", other: "վերջից {n}-րդ" },
     weekStart: "շաբաթը սկսվում է {day}",
     extraDates: "{n} լրացուցիչ ամսաթվով",
-    exceptDates: "բացառությամբ {n} ամսաթվի",
+    excludeDates: "բացառությամբ {n} ամսաթվի",
     and: "",
     ordinal: { one: "{n}-ին", other: "{n}-րդ" },
     inMonths: [

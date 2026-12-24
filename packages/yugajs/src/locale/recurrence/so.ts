@@ -28,7 +28,7 @@ export default <yuga.RecurrencePack>{
     toLast: "{n}aad dhammaadka laga bilaabo",
     weekStart: "toddobaadku wuxuu ka bilaabmaa {day}",
     extraDates: "iyo {n} taariikh oo dheeri ah",
-    exceptDates: "marka laga reebo {n} taariikh",
+    excludeDates: "marka laga reebo {n} taariikh",
     and: "",
     ordinal: "{n}aad",
   },

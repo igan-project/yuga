@@ -33,7 +33,7 @@ export default <yuga.RecurrencePack>{
     toLast: "{ordinal} kusukela ekugcineni",
     weekStart: "iviki liqala {day}",
     extraDates: "nezinsuku ezengeziwe ezingu-{n}",
-    exceptDates: "ngaphandle kwezinsuku ezingu-{n}",
+    excludeDates: "ngaphandle kwezinsuku ezingu-{n}",
     and: "",
     ordinal: "we-{n}",
     onDays: [

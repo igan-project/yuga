@@ -33,7 +33,7 @@ export default <yuga.RecurrencePack>{
     toLast: { 2: "pénultième", other: "{n}e en partant de la fin" },
     weekStart: "la semaine commence le {day}",
     extraDates: { one: "avec {n} date supplémentaire", other: "avec {n} dates supplémentaires" },
-    exceptDates: { one: "sauf {n} date", other: "sauf {n} dates" },
+    excludeDates: { one: "sauf {n} date", other: "sauf {n} dates" },
     and: "",
     ordinal: { one: "{n}er", other: "{n}e" },
   },

@@ -6,6 +6,7 @@ import { relativeTime } from "@/addons/relative-time/index.js";
 import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { lengths } from "@/internal.js";
 import { duration } from "@/addons/duration/index.js";
+import { setters } from "@/addons/setters/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import dayjs from "dayjs";
 import dayjsDuration from "dayjs/plugin/duration.js";
@@ -1581,4 +1582,21 @@ describe("word packs of relative words in humanize (#444)", () => {
     }
   );
   // cspell:enable
+});
+
+describe("Duration addon without setters", () => {
+  it("should not give instances `set` or the setter form of the getters", () => {
+    const alone = core.with(duration).utc("2024-01-31T10:20");
+
+    expect("set" in alone).toBe(false);
+    // NOTE: Core's `month` only reads, a value is ignored.
+    expect((alone as unknown as { month(value: number): number }).month(5)).toBe(0);
+  });
+
+  it("should set fields when setters is added with duration", () => {
+    const both = core.with(duration, setters).utc("2024-01-31T10:20");
+
+    expect(both.set("month", 1).toISOString()).toBe("2024-02-29T10:20:00.000Z");
+    expect(both.month(5).add(1, "month").month()).toBe(6);
+  });
 });

@@ -45,7 +45,7 @@ export default <yuga.RecurrencePack>{
     },
     weekStart: "tyźeń zachopijo se {day}",
     extraDates: "pśidatne datumy: {n}",
-    exceptDates: "wuwześe datumy: {n}",
+    excludeDates: "wuwześe datumy: {n}",
     and: "",
     ordinal: {
       D: "{n}.",
@@ -81,6 +81,6 @@ export default <yuga.RecurrencePack>{
       "decembrje",
     ],
     order:
-      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {except}",
+      "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {exclude}",
   },
 };

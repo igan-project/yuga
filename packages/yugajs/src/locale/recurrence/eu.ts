@@ -33,7 +33,7 @@ export default <yuga.RecurrencePack>{
     toLast: { 2: "azken aurreko", other: "bukaeratik {n}." },
     weekStart: "astea {day} hasten da",
     extraDates: "{n} data gehigarrirekin",
-    exceptDates: "{n} data kenduta",
+    excludeDates: "{n} data kenduta",
     and: "",
     ordinal: "{n}.",
     onDays: [

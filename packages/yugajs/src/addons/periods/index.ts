@@ -7,13 +7,13 @@ import type { Writable } from "../../internal.js";
 import { dayOf, isoOf } from "./days.js";
 
 type Instance = yugaType.Yuga;
-type Shifted = yugaType.Yuga<Id>;
+type WithPeriods = yugaType.Yuga<Id>;
 type Hooks = yugaType.Utils["calendar"];
 
 declare module "yugajs" {
   export namespace yuga {
     /**
-     * A day of the month, 1 to 31 (`Shifts` `month`).
+     * A day of the month, 1 to 31 (`Periods` `month`).
      */
     export type DayOfMonth =
       | 1
@@ -49,15 +49,15 @@ declare module "yugajs" {
       | 31;
 
     /**
-     * The shifts of `yuga.shifted`: where the periods of an instance start, when that isn't where
-     * the calendar's do. Every shift is optional, an omitted one is the calendar's boundary.
+     * The argument of `yuga.periods`: where the periods of an instance start, when that isn't where
+     * the calendar's do. Every start is optional, an omitted one is the calendar's boundary.
      *
      * The type parameters are the types of `month` and `week`, `number` (any number) by default.
-     * `yuga.shifted` infers them from a literal, so that one out of range (`month: 32`, `week: 7`)
-     * is a type error, while a wide `number` (a variable) type-checks and an invalid shift is an
+     * `yuga.periods` infers them from a literal, so that one out of range (`month: 32`, `week: 7`)
+     * is a type error, while a wide `number` (a variable) type-checks and an invalid start is an
      * invalid instance at runtime.
      */
-    export interface Shifts<M extends number = number, W extends number = number> {
+    export interface Periods<M extends number = number, W extends number = number> {
       /**
        * The first day of the year, `"MM-DD"` (`"04-06"` is the UK tax year, `"10-01"` the US
        * federal fiscal year). A year is named by the calendar year it ends in: with `"08-01"`,
@@ -89,65 +89,65 @@ declare module "yugajs" {
     }
 
     /**
-     * What the shift addon adds to the types of a factory that has it.
+     * What the `periods` addon adds to the types of a factory that has it.
      */
     export interface AddonKinds<Ids extends string> {
-      shift: {
+      periods: {
         Factory: {
           /**
            * Create an instance whose year, month, day and week start somewhere other than the
-           * calendar's boundaries (see `Shifts`), `options` is the same as `yuga(parsable,
+           * calendar's boundaries (see `Periods`), `options` is the same as `yuga(parsable,
            * options)`'s.
            *
-           * A shifted instance has the same API as any other: every unit-based method uses the
-           * shifted periods.
+           * An instance with periods that start elsewhere has the same API as any other: every
+           * unit-based method uses the periods of the instance.
            *
            * - Getters and setters (`year()`, `quarter()`, `month()`, `date()`, `day()`, `hour()`,
            *   `week()`, `get`, `set`…), `startOf`, `endOf`, `add`, `subtract`, `diff` (`exact:
            *   true`, of the `precise-diff` addon, counts ISO periods), `daysInMonth`, `dayOfYear`
-           *   and `isLeapYear` (the shifted year's length), the comparisons with a unit and the
-           *   numeric format tokens (`YYYY`, `Q`, `MM`, `DD`, `HH`, `w`…) are shifted. `month()` is
-           *   the position in the shifted year (0 for the first month), `date()` counts from the
-           *   start of the shifted month and `hour()` from the start of the shifted day.
-           * - The names stay real: `MMMM` is the calendar month the shifted month starts in.
+           *   and `isLeapYear` (the custom year's length), the comparisons with a unit and the
+           *   numeric format tokens (`YYYY`, `Q`, `MM`, `DD`, `HH`, `w`…) count in those periods.
+           *   `month()` is the position in the custom year (0 for the first month), `date()` counts
+           *   from the start of the custom month and `hour()` from the start of the custom day.
+           * - The names stay real: `MMMM` is the calendar month the custom month starts in.
            * - Input and output are the real instant: `toISOString()`, `toJSON()`, `valueOf()`,
            *   `toDate()`, the Temporal methods, `toString()`, `toPlainDate()` and `format()`
            *   without a template. The input is the real moment (`"2025-01-02"` is January 2nd),
-           *   while setters and `add` take shifted values (`.month(0).date(1)` goes to the first
-           *   day of the shifted year).
-           * - The ISO week (`W`, `WW`, `isoWeek()`, `isoWeekday()`) is the ISO week of the shifted
-           *   day, the shifts of the year, month and week don't change it. `week()` and the `w`
-           *   tokens are the shifted weeks.
-           * - `.tz()`, `.utc()` and `.locale()` keep the shift, `unshift()` drops it.
+           *   while setters and `add` take the values of those periods (`.month(0).date(1)` goes to
+           *   the first day of the custom year).
+           * - The ISO week (`W`, `WW`, `isoWeek()`, `isoWeekday()`) is the ISO week of the periods'
+           *   day, the starts of the year, month and week don't change it. `week()` and the `w`
+           *   tokens are the custom weeks.
+           * - `.tz()`, `.utc()` and `.locale()` keep the periods, `withoutPeriods()` drops it.
            *
-           * Invalid shifts (`year: "02-30"`, `month: 0`, `month: 32`, `day: "25:00"`, a `week` that
-           * isn't 0 to 6, a key that isn't a shift, anything but an object) and an input in a
+           * Invalid starts (`year: "02-30"`, `month: 0`, `month: 32`, `day: "25:00"`, a `week` that
+           * isn't 0 to 6, a key that isn't a period, anything but an object) and an input in a
            * non-ISO calendar (`yugajs/addons/chronology`) are an invalid instance.
            *
            * @example
            *   // NOTE: The UK tax year, from April 6th.
-           *   yuga.shifted("2024-05-15", { year: "04-06" }).year(); // 2025
+           *   yuga.periods("2024-05-15", { year: "04-06" }).year(); // 2025
            *
            * @example
-           *   yuga.shifted("2024-08-12", { year: "08-01", month: 11 }).date(); // 2 (August 11th is 1)
+           *   yuga.periods("2024-08-12", { year: "08-01", month: 11 }).date(); // 2 (August 11th is 1)
            */
-          shifted<M extends number = DayOfMonth, W extends number = Weekday>(
+          periods<M extends number = DayOfMonth, W extends number = Weekday>(
             parsable?: yugaType.Parsable<Ids>,
-            shifts?: yugaType.Shifts<M, W>,
+            periods?: yugaType.Periods<M, W>,
             options?: yugaType.Options<Ids>
           ): yugaType.Yuga<Ids>;
         };
         Yuga: {
           /**
-           * The same moment as an instance without shifts (and in the ISO calendar), itself when it
-           * has none.
+           * The same moment as an instance without periods (and in the ISO calendar), itself when
+           * it has none.
            */
-          unshift<T extends yugaType.Yuga<Ids>>(this: T): T;
+          withoutPeriods<T extends yugaType.Yuga<Ids>>(this: T): T;
 
           /**
-           * The week of the year of the shifted weeks (week 1 is the one with the first day of the
-           * shifted year), the ISO week of an instance that isn't shifted. The setter moves by
-           * whole weeks.
+           * The week of the year of the custom weeks (week 1 is the one with the first day of the
+           * custom year), the ISO week of an instance without periods. The setter moves by whole
+           * weeks.
            */
           week(): number;
           week(value: number): yugaType.Yuga<Ids>;
@@ -158,21 +158,21 @@ declare module "yugajs" {
 }
 
 /**
- * The shifts of an instance, checked and in the numbers the hooks use.
+ * The period starts of an instance, checked and in the numbers the hooks use.
  */
 interface Params {
   /**
-   * The chronology id of the instance (`"shift:08-01|11|06:00|1"`), its shifts in the order year,
-   * month, day, week, an omitted one is empty.
+   * The chronology id of the instance (`"periods:08-01|11|06:00|1"`), its period starts in the
+   * order year, month, day, week, an omitted one is empty.
    */
   id: string;
   /**
-   * The month (0-11) and the date of the year shift (`"08-01"`).
+   * The month (0-11) and the date of the start of the year (`"08-01"`).
    */
   yearMonth: number;
   yearDate: number;
   /**
-   * The day of the month a month starts on, the date of the year shift by default.
+   * The day of the month a month starts on, the date of the start of the year by default.
    */
   monthDate: number;
   /**
@@ -185,12 +185,12 @@ interface Params {
   weekDay: number;
   /**
    * The month index (of 12) the first month of a year is in: the year starts on the first month
-   * start on or after the year shift, in this calendar month or the next (it is 12 at the end of
-   * the year).
+   * start on or after the start of the year, in this calendar month or the next (it is 12 at the
+   * end of the year).
    */
   first: number;
   /**
-   * The years from the calendar year a shifted year starts in to the one it ends in, which names it
+   * The years from the calendar year a custom year starts in to the one it ends in, which names it
    * (0 or 1).
    */
   named: number;
@@ -198,7 +198,7 @@ interface Params {
 
 const { floor, trunc } = Math;
 
-const PREFIX = "shift:";
+const PREFIX = "periods:";
 const YEAR = /^(\d\d)-(\d\d)$/;
 const DAY = /^(\d\d):(\d\d)(?::(\d\d))?$/;
 
@@ -208,8 +208,8 @@ const DAY = /^(\d\d):(\d\d)(?::(\d\d))?$/;
 let daysIn: (year: number, month: number) => number;
 
 /**
- * The first day, in days since 1970-01-01, of the shifted month that starts in a calendar month.
- * The shifted months are counted by the month index of the calendar month (`year * 12 + month`).
+ * The first day, in days since 1970-01-01, of the custom month that starts in a calendar month. The
+ * custom months are counted by the month index of the calendar month (`year * 12 + month`).
  */
 const monthStart = (p: Params, index: number): number => {
   const year = floor(index / 12);
@@ -225,7 +225,7 @@ const nameOf = (p: Params, start: number): number =>
   isoOf(monthStart(p, start * 12 + p.first + 12) - 1)[0]!;
 
 /**
- * The index of the shifted month a day (days since 1970-01-01) is in.
+ * The index of the custom month a day (days since 1970-01-01) is in.
  */
 const monthOf = (p: Params, day: number): number => {
   const [year, month] = isoOf(day);
@@ -235,12 +235,12 @@ const monthOf = (p: Params, day: number): number => {
 };
 
 /**
- * The shifts, checked, `undefined` for any that isn't valid.
+ * The period starts, checked, `undefined` for any that isn't valid.
  */
 const read = <M extends number, W extends number>(
-  shifts: yugaType.Shifts<M, W>
+  periods: yugaType.Periods<M, W>
 ): Params | undefined => {
-  const { year, month, day, week, ...rest } = shifts;
+  const { year, month, day, week, ...rest } = periods;
 
   if (Object.keys(rest).length) return undefined;
 
@@ -300,8 +300,8 @@ const read = <M extends number, W extends number>(
 };
 
 /**
- * The shifts of a chronology id, cached (at most 1000), `undefined` when it isn't one of a shifted
- * instance.
+ * The period starts of a chronology id, cached (at most 1000), `undefined` when it isn't one of a
+ * periods' instance.
  */
 const cache = new Map<string, Params | undefined>();
 
@@ -327,8 +327,8 @@ const paramsOf = (id: string | undefined): Params | undefined => {
 };
 
 /**
- * The index of the shifted month in the fields of an instance, the month index of the calendar
- * month it starts in is `% 12`.
+ * The index of the custom month in the fields of an instance, the month index of the calendar month
+ * it starts in is `% 12`.
  */
 const MONTH = 14;
 
@@ -338,33 +338,34 @@ const MONTH = 14;
 const fieldsOf = (instance: Instance): number[] => (<Writable>instance).$c!;
 
 /**
- * The shifts and the fields of a shifted instance.
+ * The period starts and the fields of an instance with periods.
  */
 const valid = (instance: Instance): Params | undefined =>
   instance.$v ? paramsOf(instance.$k) : undefined;
 
-type Id = "shift" | "diff" | "format" | "locales" | "setters";
+type Id = "periods" | "diff" | "format" | "locales" | "setters";
 
 /**
- * Shifted periods: `yuga.shifted(input, { year: "08-01", month: 11, day: "06:00", week: 1 })`, an
- * instance whose year starts on August 1st, months on the 11th, days at 06:00 and weeks on Monday.
- * `yugajs/addons/shift`.
+ * WithPeriods periods: `yuga.periods(input, { year: "08-01", month: 11, day: "06:00", week: 1 })`,
+ * an instance whose year starts on August 1st, months on the 11th, days at 06:00 and weeks on
+ * Monday. `yugajs/addons/periods`.
  *
  * ```ts
- * import { shift } from "yugajs/addons/shift";
+ * import { periods } from "yugajs/addons/periods";
  *
- * const shifted = yuga.with(shift);
- * shifted.shifted("2024-08-12", { year: "08-01" }).year(); // 2025
+ * const fiscal = yuga.with(periods);
+ * fiscal.periods("2024-08-12", { year: "08-01" }).year(); // 2025
  * ```
  *
- * NOTE: An instance carries its shifts in its chronology (`$k`, `"shift:08-01|11|06:00|1"`), so
- * every method that creates an instance keeps them, and its fields are the shifted values (with the
- * real ISO date of the shifted day at indexes 10 to 12, see `yuga.$.calendar`). The hooks wrap the
- * ones `yugajs/addons/chronology` has, which can be installed in any order, though the chronology's
- * `chronology(id)` method (and `locale`) is only wrapped when it is installed first. Install
- * `weeks` before it too, for the shifted `w` and `ww` tokens.
+ * NOTE: An instance carries its period starts in its chronology (`$k`,
+ * `"periods:08-01|11|06:00|1"`), so every method that creates an instance keeps them, and its
+ * fields are the values of its periods (with the real ISO date of the custom day at indexes 10 to
+ * 12, see `yuga.$.calendar`). The hooks wrap the ones `yugajs/addons/chronology` has, which can be
+ * installed in any order, though the chronology's `chronology(id)` method (and `locale`) is only
+ * wrapped when it is installed first. Install `weeks` before it too, for the custom `w` and `ww`
+ * tokens.
  */
-export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
+export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, yugaClass, factory) => {
     const { prototype } = yugaClass;
     const { calendar: hooks, formatToken, localeOf, previous: inherited } = factory.$;
@@ -403,13 +404,13 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     /**
      * An invalid instance in the zone and locale of another (it keeps its chronology, so it is
-     * still a shifted one).
+     * still one with periods).
      */
     const invalid = (instance: Instance): Instance =>
       yugaClass.create(NaN, instance.$z, instance.$l, instance.$k);
 
     /**
-     * The epoch of a time (milliseconds since the start of the day, overflowing) of a shifted day
+     * The epoch of a time (milliseconds since the start of the day, overflowing) of a custom day
      * (days since 1970-01-01) in a time zone, see `fromWall`.
      */
     const epochOfDay = (
@@ -450,8 +451,8 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
       ) - epoch;
 
     /**
-     * The epoch a shifted day starts at. When the time zone skips the start of the day, it starts
-     * at the first moment after the gap (the transition), where `fromWall` moves the skipped time
+     * The epoch a custom day starts at. When the time zone skips the start of the day, it starts at
+     * the first moment after the gap (the transition), where `fromWall` moves the skipped time
      * forward by the gap.
      */
     const dayStart = (p: Params, day: number, zone: string | undefined): number => {
@@ -491,7 +492,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
     };
 
     /**
-     * The epoch of a shifted wall clock `[y, M, D, h, m, s, ms]` (overflowing the same as `Date`'s
+     * The epoch of a custom wall clock `[y, M, D, h, m, s, ms]` (overflowing the same as `Date`'s
      * setters) in a time zone.
      */
     const epochOfWall = (
@@ -514,9 +515,9 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
         : NaN;
     };
 
-    // NOTE: The fields of a new instance, with the real fields built first: the shifted wall clock,
-    // the shifted weekday, the ISO date of the shifted day at 10 to 12 (`isoWallOf`, the date the ISO
-    // week and the days read) and the shifted month at 14, its calendar month at 13.
+    // NOTE: The fields of a new instance, with the real fields built first: the custom wall clock,
+    // the custom weekday, the ISO date of the custom day at 10 to 12 (`isoWallOf`, the date the ISO
+    // week and the days read) and the custom month at 14, its calendar month at 13.
     hook("fields", (previous) => (instance, config) => {
       const writable = <Writable>instance;
 
@@ -526,8 +527,8 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         if (!factory.isYuga(parsable) || !paramsOf(parsable.$k)) return result;
 
-        // NOTE: The shifts of an instance are kept, apart from a chronology of the config (the
-        // chronology addon reads it first): a shifted instance in another calendar is invalid.
+        // NOTE: The periods of an instance are kept, apart from a chronology of the config (the
+        // chronology addon reads it first): an instance with periods in another calendar is invalid.
         if (!paramsOf(writable.$k)) {
           if (writable.$k === "iso8601" || writable.$k === "gregory") writable.$k = parsable.$k;
           else {
@@ -624,7 +625,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
       let end: number;
 
       if (unit === "w") {
-        // NOTE: A week that isn't the locale's is `isoWeek`'s (Monday, whatever the shift).
+        // NOTE: A week that isn't the locale's is `isoWeek`'s (Monday, whatever the periods).
         const first =
           p.weekDay >= 0 && weekStart === (localeOf(instance).weekStart ?? 0)
             ? p.weekDay
@@ -672,7 +673,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return monthStart(p, from + 12) - monthStart(p, from) === 366;
     });
 
-    // NOTE: The names of the months are the calendar months the shifted ones start in. The formatter
+    // NOTE: The names of the months are the calendar months those of the periods start in. The formatter
     // that was there (core's, or the chronology's) formats the others.
     for (const token of ["MMM", "MMMM"])
       for (const inDate of [false, true]) {
@@ -694,8 +695,8 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
         );
       }
 
-    // NOTE: The week of the year of the shifted weeks: week 1 is the one with the first day of the
-    // shifted year.
+    // NOTE: The week of the year of the custom weeks: week 1 is the one with the first day of the
+    // custom year.
     const weekOf = (instance: Instance, p: Params): number => {
       const f = fieldsOf(instance);
       const first = p.weekDay >= 0 ? p.weekDay : (localeOf(instance).weekStart ?? 0);
@@ -709,8 +710,8 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     const week = inherited("week");
 
-    // NOTE: An instance that isn't shifted has the ISO week of `yugajs/addons/weeks` (`week` of it,
-    // if installed first), read from the shared helper: `weeks` is not a dependency, shift alone
+    // NOTE: An instance without periods has the ISO week of `yugajs/addons/weeks` (`week` of it,
+    // if installed first), read from the shared helper: `weeks` is not a dependency, `periods` alone
     // doesn't carry it. `weeks` installed later keeps this `week`, its `isoWeek` is the ISO week.
     proto.week = function (this: Instance, value?: number) {
       const p = valid(this);
@@ -725,7 +726,7 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (value === undefined) return weekOf(this, p);
 
-      // NOTE: Moves by whole weeks, within the shifted year or out of it.
+      // NOTE: Moves by whole weeks, within the custom year or out of it.
       return this.add((factory.$.number(value) - weekOf(this, p)) * 7, "day");
     };
 
@@ -752,8 +753,8 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const p = valid(this);
         const short = typeof value === "object" ? null : factory.$.unit(<string>unit);
 
-        // NOTE: Days and weeks are the same wall-clock time of another shifted day, core adds them to
-        // the ISO wall clock, whose time isn't the shifted one.
+        // NOTE: Days and weeks are the same wall-clock time of another custom day, core adds them to
+        // the ISO wall clock, whose time isn't that of the periods.
         if (p && typeof value !== "object" && (short === "d" || short === "D" || short === "w")) {
           const days = Math.round(
             factory.$.number(value) * (name === "add" ? 1 : -1) * (short === "w" ? 7 : 1)
@@ -791,17 +792,17 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return monthStart(p, index + 1) - monthStart(p, index);
     };
 
-    // NOTE: The default format is the real moment, the fields are the shifted ones (`toPlainDate` of
+    // NOTE: The default format is the real moment, the fields are those of the periods (`toPlainDate` of
     // `yugajs/addons/conversions` reads the real ISO date).
     const originalFormat = inherited("format");
 
     proto["format"] = function (this: Instance, template?: string) {
       return valid(this) && !(typeof template === "string" && template)
-        ? (<Shifted>this).unshift().format()
+        ? (<WithPeriods>this).withoutPeriods().format()
         : originalFormat.f!.call(this, template);
     };
 
-    // NOTE: The calendars are for the ISO calendar: a shifted instance in another one is invalid.
+    // NOTE: The calendars are for the ISO calendar: an instance with periods in another one is invalid.
     // NOTE: `chronology` isn't an id of this addon, whether it has the method is checked below.
     const chronology = (<yugaType.Utils<Id | "chronology">>(<unknown>factory.$)).previous(
       "chronology"
@@ -812,7 +813,9 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
         if (!paramsOf(this.$k)) return Reflect.apply(chronology.f!, this, [id]);
         if (id === undefined) return "iso8601";
 
-        const result = <Instance>Reflect.apply(chronology.f!, (<Shifted>this).unshift(), [id]);
+        const result = <Instance>(
+          Reflect.apply(chronology.f!, (<WithPeriods>this).withoutPeriods(), [id])
+        );
 
         return result.$k === "iso8601" || result.$k === "gregory" ? this : invalid(this);
       };
@@ -827,23 +830,23 @@ export const shift: Addon<undefined, Id> = defineAddon<undefined, Id>(
         : result;
     };
 
-    prototype.unshift = <typeof prototype.unshift>function (this: Instance) {
+    prototype.withoutPeriods = <typeof prototype.withoutPeriods>function (this: Instance) {
       return paramsOf(this.$k) ? yugaClass.create(this.$e, this.$z, this.$l, "iso8601") : this;
     };
 
-    factory.shifted = (parsable, shifts, options) => {
-      const p = shifts === undefined ? read({}) : read(shifts);
+    factory.periods = (parsable, starts, options) => {
+      const p = starts === undefined ? read({}) : read(starts);
       const base = factory(<yugaType.Parsable>parsable, <yugaType.Options>options);
-      // NOTE: A shifted instance (or a normal one in the ISO calendar) is at its epoch, in the
+      // NOTE: an instance with periods (or a normal one in the ISO calendar) is at its epoch, in the
       // chronology of the config.
       const iso = paramsOf(base.$k) || base.$k === "iso8601" || base.$k === "gregory";
       const result = yugaClass.create(p && iso ? base.$e : NaN, base.$z, base.$l, p?.id);
 
       // NOTE: Without the hooks installed (a calendar hook of another addon replaced them) the
-      // fields would be the real ones, which isn't a shifted instance.
+      // fields would be the real ones, which isn't an instance with periods.
       return !p || !iso || !result.$v || <number>(<Writable>(<yugaType.Yuga>result)).$c?.length > 10
         ? result
-        : <Shifted>invalid(result);
+        : <WithPeriods>invalid(result);
     };
   },
   [diff, formatAddon, setters]

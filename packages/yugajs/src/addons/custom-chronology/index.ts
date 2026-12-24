@@ -275,7 +275,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       }
     };
 
-    // NOTE: Each hook is read once (the shift addon's are accessors, they chain what is assigned),
+    // NOTE: Each hook is read once (the `periods` addon's are accessors, they chain what is assigned),
     // then made a plain value, so what is assigned below goes first and calls what was there.
     const before = { ...hooks };
 
@@ -319,8 +319,8 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
 
       if (!instance.$v) return undefined;
 
-      // NOTE: A parsable instance in a chronology that isn't a calendar (a shifted one) isn't in this
-      // one: invalid, as it is in a built-in calendar (the shift addon's rule, in any order).
+      // NOTE: A parsable instance in a chronology that isn't a calendar (one with periods) isn't in this
+      // one: invalid, as it is in a built-in calendar (the `periods` addon's rule, in any order).
       if (
         factory.isYuga(parsable) &&
         hooks.chronology!(<yuga.Config>{ chronology: parsable.$k }) !== parsable.$k

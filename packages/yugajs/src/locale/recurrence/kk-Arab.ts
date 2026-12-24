@@ -33,7 +33,7 @@ export default <yuga.RecurrencePack>{
     toLast: "سوڭىنان {ordinal}",
     weekStart: "اپتا {day} كۇنى باستالادى",
     extraDates: "{n} قوسىمشا كۇنمەن",
-    exceptDates: "{n} كۇندى قوسپاعاندا",
+    excludeDates: "{n} كۇندى قوسپاعاندا",
     and: "",
     ordinal: { many: "{n}-شى", other: "{n}-ءشى" },
   },

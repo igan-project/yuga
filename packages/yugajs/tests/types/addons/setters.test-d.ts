@@ -1,6 +1,6 @@
 import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
-import { duration } from "yugajs/addons/duration";
+import { weeks } from "yugajs/addons/weeks";
 import { setters } from "yugajs/addons/setters";
 
 const factory = yuga.with(setters);
@@ -32,8 +32,8 @@ test("addons/setters types, the unit and the value are checked", () => {
 });
 
 test("addons/setters types, an addon that needs it installs it", () => {
-  expectTypeOf(yuga.with(duration)().hour(5)).toEqualTypeOf<
-    yuga.Yuga<"duration" | "locales" | "setters">
+  expectTypeOf(yuga.with(weeks)().hour(5)).toEqualTypeOf<
+    yuga.Yuga<"weeks" | "format" | "locales" | "setters">
   >();
 });
 
