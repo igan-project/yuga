@@ -1374,6 +1374,40 @@ describe("yuga.locale, a tag, a pack or packs", () => {
     expect(intl.locale("fr-SN", [ex]).locale("fr-ML", [why])).toBe(first);
   });
 
+  it("should use the packs of a tag in the order they were given", () => {
+    const intl = make();
+    const un = { kind: "words", tag: "fr", months: Array<string>(12).fill("un") };
+    const deux = { kind: "words", tag: "fr", months: Array<string>(12).fill("deux") };
+    const monthOf = (factory: typeof intl): string => factory("2024-01-05").format("MMMM");
+    const first = intl.locale("fr", [un]).locale("fr", [deux]);
+    const swapped = intl.locale("fr", [deux]).locale("fr", [un]);
+
+    expect([first, swapped].map(monthOf)).toEqual(["deux", "un"]);
+    expect(intl.locale("fr", [un]).locale("fr", [deux])).toBe(first);
+  });
+
+  it("should be the same factory when given a pack that is already its tag's last", () => {
+    const intl = make();
+    const un = { kind: "words", tag: "fr", months: Array<string>(12).fill("un") };
+    const zwei = { kind: "words", tag: "de", months: Array<string>(12).fill("zwei") };
+    const french = intl.locale("fr", [un]);
+    const both = french.locale("de", [zwei]).locale("fr", [un]);
+
+    expect(french.locale("fr", [un])).toBe(french);
+    expect(both.locale("fr", [un])).toBe(both);
+    expect(both.locale("de", [zwei]).locale("fr", [un])).toBe(both);
+  });
+
+  it("should use a ready-made pack and a hand-picked one in the order they were given", () => {
+    const intl = make();
+    const mine = { kind: "words", tag: "rw", months: Array<string>(12).fill("mien") };
+    const monthOf = (factory: typeof intl): string => factory("2024-01-05").format("MMMM");
+    const last = intl.locale(rwPack).locale("rw", [mine]);
+    const first = intl.locale("rw", [mine]).locale(rwPack);
+
+    expect([last, first].map(monthOf)).toEqual(["mien", "Mutarama"]);
+  });
+
   it("should take the module namespace of a locale as well, what an import() returns", () => {
     const intl = make();
     const app = intl.locale({ default: markedPack });

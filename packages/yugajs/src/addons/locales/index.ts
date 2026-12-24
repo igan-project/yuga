@@ -716,7 +716,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
       // NOTE: One layer over the factory's (references, not copies).
       const layer: Record<string, yuga.Locale> = Object.create(settings.p ?? registry);
-      const tagged = new Set(settings.i?.split(";"));
+      const tagged = new Set(settings.i?.split(";").filter((part) => !part.includes("#")));
 
       tagged.add(tag.toLowerCase());
       for (const [name] of found) tagged.add(name.toLowerCase());
@@ -727,13 +727,34 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         )
       );
 
+      // NOTE: What the factory's text depends on: the packs of each name, in the order they apply.
+      // One given again is its last, the names are sorted (their order among them changes nothing).
+      const kept = new Map<string, (typeof entries)[number]>();
+
+      for (const entry of (held ?? []).concat(entries)) {
+        const part = `${entry[0]}#${idOf(entry[1])}`;
+
+        kept.delete(part);
+        kept.set(part, entry);
+      }
+
+      const list = [...kept].toSorted(([, [a]], [, [b]]) => a.localeCompare(b));
+
+      packsOf.set(
+        layer,
+        list.map(([, entry]) => entry)
+      );
+
       // NOTE: A pack is part of what the factory is (`$.derive` is memoized by `i`), with the name
       // that has it: the same pack is the same token, another pack of the same tag another one.
-      for (const [name, pack] of entries) tagged.add(`${name}#${idOf(pack)}`);
-
-      packsOf.set(layer, (held ?? []).concat(entries));
-
-      return $.derive({ l, i: [...tagged].toSorted().join(";"), p: layer });
+      return $.derive({
+        l,
+        i: [...tagged]
+          .toSorted()
+          .concat(list.map(([part]) => part))
+          .join(";"),
+        p: layer,
+      });
     };
 
     factory.locale = <typeof factory.locale>(
