@@ -1102,8 +1102,12 @@ describe("diff with the exact option", () => {
       (epoch, other, timeZone) => {
         const a = yuga.tz(epoch, timeZone);
         const b = yuga.tz(other, timeZone);
-        const start = b.$T as Temporal.ZonedDateTime;
-        const end = a.$T as Temporal.ZonedDateTime;
+        // NOTE: The pure polyfill, as Node's native Temporal throws an internal error from
+        // `Duration.total(relativeTo)` in days when the pair spans a spring-forward gap, counted
+        // back from the later instant (1987-01-28T01:00:00.001 to 1986-03-30T02:00 in London).
+        const id = timeZone ?? Temporal.Now.timeZoneId();
+        const start = Oracle.Instant.fromEpochMilliseconds(other).toZonedDateTimeISO(id);
+        const end = Oracle.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(id);
 
         for (const [unit, temporalUnit] of Object.entries(temporalUnits)) {
           const total = start
@@ -1123,6 +1127,19 @@ describe("diff with the exact option", () => {
         expect(a.diff(b, "q", { exact: true })).toBe(Math.trunc(months / 3) + 0);
       }
     );
+
+    it("should total days counted back across a spring-forward gap as Temporal's polyfill", () => {
+      // NOTE: The counterexample (seed 2027041101, Europe/London): Node's native Temporal throws
+      // here, the polyfill totals 304 days and 1 ms.
+      const later = yuga.tz(538_794_000_001, "Europe/London");
+      const earlier = yuga.tz(512_528_400_000, "Europe/London");
+
+      expect(earlier.diff(later, "d", { exact: true, float: true })).toBeCloseTo(
+        -(304 + 1 / 86_400_000),
+        9
+      );
+      expect(earlier.diff(later, "d", { exact: true })).toBe(-304);
+    });
 
     // NOTE: From the edges of the range, the unit after the whole ones can end past it and
     // Temporal's `total` throws, the exact difference is `NaN` there (#122), never a throw.
