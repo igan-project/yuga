@@ -152,9 +152,9 @@ const collect = (): void => (<{ gc?: () => void }>globalThis).gc?.();
  * (`REPORT=1`) knows the floor, other reporters would rank it as the fastest task, and the profile
  * pass would graph an empty function.
  *
- * NOTE: `iterations` is the fewest samples (and warmup calls) of a task, 64 by default (a task also
- * runs for `time`). A call of hundreds of milliseconds takes 64 of them over a test's 60 s limit on
- * a slow machine, so such a benchmark gives fewer.
+ * NOTE: `iterations` is the fewest samples of a task, 64 by default (a task also runs for `time`,
+ * so a fast one still takes many more). A call of hundreds of milliseconds takes 64 of them over a
+ * test's 60 s limit on a slow machine, so such a benchmark gives fewer.
  */
 export const compare = (
   fns: Record<string, () => unknown>,
@@ -178,7 +178,7 @@ export const compare = (
 
     if (!first) return;
     collect();
-    const options = iterations ? { time, iterations, warmupIterations: iterations } : { time };
+    const options = iterations ? { time, iterations } : { time };
 
     if (rest.length) await bench.compare(first, ...rest, options);
     else await first.run(options);
