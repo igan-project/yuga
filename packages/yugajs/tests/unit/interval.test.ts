@@ -2231,7 +2231,9 @@ describe("Output", () => {
   });
 
   it("should format a custom locale that isn't a BCP 47 tag in English", () => {
-    const custom = value.locale({ ...yuga.en, name: "x_interval" });
+    yuga.define({ locales: { x_interval: { ...yuga.en, name: "x_interval" } } });
+
+    const custom = value.locale("x_interval");
 
     expect(custom.locale()).toBe("x_interval");
     expect(spaces(custom.formatRange())).toBe("May 15 – 17, 2024");

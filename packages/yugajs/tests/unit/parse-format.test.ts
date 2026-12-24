@@ -536,8 +536,8 @@ describe("parseFormat", () => {
     expect(yuga.parseFormat("15 January 2024", { locale: "not a locale" })).toBe("D MMMM YYYY");
   });
 
-  it("should read the names of a locale object", () => {
-    const locale: yugaType.Locale = {
+  it("should read the names of a defined locale", () => {
+    const object: yugaType.Locale = {
       name: "x-test",
       months: [
         "January",
@@ -557,7 +557,9 @@ describe("parseFormat", () => {
       ordinal: (number) => `${number}.`,
       meridiem: (hour) => (hour < 12 ? "morning" : "evening"),
     };
+    const locale = "x-test";
 
+    yuga.define({ locales: { [locale]: object } });
     expect(yuga.parseFormat("Monday February 5. 2024 3:04 evening", { locale })).toBe(
       "dddd MMMM D. YYYY h:mm a"
     );
@@ -749,8 +751,8 @@ describe("parseFormat clock fields and preferredOrder", () => {
 });
 
 describe("parseFormat mutation gaps", () => {
-  const locale: yugaType.Locale = {
-    name: "x-test",
+  const object: yugaType.Locale = {
+    name: "x-gaps",
     months: [
       "January",
       "February",
@@ -767,6 +769,15 @@ describe("parseFormat mutation gaps", () => {
     ],
     weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
     ordinal: (number) => `${number}.`,
+  };
+
+  /**
+   * Defines the locale (with the parts of `override` over it) under a name of its own.
+   */
+  const define = (name: string, override?: Partial<yugaType.Locale>): string => {
+    yuga.define({ locales: { [name]: { ...object, name, ...override } } });
+
+    return name;
   };
 
   it("should read an epoch and an 8-digit date only between non-digits", () => {
@@ -801,6 +812,8 @@ describe("parseFormat mutation gaps", () => {
   });
 
   it("should read a weekday name by its first letters near a number", () => {
+    const locale = define("x-gaps-weekdays");
+
     expect(yuga.parseFormat("x Mo", { locale })).toBeNull();
     expect(yuga.parseFormat("5 x Mo", { locale })).toBe("H [x] [Mo]");
     expect(yuga.parseFormat("2024 , Mo", { locale })).toBe("YYYY , dd");
@@ -834,15 +847,13 @@ describe("parseFormat mutation gaps", () => {
   });
 
   it("should remove the brackets of an ordinal", () => {
-    expect(yuga.parseFormat("6th May", { locale: { ...locale, ordinal: (n) => `[${n}th]` } })).toBe(
-      "Do MMMM"
-    );
-    expect(yuga.parseFormat("6th May", { locale: { ...locale, ordinal: (n) => `${n}[th]` } })).toBe(
-      "D[th] MMMM"
-    );
-    expect(yuga.parseFormat("6th May", { locale: { ...locale, ordinal: (n) => `[${n}]th` } })).toBe(
-      "D[th] MMMM"
-    );
+    const outer = define("x-gaps-outer", { ordinal: (n) => `[${n}th]` });
+    const inner = define("x-gaps-inner", { ordinal: (n) => `${n}[th]` });
+    const split = define("x-gaps-split", { ordinal: (n) => `[${n}]th` });
+
+    expect(yuga.parseFormat("6th May", { locale: outer })).toBe("Do MMMM");
+    expect(yuga.parseFormat("6th May", { locale: inner })).toBe("D[th] MMMM");
+    expect(yuga.parseFormat("6th May", { locale: split })).toBe("D[th] MMMM");
   });
 
   it("should not read a number of 3 digits as a year, day, hour or meridiem hour", () => {

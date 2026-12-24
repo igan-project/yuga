@@ -49,11 +49,13 @@ const added = (wall: string, months: number) =>
 /**
  * An `en` locale whose weeks start on another day (0 is Sunday).
  */
-const weekStarting = (weekStart: number): base.Locale => ({
-  ...yuga.en,
-  name: `week-${weekStart}`,
-  weekStart,
-});
+const weekStarting = (weekStart: number): string => {
+  const name = `week-${weekStart}`;
+
+  yuga.define({ locales: { [name]: { ...yuga.en, name, weekStart } } });
+
+  return name;
+};
 
 /**
  * A wall clock in New York.

@@ -423,7 +423,9 @@ describe("Mutation gaps of longDateFormat and meridiem", () => {
 
   it("should give PM at noon on a locale without a meridiem", () => {
     const locale: base.Locale = { name: "no-meridiem", months: [], weekdays: [], ordinal: String };
-    expect(yuga().locale(locale).localeData().meridiem(12, 0, false)).toBe("PM");
+
+    yuga.define({ locales: { "no-meridiem": locale } });
+    expect(yuga().locale("no-meridiem").localeData().meridiem(12, 0, false)).toBe("PM");
   });
 });
 

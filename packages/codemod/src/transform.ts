@@ -712,7 +712,13 @@ export default function transform(
    * (`diff`, locales of any tag, zone names).
    */
   const need = (addon: string, line: number): void => {
-    options.collect?.push({ file: file.path, line, conditional: false, addon, needed: true });
+    options.collect?.push({
+      file: file.path,
+      line,
+      conditional: false,
+      addon,
+      needed: true,
+    });
   };
 
   /**
@@ -780,7 +786,9 @@ export default function transform(
           links.plugins,
         ]);
       } else {
-        install({ skipped: `the plugin \`${squeezed(argument).slice(0, 60)}\`${given}` });
+        install({
+          skipped: `the plugin \`${squeezed(argument).slice(0, 60)}\`${given}`,
+        });
         notes.push([
           line,
           "extend-custom",
@@ -1009,6 +1017,25 @@ export default function transform(
     }
   }
 
+  // NOTE: Only these are locale OBJECTS (a default import/require of dayjs/locale/*), any other
+  // single argument is a locale name (`dayjs.locale(lang)`, `dayjs.locale(navigator.language)`).
+  const localeObjects = new Set<string>();
+  for (const path of localeImports) {
+    const first: Node | undefined = (path.node.specifiers ?? [])[0];
+    if (first?.type === "ImportDefaultSpecifier" && first.local?.name) {
+      localeObjects.add(first.local.name);
+    }
+  }
+  root.find(j.VariableDeclarator).forEach((path) => {
+    const source = isRequire(path.node.init);
+    if (source !== undefined && localeSource.test(source) && path.node.id.type === "Identifier") {
+      localeObjects.add(path.node.id.name);
+    }
+  });
+  const isObject = (node: Node): boolean =>
+    node.type === "ObjectExpression" ||
+    (node.type === "Identifier" && localeObjects.has(node.name));
+
   // The setters of Day.js's global state are factory methods in yuga: they return a new factory
   // (`yuga.locale("fr")`, `yuga.tz.default(zone)`), and a statement that drops it does nothing.
   // The registration of a locale object is `yuga.define`.
@@ -1059,24 +1086,6 @@ export default function transform(
         ])
       );
 
-    // NOTE: Only these are locale OBJECTS (a default import/require of dayjs/locale/*), any other
-    // single argument is a locale name (`dayjs.locale(lang)`, `dayjs.locale(navigator.language)`).
-    const localeObjects = new Set<string>();
-    for (const path of localeImports) {
-      const first: Node | undefined = (path.node.specifiers ?? [])[0];
-      if (first?.type === "ImportDefaultSpecifier" && first.local?.name) {
-        localeObjects.add(first.local.name);
-      }
-    }
-    root.find(j.VariableDeclarator).forEach((path) => {
-      const source = isRequire(path.node.init);
-      if (source !== undefined && localeSource.test(source) && path.node.id.type === "Identifier") {
-        localeObjects.add(path.node.id.name);
-      }
-    });
-    const isObject = (node: Node): boolean =>
-      node.type === "ObjectExpression" ||
-      (node.type === "Identifier" && localeObjects.has(node.name));
     // NOTE: `yuga.locale(tag)` is async, an `await` is only valid in an async function, or at the top
     // level of a module (a file with `import` or `export`).
     const isModule =
@@ -1383,19 +1392,36 @@ export default function transform(
           );
         }
       }
-      // NOTE: `date.locale(name, object)` is gone, a locale of your own is `yuga.define({ locales })`
-      // and its name. A chain from the factory is rewritten (the definition goes before its
-      // statement), any other receiver may not be a date: it stays with a TODO.
+      // NOTE: `date.locale(name, object)` and `date.locale(object)` are gone, a locale of your own is
+      // `yuga.define({ locales })` and its name. A chain from the factory is rewritten (the
+      // definition goes before its statement), any other receiver may not be a date: it stays with a
+      // TODO. The name of a single object is its `name`: a string in an inline object, `object.name`
+      // for a `dayjs/locale/*` import (read as the runtime did), anything else can't be known.
+      const sole = args.length === 1 && isObject(args[0]);
       if (
         method === "locale" &&
-        args.length === 2 &&
-        !(callee.object.type === "Identifier" && callee.object.name === root$) &&
-        !args[1].type.endsWith("Literal")
+        (sole || (args.length === 2 && !args[1].type.endsWith("Literal"))) &&
+        !(callee.object.type === "Identifier" && callee.object.name === root$)
       ) {
         const holder = statementOf(path);
         const list: Node[] | undefined = holder.parentPath?.value;
-        const message =
-          "date.locale(name, object) is gone: register the locale with yuga.define({ locales: { name: object } }), then use date.locale(name).";
+        const object: Node = sole ? args[0] : args[1];
+        const message = sole
+          ? "date.locale(object) is gone: register the locale with yuga.define({ locales: { name: object } }), then use date.locale(name)."
+          : "date.locale(name, object) is gone: register the locale with yuga.define({ locales: { name: object } }), then use date.locale(name).";
+        // NOTE: The name an object is registered under, a string literal of the inline object.
+        const named: Node | undefined =
+          object.type === "ObjectExpression"
+            ? object.properties.find(
+                (property: Node) =>
+                  property.type !== "SpreadElement" &&
+                  property.type !== "SpreadProperty" &&
+                  property.type !== "ObjectMethod" &&
+                  !property.computed &&
+                  (property.key?.name ?? property.key?.value) === "name" &&
+                  isString(property.value)
+              )?.value
+            : undefined;
         // NOTE: The definition goes before the statement, at the module level: it may not read what
         // the statement declares or a function around the call binds.
         const used = new Set<string>(
@@ -1420,10 +1446,16 @@ export default function transform(
           !declared.some((name) => used.has(name)) &&
           holder.parentPath?.parentPath?.node?.type === "Program" &&
           Array.isArray(list) &&
-          (args[1].type === "ObjectExpression" || args[1].type === "Identifier") &&
+          (object.type === "ObjectExpression" || object.type === "Identifier") &&
+          (!sole || object.type === "Identifier" || named !== undefined) &&
           /^(ExpressionStatement|VariableDeclaration|ReturnStatement)$/.test(holder.node.type)
         ) {
-          const named = isString(args[0]);
+          // NOTE: The key is the given name, the literal of the object's, or `object.name`.
+          const key: Node = sole
+            ? named
+              ? j.stringLiteral(named.value)
+              : j.memberExpression(j.identifier(object.name), j.identifier("name"))
+            : args[0];
           const definition = j.expressionStatement(
             j.callExpression(j.memberExpression(j.identifier(root$), j.identifier("define")), [
               j.objectExpression([
@@ -1431,7 +1463,9 @@ export default function transform(
                   "init",
                   j.identifier("locales"),
                   j.objectExpression([
-                    Object.assign(j.property("init", args[0], args[1]), { computed: !named }),
+                    Object.assign(j.property("init", key, object), {
+                      computed: !isString(key),
+                    }),
                   ])
                 ),
               ]),
@@ -1441,7 +1475,13 @@ export default function transform(
           definition.comments = held.filter((comment) => comment.leading);
           holder.node.comments = held.filter((comment) => !comment.leading);
           list.splice(list.indexOf(holder.node), 0, definition);
-          args.splice(1, 1);
+          if (sole) {
+            args[0] = named
+              ? j.stringLiteral(named.value)
+              : j.memberExpression(j.identifier(object.name), j.identifier("name"));
+          } else {
+            args.splice(1, 1);
+          }
           need("locales", path.node.loc?.start.line ?? 0);
           changed = true;
           flagAt(definition, path.node.loc?.start.line, "locale-object", message, diffs);

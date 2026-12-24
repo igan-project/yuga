@@ -3815,8 +3815,10 @@ describe("humanize (#388)", () => {
         weekday: "chaque jour de semaine",
       },
     };
+    yuga.define({ locales: { "x-fr": fr } });
+
     const at = (rule: string) =>
-      yuga.recurrence(`DTSTART;TZID=UTC:20250106T093000\nRRULE:${rule}`).locale(fr);
+      yuga.recurrence(`DTSTART;TZID=UTC:20250106T093000\nRRULE:${rule}`).locale("x-fr");
 
     expect(at("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=10").humanize({ zone: false })).toBe(
       "toutes les 2 semaines le lundi et mercredi à 09:30 pendant 10 fois"

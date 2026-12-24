@@ -193,7 +193,9 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
   });
 
   it("Should be the locale's invalidDate for a duration out of range", () => {
-    const nope = { ...yuga.en, name: "nope-range", invalidDate: "Nope" };
+    yuga.define({
+      locales: { "nope-range": { ...yuga.en, name: "nope-range", invalidDate: "Nope" } },
+    });
 
     for (const one of [
       yuga.duration(Infinity),
@@ -203,7 +205,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
       yuga.duration({ days: Infinity }),
     ]) {
       expect(one.toLocaleString()).toBe("Invalid Date");
-      expect(one.locale(nope).toLocaleString({ style: "digital" })).toBe("Nope");
+      expect(one.locale("nope-range").toLocaleString({ style: "digital" })).toBe("Nope");
     }
   });
 
@@ -238,12 +240,8 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
   it("Should be the locale's invalidDate for an invalid duration", () => {
     expect(yuga.duration("nonsense").toLocaleString()).toBe("Invalid Date");
     expect(yuga.duration(1, <never>"quarter").toLocaleString()).toBe("Invalid Date");
-    expect(
-      yuga
-        .duration("nonsense")
-        .locale({ ...yuga.en, name: "nope", invalidDate: "Nope" })
-        .toLocaleString()
-    ).toBe("Nope");
+    yuga.define({ locales: { nope: { ...yuga.en, name: "nope", invalidDate: "Nope" } } });
+    expect(yuga.duration("nonsense").locale("nope").toLocaleString()).toBe("Nope");
   });
 
   it("Should be Invalid Date when the locale has no invalidDate", () => {
@@ -254,7 +252,9 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
   });
 
   it("Should fall back to English for locales Intl can't build", () => {
-    const one = yuga.duration(5_400_000).locale({ ...yuga.en, name: "x_duration" });
+    yuga.define({ locales: { x_duration: { ...yuga.en, name: "x_duration" } } });
+
+    const one = yuga.duration(5_400_000).locale("x_duration");
 
     expect(one.locale()).toBe("x_duration");
     expect(one.toLocaleString({ style: "long" })).toBe("1 hour, 30 minutes");
@@ -265,8 +265,15 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     const resolved = Intl.DurationFormat.prototype.resolvedOptions;
     const formatToParts = Intl.DurationFormat.prototype.formatToParts;
 
+    yuga.define({
+      locales: {
+        custom: { ...yuga.en, name: "custom" },
+        mylocale: { ...yuga.en, name: "mylocale" },
+      },
+    });
+
     for (const name of ["custom", "mylocale"]) {
-      const one = yuga.duration(5_400_000).locale({ ...yuga.en, name });
+      const one = yuga.duration(5_400_000).locale(name);
 
       expect(Intl.DurationFormat.supportedLocalesOf(name)).toEqual([]);
       expect(one.locale()).toBe(name);
@@ -289,10 +296,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     };
 
     try {
-      yuga
-        .duration(1000)
-        .locale({ ...yuga.en, name: "custom" })
-        .toLocaleString({ style: "narrow" });
+      yuga.duration(1000).locale("custom").toLocaleString({ style: "narrow" });
       yuga.duration(1000).locale("fr").toLocaleString({ style: "narrow" });
     } finally {
       Intl.DurationFormat.prototype.format = format;

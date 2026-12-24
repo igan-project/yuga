@@ -21,12 +21,18 @@ dayjs.extend(advancedFormatPlugin);
 // NOTE: `w` and `W` (Day.js's `weekOfYear` and `isoWeek` plugins).
 const yuga = base.with(advancedFormat, weeks, locales);
 
-const custom = (ordinal: base.Locale["ordinal"]): base.Locale => ({
-  name: "wo-custom",
-  months: [],
-  weekdays: [],
-  ordinal,
-});
+let names = 0;
+
+/**
+ * A locale of its own, defined by a name of its own: `define` is global, a test sets up its own.
+ */
+const custom = (ordinal: base.Locale["ordinal"]): string => {
+  const name = `wo-custom-${names++}`;
+
+  yuga.define({ locales: { [name]: { name, months: [], weekdays: [], ordinal } } });
+
+  return name;
+};
 
 const DAY = 864e5;
 const zones = [
@@ -130,11 +136,10 @@ describe("advanced-format addon", () => {
   });
 
   it("should strip the brackets of ordinals, as Day.js's locales wrap them", () => {
-    expect(
-      yuga("2024-05-15")
-        .locale({ ...yuga.en, name: "brackets", ordinal: (n) => `[${n}th]` })
-        .format("wo")
-    ).toBe("20th");
+    yuga.define({
+      locales: { "wo-brackets": { ...yuga.en, name: "wo-brackets", ordinal: (n) => `[${n}th]` } },
+    });
+    expect(yuga("2024-05-15").locale("wo-brackets").format("wo")).toBe("20th");
   });
 
   it("should format invalid instances as Invalid Date", () => {
