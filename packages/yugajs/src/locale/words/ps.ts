@@ -4,6 +4,14 @@ import { periods } from "../../addons/locales/periods.js";
 export default <yuga.WordsPack>{
   kind: "words",
   tag: "ps",
+  formats: {
+    LT: "H:mm",
+    LTS: "H:mm:ss",
+    L: "YYYY/M/D",
+    LL: "YYYY MMMM D",
+    LLL: "YYYY MMMM D په H:mm",
+    LLLL: "dddd د YYYY د MMMM D په H:mm",
+  },
   meridiem: periods("غ.م.|غ.و."),
   relativeWords: {
     second: {

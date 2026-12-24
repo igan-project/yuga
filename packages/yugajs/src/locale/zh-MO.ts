@@ -1,6 +1,7 @@
 import { type yuga } from "yugajs";
+import words from "./words/zh-HK.js";
 import duration from "./duration/zh-HK.js";
 import range from "./range/zh-MO.js";
 import recurrence from "./recurrence/zh-Hant.js";
 
-export default <yuga.LocalePack>{ tag: "zh-MO", packs: [duration, range, recurrence] };
+export default <yuga.LocalePack>{ tag: "zh-MO", packs: [words, duration, range, recurrence] };

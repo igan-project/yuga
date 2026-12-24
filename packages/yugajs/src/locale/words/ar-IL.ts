@@ -8,5 +8,9 @@ export default <yuga.WordsPack>{
     LLLL: "dddd، D MMMM YYYY [في] H:mm",
     lll: "D MMM YYYY [في] H:mm",
     llll: "ddd، D MMM YYYY [في] H:mm",
+    LT: "H:mm",
+    LTS: "H:mm:ss",
+    L: "D‏/M‏/YYYY",
+    LL: "D MMMM YYYY",
   },
 };

@@ -4,6 +4,14 @@ import { periods } from "../../addons/locales/periods.js";
 export default <yuga.WordsPack>{
   kind: "words",
   tag: "hi",
+  formats: {
+    LT: "h:mm A",
+    LTS: "h:mm:ss A",
+    L: "D/M/YYYY",
+    LL: "D MMMM YYYY",
+    LLL: "D MMMM YYYY को h:mm A बजे",
+    LLLL: "dddd, D MMMM YYYY को h:mm A बजे",
+  },
   meridiem: periods("AM|PM"),
   months: [
     "जनवरी",
