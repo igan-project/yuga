@@ -21,6 +21,7 @@ export default <yuga.DurationFormatPack>{
         other: "{0} شهر",
       },
       w: "{0} أ",
+      d: "{0} ي",
       h: "{0} س",
       m: "{0} د",
       s: "{0} ث",
