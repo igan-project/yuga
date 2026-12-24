@@ -48,8 +48,19 @@ export const ancestorOf = (name: string): string => {
     const [base = name] = name.split(/-(?=[0-9a-z]-)/i);
     // NOTE: A name with a script truncates without the data of parents (`yue-Hant-CN` is
     // `yue-Hant`), the language alone is no ancestor to name, `Intl` falls back to it by itself.
-    const [, language, script, region] = /^([a-z]+)-([A-Z][a-z]{3})(?:-(\w+))?/.exec(base) ?? [];
-    const truncated = script ? [region && `${language}-${region}`, `${language}-${script}`] : [];
+    // NOTE: The language and region are the same locale only of their likely script (`zh-CN` isn't
+    // `zh-Hant-CN`'s). A script written in lowercase (a lowercased name) gives no language-script.
+    const [, language, script, region] =
+      /^([a-z]+)-([a-z]{4})(?:-([a-z]{2}|\d{3}))?/i.exec(base) ?? [];
+    const short = `${language}-${region}`;
+    const truncated = script
+      ? [
+          region &&
+            new Intl.Locale(short).maximize().script?.toLowerCase() === script.toLowerCase() &&
+            short,
+          /^[A-Z]/.test(script) && `${language}-${script}`,
+        ]
+      : [];
     const own = has(base)
       ? base
       : ([...(parents.get(base.toLowerCase()) ?? []), ...truncated].find(

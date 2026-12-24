@@ -228,6 +228,18 @@ describe("intlName in an older ICU", () => {
     );
   });
 
+  it("should be the language and region, of its likely script, or the script of a scripted name", () => {
+    inOlder(
+      ["en", "en-gb", "zh-cn", "zh-hant"],
+      () => {
+        expect(intlName("en-latn-gb")).toBe("en-gb");
+        expect(intlName("zh-Hant-CN")).toBe("zh-Hant");
+        expect(intlName("zh-hant-cn")).toBe("zh-hant-cn");
+      },
+      false
+    );
+  });
+
   it("should be the same text again", () => {
     inOlder(engine, () => {
       expect(intlName("en-IT")).toBe("en-150");
