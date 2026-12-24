@@ -493,9 +493,9 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
             // NOTE: Names read from other names (the narrow weekdays from the short ones, the names in
             // a date from the standalone ones) that were read already are the engine's, they are
             // read again from the copy's.
-            for (const [key, from] of derived)
-              if (from in missing && !(key in missing))
-                Object.defineProperty(packed, key, getters[key]!);
+            for (const [read, source] of derived)
+              if (source in missing && !(read in missing))
+                Object.defineProperty(packed, read, getters[read]!);
           }
         }
       }

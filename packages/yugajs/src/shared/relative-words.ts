@@ -203,8 +203,8 @@ const packWords = (
   const amount = key.length > 1 || key === "s" ? count : 1;
   const unit = intlUnits[key[0]!]!;
 
-  // NOTE: `numeric: "auto"` and `"never"` keep the words `Intl` has for a count ("yesterday", "בעוד
-  // שנתיים"), the pack has the text of the counts it prints.
+  // NOTE: `numeric: "auto"` and `"never"` keep the words `Intl` has for a count ("yesterday", the dual
+  // of Hebrew's years), the pack has the text of the counts it prints.
   if (
     !withoutSuffix &&
     numeric &&
