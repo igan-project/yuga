@@ -1401,14 +1401,14 @@ describe("yuga.locale, a tag, a pack or packs", () => {
 
   it("should return to the same factory when switching back and forth between languages", () => {
     const intl = make();
-    const fr = [{ kind: "words", tag: "fr", months: Array<string>(12).fill("un") }];
-    const de = [{ kind: "words", tag: "de", months: Array<string>(12).fill("zwei") }];
-    const es = [{ kind: "words", tag: "es", months: Array<string>(12).fill("tres") }];
-    const all = intl.locale("fr", fr).locale("de", de).locale("es", es);
+    const french = [{ kind: "words", tag: "fr", months: Array<string>(12).fill("un") }];
+    const german = [{ kind: "words", tag: "de", months: Array<string>(12).fill("zwei") }];
+    const spanish = [{ kind: "words", tag: "es", months: Array<string>(12).fill("tres") }];
+    const all = intl.locale("fr", french).locale("de", german).locale("es", spanish);
 
-    expect(all.locale("fr", fr).locale("es", es)).toBe(all);
-    expect(all.locale("de", de).locale("fr", fr).locale("es", es)).toBe(all);
-    expect(intl.locale("de", de).locale("fr", fr).locale("es", es)).toBe(all);
+    expect(all.locale("fr", french).locale("es", spanish)).toBe(all);
+    expect(all.locale("de", german).locale("fr", french).locale("es", spanish)).toBe(all);
+    expect(intl.locale("de", german).locale("fr", french).locale("es", spanish)).toBe(all);
   });
 
   it("should apply an earlier pack of a tag again when it is given again", () => {
