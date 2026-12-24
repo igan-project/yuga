@@ -4,15 +4,12 @@ export default <yuga.RangePack>{
   kind: "range",
   tag: "en-HK",
   range: {
-    ".Fm":
-      "X, D 6 1 at H:N:S P – X, D 6 1 at H:N:S P|~|X, D 5 1 at H:N:S P – X, D 5 1 at H:N:S P|X, D 5 1, H:N:S P – H:N:S P|~",
+    ".Fm": "X, D 6 1 at H:N:S P – X, D 6 1 at H:N:S P|~|~|X, D 6 1, H:N:S P – H:N:S P|~",
     ".Fs":
-      "X, D 6 1 at H:N P – X, D 6 1 at H:N P|~|X, D 5 1 at H:N P – X, D 5 1 at H:N P|X, D 5 1, H:N P – H:N P|X, D 5 1, H:N – H:N P",
-    ".L": "||D–D 5 1",
-    ".Lm":
-      "D 6 1 at H:N:S P – D 6 1 at H:N:S P|~|D 5 1 at H:N:S P – D 5 1 at H:N:S P|D 5 1, H:N:S P – H:N:S P|~",
-    ".Ls":
-      "D 6 1 at H:N P – D 6 1 at H:N P|~|D 5 1 at H:N P – D 5 1 at H:N P|D 5 1, H:N P – H:N P|D 5 1, H:N – H:N P",
+      "X, D 6 1 at H:N P – X, D 6 1 at H:N P|~|~|X, D 6 1, H:N P – H:N P|X, D 6 1, H:N – H:N P",
+    ".L": "||D–D 6 1",
+    ".Lm": "D 6 1 at H:N:S P – D 6 1 at H:N:S P|~|~|D 6 1, H:N:S P – H:N:S P|~",
+    ".Ls": "D 6 1 at H:N P – D 6 1 at H:N P|~|~|D 6 1, H:N P – H:N P|D 6 1, H:N – H:N P",
     ".M": "||D–D 5 1",
     ".Mm": "D 5 1, H:N:S P – D 5 1, H:N:S P|~|~|D 5 1, H:N:S P – H:N:S P|~",
     ".Ms": "D 5 1, H:N P – D 5 1, H:N P|~|~|D 5 1, H:N P – H:N P|D 5 1, H:N – H:N P",
@@ -28,7 +25,7 @@ export default <yuga.RangePack>{
     j1m1z3: "D/3/1, H:N P Z – D/3/1, H:N P Z|~|~|H:N P – H:N P Z|H:N – H:N P Z",
     j1m2: "D/3/1, H:N P – D/3/1, H:N P|~|~|H:N P – H:N P|H:N – H:N P",
     y1M3d1j1m2: "D 5 1, H:N P – D 5 1, H:N P|~|~|D 5 1, H:N P – H:N P|D 5 1, H:N – H:N P",
-    y1M4d1: "||D–D 5 1",
+    y1M4d1: "||D–D 6 1",
     "5": "Sep>Sept",
     P: "AM>am|PM>pm",
     "P.sH": "AM>am|PM>pm|>",

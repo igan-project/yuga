@@ -7,7 +7,7 @@ export default <yuga.RangePack>{
     ".F": "1/3/DX – 1/3/DX|||1年3月D日X|~",
     ".Fs": "|||1年3月D日X K:N–K:N|~",
     ".Ls": "|||1/3/D K:N–K:N|~",
-    ".M@hebrew": "G1-9-D – 1-9-D|G1-9-E – 1-9-E|~",
+    ".M@hebrew": "G1-9-E – 1-9-E|~|~",
     ".Ms": "|||1/3/D K:N–K:N|~",
     ".Ss": "|||1/3/D K:N–K:N|~",
     ".s": "|||K:N–K:N|~",

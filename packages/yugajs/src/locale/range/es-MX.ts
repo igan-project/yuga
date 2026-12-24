@@ -18,10 +18,8 @@ export default <yuga.RangePack>{
       "D de 5 de 1 – D de 5 de 1 G|D de 5 – D de 5 de 1 G|D–D de 5 de 1 G|D de 5 de 1 G|~",
     ".Mm": "D 5 1, H:N:S P – D 5 1, H:N:S P|~|~|D 5 1, H:N:S P – H:N:S P|~",
     ".Ms": "D 5 1, H:N P – D 5 1, H:N P|~|~|D 5 1, H:N P – H:N P|D 5 1, H:N–H:N P",
-    ".Sm":
-      "E/4/2, H:N:S P – E/4/2, H:N:S P|~|D/4/2, H:N:S P – D/4/2, H:N:S P|D/3/2, H:N:S P – H:N:S P|~",
-    ".Ss":
-      "E/4/2, H:N P – E/4/2, H:N P|~|D/4/2, H:N P – D/4/2, H:N P|D/4/2, H:N P – H:N P|D/4/2, H:N–H:N P",
+    ".Sm": "E/4/2, H:N:S P – E/4/2, H:N:S P|~|~|D/3/2, H:N:S P – H:N:S P|~",
+    ".Ss": "E/4/2, H:N P – E/4/2, H:N P|~|~|E/4/2, H:N P – H:N P|E/4/2, H:N–H:N P",
     ".m": "D/3/1, H:N:S P – D/3/1, H:N:S P|~|~|H:N:S P – H:N:S P|~",
     ".s": "D/3/1, H:N P – D/3/1, H:N P|~|~|H:N P – H:N P|H:N–H:N P",
     ".sH": "D/3/1, K:N – D/3/1, K:N|~|~|K:N–K:N|~",

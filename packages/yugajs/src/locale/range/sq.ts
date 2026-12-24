@@ -4,14 +4,11 @@ export default <yuga.RangePack>{
   kind: "range",
   tag: "sq",
   range: {
-    ".Fm":
-      "X, D 6 1 në H:N:S P – X, D 6 1 në H:N:S P|~|X, D 5 1 në H:N:S P – X, D 5 1 në H:N:S P|X, D 5 1, H:N:S P – H:N:S P|~",
+    ".Fm": "X, D 6 1 në H:N:S P – X, D 6 1 në H:N:S P|~|~|X, D 6 1, H:N:S P – H:N:S P|~",
     ".Fs":
-      "X, D 6 1 në H:N P – X, D 6 1 në H:N P|~|X, D 5 1 në H:N P – X, D 5 1 në H:N P|X, D 5 1, H:N P – H:N P|X, D 5 1, H:N – H:N P",
-    ".Lm":
-      "D 6 1 në H:N:S P – D 6 1 në H:N:S P|~|D 5 1 në H:N:S P – D 5 1 në H:N:S P|D 5 1, H:N:S P – H:N:S P|~",
-    ".Ls":
-      "D 6 1 në H:N P – D 6 1 në H:N P|~|D 5 1 në H:N P – D 5 1 në H:N P|D 5 1, H:N P – H:N P|D 5 1, H:N – H:N P",
+      "X, D 6 1 në H:N P – X, D 6 1 në H:N P|~|~|X, D 6 1, H:N P – H:N P|X, D 6 1, H:N – H:N P",
+    ".Lm": "D 6 1 në H:N:S P – D 6 1 në H:N:S P|~|~|D 6 1, H:N:S P – H:N:S P|~",
+    ".Ls": "D 6 1 në H:N P – D 6 1 në H:N P|~|~|D 6 1, H:N P – H:N P|D 6 1, H:N – H:N P",
     ".Mm": "D 5 1, H:N:S P – D 5 1, H:N:S P|~|~|D 5 1, H:N:S P – H:N:S P|~",
     ".Ms": "D 5 1, H:N P – D 5 1, H:N P|~|~|D 5 1, H:N P – H:N P|D 5 1, H:N – H:N P",
     ".Sm": "D.3.2, H:N:S P – D.3.2, H:N:S P|~|~|D.3.2, H:N:S P – H:N:S P|~",

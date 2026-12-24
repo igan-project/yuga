@@ -90,6 +90,54 @@ export const pairs: { [name: string]: [string, string] } = {
 };
 
 /**
+ * The dates the generator chooses the width of a field with, asked of Node.js alone: the pairs
+ * above can't tell `D` from `DD` (two-digit days), `MMM` from `MMMM` (`May` is both) or `H` from
+ * `HH` at every hour. Every month, with one- and two-digit days, for ranges within a month, across
+ * months and across years, and hours from all over the day.
+ */
+export const widthPairs: [start: number, end: number][] = (() => {
+  const all: [number, number][] = [];
+  const add = (first: number[], last: number[]) =>
+    all.push([
+      Date.UTC(first[0]!, first[1]!, first[2], first[3] ?? 10, first[4] ?? 0),
+      Date.UTC(last[0]!, last[1]!, last[2], last[3] ?? 12, last[4] ?? 0),
+    ]);
+
+  for (let month = 0; month < 12; month++) {
+    add([2027, month, 5], [2027, month, 7]);
+    add([2027, month, 3], [2027, month, 20]);
+    add([2027, month, 15], [2027, month, 17]);
+    add([2027, month, 5], [2028, (month + 5) % 12, 20]);
+    add([2027, month, 15], [2028, (month + 7) % 12, 6]);
+    if (month < 11) add([2027, month, 5], [2027, month + 1, 7]);
+    if (month < 10) add([2027, month, 15], [2027, month + 2, 20]);
+  }
+
+  for (const [from, to] of [
+    ["00:05", "01:07"],
+    ["03:05", "05:09"],
+    ["06:05", "08:07"],
+    ["09:05", "09:07"],
+    ["09:05", "11:30"],
+    ["09:05", "14:30"],
+    ["12:00", "12:30"],
+    ["13:05", "15:09"],
+    ["18:05", "20:07"],
+    ["21:05", "23:09"],
+  ])
+    for (const [month, day] of [
+      [2, 5],
+      [10, 15],
+    ])
+      add(
+        [2027, month!, day!, ...from!.split(":").map(Number)],
+        [2027, month!, day!, ...to!.split(":").map(Number)]
+      );
+
+  return all;
+})();
+
+/**
  * The tag an engine is given for a locale: the numbering system the locale writes in (Bengali,
  * Marathi, Urdu of India) where the engines' own default is Latin digits.
  */

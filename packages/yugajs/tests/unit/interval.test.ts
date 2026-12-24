@@ -1741,6 +1741,27 @@ describe("Range packs", () => {
   // NOTE: The text with its dash between thin spaces, from the engine's own.
   const dashed = (text: string) => text.replace(/[ \u2009]–[ \u2009]/, thin);
 
+  // NOTE: One-digit days and months whose short and long names differ: the dates above can't tell
+  // the widths apart.
+  // cspell:disable
+  // prettier-ignore
+  it.each<[tag: string, days: [string, string], options: Intl.DateTimeFormatOptions, text: string]>([
+    ["ja", ["03-05", "03-09"], { month: "short", day: "numeric" }, "03/05～03/09"],
+    ["ja", ["03-05", "03-20"], { year: "numeric", month: "long", day: "numeric" }, "2027/03/05～2027/03/20"],
+    ["en-001", ["11-15", "11-17"], { dateStyle: "long" }, "15–17 November 2027"],
+    ["en-001", ["03-05", "03-09"], { year: "numeric", month: "long", day: "numeric" }, "5–9 March 2027"],
+    ["fr-CA", ["11-15", "11-17"], { dateStyle: "full" }, "lundi 15 novembre – mercredi 17 novembre 2027"],
+    ["fr-CA", ["03-05", "03-09"], { hour: "numeric", minute: "2-digit" }, "2027-03-05 10 h 00 – 2027-03-09 12 h 00"],
+    ["ar", ["03-05", "03-05"], { dateStyle: "medium" }, "05\u200f/03\u200f/2027"],
+    ["pt-PT", ["03-05", "03-09"], { month: "short", day: "numeric" }, "05/03 – 09/03"],
+  ])("prints CLDR's widths of days and months in %s (%j, %j)", async (tag, [first, last], options, text) => {
+    const name = registerPack((await rangeLoaders[tag]!()).default, tag);
+    const range = yuga.interval(yuga.utc(`2027-${first}T10:00Z`), yuga.utc(`2027-${last}T12:00Z`));
+
+    expect(spaces(range.locale(name).formatRange(options))).toBe(text);
+  });
+  // cspell:enable
+
   describe("thin spaces", () => {
     it("should write the dash as the engine does without a pack's `t`", () => {
       expect(thinRange("en", undefined, month, "sameYear")).toBe(rawRange("en", month, "sameYear"));
