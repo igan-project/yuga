@@ -35,7 +35,7 @@ let isoDate = "";
 /**
  * The minutes of the last offset `toISOString(true)` wrote, and its `+02:00`.
  */
-let isoMinutes = NaN;
+let isoOffsetMinutes = NaN;
 let isoOffset = "";
 
 /**
@@ -494,8 +494,8 @@ export class Yuga {
       const minutes = Math.trunc(secondsOf(this) / 60);
 
       // NOTE: perf, the offset of the last call is cached, the same as the day.
-      if (minutes !== isoMinutes) {
-        isoMinutes = minutes;
+      if (minutes !== isoOffsetMinutes) {
+        isoOffsetMinutes = minutes;
         isoOffset = offsetString(minutes, ":");
       }
 
