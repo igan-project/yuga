@@ -15,6 +15,7 @@ import { shift } from "@/addons/shift/index.js";
 import { yuga as root } from "@/index.js";
 import { interval } from "@/addons/interval/index.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { isNode } from "./helpers.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -569,10 +570,6 @@ type Fresh = ReturnType<typeof library>;
 // NOTE: `vi.resetModules` doesn't reset modules in the browser projects (Node.js only), and a
 // registered calendar can't be taken back: replacing a built-in id (`persian`, `coptic`) there would
 // reach every other test of the run, so those tests run in Node.js only.
-const node = Boolean(
-  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
-);
-
 /**
  * A factory with the addons installed, in an order, and the calendars registered when `custom` is
  * one of them (the registry is global to the module: every test uses ids of its own, or
@@ -755,7 +752,7 @@ describe("customChronology installed with others", () => {
     ).toBe("2024-08-15");
   });
 
-  it.skipIf(!node)(
+  it.skipIf(!isNode)(
     "should name the months of a registered built-in id and never write undefined",
     async () => {
       // NOTE: Replacing built-in ids is global: on modules of their own.
@@ -1095,20 +1092,23 @@ describe("customChronology hardening", () => {
     ).toBe("2024-08-15");
   });
 
-  it.skipIf(!node)("should read a registered built-in id over the built-in calendar", async () => {
-    const own = await isolated({ persian: fiscal });
+  it.skipIf(!isNode)(
+    "should read a registered built-in id over the built-in calendar",
+    async () => {
+      const own = await isolated({ persian: fiscal });
 
-    expect(
-      own("2024-08-12", { zone: "UTC" })
-        .chronology(<never>"Persian")
-        .format("YYYY-MM-DD")
-    ).toBe("2024-08-15");
-    expect(
-      own("2024-08-12", { zone: "UTC" })
-        .chronology(<never>"persian")
-        .year()
-    ).toBe(2024);
-  });
+      expect(
+        own("2024-08-12", { zone: "UTC" })
+          .chronology(<never>"Persian")
+          .format("YYYY-MM-DD")
+      ).toBe("2024-08-15");
+      expect(
+        own("2024-08-12", { zone: "UTC" })
+          .chronology(<never>"persian")
+          .year()
+      ).toBe(2024);
+    }
+  );
 
   it("should count years near the end of the range", () => {
     for (const float of [false, true]) {
