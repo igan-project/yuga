@@ -2409,7 +2409,7 @@ describe("The calendar of a locale name with other parts", () => {
     ["fa-IR-u-ca-persian", "persian", "fa-ir"],
     ["nb-u-nu-latn-ca-hebrew", "hebrew", "nb-u-nu-latn"],
     ["hu-u-ca-hebrew-nu-latn", "hebrew", "hu-u-nu-latn"],
-    ["el-u-nu-latn", "iso8601", "el-u-nu-latn"],
+    ["da-u-nu-latn", "iso8601", "da-u-nu-latn"],
     ["de", "iso8601", "de"],
   ])("should read %j as %j, without it %j", (name, id, language) => {
     const instance = date.locale(name);
@@ -2424,11 +2424,8 @@ describe("The calendar of a locale name with other parts", () => {
     // language (not English's).
     expect(Intl.getCanonicalLocales(language)).toHaveLength(1);
     expect(new Intl.Locale(language).calendar).toBeUndefined();
-    // NOTE: Greek's months are the genitive in CLDR (Chromium, Firefox, Node.js), in Safari too.
     expect(instance.chronology("iso8601").format("dddd MMMM")).toBe(
-      `${gregorian(short, { weekday: "long" })} ${
-        short === "el" ? "Μαρτίου" : gregorian(short, { month: "long" })
-      }`
+      `${gregorian(short, { weekday: "long" })} ${gregorian(short, { month: "long" })}`
     );
     expect(instance.chronology("persian").format("dddd MMMM")).toBe(
       `${gregorian(short, { weekday: "long" })} ${intl(date.valueOf(), short, "persian", "month", { month: "long" })}`

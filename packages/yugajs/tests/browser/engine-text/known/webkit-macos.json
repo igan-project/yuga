@@ -92,5 +92,13 @@
 },
 "interval": {
   "zh-Hant-CN": {"day time short": "09:00–17:30", "day time medium": "9:00:00 – 5:30:00", "day medium short": "2024/5/15 09:00–17:30", "day full short": "2024年5月15日 星期三 09:00–17:30", "day hm": "9:00至5:30", "days time short": "2024/5/15 12:00 – 2024/5/17 12:00", "days time medium": "2024/5/15 12:00:00 – 2024/5/17 12:00:00", "days medium short": "2024/5/15 12:00 – 2024/5/17 12:00", "days full short": "2024年5月15日 星期三 12:00 – 2024年5月17日 星期五 12:00", "days hm": "2024/5/15 12:00 – 2024/5/17 12:00", "months time short": "2024/5/15 9:00 – 2024/6/2 9:30", "months time medium": "2024/5/15 9:00:00 – 2024/6/2 9:30:00", "months medium short": "2024/5/15 9:00 – 2024/6/2 9:30", "months full short": "2024年5月15日 星期三 9:00 – 2024年6月2日 星期日 9:30", "months hm": "2024/5/15 9:00 – 2024/6/2 9:30", "years time short": "2024/12/30 9:00 – 2025/1/2 9:30", "years time medium": "2024/12/30 9:00:00 – 2025/1/2 9:30:00", "years medium short": "2024/12/30 9:00 – 2025/1/2 9:30", "years full short": "2024年12月30日 星期一 9:00 – 2025年1月2日 星期四 9:30", "years hm": "2024/12/30 9:00 – 2025/1/2 9:30", "am-pm time short": "10:15–13:45", "am-pm time medium": "10:15:00 – 1:45:00", "am-pm medium short": "2024/5/15 10:15–13:45", "am-pm full short": "2024年5月15日 星期三 10:15–13:45", "am-pm hm": "10:15至1:45"}
+},
+"relative-time": {
+  "es-MX": {"from auto 2 day": "antier", "from never 2 day": "antier"},
+  "id": {"from auto 2 day": "kemarin lusa", "from never 2 day": "kemarin lusa"},
+  "it": {"from auto 2 day": "l'altro ieri", "from never 2 day": "l'altro ieri"},
+  "it-CH": {"from auto 2 day": "l'altro ieri", "from never 2 day": "l'altro ieri"},
+  "ur": {"from ago auto 2 day": "آئندہ پرسوں", "from auto 2 day": "پرسوں", "from never 2 day": "پرسوں"},
+  "ur-IN": {"from ago auto 2 day": "آئندہ پرسوں", "from auto 2 day": "پرسوں", "from never 2 day": "پرسوں"}
 }
 }

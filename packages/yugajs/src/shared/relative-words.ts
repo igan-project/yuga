@@ -197,11 +197,27 @@ const packWords = (
   key: string,
   count: number,
   isFuture: boolean,
-  withoutSuffix: boolean | undefined
+  withoutSuffix: boolean | undefined,
+  numeric: RelativeTimeNumeric | undefined
 ): string | undefined => {
   const amount = key.length > 1 || key === "s" ? count : 1;
+  const unit = intlUnits[key[0]!]!;
+
+  // NOTE: `numeric: "auto"` and `"never"` keep the words `Intl` has for a count ("yesterday", "בעוד
+  // שנתיים"), the pack has the text of the counts it prints.
+  if (
+    !withoutSuffix &&
+    numeric &&
+    numeric !== "always" &&
+    !rtfOf(name, true)
+      .formatToParts(isFuture ? amount : -amount, unit)
+      .some(({ type }) => type === "integer")
+  ) {
+    return undefined;
+  }
+
   const text = (<yuga.Locale & { relativeWords?: yuga.RelativeWords }>locale).relativeWords?.[
-    <"day">intlUnits[key[0]!]
+    <"day">unit
   ]?.[withoutSuffix ? "plain" : isFuture ? "future" : "past"];
 
   return (
@@ -349,11 +365,9 @@ const phrase = (
 
   const strings = stringsOf(locale);
   const name = intlNameOf(locale.name);
-  // NOTE: Words or counts of `Intl` with `numeric: "auto"` are the engine's, a pack has the counts.
-  const own =
-    !strings && (!numeric || numeric === "always")
-      ? packWords(locale, name, key, count, isFuture, withoutSuffix)
-      : undefined;
+  const own = strings
+    ? undefined
+    : packWords(locale, name, key, count, isFuture, withoutSuffix, numeric);
 
   if (own !== undefined) return own;
 

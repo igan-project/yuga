@@ -8,11 +8,11 @@ import {
   type CustomChronologyDate,
 } from "@/addons/custom-chronology/index.js";
 import { yuga as core, type yuga as yugaType } from "@/index.js";
+import { chainOf } from "@/shared/locale-chain.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { duration as durations } from "@/addons/duration/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { locales as registry } from "@/addons/locales/registry.js";
-import urPack from "@/locale/words/ur.js";
 import { interval as intervalAddon } from "@/addons/interval/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { toText } from "rrule-temporal/totext";
@@ -3746,7 +3746,7 @@ describe("humanize (#388)", () => {
     }
   });
 
-  it("should use the names, ordinals, units, times and dates of the rule's locale", () => {
+  it("should use the names, ordinals, units, times and dates of the rule's locale", async () => {
     const text =
       "DTSTART;TZID=Europe/Paris:20250106T093000\nRRULE:FREQ=MONTHLY;INTERVAL=2;BYDAY=2TU;BYMONTH=3,5;UNTIL=20271231T000000Z";
     const rule = yuga.recurrence(text);
@@ -3763,10 +3763,15 @@ describe("humanize (#388)", () => {
     expect(spaced(rule.locale("de").humanize({ zone: false }))).toBe(
       "2 Monate · 2 Dienstag · März und Mai · 09:30 · ≤ 31. Dezember 2027"
     );
-    expect(spaced(rule.locale("ja").humanize({ zone: false }))).toBe(
+    // NOTE: The word packs have CLDR's text where an engine's data differs (Safari's Japanese
+    // spacing, Arabic's comma in a date).
+    const ja = await withWords(yuga, "ja");
+    const ar = await withWords(yuga, "ar");
+
+    expect(spaced(ja.recurrence(text).locale("ja").humanize({ zone: false }))).toBe(
       "2 か月 · 2 火曜日 · 3月、5月 · 9:30 · ≤ 2027年12月31日"
     );
-    expect(spaced(rule.locale("ar").humanize({ zone: false, start: false }))).toBe(
+    expect(spaced(ar.recurrence(text).locale("ar").humanize({ zone: false, start: false }))).toBe(
       "شهران · 2 الثلاثاء · مارس ومايو · 9:30 ص · ≤ 31 ديسمبر 2027"
     );
     expect(spaced(rule.locale("en").humanize({ zone: false }))).toBe(
@@ -3774,7 +3779,11 @@ describe("humanize (#388)", () => {
     );
 
     // NOTE: No comma after the Arabic month, as in Chromium and Firefox (WebKit has one in `Intl`).
-    expect(spaced(rule.locale("ar-sa").humanize({ zone: false, start: true }))).not.toContain("،");
+    const arSa = await withWords(yuga, "ar-sa");
+
+    expect(
+      spaced(arSa.recurrence(text).locale("ar-sa").humanize({ zone: false, start: true }))
+    ).not.toContain("،");
   });
 
   it("should use the phrases and the unit words a locale supplies", () => {
@@ -6643,11 +6652,11 @@ describe("humanize digits the same in every engine", () => {
     ["bn", "২ দিন · 9:30 AM EST · ≥ 6 জানুয়ারি, 2025 · ১২×"],
     ["mr", "२ दिवस · 9:30 AM EST · ≥ 6 जानेवारी, 2025 · १२×"],
     ["ur-IN", "۲ دن · 9:30 AM EST · ≥ 6 جنوری، 2025 · ۱۲×"],
-  ])("should write the interval of %s in its own digits", (name, expected) => {
-    // NOTE: CLDR's day periods (the "AM") are in the word packs, an engine's data differs (Apple's).
-    yuga.define({ locales: { "ur-IN": <never>{ meridiem: urPack.meridiem } } });
-
-    const rule = yuga.recurrence(
+  ])("should write the interval of %s in its own digits", async (name, expected) => {
+    // NOTE: The word packs have CLDR's text where an engine's data differs (Apple's day periods,
+    // older data's Bengali January).
+    const own = await withWords(yuga, name);
+    const rule = own.recurrence(
       "DTSTART;TZID=America/New_York:20250106T093000\nRRULE:FREQ=DAILY;INTERVAL=2;COUNT=12"
     );
 
@@ -6661,6 +6670,21 @@ const packOf = async (tag: string) =>
       `../../src/locale/recurrence/${tag}.ts`
     ]!()
   ).default;
+
+const wordFiles = import.meta.glob<{ default: core.WordsPack }>("../../src/locale/words/*.ts");
+
+// NOTE: The factory with the word pack of a tag (the first of its chain that has one), CLDR's text
+// where an engine's data differs: the packs of the other addons stay the engine's phrases.
+const withWords = async <F extends { locale: (tag: string, packs: readonly core.Pack[]) => F }>(
+  factory: F,
+  tag: string
+): Promise<F> => {
+  const load = chainOf(tag)
+    .map((name) => wordFiles[`../../src/locale/words/${name}.ts`])
+    .find((found) => found !== undefined);
+
+  return factory.locale(tag, load ? [(await load()).default] : []);
+};
 
 const weekdayIn = (tag: string, date: number) =>
   new Intl.DateTimeFormat(tag, { weekday: "long", timeZone: "UTC" }).format(
@@ -6833,9 +6857,9 @@ describe("humanize in the language packs (#491)", () => {
     ],
   };
 
-  const textsOf = (tag: string) =>
+  const textsOf = (tag: string, from: Fresh = packed) =>
     rules.map((rule) =>
-      packed
+      from
         .recurrence(`DTSTART;VALUE=DATE:20250106\nRRULE:${rule}`)
         .locale(tag)
         .humanize({ zone: false })
@@ -7021,7 +7045,8 @@ describe("humanize in the language packs (#491)", () => {
   for (const tag of Object.keys(expected).filter((key) => key !== "en")) {
     it(`should write the fixed rules in ${tag}`, async () => {
       packed.define({ locales: { [tag]: <never>await packOf(tag) } });
-      expect(textsOf(tag)).toEqual(expected[tag]);
+      // NOTE: With the word pack too, CLDR's dates (Arabic's has no comma after the month).
+      expect(textsOf(tag, await withWords(packed, tag))).toEqual(expected[tag]);
     });
   }
 

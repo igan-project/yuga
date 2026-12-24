@@ -695,11 +695,12 @@ const from = async (
   name: string,
   count: number,
   unit: "second" | "minute" | "day" | "month" | "year",
-  bare?: boolean
+  bare?: boolean,
+  numeric?: "auto" | "never"
 ) =>
   (await packed(root.with(locales, formatAddon, relativeTime), name))("2024-01-01")
     .locale(name)
-    .from(root("2024-01-01").add(count, unit), bare);
+    .from(root("2024-01-01").add(count, unit), { withoutSuffix: bare, numeric });
 
 describe("the words the same in every engine (#444)", () => {
   it("should keep a space between the number and the unit of ja, tr and zh-tw", async () => {
@@ -729,6 +730,46 @@ describe("the words the same in every engine (#444)", () => {
     expect(await from("nb", -5, "day")).toBe("om 5 døgn");
     expect(await from("no", -5, "day")).toBe("om 5 døgn");
   });
+});
+
+describe("the words of the packs with numeric auto and never (#444)", () => {
+  // NOTE: A count is written as the pack's text, the words `Intl` has for a count stay the
+  // engine's ("yesterday").
+  it.each(["auto", "never"] as const)(
+    "should keep the spaces of the counts with %s",
+    async (numeric) => {
+      expect(await from("zh-tw", 3, "day", false, numeric)).toBe("3 天前");
+      expect(await from("zh-hk", -3, "day", false, numeric)).toBe("3 日後");
+      expect(await from("zh-Hant", 5, "minute", false, numeric)).toBe("5 分鐘前");
+      expect(await from("ja", 2, "month", true, numeric)).toBe("2 か月");
+      expect(await from("tr", 5, "minute", true, numeric)).toBe("5 dakika");
+    }
+  );
+
+  it.each(["auto", "never"] as const)("should write the plurals of he with %s", async (numeric) => {
+    // cspell:disable
+    expect(await from("he", 3, "day", false, numeric)).toBe("לפני 3 ימים");
+    expect(await from("he", -3, "day", false, numeric)).toBe("בעוד 3 ימים");
+    expect(await from("he", 3, "year", false, numeric)).toBe("לפני 3 שנים");
+    expect(await from("he", 2, "year", false, numeric)).toBe("לפני שנתיים");
+    // cspell:enable
+  });
+
+  it.each(["auto", "never"] as const)(
+    "should write Norwegian's days as døgn with %s",
+    async (numeric) => {
+      expect(await from("nb", 3, "day", false, numeric)).toBe("for 3 døgn siden");
+      expect(await from("no", -3, "day", false, numeric)).toBe("om 3 døgn");
+    }
+  );
+
+  it.each(["auto", "never"] as const)(
+    "should keep the words the engine has for a day with %s",
+    async (numeric) => {
+      expect(await from("zh-tw", 1, "day", false, numeric)).toBe("昨天");
+      expect(await from("nb", 1, "day", false, numeric)).toBe("i går");
+    }
+  );
 });
 
 // cspell:disable

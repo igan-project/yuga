@@ -139,9 +139,7 @@ describe("en", () => {
 
 describe("locale", () => {
   it("should be English for an instance whose locale is no longer registered", () => {
-    yuga.define({
-      locales: { "zz-gone": <never>{ ...en, name: "zz-gone", weekStart: 1 } },
-    });
+    yuga.define({ locales: { "zz-gone": <never>{ ...en, name: "zz-gone", weekStart: 1 } } });
 
     const instance = yuga("2024-05-15T10:00:00Z").utc().locale("zz-gone");
 
@@ -412,12 +410,7 @@ describe("locale", () => {
   });
 
   it("should replace a registered locale when define gets its name again", async () => {
-    const first = {
-      months: en.months,
-      weekdays: en.weekdays,
-      ordinal: en.ordinal,
-      weekStart: 1,
-    };
+    const first = { months: en.months, weekdays: en.weekdays, ordinal: en.ordinal, weekStart: 1 };
     const second = { ...first, weekStart: 3 };
 
     yuga.define({ locales: { "replaced-locale": <never>first } });
@@ -491,11 +484,7 @@ describe("locale", () => {
   });
 
   it("should read the names of define in any casing", async () => {
-    const custom = {
-      months: en.months,
-      weekdays: en.weekdays,
-      ordinal: en.ordinal,
-    };
+    const custom = { months: en.months, weekdays: en.weekdays, ordinal: en.ordinal };
 
     yuga.define({ locales: { Custom: custom } });
 
@@ -860,13 +849,16 @@ describe("month names in a date", () => {
     expect(yuga("2024-05-15").locale("ru").format("MMMM, D MMMM")).toBe("мая, 15 мая");
   });
 
-  it("should use them for short months after a day, the same as Day.js's ru", () => {
-    expect(yuga("2024-05-15").locale("ru").format("D MMM")).toBe("15 мая");
-    expect(yuga("2024-05-15").locale("ru").format("MMM")).toBe("май");
+  it("should use them for short months after a day, the same as Day.js's ru", async () => {
+    // NOTE: The word pack has CLDR's short months of a date where an engine's data differs.
+    const loaded = await packed(yuga, "ru");
+
+    expect(loaded("2024-05-15").locale("ru").format("D MMM")).toBe("15 мая");
+    expect(loaded("2024-05-15").locale("ru").format("MMM")).toBe("май");
     expect(dayjs("2024-05-15").locale(ru).format("D MMM")).toBe("15 мая");
     expect(dayjs("2024-05-15").locale(ru).format("MMM")).toBe("май");
     // NOTE: Intl abbreviates June in a date (CLDR's "июн.", every engine), Day.js doesn't.
-    expect(yuga("2024-06-15").locale("ru").format("D MMM")).toBe("15 июн.");
+    expect(loaded("2024-06-15").locale("ru").format("D MMM")).toBe("15 июн.");
     expect(dayjs("2024-06-15").locale(ru).format("D MMM")).toBe("15 июня");
   });
 
@@ -1012,13 +1004,15 @@ describe("Intl versus Moment.js's locale files", () => {
     // NOTE: Both use the genitive after a date (`1 січня`). Intl's short months end with a period
     // (`січ.`), Moment.js's ordinal is "1-го" and its meridiem is a time of day (`ночі`).
     ["uk", ["Do MMMM", "MMM", "D MMM", "Do", "A", "a"]],
-  ])("should document the differences of %s", (name, expected) => {
+  ])("should document the differences of %s", async (name, expected) => {
     const intl = locales[locale(name) ?? ""];
+    // NOTE: The word pack has CLDR's text where an engine's data differs (Safari's Russian).
+    const loaded = await packed(yuga, name);
 
     const differences = templates.filter((template) =>
       dates.some(
         (date) =>
-          yuga(date).locale(name).format(template) !== moment(date).locale(name).format(template)
+          loaded(date).locale(name).format(template) !== moment(date).locale(name).format(template)
       )
     );
 
@@ -1251,6 +1245,13 @@ describe("the same text in every engine (#444)", () => {
     ["es-CL", "MMM", "dic."],
     ["ca", "D MMM", "31 de des."],
     ["ca", "ddd", "dv."],
+    // NOTE: Regions and variants have a pack of their own, the same words.
+    ["ca-AD", "ddd", "dv."],
+    ["ca-ES-valencia", "D MMM", "31 de des."],
+    ["ru-BY", "dd", "пт"],
+    ["ru-KZ", "ddd", "пт"],
+    ["el-CY", "MMMM", "Δεκεμβρίου"],
+    ["el-polyton", "MMMM", "Δεκεμβρίου"],
     ["gu", "MMM", "ડિસે"],
     ["gu", "MMMM", "ડિસેમ્બર"],
     ["bn", "MMMM", "ডিসেম্বর"],
@@ -1303,6 +1304,36 @@ const marked = <Types.WordsPack>{
   weekdaysShort: ["A", "B", "C", "D", "E", "F", "G"],
 };
 const markedPack = <Types.LocalePack>{ tag: "th", packs: [marked] };
+
+describe("a pack over names a factory without it read first", () => {
+  const date = "2027-12-31T13:05:09";
+  // NOTE: Marked names no engine has, `weekdaysMin` is read from the short ones.
+  const names = <Types.WordsPack>{
+    kind: "words",
+    tag: "ru",
+    weekdaysShort: ["Aa", "Bb", "Cc", "Dd", "Ee", "Ff", "Gg"],
+  };
+
+  it("should write the narrow weekdays of the pack, not the engine's read before", () => {
+    const plain = make();
+
+    expect(plain.utc(date).locale("ru").format("dd")).not.toBe("Ff");
+
+    const loaded = plain.locale("ru", [names]);
+
+    expect(loaded.utc(date).locale("ru").format("ddd dd")).toBe("Ff Ff");
+    expect(plain.utc(date).locale("ru").format("dd")).not.toBe("Ff");
+  });
+
+  it("should write the months of el in a date as the pack's, not the engine's read before", async () => {
+    const plain = make();
+
+    expect(plain.utc(date).locale("el").format("MMMM D MMMM")).toMatch(/Δεκ/);
+    expect((await packed(plain, "el")).utc(date).locale("el").format("MMMM D MMMM")).toBe(
+      "Δεκεμβρίου 31 Δεκεμβρίου"
+    );
+  });
+});
 
 describe("yuga.locale, a tag, a pack or packs", () => {
   it("should choose a locale by tag synchronously, with the engine's text", () => {
@@ -1379,12 +1410,8 @@ describe("yuga.locale, a tag, a pack or packs", () => {
     expect(intl("2027-12-31").locale("th").format("ddd")).toBe(before);
     expect(intl.locale()).toBe("en");
     expect(intl.locales["th"]).not.toBe(app.locales["th"]);
-    expect(app.locales["th"]).toMatchObject({
-      weekdaysShort: marked.weekdaysShort,
-    });
-    expect(make().locales["th"]).not.toMatchObject({
-      weekdaysShort: marked.weekdaysShort,
-    });
+    expect(app.locales["th"]).toMatchObject({ weekdaysShort: marked.weekdaysShort });
+    expect(make().locales["th"]).not.toMatchObject({ weekdaysShort: marked.weekdaysShort });
   });
 
   it("should keep the packs of a factory for the locales chosen from it", () => {
@@ -1393,9 +1420,7 @@ describe("yuga.locale, a tag, a pack or packs", () => {
 
     expect(app.locale("th").locale()).toBe("th");
     expect(app.locale("th")("2027-12-31").format("ddd")).toBe("F");
-    expect(app.locale(frPack).locales["th"]).toMatchObject({
-      weekdaysShort: marked.weekdaysShort,
-    });
+    expect(app.locale(frPack).locales["th"]).toMatchObject({ weekdaysShort: marked.weekdaysShort });
     expect(app.locale(frPack).locales["fr"]).toBeDefined();
     expect(app.locale(markedPack).locale()).toBe("th");
     expect(intl.locale(markedPack)).toBe(intl.locale(markedPack));
@@ -1435,10 +1460,7 @@ describe("yuga.locale, a tag, a pack or packs", () => {
       tag: "th",
       weekdaysShort: "a|b|c|d|e|f|g".split("|"),
     };
-    const second = <Types.WordsPack>{
-      ...first,
-      weekdaysShort: "h|i|j|k|l|m|n".split("|"),
-    };
+    const second = <Types.WordsPack>{ ...first, weekdaysShort: "h|i|j|k|l|m|n".split("|") };
     const day = (app: typeof intl) => app("2027-12-31").locale("th").format("ddd");
 
     expect(day(intl.locale("th", [first]))).not.toBe(day(intl.locale("th", [second])));
@@ -1522,9 +1544,7 @@ describe("yuga.locale, a tag, a pack or packs", () => {
     const months = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
 
     try {
-      yuga.define({
-        locales: { "frozen-test": { ...yuga.en, name: "frozen-test", months } },
-      });
+      yuga.define({ locales: { "frozen-test": { ...yuga.en, name: "frozen-test", months } } });
 
       expect(() => {
         (<string[]>yuga.locales["en"]!.months)[0] = "X";
@@ -1665,9 +1685,7 @@ describe("date.locale, the warning of a factory without packs", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     try {
-      intl.define({
-        locales: { "warn-own": { ...yuga.en, name: "warn-own" } },
-      });
+      intl.define({ locales: { "warn-own": { ...yuga.en, name: "warn-own" } } });
       intl("2024-05-15").locale("warn-own");
       intl("2024-05-15").locale("not a tag!");
       intl("2024-05-15").locale("");
