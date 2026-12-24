@@ -301,6 +301,10 @@ describe("localized format, edge cases", () => {
 const at = (name: string, token: string) =>
   yuga.utc("2027-12-31T13:05:09").locale(name).format(token);
 
+// NOTE: With the word packs of the locale loaded, they have CLDR's day periods (an engine's data differs).
+const loaded = async (name: string, token: string) =>
+  (await yuga.locale(name)).utc("2027-12-31T13:05:09").locale(name).format(token);
+
 describe("localized formats the same in every engine (#444)", () => {
   it.each([
     ["ja", "LLLL", "2027年12月31日金曜日 13:05"],
@@ -329,8 +333,8 @@ describe("localized formats the same in every engine (#444)", () => {
     ["vi", "LLL", "lúc 13:05 31 tháng 12, 2027"],
     ["vi", "LLLL", "lúc 13:05 Thứ Sáu, 31 tháng 12, 2027"],
     ["el", "LLL", "31 Δεκεμβρίου 2027 στις 1:05 Μ.Μ."],
-  ])("should format %s's %s as %s", (name, token, text) => {
-    expect(at(name, token).replace(/ /g, " ")).toBe(text);
+  ])("should format %s's %s as %s", async (name, token, text) => {
+    expect((await loaded(name, token)).replace(/ /g, " ")).toBe(text);
   });
 
   it("should keep the right-to-left marks of CLDR's Arabic short date", () => {
@@ -373,9 +377,9 @@ describe("localized formats in locales Safari writes differently (#444)", () => 
     ["hi-Latn", "LLLL", "Shukrawaar, 31 December 2027, 11:05 PM par"],
     ["gu", "LT", "11:05 PM"],
     ["ta", "LT", "11:05 PM"],
-  ])("should format %s's %s as %s", (name, token, text) => {
+  ])("should format %s's %s as %s", async (name, token, text) => {
     expect(
-      yuga
+      (await yuga.locale(name))
         .utc("2027-12-31T23:05:09")
         .locale(name)
         .format(token)
@@ -386,10 +390,10 @@ describe("localized formats in locales Safari writes differently (#444)", () => 
 
 // cspell:disable
 describe("day periods of Urdu and Pashto", () => {
-  it("should put the day period of ur after the time, AM and PM as CLDR's", () => {
-    expect(at("ur", "LT")).toBe("1:05 PM");
-    expect(at("ur-IN", "LTS")).toBe("1:05:09 PM");
-    expect(at("ur", "LLL")).toBe("31 دسمبر، 2027 کو 1:05 PM");
+  it("should put the day period of ur after the time, AM and PM as CLDR's", async () => {
+    expect(await loaded("ur", "LT")).toBe("1:05 PM");
+    expect(await loaded("ur-IN", "LTS")).toBe("1:05:09 PM");
+    expect(await loaded("ur", "LLL")).toBe("31 دسمبر، 2027 کو 1:05 PM");
   });
 });
 // cspell:enable

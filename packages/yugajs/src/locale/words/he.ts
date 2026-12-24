@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
+import { periods } from "../../addons/locales/periods.js";
 
 export default <yuga.WordsPack>{
+  meridiem: periods("AM|PM"),
   relativeWords: {
     day: {
       past: { one: "לפני יום אחד ({0})", two: "לפני יומיים ({0})", other: "לפני {0} ימים" },

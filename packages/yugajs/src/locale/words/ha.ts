@@ -1,6 +1,8 @@
 import { type yuga } from "yugajs";
+import { periods } from "../../addons/locales/periods.js";
 
 export default <yuga.WordsPack>{
+  meridiem: periods("sf|ym"),
   relativeWords: {
     second: {
       past: { one: "dakika {0} da ta gabata", other: "dakiku {0} da suka gabata" },

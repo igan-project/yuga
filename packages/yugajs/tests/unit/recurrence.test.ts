@@ -13,6 +13,7 @@ import { duration as durations } from "@/addons/duration/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import loaders from "@/addons/recurrence/packs.js";
 import { locales as registry } from "@/addons/locales/registry.js";
+import urPack from "@/locale/words/ur.js";
 import { interval as intervalAddon } from "@/addons/interval/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { toText } from "rrule-temporal/totext";
@@ -6642,6 +6643,9 @@ describe("humanize digits the same in every engine", () => {
     ["mr", "२ दिवस · 9:30 AM EST · ≥ 6 जानेवारी, 2025 · १२×"],
     ["ur-IN", "۲ دن · 9:30 AM EST · ≥ 6 جنوری، 2025 · ۱۲×"],
   ])("should write the interval of %s in its own digits", (name, expected) => {
+    // NOTE: CLDR's day periods (the "AM") are in the word packs, an engine's data differs (Apple's).
+    yuga.define({ locales: { "ur-IN": <never>{ meridiem: urPack.meridiem } } });
+
     const rule = yuga.recurrence(
       "DTSTART;TZID=America/New_York:20250106T093000\nRRULE:FREQ=DAILY;INTERVAL=2;COUNT=12"
     );

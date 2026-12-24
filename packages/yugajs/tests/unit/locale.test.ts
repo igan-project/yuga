@@ -571,8 +571,9 @@ describe("locale", () => {
     ["ps-PK", "غ.و."],
     ["hi-Latn-IN", "PM"],
     ["sd-Arab-IN", "شام"],
-  ])("should write the day period of the variant %s as CLDR does", (name, text) => {
-    expect(yuga("2027-12-31 13:05").locale(name).format("A")).toBe(text);
+  ])("should write the day period of the variant %s as CLDR does", async (name, text) => {
+    // NOTE: The text is CLDR's with the word packs loaded, an engine's own data differs (Apple's).
+    expect((await yuga.locale(name))("2027-12-31 13:05").locale(name).format("A")).toBe(text);
   });
 
   it("should leave a script's day period to the engine, not the language's text", () => {
@@ -954,14 +955,16 @@ describe("Intl versus Day.js's locale files", () => {
     // `п’ятниця`), its short weekdays are 2 letters (`пн`, Day.js `пнд`) and its meridiem is `ДП`
     // (Day.js `AM`).
     ["uk", uk, ["Do MMMM", "MMM", "D MMM", "dddd", "ddd", "A", "a"]],
-  ])("should document the differences of %s", (_, dayjsLocale, expected) => {
+  ])("should document the differences of %s", async (_, dayjsLocale, expected) => {
     const name = locale(dayjsLocale.name) ?? "";
     const intl = locales[name];
+    // NOTE: The word pack has CLDR's day periods where an engine's data differs (Safari's Hebrew).
+    const loaded = await yuga.locale(name);
 
     const differences = templates.filter((template) =>
       dates.some(
         (date) =>
-          yuga(date).locale(name).format(template) !==
+          loaded(date).locale(name).format(template) !==
           dayjs(date).locale(dayjsLocale).format(template)
       )
     );
@@ -1158,10 +1161,12 @@ describe("core without the locales addon", () => {
     expect(intl.locale()).toBe("en");
     expect(intl("2024-05-15").locale("ja").locale()).toBe("ja");
     expect(intl("2024-05-15", { locale: "uk" }).locale()).toBe("uk");
-    // NOTE: Registered locales are shared by every factory, so this uses a tag no other test reads.
+    // NOTE: Registered locales are shared by every factory, so this one is deleted again for the tests that read it.
     intl.define({ locales: { nl: <never>{ weekStart: 3 } } });
     expect((await intl.locale("nl")).locale()).toBe("nl");
     expect(locales["nl"]?.weekStart).toBe(3);
+    // NOTE: The day periods of nl are read from Intl later (CLDR's, with the word pack).
+    delete locales["nl"];
     expect(await intl.locale("en")).toBe(intl);
   });
 });
@@ -1169,6 +1174,10 @@ describe("core without the locales addon", () => {
 // NOTE: Safari on macOS has Apple's data, these are CLDR's text, the same in every engine (#444).
 const at = (iso: string, name: string, template: string) =>
   yuga.utc(iso).locale(name).format(template);
+
+// NOTE: CLDR's day periods are in the word packs (an engine's data differs, Apple's).
+const withPack = async (iso: string, name: string, template: string) =>
+  (await yuga.locale(name)).utc(iso).locale(name).format(template);
 
 describe("the same text in every engine (#444)", () => {
   it.each([
@@ -1178,11 +1187,11 @@ describe("the same text in every engine (#444)", () => {
     ["nb", "A.M.", "P.M."],
     ["el", "Π.Μ.", "Μ.Μ."],
     ["zh", "上午", "下午"],
-  ])("should read the day period of %s as %s and %s", (name, morning, afternoon) => {
-    expect(at("2024-06-15T09:00:00", name, "A")).toBe(morning);
-    expect(at("2024-06-15T15:00:00", name, "A")).toBe(afternoon);
-    expect(at("2024-06-15T00:30:00", name, "A")).toBe(morning);
-    expect(at("2024-06-15T12:30:00", name, "A")).toBe(afternoon);
+  ])("should read the day period of %s as %s and %s", async (name, morning, afternoon) => {
+    expect(await withPack("2024-06-15T09:00:00", name, "A")).toBe(morning);
+    expect(await withPack("2024-06-15T15:00:00", name, "A")).toBe(afternoon);
+    expect(await withPack("2024-06-15T00:30:00", name, "A")).toBe(morning);
+    expect(await withPack("2024-06-15T12:30:00", name, "A")).toBe(afternoon);
   });
 
   it.each([
@@ -1202,16 +1211,23 @@ describe("the same text in every engine (#444)", () => {
     ["ta", "am", "pm"],
     ["bg", "am", "pm"],
     ["lv", "priekšp.", "pēcp."],
-  ])("should read the lowercase day periods of %s as %s and %s", (name, morning, afternoon) => {
-    expect(at("2024-03-05T00:00:00", name, "a").replace(/\u00a0/g, " ")).toBe(morning);
-    expect(at("2024-07-04T12:30:45", name, "a").replace(/\u00a0/g, " ")).toBe(afternoon);
-  });
+  ])(
+    "should read the lowercase day periods of %s as %s and %s",
+    async (name, morning, afternoon) => {
+      expect((await withPack("2024-03-05T00:00:00", name, "a")).replace(/\u00a0/g, " ")).toBe(
+        morning
+      );
+      expect((await withPack("2024-07-04T12:30:45", name, "a")).replace(/\u00a0/g, " ")).toBe(
+        afternoon
+      );
+    }
+  );
   // cspell:enable
 
-  it("should write the lowercase day period of nl, nb and el with their periods", () => {
-    expect(at("2024-06-15T09:00:00", "nl", "a")).toBe("a.m.");
-    expect(at("2024-06-15T15:00:00", "nb", "a")).toBe("p.m.");
-    expect(at("2024-06-15T15:00:00", "el", "a")).toBe("μ.μ.");
+  it("should write the lowercase day period of nl, nb and el with their periods", async () => {
+    expect(await withPack("2024-06-15T09:00:00", "nl", "a")).toBe("a.m.");
+    expect(await withPack("2024-06-15T15:00:00", "nb", "a")).toBe("p.m.");
+    expect(await withPack("2024-06-15T15:00:00", "el", "a")).toBe("μ.μ.");
   });
 
   // NOTE: Node.js writes none for the 12-hour pattern of `fr-CM`, Safari's data a flexible one.
@@ -1219,9 +1235,9 @@ describe("the same text in every engine (#444)", () => {
     expect(at("2024-06-15T15:00:00", "fr-CM", "a A")).not.toMatch(/\bpm\b/i);
   });
 
-  it("should write the day periods of en-IE as am and pm, without Chromium's dots", () => {
-    expect(at("2024-06-15T09:00:00", "en-IE", "a A")).toBe("am AM");
-    expect(at("2024-06-15T15:00:00", "en-IE", "a A")).toBe("pm PM");
+  it("should write the day periods of en-IE as am and pm, without Chromium's dots", async () => {
+    expect(await withPack("2024-06-15T09:00:00", "en-IE", "a A")).toBe("am AM");
+    expect(await withPack("2024-06-15T15:00:00", "en-IE", "a A")).toBe("pm PM");
   });
 
   // cspell:disable
