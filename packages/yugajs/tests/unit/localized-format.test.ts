@@ -305,11 +305,8 @@ describe("localized format, edge cases", () => {
   });
 });
 
-// NOTE: Safari on macOS has Apple's data, these are CLDR's text, the same in every engine (#444).
-const at = (name: string, token: string) =>
-  yuga.utc("2027-12-31T13:05:09").locale(name).format(token);
-
-// NOTE: With the word packs of the locale loaded, they have CLDR's day periods (an engine's data differs).
+// NOTE: With the word packs of the locale loaded, the text is CLDR's, the same in every engine (#444):
+// Safari on macOS has Apple's data, Safari on Linux older data.
 const loaded = async (name: string, token: string) =>
   (await packed(yuga, name)).utc("2027-12-31T13:05:09").locale(name).format(token);
 
@@ -345,12 +342,12 @@ describe("localized formats the same in every engine (#444)", () => {
     expect((await loaded(name, token)).replace(/ /g, " ")).toBe(text);
   });
 
-  it("should keep the right-to-left marks of CLDR's Arabic short date", () => {
-    expect(at("ar", "L")).toBe("31\u200f/12\u200f/2027");
+  it("should keep the right-to-left marks of CLDR's Arabic short date", async () => {
+    expect(await loaded("ar", "L")).toBe("31\u200f/12\u200f/2027");
   });
 
-  it("should have no no-break space before the day period of ar", () => {
-    expect(at("ar", "LTS")).toBe("1:05:09 م");
+  it("should have no no-break space before the day period of ar", async () => {
+    expect(await loaded("ar", "LTS")).toBe("1:05:09 م");
   });
 });
 
@@ -417,7 +414,7 @@ describe("Chinese templates follow the locale's script and region (#444)", () =>
     ["zh-Hant-MO", false],
     ["zh-CN", false],
     ["zh-Hans-TW", false],
-  ])("should write the space before the weekday of %s: %s", (tag, space) => {
-    expect(at(tag, "LLLL").includes("日 ")).toBe(space);
+  ])("should write the space before the weekday of %s: %s", async (tag, space) => {
+    expect((await loaded(tag, "LLLL")).includes("日 ")).toBe(space);
   });
 });
