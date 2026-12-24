@@ -1714,7 +1714,7 @@ describe("packs of another tag of the same locale (#598)", () => {
     expect(intl.locales["he"]).not.toBe(given.locales["he"]);
   });
 
-  it("should keep a pack for a tag with an extension to that tag", () => {
+  it("should keep the engine's digits for an alias with an extension, as it does for its locale", () => {
     const intl = make();
     const given = intl.locale("he", [aliasWord("he")]);
 
@@ -1739,6 +1739,93 @@ describe("packs of another tag of the same locale (#598)", () => {
       expect(given.locales["iw"]).toHaveProperty(key);
       expect(plain.locales["iw"]).not.toHaveProperty(key);
     });
+
+  // NOTE: A script written out is the same locale only when it is the default one of the language and
+  // region together: `zh-Hans-HK` is Simplified text, `zh-HK` Traditional.
+  for (const [given, asked, isShared] of <const>[
+    ["zh-HK", "zh-Hant-HK", true],
+    ["zh-HK", "zh-Hans-HK", false],
+    ["sr-ME", "sr-Latn-ME", true],
+    ["sr-ME", "sr-Cyrl-ME", false],
+    ["pa-PK", "pa-Guru-PK", false],
+  ])
+    it.skipIf(!has(given) || !has(asked))(
+      `should ${isShared ? "" : "not "}print the packs of ${given} for a date in ${asked}`,
+      () => {
+        const intl = make();
+        const factory = intl.locale(given, [aliasWord(given)]);
+
+        expect(aliasText(factory, asked) === "F").toBe(isShared);
+        expect(aliasText(intl.locale(asked, [aliasWord(given)]), given) === "F").toBe(isShared);
+      }
+    );
+
+  it.skipIf(!has("iw"))(
+    "should use the packs of a locale for an alias built before they were given",
+    () => {
+      const intl = make();
+
+      aliasText(intl, "iw");
+      aliasText(make(), "iw");
+
+      expect(aliasText(intl.locale("he", [aliasWord("he")]), "iw")).toBe("F");
+      expect(aliasText(make(), "iw")).not.toBe("F");
+    }
+  );
+
+  it.skipIf(!has("ji"))(
+    "should prefer a locale registered with an object to the packs of its alias",
+    () => {
+      const intl = make();
+      const own = ["Z", "Y", "X", "W", "V", "U", "T"];
+
+      intl.define({ locales: { ji: { ...yuga.en, name: "ji", weekdaysShort: own } } });
+
+      try {
+        expect(aliasText(intl.locale("yi", [aliasWord("yi")]), "ji")).toBe("U");
+      } finally {
+        delete locales["ji"];
+      }
+    }
+  );
+
+  // NOTE: A region written out is the same locale when it is the language's likely one.
+  for (const [given, asked, isShared] of <const>[
+    ["ru", "ru-RU", true],
+    ["ja", "ja-JP", true],
+    ["el", "el-GR", true],
+    ["tr", "tr-TR", true],
+    ["ru", "ru-BY", false],
+    ["ar", "ar-EG", false],
+  ])
+    it.skipIf(!has(given) || !has(asked))(
+      `should ${isShared ? "" : "not "}print the packs of ${given} for a date in ${asked}, and the other way round`,
+      () => {
+        const intl = make();
+        const factory = intl.locale(given, [aliasWord(given)]);
+
+        expect(aliasText(factory, asked) === "F").toBe(isShared);
+        expect(aliasText(intl.locale(asked, [aliasWord(given)]), given)).toBe("F");
+      }
+    );
+
+  it.skipIf(!has("es-ES"))(
+    "should use the pack of the tag itself over its locale's, when both are given",
+    () => {
+      const intl = make();
+      const language = { ...marked, tag: "es", weekdaysShort: ["a", "b", "c", "d", "e", "f", "g"] };
+      const region = {
+        ...marked,
+        tag: "es-ES",
+        weekdaysShort: ["h", "i", "j", "k", "l", "m", "n"],
+      };
+      const both = intl.locale("es-ES", [language, region]);
+
+      expect(aliasText(both, "es-ES")).toBe("m");
+      expect(aliasText(both, "es")).toBe("f");
+      expect(aliasText(intl.locale("es", [language]), "es-ES")).toBe("f");
+    }
+  );
 
   it("should keep a region tag out of the packs of its language, and apply them when given", () => {
     const intl = make();
@@ -1788,6 +1875,38 @@ describe("packs of another tag of the same locale (#598)", () => {
       warn.mockRestore();
     }
   });
+
+  it.skipIf(!has("zh-Hans-HK"))("should name the tag's own entry when it has one", () => {
+    const intl = make();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      intl("2024-05-15").locale("zh-Hans-HK");
+
+      expect(about(warn, "zh-Hans-HK")).toHaveLength(1);
+      expect(String(about(warn, "zh-Hans-HK")[0])).toContain("yugajs/locale/zh-Hans-HK and pass");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it.skipIf(!has("yue-Hant-CN"))(
+    "should name the own entry of yue-Hant-CN, a script written out",
+    () => {
+      const intl = make();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      try {
+        intl("2024-05-15").locale("yue-Hant-CN");
+
+        expect(String(about(warn, "yue-Hant-CN")[0])).toContain(
+          "yugajs/locale/yue-Hant-CN and pass"
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    }
+  );
 
   it.skipIf(!has("az-Latn"))("should name the entry of a default script, not the tag", () => {
     const intl = make();
