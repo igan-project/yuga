@@ -1725,6 +1725,10 @@ describe("Range packs", () => {
       Date.parse(end)
     );
   };
+  // NOTE: A pack's `t` is `F` and a digit for each index of the options' shape: the digit `digit` at
+  // `index` (a date's is its calendar times 124 plus a month's `M3d` 7, a time's 496 plus its fields).
+  const only = (fallback: number, index: number, digit: number) =>
+    `${fallback}${"0".repeat(index)}${digit}`;
   const month = { month: "short", day: "numeric" } as const;
   const clock = { hour: "numeric", minute: "numeric" } as const;
   // NOTE: The text with its dash between thin spaces, from the engine's own.
@@ -1736,25 +1740,25 @@ describe("Range packs", () => {
     });
 
     it("should write the dash between thin spaces where the default digit says so", () => {
-      expect(thinRange("en", "07", month, "sameYear")).toBe(
+      expect(thinRange("en", `0${"7".repeat(600)}`, month, "sameYear")).toBe(
         dashed(rawRange("en", month, "sameYear"))
       );
-      expect(thinRange("en", "07", month, "sameYear")).toContain(thin);
+      expect(thinRange("en", `0${"7".repeat(600)}`, month, "sameYear")).toContain(thin);
     });
 
     it("should write thin spaces only for the places the digit has a bit for", () => {
       // NOTE: A date's digit has the year 1, the month 2 and the day 4.
-      expect(thinRange("en", "00,M3d:2", month, "sameYear")).toContain(thin);
-      expect(thinRange("en", "00,M3d:2", month, "sameMonth")).toBe(
+      expect(thinRange("en", only(0, 7, 2), month, "sameYear")).toContain(thin);
+      expect(thinRange("en", only(0, 7, 2), month, "sameMonth")).toBe(
         rawRange("en", month, "sameMonth")
       );
-      expect(thinRange("en", "00,M3d:4", month, "sameMonth")).toContain(thin);
+      expect(thinRange("en", only(0, 7, 4), month, "sameMonth")).toContain(thin);
     });
 
     it("should read the places of a time from the day period, hour and minute bits", () => {
       // NOTE: A time's digit has the day period 1, the hour 2 and the minute 4.
-      expect(thinRange("en", "00,Thn:1", clock, "sameDayAmPm")).toContain(thin);
-      expect(thinRange("en", "00,Thn:6", clock, "sameDayAmPm")).toBe(
+      expect(thinRange("en", only(0, 544, 1), clock, "sameDayAmPm")).toContain(thin);
+      expect(thinRange("en", only(0, 544, 6), clock, "sameDayAmPm")).toBe(
         rawRange("en", clock, "sameDayAmPm")
       );
     });
@@ -1769,37 +1773,35 @@ describe("Range packs", () => {
     it("should look a key up by the hour cycle, seconds, time zone name, day period and fractions", () => {
       const options: [
         tag: string,
-        key: string,
+        key: number,
         options: Intl.DateTimeFormatOptions,
         pair?: keyof typeof pairs,
       ][] = [
-        // cspell:disable
-        ["en", "Thns", { ...clock, second: "numeric" }],
-        ["en", "Thnsz", { timeStyle: "long" }],
-        ["en", "Tnsf", { minute: "numeric", second: "numeric", fractionalSecondDigits: 2 }],
-        ["en", "ThB", { hour: "numeric", dayPeriod: "long" }, "sameDayPm"],
-        // cspell:enable
+        ["en", 552, { ...clock, second: "numeric" }],
+        ["en", 556, { timeStyle: "long" }],
+        ["en", 521, { minute: "numeric", second: "numeric", fractionalSecondDigits: 2 }],
+        ["en", 530, { hour: "numeric", dayPeriod: "long" }, "sameDayPm"],
       ];
 
       for (const [tag, key, option, pair = "sameDayAmPm"] of options) {
-        expect(thinRange(tag, `00,${key}:7`, option, pair)).toContain(thin);
-        expect(thinRange(tag, `00,${key}x:7`, option, pair)).toBe(rawRange(tag, option, pair));
+        expect(thinRange(tag, only(0, key, 7), option, pair)).toContain(thin);
+        expect(thinRange(tag, only(0, key + 1, 7), option, pair)).toBe(rawRange(tag, option, pair));
       }
     });
 
     it("should look a date's key up by the weekday, era, year, month, day, style and calendar", () => {
-      const options: [key: string, options: Intl.DateTimeFormatOptions][] = [
-        ["E4M4d", { weekday: "long", month: "long", day: "numeric" }],
-        ["GyM3", { era: "short", year: "numeric", month: "short" }],
-        ["yM2", { year: "numeric", month: "2-digit" }],
-        ["Sl", { dateStyle: "long" }],
-        ["Sm@h", { dateStyle: "medium", calendar: "hebrew" }],
-        ["Sm@g", { dateStyle: "medium", calendar: "buddhist" }],
+      const options: [key: number, options: Intl.DateTimeFormatOptions][] = [
+        [89, { weekday: "long", month: "long", day: "numeric" }],
+        [36, { era: "short", year: "numeric", month: "short" }],
+        [14, { year: "numeric", month: "2-digit" }],
+        [121, { dateStyle: "long" }],
+        [246, { dateStyle: "medium", calendar: "hebrew" }],
+        [494, { dateStyle: "medium", calendar: "buddhist" }],
       ];
 
       for (const [key, option] of options) {
-        expect(thinRange("en", `00,${key}:2`, option, "sameYear")).toContain(thin);
-        expect(thinRange("en", `00,${key}x:2`, option, "sameYear")).toBe(
+        expect(thinRange("en", only(0, key, 2), option, "sameYear")).toContain(thin);
+        expect(thinRange("en", only(0, key + 1, 2), option, "sameYear")).toBe(
           rawRange("en", option, "sameYear")
         );
       }
