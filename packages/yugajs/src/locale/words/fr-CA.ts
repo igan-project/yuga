@@ -3,6 +3,14 @@ import { type yuga } from "yugajs";
 export default <yuga.WordsPack>{
   kind: "words",
   tag: "fr-CA",
+  formats: {
+    LT: "HH[ h ]mm",
+    LTS: "HH[ h ]mm[ min ]ss[ s]",
+    L: "YYYY-MM-DD",
+    LL: "D MMMM YYYY",
+    LLL: "D MMMM YYYY à HH[ h ]mm",
+    LLLL: "dddd D MMMM YYYY à HH[ h ]mm",
+  },
   relativeWords: {
     minute: {
       past: { one: "il y a {0} minute", other: "il y a {0} minutes" },
