@@ -2314,7 +2314,7 @@ exports[`The lazy getters of Intl locales > pt should keep its keys, flags and v
 }
 `;
 
-exports[`The lazy getters of Intl locales > pt-br should keep its keys, flags and values 1`] = `
+exports[`The lazy getters of Intl locales > pt-pt should keep its keys, flags and values 1`] = `
 {
   "after": {
     "keys": [
@@ -2397,8 +2397,8 @@ exports[`The lazy getters of Intl locales > pt-br should keep its keys, flags an
     "weekStart": 0,
     "weekdays": "7: domingo | segunda-feira | terça-feira | quarta-feira | quinta-feira | sexta-feira | sábado",
     "weekdaysMin": "7: do | se | te | qu | qu | se | sá",
-    "weekdaysShort": "7: dom. | seg. | ter. | qua. | qui. | sex. | sáb.",
-    "yearStart": 1,
+    "weekdaysShort": "7: domingo | segunda | terça | quarta | quinta | sexta | sábado",
+    "yearStart": 4,
   },
 }
 `;

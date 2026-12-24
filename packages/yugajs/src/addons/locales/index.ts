@@ -584,16 +584,18 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       warned.add(key);
 
       try {
-        // NOTE: A tag the factory has packs for (or one of its locale, `az` for `az-Latn`), or a language
-        // of its chain (`fr` after `fr-CA`).
+        // NOTE: A locale of the app's own isn't one, nor is a tag the factory has packs for (or one of
+        // its locale, `az` for `az-Latn`), or a language of its chain (`fr` after `fr-CA`).
+        const base = resolve(key, undefined, own);
+
         if (
+          !base ||
+          !pristine.has(base[1]) ||
           [...chainOf(tag), keyOf(tag)].some((name) =>
             (settings.i?.split(";") ?? []).includes(name.toLowerCase())
           )
         )
           return;
-
-        const base = resolve(key, undefined, own);
 
         // NOTE: The entry the app can import is the tag's own (`en-GB`, `fr` for `fr-u-ca-hebrew`), and
         // only when it holds a kind of pack this factory takes: `derive` drops the others, so the
@@ -612,9 +614,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
           mask &&
           ["words", "duration", "range", "recurrence"].some(
             (kind, bit) => mask & (1 << bit) && takesPack(factory, kind)
-          ) &&
-          base &&
-          pristine.has(base[1])
+          )
         ) {
           // NOTE: Taken apart so the bundle has no `console.` call (see `fromIntl`).
           const { warn: report } = console;

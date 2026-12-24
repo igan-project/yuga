@@ -1916,7 +1916,12 @@ describe("packs of another tag of the same locale (#598)", () => {
     expect(aliasText(intl, "he")).not.toBe("F");
   });
 
-  it.skipIf(!has("pa-PK") || !has("pa-Arab"))(
+  // NOTE: An engine that writes pa-Arab other than pa-PK has two locales, the advice would not help.
+  const paText = (tag: string) =>
+    has(tag) &&
+    new Intl.DateTimeFormat(tag, { weekday: "long", month: "long", day: "numeric" }).format(0);
+
+  it.skipIf(!has("pa-PK") || paText("pa-Arab") !== paText("pa-PK"))(
     "should not warn for pa-Arab once the pack of pa-PK is given",
     () => {
       const intl = make();
@@ -1962,9 +1967,12 @@ describe("packs of another tag of the same locale (#598)", () => {
   ])
     it.skipIf(!has(tag))(`should give the real pack of ${pack.tag} to ${tag}`, () => {
       const given = make().locale(pack);
-      const text = (date: Types.Yuga) => date.format("llll dd ddd MMMM");
+      const text = (to?: string) =>
+        given("2027-12-31")
+          .locale(to ?? pack.tag)
+          .format("llll dd ddd MMMM");
 
-      expect(text(given("2027-12-31").locale(tag))).toBe(text(given("2027-12-31")));
+      expect(text(tag)).toBe(text());
     });
 
   // NOTE: The recurrence pack of `zh-HK` is tagged `zh-Hant`, a locale of another key (`zh-TW`) that the
