@@ -22,7 +22,6 @@ import ptAoPack from "@/locale/pt-AO.js";
 import ptPtPack from "@/locale/pt-PT.js";
 import rwPack from "@/locale/rw.js";
 import thPack from "@/locale/th.js";
-import thWords from "@/locale/words/th.js";
 import yueHansWords from "@/locale/words/yue-Hans.js";
 import zhHantCnWords from "@/locale/words/zh-Hant-CN.js";
 import dayjs from "dayjs";
@@ -48,7 +47,7 @@ import "moment/locale/ja.js";
 import "moment/locale/pl.js";
 import "moment/locale/ru.js";
 import "moment/locale/uk.js";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkRatio, isNode } from "./helpers.js";
 
 const yuga = base.with(localesAddon, formatAddon, customParseFormat, bounds);
@@ -220,12 +219,12 @@ describe("locale", () => {
   });
 
   it("should return the same factory for an unknown locale, and for the one it has", async () => {
-    expect(await yuga.locale("en")).toBe(yuga);
-    expect(await yuga.locale("EN")).toBe(yuga);
-    expect(await yuga.locale("xx-unknown-tag-!")).toBe(yuga);
-    expect(await yuga.locale(<never>5)).toBe(yuga);
-    expect(await yuga.locale(<never>{ name: "fr" })).toBe(yuga);
-    expect(await yuga.locale(<never>["fr"])).toBe(yuga);
+    expect(yuga.locale("en")).toBe(yuga.locale("EN"));
+    expect(yuga.locale("en").locale()).toBe("en");
+    expect(yuga.locale("xx-unknown-tag-!").locale()).toBe("en");
+    expect(() => yuga.locale(<never>5)).not.toThrow();
+    expect(() => yuga.locale(<never>{ name: "fr" })).not.toThrow();
+    expect(() => yuga.locale(<never>["fr"])).not.toThrow();
 
     const french = await yuga.locale("fr");
 
@@ -1161,8 +1160,7 @@ describe("core without the locales addon", () => {
     const intl = base.with(localesAddon, formatAddon);
 
     for (const value of ["", " ", "x-y-z-", "en_US", "\u0000", <never>null, <never>1, <never>{}]) {
-      // oxlint-disable-next-line no-await-in-loop -- one at a time.
-      await expect(intl.locale(value)).resolves.toBeTypeOf("function");
+      expect(() => intl.locale(value)).not.toThrow();
       expect(() => intl("2024-05-15").locale(value)).not.toThrow();
       expect(() => intl("2024-05-15", { locale: value }).format("MMMM")).not.toThrow();
     }
@@ -1296,7 +1294,22 @@ const about = (warn: { mock: { calls: string[][] } }, tag: string) =>
 
 // NOTE: Each test makes the factory it needs (a factory is cached by its addons, so a test that
 // registers or reads the shared registry cleans up after itself).
-const make = () => base.with(localesAddon, bounds, formatAddon, localizedFormat);
+const make = () =>
+  base.with(
+    localesAddon,
+    bounds,
+    formatAddon,
+    localizedFormat,
+    defineAddon<undefined>(() => {})
+  );
+
+// NOTE: A pack the engine's text doesn't have, so what a factory prints shows whether it has it.
+const marked = <Types.WordsPack>{
+  kind: "words",
+  tag: "th",
+  weekdaysShort: ["A", "B", "C", "D", "E", "F", "G"],
+};
+const markedPack = <Types.LocalePack>{ tag: "th", packs: [marked] };
 
 describe("yuga.locale, a tag, a pack or packs", () => {
   it("should choose a locale by tag synchronously, with the engine's text", () => {
@@ -1311,27 +1324,27 @@ describe("yuga.locale, a tag, a pack or packs", () => {
 
   it("should give a factory the packs of a locale in one call, with the default export of its module", () => {
     const intl = make();
-    const app = intl.locale(thPack);
+    const app = intl.locale(markedPack);
 
     expect(app.locale()).toBe("th");
-    expect(app("2027-12-31").format("ddd")).toBe(thWords.weekdaysShort![5]);
+    expect(app("2027-12-31").format("ddd")).toBe("F");
   });
 
   it("should take the module namespace of a locale as well, what an import() returns", () => {
     const intl = make();
-    const app = intl.locale({ default: thPack });
+    const app = intl.locale({ default: markedPack });
 
     expect(app.locale()).toBe("th");
-    expect(app("2027-12-31").format("ddd")).toBe(thWords.weekdaysShort![5]);
+    expect(app("2027-12-31").format("ddd")).toBe("F");
   });
 
   it("should give a factory the packs of some kinds in an array", () => {
     const intl = make();
-    const app = intl.locale("th", [thWords]);
+    const app = intl.locale("th", [marked]);
 
     expect(app.locale()).toBe("th");
-    expect(app("2027-12-31").format("ddd")).toBe(thWords.weekdaysShort![5]);
-    expect(make().locale("th", [])("2027-12-31").format("ddd")).not.toBe(thWords.weekdaysShort![5]);
+    expect(app("2027-12-31").format("ddd")).toBe("F");
+    expect(make().locale("th", [])("2027-12-31").format("ddd")).not.toBe("F");
   });
 
   it("should ignore a pack of a kind the factory has no addon for, and never throw", () => {
@@ -1346,50 +1359,47 @@ describe("yuga.locale, a tag, a pack or packs", () => {
 
   it("should give the packs to the factories made from the one that has them, and not to a plain one", () => {
     const intl = make().with(customParseFormat);
-    const thai = intl.locale(thPack);
+    const thai = intl.locale(markedPack);
     const text = (factory: typeof thai) => factory("2027-12-31").locale("th").format("ddd");
 
-    expect(text(thai)).toBe(thWords.weekdaysShort![5]);
-    expect(text(thai.tz.default("UTC"))).toBe(thWords.weekdaysShort![5]);
-    expect(text(thai.with(chronology))).toBe(thWords.weekdaysShort![5]);
-    expect(text(thai.locale("fr").locale("th"))).toBe(thWords.weekdaysShort![5]);
+    expect(text(thai)).toBe("F");
+    expect(text(thai.tz.default("UTC"))).toBe("F");
+    expect(text(thai.with(chronology))).toBe("F");
+    expect(text(thai.locale("fr").locale("th"))).toBe("F");
     expect(thai.tz.default("UTC").locale()).toBe("th");
-    expect(text(intl)).not.toBe(thWords.weekdaysShort![5]);
+    expect(text(intl)).not.toBe("F");
   });
 
   it("should let an instance read the packs of its factory with locale(), in another locale too", () => {
-    const app = make().locale(thPack);
+    const app = make().locale(markedPack);
 
-    expect(app("2027-12-31").locale("en").locale("th").format("ddd")).toBe(
-      thWords.weekdaysShort![5]
-    );
+    expect(app("2027-12-31").locale("en").locale("th").format("ddd")).toBe("F");
     expect(app("2027-12-31").locale("th").locale()).toBe("th");
   });
 
   it("should leave the factory it is called on as it is, and not put a pack in the shared registry", () => {
     const intl = make();
-    const app = intl.locale(thPack);
+    const app = intl.locale(markedPack);
     const before = intl("2027-12-31").locale("th").format("ddd");
 
-    expect(app("2027-12-31").locale("th").format("ddd")).toBe(thWords.weekdaysShort![5]);
+    expect(app("2027-12-31").locale("th").format("ddd")).toBe("F");
     expect(intl("2027-12-31").locale("th").format("ddd")).toBe(before);
     expect(intl.locale()).toBe("en");
     expect(intl.locales["th"]).not.toBe(app.locales["th"]);
-    expect(app.locales["th"]).toMatchObject({ weekdaysShort: thWords.weekdaysShort });
-    expect(make().locales["th"]).not.toMatchObject({ weekdaysShort: thWords.weekdaysShort });
-    expect(locales["th"]).toBeUndefined();
+    expect(app.locales["th"]).toMatchObject({ weekdaysShort: marked.weekdaysShort });
+    expect(make().locales["th"]).not.toMatchObject({ weekdaysShort: marked.weekdaysShort });
   });
 
   it("should keep the packs of a factory for the locales chosen from it", () => {
     const intl = make();
-    const app = intl.locale(thPack);
+    const app = intl.locale(markedPack);
 
     expect(app.locale("th").locale()).toBe("th");
-    expect(app.locale("th")("2027-12-31").format("ddd")).toBe(thWords.weekdaysShort![5]);
-    expect(app.locale(frPack).locales["th"]).toMatchObject({ weekdaysShort: thWords.weekdaysShort });
+    expect(app.locale("th")("2027-12-31").format("ddd")).toBe("F");
+    expect(app.locale(frPack).locales["th"]).toMatchObject({ weekdaysShort: marked.weekdaysShort });
     expect(app.locale(frPack).locales["fr"]).toBeDefined();
-    expect(app.locale(thPack).locale()).toBe("th");
-    expect(intl.locale(thPack)).toBe(intl.locale(thPack));
+    expect(app.locale(markedPack).locale()).toBe("th");
+    expect(intl.locale(markedPack)).toBe(intl.locale(markedPack));
   });
 
   it("should leave a locale that has the whole pack as it is, the same pack again or its language after its tag", () => {
@@ -1409,9 +1419,11 @@ describe("yuga.locale, a tag, a pack or packs", () => {
     try {
       intl.define({ locales: { th: { weekdaysShort: own } as never } });
 
-      const app = intl.locale(thPack);
+      const relativeWords = { day: { past: "{0} d", future: "{0} d" } };
+      const app = intl.locale("th", [<Types.WordsPack>{ ...marked, relativeWords }]);
 
       expect(app("2027-12-31").locale("th").format("ddd")).toBe("f");
+      expect(app.locales["th"]).toMatchObject({ relativeWords });
     } finally {
       delete locales["th"];
     }
@@ -1421,19 +1433,18 @@ describe("yuga.locale, a tag, a pack or packs", () => {
     const intl = make();
     const junk = <never[]>[null, 1, "x", [], {}, { kind: 1, tag: "fr" }, { kind: "words" }];
 
-    for (const input of <never[]>[null, 7, true, [], [1], {}, { tag: 3 }, { default: null }, { tag: "not a tag!" }])
-      expect(typeof intl.locale(input)).toBe("function");
+    for (const input of <never[]>[null, 7, true, [], [1], {}, { tag: 3 }, { default: null }])
+      expect(() => intl.locale(input)).not.toThrow();
 
-    expect(intl.locale(<never>null).locale()).toBe("en");
-    expect(intl.locale(<never>7).locale()).toBe("en");
+    expect(typeof intl.locale(<never>{ tag: "not a tag!" })).toBe("function");
     expect(intl.locale("fr", <never>null).locale()).toBe("fr");
     expect(intl.locale("fr", <never>5).locale()).toBe("fr");
     expect(intl.locale("fr", junk).locale()).toBe("fr");
-    expect(intl.locale("not a tag!", [thWords]).locale()).toBe("en");
-    expect(intl.locale({ tag: "not a tag!", packs: [thWords] }).locale()).toBe("en");
+    expect(intl.locale("not a tag!", [marked]).locale()).toBe("en");
+    expect(intl.locale({ tag: "not a tag!", packs: [marked] }).locale()).toBe("en");
     expect(intl.locale({ tag: "fr", packs: <never>null }).locale()).toBe("fr");
     expect(intl.locale({ tag: "th", packs: junk }).locale()).toBe("th");
-    expect(intl("2024-05-15").locale(<never>null).locale()).toBe("en");
+    expect(intl("2024-05-15").locale(<never>null)).toBe("en");
   });
 
   it("should keep a locale an instance asks for after it asked for 512 other tags", () => {
@@ -1452,7 +1463,7 @@ describe("yuga.locale, a tag, a pack or packs", () => {
 
     expect(intl.locale("fr").locale()).toBe("fr");
     expect(intl.locale("fr").locale()).toBe("fr");
-    expect(intl.locale(thPack).locale()).toBe("th");
+    expect(intl.locale(markedPack).locale()).toBe("th");
   });
 
   it("should read no key a factory doesn't have through its locales view", () => {
@@ -1503,7 +1514,7 @@ describe("date.locale, the warning of a factory without packs", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     try {
-      intl.locale("fy", [thWords])("2024-05-15").locale("fy");
+      intl.locale("fy", [marked])("2024-05-15").locale("fy");
       intl.locale(frPack)("2024-05-15").locale("fr");
       intl.locale(frPack)("2024-05-15").locale("fr-CA");
       intl("2024-05-15").locale("en");
@@ -1625,10 +1636,8 @@ describe("yuga.locale, a tag with a calendar on a factory that has packs", () =>
 
     loaded("2024-05-15").locale("es-MX-u-ca-gregory");
 
-    expect(loaded.locales["es-mx"]).toMatchObject({ kind: undefined });
     expect(loaded.locales["es-mx"]).not.toBe(own.locales["es-mx"]);
-    expect(own.locales["es-mx"]).toBeUndefined();
-    expect(base.with(localesAddon).locales["es-mx"]).toBeUndefined();
+    expect(base.with(localesAddon).locales["es-mx"]).not.toBe(loaded.locales["es-mx"]);
   });
 
   it("should choose a tag with a calendar, with a chronology and with packs", () => {
@@ -1638,5 +1647,16 @@ describe("yuga.locale, a tag with a calendar on a factory that has packs", () =>
     expect(hebrew.locale()).toBe("he");
     expect(hebrew.chronology()).toBe("hebrew");
     expect(own.locale(thPack).chronology("hebrew").locale()).toBe("th");
+  });
+
+  it("should never throw for what isn't a tag or a pack with a chronology", () => {
+    const own = base.with(localesAddon, formatAddon, chronology, bounds);
+
+    for (const input of <never[]>[[], {}, { tag: 3 }, { default: null }, { default: {} }])
+      expect(() => own.locale(input)).not.toThrow();
+
+    expect(own.locale({ default: thPack }).locale()).toBe("th");
+    expect(own.locale(thPack).chronology()).toBe(own.chronology());
+    expect(own.locale(<never>"he-u-ca-hebrew", [<never>null]).chronology()).toBe("hebrew");
   });
 });

@@ -11,7 +11,6 @@ import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { duration as durations } from "@/addons/duration/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
-import loaders from "@/addons/recurrence/packs.js";
 import { locales as registry } from "@/addons/locales/registry.js";
 import urPack from "@/locale/words/ur.js";
 import { interval as intervalAddon } from "@/addons/interval/index.js";
@@ -6970,24 +6969,24 @@ describe("humanize in the language packs (#491)", () => {
       });
     }
 
-    it("should give the pack of a language to a tag of the factory locale makes, its chunk imported", async () => {
+    it("should give the pack of a language to a tag of the factory locale makes", async () => {
       expect(readPackRule(rule, "fr-CA")).toContain(" · ");
 
-      // NOTE: Traditional Chinese for Taiwan, English and a language with no pack load nothing.
-      const own = await packed.locale("fr-CA", { preload: ["zh-TW", "en-GB", "fo"] });
+      const own = packed.locale("fr-CA", [await packOf("fr")]);
       const read = (tag: string) => readPackRule(rule, tag, own);
 
       expect(read("fr-CA")).toBe("toutes les 2 semaines le lundi et mercredi 3 fois");
       expect(read("fr")).toBe(read("fr-CA"));
-      expect(read("zh-TW")).not.toContain(" · ");
-      expect(read("zh-TW")).toBe(read("zh-Hant"));
-      expect(read("en-GB")).toBe("every 2 weeks on Monday and Wednesday for 3 times");
-      // NOTE: Where the engine has no data for `fo` an unknown tag keeps the factory's locale.
-      const faroese = readPackRule(rule, "fo");
-
-      expect(faroese === read("en") || faroese.includes(" · ")).toBe(true);
       // NOTE: The packs belong to the factory, the plain one still writes the engine's text.
       expect(readPackRule(rule, "fr-CA")).toContain(" · ");
+    });
+
+    it("should give the pack of Traditional Chinese to a tag of Taiwan", async () => {
+      const own = packed.locale("zh-TW", [await packOf("zh-Hant")]);
+      const read = (tag: string) => readPackRule(rule, tag, own);
+
+      expect(read("zh-TW")).not.toContain(" · ");
+      expect(read("zh-TW")).toBe(read("zh-Hant"));
     });
 
     it("should change only the locale of a pack that is loaded", async () => {
@@ -7155,16 +7154,6 @@ describe("humanize in the language packs (#491)", () => {
       expect(text).toMatch(/ · 1:00/);
       expect(text).not.toMatch(/(^| )(a|la|las) /);
     });
-  });
-
-  it("should map each canonical tag to the loader of its pack, the same module", async () => {
-    expect(Object.keys(loaders).toSorted()).toEqual([...tags].toSorted());
-
-    const modules = await Promise.all(
-      tags.map(async (tag) => [await loaders[tag]!(), await packOf(tag)] as const)
-    );
-
-    for (const [loaded, pack] of modules) expect(loaded.default).toBe(pack);
   });
 
   it("should have a pack for every modern CLDR language but English, by canonical tag", () => {

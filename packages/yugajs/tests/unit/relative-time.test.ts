@@ -539,7 +539,7 @@ describe("relativeTime numeric", () => {
       ["ja-u-nu-fullwide", ["１.５ か月", "１,２３４ か月", "-１ か月", "２ か月"]],
     ] as const) {
       // eslint-disable-next-line no-await-in-loop
-      const factory = await yuga.locale(locale);
+      const factory = yuga.locale(locale, (await import("@/locale/ja.js")).default.packs);
 
       expect(
         [1.5, 1234, -1, 2].map((n) =>
@@ -549,9 +549,16 @@ describe("relativeTime numeric", () => {
     }
 
     // NOTE: Chinese has no space in any engine.
-    expect(unitWords("MM", 2, true, (await yuga.locale("zh")).locales["zh"], true, "always")).toBe(
-      "2个月"
-    );
+    expect(
+      unitWords(
+        "MM",
+        2,
+        true,
+        yuga.locale((await import("@/locale/zh.js")).default).locales["zh"],
+        true,
+        "always"
+      )
+    ).toBe("2个月");
   });
 
   it("Should give the words of an exact count with unitWords", async () => {
@@ -559,7 +566,7 @@ describe("relativeTime numeric", () => {
     expect(unitWords("m", 1, true, yuga.en, true)).toBe("a minute");
     expect(unitWords("m", 1, true, yuga.en, false, "always")).toBe("in 1 minute");
 
-    const french = (await yuga.locale("fr")).locales["fr"];
+    const french = yuga.locale((await import("@/locale/fr.js")).default).locales["fr"];
 
     expect(unitWords("ss", 10, true, french)).toBe("dans 10 secondes");
     expect(unitWords("d", 1, false, french, false, "auto")).toBe("hier");
@@ -773,7 +780,7 @@ describe("word packs of relative words (#444)", () => {
   it.skipIf(!nn)(
     "should write CLDR's words of Nynorsk's day, in the past, the future and alone",
     async () => {
-      const loaded = await intl.locale("nn");
+      const loaded = intl.locale((await import("@/locale/nn.js")).default);
 
       expect(loaded("2024-01-13").locale("nn").from("2024-01-14")).toBe("for 1 døgn sidan");
       expect(loaded("2024-01-13").locale("nn").to("2024-01-15")).toBe("om 2 døgn");
@@ -782,7 +789,7 @@ describe("word packs of relative words (#444)", () => {
   );
 
   it("should pick the words by the plural category of the count", async () => {
-    const loaded = await intl.locale("ta");
+    const loaded = intl.locale((await import("@/locale/ta.js")).default);
 
     expect(loaded("2024-01-13T10:00:00").locale("ta").from("2024-01-13T10:01:00")).toBe(
       "1 நிமிடத்திற்கு முன்"
@@ -796,7 +803,7 @@ describe("word packs of relative words (#444)", () => {
   });
 
   it("should use the words of the other category when the pack leaves out one", async () => {
-    const loaded = await intl.locale("pl");
+    const loaded = intl.locale((await import("@/locale/pl.js")).default);
 
     expect(loaded("2024-01-13").locale("pl").from("2024-01-14", true)).toBe("1 dzień");
     expect(loaded("2024-01-13").locale("pl").from("2024-01-15", true)).toBe("2 dni");
@@ -806,7 +813,7 @@ describe("word packs of relative words (#444)", () => {
   it.skipIf(!nn)(
     "should leave the units a pack has no words for, and `numeric: auto`, to the engine",
     async () => {
-      const loaded = await intl.locale("nn");
+      const loaded = intl.locale((await import("@/locale/nn.js")).default);
 
       expect(loaded("2024-01-13T10:00:00").locale("nn").from("2024-01-13T10:05:00")).toBe(
         new Intl.RelativeTimeFormat("nn", { numeric: "always" }).format(-5, "minute")

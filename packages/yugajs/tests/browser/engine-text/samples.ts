@@ -11,7 +11,7 @@ import { interval } from "@/addons/interval/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
-import { yuga as core } from "@/index.js";
+import { type yuga as Types, yuga as core } from "@/index.js";
 
 const base = core.with(
   format,
@@ -95,14 +95,44 @@ export const locales: string[] = [
   ),
 ].toSorted();
 
+const packFiles = import.meta.glob<{ default: Types.Pack }>(
+  "../../../src/locale/{words,duration,range,recurrence}/*.ts"
+);
+
 /**
- * Loads the packs of the tags into the factory the grid samples, so their texts are CLDR's in every
+ * The packs of a tag, of every kind: the file of the tag or of the longest prefix of it that has
+ * one (`zh-TW-u-nu-latn` is `zh-TW`, `en-US` is `en`).
+ */
+const packsOf = async (tag: string): Promise<Types.Pack[]> => {
+  const parts = tag.split("-");
+
+  return Promise.all(
+    ["words", "duration", "range", "recurrence"].flatMap((kind) => {
+      for (let n = parts.length; n > 0; n--) {
+        const load = packFiles[`../../../src/locale/${kind}/${parts.slice(0, n).join("-")}.ts`];
+
+        if (load) return [load().then((module) => module.default)];
+      }
+
+      return [];
+    })
+  );
+};
+
+/**
+ * Gives the factory the grid samples the packs of the tags, so their texts are CLDR's in every
  * engine.
  */
 export const load = async (...tags: string[]): Promise<void> => {
-  const [first = "en", ...rest] = tags;
+  const [first = "en"] = tags;
+  let loaded = base;
 
-  yuga = await base.locale(first, { preload: rest });
+  for (const tag of tags) {
+    // oxlint-disable-next-line no-await-in-loop -- each factory is made from the one before.
+    loaded = loaded.locale(tag, await packsOf(tag));
+  }
+
+  yuga = loaded.locale(first);
 };
 
 // NOTE: A text that throws is a text too (the no-throw policy makes it a bug), kept in the grid

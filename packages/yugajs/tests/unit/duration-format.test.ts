@@ -4,7 +4,6 @@ import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { build } from "@/addons/duration-format/build.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
 import { preciseDiff } from "@/addons/precise-diff/index.js";
-import loaders from "@/addons/duration-format/packs.js";
 import { duration } from "@/addons/duration/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
@@ -98,7 +97,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     { numRuns: 400 }
   )("Should match Intl.DurationFormat for any duration", async (input, locale, style) => {
     // NOTE: The factory's locale, `duration.locale(name)` balances an object's parts again.
-    const one = (await yuga.locale(locale)).duration(input);
+    const one = yuga.locale(locale).duration(input);
 
     const result = expected(input, locale, style);
 
@@ -1401,9 +1400,9 @@ describe("yuga.locale and the duration packs", () => {
   const input = { years: 2, months: 3, days: 4, hours: 5, minutes: 6, seconds: 7 };
   it.each(["de-AT", "de-Latn-AT", "de-AT-u-ca-gregory"])(
     "should load the pack of %s and format with it afterwards",
-    async (tag) => {
+    (tag) => {
       const pack = packs["../../src/locale/duration/de-AT.ts"]!.default;
-      const one = await core.with(localesAddon, durationFormat).locale(tag);
+      const one = core.with(localesAddon, durationFormat).locale(tag, [pack]);
 
       expect(one.locales["de-at"]).toMatchObject({ duration: expect.any(Function) });
       expect(one.duration(input).locale("de-AT").toLocaleString({ style: "narrow" })).toBe(
@@ -1434,8 +1433,10 @@ describe("yuga.locale and the duration packs", () => {
   );
   // cspell:enable
 
-  it("should load the pack of the language for a region without its own", async () => {
-    const one = await core.with(localesAddon, durationFormat).locale("de-DE");
+  it("should load the pack of the language for a region without its own", () => {
+    const one = core
+      .with(localesAddon, durationFormat)
+      .locale("de-DE", [packs["../../src/locale/duration/de.ts"]!.default]);
 
     expect(one.locales["de"]!["duration"]).toBe(
       packs["../../src/locale/duration/de.ts"]!.default.duration
@@ -1447,8 +1448,10 @@ describe("yuga.locale and the duration packs", () => {
 
   it.each(["de-AT-1996", "de-AT-u-ca-gregory", "de-AT-x-foo"])(
     "should load the pack of the region for %s, a variant or extension doesn't block it",
-    async (tag) => {
-      const one = await core.with(localesAddon, durationFormat).locale(tag);
+    (tag) => {
+      const one = core
+        .with(localesAddon, durationFormat)
+        .locale(tag, [packs["../../src/locale/duration/de-AT.ts"]!.default]);
 
       expect(one.locales["de-at"]!["duration"]).toBe(
         packs["../../src/locale/duration/de-AT.ts"]!.default.duration
@@ -1456,18 +1459,25 @@ describe("yuga.locale and the duration packs", () => {
     }
   );
 
-  it("should load the pack of the script and region for a tag with an extension", async () => {
-    const one = await core.with(localesAddon, durationFormat).locale("zh-Hant-TW-x-foo");
+  it("should load the pack of the script and region for a tag with an extension", () => {
+    const one = core
+      .with(localesAddon, durationFormat)
+      .locale("zh-Hant-TW-x-foo", [packs["../../src/locale/duration/zh-TW.ts"]!.default]);
 
     expect(one.locales["zh-tw"]!["duration"]).toBe(
       packs["../../src/locale/duration/zh-TW.ts"]!.default.duration
     );
   });
 
-  it("should load the pack of the region and not the one of the language", async () => {
-    const one = await core
+  it("should load the pack of the region and not the one of the language", () => {
+    const one = core
       .with(localesAddon, durationFormat)
-      .locale("zh-TW", { preload: ["nb", "es-419", "ar-EG"] });
+      .locale("zh-TW", [
+        packs["../../src/locale/duration/zh-TW.ts"]!.default,
+        packs["../../src/locale/duration/no.ts"]!.default,
+        packs["../../src/locale/duration/es-419.ts"]!.default,
+        packs["../../src/locale/duration/ar-EG.ts"]!.default,
+      ]);
 
     expect(one.locales["zh-tw"]!["duration"]).toBe(
       packs["../../src/locale/duration/zh-TW.ts"]!.default.duration
@@ -1483,38 +1493,14 @@ describe("yuga.locale and the duration packs", () => {
     );
   });
 
-  it("should leave a locale of a language without a pack as the engine writes it", async () => {
+  it("should leave a locale of a language without a pack as the engine writes it", () => {
     const base = core.with(localesAddon, durationFormat);
-    const one = await base.locale("xx");
+    const one = base.locale("xx");
 
-    await expect(base.locale("not a tag")).resolves.toBeTypeOf("function");
+    expect(typeof base.locale("not a tag")).toBe("function");
     expect(one.duration(input).locale("xx").toLocaleString()).toBe(
       new Intl.DurationFormat("en").format(input).replace(/[⁨⁩]/g, "")
     );
-  });
-
-  it("should map each tag to the loader of its pack, the same module, nb being no", async () => {
-    // NOTE: The tags of Portuguese's regions whose CLDR text is Portugal's have the pack of `pt-PT`.
-    const aliases: Record<string, string> = {
-      "pt-CH": "pt-PT",
-      "pt-MO": "pt-PT",
-      "pt-MZ": "pt-PT",
-    };
-    const files = names.map(([name]) => name).filter((name) => name !== "nb");
-
-    expect(Object.keys(loaders).toSorted()).toEqual([...files, ...Object.keys(aliases)].toSorted());
-
-    const modules = await Promise.all(
-      Object.keys(loaders).map(
-        async (name) =>
-          [
-            await loaders[name]!(),
-            packs[`../../src/locale/duration/${aliases[name] ?? name}.ts`]!,
-          ] as const
-      )
-    );
-
-    for (const [loaded, pack] of modules) expect(loaded).toBe(pack);
   });
 
   it("should keep the pack imported and passed by hand working", () => {
@@ -1532,8 +1518,8 @@ describe("the packs of the engine comparison (#444)", () => {
   const base = core.with(localesAddon, durationFormat);
 
   // cspell:disable
-  it("should write CLDR's words of Kannada's long units", async () => {
-    const one = await base.locale("kn");
+  it("should write CLDR's words of Kannada's long units", () => {
+    const one = base.locale("kn", [packs["../../src/locale/duration/kn.ts"]!.default]);
 
     expect(
       one.duration({ hours: 1, minutes: 30 }).locale("kn").toLocaleString({ style: "long" })
@@ -1542,8 +1528,8 @@ describe("the packs of the engine comparison (#444)", () => {
   });
   // cspell:enable
 
-  it("should give the regions whose CLDR text is Portugal's the pack of pt-PT", async () => {
-    const one = await base.locale("pt-CH");
+  it("should give the regions whose CLDR text is Portugal's the pack of pt-PT", () => {
+    const one = base.locale("pt-CH", [packs["../../src/locale/duration/pt-PT.ts"]!.default]);
 
     expect(one.locales["pt-ch"]!["duration"]).toBe(
       packs["../../src/locale/duration/pt-PT.ts"]!.default.duration
