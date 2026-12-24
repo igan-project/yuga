@@ -232,6 +232,25 @@ const withoutCalendar = (tag: string): string =>
   );
 
 /**
+ * The canonical name of a tag with its default script left out, so tags that name the same locale
+ * share one (`iw` is `he`, `az-Latn` is `az`, `zh-Hans` is `zh`, `sr-Cyrl-RS` is `sr-RS`). A region
+ * stays (`de-LI` isn't `de`: its text can differ), and so do the extension keys. The tag itself
+ * when `Intl` rejects it.
+ */
+const canonical = (name: string): string => {
+  try {
+    const tag = new Intl.Locale(name);
+    const { script, language } = tag;
+
+    return script && new Intl.Locale(language).maximize().script === script
+      ? `${tag}`.replace(`-${script}`, "")
+      : `${tag}`;
+  } catch {
+    return name;
+  }
+};
+
+/**
  * A copy of a locale with the own properties of a partial one over it, without its `name`.
  *
  * NOTE: The descriptors are copied as they are, the non-configurable properties of a frozen custom
@@ -376,7 +395,19 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       let name = key;
       // NOTE: A name is looked up as given (perf, a registered name has no calendar), then without
       // its calendar.
-      const lookup = () => table[name] ?? table[(name = withoutCalendar(name))] ?? fromIntl(name);
+      // NOTE: Then the locale of the canonical name (`iw` has `he`'s, `az-Latn` has `az`'s: the packs a
+      // factory has for a tag are its locale's, whichever tag names it), kept under the name asked
+      // for, so `locale()` stays and it isn't registered for every factory.
+      const lookup = () => {
+        const found = table[name] ?? table[(name = withoutCalendar(name))];
+
+        if (found) return found;
+
+        const same = canonical(name).toLowerCase();
+        const alias = same !== name && table[same];
+
+        return alias ? (table[name] = alias) : fromIntl(name);
+      };
       // NOTE: A plain object that isn't a locale is merged over the locale of the name (registered
       // or built out of `Intl`): a copy with the base's own properties then the object's (its
       // `name` is ignored, the name is the key), so the lazy names of an `Intl` locale keep working
@@ -535,7 +566,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         // advice would leave the warning. The entry of a language isn't offered for its region: a
         // factory that is given it keeps the packs for the language's own locale, a region's locale is
         // built out of `Intl` again.
-        const entry = new Intl.Locale(tag).baseName;
+        const entry = canonical(new Intl.Locale(tag).baseName);
         const mask = parseInt(` ${localeTags}`.split(` ${entry}:`)[1]?.[0] ?? "0", 16);
 
         if (

@@ -1,7 +1,10 @@
 import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { durationFormat } from "@/addons/duration-format/index.js";
+import { interval } from "@/addons/interval/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
+import { recurrence } from "@/addons/recurrence/index.js";
 // cspell:disable -- Month, weekday and meridiem names in other languages.
 import { defineAddon, type yuga as Types, yuga as base } from "@/index.js";
 import { en, locales } from "@/addons/locales/registry.js";
@@ -1667,6 +1670,135 @@ describe("date.locale, the warning of a factory without packs", () => {
       expect(about(warn, "ky")).toEqual([]);
     } finally {
       vi.unstubAllEnvs();
+      warn.mockRestore();
+    }
+  });
+});
+
+const aliasWord = (tag: string) => ({ ...marked, tag });
+const aliasText = (factory: ReturnType<typeof make>, tag: string) =>
+  factory("2027-12-31").locale(tag).format("ddd");
+
+describe("packs of another tag of the same locale (#598)", () => {
+  // NOTE: The old code of a language, and a default script written out.
+  for (const [pack, other] of <const>[
+    ["he", "iw"],
+    ["az", "az-Latn"],
+    ["zh", "zh-Hans"],
+    ["sr", "sr-Cyrl"],
+  ])
+    it.skipIf(!has(pack) || !has(other))(
+      `should print the packs of ${pack} for a date in ${other}, and for a factory chosen with ${other}`,
+      () => {
+        const intl = make();
+        const given = intl.locale(pack, [aliasWord(pack)]);
+
+        expect(aliasText(given, other)).toBe("F");
+        expect(given("2027-12-31").locale(other).locale()).toBe(other.toLowerCase());
+
+        const chosen = intl.locale(other, [aliasWord(pack)]);
+
+        expect(aliasText(chosen, pack)).toBe("F");
+        expect(aliasText(chosen, other)).toBe("F");
+        expect(aliasText(intl, other)).not.toBe("F");
+      }
+    );
+
+  it("should share the packs of a pack given with one tag with the factory's own locales", () => {
+    const intl = make();
+    const given = intl.locale("he", [aliasWord("he")]);
+
+    given("2027-12-31").locale("iw");
+
+    expect(given.locales["iw"]).toBe(given.locales["he"]);
+    expect(intl.locales["he"]).not.toBe(given.locales["he"]);
+  });
+
+  it("should keep a pack for a tag with an extension to that tag", () => {
+    const intl = make();
+    const given = intl.locale("he", [aliasWord("he")]);
+
+    expect(aliasText(given, "iw-u-nu-arab")).not.toBe("F");
+    expect(given("2027-12-31").locale("iw-u-nu-arab").locale()).toBe("iw-u-nu-arab");
+  });
+
+  for (const [kind, key, pack] of <const>[
+    ["duration", "duration", frDuration],
+    ["range", "range", frRange],
+    ["recurrence", "recurrence", frRecurrence],
+  ])
+    it.skipIf(!has("he") || !has("iw"))(`should give a ${kind} pack of a tag to its alias`, () => {
+      const intl = make().with(durationFormat, interval, recurrence);
+      const given = intl.locale("he", [{ ...pack, tag: "he" }]);
+
+      const plain = intl.locale("iw");
+
+      expect(given("2027-12-31").locale("iw").locale()).toBe("iw");
+      plain("2027-12-31").locale("iw");
+
+      expect(given.locales["iw"]).toHaveProperty(key);
+      expect(plain.locales["iw"]).not.toHaveProperty(key);
+    });
+
+  it("should keep a region tag out of the packs of its language, and apply them when given", () => {
+    const intl = make();
+    const dutch = intl.locale("nl", [aliasWord("nl")]);
+
+    expect(aliasText(dutch, "nl")).toBe("F");
+    expect(aliasText(dutch, "nl-BE")).not.toBe("F");
+    expect(aliasText(intl.locale("nl-BE", [aliasWord("nl")]), "nl-BE")).toBe("F");
+  });
+
+  it("should never throw for a hostile tag", () => {
+    const given = make().locale("he", [aliasWord("he")]);
+
+    for (const tag of ["", "iw-", "-x-", "i-w", "iw-u", "iw-latn-latn-x", "\0", "a".repeat(500)])
+      expect(() => given("2027-12-31").locale(tag)).not.toThrow();
+  });
+
+  it.skipIf(!has("iw"))("should not warn for an alias once the factory has the pack", () => {
+    const intl = make();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      intl
+        .locale("he", [aliasWord("he")])("2024-05-15")
+        .locale("iw");
+      intl
+        .locale("az", [aliasWord("az")])("2024-05-15")
+        .locale("az-Latn");
+
+      expect(about(warn, "iw")).toEqual([]);
+      expect(about(warn, "az-Latn")).toEqual([]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it.skipIf(!has("iw"))("should warn for an alias without the pack, naming the entry", () => {
+    const intl = make();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      intl("2024-05-15").locale("iw");
+
+      expect(about(warn, "iw")).toHaveLength(1);
+      expect(String(about(warn, "iw")[0])).toContain("yugajs/locale/he and pass them");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it.skipIf(!has("az-Latn"))("should name the entry of a default script, not the tag", () => {
+    const intl = make();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      intl("2024-05-15").locale("az-Latn");
+
+      expect(about(warn, "az-Latn")).toHaveLength(1);
+      expect(String(about(warn, "az-Latn")[0])).toContain("yugajs/locale/az and pass them");
+    } finally {
       warn.mockRestore();
     }
   });
