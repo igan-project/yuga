@@ -1,8 +1,4 @@
 import { type yuga } from "yugajs";
-import { periods } from "../../addons/locales/periods.js";
+import base from "./nb.js";
 
-export default <yuga.WordsPack>{
-  kind: "words",
-  tag: "es-BR",
-  meridiem: periods("a.m.|p.m."),
-};
+export default <yuga.WordsPack>{ ...base, tag: "es-BR" };

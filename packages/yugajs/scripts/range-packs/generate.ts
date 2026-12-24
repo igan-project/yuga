@@ -742,5 +742,19 @@ export const generate = (
         .join("\n")}\n  },\n};\n`;
   }
 
+  // NOTE: A pack the same as an earlier one (the least specific tag's) spreads it: the path of every
+  // locale stays, its text is kept once. The tag is the pack's own, so the comparison leaves it out.
+  const firsts = new Map<string, string>();
+
+  for (const [file, text] of Object.entries(files)) {
+    const body = text.replace(/ {2}tag: .*\n/, "");
+    const first = firsts.get(body);
+
+    if (first)
+      files[file] =
+        `import { type yuga } from "yugajs";\nimport base from "./${first}";\n\nexport default <yuga.RangePack>{ ...base, tag: ${JSON.stringify(file.replace(/\.ts$/, ""))} };\n`;
+    else firsts.set(body, file.replace(/\.ts$/, ".js"));
+  }
+
   return { files };
 };

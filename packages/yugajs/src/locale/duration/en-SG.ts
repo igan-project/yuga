@@ -1,8 +1,4 @@
 import { type yuga } from "yugajs";
-import { build } from "../../addons/duration-format/build.js";
+import base from "./en-001.js";
 
-export default <yuga.DurationFormatPack>{
-  kind: "duration",
-  tag: "en-SG",
-  duration: build({ s: { m: { other: "{0} mins", one: "{0} min" } }, n: { M: "{0}m" } }),
-};
+export default <yuga.DurationFormatPack>{ ...base, tag: "en-SG" };

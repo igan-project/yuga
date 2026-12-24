@@ -1,22 +1,4 @@
 import { type yuga } from "yugajs";
-import { periods } from "../../addons/locales/periods.js";
+import base from "./es-CL.js";
 
-export default <yuga.WordsPack>{
-  kind: "words",
-  tag: "es-CO",
-  $monthsShort: [
-    "ene",
-    "feb",
-    "mar",
-    "abr",
-    "may",
-    "jun",
-    "jul",
-    "ago",
-    "sept",
-    "oct",
-    "nov",
-    "dic",
-  ],
-  meridiem: periods("a. m.|p. m."),
-};
+export default <yuga.WordsPack>{ ...base, tag: "es-CO" };

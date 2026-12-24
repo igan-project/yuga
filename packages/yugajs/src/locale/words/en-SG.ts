@@ -1,21 +1,4 @@
 import { type yuga } from "yugajs";
+import base from "./en-001.js";
 
-export default <yuga.WordsPack>{
-  kind: "words",
-  tag: "en-SG",
-  monthsShort: [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sept",
-    "Oct",
-    "Nov",
-    "Dec",
-  ],
-  $monthsShort: undefined,
-};
+export default <yuga.WordsPack>{ ...base, tag: "en-SG" };

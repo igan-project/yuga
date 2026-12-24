@@ -1,34 +1,4 @@
 import { type yuga } from "yugajs";
+import base from "./ar-JO.js";
 
-export default <yuga.WordsPack>{
-  kind: "words",
-  tag: "ar-LB",
-  monthsShort: [
-    "كانون الثاني",
-    "شباط",
-    "آذار",
-    "نيسان",
-    "أيار",
-    "حزيران",
-    "تموز",
-    "آب",
-    "أيلول",
-    "تشرين الأول",
-    "تشرين الثاني",
-    "كانون الأول",
-  ],
-  $monthsShort: [
-    "كانون الثاني",
-    "شباط",
-    "آذار",
-    "نيسان",
-    "أيار",
-    "حزيران",
-    "تموز",
-    "آب",
-    "أيلول",
-    "تشرين الأول",
-    "تشرين الثاني",
-    "كانون الأول",
-  ],
-};
+export default <yuga.WordsPack>{ ...base, tag: "ar-LB" };

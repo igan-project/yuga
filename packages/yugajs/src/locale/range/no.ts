@@ -1,9 +1,4 @@
 import { type yuga } from "yugajs";
+import base from "./nb.js";
 
-export default <yuga.RangePack>{
-  kind: "range",
-  tag: "no",
-  range: {
-    Bj1: "|||K–K t|~",
-  },
-};
+export default <yuga.RangePack>{ ...base, tag: "no" };
