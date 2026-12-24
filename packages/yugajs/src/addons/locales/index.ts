@@ -693,7 +693,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
         const l = locale(resolve, name, undefined, own) ?? settings.l;
         const tags = options?.preload ? [name, ...options.preload] : [name];
-        const key = options?.preload ? tags.join("\0") : name;
+        const key = options?.preload ? `+${tags.join("\0")}` : `-${name}`;
         const known = made.get(key);
 
         // NOTE: perf, the same call again is the same factory (`$.derive` is memoized by the same
@@ -703,7 +703,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         const all = tags.map(packsOfTag);
         const promise = all.some((found) => found instanceof Promise)
           ? Promise.all(all).then((found) => derive(l, tags, found))
-          : Promise.resolve(derive(l, tags, <Found[]>all));
+          : Promise.resolve().then(() => derive(l, tags, <Found[]>all));
 
         // NOTE: Only a call that resolves is kept (a pack that failed to load isn't one).
         void promise.then(
