@@ -742,6 +742,17 @@ export const generate = (
         .join("\n")}\n  },\n};\n`;
   }
 
+  // NOTE: A pack the same as an earlier one (the least specific tag's) is a re-export of it: the
+  // path of every locale stays, its text is kept once.
+  const firsts = new Map<string, string>();
+
+  for (const [file, text] of Object.entries(files)) {
+    const first = firsts.get(text);
+
+    if (first) files[file] = `export { default } from "./${first}";\n`;
+    else firsts.set(text, file.replace(/\.ts$/, ".js"));
+  }
+
   const loaders = `import type { PackLoader } from "../locales/packs.js";
 
 /**
