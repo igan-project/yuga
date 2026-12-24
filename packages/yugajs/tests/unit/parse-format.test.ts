@@ -1,6 +1,6 @@
 import { yuga as olderCore } from "@/index.js";
 import { parseFormat as olderParseFormat } from "@/addons/parse-format/index.js";
-import { inOlder, parent } from "./helpers.js";
+import { inOlder, parentPack } from "./helpers.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
@@ -887,7 +887,9 @@ describe("parseFormat mutation gaps", () => {
 describe("a pack's parent in an older ICU", () => {
   it("should read the day and month in the parent's order", () => {
     inOlder(["en-gb"], () => {
-      const factory = olderCore.with(olderParseFormat).locale("en-GU", [parent("en-GB", "en-GU")]);
+      const factory = olderCore
+        .with(olderParseFormat)
+        .locale("en-GU", [parentPack("en-GB", "en-GU")]);
 
       expect(factory.parseFormat("05/06/2024", { locale: "en-GU" })).toBe("DD/MM/YYYY");
     });

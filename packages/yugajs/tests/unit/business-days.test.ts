@@ -1,6 +1,6 @@
 import { yuga as olderCore } from "@/index.js";
 import { businessDays as olderBusinessDays } from "@/addons/business-days/index.js";
-import { inOlder, parent } from "./helpers.js";
+import { inOlder, parentPack } from "./helpers.js";
 import { format } from "@/addons/format/index.js";
 import { businessDays } from "@/addons/business-days/index.js";
 import { chronology } from "@/addons/chronology/index.js";
@@ -974,7 +974,7 @@ describe("a pack's parent in an older ICU", () => {
       inOlder(["ar-eg"], () => {
         const factory = olderCore
           .with(olderBusinessDays)
-          .locale("en-KI", [parent("ar-EG", "en-KI")]);
+          .locale("en-KI", [parentPack("ar-EG", "en-KI")]);
 
         expect(factory.utc("2024-03-01").isBusinessDay()).toBe(false);
       });

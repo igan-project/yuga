@@ -254,4 +254,7 @@ export const inOlder = <T>(known: string[], run: () => T): T => {
 /**
  * A hand-written words pack of a parent, its names are the engine's for `tag`.
  */
-export const parent = (tag: string, serves: string) => ({ kind: "words", tag, serves });
+export const parentPack = (
+  tag: string,
+  serves: string
+): { kind: string; tag: string; serves: string } => ({ kind: "words", tag, serves });

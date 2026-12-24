@@ -1,6 +1,6 @@
 import { yuga as olderCore } from "@/index.js";
 import { calendar as olderCalendar } from "@/addons/calendar/index.js";
-import { inOlder, parent } from "./helpers.js";
+import { inOlder, parentPack } from "./helpers.js";
 import { locales } from "@/addons/locales/index.js";
 // cspell:ignore aujourd demain hier mañana
 import { calendar } from "@/addons/calendar/index.js";
@@ -381,7 +381,7 @@ describe("word packs of the day words (#444)", () => {
 describe("a pack's parent in an older ICU", () => {
   it("should write the day as the parent does", () => {
     inOlder(["ja-jp"], () => {
-      const factory = olderCore.with(olderCalendar).locale("en-SB", [parent("ja-JP", "en-SB")]);
+      const factory = olderCore.with(olderCalendar).locale("en-SB", [parentPack("ja-JP", "en-SB")]);
       const day = factory.utc("2024-03-01T12:00");
 
       expect(day.calendar(day)).toContain("今日");

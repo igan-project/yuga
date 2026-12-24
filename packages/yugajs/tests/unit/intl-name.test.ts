@@ -4,8 +4,7 @@
 // well-formed tag) in some places and English in others.
 import { format } from "@/addons/format/index.js";
 import { decimalsOf } from "@/addons/locales/decimals.js";
-import { resetAncestors } from "@/addons/locales/ancestor.js";
-import { inOlder, parent } from "./helpers.js";
+import { inOlder, parentPack } from "./helpers.js";
 import { intlName } from "@/addons/locales/intl-name.js";
 import { hasIntlData } from "@/addons/locales/resolve.js";
 import { businessDays } from "@/addons/business-days/index.js";
@@ -165,8 +164,8 @@ describe("a pack's parent in an older ICU", () => {
   it("should be the factory's own, whatever other factories are given", () => {
     inOlder(["ja-jp", "fr-fr"], () => {
       const made = yuga.locale("en-KN")("2024-03-01T12:00");
-      const japanese = yuga.locale("en-KN", [parent("ja-JP", "en-KN")]);
-      const french = yuga.locale("en-KN", [parent("fr-FR", "en-KN")]);
+      const japanese = yuga.locale("en-KN", [parentPack("ja-JP", "en-KN")]);
+      const french = yuga.locale("en-KN", [parentPack("fr-FR", "en-KN")]);
       const none = yuga.locale("en-KN");
 
       expect([japanese, french, none, japanese].map(weekdayOf)).toEqual([
@@ -188,7 +187,7 @@ describe("a pack's parent in an older ICU", () => {
       ];
 
       expect(text(before)).toEqual(["Friday", "in 3 days"]);
-      expect(text(yuga.locale("en-KY", [parent("ja-JP", "en-KY")]))).toEqual([
+      expect(text(yuga.locale("en-KY", [parentPack("ja-JP", "en-KY")]))).toEqual([
         "金曜日",
         expect.stringMatching(/^3\s?日後$/),
       ]);
@@ -198,33 +197,37 @@ describe("a pack's parent in an older ICU", () => {
 
   it("should hold for a tag with an extension", () => {
     inOlder(["ja-jp"], () => {
-      expect(weekdayOf(yuga.locale("en-LC-u-hc-h23", [parent("ja-JP", "en-LC")]))).toBe("金曜日");
+      expect(weekdayOf(yuga.locale("en-LC-u-hc-h23", [parentPack("ja-JP", "en-LC")]))).toBe(
+        "金曜日"
+      );
     });
   });
 
   it("should not replace the region of a written-out script the engine has", () => {
     inOlder(["ja-jp", "en-ai"], () => {
-      expect(weekdayOf(yuga.locale("en-Latn-AI", [parent("ja-JP", "en-AI")]))).toBe("Friday");
-      expect(weekdayOf(yuga.locale("en-Latn-BB", [parent("ja-JP", "en-BB")]))).toBe("金曜日");
+      expect(weekdayOf(yuga.locale("en-Latn-AI", [parentPack("ja-JP", "en-AI")]))).toBe("Friday");
+      expect(weekdayOf(yuga.locale("en-Latn-BB", [parentPack("ja-JP", "en-BB")]))).toBe("金曜日");
     });
   });
 
   it("should be the nearest the engine has, by the shortest list", () => {
-    const packs = [parent("fr-FR", "en-BM en-BS"), parent("ja-JP", "en-BM")];
+    const packs = [parentPack("fr-FR", "en-BM en-BS"), parentPack("ja-JP", "en-BM")];
 
     inOlder(["ja-jp", "fr-fr"], () => {
       expect(weekdayOf(yuga.locale("en-BM", packs))).toBe("金曜日");
     });
     inOlder(["fr-fr"], () => {
       expect(
-        weekdayOf(yuga.locale("en-CC", [parent("fr-FR", "en-CC en-CK"), parent("ja-JP", "en-CC")]))
+        weekdayOf(
+          yuga.locale("en-CC", [parentPack("fr-FR", "en-CC en-CK"), parentPack("ja-JP", "en-CC")])
+        )
       ).toBe("vendredi");
     });
   });
 
   it("should stay when the factory is given more packs of the tag", () => {
     inOlder(["ja-jp"], () => {
-      const first = yuga.locale("en-BZ", [parent("ja-JP", "en-BZ")]);
+      const first = yuga.locale("en-BZ", [parentPack("ja-JP", "en-BZ")]);
 
       expect(weekdayOf(first.locale("en-BZ", [{ kind: "words", tag: "en-BZ" }]))).toBe("金曜日");
     });
@@ -232,7 +235,7 @@ describe("a pack's parent in an older ICU", () => {
 
   it("should keep the tag's extension on the parent", () => {
     inOlder(["ja-jp"], () => {
-      const factory = yuga.locale("en-NR-u-hc-h12", [parent("ja-JP", "en-NR")]);
+      const factory = yuga.locale("en-NR-u-hc-h12", [parentPack("ja-JP", "en-NR")]);
 
       expect(factory("2024-03-01T15:00").format("LT")).toMatch(/^PM\s?3:00$/);
     });
@@ -240,19 +243,19 @@ describe("a pack's parent in an older ICU", () => {
 
   it("should not take a language alone for a parent", () => {
     inOlder(["ja"], () => {
-      expect(weekdayOf(yuga.locale("en-NF", [parent("ja", "en-NF")]))).toBe("Friday");
+      expect(weekdayOf(yuga.locale("en-NF", [parentPack("ja", "en-NF")]))).toBe("Friday");
     });
   });
 
   it("should not replace a tag the engine has", () => {
     inOlder(["ja-jp", "en-tk"], () => {
-      expect(weekdayOf(yuga.locale("en-TK", [parent("ja-JP", "en-TK")]))).toBe("Friday");
+      expect(weekdayOf(yuga.locale("en-TK", [parentPack("ja-JP", "en-TK")]))).toBe("Friday");
     });
   });
 
   it("should be the parent listed for the language and region of a tag of another script", () => {
     inOlder(["ja-jp"], () => {
-      expect(weekdayOf(yuga.locale("en-Shaw-BW", [parent("ja-JP", "en-BW")]))).toBe("金曜日");
+      expect(weekdayOf(yuga.locale("en-Shaw-BW", [parentPack("ja-JP", "en-BW")]))).toBe("金曜日");
     });
   });
 

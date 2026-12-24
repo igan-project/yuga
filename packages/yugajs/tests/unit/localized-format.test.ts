@@ -1,7 +1,7 @@
 // cspell:ignore tháng
 import { yuga as olderCore } from "@/index.js";
 import { localizedFormat as olderLocalizedFormat } from "@/addons/localized-format/index.js";
-import { inOlder, parent } from "./helpers.js";
+import { inOlder, parentPack } from "./helpers.js";
 import { format as formatAddon } from "@/addons/format/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
@@ -427,7 +427,7 @@ describe("a pack's parent in an older ICU", () => {
     inOlder(["ja-jp"], () => {
       const factory = olderCore
         .with(olderLocalizedFormat)
-        .locale("en-VC", [parent("ja-JP", "en-VC")]);
+        .locale("en-VC", [parentPack("ja-JP", "en-VC")]);
 
       expect(factory.utc("2024-03-01").format("LL")).toBe("2024年3月1日");
     });
