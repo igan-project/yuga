@@ -58,6 +58,8 @@ const tags = [...new Set(Object.values(packs).flatMap((set) => Array.from(set)))
   a < b ? -1 : 1
 );
 const files: Record<string, string> = {};
+// NOTE: The kinds each entry holds, as bits of `kinds` (`words` 1, `duration` 2, `range` 4, `recurrence` 8).
+const masks: Record<string, number> = {};
 
 for (const tag of tags) {
   const names = chainOf(tag);
@@ -67,6 +69,7 @@ for (const tag of tags) {
     return name ? [{ kind, name }] : [];
   });
 
+  masks[tag] = found.reduce((mask, { kind }) => mask | (1 << kinds.indexOf(kind)), 0);
   files[`${tag}.ts`] = `import { type yuga } from "yugajs";
 ${found.map(({ kind, name }) => `import ${kind} from "./${kind}/${name}.js";`).join("\n")}
 
@@ -85,9 +88,9 @@ writeFileSync(
   list,
   `// NOTE: Made by \`scripts/locale-packs.ts\`, do not edit it.
 /**
- * The tags that have a \`yugajs/locale/<tag>\` entry, separated by spaces. Read in development only.
+ * The tags that have a \`yugajs/locale/<tag>\` entry with the kinds of packs each holds (\`tag:mask\`, a hex digit of bits: words 1, duration 2, range 4, recurrence 8), separated by spaces. Read in development only.
  */
-export default ${JSON.stringify(tags.join(" "))};
+export default ${JSON.stringify(tags.map((tag) => `${tag}:${masks[tag]!.toString(16)}`).join(" "))};
 `
 );
 

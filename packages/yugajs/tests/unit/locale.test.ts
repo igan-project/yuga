@@ -1531,8 +1531,8 @@ describe("date.locale, the warning of a factory without packs", () => {
         intl("2024-05-16").locale("KY");
 
         expect(about(warn, "ky")).toHaveLength(1);
-        expect(String(warn.mock.calls[0]![0])).toContain("has no packs");
-        expect(String(warn.mock.calls[0]![0])).toContain("yugajs/locale/ky and pass them");
+        expect(String(about(warn, "ky")[0])).toContain("has no packs");
+        expect(String(about(warn, "ky")[0])).toContain("yugajs/locale/ky and pass them");
       } finally {
         warn.mockRestore();
       }
@@ -1559,23 +1559,58 @@ describe("date.locale, the warning of a factory without packs", () => {
 
     try {
       intl("2024-05-15").locale("en-gb");
-      intl("2024-05-15").locale("sv-u-ca-hebrew");
+      intl("2024-05-15").locale("ky-u-ca-hebrew");
 
       expect(String(about(warn, "en-gb")[0])).toContain("yugajs/locale/en-GB and pass them");
-      expect(String(about(warn, "sv-u-ca-hebrew")[0])).toContain("yugajs/locale/sv and pass them");
+      expect(String(about(warn, "ky-u-ca-hebrew")[0])).toContain("yugajs/locale/ky and pass them");
     } finally {
       warn.mockRestore();
     }
   });
 
-  it("should name the pack of the language for a region that has none of its own", () => {
+  it.skipIf(!has("zu"))(
+    "should not warn when the entry holds only kinds of packs the factory does not take",
+    () => {
+      const intl = make();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      try {
+        intl("2024-05-15").locale("zu");
+
+        expect(about(warn, "zu")).toEqual([]);
+      } finally {
+        warn.mockRestore();
+      }
+    }
+  );
+
+  it("should not name the pack of a language for a region that has none of its own", () => {
     const intl = make();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     try {
       intl("2024-05-15").locale("de-LI");
 
-      expect(String(about(warn, "de-LI")[0])).toContain("yugajs/locale/de and pass them");
+      expect(about(warn, "de-LI")).toEqual([]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it.skipIf(!has("ky"))("should name a pack that changes the text of the tag", () => {
+    const intl = make();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      const before = intl("2024-05-15").locale("ky").format("ddd");
+
+      expect(about(warn, "ky")).toHaveLength(1);
+      expect(
+        intl
+          .locale("ky", [{ ...marked, tag: "ky" }])("2024-05-15")
+          .locale("ky")
+          .format("ddd")
+      ).not.toBe(before);
     } finally {
       warn.mockRestore();
     }

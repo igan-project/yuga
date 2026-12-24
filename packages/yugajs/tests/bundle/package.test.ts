@@ -190,7 +190,11 @@ describe("Exports", () => {
         .toSorted()
     );
     // NOTE: The list the development warning reads is made with the entries (`locale-packs:update`).
-    expect(read("src/shared/locale-tags.ts")).toContain(`"${localeEntries.toSorted().join(" ")}"`);
+    expect(
+      [...read("src/shared/locale-tags.ts").matchAll(/ ?([\w-]+):[0-9a-f]\b/g)].map(
+        ([, tag]) => tag
+      )
+    ).toEqual(localeEntries.toSorted());
     expect(packs.toSorted()).toEqual(
       readdirSync(fromRoot("src/locale/recurrence"))
         .map((file) => file.replace(/\.ts$/, ""))

@@ -530,13 +530,22 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
         const base = resolve(key, undefined, own);
 
-        // NOTE: The pack to import: the tag's own entry, or the one of the nearest locale of its chain
-        // (`fr` for `fr-CH`) that has one, a pack of a locale of the chain is the one the factory
-        // takes for the tag (see `derive`). A language with no entry has nothing to import.
-        const entries = ` ${localeTags} `;
-        const entry = chainOf(tag).find((name) => entries.includes(` ${name} `));
+        // NOTE: The entry the app can import is the tag's own (`en-GB`, `fr` for `fr-u-ca-hebrew`), and
+        // only when it holds a kind of pack this factory takes: `derive` drops the others, so the
+        // advice would leave the warning. The entry of a language isn't offered for its region: a
+        // factory that is given it keeps the packs for the language's own locale, a region's locale is
+        // built out of `Intl` again.
+        const entry = new Intl.Locale(tag).baseName;
+        const mask = parseInt(` ${localeTags}`.split(` ${entry}:`)[1]?.[0] ?? "0", 16);
 
-        if (entry && base && pristine.has(base[1])) {
+        if (
+          mask &&
+          ["words", "duration", "range", "recurrence"].some(
+            (kind, bit) => mask & (1 << bit) && takesPack(factory, kind)
+          ) &&
+          base &&
+          pristine.has(base[1])
+        ) {
           // NOTE: Taken apart so the bundle has no `console.` call (see `fromIntl`).
           const { warn: report } = console;
 

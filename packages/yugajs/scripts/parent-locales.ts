@@ -7,6 +7,7 @@
 //
 // Not shipped: the locales whose parent is root (`und`: a script that isn't the language's, the chain
 // stops there, `chainOf` does it by the script) and `ht` (`fr-HT`'s child, no pack of its own).
+import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
@@ -39,3 +40,8 @@ ${lines.join("\n")}
 export default parents;
 `
 );
+
+execFileSync("pnpm", ["exec", "oxfmt", "packages/yugajs/src/shared/parent-locales.ts"], {
+  cwd: new URL("../../../", import.meta.url),
+  stdio: "inherit",
+});
