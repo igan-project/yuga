@@ -99,58 +99,18 @@ names.forEach(([key, type, style]) =>
     // NOTE: The Gregorian calendar, some locales (fa, ps) default to another one. A custom locale
     // that inherits these getters (`Object.create(yuga.en)`) has `en`'s names when `Intl` has no
     // data for its name.
-    // NOTE: Greek's standalone months are genitive in CLDR ("Δεκεμβρίου"), Apple's data (Safari on
-    // macOS) has the nominative ones, the `dateStyle` of a date has CLDR's.
-    const isGreek = key === "months" && /^el\b/.test(locale.name);
-    const format = new Intl.DateTimeFormat(
-      intlName(locale.name),
-      isGreek
-        ? { calendar: "gregory", dateStyle: "long" }
-        : {
-            calendar: "gregory",
-            [type]: style,
-            day: inDate ? "numeric" : undefined,
-          }
-    );
+    const format = new Intl.DateTimeFormat(intlName(locale.name), {
+      calendar: "gregory",
+      [type]: style,
+      day: inDate ? "numeric" : undefined,
+    });
     // NOTE: Months of 2000 and the week starting on Sunday, January 2nd 2000.
     // NOTE: A name alone has what follows the part (Japanese's "5月").
     const list = Array.from({ length: isMonth ? 12 : 7 }, (_, at) => {
       const date = isMonth ? new Date(2000, at) : new Date(2000, 0, at + 2);
 
-      return partOf(format, date, type, !inDate && !isGreek);
+      return partOf(format, date, type, !inDate);
     });
-
-    // NOTE: Apple's data (Safari on macOS) capitalizes Russian's short weekdays ("Пт", CLDR's is
-    // "пт"), has Arabic's without the article ("جمعة", CLDR's is the long name), and spells
-    // British English's September "Sep" (CLDR's is "Sept"), and Russian's short March, June and July in
-    // a date are the whole genitive ("июня", CLDR's is "июн.").
-    const lang = locale.name.split("-")[0]!;
-
-    // cspell:disable
-    // NOTE: Older data (WebKit on Linux) spells Bengali's January and February with a long final
-    // vowel ("জানুয়ারী"), CLDR's is a short one ("জানুয়ারি").
-    // cspell:enable
-    if (isMonth && lang === "bn")
-      list.forEach((name, at) => (list[at] = name.replace(/য়ারী$/, "য়ারি")));
-    // NOTE: Catalan's short names in a date have "de" or "d’" before them in CLDR, its short weekdays a
-    // dot, Chilean Spanish's short months and Gujarati's December are spelled another way in
-    // Apple's data.
-    if (key === "$monthsShort" && lang === "ca")
-      return list.map((name) =>
-        // cspell:disable-next-line
-        name.replace(/^(?!de |d’)(?=[aeiou])/, "d’").replace(/^(?!de |d’)/, "de ")
-      );
-    if (key === "weekdaysShort" && lang === "ca")
-      return list.map((name) => name.replace(/\.?$/, "."));
-    if (key === "$monthsShort" && locale.name === "es-cl")
-      return list.map((name) => name.replace(/\.$/, ""));
-    if (isMonth && lang === "gu") list.forEach((name, at) => (list[at] = name.replace("૰", "ે")));
-    if (style === "short" && type === "weekday" && lang === "ar") return locale.weekdays;
-    if (style === "short" && type === "weekday" && lang === "ru")
-      return list.map((name) => name.toLowerCase());
-    if (key.endsWith("onthsShort") && locale.name === "en-gb") list[8] = "Sept";
-    if (key === "$monthsShort" && lang === "ru")
-      return list.map((name) => name.replace(/^(мар|июн|июл)[а-я]+$/, "$1."));
 
     // NOTE: Narrow names are ambiguous in some languages ("S" is both Sunday and Saturday), those
     // use the first 2 letters of the short names instead ("Su", "Sa"), the same as most Day.js

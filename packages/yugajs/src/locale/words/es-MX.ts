@@ -1,8 +1,9 @@
 import { type yuga } from "yugajs";
-import base from "./nb.js";
+import { dotted } from "../../addons/locales/periods.js";
 
 export default <yuga.WordsPack>{
-  ...base,
+  kind: "words",
+  meridiem: dotted,
   tag: "es-MX",
   formats: {
     LT: "h:mm A",

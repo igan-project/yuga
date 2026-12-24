@@ -529,6 +529,19 @@ describe("duration humanize (against Day.js)", () => {
 });
 
 describe("duration humanize options", () => {
+  it.each(["auto", "never"] as const)(
+    "Should write the counts of the word packs with numeric %s",
+    async (numeric) => {
+      const humanize = async (tag: string, iso: string) =>
+        (await packed(yuga, tag)).duration(iso).locale(tag).humanize({ withSuffix: true, numeric });
+
+      expect(await humanize("zh-TW", "P3D")).toBe("3 天後");
+      // cspell:disable-next-line
+      expect(await humanize("he", "P3D")).toBe("בעוד 3 ימים");
+      expect(await humanize("nb", "P3D")).toBe("om 3 døgn");
+    }
+  );
+
   it("Should take the suffix from an options object", () => {
     expect(yd(2, "h").humanize({ withSuffix: true })).toBe("in 2 hours");
     expect(yd(-2, "h").humanize({ withSuffix: true })).toBe("2 hours ago");

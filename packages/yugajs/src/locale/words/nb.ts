@@ -1,8 +1,15 @@
 import { type yuga } from "yugajs";
-import { periods } from "../../addons/locales/periods.js";
+import { dotted } from "../../addons/locales/periods.js";
 
 export default <yuga.WordsPack>{
   kind: "words",
   tag: "nb",
-  meridiem: periods("a.m.|p.m."),
+  meridiem: dotted,
+  relativeWords: {
+    day: {
+      past: "for {0} døgn siden",
+      future: "om {0} døgn",
+      plain: "{0} døgn",
+    },
+  },
 };

@@ -13,4 +13,5 @@ export default <yuga.WordsPack>{
     LLL: "D MMMM YYYY في HH:mm",
     LLLL: "dddd، D MMMM YYYY في HH:mm",
   },
+  weekdaysShort: ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"],
 };
