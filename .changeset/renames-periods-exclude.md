@@ -17,4 +17,4 @@ The `shift` plugin of 0.4.0 is the `periods` addon: it moves no date, it sets wh
 | `yuga.Shifts`, the type                 | `yuga.Periods`                          |
 | `instance.unshift()`                    | `instance.withoutPeriods()`             |
 
-To migrate, rename them as in the table. The codemod converts Day.js code, which has none of these names.
+To migrate, rename them as in the table.

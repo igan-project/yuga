@@ -10,5 +10,4 @@ The types of the addons now accept exactly the calls that work.
 - With the `inputs` addon, `recurrence`'s `start`, `until`, `dates` and `exclude` take what `inputs` parses (`until: [2024, 5, 1]`). `yuga.RecurrenceOptions` has a fifth type parameter, the factory's addons.
 - `yuga.AnyRecurrence` is the members a rule has in every factory, not `RecurrenceMembers<any>`.
 - **Breaking:** `"islamic"` and `"islamic-rgsa"` are no longer chronology ids: no engine's Temporal reads them, and they were ignored (the ISO calendar).
-- **Breaking:** `customChronology({ calendars })` takes lowercase ids, and not `"gregory"` or `"iso8601"`, as it reads them. Add your ids to `yuga.Chronologies` (declaration merging) to type them for `chronology(id)`.
-- `Locale.formats` is keyed by `LT`, `LTS`, `L`, `LL`, `LLL`, `LLLL`, `l`, `ll`, `lll` and `llll` (`yuga.LocalizedFormatKey`), and `resolveLocale`'s partial locale is a `Partial<yuga.Locale>`.
+- `Locale.formats` is keyed by `LT`, `LTS`, `L`, `LL`, `LLL`, `LLLL`, `l`, `ll`, `lll` and `llll` (`yuga.LocalizedFormatKey`).
