@@ -294,20 +294,24 @@ describe("formats on a prototype", () => {
 });
 
 // NOTE: Safari on macOS has Apple's data, these are CLDR's text, the same in every engine (#444).
-const words = (name: string) =>
-  [-1, 0, 1].map((offset) =>
-    yuga("2024-05-16T09:00:00")
+const words = async (name: string) => {
+  // NOTE: CLDR's day periods are in the word packs (an engine's data differs).
+  const loaded = await yuga.locale(name);
+
+  return [-1, 0, 1].map((offset) =>
+    loaded("2024-05-16T09:00:00")
       .locale(name)
-      .calendar(yuga("2024-05-16T09:00:00").add(-offset, "day"))
+      .calendar(loaded("2024-05-16T09:00:00").add(-offset, "day"))
   );
+};
 
 describe("the day words the same in every engine (#444)", () => {
-  it("should write Swedish's day words apart", () => {
-    expect(words("sv")).toEqual(["I går 09:00", "I dag 09:00", "I morgon 09:00"]);
+  it("should write Swedish's day words apart", async () => {
+    expect(await words("sv")).toEqual(["I går 09:00", "I dag 09:00", "I morgon 09:00"]);
   });
 
-  it("should write Hindi's tomorrow as कल", () => {
-    expect(words("hi")).toEqual(["कल 9:00 AM", "आज 9:00 AM", "कल 9:00 AM"]);
+  it("should write Hindi's tomorrow as कल", async () => {
+    expect(await words("hi")).toEqual(["कल 9:00 AM", "आज 9:00 AM", "कल 9:00 AM"]);
   });
 });
 
@@ -316,9 +320,12 @@ describe("calendar's yesterday in locales Safari writes differently (#444)", () 
   it.each([
     ["ur", "گزشتہ کل 12:30 PM"],
     ["ur-IN", "گزشتہ کل 12:30 PM"],
-  ])("should write yesterday of %s as %s", (name, text) => {
+  ])("should write yesterday of %s as %s", async (name, text) => {
     expect(
-      yuga.utc("2024-06-24T12:30:00").locale(name).calendar(yuga.utc("2024-06-25T12:30:00"))
+      (await yuga.locale(name))
+        .utc("2024-06-24T12:30:00")
+        .locale(name)
+        .calendar(yuga.utc("2024-06-25T12:30:00"))
     ).toBe(text);
   });
   // cspell:enable
@@ -329,12 +336,13 @@ describe("calendar's yesterday in locales Safari writes differently (#444)", () 
     ["pa", "ਕੱਲ੍ਹ", -1, "ਬੀਤਿਆ ਕੱਲ੍ਹ 12:30 PM"],
     ["ur", "کل", -1, "گزشتہ کل 12:30 PM"],
     ["pa", "ਕੱਲ੍ਹ", 1, "ਕੱਲ੍ਹ 12:30 PM"],
-  ])("should fix %s's %s of Apple's data for %i days", (name, spoken, days, text) => {
+  ])("should fix %s's %s of Apple's data for %i days", async (name, spoken, days, text) => {
+    const loaded = await yuga.locale(name);
     const spy = vi.spyOn(Intl.RelativeTimeFormat.prototype, "format").mockReturnValue(spoken);
 
     try {
       expect(
-        yuga
+        loaded
           .utc("2024-06-25T12:30:00")
           .add(days, "day")
           .locale(name)
