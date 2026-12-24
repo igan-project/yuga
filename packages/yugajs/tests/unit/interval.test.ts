@@ -1549,6 +1549,69 @@ describe("Range packs", () => {
       ).toBe(text);
     });
 
+  // NOTE: The options the packs leave to the engine (a time zone name, an era, a day period, fractional
+  // seconds, a style with an hour cycle, a calendar that isn't the locale's own) have the same thin
+  // spaces around the dash, without a pack too.
+  // cspell:disable
+  const engineOptions: [
+    name: string,
+    tag: string,
+    options: Intl.DateTimeFormatOptions,
+    pair: [start: string, end: string],
+    text: string,
+  ][] = [
+    [
+      "a time zone name",
+      "de-AT",
+      { hour: "numeric", minute: "numeric", timeZoneName: "short" },
+      ["2024-05-15T00:00:00Z", "2024-05-17T00:00:00Z"],
+      "15.5.2024, 00:00 UTC\u2009–\u200917.5.2024, 00:00 UTC",
+    ],
+    [
+      "an era",
+      "de-AT",
+      { era: "short", year: "numeric", month: "short" },
+      ["2024-12-30T09:00:00Z", "2025-01-02T21:30:00Z"],
+      "Dez. 2024\u2009–\u2009Jän. 2025 n. Chr.",
+    ],
+    [
+      "a day period",
+      "de-AT",
+      { hour: "numeric", dayPeriod: "long" },
+      ["2024-05-15T00:00:00Z", "2024-05-17T00:00:00Z"],
+      "15.5.2024, 00 Uhr\u2009–\u200917.5.2024, 00 Uhr",
+    ],
+    [
+      "fractional seconds",
+      "de-AT",
+      { minute: "numeric", second: "numeric", fractionalSecondDigits: 2 },
+      ["2024-05-15T00:00:00Z", "2024-05-17T00:00:00Z"],
+      "15.5.2024, 00:00,00\u2009–\u200917.5.2024, 00:00,00",
+    ],
+    [
+      "a style with an hour cycle",
+      "de-AT",
+      { timeStyle: "short", hourCycle: "h23" },
+      ["2024-05-15T00:00:00Z", "2024-05-17T00:00:00Z"],
+      "15.5.2024, 00:00\u2009–\u200917.5.2024, 00:00",
+    ],
+    [
+      "the Hebrew calendar",
+      "en-GB",
+      { dateStyle: "medium", calendar: "hebrew" },
+      ["2024-05-15T00:00:00Z", "2024-05-17T00:00:00Z"],
+      "7\u2009–\u20099 Iyar 5784",
+    ],
+  ];
+  // cspell:enable
+
+  for (const [name, tag, options, [start, end], text] of engineOptions)
+    it(`should write ${tag}'s range with ${name} with CLDR's thin spaces without a pack`, () => {
+      expect(yuga.interval(yuga.utc(start), yuga.utc(end)).locale(tag).formatRange(options)).toBe(
+        text
+      );
+    });
+
   // NOTE: A region follows CLDR's parent locale (`en-KE` is `en-001`'s, `es-GT` is `es-419`'s,
   // `pt-AO` is `pt-PT`'s), not its language's.
   // cspell:disable
@@ -2599,11 +2662,14 @@ describe("interval mutation gaps (#285)", () => {
     const start = yuga("2024-05-15T10:00:00Z").chronology("hebrew");
     const v = yuga.interval(start, yuga("2024-05-16T10:00:00Z"));
 
-    expect(v.formatRange()).toBe(
+    // NOTE: The dash's thin spaces are CLDR's (an older engine writes plain ones), the words the engine's.
+    expect(v.formatRange().replaceAll("\u2009", " ")).toBe(
       new Intl.DateTimeFormat("en", {
         dateStyle: "medium",
         calendar: "hebrew",
-      }).formatRange(start.valueOf(), v.end.valueOf())
+      })
+        .formatRange(start.valueOf(), v.end.valueOf())
+        .replaceAll("\u2009", " ")
     );
   });
 

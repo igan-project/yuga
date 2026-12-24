@@ -3,6 +3,7 @@
 import calendarFixture from "./fixtures/calendar.json" with { type: "json" };
 import durationFixture from "./fixtures/duration.json" with { type: "json" };
 import durationFormatFixture from "./fixtures/duration-format.json" with { type: "json" };
+import engineRangesFixture from "./fixtures/engine-ranges.json" with { type: "json" };
 import formatFixture from "./fixtures/format.json" with { type: "json" };
 import intervalFixture from "./fixtures/interval.json" with { type: "json" };
 import recurrenceFixture from "./fixtures/recurrence.json" with { type: "json" };
@@ -16,5 +17,6 @@ export const fixtures: Record<Api, Record<string, string[]>> = {
   duration: durationFixture,
   "duration-format": durationFormatFixture,
   interval: intervalFixture,
+  "engine-ranges": engineRangesFixture,
   recurrence: recurrenceFixture,
 };
