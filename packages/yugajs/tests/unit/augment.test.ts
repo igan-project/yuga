@@ -3,8 +3,6 @@ import { isNode } from "./helpers.js";
 
 type Proto = Record<string, (this: unknown, ...args: unknown[]) => unknown>;
 
-// NOTE: `vi.resetModules` doesn't reset modules in the browser projects (Node.js only), where the
-// once-per-process warnings of an earlier test are spent already.
 const protoOf = (Class: { prototype: unknown }): Proto => <Proto>Class.prototype;
 
 /**
@@ -295,6 +293,8 @@ describe("Augment addon", () => {
     expect([...new Set(calls)]).toEqual(["10", "zulu", "alpha", "mike"]);
   });
 
+  // NOTE: Node.js only: `vi.resetModules` doesn't reset modules in the browser projects, where the
+  // once-per-process warnings of an earlier test are spent already.
   it.runIf(isNode)("should warn once per key, in development, naming the key", async () => {
     const { yuga, augment } = await load();
     const warn = vi.mocked(console.warn);

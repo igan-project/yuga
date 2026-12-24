@@ -5,7 +5,7 @@ import { fc, test } from "@fast-check/vitest";
 import moment from "moment-timezone";
 import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
-import { useDateBackedZone, useSystemZone } from "./helpers.js";
+import { isNode, useDateBackedZone, useSystemZone } from "./helpers.js";
 
 const yuga = base.with(isDST, setters);
 
@@ -39,11 +39,6 @@ const momentOf = (epoch: number, zone: string): moment.Moment =>
  */
 const middleOf = (year: number, month: number, zone: string): number =>
   momentOf(Date.UTC(year, month, 15, 12), zone).utcOffset();
-
-// NOTE: Node.js only: the system zone can't be changed in a browser.
-const node = Boolean(
-  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
-);
 
 describe("isDST", () => {
   it("should be true in summer, in both hemispheres", () => {
@@ -195,7 +190,8 @@ describe("isDST", () => {
     expect(yuga.tz("2000-06-01T12:00", "Africa/Khartoum").isDST()).toBe(false);
   });
 
-  it.runIf(node)(
+  // NOTE: Node.js only: the system zone can't be changed in a browser.
+  it.runIf(isNode)(
     "should not take a fixed offset's standard offset for the system's, whose zone reads as that offset",
     () => {
       // NOTE: A Date-backed system zone is a fixed offset by `tz()` (the one `Date` has now): Sydney

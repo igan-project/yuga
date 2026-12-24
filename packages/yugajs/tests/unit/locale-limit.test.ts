@@ -11,8 +11,6 @@ import { isNode } from "./helpers.js";
  * can't be set back), so these tests have a file of their own, and run in order even in a shuffled
  * run (`--sequence.shuffle.tests`): each one reads the state the ones before it left.
  */
-// NOTE: Node.js only for the tests that run the library again (`vi.resetModules` doesn't, in the
-// browser project) or stub `process` and `NODE_ENV` (Vite replaces it there).
 const yuga = base.with(locales, format, bounds);
 
 describe("the limit of locales built out of Intl", { shuffle: false }, () => {
@@ -59,6 +57,8 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     return limitWarnings();
   };
 
+  // NOTE: Node.js only for the tests that run the library again (`vi.resetModules` doesn't, in the
+  // browser project) or stub `process` and `NODE_ENV` (Vite replaces it there).
   it.runIf(isNode)("should stay silent below the limit", async () => {
     expect(await warnings(511)).toEqual([]);
     expect(await warnings(512)).toEqual([]);
