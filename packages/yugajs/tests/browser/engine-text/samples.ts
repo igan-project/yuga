@@ -12,7 +12,6 @@ import { localizedFormat } from "@/addons/localized-format/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
 import { yuga as core } from "@/index.js";
-import { chainOf } from "@/shared/locale-chain.js";
 
 const base = core.with(
   format,
@@ -36,6 +35,7 @@ export const apis = [
   "duration",
   "duration-format",
   "interval",
+  "engine-ranges",
   "recurrence",
 ] as const;
 
@@ -275,9 +275,9 @@ const packOptions: Record<string, Intl.DateTimeFormatOptions> = {
   numeric: { year: "numeric", month: "numeric", day: "numeric" },
 };
 
-// NOTE: The options the range packs leave to the engine (the text is its own, not CLDR's pattern): a
-// time zone name, an era, a day period, fractional seconds, an hour cycle with a style, a numbering
-// system and a calendar other than the Gregorian.
+// NOTE: The options the range packs leave to the engine (its words, in CLDR's order and with CLDR's
+// spaces around the dash): a time zone name, an era, a day period, fractional seconds, an hour cycle
+// with a style, a numbering system and a calendar other than the Gregorian.
 const engineOptions: Record<string, Intl.DateTimeFormatOptions> = {
   "zone name": { hour: "numeric", minute: "numeric", timeZoneName: "short" },
   era: { era: "short", year: "numeric", month: "short" },
@@ -333,6 +333,7 @@ const grids: Record<Api, (tag: string) => Entry[]> = {
   duration: durationTexts,
   "duration-format": durationFormats,
   interval: intervalsOf(packOptions),
+  "engine-ranges": intervalsOf(engineOptions),
   recurrence: recurrences,
 };
 
@@ -340,37 +341,3 @@ const grids: Record<Api, (tag: string) => Entry[]> = {
  * What an API writes for a locale (its packs loaded first, see `load`), the grid's entries.
  */
 export const sample = (api: Api, tag: string): Entry[] => grids[api](tag);
-
-/**
- * The locale the engine's own `Intl` writes a tag in: the tag, or the nearest CLDR ancestor the
- * engine has data of when it hasn't the tag's (an older ICU writes `en-FR` in the language's text,
- * `en-150` is the nearest data), the tag itself for one the engine has no data of at all.
- */
-const engineTag = (tag: string): string =>
-  Intl.DateTimeFormat.supportedLocalesOf(tag).length === 0
-    ? tag
-    : ([tag, ...chainOf(tag)].find(
-        (name) =>
-          new Intl.DateTimeFormat(name).resolvedOptions().locale.toLowerCase() ===
-          name.toLowerCase()
-      ) ?? tag);
-
-/**
- * What `formatRange` writes for the options the range packs leave to the engine (a time zone name,
- * an era, a day period, fractional seconds, an hour cycle with a style, a numbering system, a
- * calendar other than the Gregorian), and what the engine's own `Intl` writes for the same dates:
- * those texts are the engine's, so the oracle is the engine and not CLDR's fixture.
- */
-export const engineRanges = (tag: string): [label: string, text: string, native: string][] =>
-  ranges.flatMap(([name, start, end]) =>
-    Object.entries(engineOptions).map(([label, options]): [string, string, string] => [
-      `${name} ${label}`,
-      text(() => yuga.interval(yuga.utc(start), yuga.utc(end)).locale(tag).formatRange(options)),
-      text(() =>
-        new Intl.DateTimeFormat(engineTag(tag), { ...options, timeZone: "UTC" }).formatRange(
-          Date.parse(start),
-          Date.parse(end)
-        )
-      ),
-    ])
-  );
