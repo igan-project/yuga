@@ -12,6 +12,16 @@ import { chronology } from "@/addons/chronology/index.js";
 import { calendar } from "@/addons/calendar/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
+import enFR from "@/locale/en-FR.js";
+import enES from "@/locale/en-ES.js";
+import enPL from "@/locale/en-PL.js";
+import enCZ from "@/locale/en-CZ.js";
+import enIT from "@/locale/en-IT.js";
+import enLV from "@/locale/en-LV.js";
+import enMT from "@/locale/en-MT.js";
+import enUA from "@/locale/en-UA.js";
+import enGS from "@/locale/en-GS.js";
+import ptPT from "@/locale/pt-PT.js";
 import { yuga as base } from "@/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
 import { duration } from "@/addons/duration/index.js";
@@ -115,12 +125,15 @@ describe("intlName", () => {
   });
 });
 
+const packs = [enFR, enES, enPL, enCZ, enIT, enLV, enMT, enUA, enGS];
+
 /**
  * What `Intl.DateTimeFormat` is in an older ICU while `run` runs: it has the data of the tags it
  * knows, resolves the others to their language (`en-FR` to `en`, what the GTK build of WebKit
- * does), and says it supports them all.
+ * does), and says it supports them all. The factory is given the packs that name these tags'
+ * parents first, unless `given` is false.
  */
-const inOlder = <T>(known: string[], run: () => T): T => {
+const inOlder = <T>(known: string[], run: () => T, given = true): T => {
   const original = Intl.DateTimeFormat;
 
   class Older {
@@ -135,8 +148,13 @@ const inOlder = <T>(known: string[], run: () => T): T => {
     }
   }
 
-  Intl.DateTimeFormat = <never>Older;
   resetAncestors();
+
+  for (const pack of given ? packs : []) yuga.locale(pack);
+  // NOTE: `pt-FR` has no entry of its own, its parent's pack lists it.
+  if (given) yuga.locale("pt-FR", ptPT.packs);
+
+  Intl.DateTimeFormat = <never>Older;
 
   try {
     return run();
@@ -184,6 +202,30 @@ describe("intlName in an older ICU", () => {
       expect(intlName("pt-FR")).toBe("pt-PT");
       expect(intlName("zh-US")).toBe("zh-US");
     });
+  });
+
+  it("should be the engine's own fallback without a pack that names a parent", () => {
+    inOlder(
+      engine,
+      () => {
+        expect(intlName("en-FR")).toBe("en-FR");
+        expect(intlName("pt-FR")).toBe("pt-FR");
+        expect(intlName("yue-Hant-CN")).toBe("yue-Hant");
+      },
+      false
+    );
+  });
+
+  it("should be the parent a hand-written pack lists the tag on", () => {
+    inOlder(
+      engine,
+      () => {
+        yuga.locale("en-KN", [{ kind: "words", tag: "en-150", serves: "en-KN" }]);
+
+        expect(intlName("en-KN")).toBe("en-150");
+      },
+      false
+    );
   });
 
   it("should be the same text again", () => {

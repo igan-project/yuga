@@ -3,7 +3,7 @@ import { isYuga } from "../../internal.js";
 import { chainOf } from "../../shared/locale-chain.js";
 import localeTags from "../../shared/locale-tags.js";
 import type { Settings } from "../../utils.js";
-import { ancestorOf } from "./ancestor.js";
+import { ancestorOf, learn } from "./ancestor.js";
 import { useAncestor } from "./intl-name.js";
 import { takePacks, takesPack } from "../../shared/packs.js";
 import { en, lazy, locales as registry } from "./registry.js";
@@ -701,15 +701,40 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
     const derive = (l: string, tag: string, all: Found): yuga.Factory => {
       // NOTE: Only the packs of the tag's language (`fr` for `fr-CA`): a pack of another language
-      // would replace the names of this one.
+      // would replace the names of this one, unless it lists this tag (`serves`).
       const names = new Set([tag.toLowerCase()]);
 
       try {
-        for (const name of chainOf(tag)) names.add(name.toLowerCase());
+        const { language, script, region } = new Intl.Locale(tag).maximize();
+
+        const short = `${language}-${region}`;
+
+        // NOTE: The language and region (`zh-TW`) name a tag written with a region, of their script.
+        if (new Intl.Locale(tag).region && new Intl.Locale(short).maximize().script === script)
+          names.add(short.toLowerCase());
+        names.add(`${language}-${script}-${region}`.toLowerCase());
+        names.add(`${language}-${script}`.toLowerCase());
+        if (new Intl.Locale(language).maximize().script === script) names.add(language);
       } catch {}
 
+      const served = ([, pack]: Found[number]): string =>
+        typeof pack.serves === "string" ? pack.serves.toLowerCase() : "";
+      const listed = all.filter((entry) =>
+        served(entry)
+          .split(" ")
+          .some((name) => names.has(name))
+      );
       const found = all.filter(
-        ([name]) => names.has(name.toLowerCase()) || keyOf(name) === keyOf(tag)
+        (entry) =>
+          listed.includes(entry) ||
+          names.has(entry[0].toLowerCase()) ||
+          keyOf(entry[0]) === keyOf(tag)
+      );
+
+      // NOTE: CLDR's parents of the tag, the nearest first: its list is the shortest.
+      learn(
+        tag,
+        listed.toSorted((a, b) => served(a).length - served(b).length).map(([parent]) => parent)
       );
 
       if (!found.length) return $.derive({ l });

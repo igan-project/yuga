@@ -82,6 +82,13 @@ declare module "yugajs" {
        * The tag the pack is of (`"fr"`, `"zh-Hant"`).
        */
       readonly tag: string;
+      /**
+       * Other tags the pack is for, separated by spaces (`"pt-AO pt-MZ"` on `pt-PT`'s). A pack is
+       * used for its own tag, the tags that shorten to it (`fr`'s for `fr-CA`) and the ones listed
+       * here. CLDR's children of a locale (`en-AU` of `en-001`) are only served when listed, and an
+       * engine without their data formats them as this pack's tag.
+       */
+      readonly serves?: string;
     }
 
     /**

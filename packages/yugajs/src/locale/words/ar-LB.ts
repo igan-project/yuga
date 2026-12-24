@@ -4,6 +4,7 @@ import base from "./ar-JO.js";
 export default <yuga.WordsPack>{
   ...base,
   tag: "ar-LB",
+  serves: undefined,
   formats: {
     LT: "h:mm A",
     LTS: "h:mm:ss A",

@@ -5,6 +5,7 @@ export default <yuga.WordsPack>{
   ...parent,
   kind: "words",
   tag: "es-PH",
+  serves: undefined,
   formats: {
     LT: "h:mm A",
     LTS: "h:mm:ss A",

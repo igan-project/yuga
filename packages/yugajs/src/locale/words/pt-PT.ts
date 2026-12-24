@@ -7,6 +7,7 @@ import { periods } from "../../addons/locales/periods.js";
 export default <yuga.WordsPack>{
   kind: "words",
   tag: "pt-PT",
+  serves: "pt-AO pt-CH pt-CV pt-FR pt-GQ pt-GW pt-LU pt-MO pt-MZ pt-ST pt-TL",
   meridiem: periods("a.m.|p.m."),
   weekdaysShort: ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"],
 };

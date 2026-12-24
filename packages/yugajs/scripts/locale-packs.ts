@@ -11,7 +11,7 @@
 // here and the files are made again. Every `.ts` file directly in `src/locale` is the generator's:
 // the ones it makes are written, the others removed.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Chain } from "./range-packs/generate.ts";
 
@@ -23,6 +23,7 @@ const cache = new URL("../.cache/locale-packs/", import.meta.url);
  * The chain a tag's packs are looked up by (`chainOf` of `src/shared/locale-chain.ts`), built (with
  * `tsdown`, to the cache) to be run, Node.js doesn't run the TypeScript of the file.
  */
+import { servesOf } from "./serves.ts";
 const load = async (): Promise<Chain> => {
   const { build } = await import("tsdown");
 
@@ -57,6 +58,34 @@ const packs = Object.fromEntries(
 const tags = [...new Set(Object.values(packs).flatMap((set) => Array.from(set)))].toSorted((a, b) =>
   a < b ? -1 : 1
 );
+// NOTE: The words, duration and recurrence packs are written by hand, `serves` isn't: it is written
+// after their `tag` (the range packs have it from `range-packs.ts`). A pack that spreads another
+// and serves none has `undefined`, not the other's list.
+for (const kind of kinds.filter((name) => name !== "range"))
+  for (const tag of packs[kind]!) {
+    const file = new URL(`${kind}/${tag}.ts`, root);
+    const text = readFileSync(file, "utf8").replace(/^  serves:\s+(undefined|"[^"]*"),\n/m, "");
+    const serves = servesOf(tag, chainOf);
+    // NOTE: A pack that is another with its own tag, in one line.
+    const alias = /^export default <.*>\{ \.\.\.\w+, tag: "[^"]+"/m;
+
+    if (alias.test(text)) {
+      const [, from] = /from "\.\/(.+)\.js"/.exec(text)!;
+      const value = serves ? JSON.stringify(serves) : servesOf(from!, chainOf) && "undefined";
+
+      if (value)
+        writeFileSync(
+          file,
+          text.replace(/, serves: (undefined|"[^"]*")/, "").replace(alias, `$&, serves: ${value}`)
+        );
+      continue;
+    }
+
+    const line = serves ? JSON.stringify(serves) : /^  \.\.\./m.test(text) ? "undefined" : "";
+
+    if (line) writeFileSync(file, text.replace(/^(  tag: .*\n)/m, `$1  serves: ${line},\n`));
+  }
+
 const files: Record<string, string> = {};
 // NOTE: The kinds each entry holds, as bits of `kinds` (`words` 1, `duration` 2, `range` 4, `recurrence` 8).
 const masks: Record<string, number> = {};

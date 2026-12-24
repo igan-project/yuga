@@ -1,4 +1,4 @@
 import { type yuga } from "yugajs";
 import base from "./es-419.js";
 
-export default <yuga.DurationFormatPack>{ ...base, tag: "es-PE" };
+export default <yuga.DurationFormatPack>{ ...base, tag: "es-PE", serves: undefined };

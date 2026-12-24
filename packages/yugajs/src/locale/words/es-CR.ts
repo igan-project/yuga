@@ -4,6 +4,7 @@ import base from "./bs.js";
 export default <yuga.WordsPack>{
   ...base,
   tag: "es-CR",
+  serves: undefined,
   formats: {
     LT: "h:mm A",
     LTS: "h:mm:ss A",

@@ -4,6 +4,7 @@ import base from "./en-001.js";
 export default <yuga.WordsPack>{
   ...base,
   tag: "en-IN",
+  serves: "hi-Latn",
   formats: {
     LT: "h:mm A",
     LTS: "h:mm:ss A",

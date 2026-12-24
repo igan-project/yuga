@@ -4,6 +4,7 @@ import { build } from "../../addons/duration-format/build.js";
 export default <yuga.DurationFormatPack>{
   kind: "duration",
   tag: "zh-HK",
+  serves: "zh-Hant-MO",
   duration: build({
     l: {
       y: "{0} 年",
