@@ -1541,11 +1541,12 @@ describe("Range packs", () => {
   // cspell:enable
 
   for (const [tag, style, pair, text] of thinned)
-    it(`should write ${tag}'s ${style} range of ${pair} with CLDR's thin spaces`, () => {
+    it(`should write ${tag}'s ${style} range of ${pair} with CLDR's thin spaces`, async () => {
       const [start, end] = pairs[pair]!;
+      const loaded = await yuga.locale(tag);
 
       expect(
-        yuga.interval(yuga.utc(start), yuga.utc(end)).locale(tag).formatRange(styles[style])
+        loaded.interval(loaded.utc(start), loaded.utc(end)).locale(tag).formatRange(styles[style])
       ).toBe(text);
     });
 
@@ -1606,10 +1607,12 @@ describe("Range packs", () => {
   // cspell:enable
 
   for (const [name, tag, options, [start, end], text] of engineOptions)
-    it(`should write ${tag}'s range with ${name} with CLDR's thin spaces`, () => {
-      expect(yuga.interval(yuga.utc(start), yuga.utc(end)).locale(tag).formatRange(options)).toBe(
-        text
-      );
+    it(`should write ${tag}'s range with ${name} with CLDR's thin spaces`, async () => {
+      const loaded = await yuga.locale(tag);
+
+      expect(
+        loaded.interval(loaded.utc(start), loaded.utc(end)).locale(tag).formatRange(options)
+      ).toBe(text);
     });
 
   // NOTE: A region follows CLDR's parent locale (`en-KE` is `en-001`'s, `es-GT` is `es-419`'s,
@@ -1697,8 +1700,9 @@ describe("Range packs", () => {
     return name;
   };
 
-  // NOTE: Locales whose CLDR text has plain spaces around the dash for the options (`uk`, `zh`,
-  // `ru`, `el`), where a pack's `t` is what makes them thin.
+  // NOTE: Chromium's, Firefox's and Safari's English has plain spaces around the dash where CLDR
+  // writes thin ones: a pack's `t` is what makes them thin (Node.js's text is thin already, the others
+  // are compared with the engine's own text).
   const thin = "\u2009–\u2009";
   const thinRange = (
     tag: string,
@@ -1728,34 +1732,38 @@ describe("Range packs", () => {
 
   describe("thin spaces", () => {
     it("should write the dash as the engine does without a pack's `t`", () => {
-      expect(thinRange("zh", undefined, month, "sameYear")).toBe(rawRange("zh", month, "sameYear"));
+      expect(thinRange("en", undefined, month, "sameYear")).toBe(rawRange("en", month, "sameYear"));
     });
 
     it("should write the dash between thin spaces where the default digit says so", () => {
-      expect(thinRange("zh", "07", month, "sameYear")).toBe(
-        dashed(rawRange("zh", month, "sameYear"))
+      expect(thinRange("en", "07", month, "sameYear")).toBe(
+        dashed(rawRange("en", month, "sameYear"))
       );
-      expect(thinRange("zh", "07", month, "sameYear")).toContain(thin);
+      expect(thinRange("en", "07", month, "sameYear")).toContain(thin);
     });
 
     it("should write thin spaces only for the places the digit has a bit for", () => {
       // NOTE: A date's digit has the year 1, the month 2 and the day 4.
-      expect(thinRange("zh", "00,M3d:2", month, "sameYear")).toContain(thin);
-      expect(thinRange("zh", "00,M3d:2", month, "sameMonth")).not.toContain(thin);
-      expect(thinRange("zh", "00,M3d:4", month, "sameMonth")).toContain(thin);
+      expect(thinRange("en", "00,M3d:2", month, "sameYear")).toContain(thin);
+      expect(thinRange("en", "00,M3d:2", month, "sameMonth")).toBe(
+        rawRange("en", month, "sameMonth")
+      );
+      expect(thinRange("en", "00,M3d:4", month, "sameMonth")).toContain(thin);
     });
 
     it("should read the places of a time from the day period, hour and minute bits", () => {
       // NOTE: A time's digit has the day period 1, the hour 2 and the minute 4.
-      expect(thinRange("el", "00,Thn:1", clock, "sameDayAmPm")).toContain(thin);
-      expect(thinRange("el", "00,Thn:6", clock, "sameDayAmPm")).not.toContain(thin);
+      expect(thinRange("en", "00,Thn:1", clock, "sameDayAmPm")).toContain(thin);
+      expect(thinRange("en", "00,Thn:6", clock, "sameDayAmPm")).toBe(
+        rawRange("en", clock, "sameDayAmPm")
+      );
     });
 
     it("should write the dash of a date with a time between thin spaces by F", () => {
       const both = { ...month, ...clock };
 
-      expect(thinRange("ru", "10", both, "sameYear")).toContain(thin);
-      expect(thinRange("ru", "00", both, "sameYear")).not.toContain(thin);
+      expect(thinRange("en", "10", both, "sameYear")).toContain(thin);
+      expect(thinRange("en", "00", both, "sameYear")).toBe(rawRange("en", both, "sameYear"));
     });
 
     it("should look a key up by the hour cycle, seconds, time zone name, day period and fractions", () => {
@@ -1766,16 +1774,16 @@ describe("Range packs", () => {
         pair?: keyof typeof pairs,
       ][] = [
         // cspell:disable
-        ["ru", "THns", { ...clock, second: "numeric" }],
-        ["ru", "THnsz", { timeStyle: "long" }],
-        ["ru", "Tnsf", { minute: "numeric", second: "numeric", fractionalSecondDigits: 2 }],
-        ["el", "ThB", { hour: "numeric", dayPeriod: "long" }, "sameDayPm"],
+        ["en", "Thns", { ...clock, second: "numeric" }],
+        ["en", "Thnsz", { timeStyle: "long" }],
+        ["en", "Tnsf", { minute: "numeric", second: "numeric", fractionalSecondDigits: 2 }],
+        ["en", "ThB", { hour: "numeric", dayPeriod: "long" }, "sameDayPm"],
         // cspell:enable
       ];
 
       for (const [tag, key, option, pair = "sameDayAmPm"] of options) {
         expect(thinRange(tag, `00,${key}:7`, option, pair)).toContain(thin);
-        expect(thinRange(tag, `00,${key}x:7`, option, pair)).not.toContain(thin);
+        expect(thinRange(tag, `00,${key}x:7`, option, pair)).toBe(rawRange(tag, option, pair));
       }
     });
 
@@ -1790,8 +1798,10 @@ describe("Range packs", () => {
       ];
 
       for (const [key, option] of options) {
-        expect(thinRange("uk", `00,${key}:2`, option, "sameYear")).toContain(thin);
-        expect(thinRange("uk", `00,${key}x:2`, option, "sameYear")).not.toContain(thin);
+        expect(thinRange("en", `00,${key}:2`, option, "sameYear")).toContain(thin);
+        expect(thinRange("en", `00,${key}x:2`, option, "sameYear")).toBe(
+          rawRange("en", option, "sameYear")
+        );
       }
     });
   });
