@@ -7399,10 +7399,14 @@ describe("next, previous and between with `decided` say whether a search was cut
       .recurrence("DTSTART:20240101T080000Z\nRRULE:FREQ=DAILY;COUNT=10")
       .with({ maximumOccurrences: 3 });
 
-    expect(rule.between("2024-01-01", "2024-02-01", undefined, { decided: true })).toMatchObject({
+    expect(
+      rule.between("2024-01-01T00:00Z", "2024-02-01T00:00Z", undefined, { decided: true })
+    ).toMatchObject({
       decided: false,
     });
-    expect(rule.between("2024-01-08", "2024-02-01", undefined, { decided: true })).toMatchObject({
+    expect(
+      rule.between("2024-01-08T00:00Z", "2024-02-01T00:00Z", undefined, { decided: true })
+    ).toMatchObject({
       dates: [
         yuga.utc("2024-01-08T08:00"),
         yuga.utc("2024-01-09T08:00"),
@@ -7570,7 +7574,7 @@ describe("searches calculate far occurrences instead of stopping at a cap (#520)
     const last = Date.UTC(2024, 0, 1, 8) + 999999 * day;
 
     expect(counted.next("2024-06-01", false, decide).decided).toBe(true);
-    expect(counted.next("2400-01-01", false, decide)).toEqual({
+    expect(counted.next("2400-01-01T00:00Z", false, decide)).toEqual({
       date: yuga.utc("2400-01-01T08:00"),
       decided: true,
     });
