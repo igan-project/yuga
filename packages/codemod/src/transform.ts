@@ -1383,6 +1383,50 @@ export default function transform(
           );
         }
       }
+      // NOTE: `date.locale(name, object)` is gone, a locale of your own is `yuga.define({ locales })`
+      // and its name. A chain from the factory is rewritten (the definition goes before its
+      // statement), any other receiver may not be a date: it stays with a TODO.
+      if (
+        method === "locale" &&
+        args.length === 2 &&
+        !(callee.object.type === "Identifier" && callee.object.name === root$) &&
+        !args[1].type.endsWith("Literal")
+      ) {
+        const holder = statementOf(path);
+        const list: Node[] | undefined = holder.parentPath?.value;
+        const message =
+          "date.locale(name, object) is gone: register the locale with yuga.define({ locales: { name: object } }), then use date.locale(name).";
+        if (
+          rooted &&
+          Array.isArray(list) &&
+          (args[1].type === "ObjectExpression" || args[1].type === "Identifier") &&
+          /^(ExpressionStatement|VariableDeclaration|ReturnStatement)$/.test(holder.node.type)
+        ) {
+          const named = isString(args[0]);
+          const definition = j.expressionStatement(
+            j.callExpression(j.memberExpression(j.identifier(root$), j.identifier("define")), [
+              j.objectExpression([
+                j.property(
+                  "init",
+                  j.identifier("locales"),
+                  j.objectExpression([
+                    Object.assign(j.property("init", args[0], args[1]), { computed: !named }),
+                  ])
+                ),
+              ]),
+            ])
+          );
+          definition.comments = holder.node.comments;
+          holder.node.comments = undefined;
+          list.splice(list.indexOf(holder.node), 0, definition);
+          args.splice(1, 1);
+          need("locales", path.node.loc?.start.line ?? 0);
+          changed = true;
+          flagAt(definition, path.node.loc?.start.line, "locale-object", message, diffs);
+        } else {
+          on("locale-object", message);
+        }
+      }
       if (method === "offsetName") {
         need("zoneNames", path.node.loc?.start.line ?? 0);
         on(

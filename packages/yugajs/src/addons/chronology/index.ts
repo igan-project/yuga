@@ -883,10 +883,10 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * The calendar of a locale tag core resolves, `""` for the others (an unknown locale keeps the
      * locale, and the chronology too).
      */
-    const resolvedTag = (tag: string | yuga.Locale | undefined, object?: yuga.Locale): string => {
+    const resolvedTag = (tag: string | yuga.Locale | undefined): string => {
       const id = tagged(tag);
 
-      return id && factory.$.localeName!(<string>tag, object) ? id : "";
+      return id && factory.$.localeName!(<string>tag) ? id : "";
     };
     const chronologyOf = ({
       chronology: id,
@@ -1282,13 +1282,9 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // language. An unknown calendar is ignored, the same as an unknown language.
     const localeOf = previous("locale");
 
-    prototype.locale = function (
-      this: Instance,
-      preset?: string | yuga.Locale,
-      object?: yuga.Locale
-    ) {
-      const result = localeOf.f!.call(this, <string>preset, object);
-      const id = resolvedTag(preset, object);
+    prototype.locale = function (this: Instance, preset?: string | yuga.Locale) {
+      const result = localeOf.f!.call(this, <string>preset);
+      const id = resolvedTag(preset);
 
       return id && id !== this.$k
         ? Yuga.create(this.$e, this.$z, (<Instance>result).$l, id)

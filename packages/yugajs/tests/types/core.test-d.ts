@@ -242,6 +242,7 @@ const formatted: string = formattedDay.format("dddd, MMMM Do YYYY");
 const instanceLocale: string = formattedDay.locale();
 formattedDay.locale("fr");
 formattedDay.locale(locale);
+// @ts-expect-error -- An instance's `locale` takes no second argument, `define` registers a locale.
 formattedDay.locale("en-work", locale);
 const instanceZone: string = day.tz();
 day.tz("Asia/Tokyo", true).utc(true).local(true);
