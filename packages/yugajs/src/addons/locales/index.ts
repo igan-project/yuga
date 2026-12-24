@@ -654,7 +654,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       const names = new Set([key]);
 
       try {
-        for (const name of chainOf(tag)) names.add(name.toLowerCase());
+        for (const name of chainOf(tag)) names.add(keyOf(name));
       } catch {}
 
       const found = all.filter(([name]) => names.has(name));

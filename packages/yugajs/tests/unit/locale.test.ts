@@ -23,8 +23,12 @@ import frRecurrence from "@/locale/recurrence/fr.js";
 import mrPack from "@/locale/mr.js";
 import ptAoPack from "@/locale/pt-AO.js";
 import ptPtPack from "@/locale/pt-PT.js";
+import ruPack from "@/locale/ru.js";
 import rwPack from "@/locale/rw.js";
 import thPack from "@/locale/th.js";
+import zhHkPack from "@/locale/zh-HK.js";
+import zhHantPack from "@/locale/zh-Hant.js";
+import zhTwPack from "@/locale/zh-TW.js";
 import yueHansWords from "@/locale/words/yue-Hans.js";
 import zhHantCnWords from "@/locale/words/zh-Hant-CN.js";
 import dayjs from "dayjs";
@@ -1948,6 +1952,43 @@ describe("packs of another tag of the same locale (#598)", () => {
       expect(aliasText(make(), "ru-RU")).not.toBe("F");
     }
   );
+
+  // NOTE: The entries of CLDR's regions are real packs (`ru-RU`, `zh-Hant-TW` have none of their own).
+  for (const [pack, tag] of <const>[
+    [ruPack, "ru-RU"],
+    [zhTwPack, "zh-Hant-TW"],
+    [zhHantPack, "zh-Hant-TW"],
+    [zhTwPack, "zh-Hant"],
+  ])
+    it.skipIf(!has(tag))(`should give the real pack of ${pack.tag} to ${tag}`, () => {
+      const given = make().locale(pack);
+      const text = (date: Types.Yuga) => date.format("llll dd ddd MMMM");
+
+      expect(text(given("2027-12-31").locale(tag))).toBe(text(given("2027-12-31")));
+    });
+
+  // NOTE: The recurrence pack of `zh-HK` is tagged `zh-Hant`, a locale of another key (`zh-TW`) that the
+  // chain of `zh-HK` goes through.
+  it("should keep the packs of a region tagged with its parent's locale", () => {
+    const given = make().with(durationFormat, interval, recurrence).locale(zhHkPack);
+
+    given("2027-12-31").locale("zh-HK");
+
+    expect(given.locales["zh-hk"]).toHaveProperty("recurrence");
+    expect(given.locales["zh-hk"]).toHaveProperty("range");
+  });
+
+  it("should keep the names of a locale registered with an object over the pack of a factory made after", () => {
+    const own = ["x1", "x2", "x3", "x4", "x5", "x6", "x7"];
+
+    make().define({ locales: { ru: { weekdaysMin: own } } });
+
+    try {
+      expect(make().locale(ruPack)("2027-12-31").locale("ru").format("dd")).toBe("x6");
+    } finally {
+      delete locales["ru"];
+    }
+  });
 
   it.skipIf(!has("ru-RU"))(
     "should print the engine's text for a tag of another tag's locale chosen without packs",
