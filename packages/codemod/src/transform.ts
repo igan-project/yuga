@@ -1120,19 +1120,6 @@ export default function transform(
     const isObject = (node: Node): boolean =>
       node.type === "ObjectExpression" ||
       (node.type === "Identifier" && localeObjects.has(node.name));
-    // NOTE: `yuga.locale(tag)` is async, an `await` is only valid in an async function, or at the top
-    // level of a module (a file with `import` or `export`).
-    const isModule =
-      root.find(j.ImportDeclaration).size() > 0 ||
-      root.find(j.ExportNamedDeclaration).size() > 0 ||
-      root.find(j.ExportDefaultDeclaration).size() > 0;
-    const canAwait = (path: Path): boolean => {
-      for (let up: Path | null = path.parent; up; up = up.parent) {
-        const type: string = up.node?.type ?? "";
-        if (/Function|Method/.test(type)) return up.node.async === true;
-      }
-      return isModule;
-    };
     const done = new Set<Node>();
     const tzMessage =
       "tz.default(zone) returns a new factory (factories are immutable) with that default zone, the global default is gone: use the factory it returns.";
@@ -1220,17 +1207,12 @@ export default function transform(
           code = "locale-global";
           message =
             "yuga.locale(name) returns a new factory (factories are immutable), the global locale is gone: use the factory it returns.";
-          if (statement && canAwait(path)) {
+          if (statement) {
             next = j.variableDeclaration("const", [
-              j.variableDeclarator(j.identifier(fresh("yugaLocale")), j.awaitExpression(call)),
+              j.variableDeclarator(j.identifier(fresh("yugaLocale")), call),
             ]);
           } else {
-            flag(
-              path,
-              code,
-              `${message} It is async now: await it (in an async function or at the top level of a module).`,
-              diffs
-            );
+            flag(path, code, message, diffs);
           }
         }
       } else if (rootCall(call.callee, "tz", "setDefault")) {

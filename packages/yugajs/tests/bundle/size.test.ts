@@ -218,7 +218,7 @@ describe("One entry of every addon", () => {
 
       for (const text of ["toutes les", "каждые", "Sek.", "de gen."])
         expect(main, `${name} has ${text}`).not.toContain(text);
-      expect(main.match(/import\(/g) ?? [], name).toEqual([]);
+      expect(main.includes("import("), `${name} imports`).toBe(false);
     }
   });
 

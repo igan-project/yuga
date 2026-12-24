@@ -54,7 +54,7 @@ const packs = Object.fromEntries(
     ),
   ])
 );
-const tags = [...new Set(Object.values(packs).flatMap((set) => [...set]))].toSorted((a, b) =>
+const tags = [...new Set(Object.values(packs).flatMap((set) => Array.from(set)))].toSorted((a, b) =>
   a < b ? -1 : 1
 );
 const files: Record<string, string> = {};

@@ -121,14 +121,10 @@ if (command === "probe") {
   for (const [file, text] of Object.entries(files)) writeFileSync(new URL(file, directory), text);
 
   if (at < 0)
-    execFileSync(
-      "pnpm",
-      ["exec", "oxfmt", "packages/yugajs/src/locale/range"],
-      {
-        cwd: new URL("../../../", import.meta.url),
-        stdio: "inherit",
-      }
-    );
+    execFileSync("pnpm", ["exec", "oxfmt", "packages/yugajs/src/locale/range"], {
+      cwd: new URL("../../../", import.meta.url),
+      stdio: "inherit",
+    });
 
   // NOTE: Every file of `src/locale/range` is made here: a pack that is no longer needed (no engine writes another
   // text than CLDR's) is removed.
