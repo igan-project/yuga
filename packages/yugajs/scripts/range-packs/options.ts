@@ -36,6 +36,17 @@ options["yml"] = { year: "numeric", month: "long" };
 options["wmd"] = { weekday: "long", month: "long", day: "numeric" };
 options["num"] = { year: "numeric", month: "numeric", day: "numeric" };
 
+// NOTE: The options of the engine comparison's `engine-ranges` (`tests/browser/engine-text/samples.ts`):
+// a time zone name, an era, a day period, fractional seconds, an hour cycle with a style, a numbering
+// system and a calendar other than the Gregorian.
+options["zone"] = { hour: "numeric", minute: "numeric", timeZoneName: "short" };
+options["era"] = { era: "short", year: "numeric", month: "short" };
+options["period"] = { hour: "numeric", dayPeriod: "short" };
+options["fraction"] = { minute: "numeric", second: "numeric", fractionalSecondDigits: 2 };
+options["cycle"] = { timeStyle: "short", hourCycle: "h23" };
+options["numbering"] = { dateStyle: "medium", numberingSystem: "arab" };
+options["hebrew"] = { dateStyle: "medium", calendar: "hebrew" };
+
 /**
  * The option sets with an hour, which the day periods of an engine are probed with.
  */
@@ -53,6 +64,9 @@ export const periodOptions: string[] = [
   "hm",
   "mdy",
   "hm1",
+  "zone",
+  "period",
+  "cycle",
 ];
 
 /**

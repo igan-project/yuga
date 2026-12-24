@@ -5,8 +5,7 @@ import { duration } from "yugajs/addons/duration";
 import { format as formatAddon } from "yugajs/addons/format";
 import { intlName } from "../locales/intl-name.js";
 import { registerPacks } from "../locales/packs.js";
-import { difference, keyOf, patternText } from "./range.js";
-import { hasThinSpaces } from "./thin.js";
+import { difference, patternText, thinOf } from "./range.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -222,7 +221,8 @@ declare module "yugajs" {
      * the rest: `"D–D 5 1"` is `15–17 May 2024`, `\\` quotes the next character. The first of a
      * field is the start's, the second the end's. The other keys are the names an engine writes
      * differently, `"5": "May>of May"`, CLDR's text for the engine's (`P.s` for the day periods of
-     * a format only), `n` the numbering system and `c` the calendar to write them in.
+     * a format only), `n` the numbering system and `c` the calendar to write them in, `t` where the
+     * dash is between thin spaces.
      */
     export type RangeRules = { [key: string]: string };
 
@@ -1062,15 +1062,15 @@ const resolvedOf = new WeakMap<
   {
     zone: string;
     calendar: string;
-    thin: (span: number, place: () => number) => boolean;
+    thin: (place: () => number) => boolean;
   }
 >();
 
 /**
  * The text of a range: the one a range pack's pattern writes for the format and the dates, CLDR's
- * in every engine, else the engine's own with CLDR's thin spaces around the dash (of the options
- * the packs leave to the engine too, a time zone name or an era: the nearest key's). Arabic's
- * no-break spaces (Apple's, CLDR's are plain) are plain with or without a pack.
+ * in every engine, else the engine's own with CLDR's thin spaces around the dash (the pack's `t`,
+ * so without a pack there are none). Arabic's no-break spaces (Apple's, CLDR's are plain) are plain
+ * with or without a pack.
  */
 const write = (
   format: Intl.DateTimeFormat,
@@ -1093,22 +1093,19 @@ const write = (
     // its instance's locale, the same ones every time.
     if (!own) {
       const resolved = format.resolvedOptions();
-      // NOTE: A key for every option `Intl` takes, the table has no digit for the ones it doesn't list
-      // (plain spaces, as before).
-      const key = keyOf(resolved, used, true)!;
 
       own = {
         zone: resolved.timeZone,
         calendar: resolved.calendar,
-        // NOTE: The locale of the instance, then the one `Intl` resolved it to (a custom locale is
-        // English).
-        thin: hasThinSpaces(locale, resolved.locale.toLowerCase().replace(/-u-.*/, ""), key),
+        thin: thinOf(patterns?.["t"], resolved, used),
       };
       resolvedOf.set(format, own);
     }
 
     if (
-      own.thin(end - start, () => difference(own.zone, patterns?.["c"] ?? own.calendar, start, end))
+      own.thin(() =>
+        difference(own.zone, (!used?.calendar && patterns?.["c"]) || own.calendar, start, end)
+      )
     )
       text = text.replaceAll(" – ", "\u2009–\u2009");
   }

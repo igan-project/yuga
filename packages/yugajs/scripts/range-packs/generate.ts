@@ -10,7 +10,10 @@ import type { Probe, RawProbe } from "./probe.ts";
  * The module of the range patterns, `src/addons/interval/range.ts`: what writes the text of a
  * pattern.
  */
-export type Patterns = Pick<typeof Range, "difference" | "keyOf" | "patternText">;
+export type Patterns = Pick<
+  typeof Range,
+  "difference" | "keyOf" | "patternText" | "thinKey" | "thinOf"
+>;
 
 /**
  * The chain a tag's locale data is looked up by (\`chainOf\` of \`src/shared/locale-chain.ts\`).
@@ -47,7 +50,7 @@ const places = ["y", "M", "d", "a", "h", "m", "s"];
  */
 const candidates: { [type: string]: string[] } = {
   year: ["1", "2"],
-  month: ["3", "4", "5", "6", "7"],
+  month: ["3", "4", "5", "6", "7", "9", "0"],
   day: ["D", "E"],
   weekday: ["W", "X", "8"],
   hour: ["H", "I", "J", "K"],
@@ -55,6 +58,8 @@ const candidates: { [type: string]: string[] } = {
   second: ["S"],
   era: ["G"],
   dayPeriod: ["P"],
+  timeZoneName: ["Z"],
+  fractionalSecond: ["F"],
 };
 
 const escape = (text: string): string => text.replace(/[\\0-9A-Z]/g, (char) => `\\${char}`);
@@ -74,47 +79,12 @@ const formatOf = (locale: string, name: string): Intl.DateTimeFormat => {
 };
 
 /**
- * The keys of the ranges the thin spaces table (`src/addons/interval/thin.ts`) is for, in its
- * order.
- */
-const thinKeys = [
-  ".F",
-  ".L",
-  ".M",
-  ".S",
-  ".s",
-  ".m",
-  ".Ms",
-  ".Fs",
-  "y1M4d1",
-  "M3d1",
-  "y1M4",
-  "j1m1",
-  "H2m2",
-  "E4M4d1",
-  "y1M1d1",
-];
-
-/**
- * Where Node.js writes the dash between thin spaces: for a locale (in lower case) and a key, by the
- * place the dates differ the most in (year, month, day, a time of day or less), the answers.
- */
-type Thin = {
-  answers: { [locale: string]: { [key: string]: boolean[][] } };
-  /**
-   * The key and the place of every probe.
-   */
-  probes: { [probe: string]: [key: string, at: number] };
-};
-
-/**
  * The patterns of every locale, by the key of a pack (`style:place`), that write the text of
  * Node.js, with the probe keys each is for.
  */
 const patternsOf = (
   node: Probe,
-  { difference, keyOf, patternText }: Patterns,
-  thin: Thin
+  { difference, keyOf, patternText }: Patterns
 ): { [locale: string]: { [key: string]: Written } } => {
   const out: { [locale: string]: { [key: string]: Written } } = {};
   const failed: { [reason: string]: number } = {};
@@ -145,13 +115,6 @@ const patternsOf = (
         const depth = difference("UTC", resolved.calendar, start, end);
         const key = `${style}:${places[depth]}`;
 
-        thin.probes[probe] = [style, depth];
-
-        // NOTE: Does Node.js write the dash between thin spaces, for the key and the place?
-        if (thinKeys.includes(style))
-          ((thin.answers[locale.toLowerCase()] ??= {})[style] ??= [[], [], [], []])[
-            Math.min(depth, 3)
-          ]!.push(answer[0].includes("\u2009\u2013\u2009"));
         const parts = answer[1];
         const values: { [type: string]: string[] } = {};
 
@@ -176,6 +139,8 @@ const patternsOf = (
             break;
           }
 
+          // NOTE: V8 crashes (a fatal error) on the long month with a year in the Hebrew calendar of Telugu.
+          if (name === "hebrew") choices = choices.filter((token) => token !== "7");
           if (type === "hour") choices = prefer;
           if (type === "dayPeriod" && hourPeriodLocales.has(locale)) choices = ["Q"];
           if (type === "weekday") choices = /^\.F|E4/.test(key) ? ["X", "W", "8"] : ["W", "X", "8"];
@@ -213,7 +178,7 @@ const patternsOf = (
 
           if (!set.length) {
             bad = true;
-            fail("token");
+            fail(`token ${type} ${name}`);
             break;
           }
 
@@ -284,8 +249,7 @@ const patternsOf = (
 const packsOf = (
   probes: Probes,
   out: { [locale: string]: { [key: string]: Written } },
-  thin: Thin,
-  thinAt: (locale: string, key: string, at: number) => boolean,
+  thins: { [locale: string]: string },
   chainOf: Chain
 ): { [locale: string]: { [key: string]: string } } => {
   const node = probes.node.ranges;
@@ -304,12 +268,12 @@ const packsOf = (
   engines["chromium"] = probes.chromium.ranges;
 
   // NOTE: What the library writes for an engine's text where its pack has no pattern: the text with
-  // the dash between thin spaces where `thin.ts` says so (`hasThinSpaces`).
+  // the dash between thin spaces where the pack's `t` says so (`thinOf`, checked against Node.js's
+  // text for every probe by `thinsOf`: it is where Node.js writes them).
   const written = (engine: string, key: string): string => {
     const text = engines[engine]![key]!;
-    const [style, at] = thin.probes[key] ?? ["", 0];
 
-    return thinAt(key.split("|")[0]!, style, at)
+    return node[key]![0].includes("\u2009\u2013\u2009")
       ? text.replaceAll(" \u2013 ", "\u2009\u2013\u2009")
       : text;
   };
@@ -381,6 +345,8 @@ const packsOf = (
     };
     const reference = FP.node[locale];
     const styled: { [style: string]: { [engine: string]: { [text: string]: number } } } = {};
+    const cored: typeof styled = {};
+    const ownStyles = new Set(["zone", "period", "cycle"]);
 
     if (!reference) return res;
 
@@ -388,7 +354,7 @@ const packsOf = (
       const own = FP[engine][locale]!;
 
       for (const token in reference.t) {
-        if (own.cal !== reference.cal && "34567".includes(token)) continue;
+        if (own.cal !== reference.cal && "3456790".includes(token)) continue;
 
         reference.t[token]!.forEach((text, at) => add(token, own.t[token]![at], text));
       }
@@ -396,11 +362,22 @@ const packsOf = (
       for (const name in reference.P) {
         const style = (packKeyOf[`${locale}|${name}|sameMonth`] ?? "").split(":")[0]!;
 
+        // NOTE: No pattern was made for the options (no key), nothing reads the names of its style.
+        if (!style) continue;
+
         reference.P[name]!.forEach((text, at) => {
           const engineText = own.P[name]![at]!;
           const count = ((styled[style] ??= {})[engineText] ??= {});
 
           count[text] = (count[text] ?? 0) + 1;
+
+          // NOTE: The options of the engine-only shapes (a time zone name, a day period, an hour cycle)
+          // are the styles' own: they don't decide the names most formats have.
+          if (!ownStyles.has(name)) {
+            const core = ((cored[style] ??= {})[engineText] ??= {});
+
+            core[text] = (core[text] ?? 0) + 1;
+          }
         });
       }
 
@@ -413,11 +390,11 @@ const packsOf = (
     const styles = Object.keys(styled);
     const tally: { [engine: string]: { [text: string]: number } } = {};
 
-    for (const style of styles)
-      for (const engine in styled[style]!)
-        for (const text in styled[style]![engine]!)
+    for (const style in cored)
+      for (const engine in cored[style]!)
+        for (const text in cored[style]![engine]!)
           (tally[engine] ??= {})[text] =
-            (tally[engine]![text] ?? 0) + styled[style]![engine]![text]!;
+            (tally[engine]![text] ?? 0) + cored[style]![engine]![text]!;
 
     const common: { [engine: string]: string } = {};
 
@@ -439,7 +416,8 @@ const packsOf = (
         if (texts[0]![0] !== common[engine]) own[engine] = texts[0]![0];
       }
 
-      if (Object.keys(own).length) res[`P${style}`] = own;
+      // NOTE: A style's map is looked up instead of the common one, it has the common names too.
+      if (Object.keys(own).length) res[`P${style}`] = { ...global, ...own };
     }
 
     return res;
@@ -464,6 +442,7 @@ const packsOf = (
     }
 
     if (used.has("Q") && periodNames[locale] !== undefined) own["Q"] = periodNames[locale];
+    if (thins[locale]) own["t"] = thins[locale];
 
     for (const token in maps) {
       if (token !== "n" && token !== "c" && !used.has(token[0]!)) continue;
@@ -526,134 +505,158 @@ const packsOf = (
 };
 
 /**
- * The text of `src/addons/interval/thin.ts`: a hexadecimal digit for each key (the answers of
- * Node.js for the places, as bits), for the locales whose digits aren't the ones of the language
- * with the region or the language alone (the exceptions of the lookup).
+ * The dates a range's thin spaces are asked for, by the place they differ the most in (the digit's
+ * bits, see `thinOf`): the year, month and day for a key with a date, the day period, hour and
+ * minute for a key with a time.
  */
-const thinTable = (
-  thin: Thin,
-  chainOf: Chain
-): { source: string; thinAt: (locale: string, key: string, at: number) => boolean } => {
-  const mixed: string[] = [];
-  const digits = (tag: string): string =>
-    thinKeys
-      .map((key) => {
-        const bits = thin.answers[tag]?.[key] ?? [];
-        let digit = 0;
-
-        bits.forEach((answers, bit) => {
-          if (answers.length && answers.every(Boolean)) digit |= 1 << bit;
-          else if (answers.some(Boolean)) mixed.push(`${tag} ${key} ${bit}`);
-        });
-
-        return digit.toString(16);
-      })
-      .join("");
-  const kept = new Map<string, string>();
-
-  // NOTE: The chain of a locale ends in its parents' (`en-001`, then `en`): they come first.
-  const chainLength = (tag: string): number => chainOf(tag).length;
-  const lookup = (tag: string): string | undefined =>
-    chainOf(tag)
-      .map((name) => kept.get(name.toLowerCase()))
-      .find((found) => found !== undefined);
-
-  for (const tag of Object.keys(thin.answers).toSorted(
-    (a, b) => chainLength(a) - chainLength(b) || (a < b ? -1 : 1)
-  )) {
-    const own = digits(tag);
-
-    if (own !== (lookup(tag) ?? "0".repeat(thinKeys.length))) kept.set(tag, own);
-  }
-
-  console.log("thin spaces that differ by the dates of a key:", mixed.length);
-
-  const groups = new Map<string, string[]>();
-
-  for (const [tag, own] of kept) groups.set(own, [...(groups.get(own) ?? []), tag]);
-
-  const thinAt = (locale: string, key: string, at: number): boolean => {
-    const found = lookup(locale.toLowerCase());
-
-    return ((parseInt(found?.[thinKeys.indexOf(key)] ?? "0", 16) >> Math.min(at, 3)) & 1) === 1;
-  };
-
-  const source = `import { chainOf } from "../../shared/locale-chain.js";
-
-/**
- * Where \`Intl\` writes the dash of a range between thin spaces (CLDR 48's text, the older data of
- * Chromium, Firefox and Safari writes plain ones), by locale (in lower case, as an instance's): a
- * hexadecimal digit for each key of the ranges (see \`keyOf\`: ${thinKeys.map((key) => `\`${key}\``).join(", ")}), its bits the places
- * the dates differ the most in (\`difference\`: year 1, month 2, day 4, a time of day or less 8).
- * A locale that is not listed has the digits of the first locale of its chain that is (\`en-ke\` is
- * \`en-001\`, then \`en\`; \`chainOf\` of \`src/shared/locale-chain.ts\`), none of them is thin spaces. Made by \`scripts/range-packs.ts\` from the answers
- * of Node.js, which writes CLDR's text: do not edit it.
- */
-const thin: [digits: string, locales: string][] = [
-${[...groups]
-  .toSorted(([a, x], [b, y]) => y.length - x.length || (a < b ? -1 : 1))
-  .map(([own, group]) => `  [${JSON.stringify(own)}, ${JSON.stringify(group.join(" "))}],`)
-  .join("\n")}
-];
-
-const keys = [
-${thinKeys.map((key) => `  ${JSON.stringify(key)},`).join("\n")}
-];
-const own = new Map<string, string>(
-  thin.flatMap(([digits, tags]) => tags.split(" ").map((tag): [string, string] => [tag, digits]))
+const thinDates: [number, number][][] = [
+  [
+    ["2024-12-30T09:05:00Z", "2025-12-02T21:30:00Z"],
+    ["2024-05-15T10:00:00Z", "2024-08-03T12:00:00Z"],
+    ["2024-05-15T10:00:00Z", "2024-05-17T12:00:00Z"],
+  ],
+  [
+    ["2024-05-15T09:05:00Z", "2024-05-15T16:30:00Z"],
+    ["2024-05-15T09:05:00Z", "2024-05-15T11:30:00Z"],
+    ["2024-05-15T14:05:00Z", "2024-05-15T14:30:00Z"],
+  ],
+].map((group) =>
+  group.map(([first, last]): [number, number] => [Date.parse(first!), Date.parse(last!)])
 );
 
-const chains = new Map<string, string[]>();
-
 /**
- * The names a locale is looked up by: its chain (\`chainOf\`, the tag, then CLDR's parent locales
- * down to the language) in lower case. A tag \`Intl\` rejects (a custom locale's) is its own name.
+ * The options a range's thin spaces are probed with: every shape of a date (a weekday, an era, a
+ * year, a month, a day), the styles, and every shape of a time (an hour cycle, minutes, seconds, a
+ * time zone name, a day period, fractions), whose keys (`thinKey`) are the ones of the table.
  */
-const names = (tag: string): string[] => {
-  let found = chains.get(tag);
+const thinShapes = (): Intl.DateTimeFormatOptions[] => {
+  const shapes: Intl.DateTimeFormatOptions[] = [];
+  const add = (shape: { [option: string]: unknown }) =>
+    shapes.push(
+      Object.fromEntries(
+        Object.entries(shape).filter(([, value]) => value)
+      ) as Intl.DateTimeFormatOptions
+    );
 
-  if (!found) {
-    try {
-      found = chainOf(tag).map((name) => name.toLowerCase());
-    } catch {
-      found = [tag];
-    }
+  for (const weekday of [0, "short", "long"])
+    for (const era of [0, "short"])
+      for (const year of [0, "numeric"])
+        for (const month of [0, "numeric", "2-digit", "short", "long"])
+          for (const day of [0, "numeric"])
+            if (month || day || year || weekday) add({ weekday, era, year, month, day });
 
-    chains.set(tag, found);
+  for (const dateStyle of ["full", "long", "medium", "short"]) add({ dateStyle });
+
+  // NOTE: A calendar writes dates in its own way: the Hebrew, the Chinese and the one the others share.
+  for (const calendar of ["hebrew", "chinese", "buddhist"]) {
+    for (const dateStyle of ["full", "long", "medium", "short"]) add({ dateStyle, calendar });
+    for (const month of ["numeric", "short", "long"])
+      for (const day of [0, "numeric"])
+        for (const year of [0, "numeric"]) add({ year, month, day, calendar });
   }
 
-  return found;
+  for (const hourCycle of [0, "h12", "h23"])
+    for (const hour of [0, "numeric"])
+      for (const minute of [0, "numeric"])
+        for (const second of [0, "numeric"])
+          for (const timeZoneName of [0, "short"])
+            for (const dayPeriod of [0, "long"])
+              for (const fractionalSecondDigits of [0, 2])
+                if (hour || minute || second || fractionalSecondDigits)
+                  add({
+                    hour,
+                    hourCycle: hour && hourCycle,
+                    minute,
+                    second,
+                    timeZoneName,
+                    dayPeriod,
+                    fractionalSecondDigits,
+                  });
+
+  for (const timeStyle of ["short", "medium", "long", "full"])
+    for (const hourCycle of [0, "h12", "h23"]) add({ timeStyle, hourCycle });
+
+  return shapes;
 };
 
 /**
- * \`Intl\` writes the dash of a range between thin spaces in a locale, for the key of the options and
- * the place the dates differ the most in. The locale is the instance's (in lower case) or the one
- * \`Intl\` resolved it to: the first name of the instance's chain that is listed, then of the resolved
- * locale's. The result is asked for the milliseconds between the dates and \`place\`, the place they
- * differ the most in (a function: it is not read when the span says enough).
+ * Whether Node.js writes the dash of a range between thin spaces.
  */
-export const hasThinSpaces = (
-  locale: string,
-  resolved: string,
-  key: string
-): ((span: number, place: () => number) => boolean) => {
-  const digits = [...names(locale), ...names(resolved)]
-    .map((name) => own.get(name))
-    .find((found) => found !== undefined);
-  const mask = parseInt(digits?.[keys.indexOf(key)] ?? "0", 16);
-  const low = mask & 7;
+const thin = (format: Intl.DateTimeFormat, [first, last]: [number, number]): number =>
+  +format.formatRange(first, last).includes("\u2009\u2013\u2009");
 
-  // NOTE: perf, dates three days apart or more differ in the year, month or day, and no time of day
-  // is the place. When the digit is the same for all of them (almost always) the place isn't read
-  // (it formats both dates), nor when no place has thin spaces.
-  return (span, place) =>
-    mask === 0 || (Math.abs(span) >= 2.592e8 && (low === 0 || low === 7))
-      ? low === 7
-      : ((mask >> Math.min(place(), 3)) & 1) === 1;
-};
-`;
+/**
+ * The `t` of a locale's pack (`thinOf`): where Node.js (CLDR) writes the dash of a range between
+ * thin spaces, by the key of the options (`thinKey`) and the place the dates differ the most in,
+ * for the locales that have any. A key is told apart from the others only when Node.js writes it
+ * differently, the most common digit is the default.
+ */
+const thinsOf = ({ thinKey }: Patterns): { [locale: string]: string } => {
+  const out: { [locale: string]: string } = {};
+  const shapes = thinShapes();
 
-  return { source, thinAt };
+  for (const locale of tags) {
+    const digits = new Map<string, number>();
+    const mixed = new Set<string>();
+
+    for (const shape of shapes) {
+      let format: Intl.DateTimeFormat;
+
+      try {
+        format = new Intl.DateTimeFormat(tagOf(locale), { ...shape, timeZone: "UTC" });
+      } catch {
+        continue;
+      }
+
+      const key = thinKey(format.resolvedOptions(), shape);
+      const time = key[0] === "T";
+      const digit = thinDates[+time]!.reduce(
+        (all, dates, bit) => all | (thin(format, dates) << bit),
+        0
+      );
+
+      if (digits.has(key) && digits.get(key) !== digit) mixed.add(key);
+
+      digits.set(key, digit);
+    }
+
+    if (mixed.size)
+      throw new Error(`Thin spaces of ${locale} differ within ${[...mixed].join(" ")}`);
+
+    // NOTE: A range of a date with a time of day writes the same where the dates differ by a year, a
+    // month or a day, whatever the options.
+    const dated = new Intl.DateTimeFormat(tagOf(locale), {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      timeZone: "UTC",
+    });
+    const flags = thinDates[0]!.map((dates) => thin(dated, dates));
+
+    if (new Set(flags).size > 1) throw new Error(`Thin spaces of ${locale} differ by the place`);
+
+    const fallback = flags[0]!;
+
+    // NOTE: Only the time keys have a digit for the places of a time, the date keys for the places of
+    // a date: the digit's bits are in `thinDates`' order.
+    const counts = new Map<number, number>();
+
+    for (const digit of digits.values()) counts.set(digit, (counts.get(digit) ?? 0) + 1);
+
+    const common = [...counts].toSorted((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 0;
+
+    if (!fallback && !common && counts.size === 1) continue;
+
+    out[locale] = `${fallback}${common.toString(16)}${[...digits]
+      .filter(([, digit]) => digit !== common)
+      .toSorted(([a], [b]) => (a < b ? -1 : 1))
+      .map(([key, digit]) => `,${key}:${digit.toString(16)}`)
+      .join("")}`;
+  }
+
+  return out;
 };
 
 /**
@@ -666,11 +669,9 @@ export const generate = (
   probes: Probes,
   range: Patterns,
   chainOf: Chain
-): { files: { [file: string]: string }; thin: string; loaders: string } => {
-  const thin: Thin = { answers: {}, probes: {} };
-  const patterns = patternsOf(probes.node, range, thin);
-  const table = thinTable(thin, chainOf);
-  const packs = packsOf(probes, patterns, thin, table.thinAt, chainOf);
+): { files: { [file: string]: string }; loaders: string } => {
+  const patterns = patternsOf(probes.node, range);
+  const packs = packsOf(probes, patterns, thinsOf(range), chainOf);
   const files: { [file: string]: string } = {};
   const made: { [tag: string]: true } = {};
 
@@ -746,5 +747,5 @@ ${Object.keys(files)
 };
 `;
 
-  return { files, thin: table.source, loaders };
+  return { files, loaders };
 };

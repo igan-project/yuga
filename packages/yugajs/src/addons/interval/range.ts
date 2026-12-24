@@ -25,21 +25,26 @@ const numbers: {
  * The names of a pattern: the part of a date and the options of the formatter that writes it, `5`
  * is the short name of a month the way a date has it (with a day: CLDR's `MMM`), `7` the long one
  * standing with a year (`LLLL`, Russian's `май` and not `мая`), `X` the long name of a weekday and
- * `8` the long one alone (`cccc`, the nominative of a weekday). A day period is the format's own
- * (the one of its pattern, `at night` or `pm`).
+ * `8` the long one alone (`cccc`, the nominative of a weekday), `9` and `0` the short and long
+ * names of a month alone (`LLL`, `LLLL`). An era (`G`), a day period (`P`, `at night` or `pm`), a
+ * time zone name (`Z`) and fractional seconds (`F`) are the format's own: the ones of its options.
  */
 const names: {
-  [token: string]: [Intl.DateTimeFormatPartTypes, Intl.DateTimeFormatOptions];
+  [token: string]: [Intl.DateTimeFormatPartTypes, Intl.DateTimeFormatOptions?];
 } = {
   5: ["month", { day: "numeric", month: "short" }],
   6: ["month", { day: "numeric", month: "long" }],
   7: ["month", { year: "numeric", month: "long" }],
   8: ["weekday", { weekday: "long" }],
+  9: ["month", { month: "short" }],
+  0: ["month", { month: "long" }],
   W: ["weekday", { day: "numeric", weekday: "short" }],
   X: ["weekday", { day: "numeric", weekday: "long" }],
-  G: ["era", { era: "short", year: "numeric" }],
-  P: ["dayPeriod", {}],
-  Q: ["dayPeriod", {}],
+  G: ["era"],
+  P: ["dayPeriod"],
+  Q: ["dayPeriod"],
+  Z: ["timeZoneName"],
+  F: ["fractionalSecond"],
 };
 
 /**
@@ -101,11 +106,13 @@ const text = (
   format: Intl.DateTimeFormat,
   resolved: Intl.ResolvedDateTimeFormatOptions,
   patterns: { [key: string]: string },
+  options: Intl.DateTimeFormatOptions | undefined,
   token: string,
   date: number
 ): string => {
-  const system = patterns["n"] ?? resolved.numberingSystem;
-  const calendar = patterns["c"] ?? resolved.calendar;
+  // NOTE: The pack's numbering system and calendar are the locale's own, an option's is the one asked.
+  const system = (!options?.numberingSystem && patterns["n"]) || resolved.numberingSystem;
+  const calendar = (!options?.calendar && patterns["c"]) || resolved.calendar;
   const [field, digits, hours] = numbers[token] ?? [];
 
   // NOTE: `Q` is `AM` or `PM` by the hour alone (the pack's names make CLDR's of them): the engines
@@ -128,16 +135,29 @@ const text = (
     );
   }
 
-  const [type, options] = names[token]!;
+  const [type, own] = names[token]!;
 
   return (
-    (type === "dayPeriod"
-      ? format
+    (!own
+      ? type === "dayPeriod" && options?.dayPeriod
+        ? // NOTE: A range writes the abbreviated day period (`short`) whatever the option's width.
+          formatter(
+            `${resolved.locale} ${resolved.timeZone} ${calendar} ${system} period`,
+            () =>
+              new Intl.DateTimeFormat(resolved.locale, {
+                hour: "numeric",
+                dayPeriod: "short",
+                timeZone: resolved.timeZone,
+                calendar,
+                numberingSystem: system,
+              })
+          )
+        : format
       : formatter(
           `${resolved.locale} ${resolved.timeZone} ${calendar} ${system} ${token}`,
           () =>
             new Intl.DateTimeFormat(resolved.locale, {
-              ...options,
+              ...own,
               timeZone: resolved.timeZone,
               calendar,
               numberingSystem: system,
@@ -176,77 +196,141 @@ export const difference = (
 };
 
 /**
+ * The width of an option as a letter or digit of a key (`numeric` is 1, `short` 3, `long` 4, a time
+ * zone name's own value).
+ */
+const widths: { [value: string]: string } = {
+  numeric: "1",
+  "2-digit": "2",
+  short: "3",
+  long: "4",
+  narrow: "5",
+};
+
+/**
  * The key of the patterns in a pack, the fields of the options (a letter and the width of the
- * option: `E4` is a long weekday, `h1` a numeric hour, `j` the locale's own 12 or 24 hours) or the
- * styles (`.Ms` is a `medium` date and a `short` time): `y1M3d1` is the fields `year`, `month:
- * "short"` and `day`. Its value has the pattern for each place the dates differ the most between
- * `|`, the empty ones last are left out. The width isn't the engine's resolved one (`Intl` rounds
- * `short` to `long`). Nothing for options a pattern doesn't know (a time zone name, an era) or a
- * calendar that isn't the locale's own. `thin` is the key the thin spaces of the dash are looked up
- * by (`thin.ts`): the one of the fields without the options a pack leaves to the engine, or the
- * nearest key for an era, a day period or fractional seconds.
+ * option: `E4` is a long weekday, `h1` a numeric hour, `j` the locale's own 12 or 24 hours, `G` an
+ * era, `B` a day period (of any width), `f` fractional seconds, `z` a time zone name) or the styles
+ * (`.Ms` is a `medium` date and a `short` time, with `h` or `H` after it for an hour cycle):
+ * `y1M3d1` is the fields `year`, `month: "short"` and `day`. A calendar that isn't the locale's own
+ * follows `@`. Its value has the pattern for each place the dates differ the most between `|`, the
+ * empty ones last are left out. The width isn't the engine's resolved one (`Intl` rounds `short` to
+ * `long`). A numbering system is no part of the key.
  */
 export const keyOf = (
   resolved: Intl.ResolvedDateTimeFormatOptions,
-  options: Intl.DateTimeFormatOptions | undefined,
-  thin?: boolean
-): string | undefined => {
+  options: Intl.DateTimeFormatOptions | undefined
+): string => {
   const own: { [option: string]: string | number | boolean | undefined } = {
     ...options,
   };
-  const widths: { [value: string]: number } = {
-    numeric: 1,
-    "2-digit": 2,
-    short: 3,
-    long: 4,
-    narrow: 5,
-  };
   const cycle =
     own["hourCycle"] ?? (own["hour12"] === undefined ? "" : own["hour12"] ? "h12" : "h23");
+  const letter = cycle ? (String(cycle)[1]! < "2" ? "h" : "H") : "j";
   const table: [string, string][] = [
     ["weekday", "E"],
+    ["era", "G"],
     ["year", "y"],
     ["month", "M"],
     ["day", "d"],
-    ["hour", cycle ? (String(cycle)[1]! < "2" ? "h" : "H") : "j"],
+    ["dayPeriod", "B"],
+    ["hour", letter],
     ["minute", "m"],
     ["second", "s"],
+    ["fractionalSecondDigits", "f"],
+    ["timeZoneName", "z"],
   ];
   const fields = table
-    .map(([field, letter]) => (own[field] ? letter + widths[String(own[field])] : ""))
+    .map(([field, key]) =>
+      own[field]
+        ? key + (field === "dayPeriod" ? "" : (widths[String(own[field])] ?? own[field]))
+        : ""
+    )
     .join("");
   const date = own["dateStyle"];
   const time = own["timeStyle"];
   const key =
     date || time
-      ? `.${date ? String(date)[0]!.toUpperCase() : ""}${time ? String(time)[0] : ""}`
-      : fields;
+      ? `.${date ? String(date)[0]!.toUpperCase() : ""}${time ? String(time)[0] + (cycle ? letter : "") : ""}`
+      : fields || (options ? "y1M1d1" : ".M");
 
-  const near = thin
-    ? own["era"]
-      ? "y1M4"
-      : own["dayPeriod"]
-        ? ".s"
-        : own["fractionalSecondDigits"]
-          ? ".m"
-          : ""
-    : "";
+  return resolved.calendar === defaultCalendar(resolved.locale)
+    ? key
+    : `${key}@${resolved.calendar}`;
+};
 
-  if (
-    !near &&
-    (key.includes("undefined") ||
-      (!thin &&
-        (resolved.calendar !== defaultCalendar(resolved.locale) ||
-          own["timeZoneName"] ||
-          own["era"] ||
-          own["dayPeriod"] ||
-          own["fractionalSecondDigits"] ||
-          own["numberingSystem"] ||
-          ((date || time) && cycle))))
-  )
-    return;
+/**
+ * The key a range's thin spaces are looked up by (`thinOf`): the options' fields without the ones
+ * `Intl` writes the same (a width of the year or day, an era's), `T` and the time's (the hour cycle
+ * `h` or `H`, `n` minutes, `s` seconds, `z` a time zone name, `B` a day period, `f` fractions) for
+ * the options with a time, the date's (`E3` a weekday, `G` an era, `y`, `M1`, `M2`, `M3` or `M4` a
+ * month, `d`, or `S` and the style's first letter) for the others, and the calendar's (`@h`, `@c`,
+ * `@g`).
+ */
+export const thinKey = (
+  resolved: Intl.ResolvedDateTimeFormatOptions,
+  options: Intl.DateTimeFormatOptions | undefined
+): string => {
+  const own: { [option: string]: string | number | boolean | undefined } = { ...options };
+  const date = own["dateStyle"];
+  const time = own["timeStyle"];
+  const clock =
+    (own["hour"] || time ? (/h2/.test(String(resolved.hourCycle)) ? "H" : "h") : "") +
+    (own["minute"] || time ? "n" : "") +
+    (own["second"] || (time && time !== "short") ? "s" : "") +
+    (own["timeZoneName"] || time === "full" || time === "long" ? "z" : "") +
+    (own["dayPeriod"] ? "B" : "") +
+    (own["fractionalSecondDigits"] ? "f" : "");
+  const month = String(own["month"]);
 
-  return near || key || (options ? "y1M1d1" : ".M");
+  // NOTE: The calendars write their ranges in three ways: the Gregorian's, the Hebrew's, the Chinese's,
+  // and one the other ones share, `@` and its first letter (`h`, `c`, `g`) follows a date's key.
+  const calendar = /^(gregory|iso8601)$/.test(resolved.calendar)
+    ? ""
+    : `@${/^(hebrew|chinese)$/.test(resolved.calendar) ? resolved.calendar[0] : "g"}`;
+
+  const days = date
+    ? `S${String(date)[0]}`
+    : `${own["weekday"] ? "E" + (own["weekday"] === "long" ? 4 : 3) : ""}${own["era"] ? "G" : ""}${own["year"] ? "y" : ""}${own["month"] ? "M" + (month === "long" ? 4 : month === "numeric" ? 1 : month === "2-digit" ? 2 : 3) : ""}${own["day"] ? "d" : ""}`;
+
+  // NOTE: Options with no field are a medium date for none at all, the numeric date `Intl` writes else.
+  return clock ? `T${clock}` : (days || (options ? "yM1d" : "Sm")) + calendar;
+};
+
+/**
+ * Where a range writes its dash between thin spaces (CLDR 48's text, the older data of Chromium,
+ * Firefox and Safari writes plain ones): `t` is a pack's, `F` and `D` as two digits and
+ * `,key:digit` for each `thinKey` that has another digit than `D`. `F` is 1 when a range with a
+ * time of day has them where the dates differ by a year, a month or a day. A digit's bits are the
+ * places the dates differ the most in (year 1, month 2, day 4, or for a key with a time: a day
+ * period 1, the hour 2, the minute 4). The result is asked for the place the dates differ the most
+ * in (a function: it is not read when no place has thin spaces).
+ */
+export const thinOf = (
+  t: string | undefined,
+  resolved: Intl.ResolvedDateTimeFormatOptions,
+  options: Intl.DateTimeFormatOptions | undefined
+): ((place: () => number) => boolean) => {
+  const key = thinKey(resolved, options);
+  const [first = "", ...found] = (t ?? "").split(",");
+  const digit = parseInt(
+    found.find((item) => item.startsWith(`${key}:`))?.slice(key.length + 1) ?? first[1] ?? "0",
+    16
+  );
+  const fallback = first[0] === "1";
+
+  // NOTE: perf, the place is not read (it formats both dates) when no place has thin spaces.
+  return !digit && !fallback
+    ? () => false
+    : (place) => {
+        const at = place();
+
+        return key[0] === "T"
+          ? at < 3
+            ? fallback
+            : ((digit >> (at - 3)) & 1) === 1
+          : at < 3 && ((digit >> at) & 1) === 1;
+      };
 };
 
 /**
@@ -277,10 +361,14 @@ export const patternText = (
 ): string | undefined => {
   const resolved = format.resolvedOptions();
   const style = keyOf(resolved, options);
-  if (!style) return;
 
   const choices = (patterns[style] ?? "").split("|");
-  let place = difference(resolved.timeZone, patterns["c"] ?? resolved.calendar, start, end);
+  let place = difference(
+    resolved.timeZone,
+    (!options?.calendar && patterns["c"]) || resolved.calendar,
+    start,
+    end
+  );
 
   // NOTE: `~` is the pattern before it.
   while (choices[place] === "~") place--;
@@ -298,7 +386,7 @@ export const patternText = (
 
     if (char === "\\") written += pattern[++at];
     else if (field) {
-      const own = text(format, resolved, patterns, char, seen.has(field) ? end : start);
+      const own = text(format, resolved, patterns, options, char, seen.has(field) ? end : start);
 
       // NOTE: A field's second place is the end's. The pack's names are the engine's text and
       // CLDR's (`AM>a. m.|PM>p. m.`), a format's own (`P.s`) first.
