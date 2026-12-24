@@ -33,11 +33,7 @@ import {
   onTestFinished,
   vi,
 } from "vitest";
-import { temporalCache as cache } from "./helpers.js";
-
-const node = Boolean(
-  (<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node
-);
+import { isNode, temporalCache as cache } from "./helpers.js";
 
 const yuga = base.with(customParseFormat, inputs, diff, locales, bounds, conversions, weeks);
 
@@ -229,7 +225,7 @@ describe("augment", () => {
     expect(withLeap.with()).toBe(withLeap);
   });
 
-  it.runIf(node)("combines with a factory that has augment", async () => {
+  it.runIf(isNode)("combines with a factory that has augment", async () => {
     const { yuga: root, core } = await freshAugment();
     const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
     const { isDST: dst } = await import("@/addons/is-dst/index.js");
@@ -238,7 +234,7 @@ describe("augment", () => {
     expect(core.with(leap)(root)("2024-05-15").isLeapYear()).toBe(true);
   });
 
-  it.runIf(node)("changes every factory, the ones made before too", async () => {
+  it.runIf(isNode)("changes every factory, the ones made before too", async () => {
     const { yuga: root, core } = await freshAugment();
     const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
     const { isDST: dst } = await import("@/addons/is-dst/index.js");
@@ -277,7 +273,7 @@ describe("augment", () => {
     expect(received[0]).toBe(Object.getPrototypeOf(root.with(leap)("2024-05-15").constructor));
   });
 
-  it.runIf(node)("replaces a method of core, and runs every function in order", async () => {
+  it.runIf(isNode)("replaces a method of core, and runs every function in order", async () => {
     const { yuga: root } = await freshAugment();
     const calls: number[] = [];
     const child = root.with();
@@ -303,7 +299,7 @@ describe("augment", () => {
     expect(child("2024-05-15T10:00:00Z", { utc: true }).daysInMonth()).toBe(1031);
   });
 
-  it.runIf(node)(
+  it.runIf(isNode)(
     "reaches the methods addons wrap, in factories made before and after",
     async () => {
       const { yuga: root } = await freshAugment();
@@ -340,7 +336,7 @@ describe("augment", () => {
     }
   );
 
-  it.runIf(node)("reaches the methods custom chronologies wrap", async () => {
+  it.runIf(isNode)("reaches the methods custom chronologies wrap", async () => {
     const { yuga: root } = await freshAugment();
     const { customChronology } = await import("@/addons/custom-chronology/index.js");
     const before = root.with(customChronology);
@@ -367,7 +363,7 @@ describe("augment", () => {
     }
   });
 
-  it.runIf(node)("warns once per key in development, and not for quiet", async () => {
+  it.runIf(isNode)("warns once per key in development, and not for quiet", async () => {
     const { yuga: root } = await freshAugment();
 
     root.augment({ silent: () => {} }, { quiet: true });
@@ -383,7 +379,7 @@ describe("augment", () => {
     expect(messages.some((message) => message.includes("`with`"))).toBe(true);
   });
 
-  it.runIf(node)("says nothing in production, or without a process", async () => {
+  it.runIf(isNode)("says nothing in production, or without a process", async () => {
     const { yuga: root } = await freshAugment();
 
     vi.stubEnv("NODE_ENV", "production");
@@ -394,7 +390,7 @@ describe("augment", () => {
     expect(augmentWarnings()).toEqual([]);
   });
 
-  it.runIf(node)("does nothing for an addon, or for what isn't a function", async () => {
+  it.runIf(isNode)("does nothing for an addon, or for what isn't a function", async () => {
     const { yuga: root, defineAddon: define } = await freshAugment();
     const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
     const ran: unknown[] = [];

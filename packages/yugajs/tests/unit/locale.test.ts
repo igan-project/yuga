@@ -33,7 +33,7 @@ import "moment/locale/pl.js";
 import "moment/locale/ru.js";
 import "moment/locale/uk.js";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { checkRatio } from "./helpers.js";
+import { checkRatio, isNode } from "./helpers.js";
 
 const yuga = base.with(localesAddon, formatAddon, customParseFormat, bounds);
 
@@ -1656,9 +1656,7 @@ describe("yuga.locale, the word packs of a language", () => {
   });
 
   // NOTE: Node.js only: a browser's bundler replaces `process.env.NODE_ENV`, a stub doesn't reach it.
-  it.runIf(
-    Boolean((<{ process?: { versions?: { node?: string } } }>globalThis).process?.versions?.node)
-  )("should not warn in production", async () => {
+  it.runIf(isNode)("should not warn in production", async () => {
     const intl = base.with(localesAddon, bounds, formatAddon);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
