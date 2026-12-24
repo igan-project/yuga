@@ -4,14 +4,10 @@ export default <yuga.RangePack>{
   kind: "range",
   tag: "ca",
   range: {
-    ".Fm":
-      "X, D 6 del 1, a les J:N:S – X, D 6 del 1, a les J:N:S|~|X, D 5 del 1, a les J:N:S – X, D 5 del 1, a les J:N:S",
-    ".Fs":
-      "X, D 6 del 1, a les J:N – X, D 6 del 1, a les J:N|~|X, D 5 del 1, a les J:N – X, D 5 del 1, a les J:N",
-    ".Lm":
-      "D 6 del 1, a les J:N:S – D 6 del 1, a les J:N:S|~|D 5 del 1, a les J:N:S – D 5 del 1, a les J:N:S",
-    ".Ls":
-      "D 6 del 1, a les J:N – D 6 del 1, a les J:N|~|D 5 del 1, a les J:N – D 5 del 1, a les J:N",
+    ".Fm": "X, D 6 del 1, a les J:N:S – X, D 6 del 1, a les J:N:S|~|~",
+    ".Fs": "X, D 6 del 1, a les J:N – X, D 6 del 1, a les J:N|~|~",
+    ".Lm": "D 6 del 1, a les J:N:S – D 6 del 1, a les J:N:S|~|~",
+    ".Ls": "D 6 del 1, a les J:N – D 6 del 1, a les J:N|~|~",
     ".M": "D 5 1 – D 5 1|D 5 – D 5 1|D–D 5 1|D 5 1|~",
     ".Mm": "D 5 del 1, J:N:S – D 5 del 1, J:N:S|~|~|D 5 del 1, J:N:S – J:N:S|~",
     ".Ms": "D 5 del 1, J:N – D 5 del 1, J:N|~|~|D 5 del 1, J:N–J:N|~",

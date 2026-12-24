@@ -4,7 +4,7 @@ export default <yuga.RangePack>{
   kind: "range",
   tag: "hr-BA",
   range: {
-    ".M": "E. 5 1. – E. 5 1.|E. 5 – E. 5 1.|D. – D. 5 1.|D. 5 1.|~",
+    ".M": "E. 5 1. – E. 5 1.|E. 5 – E. 5 1.|E. – E. 5 1.|D. 5 1.|~",
     ".M@hebrew": "D. 5 1. – D. 5 1. G|D. 5 – D. 5 1. G|D. – D. 5 1. G|D. 5 1. G|~",
     ".Mm": "D. 5 1. K:N:S – D. 5 1. K:N:S|~|~|D. 5 1. K:N:S – K:N:S|~",
     ".Ms": "D. 5 1. K:N – D. 5 1. K:N|~|~|D. 5 1. K:N – K:N|~",

@@ -3,7 +3,15 @@
 // `src/addons/interval/range.ts`, and for each locale the patterns and names where an engine writes
 // something else. The text of Firefox, Chromium and both WebKits is made the text of Node.js.
 import type * as Range from "../../src/addons/interval/range.ts";
-import { hourPeriodLocales, options, pairs, periodNames, tagOf, tags } from "./options.ts";
+import {
+  hourPeriodLocales,
+  options,
+  pairs,
+  periodNames,
+  tagOf,
+  tags,
+  widthPairs,
+} from "./options.ts";
 import type { Probe, RawProbe } from "./probe.ts";
 
 /**
@@ -90,6 +98,94 @@ const patternsOf = (
   const failed: { [reason: string]: number } = {};
   const fail = (reason: string) => (failed[reason] = (failed[reason] ?? 0) + 1);
 
+  // NOTE: Whether a letter writes a field of a date as `text`, by the library's own `patternText`.
+  const writes = (
+    format: Intl.DateTimeFormat,
+    date: number,
+    token: string,
+    style: string,
+    option: Intl.DateTimeFormatOptions | undefined,
+    text: string
+  ): boolean => {
+    const got = patternText(
+      format,
+      date,
+      date,
+      new Proxy(
+        {},
+        {
+          get: (_target, field) =>
+            field === style
+              ? `${"|".repeat(6)}${token}`
+              : field === "P" || field === "n" || field === "c" || field === "Q"
+                ? undefined
+                : token,
+        }
+      ),
+      option
+    );
+
+    return token === "Q" ? got?.toLowerCase() === text.toLowerCase() : got === text;
+  };
+
+  // NOTE: The dates of a probe can be written by letters of more than one width (`5` and `6` in
+  // May). The ones that write the most of Node.js's text for the other ranges of the same place
+  // are kept, so a text no letter writes (a padding no width has) doesn't decide the others.
+  const byWidth = (
+    format: Intl.DateTimeFormat,
+    items: Item[],
+    parts: [string, string, ...unknown[]][],
+    depth: number,
+    style: string,
+    option: Intl.DateTimeFormatOptions | undefined,
+    calendar: string
+  ): void => {
+    if (!items.some((item) => item.set && item.set.length > 1)) return;
+
+    const scores = items.map(() => new Map<string, number>());
+
+    for (const [start, end] of widthPairs) {
+      if (difference("UTC", calendar, start, end) !== depth) continue;
+
+      const own = format.formatRangeToParts(start, end);
+
+      // NOTE: A range written another way (another day period, say) says nothing of this one.
+      if (
+        own.length !== parts.length ||
+        own.some(
+          ({ type, value }, at) =>
+            type !== parts[at]![0] || (type === "literal" && value !== parts[at]![1])
+        )
+      )
+        continue;
+
+      const seen: { [type: string]: boolean } = {};
+
+      for (const [at, { type, value }] of own.entries()) {
+        const { set } = items[at]!;
+
+        if (!set) continue;
+
+        const date = seen[type] ? end : start;
+
+        seen[type] = true;
+
+        if (set.length > 1)
+          for (const token of set)
+            if (writes(format, date, token, style, option, value))
+              scores[at]!.set(token, (scores[at]!.get(token) ?? 0) + 1);
+      }
+    }
+
+    for (const [at, item] of items.entries()) {
+      if (!item.set || !scores[at]!.size) continue;
+
+      const best = Math.max(...scores[at]!.values());
+
+      item.set = item.set.filter((token) => scores[at]!.get(token) === best);
+    }
+  };
+
   for (const locale of tags) {
     const own: { [key: string]: Written } = (out[locale] = {});
 
@@ -149,31 +245,7 @@ const patternsOf = (
 
           const texts = values[type]!;
           const set = choices.filter((token) =>
-            texts
-              .map((_, at) =>
-                patternText(
-                  format,
-                  at ? end : start,
-                  at ? end : start,
-                  new Proxy(
-                    {},
-                    {
-                      get: (_target, field) =>
-                        field === style
-                          ? `${"|".repeat(6)}${token}`
-                          : field === "P" || field === "n" || field === "c" || field === "Q"
-                            ? undefined
-                            : token,
-                    }
-                  ),
-                  option
-                )
-              )
-              .every((text, at) =>
-                token === "Q"
-                  ? text?.toLowerCase() === texts[at]!.toLowerCase()
-                  : text === texts[at]
-              )
+            texts.every((text, at) => writes(format, at ? end : start, token, style, option, text))
           );
 
           if (!set.length) {
@@ -186,6 +258,8 @@ const patternsOf = (
         }
 
         if (bad) continue;
+
+        byWidth(format, items, parts, depth, style, option, resolved.calendar);
 
         const previous = own[key];
         let merged = items;

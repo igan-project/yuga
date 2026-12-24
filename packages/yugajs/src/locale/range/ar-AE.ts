@@ -10,10 +10,8 @@ export default <yuga.RangePack>{
     ".L": "D 5 1 – D 5 1|D 5 – D 5 1|D–D 5 1|D 5 1|~",
     ".Lm": "D 5 1 في H:N:S P – D 5 1 في H:N:S P|~|~|D 5 1، H:N:S P – H:N:S P|~",
     ".Ls": "D 5 1 في H:N P – D 5 1 في H:N P|~|~|D 5 1، H:N P – H:N P|D 5 1، H:N–H:N P",
-    ".Mm":
-      "E‏/4‏/1، H:N:S P – E‏/4‏/1، H:N:S P|~|D‏/4‏/1، H:N:S P – D‏/4‏/1، H:N:S P|D‏/3‏/1، H:N:S P – H:N:S P|~",
-    ".Ms":
-      "E‏/4‏/1، H:N P – E‏/4‏/1، H:N P|~|D‏/4‏/1، H:N P – D‏/4‏/1، H:N P|D‏/4‏/1، H:N P – H:N P|D‏/4‏/1، H:N–H:N P",
+    ".Mm": "E‏/4‏/1، H:N:S P – E‏/4‏/1، H:N:S P|~|~|D‏/3‏/1، H:N:S P – H:N:S P|~",
+    ".Ms": "E‏/4‏/1، H:N P – E‏/4‏/1، H:N P|~|~|E‏/4‏/1، H:N P – H:N P|E‏/4‏/1، H:N–H:N P",
     ".Sm": "D‏/3‏/1، H:N:S P – D‏/3‏/1، H:N:S P|~|~|D‏/3‏/1، H:N:S P – H:N:S P|~",
     ".Ss": "D‏/3‏/1، H:N P – D‏/3‏/1، H:N P|~|~|D‏/3‏/1، H:N P – H:N P|D‏/3‏/1، H:N–H:N P",
     ".m": "D‏/3‏/1، H:N:S P – D‏/3‏/1، H:N:S P|~|~|H:N:S P – H:N:S P|~",
