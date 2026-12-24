@@ -260,51 +260,70 @@ export const keyOf = (
 };
 
 /**
- * The key a range's thin spaces are looked up by (`thinOf`): the options' fields without the ones
- * `Intl` writes the same (a width of the year or day, an era's), `T` and the time's (the hour cycle
- * `h` or `H`, `n` minutes, `s` seconds, `z` a time zone name, `B` a day period, `f` fractions) for
- * the options with a time, the date's (`E3` a weekday, `G` an era, `y`, `M1`, `M2`, `M3` or `M4` a
- * month, `d`, or `S` and the style's first letter) for the others, and the calendar's (`@h`, `@c`,
- * `@g`).
+ * The index a range's thin spaces are looked up by (`thinOf`): the options' fields without the ones
+ * `Intl` writes the same (a width of the year or day, an era's). For the options with a time it is
+ * 496 and the time's (the hour cycle, none, `h` or `H`, then minutes, seconds, a time zone name, a
+ * day period and fractions, a bit each). For the others, the calendar's (the Gregorian's 0, the
+ * Hebrew's 1, the Chinese's 2, the one the other ones share 3) 124 and the date's: a style (120 and
+ * its place in full, long, medium, short) or the fields (a weekday, none, short or long, an era, a
+ * year, a month, none, `1`, `2`, `3` short or `4` long, and a day, in that order as digits of
+ * widths 3, 2, 2, 5 and 2).
  */
 export const thinKey = (
   resolved: Intl.ResolvedDateTimeFormatOptions,
   options: Intl.DateTimeFormatOptions | undefined
-): string => {
+): number => {
   const own: { [option: string]: string | number | boolean | undefined } = { ...options };
   const date = own["dateStyle"];
   const time = own["timeStyle"];
-  const clock =
-    (own["hour"] || time ? (/h2/.test(String(resolved.hourCycle)) ? "H" : "h") : "") +
-    (own["minute"] || time ? "n" : "") +
-    (own["second"] || (time && time !== "short") ? "s" : "") +
-    (own["timeZoneName"] || time === "full" || time === "long" ? "z" : "") +
-    (own["dayPeriod"] ? "B" : "") +
-    (own["fractionalSecondDigits"] ? "f" : "");
+  const clock = [
+    own["minute"] || time,
+    own["second"] || (time && time !== "short"),
+    own["timeZoneName"] || time === "full" || time === "long",
+    own["dayPeriod"],
+    own["fractionalSecondDigits"],
+  ].reduce<number>(
+    (all, flag) => all * 2 + +!!flag,
+    own["hour"] || time ? (/h2/.test(String(resolved.hourCycle)) ? 2 : 1) : 0
+  );
   const month = String(own["month"]);
 
   // NOTE: The calendars write their ranges in three ways: the Gregorian's, the Hebrew's, the Chinese's,
-  // and one the other ones share, `@` and its first letter (`h`, `c`, `g`) follows a date's key.
-  const calendar = /^(gregory|iso8601)$/.test(resolved.calendar)
-    ? ""
-    : `@${/^(hebrew|chinese)$/.test(resolved.calendar) ? resolved.calendar[0] : "g"}`;
+  // and one the other ones share.
+  const calendar =
+    (["gregory", "hebrew", "chinese"].indexOf(resolved.calendar.replace("iso8601", "gregory")) +
+      4) %
+    4;
 
   const days = date
-    ? `S${String(date)[0]}`
-    : `${own["weekday"] ? "E" + (own["weekday"] === "long" ? 4 : 3) : ""}${own["era"] ? "G" : ""}${own["year"] ? "y" : ""}${own["month"] ? "M" + (month === "long" ? 4 : month === "numeric" ? 1 : month === "2-digit" ? 2 : 3) : ""}${own["day"] ? "d" : ""}`;
+    ? 120 + ["full", "long", "medium", "short"].indexOf(String(date))
+    : ((((own["weekday"] ? (own["weekday"] === "long" ? 2 : 1) : 0) * 2 + +!!own["era"]) * 2 +
+        +!!own["year"]) *
+        5 +
+        (own["month"]
+          ? month === "long"
+            ? 4
+            : month === "numeric"
+              ? 1
+              : month === "2-digit"
+                ? 2
+                : 3
+          : 0)) *
+        2 +
+      +!!own["day"];
 
   // NOTE: Options with no field are a medium date for none at all, the numeric date `Intl` writes else.
-  return clock ? `T${clock}` : (days || (options ? "yM1d" : "Sm")) + calendar;
+  return clock ? 496 + clock : calendar * 124 + (days || (options ? 13 : 122));
 };
 
 /**
  * Where a range writes its dash between thin spaces (CLDR 48's text, the older data of Chromium,
- * Firefox and Safari writes plain ones): `t` is a pack's, `F` and `D` as two digits and
- * `,key:digit` for each `thinKey` that has another digit than `D`. `F` is 1 when a range with a
- * time of day has them where the dates differ by a year, a month or a day. A digit's bits are the
- * places the dates differ the most in (year 1, month 2, day 4, or for a key with a time: a day
- * period 1, the hour 2, the minute 4). The result is asked for the place the dates differ the most
- * in (a function: it is not read when no place has thin spaces).
+ * Firefox and Safari writes plain ones): `t` is a pack's, `F` and then a digit for each `thinKey`
+ * (the digit at its place). `F` is 1 when a range with a time of day has them where the dates
+ * differ by a year, a month or a day. A digit's bits are the places the dates differ the most in
+ * (year 1, month 2, day 4, or for a key with a time: a day period 1, the hour 2, the minute 4), the
+ * digits left out at the end are 0. The result is asked for the place the dates differ the most in
+ * (a function: it is not read when no place has thin spaces).
  */
 export const thinOf = (
   t: string | undefined,
@@ -312,12 +331,8 @@ export const thinOf = (
   options: Intl.DateTimeFormatOptions | undefined
 ): ((place: () => number) => boolean) => {
   const key = thinKey(resolved, options);
-  const [first = "", ...found] = (t ?? "").split(",");
-  const digit = parseInt(
-    found.find((item) => item.startsWith(`${key}:`))?.slice(key.length + 1) ?? first[1] ?? "0",
-    16
-  );
-  const fallback = first[0] === "1";
+  const digit = parseInt(t?.[key + 1] ?? "0", 16);
+  const fallback = t?.[0] === "1";
 
   // NOTE: perf, the place is not read (it formats both dates) when no place has thin spaces.
   return !digit && !fallback
@@ -325,7 +340,7 @@ export const thinOf = (
     : (place) => {
         const at = place();
 
-        return key[0] === "T"
+        return key > 495
           ? at < 3
             ? fallback
             : ((digit >> (at - 3)) & 1) === 1
