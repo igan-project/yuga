@@ -188,11 +188,10 @@ type Tag = Intl.Locale & { getWeekInfo(): { firstDay: number } };
  */
 const built = new Set<string>();
 
-/**
- * The locales built out of `Intl` that nothing was merged over: a word pack replaces their names
- * (what the engine writes), it only fills in the ones that have anything of their own.
- */
-const pristine = new WeakSet<yuga.Locale>();
+// NOTE: The locales built out of `Intl`, their packed copies and partials of `define` over them,
+// each with the keys the app defined: what `Intl` wrote a pack replaces. A locale that isn't here
+// is entirely the app's.
+const definedKeys = new WeakMap<yuga.Locale, string[]>();
 
 /**
  * The number of each pack handed to a factory, for the factories made with it to be told apart
@@ -206,6 +205,10 @@ const idOf = (pack: object): number => numbers.get(pack) ?? (numbers.set(pack, +
  * Whether the first tag refused at the limit was reported, once per process.
  */
 let isWarned = false;
+
+// NOTE: A tag without its `-u-` extension: packs are for the words, the extension only sets options
+// (digits, calendar, hour cycle).
+const plain = (tag: string): string => tag.replace(/(-x-.*)|-u(-\w\w+)+/i, "$1");
 
 /**
  * A lowercase locale tag without its calendar: every `ca` key of its `-u` extension, with or
@@ -226,11 +229,11 @@ const withoutCalendar = (tag: string): string =>
   );
 
 // NOTE: The names of an `Intl` locale that are read from other names: [key, the key it reads].
-const derived = [
-  ["weekdaysMin", "weekdaysShort"],
-  ["$monthsShort", "monthsShort"],
-  ["$months", "months"],
-] as const;
+const sources: Record<string, string> = {
+  weekdaysMin: "weekdaysShort",
+  $monthsShort: "monthsShort",
+  $months: "months",
+};
 
 // NOTE: The packs a factory's layer was made with, and those of the layers under it, each with the
 // name it's for: its tag, and the tag it was asked for with (`fr`'s pack for `fr-CA`). Only packs
@@ -246,10 +249,10 @@ const packsOf = new WeakMap<object, (readonly [name: string, pack: yuga.Pack])[]
  * and one that `Intl` rejects.
  */
 const keyOf = (tag: string): string => {
-  let key = tag;
+  let key = plain(tag);
 
   try {
-    const parsed = new Intl.Locale(tag);
+    const parsed = new Intl.Locale(key);
     // NOTE: A bare language when the tag writes out its default script or region alone. Its
     // `language` isn't compared: WebKit's is `iw` for `iw-IL`, whose text is `he-IL`.
     const short = `${parsed.minimize()}`;
@@ -390,7 +393,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         getters
       );
 
-      pristine.add(own);
+      definedKeys.set(own, []);
 
       return own;
     };
@@ -418,7 +421,14 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         object == null
           ? lookup()
           : (objectPrototype === Object.prototype || objectPrototype === null) && lookup();
-      const resolved = base && object ? merge(base, object) : base;
+      let resolved = base;
+
+      if (base && object) {
+        const keys = definedKeys.get(base);
+
+        resolved = merge(base, object);
+        if (keys) definedKeys.set(resolved, keys.concat(Object.getOwnPropertyNames(object)));
+      }
 
       return resolved ? [name, resolved] : undefined;
     };
@@ -450,13 +460,14 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
       let current = own[name];
 
+      const tag = plain(name);
       const key = keyOf(name);
       // NOTE: For each kind, the packs of the name's own tag, else those of the key's tag, else
       // those of another tag of the key, whatever order they were given in (packs of one tag keep
       // theirs: a pack sorts as any other).
       const ranked = held!
-        .filter(([other]) => other === name || keyOf(other) === key)
-        .map(([other, pack]) => <const>[other === name ? "~~" : other === key ? "~" : other, pack])
+        .filter(([other]) => keyOf(other) === key)
+        .map(([other, pack]) => <const>[other === tag ? "~~" : other === key ? "~" : other, pack])
         .toSorted();
       const best = Object.fromEntries(ranked.map(([rank, pack]) => [pack.kind, rank]));
       const list = ranked.filter(([rank, pack]) => rank === best[pack.kind]);
@@ -467,28 +478,73 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
       own[name] = current;
 
-      const missing: Omit<yuga.WordsPack, "kind" | "tag"> = Object.fromEntries(
-        Object.entries<yuga.WordsPack[keyof yuga.WordsPack]>(
-          Object.assign({}, ...list.map(([, pack]) => pack))
-        ).filter(
-          ([part]) =>
+      const keys = definedKeys.get(current);
+      // NOTE: What the app defined: all a complete locale of its own has.
+      const defined: (string | undefined)[] = keys ?? Object.getOwnPropertyNames(current);
+      // NOTE: A digit system changes the digits some names have (Chinese months), another hour cycle
+      // the templates and range patterns with an hour: the engine writes those.
+      const hasDigits = /-u.*-nu-/i.test(name);
+      const hasCycle = /-hc-/i.test(name);
+      const digits = (words: unknown): boolean =>
+        hasDigits && Array.isArray(words) && /\p{Nd}/u.test(words.join());
+      const pieces: Record<string, unknown> = Object.assign({}, ...list.map(([, pack]) => pack));
+      // NOTE: The app's templates are added to the pack's, one by one.
+      const formats = <Record<string, string> | undefined>(
+        (keys?.includes("formats")
+          ? (<Record<string, unknown>>(<unknown>current))["formats"]
+          : undefined)
+      );
+
+      // cspell:ignore HIJK
+      for (const part of ["formats", "range"])
+        if (pieces[part])
+          pieces[part] = Object.fromEntries(
+            Object.entries(<Record<string, string>>pieces[part]).filter(
+              ([entry, value]) =>
+                // NOTE: Nor the short form (`lll`) of a template the app defined.
+                !formats?.[entry.toUpperCase()] &&
+                // NOTE: A range pack writes other numbers as Latin ones, and its numbering system
+                // (`n`) would replace the one the tag asks for.
+                !(
+                  part === "range" &&
+                  hasDigits &&
+                  (entry === "n" || /-u.*-nu-(?!latn)/i.test(name))
+                ) &&
+                // NOTE: An hour letter outside the literals. A key of one letter is the numbering
+                // system or the calendar, a `>` is in the names.
+                !(
+                  hasCycle &&
+                  entry.length > 1 &&
+                  /[HIJK]/i.test(value.replace(/\\.|\[[^\]]*]|.*>.*/g, ""))
+                )
+            )
+          );
+
+      const missing: Record<string, unknown> = Object.fromEntries(
+        Object.entries(pieces).filter(
+          ([part, value]) =>
             part !== "kind" &&
             part !== "tag" &&
-            (!/-u-(?:[a-z0-9]+-)*?(?:hc|nu)-/i.test(name) ||
-              !/^\$?(?:months|weekdays|formats|meridiem)/.test(part)) &&
-            (pristine.has(current!) || !Object.hasOwn(current!, part))
+            // NOTE: Nor names with digits, and no `$months: undefined` over the engine's then.
+            !digits(value ?? pieces[sources[part]!]) &&
+            // NOTE: Nor a name read from one the app defined, that one is read from the app's.
+            !defined.includes(part) &&
+            !defined.includes(sources[part])
         )
       );
 
+      if (formats) missing["formats"] = { ...(<object>pieces["formats"]), ...formats };
+
       if (Object.keys(missing).length) {
-        const packed = (own[name] = merge(current!, missing));
+        const packed = (own[name] = merge(current, missing));
 
-        if (pristine.has(current!)) {
-          pristine.add(packed);
+        if (keys) {
+          definedKeys.set(packed, keys);
 
-          for (const [read, source] of derived)
-            if (source in missing && !(read in missing))
+          for (const read in sources) {
+            if (!(read in missing) && !defined.includes(read))
               Object.defineProperty(packed, read, getters[read]!);
+          }
         }
       }
 
@@ -610,7 +666,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
             (kind, bit) => mask & (1 << bit) && takesPack(factory, kind)
           ) &&
           base &&
-          pristine.has(base[1])
+          definedKeys.has(base[1])
         ) {
           // NOTE: Taken apart so the bundle has no `console.` call (see `fromIntl`).
           const { warn: report } = console;
@@ -672,7 +728,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       // NOTE: A pack of another key is for the tag asked too (`fr`'s for `fr-CA`).
       const entries = found.flatMap(([other, pack]) =>
         (keyOf(other) === keyOf(tag) ? [other] : [other, tag]).map(
-          (name) => <const>[withoutCalendar(name.toLowerCase()), pack]
+          (name) => <const>[plain(name.toLowerCase()), pack]
         )
       );
 
