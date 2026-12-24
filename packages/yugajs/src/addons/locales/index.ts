@@ -700,7 +700,10 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
           : Promise.resolve(derive(l, tags, <Found[]>all));
 
         // NOTE: Only a call that resolves is kept (a pack that failed to load isn't one).
-        void promise.then(() => made.size < 512 && made.set(key, { l, promise }), () => {});
+        void promise.then(
+          () => made.size < 512 && made.set(key, { l, promise }),
+          () => {}
+        );
 
         return promise;
       })
