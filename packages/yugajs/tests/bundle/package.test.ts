@@ -189,6 +189,24 @@ describe("Exports", () => {
         .map((file) => file.replace(/\.ts$/, ""))
         .toSorted()
     );
+    // NOTE: The list the development warning reads is made with the entries (`locale-packs:update`): each
+    // tag with the kinds its entry imports.
+    const kinds = ["words", "duration", "range", "recurrence"];
+
+    expect(read("src/shared/locale-tags.ts").match(/(?<=export default ").*(?=")/)?.[0]).toBe(
+      localeEntries
+        .toSorted()
+        .map((tag) => {
+          const entry = read(`src/locale/${tag}.ts`);
+          const mask = kinds.reduce(
+            (bits, kind, index) => bits | (entry.includes(`from "./${kind}/`) ? 1 << index : 0),
+            0
+          );
+
+          return `${tag}:${mask.toString(16)}`;
+        })
+        .join(" ")
+    );
     expect(packs.toSorted()).toEqual(
       readdirSync(fromRoot("src/locale/recurrence"))
         .map((file) => file.replace(/\.ts$/, ""))
