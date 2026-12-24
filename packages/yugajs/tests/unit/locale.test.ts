@@ -1519,24 +1519,102 @@ describe("yuga.locale, a tag, a pack or packs", () => {
 const has = (tag: string) => Intl.DateTimeFormat.supportedLocalesOf(tag).length > 0;
 
 describe("date.locale, the warning of a factory without packs", () => {
-  it.skipIf(!has("fy"))(
-    "should warn once per tag in development when an instance asks for a locale built out of Intl",
+  it.skipIf(!has("ky"))(
+    "should warn once per tag in development when an instance asks for a locale that has packs",
     () => {
       const intl = make();
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
       try {
-        intl("2024-05-15").locale("fy");
-        intl("2024-05-16").locale("fy");
-        intl("2024-05-16").locale("FY");
+        intl("2024-05-15").locale("ky");
+        intl("2024-05-16").locale("ky");
+        intl("2024-05-16").locale("KY");
 
-        expect(about(warn, "fy")).toHaveLength(1);
-        expect(String(warn.mock.calls[0]![0])).toContain("has no packs");
+        expect(about(warn, "ky")).toHaveLength(1);
+        expect(String(about(warn, "ky")[0])).toContain("has no packs");
+        expect(String(about(warn, "ky")[0])).toContain("yugajs/locale/ky and pass them");
       } finally {
         warn.mockRestore();
       }
     }
   );
+
+  it.skipIf(!has("fy"))("should not warn for a language that has no packs to import", () => {
+    const intl = make();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      intl("2024-05-15").locale("fy");
+      intl("2024-05-15").locale("fy-NL");
+
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("should name the entry the app can import, by the canonical tag", () => {
+    const intl = make();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      intl("2024-05-15").locale("en-gb");
+      intl("2024-05-15").locale("pl-u-ca-hebrew");
+
+      expect(String(about(warn, "en-gb")[0])).toContain("yugajs/locale/en-GB and pass them");
+      expect(String(about(warn, "pl-u-ca-hebrew")[0])).toContain("yugajs/locale/pl and pass them");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it.skipIf(!has("zu"))(
+    "should not warn when the entry holds only kinds of packs the factory does not take",
+    () => {
+      const intl = make();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      try {
+        intl("2024-05-15").locale("zu");
+
+        expect(about(warn, "zu")).toEqual([]);
+      } finally {
+        warn.mockRestore();
+      }
+    }
+  );
+
+  it("should not name the pack of a language for a region that has none of its own", () => {
+    const intl = make();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      intl("2024-05-15").locale("de-LI");
+
+      expect(about(warn, "de-LI")).toEqual([]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it.skipIf(!has("ky"))("should name a pack that changes the text of the tag", () => {
+    const intl = make();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      const before = intl("2024-05-15").locale("ky").format("ddd");
+
+      expect(about(warn, "ky")).toHaveLength(1);
+      expect(
+        intl
+          .locale("ky", [{ ...marked, tag: "ky" }])("2024-05-15")
+          .locale("ky")
+          .format("ddd")
+      ).not.toBe(before);
+    } finally {
+      warn.mockRestore();
+    }
+  });
 
   it("should not warn when the factory was given the packs of the tag or of its language", () => {
     const intl = make();
@@ -1566,6 +1644,8 @@ describe("date.locale, the warning of a factory without packs", () => {
       intl.define({ locales: { "warn-own": { ...yuga.en, name: "warn-own" } } });
       intl("2024-05-15").locale("warn-own");
       intl("2024-05-15").locale("not a tag!");
+      intl("2024-05-15").locale("");
+      intl("2024-05-15").locale("e");
 
       expect(warn).not.toHaveBeenCalled();
     } finally {

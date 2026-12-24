@@ -58,6 +58,8 @@ const tags = [...new Set(Object.values(packs).flatMap((set) => Array.from(set)))
   a < b ? -1 : 1
 );
 const files: Record<string, string> = {};
+// NOTE: The kinds each entry holds, as bits of `kinds` (`words` 1, `duration` 2, `range` 4, `recurrence` 8).
+const masks: Record<string, number> = {};
 
 for (const tag of tags) {
   const names = chainOf(tag);
@@ -67,6 +69,7 @@ for (const tag of tags) {
     return name ? [{ kind, name }] : [];
   });
 
+  masks[tag] = found.reduce((mask, { kind }) => mask | (1 << kinds.indexOf(kind)), 0);
   files[`${tag}.ts`] = `import { type yuga } from "yugajs";
 ${found.map(({ kind, name }) => `import ${kind} from "./${kind}/${name}.js";`).join("\n")}
 
@@ -76,10 +79,29 @@ export default <yuga.LocalePack>{ tag: ${JSON.stringify(tag)}, packs: [${found.m
 
 for (const [file, text] of Object.entries(files)) writeFileSync(new URL(file, root), text);
 
-execFileSync("pnpm", ["exec", "oxfmt", "packages/yugajs/src/locale"], {
-  cwd: new URL("../../../", import.meta.url),
-  stdio: "inherit",
-});
+// NOTE: The tags that have an entry, for the development warning of the locales addon (it names a
+// pack the app can import, and says nothing for a language that has none): one string, it is read
+// only in development.
+const list = new URL("../src/shared/locale-tags.ts", import.meta.url);
+
+writeFileSync(
+  list,
+  `// NOTE: Made by \`scripts/locale-packs.ts\`, do not edit it.
+/**
+ * The tags that have a \`yugajs/locale/<tag>\` entry with the kinds of packs each holds (\`tag:mask\`, a hex digit of bits: words 1, duration 2, range 4, recurrence 8), separated by spaces. Read in development only.
+ */
+export default ${JSON.stringify(tags.map((tag) => `${tag}:${masks[tag]!.toString(16)}`).join(" "))};
+`
+);
+
+execFileSync(
+  "pnpm",
+  ["exec", "oxfmt", "packages/yugajs/src/locale", "packages/yugajs/src/shared/locale-tags.ts"],
+  {
+    cwd: new URL("../../../", import.meta.url),
+    stdio: "inherit",
+  }
+);
 
 const stale = readdirSync(root).filter((file) => file.endsWith(".ts") && !(file in files));
 
