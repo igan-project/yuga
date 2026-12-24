@@ -1,10 +1,12 @@
 import { type yuga } from "yugajs";
 import parent from "./en-001.js";
+import serves from "../serves/en-150.js";
 
 export default <yuga.WordsPack>{
   ...parent,
   kind: "words",
   tag: "en-150",
+  serves,
   formats: {
     LT: "HH:mm",
     LTS: "HH:mm:ss",

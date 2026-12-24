@@ -1,5 +1,3 @@
-import { chainOf } from "../../shared/locale-chain.js";
-
 // NOTE: perf, building a formatter to read the locale it resolves to is slow, a name is resolved once
 // (bounded, the names are the caller's).
 const ancestors = new Map<string, string>();
@@ -9,10 +7,19 @@ const ancestors = new Map<string, string>();
  *
  * @internal
  */
-export const resetAncestors = (): void => ancestors.clear();
+export const resetAncestors = (): void => {
+  ancestors.clear();
+};
 
-const has = (tag: string): boolean =>
-  new Intl.DateTimeFormat(tag).resolvedOptions().locale.toLowerCase() === tag.toLowerCase();
+export const has = (tag: string): boolean => {
+  try {
+    return (
+      new Intl.DateTimeFormat(tag).resolvedOptions().locale.toLowerCase() === tag.toLowerCase()
+    );
+  } catch {
+    return true;
+  }
+};
 
 /**
  * The locale `Intl` formats a name in, when it knows it: the name's own data, or (an older ICU
@@ -30,12 +37,24 @@ export const ancestorOf = (name: string): string => {
 
   if (!found) {
     const [base = name] = name.split(/-(?=[0-9a-z]-)/i);
-    const script = /-[A-Z][a-z]{3}(-|$)/.test(base);
+    // NOTE: A name with a script truncates without the data of parents (`yue-Hant-CN` is
+    // `yue-Hant`), the language alone is no ancestor to name, `Intl` falls back to it by itself.
+    // NOTE: The language and region are the same locale only of their likely script (`zh-CN` isn't
+    // `zh-Hant-CN`'s). A script written in lowercase (a lowercased name) gives no language-script.
+    const [, language, script, region] =
+      /^([a-z]+)-([a-z]{4})(?:-([a-z]{2}|\d{3}))?/i.exec(base) ?? [];
+    const short = `${language}-${region}`;
+    const truncated = script
+      ? [
+          region &&
+            new Intl.Locale(short).maximize().script?.toLowerCase() === script.toLowerCase() &&
+            short,
+          /^[A-Z]/.test(script) && `${language}-${script}`,
+        ]
+      : [];
     const own = has(base)
       ? base
-      : (chainOf(base).find(
-          (tag) => tag !== base && (script || /^[a-z]+-(\d{3}|[A-Z]{2})$/.test(tag)) && has(tag)
-        ) ?? base);
+      : (truncated.find((tag) => tag && tag !== base && has(tag)) ?? base);
 
     if (ancestors.size > 512) ancestors.clear();
 

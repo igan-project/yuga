@@ -1,3 +1,4 @@
+import { intlTag } from "../locales/intl-name.js";
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { format } from "yugajs/addons/format";
 import { templateFor } from "../../shared/localized-format.js";
@@ -128,7 +129,7 @@ export const calendar: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         // NOTE: A locale `Intl` has no data for (a custom locale's "x_y") uses English, the same as Day.js,
         // and so does `en` in any chronology (see `intlNameOf`).
-        const name = intlNameOf(locale.name);
+        const name = intlNameOf(intlTag(locale));
 
         if (name === "en") return this.format(english[bucket]);
         if (bucket === "sameElse") return this.format(templateFor(locale, "L"));

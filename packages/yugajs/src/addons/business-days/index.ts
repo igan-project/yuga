@@ -1,7 +1,7 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
 import { locales } from "yugajs/addons/locales";
-import { intlName } from "../locales/intl-name.js";
+import { intlName, intlTag } from "../locales/intl-name.js";
 
 // NOTE: The ids of a factory with the addon: its own, and `bounds` that it installs.
 type Id = "businessDays" | "bounds" | "locales";
@@ -243,7 +243,7 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
 
           try {
             weekend = (<Intl.Locale & { getWeekInfo(): { weekend: number[] } }>(
-              new Intl.Locale(intlName(locale.name))
+              new Intl.Locale(intlName(intlTag(locale)))
             )).getWeekInfo().weekend;
           } catch {
             // NOTE: An engine without `getWeekInfo` has Saturday and Sunday (a custom locale is `en`).

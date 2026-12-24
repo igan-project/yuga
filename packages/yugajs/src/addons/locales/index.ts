@@ -3,7 +3,7 @@ import { isYuga } from "../../internal.js";
 import { chainOf } from "../../shared/locale-chain.js";
 import localeTags from "../../shared/locale-tags.js";
 import type { Settings } from "../../utils.js";
-import { ancestorOf } from "./ancestor.js";
+import { ancestorOf, has } from "./ancestor.js";
 import { useAncestor } from "./intl-name.js";
 import { takePacks, takesPack } from "../../shared/packs.js";
 import { en, lazy, locales as registry } from "./registry.js";
@@ -152,6 +152,12 @@ declare module "yugajs" {
           localeOf: (that: Yuga | Config) => Locale;
 
           /**
+           * The name a factory asks `Intl` for when it formats a locale by its name: CLDR's parent
+           * of it when the factory's packs name one and the engine has no data of the tag.
+           */
+          intlOf?: (name: string) => string;
+
+          /**
            * Builds the locale of a name: given a lowercase name and optionally a partial locale
            * object to merge over it, returns the name to register it under (without its calendar)
            * and the locale, or `undefined` when unknown. Never throws.
@@ -192,6 +198,10 @@ const built = new Set<string>();
 // each with the keys the app defined: what `Intl` wrote a pack replaces. A locale that isn't here
 // is entirely the app's.
 const definedKeys = new WeakMap<yuga.Locale, string[]>();
+
+// NOTE: CLDR's parents named by the packs a factory's layer was made with (and those of the layers
+// under it), by the key of the tag they were given for: what each pack serves and its tag.
+const parentsOf = new WeakMap<object, Record<string, (readonly [tag: string, serves: string])[]>>();
 
 /**
  * The number of each pack handed to a factory, for the factories made with it to be told apart
@@ -473,6 +483,23 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       const list = ranked.filter(([rank, pack]) => rank === best[pack.kind]);
 
       if (list.length) current ??= resolve(name)?.[1];
+      const parents = parentsOf.get(settings.p!)?.[key];
+      // NOTE: A written-out script's own language and region (`en-latn-ai` is `en-ai`) comes first.
+      const short = parents && !has(tag) && ancestorOf(tag);
+      const parent =
+        short &&
+        (short === tag || !/^[a-z]+-([a-z]{2}|\d{3})$/i.test(short)) &&
+        // NOTE: The nearest has the shortest list (`en-150`'s, not `en-001`'s).
+        // NOTE: The nearest has the shortest list (`en-150`'s, not `en-001`'s). A language alone is no
+        // parent to name (`no` for `nn-AO`), nor a script's tag for a name without one.
+        parents
+          .toSorted(([, a], [, b]) => a.length - b.length)
+          .find(
+            ([other]) =>
+              (/-[a-z]{4}(-|$)/i.test(tag)
+                ? other.includes("-")
+                : /^[a-z]+-([a-z]{2}|\d{3})$/i.test(other)) && has(other)
+          )?.[0];
 
       if (!current) return;
 
@@ -533,6 +560,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         )
       );
 
+      if (parent) missing["intl"] = parent + name.slice(tag.length);
       if (formats) missing["formats"] = { ...(<object>pieces["formats"]), ...formats };
 
       if (Object.keys(missing).length) {
@@ -541,7 +569,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         if (keys) {
           definedKeys.set(packed, keys);
 
-          for (const read in sources) {
+          for (const read in parent ? getters : sources) {
             if (!(read in missing) && !defined.includes(read))
               Object.defineProperty(packed, read, getters[read]!);
           }
@@ -551,6 +579,11 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       merged.set(own[name]!, registry[name] ?? null);
     };
 
+    $.intlOf = (name) => {
+      if (held) share(name);
+
+      return (<{ intl?: string } | undefined>own[name])?.intl ?? name;
+    };
     $.localeName = (preset, object) => locale(resolve, preset, object, own);
     $.localeOf = (that) => {
       const name = isYuga(that)
@@ -701,15 +734,41 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
     const derive = (l: string, tag: string, all: Found): yuga.Factory => {
       // NOTE: Only the packs of the tag's language (`fr` for `fr-CA`): a pack of another language
-      // would replace the names of this one.
+      // would replace the names of this one, unless it lists this tag (`serves`).
       const names = new Set([tag.toLowerCase()]);
+      // NOTE: The language and region a tag written with a region has, of any script.
+      let written: string | undefined;
 
       try {
-        for (const name of chainOf(tag)) names.add(name.toLowerCase());
+        const { language, script, region } = new Intl.Locale(tag).maximize();
+
+        const short = `${language}-${region}`;
+
+        if (new Intl.Locale(tag).region) written = short.toLowerCase();
+        // NOTE: The language and region (`zh-TW`) name a tag written with a region, of their script.
+        if (new Intl.Locale(tag).region && new Intl.Locale(short).maximize().script === script)
+          names.add(short.toLowerCase());
+        names.add(`${language}-${script}-${region}`.toLowerCase());
+        names.add(`${language}-${script}`.toLowerCase());
+        if (new Intl.Locale(language).maximize().script === script) names.add(language);
       } catch {}
 
+      const served = ([, pack]: Found[number]): string =>
+        typeof pack.serves === "string" ? pack.serves.toLowerCase() : "";
+      // NOTE: CLDR's parents are looked up by the language and region, whatever the script of the
+      // tag (`en-Shaw-GB` has `en-GB`'s).
+      const listedAs = written ? new Set(names).add(written) : names;
+
+      const listed = all.filter((entry) =>
+        served(entry)
+          .split(" ")
+          .some((name) => listedAs.has(name))
+      );
       const found = all.filter(
-        ([name]) => names.has(name.toLowerCase()) || keyOf(name) === keyOf(tag)
+        (entry) =>
+          listed.includes(entry) ||
+          names.has(entry[0].toLowerCase()) ||
+          keyOf(entry[0]) === keyOf(tag)
       );
 
       if (!found.length) return $.derive({ l });
@@ -728,6 +787,15 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       );
 
       packsOf.set(layer, (held ?? []).concat(entries));
+      const before = parentsOf.get(settings.p!);
+
+      parentsOf.set(layer, {
+        ...before,
+        [keyOf(tag)]: (before?.[keyOf(tag)] ?? []).concat(
+          listed.map((entry) => <const>[entry[0], served(entry)])
+        ),
+      });
+
       // NOTE: A pack is part of what the factory is (`$.derive` is memoized by `i`), with the name
       // that has it: the same pack is the same token, another pack of the same tag another one. The
       // tokens are in the order the packs apply (one given again moves to the end), not sorted.

@@ -1,3 +1,6 @@
+import { yuga as olderCore } from "@/index.js";
+import { durationFormat as olderDurationFormat } from "@/addons/duration-format/index.js";
+import { inOlder, parentPack } from "./helpers.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
 // cspell:ignore heure mylocale hanidec mymr tibt
 import { yuga as core, type yuga as yugaType } from "@/index.js";
@@ -1542,5 +1545,17 @@ describe("a duration in a locale name that nothing registered", () => {
 
     expect(() => span.toLocaleString()).not.toThrow();
     expect(typeof span.toLocaleString()).toBe("string");
+  });
+});
+
+describe("a pack's parent in an older ICU", () => {
+  it("should write toLocaleString as the parent does", () => {
+    inOlder(["ja-jp"], () => {
+      const factory = olderCore
+        .with(olderDurationFormat)
+        .locale("en-VG", [parentPack("ja-JP", "en-VG")]);
+
+      expect(factory.duration(5_400_000).toLocaleString({ style: "long" })).toContain("時間");
+    });
   });
 });

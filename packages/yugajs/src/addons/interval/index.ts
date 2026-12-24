@@ -1184,17 +1184,21 @@ const formatter = (
   { $l, $z, $k }: yugaType.Yuga<Id>,
   options: Intl.DateTimeFormatOptions | undefined
 ): Intl.DateTimeFormat => {
+  const intl = (): string => factory.$.intlOf!($l);
   // NOTE: The system's time zone is read for each formatter (about 150 ns, against 40 µs to build
   // one) and keyed by its id: `TZ` can change at runtime, a formatter of the old zone isn't reused
   // (https://github.com/igan-project/yuga/issues/266).
   // NOTE: perf, the default options are the common case, keyed without the settings object.
   if (options == null) {
     const timeZone = $z ?? factory.tz.guess();
-    const key = `${$l} ${$k} ${timeZone}`;
+    const key = `${intl()} ${$k} ${timeZone}`;
 
     return (
       formats.get(key) ??
-      cached(key, () => new Intl.DateTimeFormat(intlName($l), settingsOf($k, timeZone, options)))
+      cached(
+        key,
+        () => new Intl.DateTimeFormat(intlName(intl()), settingsOf($k, timeZone, options))
+      )
     );
   }
 
@@ -1203,12 +1207,12 @@ const formatter = (
   settings.timeZone ??= factory.tz.guess();
   const entries = Object.entries(settings);
   const key = entries.every(([, value]) => primitives.has(typeof value))
-    ? `${$l} ${JSON.stringify(entries.map(([name, value]) => [name, typeof value, value]))}`
+    ? `${intl()} ${JSON.stringify(entries.map(([name, value]) => [name, typeof value, value]))}`
     : undefined;
 
   return key === undefined
-    ? new Intl.DateTimeFormat(intlName($l), settings)
-    : cached(key, () => new Intl.DateTimeFormat(intlName($l), settings));
+    ? new Intl.DateTimeFormat(intlName(intl()), settings)
+    : cached(key, () => new Intl.DateTimeFormat(intlName(intl()), settings));
 };
 
 /**

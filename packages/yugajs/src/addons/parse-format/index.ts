@@ -1,6 +1,6 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { locales } from "yugajs/addons/locales";
-import { intlName } from "../locales/intl-name.js";
+import { intlName, intlTag } from "../locales/intl-name.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -147,7 +147,7 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: perf, the order of the locale is only built for the dates that need it.
       const orderOf = (): string =>
-        (order ??= new Intl.DateTimeFormat(intlName(data.name), { calendar: "gregory" })
+        (order ??= new Intl.DateTimeFormat(intlName(intlTag(data)), { calendar: "gregory" })
           .formatToParts(0)
           .map(({ type }) => ({ year: "Y", month: "M", day: "D" })[<"day">type] ?? "")
           .join(""));
