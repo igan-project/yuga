@@ -197,7 +197,7 @@ const entries = import.meta.glob<{ default: yuga.LocalePack }>("../../src/locale
  * The factory with the packs of a tag, from the entry of the first of its chain that has one
  * (`en-KE` has `en-001`'s): what a browser needs for the same text as CLDR's.
  */
-export const packed = async (factory: yuga, tag: string): Promise<yuga> => {
+export const packed = async (factory: typeof yuga, tag: string): Promise<typeof yuga> => {
   const found = chainOf(tag)
     .map((name) => entries[`../../src/locale/${name}.ts`])
     .find((load) => load !== undefined);
