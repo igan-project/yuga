@@ -645,17 +645,23 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       let cached = fetched.get(tag);
 
       if (!cached) {
-        fetched.set(
-          tag,
-          (cached = fetchPacks(tag).then(
-            (found) => (fetched.set(tag, found), found),
-            (error: unknown) => {
-              // NOTE: A load that failed is the environment's, it's tried again by the next call.
-              fetched.delete(tag);
-              throw error;
-            }
-          ))
-        );
+        cached = fetchPacks(tag);
+
+        // NOTE: At most 512 tags are kept (a program that makes them from user input), the rest are
+        // fetched every time.
+        if (fetched.size < 512) {
+          fetched.set(
+            tag,
+            (cached = cached.then(
+              (found) => (fetched.set(tag, found), found),
+              (error: unknown) => {
+                // NOTE: A load that failed is the environment's, the next call tries again.
+                fetched.delete(tag);
+                throw error;
+              }
+            ))
+          );
+        }
       }
 
       return cached;

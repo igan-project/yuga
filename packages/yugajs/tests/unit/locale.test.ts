@@ -1549,6 +1549,15 @@ describe("yuga.locale, the word packs of a language", () => {
     expect(intl("2024-05-15").locale("zz-x-t519").locale()).toBe("en");
   });
 
+  it("should load the packs of a tag after 512 others were asked for", async () => {
+    const intl = base.with(localesAddon, bounds, formatAddon);
+
+    for (let at = 0; at < 515; at++) await intl.locale(`zz-x-t${at}`);
+
+    expect((await intl.locale("fr")).locale()).toBe("fr");
+    expect((await intl.locale("fr")).locale()).toBe("fr");
+  });
+
   it("should load the packs of more languages into the same factory with preload", async () => {
     const intl = base.with(localesAddon, bounds, localizedFormat, formatAddon);
 
