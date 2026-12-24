@@ -176,10 +176,6 @@ const base = { ...withFormat.en, name: "en-wide" };
 withFormat.define({ locales: { "en-wide": { ...base, weekStart: 1, yearStart: 4 } } });
 withFormat.define({ locales: { "en-wide": { ...base, weekStart: wide, yearStart: wide } } });
 withFormat.define({ locales: { "en-wide": { ...base, weekStart: weekday, yearStart: 7 } } });
-formattedDay.locale({ ...base, weekStart: 6, yearStart: 1 });
-formattedDay.locale({ ...base, weekStart: wide });
-// @ts-expect-error -- weekStart is 0 to 6.
-formattedDay.locale({ ...base, weekStart: 7 });
 // @ts-expect-error -- weekStart is a number.
 withFormat.define({ locales: { "en-wide": { ...base, weekStart: "1" } } });
 // @ts-expect-error -- weekStart is 0 to 6.
@@ -241,6 +237,7 @@ day.diff("2024-01-31", "month", true);
 const formatted: string = formattedDay.format("dddd, MMMM Do YYYY");
 const instanceLocale: string = formattedDay.locale();
 formattedDay.locale("fr");
+// @ts-expect-error -- An instance's `locale` takes a name, `define` registers a locale.
 formattedDay.locale(locale);
 // @ts-expect-error -- An instance's `locale` takes no second argument, `define` registers a locale.
 formattedDay.locale("en-work", locale);

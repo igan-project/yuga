@@ -229,16 +229,21 @@ describe("localized formats in other locales", () => {
   });
 
   it("should prefer the formats of a custom locale", () => {
-    const custom = {
-      ...yuga.en,
-      name: "custom",
-      formats: {
-        LT: "HH[h]mm",
-        L: "YYYY.MM.DD",
-        LL: "D MMMM YYYY",
-        ll: "D/M/YY",
+    yuga.define({
+      locales: {
+        "lf-custom": {
+          ...yuga.en,
+          name: "lf-custom",
+          formats: {
+            LT: "HH[h]mm",
+            L: "YYYY.MM.DD",
+            LL: "D MMMM YYYY",
+            ll: "D/M/YY",
+          },
+        },
       },
-    };
+    });
+    const custom = "lf-custom";
     const instance = yuga(dates[0]).locale(custom);
 
     expect(instance.format("LT")).toBe("10h20");
@@ -251,7 +256,8 @@ describe("localized formats in other locales", () => {
   });
 
   it("should use en's templates for a locale name Intl rejects", () => {
-    const custom = { ...yuga.en, name: "x_y" };
+    yuga.define({ locales: { x_y: { ...yuga.en, name: "x_y" } } });
+    const custom = "x_y";
     const instance = yuga(dates[0]).locale(custom);
 
     expect(instance.format("LLL")).toBe(dayjs(dates[0]).format("LLL"));
@@ -289,7 +295,8 @@ describe("localized format, edge cases", () => {
       formats: { LL: "[MMMM] D MMMM YYYY" },
     };
 
-    expect(yuga("2024-05-15").locale(locale).format("ll")).toBe("MMMM 15 May 2024");
+    yuga.define({ locales: { [locale.name]: locale } });
+    expect(yuga("2024-05-15").locale(locale.name).format("ll")).toBe("MMMM 15 May 2024");
   });
 
   it("should keep a bracketed long token literal when parsing", () => {

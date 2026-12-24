@@ -72,11 +72,11 @@ const load = async () => {
 /**
  * The name of the month of a date in the Persian calendar, in the custom locale `loc` + `n`.
  */
-const persianMonth = (n: number) =>
-  yuga(1e12)
-    .locale({ ...yuga.en, name: `loc${n}` })
-    .chronology("persian")
-    .format("MMMM");
+const persianMonth = (n: number) => {
+  yuga.define({ locales: { [`loc${n}`]: { ...yuga.en, name: `loc${n}` } } });
+
+  return yuga(1e12).locale(`loc${n}`).chronology("persian").format("MMMM");
+};
 
 /**
  * Whether a string is a date of the format in the locale, parsed strictly.
@@ -967,6 +967,8 @@ describe("chronology()", () => {
   it("should keep the calendar through every method that returns an instance", () => {
     const date = yuga.utc("2024-03-20T10:20:30").chronology("persian");
 
+    yuga.define({ locales: { "custom-kept": { ...yuga.en, name: "custom-kept" } } });
+
     for (const other of [
       date.clone(),
       date.add(1, "day"),
@@ -979,7 +981,7 @@ describe("chronology()", () => {
       date.local(),
       date.utcOffset(60),
       date.locale("fr"),
-      date.locale({ ...yuga.en, name: "custom-kept" }),
+      date.locale("custom-kept"),
       yuga(date),
       date.year(1400),
     ])

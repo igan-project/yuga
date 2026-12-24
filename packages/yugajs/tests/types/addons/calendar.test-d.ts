@@ -19,12 +19,14 @@ const locale: yuga.Locale<"calendar" | "format" | "locales"> = {
   calendar: formats,
 };
 
+factory.define({ locales: { "en-calendar": locale } });
+
 export const text: string[] = [
   factory().calendar(),
   factory().calendar("2024-05-15", formats),
   factory().calendar(undefined, { sameDay: "[Now]" }),
 ];
-export const withLocale: string = factory().locale(locale).calendar();
+export const withLocale: string = factory().locale("en-calendar").calendar();
 // @ts-expect-error -- `calendar` is a locale field only with the addon.
 export const plainLocale: yuga.Locale = { ...factory.en, name: "en-calendar", calendar: formats };
 // @ts-expect-error -- the plain factory has no `calendar()`.

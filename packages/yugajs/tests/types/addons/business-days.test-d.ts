@@ -17,6 +17,8 @@ const locale: yuga.Locale<"businessDays" | "bounds"> = {
   businessDays: config,
 };
 
+factory.define({ locales: { x: locale } });
+
 type Instance = yuga.Yuga<"businessDays" | "bounds">;
 
 export const business: (Instance | Instance[] | Instance[][] | number | boolean)[] = [
@@ -32,7 +34,7 @@ export const business: (Instance | Instance[] | Instance[][] | number | boolean)
   day.businessDaysIntoMonth(),
   day.monthBusinessDays(),
   day.monthBusinessWeeks(),
-  day.locale(locale),
+  day.locale("x"),
 ];
 
 // @ts-expect-error -- not a unit.
@@ -48,7 +50,7 @@ yuga.with([businessDays, { weekend: [6, 0] }]);
 
 export const chained: boolean = day.add(1, "day").isBusinessDay();
 export const monthChain: boolean = day.monthBusinessDays()[0]!.nextBusinessDay().isHoliday();
-export const withLocale: number = factory().locale(locale).businessDiff("2024-01-01");
+export const withLocale: number = factory().locale("x").businessDiff("2024-01-01");
 // @ts-expect-error -- `businessDays` is a locale field only with the addon.
 export const plainLocale: yuga.Locale = { ...yuga.en, name: "x", businessDays: config };
 

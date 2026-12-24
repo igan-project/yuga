@@ -156,11 +156,8 @@ describe("format", () => {
   });
 
   it("should use the locale's invalidDate", () => {
-    expect(
-      yuga(null)
-        .locale({ ...en, name: "nope", invalidDate: "Nope" })
-        .format("YYYY")
-    ).toBe("Nope");
+    yuga.define({ locales: { "fmt-nope": { ...en, name: "fmt-nope", invalidDate: "Nope" } } });
+    expect(yuga(null).locale("fmt-nope").format("YYYY")).toBe("Nope");
   });
 
   it("should pad years the same as Day.js", () => {
@@ -277,26 +274,30 @@ describe("format", () => {
     });
 
     it("should remove the brackets of Day.js style ordinals", () => {
-      expect(
-        yuga("2024-05-01")
-          .locale({ ...en, name: "brackets", ordinal: (number) => `[${number}er]` })
-          .format("Do")
-      ).toBe("1er");
+      yuga.define({
+        locales: { "fmt-brackets": { ...en, name: "fmt-brackets", ordinal: (n) => `[${n}er]` } },
+      });
+      expect(yuga("2024-05-01").locale("fmt-brackets").format("Do")).toBe("1er");
     });
   });
 
   describe("Locales with missing names", () => {
-    const short = {
-      ...en,
-      name: "short-names",
-      months: [],
-      weekdays: [],
-      monthsShort: undefined,
-      weekdaysShort: undefined,
-      weekdaysMin: undefined,
-    };
+    const short = "short-names";
 
     it("should format the missing names as empty", () => {
+      yuga.define({
+        locales: {
+          [short]: {
+            ...en,
+            name: short,
+            months: [],
+            weekdays: [],
+            monthsShort: undefined,
+            weekdaysShort: undefined,
+            weekdaysMin: undefined,
+          },
+        },
+      });
       expect(yuga(0).locale(short).format("MMM")).toBe("");
       expect(yuga(0).locale(short).format("MMMM")).toBe("");
       expect(yuga(0).locale(short).format("dddd")).toBe("");
@@ -307,16 +308,14 @@ describe("format", () => {
 
   describe("Ordinals with a single bracket", () => {
     it("should keep an opening or a closing bracket", () => {
-      expect(
-        yuga("2024-05-01")
-          .locale({ ...en, name: "ob", ordinal: (n) => `${n}[a` })
-          .format("Do")
-      ).toBe("1[a");
-      expect(
-        yuga("2024-05-01")
-          .locale({ ...en, name: "cb", ordinal: (n) => `${n}]a` })
-          .format("Do")
-      ).toBe("1]a");
+      yuga.define({
+        locales: {
+          "fmt-ob": { ...en, name: "fmt-ob", ordinal: (n) => `${n}[a` },
+          "fmt-cb": { ...en, name: "fmt-cb", ordinal: (n) => `${n}]a` },
+        },
+      });
+      expect(yuga("2024-05-01").locale("fmt-ob").format("Do")).toBe("1[a");
+      expect(yuga("2024-05-01").locale("fmt-cb").format("Do")).toBe("1]a");
     });
   });
 });
