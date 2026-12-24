@@ -1093,7 +1093,8 @@ const write = (
     // its instance's locale, the same ones every time.
     if (!own) {
       const resolved = format.resolvedOptions();
-      // NOTE: Always a key for options `Intl` takes (none is the one the table has no digit for).
+      // NOTE: A key for every option `Intl` takes, the table has no digit for the ones it doesn't list
+      // (plain spaces, as before).
       const key = keyOf(resolved, used, true)!;
 
       own = {
