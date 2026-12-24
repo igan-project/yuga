@@ -1437,9 +1437,9 @@ export default function transform(
               ]),
             ])
           );
-          const own: Node[] = holder.node.comments ?? [];
-          definition.comments = own.filter((comment) => comment.leading);
-          holder.node.comments = own.filter((comment) => !comment.leading);
+          const held: Node[] = holder.node.comments ?? [];
+          definition.comments = held.filter((comment) => comment.leading);
+          holder.node.comments = held.filter((comment) => !comment.leading);
           list.splice(list.indexOf(holder.node), 0, definition);
           args.splice(1, 1);
           need("locales", path.node.loc?.start.line ?? 0);
