@@ -58,32 +58,71 @@ const packs = Object.fromEntries(
 const tags = [...new Set(Object.values(packs).flatMap((set) => Array.from(set)))].toSorted((a, b) =>
   a < b ? -1 : 1
 );
-// NOTE: The words, duration and recurrence packs are written by hand, `serves` isn't: it is written
-// after their `tag` (the range packs have it from `range-packs.ts`). A pack that spreads another
-// and serves none has `undefined`, not the other's list.
+// NOTE: `serves` isn't written by hand: each list is one module (`serves/<tag>.ts`, not an entry),
+// the packs of the tag import it, so an app with several of them has it once. Here for the words,
+// duration and recurrence packs, `range-packs.ts` writes the range packs with it. A pack that
+// spreads another and serves none has `undefined`, not the other's list.
+const lists = new Map(
+  tags.flatMap((tag) => {
+    const serves = servesOf(tag, chainOf);
+
+    return serves ? [[tag, serves] as const] : [];
+  })
+);
+
+rmSync(new URL("serves/", root), { recursive: true, force: true });
+mkdirSync(new URL("serves/", root));
+
+/**
+ * The expression of a list. Two-letter regions of one language are most of `en-001`'s: they are
+ * written together and the language is added when the module runs, the value is the full tags all
+ * the same (an app with `en-001`'s packs is about 90 B of brotli smaller).
+ */
+const written = (serves: string): string => {
+  const all = serves.split(" ");
+  const language = `${all[0]!.split("-")[0]}-`;
+  const isShort = (name: string): boolean =>
+    name.startsWith(language) && /^[A-Z]{2}$/.test(name.slice(language.length));
+  const short = all.filter(isShort).map((name) => name.slice(language.length));
+  const rest = all.filter((name) => !isShort(name)).join(" ");
+
+  // NOTE: A short list compresses no better, and one with nothing after would end in a space.
+  return short.length < 32 || !rest
+    ? JSON.stringify(serves)
+    : `${JSON.stringify(short.join(""))}.replace(/../g, "${language}$& ") + ${JSON.stringify(rest)}`;
+};
+
+for (const [tag, serves] of lists)
+  writeFileSync(
+    new URL(`serves/${tag}.ts`, root),
+    `// NOTE: Made by \`scripts/locale-packs.ts\`, do not edit it.
+// cspell:disable
+const serves: string = ${written(serves)};
+
+export default serves;
+`
+  );
+
 for (const kind of kinds.filter((name) => name !== "range"))
   for (const tag of packs[kind]!) {
     const file = new URL(`${kind}/${tag}.ts`, root);
-    const text = readFileSync(file, "utf8").replace(/^  serves:\s+(undefined|"[^"]*"),\n/m, "");
-    const serves = servesOf(tag, chainOf);
-    // NOTE: A pack that is another with its own tag, in one line.
-    const alias = /^export default <.*>\{ \.\.\.\w+, tag: "[^"]+"/m;
+    const before = readFileSync(file, "utf8")
+      .replace(/^import serves from "\.\.\/serves\/.*\n/m, "")
+      .replace(/\n?[ \t]*\bserves(?::\s*(?:undefined|"[^"]*"))?(?=\s*[,}]),?/g, "");
+    const from = [...before.matchAll(/from "\.\/(.+)\.js"/g)].map((match) => match[1]!);
+    const own = lists.has(tag);
+    const line = own ? "serves" : from.some((name) => lists.has(name)) && "serves: undefined";
+    let text = before;
 
-    if (alias.test(text)) {
-      const [, from] = /from "\.\/(.+)\.js"/.exec(text)!;
-      const value = serves ? JSON.stringify(serves) : servesOf(from!, chainOf) && "undefined";
+    if (line)
+      text = text.replace(/\btag: "[^"]+",?/, (found) => `${found.replace(/,$/, "")}, ${line},`);
+    if (own)
+      text = text.replace(
+        /^(import [^\n]+\n)(?!import)/m,
+        `$1import serves from "../serves/${tag}.js";\n`
+      );
 
-      if (value)
-        writeFileSync(
-          file,
-          text.replace(/, serves: (undefined|"[^"]*")/, "").replace(alias, `$&, serves: ${value}`)
-        );
-      continue;
-    }
-
-    const line = serves ? JSON.stringify(serves) : /^  \.\.\./m.test(text) ? "undefined" : "";
-
-    if (line) writeFileSync(file, text.replace(/^(  tag: .*\n)/m, `$1  serves: ${line},\n`));
+    writeFileSync(file, text);
   }
 
 const files: Record<string, string> = {};

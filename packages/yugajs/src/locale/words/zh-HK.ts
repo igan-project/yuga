@@ -1,9 +1,10 @@
 import { type yuga } from "yugajs";
+import serves from "../serves/zh-HK.js";
 
 export default <yuga.WordsPack>{
   kind: "words",
   tag: "zh-HK",
-  serves: "zh-Hant-MO",
+  serves,
   formats: {
     LT: "Ah:mm",
     LTS: "Ah:mm:ss",

@@ -813,9 +813,12 @@ export const generate = (
 
     made[tag] = true;
     served[`${tag}.ts`] = servesOf(tag, chainOf);
-    const serves = served[`${tag}.ts`] && `\n  serves: ${JSON.stringify(served[`${tag}.ts`])},`;
+    // NOTE: The list is a module the packs of the tag share (`locale-packs.ts` writes it).
+    const [imports, serves] = served[`${tag}.ts`]
+      ? [`import serves from "../serves/${tag}.js";\n`, "\n  serves,"]
+      : ["", ""];
     files[`${tag}.ts`] =
-      `import { type yuga } from "yugajs";\n\nexport default <yuga.RangePack>{\n  kind: "range",\n  tag: ${JSON.stringify(tag)},${serves}\n  range: {\n${lines
+      `import { type yuga } from "yugajs";\n${imports}\nexport default <yuga.RangePack>{\n  kind: "range",\n  tag: ${JSON.stringify(tag)},${serves}\n  range: {\n${lines
         .map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)},`)
         .join("\n")}\n  },\n};\n`;
   }
@@ -825,20 +828,17 @@ export const generate = (
   const firsts = new Map<string, string>();
 
   for (const [file, text] of Object.entries(files)) {
-    const body = text.replace(/ {2}tag: .*\n(?: {2}serves: .*\n)?/, "");
+    const body = text.replace(/^(?:import serves .*| {2}tag: .*| {2}serves,)\n/gm, "");
     const first = firsts.get(body);
 
     if (first) {
       // NOTE: The list is the pack's own, not the one of the pack it spreads.
+      const tag = file.replace(/\.ts$/, "");
       const own = served[file];
-      const serves = own
-        ? `, serves: ${JSON.stringify(own)}`
-        : served[first.replace(/js$/, "ts")]
-          ? ", serves: undefined"
-          : "";
+      const inherited = served[first.replace(/js$/, "ts")] ? ", serves: undefined" : "";
 
       files[file] =
-        `import { type yuga } from "yugajs";\nimport base from "./${first}";\n\nexport default <yuga.RangePack>{ ...base, tag: ${JSON.stringify(file.replace(/\.ts$/, ""))}${serves} };\n`;
+        `import { type yuga } from "yugajs";\nimport base from "./${first}";\n${own ? `import serves from "../serves/${tag}.js";\n` : ""}\nexport default <yuga.RangePack>{ ...base, tag: ${JSON.stringify(tag)}${own ? ", serves" : inherited} };\n`;
     } else firsts.set(body, file.replace(/\.ts$/, ".js"));
   }
 

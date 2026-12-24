@@ -1,12 +1,12 @@
 import { type yuga } from "yugajs";
 import { dotted } from "../../addons/locales/periods.js";
+import serves from "../serves/es-419.js";
 
 export default <yuga.WordsPack>{
   kind: "words",
   meridiem: dotted,
   tag: "es-419",
-  serves:
-    "es-AR es-BO es-BR es-BZ es-CL es-CO es-CR es-CU es-DO es-EC es-GT es-HN es-JP es-MX es-NI es-PA es-PE es-PR es-PY es-SV es-US es-UY es-VE",
+  serves,
   formats: {
     LT: "h:mm A",
     LTS: "h:mm:ss A",

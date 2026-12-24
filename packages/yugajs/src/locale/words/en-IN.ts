@@ -1,10 +1,11 @@
 import { type yuga } from "yugajs";
 import base from "./en-001.js";
+import serves from "../serves/en-IN.js";
 
 export default <yuga.WordsPack>{
   ...base,
   tag: "en-IN",
-  serves: "hi-Latn",
+  serves,
   formats: {
     LT: "h:mm A",
     LTS: "h:mm:ss A",
