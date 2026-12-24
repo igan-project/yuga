@@ -1172,7 +1172,11 @@ describe("core without the locales addon", () => {
 });
 
 // NOTE: Safari on macOS has Apple's data, these are CLDR's text, the same in every engine (#444).
-const at = async (iso: string, name: string, template: string) =>
+const at = (iso: string, name: string, template: string) =>
+  yuga.utc(iso).locale(name).format(template);
+
+// NOTE: CLDR's day periods are in the word packs (an engine's data differs, Apple's).
+const withPack = async (iso: string, name: string, template: string) =>
   (await yuga.locale(name)).utc(iso).locale(name).format(template);
 
 describe("the same text in every engine (#444)", () => {
@@ -1184,10 +1188,10 @@ describe("the same text in every engine (#444)", () => {
     ["el", "Π.Μ.", "Μ.Μ."],
     ["zh", "上午", "下午"],
   ])("should read the day period of %s as %s and %s", async (name, morning, afternoon) => {
-    expect(await at("2024-06-15T09:00:00", name, "A")).toBe(morning);
-    expect(await at("2024-06-15T15:00:00", name, "A")).toBe(afternoon);
-    expect(await at("2024-06-15T00:30:00", name, "A")).toBe(morning);
-    expect(await at("2024-06-15T12:30:00", name, "A")).toBe(afternoon);
+    expect(await withPack("2024-06-15T09:00:00", name, "A")).toBe(morning);
+    expect(await withPack("2024-06-15T15:00:00", name, "A")).toBe(afternoon);
+    expect(await withPack("2024-06-15T00:30:00", name, "A")).toBe(morning);
+    expect(await withPack("2024-06-15T12:30:00", name, "A")).toBe(afternoon);
   });
 
   it.each([
@@ -1210,26 +1214,30 @@ describe("the same text in every engine (#444)", () => {
   ])(
     "should read the lowercase day periods of %s as %s and %s",
     async (name, morning, afternoon) => {
-      expect((await at("2024-03-05T00:00:00", name, "a")).replace(/\u00a0/g, " ")).toBe(morning);
-      expect((await at("2024-07-04T12:30:45", name, "a")).replace(/\u00a0/g, " ")).toBe(afternoon);
+      expect((await withPack("2024-03-05T00:00:00", name, "a")).replace(/\u00a0/g, " ")).toBe(
+        morning
+      );
+      expect((await withPack("2024-07-04T12:30:45", name, "a")).replace(/\u00a0/g, " ")).toBe(
+        afternoon
+      );
     }
   );
   // cspell:enable
 
   it("should write the lowercase day period of nl, nb and el with their periods", async () => {
-    expect(await at("2024-06-15T09:00:00", "nl", "a")).toBe("a.m.");
-    expect(await at("2024-06-15T15:00:00", "nb", "a")).toBe("p.m.");
-    expect(await at("2024-06-15T15:00:00", "el", "a")).toBe("μ.μ.");
+    expect(await withPack("2024-06-15T09:00:00", "nl", "a")).toBe("a.m.");
+    expect(await withPack("2024-06-15T15:00:00", "nb", "a")).toBe("p.m.");
+    expect(await withPack("2024-06-15T15:00:00", "el", "a")).toBe("μ.μ.");
   });
 
   // NOTE: Node.js writes none for the 12-hour pattern of `fr-CM`, Safari's data a flexible one.
-  it("should not throw for a locale whose 12-hour pattern has no day period, fr-CM", async () => {
-    expect(await at("2024-06-15T15:00:00", "fr-CM", "a A")).not.toMatch(/\bpm\b/i);
+  it("should not throw for a locale whose 12-hour pattern has no day period, fr-CM", () => {
+    expect(at("2024-06-15T15:00:00", "fr-CM", "a A")).not.toMatch(/\bpm\b/i);
   });
 
   it("should write the day periods of en-IE as am and pm, without Chromium's dots", async () => {
-    expect(await at("2024-06-15T09:00:00", "en-IE", "a A")).toBe("am AM");
-    expect(await at("2024-06-15T15:00:00", "en-IE", "a A")).toBe("pm PM");
+    expect(await withPack("2024-06-15T09:00:00", "en-IE", "a A")).toBe("am AM");
+    expect(await withPack("2024-06-15T15:00:00", "en-IE", "a A")).toBe("pm PM");
   });
 
   // cspell:disable
@@ -1239,29 +1247,29 @@ describe("the same text in every engine (#444)", () => {
     ["ca", "D MMM", "31 de des."],
     ["ca", "ddd", "dv."],
     ["gu", "MMM", "ડિસે"],
-  ])("should write %s's %s in CLDR's words", async (name, template, text) => {
-    expect(await at("2027-12-31T13:05:09", name, template)).toBe(text);
+  ])("should write %s's %s in CLDR's words", (name, template, text) => {
+    expect(at("2027-12-31T13:05:09", name, template)).toBe(text);
   });
 
-  it("should write the short weekdays of ru in lowercase and ar's as its long ones", async () => {
-    expect(await at("2027-12-31T13:05:09", "ru", "dddd ddd dd")).toBe("пятница пт пт");
-    expect(await at("2027-12-31T13:05:09", "ar", "dddd ddd")).toBe("الجمعة الجمعة");
+  it("should write the short weekdays of ru in lowercase and ar's as its long ones", () => {
+    expect(at("2027-12-31T13:05:09", "ru", "dddd ddd dd")).toBe("пятница пт пт");
+    expect(at("2027-12-31T13:05:09", "ar", "dddd ddd")).toBe("الجمعة الجمعة");
   });
 
-  it("should write the months of el in the genitive, standalone too", async () => {
-    expect(await at("2027-12-31T13:05:09", "el", "MMMM")).toBe("Δεκεμβρίου");
-    expect(await at("2027-12-31T13:05:09", "el", "D MMMM")).toBe("31 Δεκεμβρίου");
+  it("should write the months of el in the genitive, standalone too", () => {
+    expect(at("2027-12-31T13:05:09", "el", "MMMM")).toBe("Δεκεμβρίου");
+    expect(at("2027-12-31T13:05:09", "el", "D MMMM")).toBe("31 Δεκεμβρίου");
   });
 
-  it("should abbreviate March, June and July of ru in a date", async () => {
-    expect(await at("2024-03-15", "ru", "D MMM")).toBe("15 мар.");
-    expect(await at("2024-06-15", "ru", "D MMM")).toBe("15 июн.");
-    expect(await at("2024-07-15", "ru", "D MMM")).toBe("15 июл.");
-    expect(await at("2024-05-15", "ru", "D MMM")).toBe("15 мая");
+  it("should abbreviate March, June and July of ru in a date", () => {
+    expect(at("2024-03-15", "ru", "D MMM")).toBe("15 мар.");
+    expect(at("2024-06-15", "ru", "D MMM")).toBe("15 июн.");
+    expect(at("2024-07-15", "ru", "D MMM")).toBe("15 июл.");
+    expect(at("2024-05-15", "ru", "D MMM")).toBe("15 мая");
   });
 
-  it("should write September of en-gb as Sept", async () => {
-    expect(await at("2024-09-15", "en-gb", "MMM D MMM")).toBe("Sept 15 Sept");
+  it("should write September of en-gb as Sept", () => {
+    expect(at("2024-09-15", "en-gb", "MMM D MMM")).toBe("Sept 15 Sept");
   });
 });
 
