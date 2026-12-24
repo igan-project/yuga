@@ -1431,12 +1431,12 @@ describe("yuga.locale, a tag, a pack or packs", () => {
 
   it("should tell factories made with different packs of one tag apart", () => {
     const intl = make();
-    const first = <yuga.WordsPack>{
+    const first = <Types.WordsPack>{
       kind: "words",
       tag: "th",
       weekdaysShort: "a|b|c|d|e|f|g".split("|"),
     };
-    const second = <yuga.WordsPack>{ ...first, weekdaysShort: "h|i|j|k|l|m|n".split("|") };
+    const second = <Types.WordsPack>{ ...first, weekdaysShort: "h|i|j|k|l|m|n".split("|") };
     const day = (app: typeof intl) => app("2027-12-31").locale("th").format("ddd");
 
     expect(day(intl.locale("th", [first]))).not.toBe(day(intl.locale("th", [second])));
@@ -1446,7 +1446,7 @@ describe("yuga.locale, a tag, a pack or packs", () => {
 
   it("should keep only the packs of the tag's language, and take any pack tag", () => {
     const intl = make();
-    const fr = <yuga.WordsPack>{
+    const fr = <Types.WordsPack>{
       kind: "words",
       tag: "fr",
       weekdaysShort: "a|b|c|d|e|f|g".split("|"),
