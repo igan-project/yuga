@@ -1,5 +1,5 @@
 import { type yuga } from "yugajs";
-import words from "./words/ps.js";
+import words from "./words/ps-PK.js";
 import duration from "./duration/ps.js";
 import range from "./range/ps-PK.js";
 import recurrence from "./recurrence/ps.js";

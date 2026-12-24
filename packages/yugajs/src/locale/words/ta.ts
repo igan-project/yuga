@@ -4,6 +4,14 @@ import { periods } from "../../addons/locales/periods.js";
 export default <yuga.WordsPack>{
   kind: "words",
   tag: "ta",
+  formats: {
+    LT: "h:mm A",
+    LTS: "h:mm:ss A",
+    L: "D/M/YYYY",
+    LL: "D MMMM, YYYY",
+    LLL: "D MMMM, YYYY அன்று h:mm A",
+    LLLL: "dddd, D MMMM, YYYY அன்று h:mm A",
+  },
   meridiem: periods("AM|PM"),
   relativeWords: {
     second: {

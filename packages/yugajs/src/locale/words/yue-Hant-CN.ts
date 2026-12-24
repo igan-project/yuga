@@ -12,5 +12,7 @@ export default <yuga.WordsPack>{
     LLLL: "YYYY年M月D日 dddd HH:mm",
     lll: "YYYY年M月D日 HH:mm",
     llll: "YYYY年M月D日 ddd HH:mm",
+    L: "YYYY/M/D",
+    LL: "YYYY年M月D日",
   },
 };
