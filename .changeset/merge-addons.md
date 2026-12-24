@@ -4,16 +4,19 @@
 
 **Breaking:** the input plugins and extensions are merged, and `pluralGetSet` is removed. The old entries are removed with no aliases, so each needs one import and one `with` entry instead of several.
 
-| Before                                                                                                                                                                                                                   | After                                    |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| `arraySupport` from `yugajs/addons/array-support`, `bigIntSupport` from `yugajs/addons/big-int-support`, `objectSupport` from `yugajs/addons/object-support`, `plainDateSupport` from `yugajs/addons/plain-date-support` | `inputs` from `yugajs/addons/inputs`     |
-| `pluralGetSet` from `yugajs/addons/plural-get-set` (`minutes()`, `years(2020)`)                                                                                                                                          | removed: use `minute()` and `year(2020)` |
+| Before                                                                                                                                                                                                                               | After                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `arraySupport` from `yugajs/extension/array-support`, `bigIntSupport` from `yugajs/extension/big-int-support`, `objectSupport` from `yugajs/extension/object-support`, `plainDateSupport` from `yugajs/extension/plain-date-support` | `inputs` from `yugajs/addons/inputs`     |
+| `pluralGetSet` from `yugajs/extension/plural-get-set` (`minutes()`, `years(2020)`)                                                                                                                                                   | removed: use `minute()` and `year(2020)` |
 
 ```ts
 // Before
-import { arraySupport } from "yugajs/addons/array-support";
-import { objectSupport } from "yugajs/addons/object-support";
-const yuga = base.with(arraySupport, objectSupport);
+import { yuga } from "yugajs";
+import { arraySupport } from "yugajs/extension/array-support";
+import { objectSupport } from "yugajs/extension/object-support";
+
+yuga.extend(arraySupport);
+yuga.extend(objectSupport);
 
 // After
 import { yuga as base } from "yugajs";

@@ -2,7 +2,7 @@
 "yugajs": minor
 ---
 
-Breaking: members few apps use leave core, and `yuga.with` gets them from addons.
+**Breaking:** members few apps use leave core, and `yuga.with` gets them from addons.
 
 - The week of the year, `week()` and its setter, is in `yugajs/addons/weeks`. `yuga.$.weekOfYear` and `yuga.$.yearStart` are gone, and the week is no longer cached on the instance.
 - `get("week")` and `set("week", n)` (and `"isoWeek"`, `"weeks"`, `"w"`) need `weeks`: without it they are type errors, `get` is `NaN` and `set` gives an invalid date. The same goes for `set({ week: 3 })`, and a parsed object (`yuga({ week: 3, year: 2024 })`) no longer accepts it in any factory, since it is ignored. `add` and `subtract` still take weeks everywhere.

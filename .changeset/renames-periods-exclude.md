@@ -2,7 +2,7 @@
 "yugajs": minor
 ---
 
-Breaking: two names now say what they do, with no aliases (#605).
+**Breaking:** two names now say what they do, with no aliases (#605).
 
 The dates a recurrence rule leaves out are `exclude`, not `except`. An "exception" can also be an occurrence that was moved or changed, which these are not. iCalendar text is the same, still `EXDATE`.
 
