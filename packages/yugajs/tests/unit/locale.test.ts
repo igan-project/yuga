@@ -1437,6 +1437,12 @@ describe("yuga.locale, a tag, a pack or packs", () => {
       expect(() => intl.locale(input)).not.toThrow();
 
     expect(typeof intl.locale(<never>{ tag: "not a tag!" })).toBe("function");
+    expect(intl.locale(<never>null).locale()).toBe("en");
+    expect(
+      intl
+        .locale(<never>5)("2024-05-15")
+        .format("YYYY")
+    ).toBe("2024");
     expect(intl.locale("fr", <never>null).locale()).toBe("fr");
     expect(intl.locale("fr", <never>5).locale()).toBe("fr");
     expect(intl.locale("fr", junk).locale()).toBe("fr");
@@ -1652,8 +1658,19 @@ describe("yuga.locale, a tag with a calendar on a factory that has packs", () =>
   it("should never throw for what isn't a tag or a pack with a chronology", () => {
     const own = base.with(localesAddon, formatAddon, chronology, bounds);
 
-    for (const input of <never[]>[[], {}, { tag: 3 }, { default: null }, { default: {} }])
+    for (const input of <never[]>[
+      null,
+      7,
+      true,
+      [],
+      {},
+      { tag: 3 },
+      { default: null },
+      { default: {} },
+    ])
       expect(() => own.locale(input)).not.toThrow();
+
+    expect(own.locale(<never>null).locale()).toBe("en");
 
     expect(own.locale({ default: thPack }).locale()).toBe("th");
     expect(own.locale(thPack).chronology()).toBe(own.chronology());

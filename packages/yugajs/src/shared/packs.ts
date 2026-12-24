@@ -17,7 +17,7 @@ export const takePacks = (factory: object, kind: string): void => {
 };
 
 /**
- * Whether the factory has an addon that reads this kind of pack.
+ * Whether the factory has an addon that reads this kind of pack (the locales addon, the only
+ * caller, always has taken `words`).
  */
-export const takesPack = (factory: object, kind: string): boolean =>
-  kinds.get(factory)?.has(kind) ?? false;
+export const takesPack = (factory: object, kind: string): boolean => kinds.get(factory)!.has(kind);

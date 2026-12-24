@@ -1298,20 +1298,30 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
         : result;
     } as yuga.Yuga<Id>["locale"];
 
-    factory.locale = <yuga.Factory<Id>["locale"]>(<unknown>((
-      input?: string | yuga.LocalePack | { readonly default: yuga.LocalePack },
-      packs?: readonly yuga.Pack[]
-    ) => {
-      if (input === undefined) return resolve();
+    factory.locale = <yuga.Factory<Id>["locale"]>(
+      (<unknown>(
+        ((
+          input?: string | yuga.LocalePack | { readonly default: yuga.LocalePack },
+          packs?: readonly yuga.Pack[]
+        ) => {
+          if (input === undefined) return resolve();
 
-      // NOTE: A factory has the chronology of the tag too: one factory for the locale and the calendar.
-      // An unknown calendar is ignored, the same as an unknown language.
-      const tag = typeof input === "string" ? input : "default" in input ? input.default?.tag : input?.tag;
-      const k = typeof tag === "string" ? resolvedTag(tag) : "";
-      const loaded = setLocale(input, packs);
+          // NOTE: A factory has the chronology of the tag too: one factory for the locale and the calendar.
+          // An unknown calendar is ignored, the same as an unknown language.
+          const pack = typeof input === "object" && input !== null ? input : undefined;
+          const tag =
+            typeof input === "string"
+              ? input
+              : pack && "default" in pack
+                ? pack.default?.tag
+                : pack?.tag;
+          const k = typeof tag === "string" ? resolvedTag(tag) : "";
+          const loaded = setLocale(input, packs);
 
-      return k ? loaded.chronology(<yuga.Chronology>k) : loaded;
-    }));
+          return k ? loaded.chronology(<yuga.Chronology>k) : loaded;
+        })
+      ))
+    );
 
     prototype.monthCode = function (this: Instance) {
       const id = idOf(this.$k);

@@ -99,19 +99,22 @@ declare module "yugajs" {
      * periods and relative words. `yuga.locale(tag, [pack])` applies it and replaces the names of
      * the locale built out of `Intl`.
      */
-    export interface WordsPack extends Pack, Partial<
-      Pick<
-        LocaleMembers,
-        | "months"
-        | "monthsShort"
-        | "$months"
-        | "$monthsShort"
-        | "weekdays"
-        | "weekdaysShort"
-        | "weekdaysMin"
-        | "meridiem"
-      >
-    > {
+    export interface WordsPack
+      extends
+        Pack,
+        Partial<
+          Pick<
+            LocaleMembers,
+            | "months"
+            | "monthsShort"
+            | "$months"
+            | "$monthsShort"
+            | "weekdays"
+            | "weekdaysShort"
+            | "weekdaysMin"
+            | "meridiem"
+          >
+        > {
       readonly kind: "words";
       /**
        * Templates of `LT`, `LTS`, `L`, `LL`, `LLL` and `LLLL` (and their short forms), CLDR's.
