@@ -591,8 +591,10 @@ const thin = (format: Intl.DateTimeFormat, [first, last]: [number, number]): num
  * for the locales that have any: `F`, then a hex digit for each index of `thinKey` (a shape that
  * wasn't probed is the most common digit, the zeros at the end are left out).
  */
-const thinsOf = ({ thinKey }: Patterns): { [locale: string]: string } => {
-  const out: { [locale: string]: string } = {};
+const thinsOf = ({ thinKey }: Patterns): { out: { [locale: string]: string }; classes: string } => {
+  const found: {
+    [locale: string]: { fallback: number; common: number; digits: Map<number, number> };
+  } = {};
   const shapes = thinShapes();
   // NOTE: The index of the last key a time can have: every one of its fields, the 24-hour cycle.
   const size =
@@ -661,16 +663,48 @@ const thinsOf = ({ thinKey }: Patterns): { [locale: string]: string } => {
 
     if (!fallback && !common && counts.size === 1) continue;
 
-    // NOTE: A shape that wasn't probed is the common digit (the way a key asked for that has none
-    // is read), the zeros at the end are left out.
-    out[locale] =
-      `${fallback}${Array.from({ length: size }, (_, key) => (digits.get(key) ?? common).toString(16)).join("")}`.replace(
-        /0+$/,
-        ""
-      );
+    found[locale] = { fallback, common, digits };
   }
 
-  return out;
+  // NOTE: The shapes (indexes of `thinKey`) that every locale with thin spaces writes the same in
+  // are a class, numbered in the order of their first index, class 0 is the ones no locale probed.
+  const signatures = new Map<string, number>([["", 0]]);
+  const classOf: number[] = [];
+
+  for (let key = 0; key < size; key++) {
+    const digitsOf = Object.values(found).map(({ digits }) => digits.get(key));
+
+    if (digitsOf.every((digit) => digit === undefined)) classOf.push(0);
+    else {
+      const signature = digitsOf.join();
+
+      if (!signatures.has(signature)) signatures.set(signature, signatures.size);
+
+      classOf.push(signatures.get(signature)!);
+    }
+  }
+
+  const out: { [locale: string]: string } = {};
+
+  for (const [locale, { fallback, common, digits }] of Object.entries(found)) {
+    const perClass: number[] = [];
+
+    for (let key = 0; key < size; key++) perClass[classOf[key]!] ??= digits.get(key) ?? common;
+
+    perClass[0] = common;
+
+    // NOTE: A class's digit is the common one where the locale probed none of its shapes, the ones
+    // left out at the end are too. The common digit is class 0's.
+    out[locale] = `${fallback}${common.toString(16)}${perClass
+      .slice(1)
+      .map((digit) => digit.toString(16))
+      .join("")
+      .replace(new RegExp(`${common.toString(16)}+$`), "")}`;
+  }
+
+  // NOTE: One character for each index, its class plus 35 (a character that needs no quoting up to
+  // 91 classes).
+  return { out, classes: classOf.map((at) => String.fromCharCode(35 + at)).join("") };
 };
 
 /**
@@ -683,9 +717,10 @@ export const generate = (
   probes: Probes,
   range: Patterns,
   chainOf: Chain
-): { files: { [file: string]: string }; loaders: string } => {
+): { files: { [file: string]: string }; loaders: string; classes: string } => {
   const patterns = patternsOf(probes.node, range);
-  const packs = packsOf(probes, patterns, thinsOf(range), chainOf);
+  const thins = thinsOf(range);
+  const packs = packsOf(probes, patterns, thins.out, chainOf);
   const files: { [file: string]: string } = {};
   const made: { [tag: string]: true } = {};
 
@@ -772,5 +807,5 @@ ${Object.keys(files)
 };
 `;
 
-  return { files, loaders };
+  return { files, loaders, classes: thins.classes };
 };

@@ -1,3 +1,5 @@
+import classes from "./thin-classes.js";
+
 /**
  * The numbers of a pattern, by the character that stands for one: the field, its digits and, for an
  * hour, the 12 or 24 it counts to (`H` is 1 to 12, `J` 0 to 23). A number format writes them in the
@@ -318,12 +320,13 @@ export const thinKey = (
 
 /**
  * Where a range writes its dash between thin spaces (CLDR 48's text, the older data of Chromium,
- * Firefox and Safari writes plain ones): `t` is a pack's, `F` and then a digit for each `thinKey`
- * (the digit at its place). `F` is 1 when a range with a time of day has them where the dates
- * differ by a year, a month or a day. A digit's bits are the places the dates differ the most in
- * (year 1, month 2, day 4, or for a key with a time: a day period 1, the hour 2, the minute 4), the
- * digits left out at the end are 0. The result is asked for the place the dates differ the most in
- * (a function: it is not read when no place has thin spaces).
+ * Firefox and Safari writes plain ones): `t` is a pack's, `F`, the digit most shapes have (the one
+ * of the shapes no class has, the digits left out at the end are it too) and a digit for each class
+ * of `thinKey`'s indexes (`classes`). `F` is 1 when a range with a time of day has them where the
+ * dates differ by a year, a month or a day. A digit's bits are the places the dates differ the most
+ * in (year 1, month 2, day 4, or for a key with a time: a day period 1, the hour 2, the minute 4).
+ * The result is asked for the place the dates differ the most in (a function: it is not read when
+ * no place has thin spaces).
  */
 export const thinOf = (
   t: string | undefined,
@@ -331,7 +334,7 @@ export const thinOf = (
   options: Intl.DateTimeFormatOptions | undefined
 ): ((place: () => number) => boolean) => {
   const key = thinKey(resolved, options);
-  const digit = parseInt(t?.[key + 1] ?? "0", 16);
+  const digit = parseInt(t?.[classes.charCodeAt(key) - 34] ?? t?.[1] ?? "0", 16);
   const fallback = t?.[0] === "1";
 
   // NOTE: perf, the place is not read (it formats both dates) when no place has thin spaces.

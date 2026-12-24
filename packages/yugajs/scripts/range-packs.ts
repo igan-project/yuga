@@ -105,7 +105,7 @@ if (command === "probe") {
   const at = rest.indexOf("--out");
   const directory = at < 0 ? own : pathToFileURL(`${resolve(rest[at + 1]!)}/`);
   const { patterns, chainOf } = await load();
-  const { files, loaders } = generate(
+  const { files, loaders, classes } = generate(
     {
       node: read<Probe>("node"),
       mac: read<Probe>("webkit-mac"),
@@ -121,6 +121,17 @@ if (command === "probe") {
 
   if (at < 0) {
     writeFileSync(new URL("../src/addons/interval/packs.ts", import.meta.url), loaders);
+    writeFileSync(
+      new URL("../src/addons/interval/thin-classes.ts", import.meta.url),
+      `/**
+ * The class of each index of \`thinKey\` (the character's code less 35): the shapes of the options
+ * every pack writes the thin spaces of the same, a pack's \`t\` has a digit for each class. Made by
+ * \`scripts/range-packs.ts\`, do not edit it.
+ */
+// cspell:disable-next-line
+export default ${JSON.stringify(classes)};
+`
+    );
   }
 
   for (const [file, text] of Object.entries(files)) writeFileSync(new URL(file, directory), text);
@@ -133,6 +144,7 @@ if (command === "probe") {
         "oxfmt",
         "packages/yugajs/src/locale/range",
         "packages/yugajs/src/addons/interval/packs.ts",
+        "packages/yugajs/src/addons/interval/thin-classes.ts",
       ],
       {
         cwd: new URL("../../../", import.meta.url),
