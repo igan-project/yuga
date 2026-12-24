@@ -1559,10 +1559,10 @@ describe("date.locale, the warning of a factory without packs", () => {
 
     try {
       intl("2024-05-15").locale("en-gb");
-      intl("2024-05-15").locale("ky-u-ca-hebrew");
+      intl("2024-05-15").locale("pl-u-ca-hebrew");
 
       expect(String(about(warn, "en-gb")[0])).toContain("yugajs/locale/en-GB and pass them");
-      expect(String(about(warn, "ky-u-ca-hebrew")[0])).toContain("yugajs/locale/ky and pass them");
+      expect(String(about(warn, "pl-u-ca-hebrew")[0])).toContain("yugajs/locale/pl and pass them");
     } finally {
       warn.mockRestore();
     }
