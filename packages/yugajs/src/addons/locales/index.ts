@@ -483,7 +483,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       const defined: (string | undefined)[] = keys ?? Object.getOwnPropertyNames(current);
       // NOTE: A digit system changes the digits some names have (Chinese months), another hour cycle
       // the templates and range patterns with an hour: the engine writes those.
-      const hasDigits = /-nu-/i.test(name);
+      const hasDigits = /-u.*-nu-/i.test(name);
       const hasCycle = /-hc-/i.test(name);
       const digits = (words: unknown): boolean =>
         hasDigits && Array.isArray(words) && /\p{Nd}/u.test(words.join());
@@ -502,10 +502,14 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
             Object.entries(<Record<string, string>>pieces[part]).filter(
               ([entry, value]) =>
                 // NOTE: Nor the short form (`lll`) of a template the app defined.
-                !(part === "formats" && formats?.[entry.toUpperCase()]) &&
+                !formats?.[entry.toUpperCase()] &&
                 // NOTE: A range pack writes other numbers as Latin ones, and its numbering system
                 // (`n`) would replace the one the tag asks for.
-                !(part === "range" && hasDigits && (entry === "n" || /-nu-(?!latn)/i.test(name))) &&
+                !(
+                  part === "range" &&
+                  hasDigits &&
+                  (entry === "n" || /-u.*-nu-(?!latn)/i.test(name))
+                ) &&
                 // NOTE: An hour letter outside the literals. A key of one letter is the numbering
                 // system or the calendar, a `>` is in the names.
                 !(

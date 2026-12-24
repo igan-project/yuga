@@ -2654,3 +2654,18 @@ describe("what a pack leaves to the engine (#601, #612)", () => {
     }
   });
 });
+
+describe("a range pack for a region named NU (#601)", () => {
+  it.each(["en-NU-u-nu-latn", "en-NU-u-hc-h12", "en-NU-u-fw-mon"])(
+    "should keep the range patterns without an hour for %s",
+    (tag) => {
+      const loaded = makeRanges().locale("en-NU", [
+        <never>{ kind: "range", tag: "en-NU", range: { ".L": "\\X|~|~|~|~" } },
+      ]);
+
+      expect(
+        loaded.interval("2024-05-15", "2024-05-18").locale(tag).formatRange({ dateStyle: "long" })
+      ).toBe("X");
+    }
+  );
+});
