@@ -1484,7 +1484,7 @@ describe("yuga.locale and the duration packs", () => {
     ] as const) {
       const pack = packs[`../../src/locale/duration/${file}.ts`]!.default;
 
-      expect(base.locale(tag, [pack]).locales[name]!["duration"], tag).toBe(pack.duration);
+      expect(base.locale(tag, [pack]).locales[name]!["duration"]).toBe(pack.duration);
     }
   });
 
