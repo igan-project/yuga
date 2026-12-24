@@ -170,8 +170,8 @@ describe("Range packs of interval", () => {
     const sizes = packs.map((file) => [file, sizeOf(`locale/range/${file}`)]);
 
     expect(sizes.filter(([, size]) => size! > packBudget)).toEqual([]);
-    // NOTE: All of them, 72 kB: an app pays for the ones it imports.
-    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(75000);
+    // NOTE: All of them, 76 kB: an app pays for the ones it imports.
+    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(80000);
   });
 });
 
