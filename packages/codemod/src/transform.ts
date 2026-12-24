@@ -1396,8 +1396,29 @@ export default function transform(
         const list: Node[] | undefined = holder.parentPath?.value;
         const message =
           "date.locale(name, object) is gone: register the locale with yuga.define({ locales: { name: object } }), then use date.locale(name).";
+        // NOTE: The definition goes before the statement, at the module level: it may not read what
+        // the statement declares or a function around the call binds.
+        const used = new Set<string>(
+          j(j.arrayExpression(args as Node[]))
+            .find(j.Identifier)
+            .nodes()
+            .map((node: Node) => node.name)
+        );
+        const declared: string[] = (holder.node.declarations ?? []).flatMap((d: Node) =>
+          j(j.arrayExpression([d.id]))
+            .find(j.Identifier)
+            .nodes()
+            .map((node: Node) => node.name)
+        );
+        let nested = false;
+        for (let up: Path | null = path.parent; up && up !== holder; up = up.parent) {
+          if (/Function|Method/.test(up.node?.type ?? "")) nested = true;
+        }
         if (
           rooted &&
+          !nested &&
+          !declared.some((name) => used.has(name)) &&
+          holder.parentPath?.parentPath?.node?.type === "Program" &&
           Array.isArray(list) &&
           (args[1].type === "ObjectExpression" || args[1].type === "Identifier") &&
           /^(ExpressionStatement|VariableDeclaration|ReturnStatement)$/.test(holder.node.type)
@@ -1416,8 +1437,9 @@ export default function transform(
               ]),
             ])
           );
-          definition.comments = holder.node.comments;
-          holder.node.comments = undefined;
+          const own: Node[] = holder.node.comments ?? [];
+          definition.comments = own.filter((comment) => comment.leading);
+          holder.node.comments = own.filter((comment) => !comment.leading);
           list.splice(list.indexOf(holder.node), 0, definition);
           args.splice(1, 1);
           need("locales", path.node.loc?.start.line ?? 0);

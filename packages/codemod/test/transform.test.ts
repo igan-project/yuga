@@ -458,6 +458,25 @@ const b = dayjs().add(1, "day").locale(name, { months });
     expect(todos(output)).toHaveLength(2);
   });
 
+  test("a locale object that reads a binding the definition can not see is only flagged", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+const f = (m) => dayjs().locale("x", { months: m });
+const p = {}, a = dayjs().locale("y", p); // trailing
+`);
+    expect(output).toContain(`dayjs`.replace("dayjs", "yuga") + `().locale("x", { months: m })`);
+    expect(output).not.toMatch(/^\s*yuga\.define\(/m);
+    expect(todos(output)).toHaveLength(2);
+  });
+
+  test("a trailing comment stays on the statement", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+const a = dayjs().locale("x", o); // trailing
+`);
+    expect(output).toMatch(/const a = yuga\(\)\.locale\("x"\); \/\/ trailing/);
+  });
+
   test("a locale object on a receiver that is not known is only flagged", () => {
     const output = migrate(code`
 import dayjs from "dayjs";
