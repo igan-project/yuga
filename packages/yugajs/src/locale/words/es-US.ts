@@ -1,6 +1,1 @@
-import { type yuga } from "yugajs";
-import { periods } from "../../addons/locales/periods.js";
-
-export default <yuga.WordsPack>{
-  meridiem: periods("a.m.|p.m."),
-};
+export { default } from "./es-419.js";
