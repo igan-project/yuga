@@ -238,59 +238,36 @@ const derived = [
   ["$months", "months"],
 ] as const;
 
-/**
- * A date as the locale of a tag is built (see `ancestorOf`), in the names, digits and time template
- * it has: `ar-EG`'s engine data may write other digits than `ar`'s, `kok-IN`'s another time than
- * `kok`'s.
- */
-const sampleOf = (tag: string): string =>
-  new Intl.DateTimeFormat(ancestorOf(tag), {
-    dateStyle: "full",
-    timeStyle: "short",
-  }).format(0);
-
-// NOTE: perf, a tag no registry has a name for is looked up by each `locale(tag)`, its key is worked
-// out once (bounded, the tags are the caller's).
-const keyed = new Map<string, string>();
+// NOTE: The packs a factory's layer was made with, and those of the layers under it, each under the
+// key of its tag (see `keyOf`). Only packs are shared by the tags of a key, never locales.
+const packsOf = new WeakMap<object, (readonly [key: string, pack: yuga.Pack])[]>();
 
 /**
- * The key a locale's packs are kept and looked up under, lowercase. Tags share one (and so their
- * packs) only when one is the other's alias (`iw` and `he`), or when one is a language and the
- * other writes out its default script alone (`az-Latn` and `az`) or its default region alone
- * (`ru-RU` and `ru`), and the engine writes a date and time the same for both (`ar-EG` isn't `ar`
- * where their digits differ, see `sampleOf`). Any other tag is its own key: one with a script and a
- * region (`zh-Hant-TW`), one with an extension, and one that `Intl` rejects.
+ * The key a factory's packs are looked up under, lowercase: the canonical tag (`he` for `iw`), or
+ * the language when the tag writes out its default script or region alone (`az-Latn`, `ru-RU`).
+ * Nothing is formatted, so every engine gives the same key. `ar-EG` and `kok-IN` stay their own:
+ * CLDR writes them differently from `ar` and `kok` (a test keeps this list). So do `en`'s tags (the
+ * built-in `en` isn't built out of `Intl`), a tag with a script and a region, one with an extension
+ * and one that `Intl` rejects.
  */
 const keyOf = (tag: string): string => {
-  let key = keyed.get(tag);
-
-  if (key) return key;
-
-  key = tag;
+  let key = tag;
 
   try {
     const parsed = new Intl.Locale(tag);
-    // NOTE: The canonical tag, `he` for `iw`.
-    const same = `${parsed}`;
     const { language, script, region } = parsed;
 
-    // NOTE: The built-in `en` isn't built out of `Intl`, another tag of it is its own. Only a script
-    // or a region written out is formatted.
-    if (!(script && region) && !/-\w-|^en$/.test(same))
-      key =
-        language !== same &&
-        language !== "en" &&
-        `${parsed.minimize()}` === language &&
-        sampleOf(same) === sampleOf(language)
-          ? language
-          : same;
+    key = `${parsed}`;
+
+    if (
+      !(region && (script || /^(ar|kok)$/.test(language))) &&
+      !/^en\b|-\w-/.test(key) &&
+      `${parsed.minimize()}` === language
+    )
+      key = language;
   } catch {}
 
-  if (keyed.size > 512) keyed.clear();
-
-  keyed.set(tag, (key = key.toLowerCase()));
-
-  return key;
+  return key.toLowerCase();
 };
 
 /**
@@ -438,20 +415,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       let name = key;
       // NOTE: A name is looked up as given (perf, a registered name has no calendar), then without
       // its calendar.
-      // NOTE: Then the locale of its key (`iw` has `he`'s packs, `az-Latn` has `az`'s), kept in this table
-      // under the name asked for: it isn't registered for every factory, the one built in the
-      // registry first would hide the packs of the factories that have them.
-      const lookup = () => {
-        let found = table[name] ?? table[(name = withoutCalendar(name))];
-
-        if (found) return found;
-
-        const same = keyOf(name);
-
-        return same !== name && (found = table[same] ?? fromIntl(same))
-          ? (table[name] = found)
-          : fromIntl(name);
-      };
+      const lookup = () => table[name] ?? table[(name = withoutCalendar(name))] ?? fromIntl(name);
       // NOTE: A plain object that isn't a locale is merged over the locale of the name (registered
       // or built out of `Intl`): a copy with the base's own properties then the object's (its
       // `name` is ignored, the name is the key), so the lazy names of an `Intl` locale keep working
@@ -471,18 +435,41 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
     // the instance it parses, or the factory's).
     // NOTE: An object isn't registered globally, it is this factory's (the name of a factory is
     // never changed otherwise, only a name nothing else uses is added).
+    const held = settings.p && packsOf.get(settings.p);
+    const settled = new WeakSet<yuga.Locale>();
+    // NOTE: With packs, another tag of one of theirs (`iw` for `he`) gets the locale of its own tag
+    // with them merged, kept in this factory's table, when it is first read (the view below reads it
+    // too, as the duration, range and recurrence texts do). A locale of the app's
+    // own under that name wins. The registry keeps the plain one, as for any tag built out of
+    // `Intl`, so the other factories aren't affected.
+    const share =
+      held &&
+      ((name: string): void => {
+        const current = own[name];
+
+        if (!current || settled.has(current) || !pristine.has(current)) return;
+
+        const key = keyOf(name);
+        // NOTE: `apply` does nothing with no packs.
+        apply(
+          name,
+          held.flatMap(([other, pack]) => (other === key ? [<const>[name, pack]] : [])),
+          own
+        );
+        settled.add(own[name]!);
+      });
+
     $.localeName = (preset, object) => locale(resolve, preset, object, own);
-    // NOTE: perf, `en` is read by name: a lookup by a name that varies (`en`, then `fr`…) is a slow
-    // keyed load once it has seen two, and the default is the one most instances have.
     $.localeOf = (that) => {
       const name = isYuga(that)
         ? that.$l
         : (that.locale && locale(resolve, that.locale, undefined, own)) ||
           (isYuga(that.parsable) ? that.parsable.$l : settings.l);
 
-      // NOTE: A name of another tag of a locale (`iw`) isn't registered, a factory made from the one
-      // that looked it up finds it here.
-      return (name === "en" ? own["en"] : own[name]) ?? resolve(name)?.[1] ?? en;
+      // NOTE: A name another factory chose: its locale here has this factory's packs.
+      share?.(name);
+
+      return (name === "en" ? own["en"] : own[name]) ?? en;
     };
 
     prototype.locale = <yuga.Yuga<"locales">["locale"]>(
@@ -607,18 +594,16 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       warned.add(key);
 
       try {
-        // NOTE: A locale of the app's own isn't one, nor is a tag the factory has packs for (or one of
-        // its locale, `az` for `az-Latn`), or a language of its chain (`fr` after `fr-CA`).
-        const base = resolve(key, undefined, own);
-
+        // NOTE: A tag the factory has packs for, or a language of its chain (`fr` after `fr-CA`).
         if (
-          !base ||
-          !pristine.has(base[1]) ||
-          [...chainOf(tag), keyOf(tag)].some((name) =>
+          chainOf(tag).some((name) =>
             (settings.i?.split(";") ?? []).includes(name.toLowerCase())
-          )
+          ) ||
+          held?.some(([other]) => other === keyOf(tag))
         )
           return;
+
+        const base = resolve(key, undefined, own);
 
         // NOTE: The entry the app can import is the tag's own (`en-GB`, `fr` for `fr-u-ca-hebrew`), and
         // only when it holds a kind of pack this factory takes: `derive` drops the others, so the
@@ -637,7 +622,9 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
           mask &&
           ["words", "duration", "range", "recurrence"].some(
             (kind, bit) => mask & (1 << bit) && takesPack(factory, kind)
-          )
+          ) &&
+          base &&
+          pristine.has(base[1])
         ) {
           // NOTE: Taken apart so the bundle has no `console.` call (see `fromIntl`).
           const { warn: report } = console;
@@ -661,7 +648,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         typeof pack?.kind === "string" &&
         typeof pack.tag === "string" &&
         takesPack(factory, pack.kind)
-          ? [[keyOf(pack.tag), pack] as const]
+          ? [[pack.tag, pack] as const]
           : []
       );
 
@@ -671,16 +658,17 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
     const made = new Map<string, { l: string; factory: yuga.Factory }>();
 
     const derive = (l: string, tag: string, all: Found): yuga.Factory => {
-      const key = keyOf(tag);
       // NOTE: Only the packs of the tag's language (`fr` for `fr-CA`): a pack of another language
       // would replace the names of this one.
-      const names = new Set([key]);
+      const names = new Set([tag.toLowerCase()]);
 
       try {
-        for (const name of chainOf(tag)) names.add(keyOf(name));
+        for (const name of chainOf(tag)) names.add(name.toLowerCase());
       } catch {}
 
-      const found = all.filter(([name]) => names.has(name));
+      const found = all.filter(
+        ([name]) => names.has(name.toLowerCase()) || keyOf(name) === keyOf(tag)
+      );
 
       if (!found.length) return $.derive({ l });
 
@@ -688,14 +676,18 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       const layer: Record<string, yuga.Locale> = Object.create(settings.p ?? registry);
       const tagged = new Set(settings.i?.split(";"));
 
-      tagged.add(key);
+      tagged.add(tag.toLowerCase());
       // NOTE: A pack is part of what the factory is (`$.derive` is memoized by `i`): the same pack is
       // the same token, another pack of the same tag another one.
       for (const [name, pack] of found) {
-        tagged.add(name);
+        tagged.add(name.toLowerCase());
         tagged.add(`#${idOf(pack)}`);
       }
-      apply(key, found, layer);
+      apply(tag, found, layer);
+      packsOf.set(layer, [
+        ...(held ?? []),
+        ...found.map(([name, pack]) => <const>[keyOf(name), pack]),
+      ]);
 
       return $.derive({ l, i: [...tagged].toSorted().join(";"), p: layer });
     };
@@ -742,6 +734,9 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       return [...keys];
     };
     const view = new Proxy(own, {
+      ...(share && {
+        get: (__: unknown, key: string) => (share(key), own[key]),
+      }),
       set: () => false,
       defineProperty: () => false,
       deleteProperty: () => false,

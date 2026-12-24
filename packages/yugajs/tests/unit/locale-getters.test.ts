@@ -34,7 +34,7 @@ const names = [
   "es-mx",
   "it",
   "pt",
-  "pt-pt",
+  "pt-br",
   "nl",
   "sv",
   "nb",

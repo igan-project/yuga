@@ -1,4 +1,5 @@
 import { bounds } from "@/addons/bounds/index.js";
+import localeTags from "../../src/shared/locale-tags.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
@@ -1728,14 +1729,6 @@ const aliasText = (factory: ReturnType<typeof make>, tag: string) =>
 /**
  * Whether the engine writes a full date and a time the same for two tags, as for one locale.
  */
-const writesAlike = (a: string, b: string) => {
-  const [first, second] = [a, b].map((tag) =>
-    new Intl.DateTimeFormat(tag, { dateStyle: "full", timeStyle: "short" }).format(0)
-  );
-
-  return first === second;
-};
-
 describe("packs of another tag of the same locale (#598)", () => {
   // NOTE: The old code of a language, and a default script written out.
   for (const [pack, other] of <const>[
@@ -1767,7 +1760,9 @@ describe("packs of another tag of the same locale (#598)", () => {
 
     given("2027-12-31").locale("iw");
 
-    expect(given.locales["iw"]).toBe(given.locales["he"]);
+    expect(given.locales["iw"]).toMatchObject({
+      weekdaysShort: given.locales["he"]!.weekdaysShort,
+    });
     expect(intl.locales["he"]).not.toBe(given.locales["he"]);
   });
 
@@ -1886,36 +1881,143 @@ describe("packs of another tag of the same locale (#598)", () => {
 
   // NOTE: `ar` writes Latin digits, `ar-EG` Arabic-Indic ones: two locales, in both directions. An
   // older ICU (WebKit's on Linux) writes Arabic-Indic ones for both, there they are one locale.
-  it.skipIf(!has("ar-EG"))(
-    "should share packs between ar and ar-EG only where the engine writes them alike",
-    () => {
-      // NOTE: Another test builds `ar-EG` into the shared registry, which would be the app's own.
-      delete locales["ar-eg"];
-
+  // NOTE: CLDR writes a language's default region differently here.
+  for (const [language, region] of <const>[
+    ["ar", "ar-EG"],
+    ["kok", "kok-IN"],
+  ])
+    it.skipIf(!has(region))(`should keep the packs of ${language} and ${region} apart`, () => {
       const intl = make();
-      const isShared = writesAlike("ar", "ar-EG");
-      const egypt = intl.locale("ar-EG", [aliasWord("ar-EG")]);
-      const language = intl.locale("ar", [aliasWord("ar")]);
 
-      expect(aliasText(egypt, "ar-EG")).toBe("F");
-      expect(aliasText(egypt, "ar") === "F").toBe(isShared);
-      expect(aliasText(language, "ar")).toBe("F");
-      expect(aliasText(intl.locale("ar", [aliasWord("ar-EG")]), "ar") === "F").toBe(isShared);
-    }
-  );
+      expect(aliasText(intl.locale("fr", [aliasWord("fr")]), region)).not.toBe("F");
+      expect(aliasText(intl.locale(language, [aliasWord(language)]), region)).not.toBe("F");
+      expect(aliasText(intl.locale(region, [aliasWord(region)]), language)).not.toBe("F");
+    });
 
-  it.skipIf(!has("kok-IN"))(
-    "should print the engine's time for kok-IN, with the pack of kok only where they are alike",
+  // NOTE: `keyOf` keeps these apart by a fixed list: a new CLDR that writes another language's
+  // default region or script differently fails here.
+  const hasCurrentCLDR = Number(globalThis.process?.versions?.["cldr"]) >= 48;
+
+  it.skipIf(!hasCurrentCLDR)(
+    "should list every language CLDR writes differently with its default region or script",
     () => {
-      const date = new Date(2024, 4, 15, 15, 30);
-      const given = make().locale("kok", [aliasWord("kok")]);
+      const instants = [Date.UTC(2027, 0, 2, 3, 5), Date.UTC(2024, 4, 15, 15, 30)];
+      const sample = (tag: string) => {
+        const parsed = <Intl.Locale & { getWeekInfo(): { firstDay: number } }>new Intl.Locale(tag);
+        const texts: unknown[] = [parsed.getWeekInfo().firstDay];
 
-      expect(make()(date).locale("kok-IN").format("LT")).toBe(
-        new Intl.DateTimeFormat("kok-IN", { timeStyle: "short" }).format(date)
+        for (const style of <const>["full", "long", "medium", "short"])
+          for (const options of [{ dateStyle: style }, { timeStyle: style }]) {
+            const format = new Intl.DateTimeFormat(tag, { ...options, timeZone: "UTC" });
+
+            texts.push(...instants.map((instant) => format.format(instant)));
+          }
+
+        const number = new Intl.NumberFormat(tag);
+        const relative = new Intl.RelativeTimeFormat(tag, { numeric: "auto" });
+
+        texts.push(...[1234567.89, -5, 0.5].map((value) => number.format(value)));
+
+        for (const unit of <const>["year", "month", "day", "hour", "second"])
+          texts.push(...[-5, -1, 1, 2, 21].map((value) => relative.format(value, unit)));
+
+        for (const unit of ["year", "day", "minute"]) {
+          const format = new Intl.NumberFormat(tag, { style: "unit", unit, unitDisplay: "long" });
+
+          texts.push(...[1, 2, 5].map((value) => format.format(value)));
+        }
+
+        return JSON.stringify(texts);
+      };
+      const languages = new Set(
+        [...localeTags.matchAll(/([a-z]{2,3})(?:-\w+)*:/g)].map((match) => match[1]!)
       );
-      expect(aliasText(given, "kok-IN") === "F").toBe(writesAlike("kok", "kok-IN"));
+      const different = [...languages].flatMap((language) => {
+        const { region, script } = new Intl.Locale(language).maximize();
+        const text = sample(language);
+
+        return [`${language}-${region}`, `${language}-${script}`].filter(
+          (tag) => `${new Intl.Locale(tag).minimize()}` === language && sample(tag) !== text
+        );
+      });
+
+      expect(different).toEqual(["ar-EG", "kok-IN"]);
+    },
+    30_000
+  );
+
+  it.skipIf(!has("kok-IN"))("should print the engine's time for kok-IN without a pack", () => {
+    const date = Date.UTC(2027, 0, 2, 3, 5);
+
+    expect(make().utc(date).locale("kok-IN").format("LT")).toBe(
+      new Intl.DateTimeFormat("kok-IN", { timeStyle: "short", timeZone: "UTC" }).format(date)
+    );
+  });
+
+  it.skipIf(!has("ru-RU"))(
+    "should not give a locale defined as ru to ru-RU, read before it or after",
+    () => {
+      const saved = { ru: locales["ru"], "ru-ru": locales["ru-ru"] };
+
+      delete locales["ru"];
+      delete locales["ru-ru"];
+
+      try {
+        const intl = make();
+        const before = aliasText(intl, "ru-RU");
+
+        intl.define({ locales: { ru: { weekdaysShort: aliasWord("ru").weekdaysShort } } });
+
+        expect(aliasText(intl, "ru")).toBe("F");
+        expect(aliasText(intl, "ru-RU")).toBe(before);
+        expect(aliasText(make(), "ru-RU")).toBe(before);
+
+        intl.define({ locales: { "ru-RU": { weekdaysShort: aliasWord("ru-RU").weekdaysShort } } });
+
+        expect(aliasText(intl, "ru-RU")).toBe("F");
+      } finally {
+        delete locales["ru"];
+        delete locales["ru-ru"];
+        if (saved.ru) locales["ru"] = saved.ru;
+        if (saved["ru-ru"]) locales["ru-ru"] = saved["ru-ru"];
+      }
     }
   );
+
+  it("should keep a locale the app defined under an alias over the packs of its locale", () => {
+    const saved = locales["iw"];
+
+    delete locales["iw"];
+
+    try {
+      const intl = make();
+
+      intl.define({ locales: { iw: { weekdaysShort: ["1", "2", "3", "4", "5", "6", "7"] } } });
+
+      const given = intl.locale("he", [aliasWord("he")]);
+
+      expect(aliasText(given, "iw")).not.toBe("F");
+      expect(aliasText(given, "he")).toBe("F");
+    } finally {
+      delete locales["iw"];
+
+      if (saved) locales["iw"] = saved;
+    }
+  });
+
+  it("should give the packs of both tags of a locale to a date in either", () => {
+    const short = { kind: "words", tag: "he", weekdaysShort: marked.weekdaysShort } as const;
+    const min = {
+      kind: "words",
+      tag: "iw",
+      weekdaysMin: ["a", "b", "c", "d", "e", "f", "g"],
+    } as const;
+    const given = make()
+      .locale("he", [<never>short])
+      .locale("iw", [<never>min]);
+
+    expect(given("2027-12-31").locale("iw").format("ddd dd")).toBe("F f");
+  });
 
   // NOTE: Its likely script is Hant, the engine may have no data for it and print `zh`'s Simplified.
   it.skipIf(!has("zh-Hant-US"))("should keep zh-Hant-US in the engine's Traditional text", () => {
