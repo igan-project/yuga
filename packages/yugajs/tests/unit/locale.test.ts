@@ -1552,7 +1552,7 @@ describe("yuga.locale, the word packs of a language", () => {
   it("should load the packs of a tag after 512 others were asked for", async () => {
     const intl = base.with(localesAddon, bounds, formatAddon);
 
-    for (let n = 0; n < 515; n++) await intl.locale(`zz-x-t${n}`);
+    await Promise.all(Array.from({ length: 515 }, (_, n) => intl.locale(`zz-x-t${n}`)));
 
     expect((await intl.locale("fr")).locale()).toBe("fr");
     expect((await intl.locale("fr")).locale()).toBe("fr");
