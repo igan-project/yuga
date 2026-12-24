@@ -14,10 +14,9 @@ import type { Api } from "./samples.js";
 
 /**
  * The texts an engine writes that aren't CLDR's, by API, locale and sample label (the sample's
- * label is the key, the engine's own text the value). `engine-ranges` are the texts of the options
- * the range packs leave to the engine (`engineRanges`), compared with the engine's `Intl`.
+ * label is the key, the engine's own text the value).
  */
-type Differences = Partial<Record<Api | "engine-ranges", Record<string, Record<string, string>>>>;
+type Differences = Partial<Record<Api, Record<string, Record<string, string>>>>;
 
 const known: Record<Exclude<Engine, "node">, Differences> = {
   chromium,
@@ -29,21 +28,15 @@ const known: Record<Exclude<Engine, "node">, Differences> = {
 /**
  * The listed texts of an API (or the engine's ranges) in a locale, none for Node.js.
  */
-export const listed = (
-  engine: Engine,
-  api: Api | "engine-ranges",
-  tag: string
-): Record<string, string> => (engine === "node" ? undefined : known[engine][api]?.[tag]) ?? {};
+export const listed = (engine: Engine, api: Api, tag: string): Record<string, string> =>
+  (engine === "node" ? undefined : known[engine][api]?.[tag]) ?? {};
 
 /**
  * The locales listed for an engine, by API (or the engine's ranges), none for Node.js.
  */
-export const listedTags = (engine: Engine): [api: Api | "engine-ranges", tag: string][] =>
+export const listedTags = (engine: Engine): [api: Api, tag: string][] =>
   engine === "node"
     ? []
     : Object.entries(known[engine]).flatMap(([api, tags]) =>
-        Object.keys(tags).map((tag): [Api | "engine-ranges", string] => [
-          api as Api | "engine-ranges",
-          tag,
-        ])
+        Object.keys(tags).map((tag): [Api, string] => [api as Api, tag])
       );
