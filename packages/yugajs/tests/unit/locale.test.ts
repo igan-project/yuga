@@ -1746,6 +1746,17 @@ describe("word packs of names, templates and day periods (#444)", () => {
     expect(loaded("2024-06-15T15:00:00").locale("es-MX").format("a A")).toBe("p.m. P.M.");
   });
 
+  // cspell:ignore terça
+  it("should write the abbreviated weekdays of Portugal's regions as CLDR does", async () => {
+    const loaded = await intl.locale("pt-AO", { preload: ["pt-PT", "pt"] });
+
+    expect(loaded("2024-03-05").locale("pt-PT").format("ddd")).toBe("terça");
+    expect(loaded("2024-03-05").locale("pt-AO").format("ddd")).toBe("terça");
+    expect(loaded("2024-03-05").locale("pt-AO").format("llll")).toBe(
+      "terça, 5 de mar. de 2024 às 00:00"
+    );
+  });
+
   it("should keep the hour cycle of a tag after the pack of its language is loaded", async () => {
     const loaded = await intl.locale("zh-Hant-CN-u-hc-h23");
 
