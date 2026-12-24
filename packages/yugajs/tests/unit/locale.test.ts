@@ -2584,3 +2584,73 @@ describe("a range pack for a tag with a Unicode extension (#601)", () => {
     }
   );
 });
+
+describe("what a pack leaves to the engine (#601, #612)", () => {
+  it.skipIf(!has("yue-Hans")).each(["yue-Hans-u-nu-arab", "yue-Hans-u-nu-hanidec"])(
+    "should keep the digits of %s when the pack has no names in a date",
+    (tag) => {
+      const pack: Types.WordsPack = {
+        kind: "words",
+        tag: "yue-Hans",
+        months: Array.from({ length: 12 }, (_, month) => `${month + 1}月`),
+        $months: undefined,
+      };
+      const loaded = make().locale("yue-Hans", [pack]);
+
+      expect(loaded(lastEvening).locale(tag).format("D MMMM")).toBe(
+        make()(lastEvening).locale(tag).format("D MMMM")
+      );
+    }
+  );
+
+  // NOTE: Range patterns of one word, what no engine writes.
+  const rangePack = <const>{
+    kind: "range",
+    tag: "fr",
+    range: { ".L": "\\X|~|~|~|~", ".Ls": "\\X H|~|~|~|~" },
+  };
+
+  it("should keep the range patterns without an hour for a tag with an hour cycle", () => {
+    const rangeUnder = (factory: ReturnType<typeof makeRanges>, timeStyle?: "short") =>
+      factory
+        .interval("2024-05-15T09:00:00", "2024-05-18T11:00:00")
+        .locale("fr-u-hc-h12")
+        .formatRange({ dateStyle: "long", timeStyle });
+    const loaded = makeRanges().locale("fr", [rangePack as never]);
+
+    expect(rangeUnder(loaded)).toBe("X");
+    expect(rangeUnder(loaded, "short")).toBe(rangeUnder(makeRanges(), "short"));
+  });
+
+  it("should keep the other templates of a pack when define names one", () => {
+    const pack: Types.WordsPack = {
+      kind: "words",
+      tag: "bg",
+      formats: { LT: "[t]", LL: "[ll]", LLL: "[lll]", lll: "[short]" },
+    };
+    const intl = make().locale("bg", [pack]);
+
+    try {
+      intl.define({ locales: { bg: { formats: { LLL: "[own]" } } as never } });
+
+      expect(intl(lastEvening).locale("bg").format("LT, LL, LLL, lll")).toBe("t, ll, own, own");
+    } finally {
+      delete locales["bg"];
+    }
+  });
+
+  it("should keep the templates of a complete locale the app registered", () => {
+    const pack: Types.WordsPack = { kind: "words", tag: "bg", formats: { LL: "[ll]" } };
+    const intl = make().locale("bg", [pack]);
+
+    try {
+      intl.define({
+        locales: { bg: { ...yuga.en, name: "bg", formats: { LL: "[own]" } } as never },
+      });
+
+      expect(intl(lastEvening).locale("bg").format("LL")).toBe("own");
+    } finally {
+      delete locales["bg"];
+    }
+  });
+});

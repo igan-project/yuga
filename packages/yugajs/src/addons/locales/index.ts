@@ -479,43 +479,57 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       own[name] = current;
 
       const keys = definedKeys.get(current);
-      const isDefined = (part = ""): boolean =>
-        keys ? keys.includes(part) : Object.hasOwn(current!, part);
+      // NOTE: What the app defined: all a complete locale of its own has.
+      const defined: (string | undefined)[] = keys ?? Object.getOwnPropertyNames(current);
       // NOTE: A digit system changes the digits some names have (Chinese months), another hour cycle
-      // the templates with an hour: the engine writes those.
-      const hasDigits = /-u-(?:\w+-)*?nu-/i.test(name);
-      const hasCycle = /-u-(?:\w+-)*?hc-/i.test(name);
-      // NOTE: Range patterns have an hour cycle of their own, and numbers written as Latin ones.
-      const skipsRange = hasCycle || /-u-(?:\w+-)*?nu-(?!latn)/i.test(name);
-      const pieces: Omit<yuga.WordsPack, "kind" | "tag"> = Object.assign(
-        {},
-        ...list.map(([, pack]) => pack)
+      // the templates and range patterns with an hour: the engine writes those.
+      const hasDigits = /-nu-/i.test(name);
+      const hasCycle = /-hc-/i.test(name);
+      const digits = (words: unknown): boolean =>
+        hasDigits && Array.isArray(words) && /\p{Nd}/u.test(words.join());
+      const pieces: Record<string, unknown> = Object.assign({}, ...list.map(([, pack]) => pack));
+      // NOTE: The app's templates are added to the pack's, one by one.
+      const formats = <Record<string, string> | undefined>(
+        (keys?.includes("formats")
+          ? (<Record<string, unknown>>(<unknown>current))["formats"]
+          : undefined)
       );
 
-      if (hasCycle && pieces.formats)
-        pieces.formats = Object.fromEntries(
-          // NOTE: Hour letters outside the literals.
-          Object.entries(pieces.formats).filter(
-            ([, format]) => !/[hk]/i.test(format!.replace(/\[[^\]]*]/g, ""))
-          )
-        );
+      // cspell:ignore HIJK
+      for (const part of ["formats", "range"])
+        if (pieces[part])
+          pieces[part] = Object.fromEntries(
+            Object.entries(<Record<string, string>>pieces[part]).filter(
+              ([entry, value]) =>
+                // NOTE: Nor the short form (`lll`) of a template the app defined.
+                !(part === "formats" && formats?.[entry.toUpperCase()]) &&
+                // NOTE: A range pack writes other numbers as Latin ones, and its numbering system
+                // (`n`) would replace the one the tag asks for.
+                !(part === "range" && hasDigits && (entry === "n" || /-nu-(?!latn)/i.test(name))) &&
+                // NOTE: An hour letter outside the literals. A key of one letter is the numbering
+                // system or the calendar, a `>` is in the names.
+                !(
+                  hasCycle &&
+                  entry.length > 1 &&
+                  /[HIJK]/i.test(value.replace(/\\.|\[[^\]]*]|.*>.*/g, ""))
+                )
+            )
+          );
 
-      const missing: typeof pieces = Object.fromEntries(
+      const missing: Record<string, unknown> = Object.fromEntries(
         Object.entries(pieces).filter(
           ([part, value]) =>
             part !== "kind" &&
             part !== "tag" &&
-            !(skipsRange && part === "range") &&
-            !(hasDigits && Array.isArray(value) && /\p{Nd}/u.test(value.join())) &&
+            // NOTE: Nor names with digits, and no `$months: undefined` over the engine's then.
+            !digits(value ?? pieces[sources[part]!]) &&
             // NOTE: Nor a name read from one the app defined, that one is read from the app's.
-            !isDefined(part) &&
-            !isDefined(sources[part])
+            !defined.includes(part) &&
+            !defined.includes(sources[part])
         )
       );
 
-      // NOTE: A range pack's numbering system (`n`) would replace the one the tag asks for.
-      if (hasDigits && "range" in missing)
-        missing.range = { ...(<object>missing.range), n: undefined };
+      if (formats) missing["formats"] = { ...(<object>pieces["formats"]), ...formats };
 
       if (Object.keys(missing).length) {
         const packed = (own[name] = merge(current, missing));
@@ -524,13 +538,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
           definedKeys.set(packed, keys);
 
           for (const read in sources) {
-            const source = sources[read]!;
-
-            if (
-              !(read in missing) &&
-              !keys.includes(read) &&
-              (source in missing || isDefined(source))
-            )
+            if (!(read in missing) && !defined.includes(read))
               Object.defineProperty(packed, read, getters[read]!);
           }
         }
