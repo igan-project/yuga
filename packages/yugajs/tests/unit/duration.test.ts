@@ -1,3 +1,4 @@
+import { locales } from "@/addons/locales/index.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
 // cspell:ignore heures dans hier
@@ -539,6 +540,23 @@ describe("duration humanize options", () => {
       // cspell:disable-next-line
       expect(await humanize("he", "P3D")).toBe("בעוד 3 ימים");
       expect(await humanize("nb", "P3D")).toBe("om 3 døgn");
+    }
+  );
+
+  // NOTE: Chromium builds ship without Hausa's data, its text is English's.
+  it
+    .skipIf(!Intl.RelativeTimeFormat.supportedLocalesOf("ha").length)
+    .each(["auto", "never"] as const)(
+    "Should write Hausa's unit before the number without a suffix, numeric %s",
+    (numeric) => {
+      const days = yuga.with(locales).duration("P14D").locale("ha");
+
+      // cspell:disable
+      expect(days.humanize({ round: false, numeric })).toBe("ranaku 14");
+      expect(days.humanize({ round: false, numeric, withSuffix: true })).toBe(
+        new Intl.RelativeTimeFormat("ha", { numeric: "auto" }).format(14, "day")
+      );
+      // cspell:enable
     }
   );
 

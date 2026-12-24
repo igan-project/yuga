@@ -283,23 +283,18 @@ const wordsOf = (
         unitDisplay: "long",
       }));
   const format = numberOf(name);
-  const parts = format.formatToParts(amount);
   const unitPart = (own: Intl.NumberFormat) =>
     own.formatToParts(amount).find(({ type }) => type === "unit")!.value;
-  let unitText = unitPart(format);
+  const symbol = rootSymbols[unit]!;
+  // NOTE: The whole text, the engine's order of the number and unit and every word of the unit
+  // (Hausa writes the unit first, Ewe's seconds have a word on each side).
+  const text = format.format(amount);
 
   // NOTE: A locale with no unit data (`az-Cyrl`, `pa-Arab`) has CLDR root's symbols ("2 w"), the same
   // in every engine: the words of its language are used (the number keeps the locale's digits).
-  if (unitText === rootSymbols[unit] && name.includes("-")) {
-    unitText = unitPart(numberOf(name.split("-")[0]!));
-  }
-
-  const number = parts
-    .filter(({ type }) => type !== "unit")
-    .map((part) => part.value)
-    .join("");
-
-  return number + unitText;
+  return name.includes("-") && unitPart(format) === symbol
+    ? text.replace(symbol, unitPart(numberOf(name.split("-")[0]!)))
+    : text;
 };
 
 /**
