@@ -588,16 +588,26 @@ const thin = (format: Intl.DateTimeFormat, [first, last]: [number, number]): num
 /**
  * The `t` of a locale's pack (`thinOf`): where Node.js (CLDR) writes the dash of a range between
  * thin spaces, by the key of the options (`thinKey`) and the place the dates differ the most in,
- * for the locales that have any. A key is told apart from the others only when Node.js writes it
- * differently, the most common digit is the default.
+ * for the locales that have any: `F`, then a hex digit for each index of `thinKey` (a shape that
+ * wasn't probed is the most common digit, the zeros at the end are left out).
  */
 const thinsOf = ({ thinKey }: Patterns): { [locale: string]: string } => {
   const out: { [locale: string]: string } = {};
   const shapes = thinShapes();
+  // NOTE: The index of the last key a time can have: every one of its fields, the 24-hour cycle.
+  const size =
+    thinKey({ calendar: "gregory", hourCycle: "h23" } as Intl.ResolvedDateTimeFormatOptions, {
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+      timeZoneName: "short",
+      dayPeriod: "long",
+      fractionalSecondDigits: 2,
+    }) + 1;
 
   for (const locale of tags) {
-    const digits = new Map<string, number>();
-    const mixed = new Set<string>();
+    const digits = new Map<number, number>();
+    const mixed = new Set<number>();
 
     for (const shape of shapes) {
       let format: Intl.DateTimeFormat;
@@ -609,7 +619,7 @@ const thinsOf = ({ thinKey }: Patterns): { [locale: string]: string } => {
       }
 
       const key = thinKey(format.resolvedOptions(), shape);
-      const time = key[0] === "T";
+      const time = key > 495;
       const digit = thinDates[+time]!.reduce(
         (all, dates, bit) => all | (thin(format, dates) << bit),
         0
@@ -621,7 +631,9 @@ const thinsOf = ({ thinKey }: Patterns): { [locale: string]: string } => {
     }
 
     if (mixed.size)
-      throw new Error(`Thin spaces of ${locale} differ within ${[...mixed].join(" ")}`);
+      throw new Error(
+        `Thin spaces of ${locale} differ within the shapes of the indexes ${[...mixed].join(" ")}`
+      );
 
     // NOTE: A range of a date with a time of day writes the same where the dates differ by a year, a
     // month or a day, whatever the options.
@@ -649,11 +661,13 @@ const thinsOf = ({ thinKey }: Patterns): { [locale: string]: string } => {
 
     if (!fallback && !common && counts.size === 1) continue;
 
-    out[locale] = `${fallback}${common.toString(16)}${[...digits]
-      .filter(([, digit]) => digit !== common)
-      .toSorted(([a], [b]) => (a < b ? -1 : 1))
-      .map(([key, digit]) => `,${key}:${digit.toString(16)}`)
-      .join("")}`;
+    // NOTE: A shape that wasn't probed is the common digit (the way a key asked for that has none
+    // is read), the zeros at the end are left out.
+    out[locale] =
+      `${fallback}${Array.from({ length: size }, (_, key) => (digits.get(key) ?? common).toString(16)).join("")}`.replace(
+        /0+$/,
+        ""
+      );
   }
 
   return out;
