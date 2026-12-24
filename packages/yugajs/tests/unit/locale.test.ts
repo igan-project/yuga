@@ -1429,6 +1429,21 @@ describe("yuga.locale, a tag, a pack or packs", () => {
     }
   });
 
+  it("should tell factories made with different packs of one tag apart", () => {
+    const intl = make();
+    const first = <yuga.WordsPack>{
+      kind: "words",
+      tag: "th",
+      weekdaysShort: "a|b|c|d|e|f|g".split("|"),
+    };
+    const second = <yuga.WordsPack>{ ...first, weekdaysShort: "h|i|j|k|l|m|n".split("|") };
+    const day = (app: typeof intl) => app("2027-12-31").locale("th").format("ddd");
+
+    expect(day(intl.locale("th", [first]))).not.toBe(day(intl.locale("th", [second])));
+    expect(intl.locale("th", [first])).toBe(intl.locale("th", [first]));
+    expect(intl.locale("th", [first])).not.toBe(intl.locale("th", [second]));
+  });
+
   it("should never throw for what isn't a tag or a pack, and return a factory", () => {
     const intl = make();
     const junk = <never[]>[null, 1, "x", [], {}, { kind: 1, tag: "fr" }, { kind: "words" }];

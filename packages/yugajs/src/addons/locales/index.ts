@@ -203,6 +203,14 @@ const pristine = new WeakSet<yuga.Locale>();
 const applied = new WeakMap<yuga.Locale, Set<object>>();
 
 /**
+ * The number of each pack handed to a factory, for the factories made with it to be told apart
+ * (shared by every factory: the one family of factories is memoized by them).
+ */
+const numbers = new WeakMap<object, number>();
+let packs = 0;
+const idOf = (pack: object): number => numbers.get(pack) ?? (numbers.set(pack, ++packs), packs);
+
+/**
  * Whether the first tag refused at the limit was reported, once per process.
  */
 let isWarned = false;
@@ -568,7 +576,12 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       const tagged = new Set(settings.i?.split(";"));
 
       tagged.add(tag.toLowerCase());
-      for (const [name] of found) tagged.add(name.toLowerCase());
+      // NOTE: A pack is part of what the factory is (`$.derive` is memoized by `i`): the same pack is
+      // the same token, another pack of the same tag another one.
+      for (const [name, pack] of found) {
+        tagged.add(name.toLowerCase());
+        tagged.add(`#${idOf(pack)}`);
+      }
       apply(tag, found, layer);
 
       return $.derive({ l, i: [...tagged].toSorted().join(";"), p: layer });
