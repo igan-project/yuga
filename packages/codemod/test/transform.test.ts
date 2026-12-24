@@ -1521,9 +1521,27 @@ dayjs();
     expect(output).toContain('import it from "yugajs/locale/it";');
     expect(output).toContain("const a = yuga.locale(fr);");
     expect(output).toContain("const b = yuga.locale(de);");
-    expect(output).toMatch(/\n\s+yuga\.locale\(it\);/);
+    expect(output).toContain("const yugaLocale = yuga.locale(it);");
     expect(output).not.toContain("locale.load");
-    expect(todos(output)).toHaveLength(0);
+    expect(todos(output)).toHaveLength(1);
+  });
+
+  test("a tag is canonical in the pack path, an invalid one stays with a TODO", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+const a = dayjs.locale.load("en-gb");
+const b = dayjs.locale.load("ZH-hant");
+const c = dayjs.locale.load("en-GB");
+const d = dayjs.locale.load("e-");
+const e = dayjs.locale.load("abcdefghijkl");
+dayjs();
+`);
+    expect(output).toContain('import enGB from "yugajs/locale/en-GB";');
+    expect(output).toContain('import zhHant from "yugajs/locale/zh-Hant";');
+    expect(output.match(/yugajs\/locale\/en-GB/g)).toHaveLength(1);
+    expect(output).toContain("const c = yuga.locale(enGB);");
+    expect(output).toContain('yuga.locale.load("abcdefghijkl")');
+    expect(todos(output).length).toBeGreaterThan(0);
   });
 
   test("a hyphenated tag is a camel-cased id, and a tag loaded twice is one import", () => {
@@ -1568,15 +1586,15 @@ dayjs();
     expect(output).toContain("const fr = 1;");
   });
 
-  test("a tag that is not an identifier is prefixed, a reserved word too", () => {
+  test("a tag that that is a reserved word is prefixed", () => {
     const output = migrate(code`
 import dayjs from "dayjs";
-const a = dayjs.locale.load("in");
-const b = dayjs.locale.load("419");
+const a = dayjs.locale.load("do");
+const b = dayjs.locale.load("es-419");
 dayjs();
 `);
-    expect(output).toContain('import localeIn from "yugajs/locale/in";');
-    expect(output).toContain('import locale419 from "yugajs/locale/419";');
+    expect(output).toContain('import localeDo from "yugajs/locale/do";');
+    expect(output).toContain('import es419 from "yugajs/locale/es-419";');
   });
 
   test("a locale.load whose tag is not a literal stays, with a TODO", () => {

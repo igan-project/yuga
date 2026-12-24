@@ -1035,9 +1035,16 @@ export default function transform(
           : node?.type === "TemplateLiteral" && node.expressions.length === 0
             ? node.quasis[0]?.value.cooked // cspell:disable-line
             : undefined;
-      return typeof text === "string" && /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(text)
-        ? text
-        : undefined;
+      if (typeof text !== "string" || !/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(text)) {
+        return undefined;
+      }
+      // NOTE: The pack's module is named by the canonical casing (`en-GB`, `zh-Hant`), a text that
+      // is not a valid tag never throws, the call stays.
+      try {
+        return Intl.getCanonicalLocales(text)[0];
+      } catch {
+        return undefined;
+      }
     };
     // The default import of a tag's pack (`en-GB` is `enGB`), one per tag and file.
     const packs = new Map<string, string>();
@@ -1049,9 +1056,7 @@ export default function transform(
         .map((part, at) => (at === 0 ? part : part[0]!.toUpperCase() + part.slice(1)))
         .join("");
       const id = fresh(
-        /^[A-Za-z]/.test(base) && !/^(?:do|if|in)$/.test(base)
-          ? base
-          : `locale${base[0]!.toUpperCase()}${base.slice(1)}`
+        !/^(?:do|if|in)$/.test(base) ? base : `locale${base[0]!.toUpperCase()}${base.slice(1)}`
       );
       packs.set(tag, id);
       const body: Node[] = root.find(j.Program).paths()[0]!.node.body;
@@ -1160,15 +1165,17 @@ export default function transform(
           const following: Node | undefined = at >= 0 ? list![at + 1] : undefined;
           const setter: Node | undefined =
             following?.type === "ExpressionStatement" ? following.expression : undefined;
-          if (
-            held?.type === "ExpressionStatement" &&
-            setter?.type === "CallExpression" &&
-            rootCall(setter.callee, "locale") &&
-            setter.arguments.length === 1 &&
-            literalTag(setter.arguments[0]) === tag
-          ) {
-            done.add(setter);
-            list!.splice(at + 1, 1);
+          if (held?.type === "ExpressionStatement" && at >= 0) {
+            if (
+              setter?.type === "CallExpression" &&
+              rootCall(setter.callee, "locale") &&
+              setter.arguments.length === 1 &&
+              literalTag(setter.arguments[0]) === tag
+            ) {
+              done.add(setter);
+              list!.splice(at + 1, 1);
+            }
+            // NOTE: A statement drops the factory, it is kept to be used.
             code = "locale-global";
             message =
               "yuga.locale(pack) returns a new factory (factories are immutable), the global locale is gone: use the factory it returns.";
