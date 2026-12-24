@@ -176,8 +176,8 @@ declare module "yugajs" {
 
     /**
      * What a pack of `yugajs/locale/recurrence/*` is: the words of a language for
-     * `rule.humanize()`, a partial locale to register under the language's name (`yuga.locale("fr",
-     * fr)`).
+     * `rule.humanize()`, a partial locale to register under the language's name (`yuga.define({
+     * locales: { fr } })`).
      */
     export interface RecurrencePack {
       recurrence: RecurrenceWords;
@@ -2983,8 +2983,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       locale(): string;
-      locale(preset: string | yugaType.Locale): Recurrence;
-      locale(preset?: string | yugaType.Locale): string | Recurrence {
+      locale(preset: string): Recurrence;
+      locale(preset?: string): string | Recurrence {
         const { start } = this.options;
 
         if (!this.$r) return preset ? this : factory.locale();

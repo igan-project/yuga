@@ -83,15 +83,16 @@ describe("Factory", () => {
       expect(dayjs("2024-05-15", "es" as never).locale()).toBe("en");
     });
 
-    it("should register a locale object", () => {
+    it("should read the locale option as a defined locale's name", () => {
       const pirate = {
         ...yuga.en,
-        name: "pirate",
+        name: "pirate-option",
         months: yuga.en.months.map((m) => `${m}, arr`),
       };
 
-      expect(yuga("2024-05-15", { locale: pirate }).format("MMMM")).toBe("May, arr");
-      expect(yuga.locales["pirate"]).toBe(pirate);
+      yuga.define({ locales: { "pirate-option": pirate } });
+
+      expect(yuga("2024-05-15", { locale: "pirate-option" }).format("MMMM")).toBe("May, arr");
       expect(yuga.locale()).toBe("en");
     });
 
@@ -938,10 +939,12 @@ describe("Locale on instances", () => {
     expect(+french).toBe(+instance);
   });
 
-  it("should register a locale object on the instance", () => {
-    const custom = { ...yuga.en, name: "custom-weeks", weekStart: 3 };
+  it("should use a defined locale on the instance", () => {
+    yuga.define({
+      locales: { "custom-weeks": { ...yuga.en, name: "custom-weeks", weekStart: 3 } },
+    });
 
-    expect(yuga("2024-05-13").locale(custom).startOf("week").date()).toBe(8);
+    expect(yuga("2024-05-13").locale("custom-weeks").startOf("week").date()).toBe(8);
   });
 
   it("should start weeks on the locale's week start the same as Day.js", () => {

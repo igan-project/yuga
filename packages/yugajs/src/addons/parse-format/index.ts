@@ -15,7 +15,7 @@ declare module "yugajs" {
        * The locale of the month, weekday and meridiem names, a registered locale or any BCP 47 tag.
        * The factory's locale by default.
        */
-      locale?: string | yuga.Locale<Ids>;
+      locale?: string;
     }
 
     /**

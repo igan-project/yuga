@@ -516,13 +516,20 @@ describe("Names that don't match", () => {
   });
 });
 
-const loc = (meridiem: NonNullable<yugaType.Locale["meridiem"]>): yugaType.Locale => ({
-  name: "mx",
-  months: [],
-  weekdays: [],
-  ordinal: String,
-  meridiem,
-});
+let meridiems = 0;
+
+/**
+ * A locale with a meridiem of its own, defined under a name of its own (`define` is global).
+ */
+const loc = (meridiem: NonNullable<yugaType.Locale["meridiem"]>): string => {
+  const name = `mx-${meridiems++}`;
+
+  yuga.define({
+    locales: { [name]: { name, months: [], weekdays: [], ordinal: String, meridiem } },
+  });
+
+  return name;
+};
 describe("Meridiem and optional-token gaps", () => {
   const mx = loc((hour, _, lower) =>
     lower ? (hour < 12 ? "morn" : "eve") : hour < 12 ? "AM!" : "PM!"

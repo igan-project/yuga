@@ -55,7 +55,7 @@ declare module "yugajs" {
           (
             parsable: yuga.Parsable<Ids>,
             format: string | readonly string[],
-            locale?: string | yuga.Locale<Ids>,
+            locale?: string,
             strict?: boolean
           ): yuga.Yuga<Ids>;
           (
@@ -79,7 +79,7 @@ declare module "yugajs" {
           utc: (
             parsable?: yuga.Parsable<Ids>,
             format?: string | readonly string[],
-            locale?: string | yuga.Locale<Ids> | boolean,
+            locale?: string | boolean,
             strict?: boolean
           ) => yuga.Yuga<Ids>;
         };

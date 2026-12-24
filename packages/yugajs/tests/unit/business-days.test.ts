@@ -34,16 +34,20 @@ const yuga = configured.with(diff, locales, format);
 let names = 0;
 
 /**
- * A locale of its own (`locale.businessDays`), so every property has its own config. Its name isn't
- * a tag, a weekend isn't read from it.
+ * A locale of its own (`locale.businessDays`), so every property has its own config, defined by
+ * name. Its name isn't a tag, a weekend isn't read from it.
  */
-const withConfig = (config: Locale["businessDays"]): Locale => ({
-  name: `bd-${names++}`,
-  months: [],
-  weekdays: [],
-  ordinal: String,
-  businessDays: config,
-});
+const withConfig = (config: Locale["businessDays"], weekStart?: number): string => {
+  const name = `bd-${names++}`;
+
+  yuga.define({
+    locales: {
+      [name]: { name, months: [], weekdays: [], ordinal: String, businessDays: config, weekStart },
+    },
+  });
+
+  return name;
+};
 
 const day = 864e5;
 const iso = (days: number): string => new Date(days * day).toISOString().slice(0, 10);
@@ -678,8 +682,7 @@ describe("Mutation gaps of the float businessDiff and the week start", () => {
   });
 
   it("should split a month into weeks that start on a Monday", () => {
-    const locale = withConfig({ workingDays: [0, 1, 2, 3, 4, 5, 6] });
-    locale.weekStart = 1;
+    const locale = withConfig({ workingDays: [0, 1, 2, 3, 4, 5, 6] }, 1);
     expect(
       yuga
         .utc("2024-01-15")
