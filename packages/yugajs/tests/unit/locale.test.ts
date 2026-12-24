@@ -1916,12 +1916,8 @@ describe("packs of another tag of the same locale (#598)", () => {
     expect(aliasText(intl, "he")).not.toBe("F");
   });
 
-  // NOTE: An engine that writes pa-Arab other than pa-PK has two locales, the advice would not help.
-  const paText = (tag: string) =>
-    has(tag) &&
-    new Intl.DateTimeFormat(tag, { weekday: "long", month: "long", day: "numeric" }).format(0);
-
-  it.skipIf(!has("pa-PK") || paText("pa-Arab") !== paText("pa-PK"))(
+  // NOTE: An engine with older likely subtags (WebKit's) has no pa-PK for pa-Arab: two locales.
+  it.skipIf(!has("pa-PK") || new Intl.Locale("pa-Arab").minimize().toString() !== "pa-PK")(
     "should not warn for pa-Arab once the pack of pa-PK is given",
     () => {
       const intl = make();
