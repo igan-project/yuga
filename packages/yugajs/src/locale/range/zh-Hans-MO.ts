@@ -9,7 +9,7 @@ export default <yuga.RangePack>{
     ".Fs": "1年3月D日X PH:N–1年3月D日X PH:N|~|~",
     ".Lm": "1年3月D日 PH:N:S–1年3月D日 PH:N:S|~|~",
     ".Ls": "1年3月D日 PH:N–1年3月D日 PH:N|~|~",
-    ".M@hebrew": "G1-9-D – 1-9-D|G1-9-E – 1-9-E|~",
+    ".M@hebrew": "G1-9-E – 1-9-E|~|~",
     ".Mm": "1年3月D日 PH:N:S–1年3月D日 PH:N:S|~|~",
     ".Ms": "1年3月D日 PH:N–1年3月D日 PH:N|~|~",
     ".Sm": "2年3月D日 PH:N:S–2年3月D日 PH:N:S|~|~",

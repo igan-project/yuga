@@ -4,15 +4,14 @@ export default <yuga.RangePack>{
   kind: "range",
   tag: "es-HN",
   range: {
-    ".Fm":
-      "X E de 6 de 1, H:N:S P – X E de 6 de 1, H:N:S P|~|X D de 6 de 1, H:N:S P – X D de 6 de 1, H:N:S P|X D de 6 de 1, H:N:S P – H:N:S P|~",
+    ".Fm": "X E de 6 de 1, H:N:S P – X E de 6 de 1, H:N:S P|~|~|X D de 6 de 1, H:N:S P – H:N:S P|~",
     ".Fs":
-      "X E de 6 de 1, H:N P – X E de 6 de 1, H:N P|~|X D de 6 de 1, H:N P – X D de 6 de 1, H:N P|X D de 6 de 1, H:N P – H:N P|X D de 6 de 1, H:N – H:N P",
+      "X E de 6 de 1, H:N P – X E de 6 de 1, H:N P|~|~|X E de 6 de 1, H:N P – H:N P|X E de 6 de 1, H:N – H:N P",
     ".L": "||D–D de 6 de 1",
     ".Lm":
-      "E de 6 de 1 a las H:N:S P – E de 6 de 1 a las H:N:S P|~|D de 6 de 1 a las H:N:S P – D de 6 de 1 a las H:N:S P|D de 6 de 1, H:N:S P – H:N:S P|~",
+      "E de 6 de 1 a las H:N:S P – E de 6 de 1 a las H:N:S P|~|~|D de 6 de 1, H:N:S P – H:N:S P|~",
     ".Ls":
-      "E de 6 de 1 a las H:N P – E de 6 de 1 a las H:N P|~|D de 6 de 1 a las H:N P – D de 6 de 1 a las H:N P|D de 6 de 1, H:N P – H:N P|D de 6 de 1, H:N – H:N P",
+      "E de 6 de 1 a las H:N P – E de 6 de 1 a las H:N P|~|~|E de 6 de 1, H:N P – H:N P|E de 6 de 1, H:N – H:N P",
     ".M@hebrew":
       "D de 5 de 1 – D de 5 de 1 G|D de 5 – D de 5 de 1 G|D–D de 5 de 1 G|D de 5 de 1 G|~",
     ".Mm": "D 5 1, H:N:S P – D 5 1, H:N:S P|~|~|D 5 1, H:N:S P – H:N:S P|~",

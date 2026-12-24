@@ -7,7 +7,7 @@ export default <yuga.RangePack>{
     ".F": "|X, D 6 – X, D 6 1 р.|X, D – X, D 6 1 р.|X, D 6 1 р.|~",
     ".Fm": "|X, D 6 1 р. о K:N:S – X, D 6 1 р. о K:N:S|~|X, D 6 1 р., K:N:S – K:N:S|~",
     ".Fs": "|X, D 6 1 р. о K:N – X, D 6 1 р. о K:N|~|X, D 6 1 р., K:N–K:N|~",
-    Bj1: "E.4.1, J – E.4.1, J|~|D.4.1, J – D.4.1, J|K–K год|~",
+    Bj1: "E.4.1, J – E.4.1, J|~|~|K–K год|~",
     E4M4d1: "|X, D 6 – X, D 6|X, D – X, D 6|X, D 6|~",
     G3y1M3: "5 1 р. G – 5 1 р. G|~",
     y1M4: "7 1 р. – 7 1 р.|~",

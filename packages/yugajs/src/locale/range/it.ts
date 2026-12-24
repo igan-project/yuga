@@ -6,7 +6,7 @@ export default <yuga.RangePack>{
   range: {
     ".L": "E 6 1 – E 6 1|E 6 – E 6 1",
     ".M": "E 5 1 – E 5 1|E 5 – E 5 1",
-    Bj1: "E/4/1, J – E/4/1, J|~|D/4/1, J – D/4/1, J",
+    Bj1: "E/4/1, J – E/4/1, J|~|~",
     E4M4d1: "|X E 6 – X E 6",
     M3d1: "E 5 1 – E 5 1|E 5 – E 5",
     y1M4d1: "E 6 1 – E 6 1|E 6 – E 6 1",

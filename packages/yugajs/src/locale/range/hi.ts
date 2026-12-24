@@ -4,14 +4,11 @@ export default <yuga.RangePack>{
   kind: "range",
   tag: "hi",
   range: {
-    ".Fm":
-      "X, D 6 1 को H:N:S Q बजे – X, D 6 1 को H:N:S Q बजे|~|X, D 5 1 को H:N:S Q बजे – X, D 5 1 को H:N:S Q बजे|X, D 5 1, H:N:S Q – H:N:S Q|~",
+    ".Fm": "X, D 6 1 को H:N:S Q बजे – X, D 6 1 को H:N:S Q बजे|~|~|X, D 6 1, H:N:S Q – H:N:S Q|~",
     ".Fs":
-      "X, D 6 1 को H:N Q बजे – X, D 6 1 को H:N Q बजे|~|X, D 5 1 को H:N Q बजे – X, D 5 1 को H:N Q बजे|X, D 5 1, H:N Q – H:N Q|X, D 5 1, H:N–H:N Q",
-    ".Lm":
-      "D 6 1 को H:N:S Q बजे – D 6 1 को H:N:S Q बजे|~|D 5 1 को H:N:S Q बजे – D 5 1 को H:N:S Q बजे|D 5 1, H:N:S Q – H:N:S Q|~",
-    ".Ls":
-      "D 6 1 को H:N Q बजे – D 6 1 को H:N Q बजे|~|D 5 1 को H:N Q बजे – D 5 1 को H:N Q बजे|D 5 1, H:N Q – H:N Q|D 5 1, H:N–H:N Q",
+      "X, D 6 1 को H:N Q बजे – X, D 6 1 को H:N Q बजे|~|~|X, D 6 1, H:N Q – H:N Q|X, D 6 1, H:N–H:N Q",
+    ".Lm": "D 6 1 को H:N:S Q बजे – D 6 1 को H:N:S Q बजे|~|~|D 6 1, H:N:S Q – H:N:S Q|~",
+    ".Ls": "D 6 1 को H:N Q बजे – D 6 1 को H:N Q बजे|~|~|D 6 1, H:N Q – H:N Q|D 6 1, H:N–H:N Q",
     ".M@hebrew": "G 1 5 D – 1 5 D|G 1 5 D – 5 D|G 1 5 D–D|G D 5 1|~",
     ".Mm": "D 5 1, H:N:S Q – D 5 1, H:N:S Q|~|~|D 5 1, H:N:S Q – H:N:S Q|~",
     ".Ms": "D 5 1, H:N Q – D 5 1, H:N Q|~|~|D 5 1, H:N Q – H:N Q|D 5 1, H:N–H:N Q",

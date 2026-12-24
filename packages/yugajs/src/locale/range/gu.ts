@@ -4,14 +4,13 @@ export default <yuga.RangePack>{
   kind: "range",
   tag: "gu",
   range: {
-    ".F": "|||X, D 5, 1|~",
+    ".F": "|||X, D 6, 1|~",
     ".Fm":
-      "X, D 6, 1 I:N:S P – X, D 6, 1 I:N:S P|X, D 5, 1 I:N:S P – X, D 5, 1 I:N:S P|X, D 5, 1 H:N:S P – X, D 5, 1 H:N:S P|X, D 5, 1 H:N:S P – H:N:S P|~",
+      "X, D 6, 1 I:N:S P – X, D 6, 1 I:N:S P|~|X, D 6, 1 H:N:S P – X, D 6, 1 H:N:S P|X, D 6, 1 H:N:S P – H:N:S P|~",
     ".Fs":
-      "X, D 6, 1 I:N P – X, D 6, 1 I:N P|X, D 5, 1 I:N P – X, D 5, 1 I:N P|X, D 5, 1 H:N P – X, D 5, 1 H:N P|X, D 5, 1 H:N P – H:N P|X, D 5, 1 H:N – H:N P",
-    ".Lm":
-      "D 6, 1 I:N:S P – D 6, 1 I:N:S P|D 5, 1 I:N:S P – D 5, 1 I:N:S P|D 5, 1 H:N:S P – D 5, 1 H:N:S P",
-    ".Ls": "D 6, 1 I:N P – D 6, 1 I:N P|D 5, 1 I:N P – D 5, 1 I:N P|D 5, 1 H:N P – D 5, 1 H:N P",
+      "X, D 6, 1 I:N P – X, D 6, 1 I:N P|~|X, D 6, 1 H:N P – X, D 6, 1 H:N P|X, D 6, 1 H:N P – H:N P|X, D 6, 1 H:N – H:N P",
+    ".Lm": "D 6, 1 I:N:S P – D 6, 1 I:N:S P|~|D 6, 1 H:N:S P – D 6, 1 H:N:S P",
+    ".Ls": "D 6, 1 I:N P – D 6, 1 I:N P|~|D 6, 1 H:N P – D 6, 1 H:N P",
     ".M": "D 5, 1 – D 5, 1|D 5 – D 5, 1",
     ".Mm": "D 5, 1 I:N:S P – D 5, 1 I:N:S P|~",
     ".Ms": "D 5, 1 I:N P – D 5, 1 I:N P|~",
@@ -24,7 +23,7 @@ export default <yuga.RangePack>{
     ".s": "D/3/1 I:N P – D/3/1 I:N P|~|D/3/1 H:N P – D/3/1 H:N P",
     ".sH": "D/3/1 K:N – D/3/1 K:N|~|~",
     Bj1: "D/3/1 H P – D/3/1 H P|~|~",
-    E4M4d1: "|||X, D 5|~",
+    E4M4d1: "|||X, D 6|~",
     G3y1M3: "G 1 5 – 1 5|G 1 5–5",
     H2m2: "D/3/1 K:N – D/3/1 K:N|~|~",
     M3d1: "D 5, 1 – D 5, 1|D 5 – D 5",
