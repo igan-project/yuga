@@ -231,6 +231,13 @@ const withoutCalendar = (tag: string): string =>
       privateUse || ((keys = keys.replace(/-ca(-\w{3,})*(?![^-])/g, "")) > "-u" ? keys : "")
   );
 
+// NOTE: The names of an `Intl` locale that are read from other names: [key, the key it reads].
+const derived = [
+  ["weekdaysMin", "weekdaysShort"],
+  ["$monthsShort", "monthsShort"],
+  ["$months", "months"],
+] as const;
+
 /**
  * A date as the locale of a tag is built (see `ancestorOf`), in the names and digits it has: two
  * tags that write it alike have the same locale (`ar` writes Latin digits, `ar-EG` Arabic-Indic
@@ -526,7 +533,16 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
           // NOTE: Only packs changed the copy, so the packs of another tag can still replace its names.
           applied.set(packed, new Set([...(done ?? []), ...list]));
-          if (pristine.has(current)) pristine.add(packed);
+          if (pristine.has(current)) {
+            pristine.add(packed);
+
+            // NOTE: Names read from other names (the narrow weekdays from the short ones, the names in
+            // a date from the standalone ones) that were read already are the engine's, they are
+            // read again from the copy's.
+            for (const [read, source] of derived)
+              if (source in missing && !(read in missing))
+                Object.defineProperty(packed, read, getters[read]!);
+          }
         }
       }
     };

@@ -11,4 +11,13 @@ export default <yuga.WordsPack>{
     LLL: "YYYY年M月D日 H:mm",
     LLLL: "YYYY年M月D日dddd H:mm",
   },
+  relativeWords: {
+    second: { plain: "{0} 秒" },
+    minute: { plain: "{0} 分" },
+    hour: { plain: "{0} 時間" },
+    day: { plain: "{0} 日" },
+    week: { plain: "{0} 週間" },
+    month: { plain: "{0} か月" },
+    year: { plain: "{0} 年" },
+  },
 };

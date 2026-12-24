@@ -92,6 +92,10 @@ export const locales: string[] = [
         "be-tarask",
         "ca-ES-valencia",
         "el-polyton",
+        // NOTE: Regions of the languages whose word packs fix an engine's text, each has its own pack.
+        "ca-AD",
+        "nb-SJ",
+        "ru-BY",
       ])
   ),
 ].toSorted();
@@ -226,6 +230,13 @@ const relatives = (tag: string): Entry[] => {
       [`to ${count} ${unit}`, () => day.to(day.add(count, unit))],
       [`from plain ${count} ${unit}`, () => day.from(day.add(count, unit), true)],
       [`from ago ${count} ${unit}`, () => day.from(day.subtract(count, unit))],
+      // NOTE: Words for a single unit and counts, the engine's special words stay ("yesterday").
+      [`from auto ${count} ${unit}`, () => day.from(day.add(count, unit), { numeric: "auto" })],
+      [
+        `from ago auto ${count} ${unit}`,
+        () => day.from(day.subtract(count, unit), { numeric: "auto" }),
+      ],
+      [`from never ${count} ${unit}`, () => day.from(day.add(count, unit), { numeric: "never" })],
     ])
   );
 };
@@ -248,6 +259,11 @@ const durationTexts = (tag: string): Entry[] =>
     durations.flatMap((iso): [string, () => unknown][] => [
       [`${iso} humanize`, () => yuga.duration(iso).locale(tag).humanize()],
       [`${iso} humanize suffix`, () => yuga.duration(iso).locale(tag).humanize(true)],
+      [`${iso} humanize auto`, () => yuga.duration(iso).locale(tag).humanize({ numeric: "auto" })],
+      [
+        `${iso} humanize never suffix`,
+        () => yuga.duration(iso).locale(tag).humanize({ withSuffix: true, numeric: "never" }),
+      ],
       [`${iso} format`, () => yuga.duration(iso).locale(tag).format("Y M D H m s SSS")],
     ])
   );
