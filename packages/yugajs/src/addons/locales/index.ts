@@ -588,7 +588,13 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
      * In development, tells when an instance asks for a locale whose packs weren't loaded (see
      * `probe`).
      */
+    // NOTE: perf, the tags asked for already (at most 512): the environment is read once for each,
+    // reading it costs about 100 ns a call.
+    const asked = new Set<string>();
     const warn = (tag: string): void => {
+      if (asked.has(tag)) return;
+      if (asked.size < 512) asked.add(tag);
+
       // NOTE: Written as bundlers match it (see `fromIntl`), so a production build has none of
       // the warning.
       try {
@@ -628,30 +634,84 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       } catch {}
     };
 
+    type Found = (readonly [string, yuga.Locale])[];
+
+    // NOTE: perf, the packs found for a tag (what its chain finds in the loaders is fixed): once
+    // settled they are read without waiting, so `locale` of a tag fetched already imports nothing
+    // and makes no promise but the one it returns.
+    const fetched = new Map<string, Found | Promise<Found>>();
+
+    const packsOfTag = (tag: string): Found | Promise<Found> => {
+      let cached = fetched.get(tag);
+
+      if (!cached) {
+        cached = fetchPacks(tag);
+
+        // NOTE: At most 512 tags are kept (a program that makes them from user input), the rest are
+        // fetched every time.
+        if (fetched.size < 512) {
+          fetched.set(
+            tag,
+            (cached = cached.then(
+              (found) => (fetched.set(tag, found), found),
+              (error: unknown) => {
+                // NOTE: A load that failed is the environment's, the next call tries again.
+                fetched.delete(tag);
+                throw error;
+              }
+            ))
+          );
+        }
+      }
+
+      return cached;
+    };
+
+    const made = new Map<string, { l: string; promise: Promise<yuga.Factory> }>();
+
+    const derive = (l: string, tags: string[], all: Found[]): yuga.Factory => {
+      // NOTE: One layer over the factory's (references, not copies).
+      const layer: Record<string, yuga.Locale> = Object.create(settings.p ?? registry);
+      const tagged = new Set(settings.i?.split(";"));
+
+      all.forEach((found, at) => {
+        if (found.length) {
+          tagged.add(tags[at]!.toLowerCase());
+          apply(tags[at]!, found, layer);
+        }
+      });
+
+      const i = tagged.size ? [...tagged].toSorted().join(";") : undefined;
+
+      // NOTE: The same set of tags is the same factory (`$.derive` is memoized by it).
+      return i === settings.i ? $.derive({ l }) : $.derive({ l, i, p: layer });
+    };
+
     factory.locale = <typeof factory.locale>(
       ((name?: string, options?: { preload?: readonly string[] }) => {
         if (name === undefined) return settings.l;
 
         const l = locale(resolve, name, undefined, own) ?? settings.l;
-        const tags = [name, ...(options?.preload ?? [])];
+        const tags = options?.preload ? [name, ...options.preload] : [name];
+        const key = options?.preload ? `+${tags.join("\0")}` : `-${name}`;
+        const known = made.get(key);
 
-        return Promise.all(tags.map(fetchPacks)).then((fetched) => {
-          // NOTE: One layer over the factory's (references, not copies).
-          const layer: Record<string, yuga.Locale> = Object.create(settings.p ?? registry);
-          const tagged = new Set(settings.i?.split(";"));
+        // NOTE: perf, the same call again is the same factory (`$.derive` is memoized by the same
+        // things), a promise already settled and nothing else made.
+        if (known && known.l === l) return known.promise;
 
-          fetched.forEach((found, at) => {
-            if (found.length) {
-              tagged.add(tags[at]!.toLowerCase());
-              apply(tags[at]!, found, layer);
-            }
-          });
+        const all = tags.map(packsOfTag);
+        const promise = all.some((found) => found instanceof Promise)
+          ? Promise.all(all).then((found) => derive(l, tags, found))
+          : Promise.resolve().then(() => derive(l, tags, <Found[]>all));
 
-          const i = tagged.size ? [...tagged].toSorted().join(";") : undefined;
+        // NOTE: Only a call that resolves is kept (a pack that failed to load isn't one).
+        void promise.then(
+          () => made.size < 512 && made.set(key, { l, promise }),
+          () => {}
+        );
 
-          // NOTE: The same set of tags is the same factory (`$.derive` is memoized by it).
-          return i === settings.i ? $.derive({ l }) : $.derive({ l, i, p: layer });
-        });
+        return promise;
       })
     );
 
