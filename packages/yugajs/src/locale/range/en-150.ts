@@ -3,6 +3,8 @@ import { type yuga } from "yugajs";
 export default <yuga.RangePack>{
   kind: "range",
   tag: "en-150",
+  serves:
+    "en-AT en-BE en-CH en-CZ en-DE en-DK en-EE en-ES en-FI en-FR en-GE en-HU en-IT en-LT en-LV en-NL en-NO en-PL en-PT en-RO en-SE en-SI en-SK en-UA",
   range: {
     ".Fs": "|||X, D 5 1, K:N–K:N|~",
     ".L": "||D–D 5 1",

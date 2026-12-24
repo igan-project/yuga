@@ -3,6 +3,7 @@ import { type yuga } from "yugajs";
 export default <yuga.RangePack>{
   kind: "range",
   tag: "zh-HK",
+  serves: "zh-Hant-MO",
   range: {
     ".F": "|||1年3月D日X|~",
     ".Fm": "1年3月D日 X PH:N:S – 1年3月D日 X PH:N:S|~|~|1年3月D日 X PH:N:S – PH:N:S|~",
