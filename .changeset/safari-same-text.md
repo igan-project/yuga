@@ -2,4 +2,12 @@
 "yugajs": patch
 ---
 
-Safari on macOS prints the same text as Chromium, Firefox and Node.js. Apple's locale data differs from the standard CLDR text, and yugajs now writes CLDR's: the day periods of Hebrew, Hindi, Dutch, Norwegian and Greek (and Hindi's and Chinese's AM and PM at any hour), the localized formats (`LLL` and the others) of Japanese, Chinese, Arabic, Hindi, Polish, Swedish and Vietnamese, the unit words and day words of relative time (Japanese, Traditional Chinese, Turkish, Hebrew, Norwegian, Swedish and Hindi), the names of Russian's weekdays and months, Greek's months and British English's "Sept", and the words of a recurrence rule's `humanize`. `toLocaleString` of durations prints the engine's own text, without the isolates Apple adds, and CLDR's unit words and list joiners come from opt-in packs per locale (`import de from "yugajs/locale/duration/de"; yuga.define({ locales: { de: de } })`, 69 packs, 85 to 215 B each, sharing one 612 B builder) for the locales Apple's data differs in. Bengali, Marathi and Urdu of India write their own digits in every engine, Swiss French writes its decimal comma in `format` and `toLocaleString` of durations, and Urdu and Pashto write CLDR's day periods. The months between dates of the Chinese and Dangi calendars at the ends of the range of dates are finite numbers in Safari too (`diff` was `NaN`). `formatRange` of intervals and the month lengths of the Chinese and Dangi calendars (Safari's ICU4C differs from the other engines' ICU4X in a few months before 1900 and after 2057) still follow Safari's data.
+<!-- cspell:words ranaku -->
+
+Results are the same across engines in more places, with no pack needed (#444):
+
+- With the `locales` addon, an engine without a region's data writes its CLDR parent's text rather than the language's: older ICU data wrote the English of Europe (`en-FR`, `en-CZ`) as `en-US` does, and `pt-FR` is now written as `pt-PT`.
+- Bengali, Marathi and Urdu of India write their own digits, and Swiss French writes its decimal comma in `format` and in `toLocaleString` of durations.
+- `diff` of the Chinese and Dangi calendars at the ends of the range of dates is a finite number in Safari, it was `NaN`.
+- A relative time or a duration without a suffix keeps the order of the number and the unit that the engine gives (Hausa wrote `" 14ranaku"` and now writes `"ranaku 14"`, the same for Swahili, Yoruba and other languages that write the unit first).
+- `toLocaleString` of durations no longer has the isolate characters Apple adds.
