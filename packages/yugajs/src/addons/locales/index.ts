@@ -239,33 +239,56 @@ const derived = [
 ] as const;
 
 /**
- * A date as the locale of a tag is built (see `ancestorOf`), in the names and digits it has: two
- * tags that write it alike have the same locale (`ar` writes Latin digits, `ar-EG` Arabic-Indic
- * ones, `uz-CN` Latin names and `uz-Cyrl-CN` Cyrillic ones).
+ * A date as the locale of a tag is built (see `ancestorOf`), in the names, digits and time template
+ * it has: `ar-EG`'s engine data may write other digits than `ar`'s, `kok-IN`'s another time than
+ * `kok`'s.
  */
 const sampleOf = (tag: string): string =>
   new Intl.DateTimeFormat(ancestorOf(tag), {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
+    dateStyle: "full",
+    timeStyle: "short",
   }).format(0);
 
+// NOTE: perf, a tag no registry has a name for is looked up by each `locale(tag)`, its key is worked
+// out once (bounded, the tags are the caller's).
+const keyed = new Map<string, string>();
+
 /**
- * The key a locale's packs are kept and looked up under: tags that name the same locale
- * (`Intl.Locale#minimize`) have the same one (`iw` and `he`, `az-Latn` and `az`, `ru-RU` and `ru`).
- * A real region or script is another locale (`de-LI`, `zh-Hans-HK`), and so is a tag the engine
- * writes a date in other names or digits than its minimal tag (`ar-EG`, `ar-Arab-EG`, `uz-Cyrl-CN`:
- * `sampleOf`). A tag with an extension, one that minimizes to `en` (the built-in `en` isn't built
- * out of `Intl`) or that `Intl` rejects is its own key. Lowercase.
+ * The key a locale's packs are kept and looked up under, lowercase. Tags share one (and so their
+ * packs) only when one is the other's alias (`iw` and `he`), or when one is a language and the
+ * other writes out its default script alone (`az-Latn` and `az`) or its default region alone
+ * (`ru-RU` and `ru`), and the engine writes a date and time the same for both (`ar-EG` isn't `ar`
+ * where their digits differ, see `sampleOf`). Any other tag is its own key: one with a script and a
+ * region (`zh-Hant-TW`), one with an extension, and one that `Intl` rejects.
  */
 const keyOf = (tag: string): string => {
-  let key = tag.toLowerCase();
+  let key = keyed.get(tag);
+
+  if (key) return key;
+
+  key = tag;
 
   try {
-    const same = `${new Intl.Locale(tag).minimize()}`;
+    const parsed = new Intl.Locale(tag);
+    // NOTE: The canonical tag, `he` for `iw`.
+    const same = `${parsed}`;
+    const { language, script, region } = parsed;
 
-    if (!/-\w-|^en$/.test(same) && sampleOf(tag) === sampleOf(same)) key = same.toLowerCase();
+    // NOTE: The built-in `en` isn't built out of `Intl`, another tag of it is its own. Only a script
+    // or a region written out is formatted.
+    if (!(script && region) && !/-\w-|^en$/.test(same))
+      key =
+        language !== same &&
+        language !== "en" &&
+        `${parsed.minimize()}` === language &&
+        sampleOf(same) === sampleOf(language)
+          ? language
+          : same;
   } catch {}
+
+  if (keyed.size > 512) keyed.clear();
+
+  keyed.set(tag, (key = key.toLowerCase()));
 
   return key;
 };

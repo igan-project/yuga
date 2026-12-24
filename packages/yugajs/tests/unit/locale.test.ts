@@ -27,8 +27,6 @@ import ruPack from "@/locale/ru.js";
 import rwPack from "@/locale/rw.js";
 import thPack from "@/locale/th.js";
 import zhHkPack from "@/locale/zh-HK.js";
-import zhHantPack from "@/locale/zh-Hant.js";
-import zhTwPack from "@/locale/zh-TW.js";
 import yueHansWords from "@/locale/words/yue-Hans.js";
 import zhHantCnWords from "@/locale/words/zh-Hant-CN.js";
 import dayjs from "dayjs";
@@ -1727,6 +1725,17 @@ const aliasWord = (tag: string) => ({ ...marked, tag });
 const aliasText = (factory: ReturnType<typeof make>, tag: string) =>
   factory("2027-12-31").locale(tag).format("ddd");
 
+/**
+ * Whether the engine writes a full date and a time the same for two tags, as for one locale.
+ */
+const writesAlike = (a: string, b: string) => {
+  const [first, second] = [a, b].map((tag) =>
+    new Intl.DateTimeFormat(tag, { dateStyle: "full", timeStyle: "short" }).format(0)
+  );
+
+  return first === second;
+};
+
 describe("packs of another tag of the same locale (#598)", () => {
   // NOTE: The old code of a language, and a default script written out.
   for (const [pack, other] of <const>[
@@ -1788,23 +1797,22 @@ describe("packs of another tag of the same locale (#598)", () => {
       expect(plain.locales["iw"]).not.toHaveProperty(key);
     });
 
-  // NOTE: A script written out is the same locale only when it is the default one of the language and
-  // region together: `zh-Hans-HK` is Simplified text, `zh-HK` Traditional.
-  for (const [given, asked, isShared] of <const>[
-    ["zh-HK", "zh-Hant-HK", true],
-    ["zh-HK", "zh-Hans-HK", false],
-    ["sr-ME", "sr-Latn-ME", true],
-    ["sr-ME", "sr-Cyrl-ME", false],
-    ["pa-PK", "pa-Guru-PK", false],
+  // NOTE: A tag with a script and a region is its own locale, even where the script is the default one
+  // of the language and region.
+  for (const [given, asked] of <const>[
+    ["zh-HK", "zh-Hans-HK"],
+    ["sr-ME", "sr-Latn-ME"],
+    ["sr-ME", "sr-Cyrl-ME"],
+    ["pa-PK", "pa-Guru-PK"],
+    ["es-MX", "es-Latn-MX"],
+    ["ru", "ru-Cyrl-RU"],
   ])
     it.skipIf(!has(given) || !has(asked))(
-      `should ${isShared ? "" : "not "}print the packs of ${given} for a date in ${asked}`,
+      `should not print the packs of ${given} for a date in ${asked}`,
       () => {
-        const intl = make();
-        const factory = intl.locale(given, [aliasWord(given)]);
+        const factory = make().locale(given, [aliasWord(given)]);
 
-        expect(aliasText(factory, asked) === "F").toBe(isShared);
-        expect(aliasText(intl.locale(asked, [aliasWord(given)]), given) === "F").toBe(isShared);
+        expect(aliasText(factory, asked)).not.toBe("F");
       }
     );
 
@@ -1844,7 +1852,6 @@ describe("packs of another tag of the same locale (#598)", () => {
     ["el", "el-GR", true],
     ["tr", "tr-TR", true],
     ["ru", "ru-BY", false],
-    ["ar", "ar-EG", false],
   ])
     it.skipIf(!has(given) || !has(asked))(
       `should ${isShared ? "" : "not "}print the packs of ${given} for a date in ${asked}, and the other way round`,
@@ -1877,17 +1884,59 @@ describe("packs of another tag of the same locale (#598)", () => {
     }
   );
 
-  // NOTE: `ar` writes Latin digits, `ar-EG` Arabic-Indic ones: two locales, in both directions.
-  it.skipIf(!has("ar-EG"))("should keep ar and ar-EG apart in both directions", () => {
-    const intl = make();
-    const egypt = intl.locale("ar-EG", [aliasWord("ar-EG")]);
-    const language = intl.locale("ar", [aliasWord("ar")]);
+  // NOTE: `ar` writes Latin digits, `ar-EG` Arabic-Indic ones: two locales, in both directions. An
+  // older ICU (WebKit's on Linux) writes Arabic-Indic ones for both, there they are one locale.
+  it.skipIf(!has("ar-EG"))(
+    "should share packs between ar and ar-EG only where the engine writes them alike",
+    () => {
+      // NOTE: Another test builds `ar-EG` into the shared registry, which would be the app's own.
+      delete locales["ar-eg"];
 
-    expect(aliasText(egypt, "ar-EG")).toBe("F");
-    expect(aliasText(egypt, "ar")).not.toBe("F");
-    expect(aliasText(language, "ar")).toBe("F");
-    expect(aliasText(intl.locale("ar", [aliasWord("ar-EG")]), "ar-EG")).not.toBe("F");
-    expect(aliasText(intl.locale("ar", [aliasWord("ar-EG")]), "ar")).not.toBe("F");
+      const intl = make();
+      const isShared = writesAlike("ar", "ar-EG");
+      const egypt = intl.locale("ar-EG", [aliasWord("ar-EG")]);
+      const language = intl.locale("ar", [aliasWord("ar")]);
+
+      expect(aliasText(egypt, "ar-EG")).toBe("F");
+      expect(aliasText(egypt, "ar") === "F").toBe(isShared);
+      expect(aliasText(language, "ar")).toBe("F");
+      expect(aliasText(intl.locale("ar", [aliasWord("ar-EG")]), "ar") === "F").toBe(isShared);
+    }
+  );
+
+  it.skipIf(!has("kok-IN"))(
+    "should print the engine's time for kok-IN, with the pack of kok only where they are alike",
+    () => {
+      const date = new Date(2024, 4, 15, 15, 30);
+      const given = make().locale("kok", [aliasWord("kok")]);
+
+      expect(make()(date).locale("kok-IN").format("LT")).toBe(
+        new Intl.DateTimeFormat("kok-IN", { timeStyle: "short" }).format(date)
+      );
+      expect(aliasText(given, "kok-IN") === "F").toBe(writesAlike("kok", "kok-IN"));
+    }
+  );
+
+  // NOTE: Its likely script is Hant, the engine may have no data for it and print `zh`'s Simplified.
+  it.skipIf(!has("zh-Hant-US"))("should keep zh-Hant-US in the engine's Traditional text", () => {
+    const date = new Date(2024, 4, 15, 15, 30);
+    const given = make().locale("zh-US", [aliasWord("zh-US")]);
+
+    expect(given(date).locale("zh-Hant-US").format("LT")).toBe(
+      new Intl.DateTimeFormat("zh-Hant-US", { timeStyle: "short" }).format(date)
+    );
+    expect(aliasText(given, "zh-Hant-US")).not.toBe("F");
+  });
+
+  it.skipIf(!has("es-Latn-MX"))("should print the engine's day period for es-Latn-MX", () => {
+    const given = make().locale("es-MX", [aliasWord("es-MX")]);
+    const period = new Intl.DateTimeFormat("es-Latn-MX", { hour: "numeric", hour12: true })
+      .formatToParts(new Date(2000, 0, 1, 15))
+      .find((part) => part.type === "dayPeriod")?.value;
+
+    expect(given("2024-05-15T15:30:00").locale("es-Latn-MX").format("A")).toBe(
+      period?.toUpperCase()
+    );
   });
 
   // NOTE: ICU writes Latin digits for `ar-Arab-EG` in `NumberFormat` and Arabic-Indic ones for `ar-EG`,
@@ -1916,27 +1965,6 @@ describe("packs of another tag of the same locale (#598)", () => {
     expect(aliasText(intl, "he")).not.toBe("F");
   });
 
-  // NOTE: An engine with older likely subtags (WebKit's) has no pa-PK for pa-Arab: two locales.
-  it.skipIf(!has("pa-PK") || new Intl.Locale("pa-Arab").minimize().toString() !== "pa-PK")(
-    "should not warn for pa-Arab once the pack of pa-PK is given",
-    () => {
-      const intl = make();
-      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-
-      try {
-        intl("2024-05-15").locale("pa-Arab");
-        intl
-          .locale("pa-PK", [aliasWord("pa-PK")])("2024-05-15")
-          .locale("pa-Arab");
-
-        expect(about(warn, "pa-Arab")).toHaveLength(1);
-        expect(String(about(warn, "pa-Arab")[0])).toContain("yugajs/locale/pa-PK and pass them");
-      } finally {
-        warn.mockRestore();
-      }
-    }
-  );
-
   it.skipIf(!has("ru-RU"))(
     "should print a pack for a tag of its locale built before by a factory without packs",
     () => {
@@ -1954,13 +1982,8 @@ describe("packs of another tag of the same locale (#598)", () => {
     }
   );
 
-  // NOTE: The entries of CLDR's regions are real packs (`ru-RU`, `zh-Hant-TW` have none of their own).
-  for (const [pack, tag] of <const>[
-    [ruPack, "ru-RU"],
-    [zhTwPack, "zh-Hant-TW"],
-    [zhHantPack, "zh-Hant-TW"],
-    [zhTwPack, "zh-Hant"],
-  ])
+  // NOTE: The entries of CLDR are real packs (`ru-RU` has none of its own).
+  for (const [pack, tag] of <const>[[ruPack, "ru-RU"]])
     it.skipIf(!has(tag))(`should give the real pack of ${pack.tag} to ${tag}`, () => {
       const given = make().locale(pack);
       const text = (to?: string) =>
