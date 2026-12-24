@@ -10,7 +10,7 @@ import { intlName } from "./intl-name.js";
  * writes the numbers of the CLDR ancestor it has (`en-150`: `12,345.67`), the point and the comma
  * between digits swap for the region's: CLDR 48's `en-FR` writes `12 345,67`, `en-ES` `12.345,67`.
  */
-export const decimalsOf = (name: string, text: string): string => {
+export const decimalsOf = (name: string, text: string, tag: string = name): string => {
   const group = /^en-(es|it|pl|ro)(?![a-z])/i.test(name)
     ? "."
     : /^en-(cz|ee|fr|ge|hu|lt|lv|no|pt|sk|ua)(?![a-z])/i.test(name)
@@ -19,7 +19,7 @@ export const decimalsOf = (name: string, text: string): string => {
 
   return /^(fr-CH|en-ZA)(-|$)/i.test(name)
     ? text.replace(/(\d)\.(?=\d)/g, "$1,")
-    : group && intlName(name).startsWith("en-") && intlName(name) !== name
+    : group && intlName(tag).startsWith("en-") && intlName(tag) !== name
       ? text.replace(/(?<=\d)[,.](?=\d)/g, (mark) => (mark === "." ? "," : group))
       : text;
 };

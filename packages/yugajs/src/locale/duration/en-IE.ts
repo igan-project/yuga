@@ -1,4 +1,4 @@
 import { type yuga } from "yugajs";
 import base from "./en-001.js";
 
-export default <yuga.DurationFormatPack>{ ...base, tag: "en-IE" };
+export default <yuga.DurationFormatPack>{ ...base, tag: "en-IE", serves: undefined };

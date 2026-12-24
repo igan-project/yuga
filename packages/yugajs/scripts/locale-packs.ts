@@ -11,7 +11,7 @@
 // here and the files are made again. Every `.ts` file directly in `src/locale` is the generator's:
 // the ones it makes are written, the others removed.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Chain } from "./range-packs/generate.ts";
 
@@ -23,6 +23,7 @@ const cache = new URL("../.cache/locale-packs/", import.meta.url);
  * The chain a tag's packs are looked up by (`chainOf` of `src/shared/locale-chain.ts`), built (with
  * `tsdown`, to the cache) to be run, Node.js doesn't run the TypeScript of the file.
  */
+import { servesOf } from "./serves.ts";
 const load = async (): Promise<Chain> => {
   const { build } = await import("tsdown");
 
@@ -57,6 +58,73 @@ const packs = Object.fromEntries(
 const tags = [...new Set(Object.values(packs).flatMap((set) => Array.from(set)))].toSorted((a, b) =>
   a < b ? -1 : 1
 );
+// NOTE: `serves` isn't written by hand: each list is one module (`serves/<tag>.ts`, not an entry),
+// the packs of the tag import it, so an app with several of them has it once. Here for the words,
+// duration and recurrence packs, `range-packs.ts` writes the range packs with it. A pack that
+// spreads another and serves none has `undefined`, not the other's list.
+const lists = new Map(
+  tags.flatMap((tag) => {
+    const serves = servesOf(tag, chainOf);
+
+    return serves ? [[tag, serves] as const] : [];
+  })
+);
+
+rmSync(new URL("serves/", root), { recursive: true, force: true });
+mkdirSync(new URL("serves/", root));
+
+/**
+ * The expression of a list. Two-letter regions of one language are most of `en-001`'s: they are
+ * written together and the language is added when the module runs, the value is the full tags all
+ * the same (an app with `en-001`'s packs is about 90 B of brotli smaller).
+ */
+const written = (serves: string): string => {
+  const all = serves.split(" ");
+  const language = `${all[0]!.split("-")[0]}-`;
+  const isShort = (name: string): boolean =>
+    name.startsWith(language) && /^[A-Z]{2}$/.test(name.slice(language.length));
+  const short = all.filter(isShort).map((name) => name.slice(language.length));
+  const rest = all.filter((name) => !isShort(name)).join(" ");
+
+  // NOTE: A short list compresses no better, and one with nothing after would end in a space.
+  return short.length < 32 || !rest
+    ? JSON.stringify(serves)
+    : `${JSON.stringify(short.join(""))}.replace(/../g, "${language}$& ") + ${JSON.stringify(rest)}`;
+};
+
+for (const [tag, serves] of lists)
+  writeFileSync(
+    new URL(`serves/${tag}.ts`, root),
+    `// NOTE: Made by \`scripts/locale-packs.ts\`, do not edit it.
+// cspell:disable
+const serves: string = ${written(serves)};
+
+export default serves;
+`
+  );
+
+for (const kind of kinds.filter((name) => name !== "range"))
+  for (const tag of packs[kind]!) {
+    const file = new URL(`${kind}/${tag}.ts`, root);
+    const before = readFileSync(file, "utf8")
+      .replace(/^import serves from "\.\.\/serves\/.*\n/m, "")
+      .replace(/\n?[ \t]*\bserves(?::\s*(?:undefined|"[^"]*"))?(?=\s*[,}]),?/g, "");
+    const from = [...before.matchAll(/from "\.\/(.+)\.js"/g)].map((match) => match[1]!);
+    const own = lists.has(tag);
+    const line = own ? "serves" : from.some((name) => lists.has(name)) && "serves: undefined";
+    let text = before;
+
+    if (line)
+      text = text.replace(/\btag: "[^"]+",?/, (found) => `${found.replace(/,$/, "")}, ${line},`);
+    if (own)
+      text = text.replace(
+        /^(import [^\n]+\n)(?!import)/m,
+        `$1import serves from "../serves/${tag}.js";\n`
+      );
+
+    writeFileSync(file, text);
+  }
+
 const files: Record<string, string> = {};
 // NOTE: The kinds each entry holds, as bits of `kinds` (`words` 1, `duration` 2, `range` 4, `recurrence` 8).
 const masks: Record<string, number> = {};

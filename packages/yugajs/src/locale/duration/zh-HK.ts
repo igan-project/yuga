@@ -1,9 +1,11 @@
 import { type yuga } from "yugajs";
 import { build } from "../../addons/duration-format/build.js";
+import serves from "../serves/zh-HK.js";
 
 export default <yuga.DurationFormatPack>{
   kind: "duration",
   tag: "zh-HK",
+  serves,
   duration: build({
     l: {
       y: "{0} 年",

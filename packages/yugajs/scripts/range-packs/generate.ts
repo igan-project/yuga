@@ -12,6 +12,7 @@ import {
   tags,
   widthPairs,
 } from "./options.ts";
+import { servesOf } from "../serves.ts";
 import type { Probe, RawProbe } from "./probe.ts";
 
 /**
@@ -762,6 +763,7 @@ export const generate = (
   const packs = packsOf(probes, patterns, thinsOf(range), chainOf);
   const files: { [file: string]: string } = {};
   const made: { [tag: string]: true } = {};
+  const served: Record<string, string> = {};
 
   for (const tag of Object.keys(packs).toSorted(
     (a, b) => a.split("-").length - b.split("-").length || (a < b ? -1 : 1)
@@ -810,8 +812,13 @@ export const generate = (
       continue;
 
     made[tag] = true;
+    served[`${tag}.ts`] = servesOf(tag, chainOf);
+    // NOTE: The list is a module the packs of the tag share (`locale-packs.ts` writes it).
+    const [imports, serves] = served[`${tag}.ts`]
+      ? [`import serves from "../serves/${tag}.js";\n`, "\n  serves,"]
+      : ["", ""];
     files[`${tag}.ts`] =
-      `import { type yuga } from "yugajs";\n\nexport default <yuga.RangePack>{\n  kind: "range",\n  tag: ${JSON.stringify(tag)},\n  range: {\n${lines
+      `import { type yuga } from "yugajs";\n${imports}\nexport default <yuga.RangePack>{\n  kind: "range",\n  tag: ${JSON.stringify(tag)},${serves}\n  range: {\n${lines
         .map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)},`)
         .join("\n")}\n  },\n};\n`;
   }
@@ -821,13 +828,18 @@ export const generate = (
   const firsts = new Map<string, string>();
 
   for (const [file, text] of Object.entries(files)) {
-    const body = text.replace(/ {2}tag: .*\n/, "");
+    const body = text.replace(/^(?:import serves .*| {2}tag: .*| {2}serves,)\n/gm, "");
     const first = firsts.get(body);
 
-    if (first)
+    if (first) {
+      // NOTE: The list is the pack's own, not the one of the pack it spreads.
+      const tag = file.replace(/\.ts$/, "");
+      const own = served[file];
+      const inherited = served[first.replace(/js$/, "ts")] ? ", serves: undefined" : "";
+
       files[file] =
-        `import { type yuga } from "yugajs";\nimport base from "./${first}";\n\nexport default <yuga.RangePack>{ ...base, tag: ${JSON.stringify(file.replace(/\.ts$/, ""))} };\n`;
-    else firsts.set(body, file.replace(/\.ts$/, ".js"));
+        `import { type yuga } from "yugajs";\nimport base from "./${first}";\n${own ? `import serves from "../serves/${tag}.js";\n` : ""}\nexport default <yuga.RangePack>{ ...base, tag: ${JSON.stringify(tag)}${own ? ", serves" : inherited} };\n`;
+    } else firsts.set(body, file.replace(/\.ts$/, ".js"));
   }
 
   return { files };

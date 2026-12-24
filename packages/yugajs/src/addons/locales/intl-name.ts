@@ -19,6 +19,13 @@ const withNumbers = (name: string): string => {
     : name;
 };
 
+/**
+ * The name a locale asks `Intl` for: its own, or CLDR's parent of it (`intl`, set on the locale a
+ * factory made of packs that name the parent, when the engine has no data of the tag).
+ */
+export const intlTag = (locale: { name: string; intl?: string }): string =>
+  locale.intl ?? locale.name;
+
 let ancestor: (name: string) => string = String;
 
 /**

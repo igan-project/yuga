@@ -1,8 +1,10 @@
 import { type yuga } from "yugajs";
+import serves from "../serves/no.js";
 
 export default <yuga.RecurrencePack>{
   kind: "recurrence",
   tag: "no",
+  serves,
   recurrence: {
     every: {
       y: { one: "hvert år", other: "hvert {n}. år" },

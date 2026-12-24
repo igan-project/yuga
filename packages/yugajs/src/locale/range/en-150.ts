@@ -1,8 +1,10 @@
 import { type yuga } from "yugajs";
+import serves from "../serves/en-150.js";
 
 export default <yuga.RangePack>{
   kind: "range",
   tag: "en-150",
+  serves,
   range: {
     ".Fs": "|||X, D 6 1, K:N–K:N|~",
     ".L": "||D–D 6 1",

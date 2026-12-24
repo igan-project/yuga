@@ -340,6 +340,7 @@ function toLocaleString(
 ): string {
   const factory = factoryOf(this);
   const name = this.locale();
+  const tag = factory.$.intlOf!(name);
   // NOTE: A name that isn't registered (`Yuga.create` with any name) has no pack's builder.
   const build = (<{ duration?: yugaType.DurationFormatter } | undefined>factory.locales[name])
     ?.duration;
@@ -351,7 +352,7 @@ function toLocaleString(
     if (!Intl.DurationFormat) return this.format();
 
     // NOTE: Options `Intl` rejects are the default ones.
-    const formatter = formatterOf(name, options) ?? formatterOf(name)!;
+    const formatter = formatterOf(tag, options) ?? formatterOf(tag)!;
 
     // NOTE: A pack's (`build`, CLDR's words, see `build.ts`), otherwise what the engine
     // wrote, but Apple's data (Safari on macOS) wraps parts in isolates for numbering systems other
@@ -360,7 +361,7 @@ function toLocaleString(
     const native = !!options?.numberingSystem || /-nu-/i.test(name);
     const text = (total: Temporal.Duration): string =>
       build
-        ? decimalsOf(name, build(formatter, total, native))
+        ? decimalsOf(name, build(formatter, total, native), tag)
         : formatter.format(total).replace(/[\u2068\u2069]/g, "");
 
     try {
@@ -650,6 +651,7 @@ function format(
   if (!this.isValid()) return this.toISOString();
 
   const locale = o.userLocale || this.locale();
+  const tag = factory.$.intlOf!(locale);
   const ms = this.valueOf();
   const negative = ms < 0;
   const left = o.useLeftUnits;
@@ -770,10 +772,11 @@ function format(
     // NOTE: Not grouped when padded (`"0,015"` of 15 seconds in `ssss`, moment-duration-format's).
     item.t = decimalsOf(
       locale,
-      numberFormat(locale, {
+      numberFormat(tag, {
         ...options,
         useGrouping: o.useGrouping && String(Math.trunc(item.v)).length >= minimum,
-      }).format(item.v)
+      }).format(item.v),
+      tag
     );
 
     if (!found && (+item.e > 0 || mode === "" || stop[item.u])) found = true;
@@ -856,7 +859,7 @@ function format(
     // NOTE: `__` and `_` are the unit's long and short names, `Intl` picks the plural.
     if (unit.includes("_")) {
       const label = (display: "long" | "short"): string =>
-        numberFormat(locale, {
+        numberFormat(tag, {
           ...item.o,
           style: "unit",
           unit: units[item.u]![1],
