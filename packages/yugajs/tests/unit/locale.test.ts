@@ -18,6 +18,7 @@ import esMxPack from "@/locale/es-MX.js";
 import esPack from "@/locale/es.js";
 import fiPack from "@/locale/fi.js";
 import frDuration from "@/locale/duration/fr.js";
+import elPack from "@/locale/el.js";
 import frPack from "@/locale/fr.js";
 import frRange from "@/locale/range/fr.js";
 import frRecurrence from "@/locale/recurrence/fr.js";
@@ -1400,12 +1401,12 @@ describe("yuga.locale, a tag, a pack or packs", () => {
 
   it("should use a ready-made pack and a hand-picked one in the order they were given", () => {
     const intl = make();
-    const mine = { kind: "words", tag: "rw", months: Array<string>(12).fill("mien") };
+    const mine = { kind: "words", tag: "el", months: Array<string>(12).fill("mien") };
     const monthOf = (factory: typeof intl): string => factory("2024-01-05").format("MMMM");
-    const last = intl.locale(rwPack).locale("rw", [mine]);
-    const first = intl.locale("rw", [mine]).locale(rwPack);
+    const last = intl.locale(elPack).locale("el", [mine]);
+    const first = intl.locale("el", [mine]).locale(elPack);
 
-    expect([last, first].map(monthOf)).toEqual(["mien", "Mutarama"]);
+    expect([last, first].map(monthOf)).toEqual(["mien", monthOf(intl.locale(elPack))]);
   });
 
   it("should take the module namespace of a locale as well, what an import() returns", () => {
