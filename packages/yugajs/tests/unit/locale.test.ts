@@ -1792,11 +1792,11 @@ describe("packs of another tag of the same locale (#598)", () => {
     expect(intl.locales["he"]).not.toBe(given.locales["he"]);
   });
 
-  it("should keep the engine's digits for an alias with an extension, as it does for its locale", () => {
+  it("should give an alias with a digit system the words of its locale's pack", () => {
     const intl = make();
     const given = intl.locale("he", [aliasWord("he")]);
 
-    expect(aliasText(given, "iw-u-nu-arab")).not.toBe("F");
+    expect(aliasText(given, "iw-u-nu-arab")).toBe("F");
     expect(given("2027-12-31").locale("iw-u-nu-arab").locale()).toBe("iw-u-nu-arab");
   });
 
@@ -2423,4 +2423,164 @@ describe("yuga.locale, a tag with a calendar on a factory that has packs", () =>
     expect(own.locale(thPack).chronology()).toBe(own.chronology());
     expect(own.locale(<never>"he-u-ca-hebrew", [<never>null]).chronology()).toBe("hebrew");
   });
+});
+
+// NOTE: Words no engine has, in packs of languages no other test of the file registers.
+const wordsOfTag = (tag: string, mark: string): Types.WordsPack => ({
+  kind: "words",
+  tag,
+  weekdaysShort: ["0", "1", "2", "3", "4", "5", "6"].map((day) => `${mark}-${"abcdefg"[+day]}`),
+  weekdaysMin: ["a", "b", "c", "d", "e", "f", "g"].map((day) => `${mark}.${day}`),
+  months: Array.from({ length: 12 }, (_, month) => `${mark}-${"abcdefghijkl"[month]}`),
+  $months: Array.from({ length: 12 }, (_, month) => `${mark}+${"abcdefghijkl"[month]}`),
+  monthsShort: Array.from({ length: 12 }, (_, month) => `${month + 1}${mark}`),
+  formats: {
+    LT: `[${mark}] HH:mm`,
+    LL: `[${mark}] D MMMM`,
+    LLL: `[${mark}] D MMMM h:mm a`,
+  },
+});
+
+// NOTE: 2027-12-31 was a Friday.
+const lastEvening = "2027-12-31T23:05:00";
+
+const loadedWith = (tag: string) => make().locale(tag, [wordsOfTag(tag, "Q")]);
+const readIn = (intl: ReturnType<typeof make>, name: string, template: string) =>
+  intl(lastEvening).locale(name).format(template);
+const makeRanges = () => base.with(localesAddon, formatAddon, interval);
+
+// NOTE: fr's rules writing Devanagari numbers, what no engine writes for fr.
+const devaRange = { ...frRange, range: { ...(<object>frRange.range), n: "deva" } };
+const rangeOf = (factory: ReturnType<typeof makeRanges>, tag: string) =>
+  factory
+    .interval("2024-05-15T09:00:00", "2024-05-15T11:00:00")
+    .locale(tag)
+    .formatRange({ dateStyle: "long", timeStyle: "short" });
+
+describe("packs for a tag with a Unicode extension (#601)", () => {
+  it.each(["lt-u-nu-latn", "lt-u-nu-arab", "lt-u-hc-h23", "lt-u-ca-buddhist-nu-latn"])(
+    "should print the names of the pack of lt for a date in %s",
+    (tag) => {
+      const date = loadedWith("lt")(lastEvening).locale(tag);
+
+      expect(date.format("ddd MMMM LL")).toBe("Q-f Q-l Q 31 Q+l");
+      expect(loadedWith("lt")(lastEvening).locale("lt-u-nu-latn").locale()).toBe("lt-u-nu-latn");
+    }
+  );
+
+  it("should serve the tag without the extension with a factory chosen with it", () => {
+    const chosen = make().locale("lv-u-nu-latn", [wordsOfTag("lv", "Q")]);
+
+    expect(chosen.locale()).toBe("lv-u-nu-latn");
+    expect(chosen(lastEvening).format("ddd")).toBe("Q-f");
+    expect(chosen(lastEvening).locale("lv").format("ddd")).toBe("Q-f");
+    expect(chosen(lastEvening).locale("lv-u-hc-h12").format("ddd")).toBe("Q-f");
+  });
+
+  it("should prefer the packs of the tag without the extension over those of its language", () => {
+    const both = make().locale("es", [wordsOfTag("es", "S"), wordsOfTag("es-ES", "E")]);
+
+    expect(both(lastEvening).locale("es-ES-u-nu-latn").format("ddd")).toBe("E-f");
+    expect(both(lastEvening).locale("es-u-nu-latn").format("ddd")).toBe("S-f");
+  });
+
+  it("should keep the names of a pack with digits away from a tag with a digit system", () => {
+    const loaded = loadedWith("hr");
+
+    expect(loaded(lastEvening).locale("hr").format("MMM")).toBe("12Q");
+    expect(loaded(lastEvening).locale("hr-u-nu-arab").format("MMM")).toBe(
+      new Intl.DateTimeFormat("hr-u-nu-arab", { month: "short" }).format(new Date(lastEvening))
+    );
+    expect(loaded(lastEvening).locale("hr-u-hc-h12").format("MMM")).toBe("12Q");
+  });
+
+  it.each(["et-u-hc-h23", "et-u-hc-h12"])(
+    "should keep the templates with an hour away from %s",
+    (tag) => {
+      const loaded = loadedWith("et");
+
+      expect(loaded(lastEvening).locale(tag).format("LT")).toBe(
+        make()(lastEvening).locale(tag).format("LT")
+      );
+      expect(loaded(lastEvening).locale(tag).format("LL")).toBe("Q 31 Q+l");
+    }
+  );
+
+  it("should not warn for a tag with an extension of a language the factory has packs for", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      loadedWith("sl")(lastEvening).locale("sl-u-nu-latn");
+
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+describe("a partial locale of define and a pack (#612)", () => {
+  it.each(["before a use", "after a use"])(
+    "should keep the names of a pack for a language define gave a weekStart %s",
+    (when) => {
+      const intl = make().locale("ca", [wordsOfTag("ca", "Q")]);
+      const first = () => readIn(intl, "ca", "ddd dd MMM LL");
+
+      try {
+        if (when === "after a use") first();
+        intl.define({ locales: { ca: { weekStart: 3 } as never } });
+
+        expect(first()).toBe("Q-f Q.f 12Q Q 31 Q+l");
+        expect(intl.locales["ca"]!.weekStart).toBe(3);
+      } finally {
+        delete locales["ca"];
+      }
+    }
+  );
+
+  it("should print what define named and the pack's other names, over repeated defines", () => {
+    const own = ["x0", "x1", "x2", "x3", "x4", "x5", "x6"];
+    const intl = make().locale("ml", [wordsOfTag("ml", "Q")]);
+
+    try {
+      intl.define({ locales: { ml: { weekdaysMin: own } as never } });
+
+      expect(readIn(intl, "ml", "ddd dd")).toBe("Q-f x5");
+
+      intl.define({ locales: { ml: { weekStart: 2 } as never } });
+      intl.define({ locales: { ml: { formats: { LL: "[own]" } } as never } });
+
+      expect(readIn(intl, "ml", "ddd dd LL MMM")).toBe("Q-f x5 own 12Q");
+    } finally {
+      delete locales["ml"];
+    }
+  });
+
+  it("should derive the names in a date and the narrow names from what define named", () => {
+    const months = Array.from({ length: 12 }, (_, month) => `m${"abcdefghijkl"[month]}`);
+    const short = ["ss0", "tt1", "uu2", "vv3", "ww4", "xx5", "yy6"];
+    const intl = make().locale("sw", [wordsOfTag("sw", "Q")]);
+    const plain = make();
+
+    try {
+      intl.define({ locales: { sw: { months, weekdaysShort: short } as never } });
+
+      expect(readIn(intl, "sw", "D MMMM ddd dd")).toBe(readIn(plain, "sw", "D MMMM ddd dd"));
+      expect(readIn(intl, "sw", "D MMMM ddd dd")).not.toContain("Q");
+      expect(readIn(intl, "sw", "MMM")).toBe("12Q");
+    } finally {
+      delete locales["sw"];
+    }
+  });
+});
+
+describe("a range pack for a tag with a Unicode extension (#601)", () => {
+  it.each(["fr-u-nu-latn", "fr-u-nu-arab", "fr-u-hc-h12"])(
+    "should write the numbers and the hours %s asks for",
+    (tag) => {
+      const intl = makeRanges();
+
+      expect(rangeOf(intl.locale("fr", [devaRange as never]), tag)).toBe(rangeOf(intl, tag));
+    }
+  );
 });
