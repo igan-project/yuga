@@ -1527,9 +1527,9 @@ describe("Range packs", () => {
       }
     );
 
-  // NOTE: Without a pack the engine's own text has the dash between the thin spaces CLDR writes
-  // (Chromium's, Firefox's and Safari's data has plain ones), by the tag, then the language with the
-  // region, then the language.
+  // NOTE: CLDR writes the dash between thin spaces here (Chromium's, Firefox's and Safari's data has
+  // plain ones: a pack's `t` has the places and keys they are written in, by the tag, then the
+  // language with the region, then the language).
   // cspell:disable
   const thinned: [tag: string, style: string, pair: string, text: string][] = [
     ["nl", "d-long", "sameYear", "15 mei\u2009–\u20093 augustus 2024"],
@@ -1541,7 +1541,7 @@ describe("Range packs", () => {
   // cspell:enable
 
   for (const [tag, style, pair, text] of thinned)
-    it(`should write ${tag}'s ${style} range of ${pair} with CLDR's thin spaces without a pack`, () => {
+    it(`should write ${tag}'s ${style} range of ${pair} with CLDR's thin spaces`, () => {
       const [start, end] = pairs[pair]!;
 
       expect(
@@ -1549,9 +1549,9 @@ describe("Range packs", () => {
       ).toBe(text);
     });
 
-  // NOTE: The options the packs leave to the engine (a time zone name, an era, a day period, fractional
-  // seconds, a style with an hour cycle, a calendar that isn't the locale's own) have the same thin
-  // spaces around the dash, without a pack too.
+  // NOTE: The options with their own keys (a time zone name, an era, a day period, fractional
+  // seconds, a style with an hour cycle, a calendar that isn't the locale's own) have the thin spaces
+  // of CLDR around the dash too.
   // cspell:disable
   const engineOptions: [
     name: string,
@@ -1606,7 +1606,7 @@ describe("Range packs", () => {
   // cspell:enable
 
   for (const [name, tag, options, [start, end], text] of engineOptions)
-    it(`should write ${tag}'s range with ${name} with CLDR's thin spaces without a pack`, () => {
+    it(`should write ${tag}'s range with ${name} with CLDR's thin spaces`, () => {
       expect(yuga.interval(yuga.utc(start), yuga.utc(end)).locale(tag).formatRange(options)).toBe(
         text
       );
@@ -1656,7 +1656,7 @@ describe("Range packs", () => {
     const loaders = (await import("@/addons/interval/packs.js")).default;
     const tags = Object.keys(loaders);
 
-    expect(tags).toHaveLength(278);
+    expect(tags).toHaveLength(283);
 
     const packs = await Promise.all(
       tags.map(async (tag) => [tag, (<yugaType.RangePack>(await loaders[tag]!()).default).range])
@@ -1671,10 +1671,12 @@ describe("Range packs", () => {
           ([key, value]) =>
             typeof value !== "string" ||
             // cspell:disable-next-line
-            !/^(\.[FLMS]?[slmf]?|([EyMdhHjms][1-5])+|[1-7A-Z][.\w]*|[nc])$/.test(key) ||
+            !/^(\.[FLMS]?[slmf]?[hH]?(@\w+)?|([EGyMBdhHjmsfz][1-5]?)+(@\w+)?|[0-9A-Z][.\w]*|[nct])$/.test(
+              key
+            ) ||
             // NOTE: A format's patterns are up to seven between `|`, `~` is the one before it.
             // cspell:disable-next-line
-            (/^[.EyMdhHjms]/.test(key) &&
+            (/^[.EGyMBdhHjmsfz]/.test(key) &&
               (value.split("|").length > 7 ||
                 value.split("|").some((part, at, all) => part === "~" && !all[at - 1])))
         )
@@ -1683,6 +1685,162 @@ describe("Range packs", () => {
     );
 
     expect(wrong).toEqual([]);
+  });
+
+  // NOTE: A locale's formatters are kept by its tag: every pack here has a tag of its own.
+  let packs = 0;
+  const uniquely = (pack: Pack, tag: string) => {
+    const name = `${tag}-x-pack${packs++}`;
+
+    yuga.define({ locales: { [name]: pack } });
+
+    return name;
+  };
+
+  // NOTE: Locales whose CLDR text has plain spaces around the dash for the options (`uk`, `zh`,
+  // `ru`, `el`), where a pack's `t` is what makes them thin.
+  const thin = "\u2009–\u2009";
+  const thinRange = (
+    tag: string,
+    t: string | undefined,
+    options: Intl.DateTimeFormatOptions,
+    pair: keyof typeof pairs
+  ) => {
+    const [start, end] = pairs[pair]!;
+
+    return yuga
+      .interval(yuga.utc(start), yuga.utc(end))
+      .locale(uniquely({ range: t === undefined ? {} : { t } }, tag))
+      .formatRange(options);
+  };
+  const rawRange = (tag: string, options: Intl.DateTimeFormatOptions, pair: keyof typeof pairs) => {
+    const [start, end] = pairs[pair]!;
+
+    return new Intl.DateTimeFormat(tag, { ...options, timeZone: "UTC" }).formatRange(
+      Date.parse(start),
+      Date.parse(end)
+    );
+  };
+  const month = { month: "short", day: "numeric" } as const;
+  const clock = { hour: "numeric", minute: "numeric" } as const;
+  // NOTE: The text with its dash between thin spaces, from the engine's own.
+  const dashed = (text: string) => text.replace(/[ \u2009]–[ \u2009]/, thin);
+
+  describe("thin spaces", () => {
+    it("should write the dash as the engine does without a pack's `t`", () => {
+      expect(thinRange("zh", undefined, month, "sameYear")).toBe(rawRange("zh", month, "sameYear"));
+    });
+
+    it("should write the dash between thin spaces where the default digit says so", () => {
+      expect(thinRange("zh", "07", month, "sameYear")).toBe(
+        dashed(rawRange("zh", month, "sameYear"))
+      );
+      expect(thinRange("zh", "07", month, "sameYear")).toContain(thin);
+    });
+
+    it("should write thin spaces only for the places the digit has a bit for", () => {
+      // NOTE: A date's digit has the year 1, the month 2 and the day 4.
+      expect(thinRange("zh", "00,M3d:2", month, "sameYear")).toContain(thin);
+      expect(thinRange("zh", "00,M3d:2", month, "sameMonth")).not.toContain(thin);
+      expect(thinRange("zh", "00,M3d:4", month, "sameMonth")).toContain(thin);
+    });
+
+    it("should read the places of a time from the day period, hour and minute bits", () => {
+      // NOTE: A time's digit has the day period 1, the hour 2 and the minute 4.
+      expect(thinRange("el", "00,Thn:1", clock, "sameDayAmPm")).toContain(thin);
+      expect(thinRange("el", "00,Thn:6", clock, "sameDayAmPm")).not.toContain(thin);
+    });
+
+    it("should write the dash of a date with a time between thin spaces by F", () => {
+      const both = { ...month, ...clock };
+
+      expect(thinRange("ru", "10", both, "sameYear")).toContain(thin);
+      expect(thinRange("ru", "00", both, "sameYear")).not.toContain(thin);
+    });
+
+    it("should look a key up by the hour cycle, seconds, time zone name, day period and fractions", () => {
+      const options: [
+        tag: string,
+        key: string,
+        options: Intl.DateTimeFormatOptions,
+        pair?: keyof typeof pairs,
+      ][] = [
+        // cspell:disable
+        ["ru", "THns", { ...clock, second: "numeric" }],
+        ["ru", "THnsz", { timeStyle: "long" }],
+        ["ru", "Tnsf", { minute: "numeric", second: "numeric", fractionalSecondDigits: 2 }],
+        ["el", "ThB", { hour: "numeric", dayPeriod: "long" }, "sameDayPm"],
+        // cspell:enable
+      ];
+
+      for (const [tag, key, option, pair = "sameDayAmPm"] of options) {
+        expect(thinRange(tag, `00,${key}:7`, option, pair)).toContain(thin);
+        expect(thinRange(tag, `00,${key}x:7`, option, pair)).not.toContain(thin);
+      }
+    });
+
+    it("should look a date's key up by the weekday, era, year, month, day, style and calendar", () => {
+      const options: [key: string, options: Intl.DateTimeFormatOptions][] = [
+        ["E4M4d", { weekday: "long", month: "long", day: "numeric" }],
+        ["GyM3", { era: "short", year: "numeric", month: "short" }],
+        ["yM2", { year: "numeric", month: "2-digit" }],
+        ["Sl", { dateStyle: "long" }],
+        ["Sm@h", { dateStyle: "medium", calendar: "hebrew" }],
+        ["Sm@g", { dateStyle: "medium", calendar: "buddhist" }],
+      ];
+
+      for (const [key, option] of options) {
+        expect(thinRange("uk", `00,${key}:2`, option, "sameYear")).toContain(thin);
+        expect(thinRange("uk", `00,${key}x:2`, option, "sameYear")).not.toContain(thin);
+      }
+    });
+  });
+
+  describe("options with a key of their own", () => {
+    const [start, end] = ["2024-05-15T09:05:00Z", "2024-05-15T16:30:00Z"] as const;
+    const spaced = (range: Record<string, string>, options: Intl.DateTimeFormatOptions) =>
+      spaces(
+        yuga
+          .interval(yuga.utc(start), yuga.utc(end))
+          .locale(uniquely({ range }, "en"))
+          .formatRange(options)
+      );
+
+    it("should write a time zone name with the pattern of its key", () => {
+      expect(
+        spaced(
+          { j1m1z3: "|||H:N Z → H:N Z" },
+          { hour: "numeric", minute: "numeric", timeZoneName: "short" }
+        )
+      ).toBe("9:05 UTC → 4:30 UTC");
+    });
+
+    it("should write an era, the fractional seconds and a day period of the options", () => {
+      expect(spaced({ G4y1: "|||G 1" }, { era: "long", year: "numeric" })).toBe("Anno Domini 2024");
+      expect(
+        spaced(
+          { m1s1f2: "|||N:S.F – N:S.F" },
+          { minute: "numeric", second: "numeric", fractionalSecondDigits: 2 }
+        )
+      ).toBe("05:00.00 – 30:00.00");
+      expect(spaced({ Bj1: "|||H P → H P" }, { hour: "numeric", dayPeriod: "long" })).toBe(
+        "9 in the morning → 4 in the afternoon"
+      );
+    });
+
+    it("should write the months of a date alone and a calendar's names", () => {
+      expect(spaced({ M3: "|||9 – 9" }, { month: "short" })).toBe("May – May");
+      expect(spaced({ M4: "|||0 – 0" }, { month: "long" })).toBe("May – May");
+    });
+
+    it("should take the numbering system and calendar of the options over the pack's", () => {
+      expect(
+        spaced(
+          { n: "arab", c: "gregory", y1M1d1: "|||1/3/D" },
+          { year: "numeric", month: "numeric", day: "numeric", numberingSystem: "latn" }
+        )
+      ).toBe("2024/5/15");
+    });
   });
 
   it("should write the engine's own text for options a pattern doesn't know", async () => {

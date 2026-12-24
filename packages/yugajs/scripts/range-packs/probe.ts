@@ -160,6 +160,8 @@ const ask = (question: Question): Probe | RawProbe => {
         "5": names({ day: "numeric", month: "short" }, "month", months),
         "6": names({ day: "numeric", month: "long" }, "month", months),
         "7": names({ year: "numeric", month: "long" }, "month", months),
+        "9": names({ month: "short" }, "month", months),
+        "0": names({ month: "long" }, "month", months),
         W: names({ day: "numeric", weekday: "short" }, "weekday", days),
         X: names({ day: "numeric", weekday: "long" }, "weekday", days),
       },
