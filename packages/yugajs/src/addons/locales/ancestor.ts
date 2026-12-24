@@ -9,26 +9,17 @@ const ancestors = new Map<string, string>();
  */
 export const resetAncestors = (): void => {
   ancestors.clear();
-  parents.clear();
 };
 
-// NOTE: CLDR's parents of the tags given packs, from the lists of the packs (`serves`): bounded by
-// those lists, only a listed tag is kept.
-const parents = new Map<string, string[]>();
-
-/**
- * Keeps the parents the packs of a tag name, the nearest first.
- */
-export const learn = (tag: string, found: string[]): void => {
-  // NOTE: perf, the same packs again (an app that chooses them for each request) keep the names.
-  if (!found.length || parents.get(tag.toLowerCase())?.join() === found.join()) return;
-
-  parents.set(tag.toLowerCase(), found);
-  ancestors.clear();
+export const has = (tag: string): boolean => {
+  try {
+    return (
+      new Intl.DateTimeFormat(tag).resolvedOptions().locale.toLowerCase() === tag.toLowerCase()
+    );
+  } catch {
+    return true;
+  }
 };
-
-const has = (tag: string): boolean =>
-  new Intl.DateTimeFormat(tag).resolvedOptions().locale.toLowerCase() === tag.toLowerCase();
 
 /**
  * The locale `Intl` formats a name in, when it knows it: the name's own data, or (an older ICU
@@ -63,9 +54,7 @@ export const ancestorOf = (name: string): string => {
       : [];
     const own = has(base)
       ? base
-      : ([...(parents.get(base.toLowerCase()) ?? []), ...truncated].find(
-          (tag) => tag && tag !== base && has(tag)
-        ) ?? base);
+      : (truncated.find((tag) => tag && tag !== base && has(tag)) ?? base);
 
     if (ancestors.size > 512) ancestors.clear();
 

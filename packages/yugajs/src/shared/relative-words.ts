@@ -1,3 +1,4 @@
+import { intlTag } from "../addons/locales/intl-name.js";
 import type { yuga } from "yugajs";
 import { en } from "../addons/locales/registry.js";
 import { cache, dayWord, intlNameOf, rtfOf } from "./rtf.js";
@@ -304,7 +305,7 @@ const wordsOf = (
  */
 const stringsOf = (locale: yuga.Locale): RelativeTimeStrings | undefined =>
   (<yuga.Locale & { relativeTime?: RelativeTimeStrings }>locale).relativeTime ??
-  (intlNameOf(locale.name) === "en" ? english : undefined);
+  (intlNameOf(intlTag(locale)) === "en" ? english : undefined);
 
 // NOTE: The options `relativeTime` was installed with, by factory (each factory has its own).
 const installed = new WeakMap<object, RelativeTimeConfig>();
@@ -359,7 +360,7 @@ const phrase = (
   if (!Number.isFinite(count)) return locale.invalidDate ?? "Invalid Date";
 
   const strings = stringsOf(locale);
-  const name = intlNameOf(locale.name);
+  const name = intlNameOf(intlTag(locale));
   const own = strings
     ? undefined
     : packWords(locale, name, key, count, isFuture, withoutSuffix, numeric);

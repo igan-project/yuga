@@ -3,7 +3,7 @@ import type { Writable } from "../../internal.js";
 import { locales } from "yugajs/addons/locales";
 import { format as formatAddon } from "yugajs/addons/format";
 import { dayOf, isoOf } from "./days.js";
-import { intlName } from "../locales/intl-name.js";
+import { intlName, intlTag } from "../locales/intl-name.js";
 
 const { abs: mathAbs, min: mathMin, trunc: mathTrunc } = Math;
 
@@ -743,7 +743,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
           formatters,
           `${locale.name}|${calendar}|${zone}|${type}|${style}|${withDay}`,
           () =>
-            new Intl.DateTimeFormat(intlName(locale.name), {
+            new Intl.DateTimeFormat(intlName(intlTag(locale)), {
               calendar,
               timeZone: zone,
               [type]: style,

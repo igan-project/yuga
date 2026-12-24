@@ -1,4 +1,4 @@
-// cspell:ignore customz arabext Unkn
+// cspell:ignore vendredi customz arabext Unkn
 // NOTE: The locale every addon gives `Intl` (`intlName`): a custom locale `Intl`
 // has no data for is English everywhere, not the host's locale (what `Intl` falls back to for a
 // well-formed tag) in some places and English in others.
@@ -14,14 +14,6 @@ import { localizedFormat } from "@/addons/localized-format/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
 import enFR from "@/locale/en-FR.js";
 import enES from "@/locale/en-ES.js";
-import enPL from "@/locale/en-PL.js";
-import enCZ from "@/locale/en-CZ.js";
-import enIT from "@/locale/en-IT.js";
-import enLV from "@/locale/en-LV.js";
-import enMT from "@/locale/en-MT.js";
-import enUA from "@/locale/en-UA.js";
-import enGS from "@/locale/en-GS.js";
-import ptPT from "@/locale/pt-PT.js";
 import { yuga as base } from "@/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
 import { duration } from "@/addons/duration/index.js";
@@ -125,36 +117,35 @@ describe("intlName", () => {
   });
 });
 
-const packs = [enFR, enES, enPL, enCZ, enIT, enLV, enMT, enUA, enGS];
-
 /**
- * What `Intl.DateTimeFormat` is in an older ICU while `run` runs: it has the data of the tags it
- * knows, resolves the others to their language (`en-FR` to `en`, what the GTK build of WebKit
- * does), and says it supports them all. The factory is given the packs that name these tags'
- * parents first, unless `given` is false.
+ * What `Intl.DateTimeFormat` is in an older ICU while `run` runs: it says it supports every tag,
+ * has the data of the ones it knows and resolves the others to their language (`en-FR` to `en`,
+ * what the GTK build of WebKit does). It formats as the engine does.
  */
-const inOlder = <T>(known: string[], run: () => T, given = true): T => {
+const inOlder = <T>(known: string[], run: () => T): T => {
   const original = Intl.DateTimeFormat;
 
-  class Older {
-    static supportedLocalesOf = (tag: string): string[] => [tag];
-    constructor(private readonly tag: string) {}
-    resolvedOptions() {
+  class Older extends original {
+    static override supportedLocalesOf = (tag: unknown): string[] => [<string>tag];
+    private readonly tag: string;
+
+    constructor(tag: string, options?: Intl.DateTimeFormatOptions) {
+      super(tag, options);
+      this.tag = tag;
+    }
+
+    override resolvedOptions(): Intl.ResolvedDateTimeFormatOptions {
       const [name = ""] = this.tag.split("-u-");
 
       return {
+        ...super.resolvedOptions(),
         locale: known.includes(name.toLowerCase()) ? this.tag : name.replace(/-.*/, ""),
       };
     }
   }
 
-  resetAncestors();
-
-  for (const pack of given ? packs : []) yuga.locale(pack);
-  // NOTE: `pt-FR` has no entry of its own, its parent's pack lists it.
-  if (given) yuga.locale("pt-FR", ptPT.packs);
-
   Intl.DateTimeFormat = <never>Older;
+  resetAncestors();
 
   try {
     return run();
@@ -164,104 +155,130 @@ const inOlder = <T>(known: string[], run: () => T, given = true): T => {
   }
 };
 
+/**
+ * A hand-written words pack of a parent, its names are the engine's for `tag`.
+ */
+const parent = (tag: string, serves: string) => ({ kind: "words", tag, serves });
+
+/**
+ * The weekday of 2024-03-01, a Friday, in a factory's locale.
+ */
+const weekdayOf = (factory: typeof yuga): string => factory("2024-03-01T12:00").format("dddd");
+
 describe("intlName in an older ICU", () => {
-  const engine = ["en", "en-150", "en-001", "yue-hant", "en-gb"];
-
-  it("should be the nearest CLDR ancestor the engine has data of, with the extensions", () => {
-    inOlder(engine, () => {
-      expect(intlName("en-FR")).toBe("en-150");
-      expect(intlName("en-fr")).toBe("en-150");
-      expect(intlName("en-FR-u-ca-gregory-nu-latn")).toBe("en-150-u-ca-gregory-nu-latn");
-      expect(intlName("en-GS")).toBe("en-001");
-      expect(intlName("yue-Hant-CN")).toBe("yue-Hant");
-    });
-  });
-
   it("should be the name when the engine has its data or only the language's", () => {
-    inOlder(engine, () => {
+    inOlder(["en", "en-gb"], () => {
       expect(intlName("en-GB")).toBe("en-GB");
       expect(intlName("en-JP")).toBe("en-JP");
       expect(intlName("en")).toBe("en");
-    });
-    inOlder(["en"], () => {
-      expect(intlName("en-LV")).toBe("en-LV");
-    });
-    inOlder([], () => {
-      expect(intlName("en-MT")).toBe("en-MT");
-    });
-  });
-
-  it("should be the name when the engine has its data", () => {
-    inOlder(["en", "en-ua"], () => {
-      expect(intlName("en-UA")).toBe("en-UA");
-    });
-  });
-
-  it("should be CLDR's parent of a region, and a script only for a name with one", () => {
-    inOlder(["pt", "pt-pt", "zh", "zh-hant"], () => {
-      expect(intlName("pt-FR")).toBe("pt-PT");
+      expect(intlName("en-FR")).toBe("en-FR");
       expect(intlName("zh-US")).toBe("zh-US");
     });
   });
 
-  it("should be the engine's own fallback without a pack that names a parent", () => {
-    inOlder(
-      engine,
-      () => {
-        expect(intlName("en-FR")).toBe("en-FR");
-        expect(intlName("pt-FR")).toBe("pt-FR");
-        expect(intlName("yue-Hant-CN")).toBe("yue-Hant");
-      },
-      false
-    );
-  });
-
-  it("should be the parent a hand-written pack lists the tag on", () => {
-    inOlder(
-      engine,
-      () => {
-        yuga.locale("en-KN", [{ kind: "words", tag: "en-150", serves: "en-KN" }]);
-
-        expect(intlName("en-KN")).toBe("en-150");
-      },
-      false
-    );
-  });
-
   it("should be the language and region, of its likely script, or the script of a scripted name", () => {
-    inOlder(
-      ["en", "en-gb", "zh-cn", "zh-hant"],
-      () => {
-        expect(intlName("en-latn-gb")).toBe("en-gb");
-        expect(intlName("zh-Hant-CN")).toBe("zh-Hant");
-        expect(intlName("zh-hant-cn")).toBe("zh-hant-cn");
-      },
-      false
-    );
-  });
-
-  it("should be the same text again", () => {
-    inOlder(engine, () => {
-      expect(intlName("en-IT")).toBe("en-150");
-      expect(intlName("en-IT")).toBe("en-150");
+    inOlder(["en", "en-gb", "zh-cn", "zh-hant", "yue-hant"], () => {
+      expect(intlName("en-latn-gb")).toBe("en-gb");
+      expect(intlName("zh-Hant-CN")).toBe("zh-Hant");
+      expect(intlName("zh-hant-cn")).toBe("zh-hant-cn");
+      expect(intlName("yue-Hant-CN-u-ca-gregory")).toBe("yue-Hant-u-ca-gregory");
     });
   });
 
   it("should not hold more than a few hundred names", () => {
-    const known = ["en", "en-150"];
+    const known = ["yue-hant"];
 
     inOlder(known, () => {
-      expect(intlName("en-PL")).toBe("en-150");
+      expect(intlName("yue-Hant-CN")).toBe("yue-Hant");
 
       // NOTE: The engine changes under the cache, which still answers until it is full.
-      known.splice(1, 1, "en-001");
+      known.splice(0, 1, "yue-hant-cn");
 
-      expect(intlName("en-PL")).toBe("en-150");
+      expect(intlName("yue-Hant-CN")).toBe("yue-Hant");
 
-      for (let index = 0; index < 600; index++) intlName(`en-PL-x-${index.toString(36)}`);
+      for (let index = 0; index < 600; index++) intlName(`yue-Hant-CN-x-${index.toString(36)}`);
 
-      expect(intlName("en-PL")).toBe("en-001");
+      expect(intlName("yue-Hant-CN")).toBe("yue-Hant-CN");
     });
+  });
+});
+
+describe("a pack's parent in an older ICU", () => {
+  it("should be the factory's own, whatever other factories are given", () => {
+    inOlder(["ja-jp", "fr-fr"], () => {
+      const made = yuga.locale("en-KN")("2024-03-01T12:00");
+      const japanese = yuga.locale("en-KN", [parent("ja-JP", "en-KN")]);
+      const french = yuga.locale("en-KN", [parent("fr-FR", "en-KN")]);
+      const none = yuga.locale("en-KN");
+
+      expect([japanese, french, none, japanese].map(weekdayOf)).toEqual([
+        "金曜日",
+        "vendredi",
+        "Friday",
+        "金曜日",
+      ]);
+      expect(made.format("dddd")).toBe("Friday");
+    });
+  });
+
+  it("should hold for a tag formatted before its pack was given", () => {
+    inOlder(["ja-jp"], () => {
+      const before = yuga.locale("en-KY");
+      const text = (factory: typeof yuga): string[] => [
+        weekdayOf(factory),
+        factory("2024-03-04").from(factory("2024-03-01")),
+      ];
+
+      expect(text(before)).toEqual(["Friday", "in 3 days"]);
+      expect(text(yuga.locale("en-KY", [parent("ja-JP", "en-KY")]))).toEqual([
+        "金曜日",
+        expect.stringMatching(/^3\s?日後$/),
+      ]);
+      expect(text(before)).toEqual(["Friday", "in 3 days"]);
+    });
+  });
+
+  it("should hold for a tag with an extension", () => {
+    inOlder(["ja-jp"], () => {
+      expect(weekdayOf(yuga.locale("en-LC-u-hc-h23", [parent("ja-JP", "en-LC")]))).toBe("金曜日");
+    });
+  });
+
+  it("should not replace the region of a written-out script the engine has", () => {
+    inOlder(["ja-jp", "en-ai"], () => {
+      expect(weekdayOf(yuga.locale("en-Latn-AI", [parent("ja-JP", "en-AI")]))).toBe("Friday");
+      expect(weekdayOf(yuga.locale("en-Latn-BB", [parent("ja-JP", "en-BB")]))).toBe("金曜日");
+    });
+  });
+
+  it("should be the nearest the engine has, by the shortest list", () => {
+    const packs = [parent("fr-FR", "en-BM en-BS"), parent("ja-JP", "en-BM")];
+
+    inOlder(["ja-jp", "fr-fr"], () => {
+      expect(weekdayOf(yuga.locale("en-BM", packs))).toBe("金曜日");
+    });
+    inOlder(["fr-fr"], () => {
+      expect(
+        weekdayOf(yuga.locale("en-CC", [parent("fr-FR", "en-CC en-CK"), parent("ja-JP", "en-CC")]))
+      ).toBe("vendredi");
+    });
+  });
+
+  it("should stay when the factory is given more packs of the tag", () => {
+    inOlder(["ja-jp"], () => {
+      const first = yuga.locale("en-BZ", [parent("ja-JP", "en-BZ")]);
+
+      expect(weekdayOf(first.locale("en-BZ", [{ kind: "words", tag: "en-BZ" }]))).toBe("金曜日");
+    });
+  });
+
+  it.each([
+    [enFR, "1\u00a0234,5"],
+    [enES, "1.234,5"],
+  ])("should write the hours of pack %# as %s", (pack, expected) => {
+    expect(
+      inOlder(["en", "en-150"], () => yuga.locale(pack).duration(4_444_200_000).format("h", 1))
+    ).toBe(expected);
   });
 });
 
@@ -272,7 +289,7 @@ describe("decimalsOf in an older ICU", () => {
     ["en-PL-u-nu-latn", "12,345.5 h", "12.345,5 h"],
     ["en-CZ", "2 days, 3:04:05.678", "2 days, 3:04:05,678"],
   ])("should write %s's %s as %s", (name, text, expected) => {
-    expect(inOlder(["en", "en-150"], () => decimalsOf(name, text))).toBe(expected);
+    expect(inOlder(["en", "en-150"], () => decimalsOf(name, text, "en-150"))).toBe(expected);
   });
 
   it.each([

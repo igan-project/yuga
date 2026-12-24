@@ -1,5 +1,5 @@
 import type { yuga } from "yugajs";
-import { intlName } from "./intl-name.js";
+import { intlName, intlTag } from "./intl-name.js";
 
 /**
  * English ordinals ("1st", "2nd", "3rd", "11th"), the same suffixes as Day.js's `en` (without the
@@ -99,7 +99,7 @@ names.forEach(([key, type, style]) =>
     // NOTE: The Gregorian calendar, some locales (fa, ps) default to another one. A custom locale
     // that inherits these getters (`Object.create(yuga.en)`) has `en`'s names when `Intl` has no
     // data for its name.
-    const format = new Intl.DateTimeFormat(intlName(locale.name), {
+    const format = new Intl.DateTimeFormat(intlName(intlTag(locale)), {
       calendar: "gregory",
       [type]: style,
       day: inDate ? "numeric" : undefined,

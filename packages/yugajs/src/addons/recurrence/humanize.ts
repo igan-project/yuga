@@ -1,5 +1,5 @@
 import { type yuga as yugaType } from "yugajs";
-import { intlName } from "../locales/intl-name.js";
+import { intlName, intlTag } from "../locales/intl-name.js";
 import { en } from "../locales/registry.js";
 import { templateFor } from "../../shared/localized-format.js";
 import { unitWords } from "../../shared/relative-words.js";
@@ -128,7 +128,7 @@ export const humanize = (
   // NOTE: A locale's name is any text it was registered with, English's rules for one `Intl` rejects.
   const intl = <T>(make: (tag: string) => T): T => {
     try {
-      return make(locale.name);
+      return make(intlTag(locale));
     } catch {
       return make("en");
     }
