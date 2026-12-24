@@ -1446,23 +1446,23 @@ describe("yuga.locale, a tag, a pack or packs", () => {
 
   it("should keep only the packs of the tag's language, and take any pack tag", () => {
     const intl = make();
-    const fr = <Types.WordsPack>{
+    const frWords = <Types.WordsPack>{
       kind: "words",
       tag: "fr",
       weekdaysShort: "a|b|c|d|e|f|g".split("|"),
     };
 
-    expect(intl.locale("de", [fr])("2024-01-15").locale("de").format("ddd")).toBe(
+    expect(intl.locale("de", [frWords])("2024-01-15").locale("de").format("ddd")).toBe(
       intl("2024-01-15").locale("de").format("ddd")
     );
-    expect(intl.locale("fr-CA", [fr])("2024-01-15").locale("fr-CA").format("ddd")).toBe("b");
+    expect(intl.locale("fr-CA", [frWords])("2024-01-15").locale("fr-CA").format("ddd")).toBe("b");
 
     expect(intl.locale("not a tag!", [{ kind: "words", tag: "not a tag!" }]).locale()).toBe("en");
 
     for (const tag of ["__proto__", "constructor", "toString"]) {
       expect(typeof intl.locale("fr", [{ kind: "words", tag }])).toBe("function");
-      expect(typeof intl.locale(tag, [fr])).toBe("function");
-      expect(typeof intl.locale({ tag, packs: [fr] })).toBe("function");
+      expect(typeof intl.locale(tag, [frWords])).toBe("function");
+      expect(typeof intl.locale({ tag, packs: [frWords] })).toBe("function");
     }
   });
 

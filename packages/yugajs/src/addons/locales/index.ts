@@ -206,8 +206,8 @@ const applied = new WeakMap<yuga.Locale, Set<object>>();
  * (shared by every factory: the one family of factories is memoized by them).
  */
 const numbers = new WeakMap<object, number>();
-let packs = 0;
-const idOf = (pack: object): number => numbers.get(pack) ?? (numbers.set(pack, ++packs), packs);
+let issued = 0;
+const idOf = (pack: object): number => numbers.get(pack) ?? (numbers.set(pack, ++issued), issued);
 
 /**
  * Whether the first tag refused at the limit was reported, once per process.
