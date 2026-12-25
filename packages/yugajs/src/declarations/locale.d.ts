@@ -66,6 +66,17 @@ declare module "yugajs" {
        * Yesterday, today and tomorrow (`calendar()`'s day words, `numeric: "auto"`).
        */
       auto?: readonly [yesterday: string, today: string, tomorrow: string];
+      /**
+       * The words `numeric: "auto"` and `"never"` write instead of a count in relative time, by the
+       * count, negative in the past (`"-1"` of `day` is "yesterday"). A unit that has them has all
+       * it has: any other count is written as one.
+       */
+      named?: Partial<Record<"-2" | "-1" | "0" | "1" | "2", string>>;
+      /**
+       * The language whose plural rules pick the text of a count, for a locale the engine has none
+       * of.
+       */
+      plurals?: "ar" | "hi";
     }
 
     /**
