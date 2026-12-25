@@ -1652,3 +1652,18 @@ describe.runIf(isNode)("durations of another copy of yugajs", () => {
       expect(here.isDuration(value)).toBe(false);
   });
 });
+
+describe("duration toString", () => {
+  const factory = core.with(duration);
+
+  it("should print toISOString in String and template literals, numbers unchanged", () => {
+    const value = factory.duration({ days: 1, hours: 2 });
+
+    expect(String(value)).toBe("P1DT2H");
+    expect(`${value}`).toBe("P1DT2H");
+    expect(value.toString()).toBe("P1DT2H");
+    expect(String(factory.duration("garbage"))).toBe("Invalid Duration");
+    expect(+value).toBe(936e5);
+    expect(<number>(<unknown>value) + 1).toBe(936e5 + 1);
+  });
+});
