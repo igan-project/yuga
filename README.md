@@ -77,18 +77,11 @@ yuga.tz("2018-11-04 12:00", "America/Sao_Paulo").startOf("day").format(f); // "2
 
 The rest of the differences, each on purpose, are on the [Day.js parity](https://yuga.igan.dev/about/dayjs-parity/) page.
 
-## Cost
+## Tests, speed and size
 
-Brotli size of a typical import (a zoned `add` and `format`), each bundled and minified with Rolldown for the browser, except yuga's, which is core with the `format` and `locales` addons from the published `dist` (~8 kB; core alone ~5.7 kB):
+<a href="https://vitest.igan.dev/yuga/"><img src="https://vitest.igan.dev/yuga/banner.svg" alt="yuga's latest report: the benchmarks it is first in, and its size in brotli" width="100%"></a>
 
-|                                    | Brotli                            | Needs a Temporal polyfill      | Time zones built in   | Immutable           |
-| ---------------------------------- | --------------------------------- | ------------------------------ | --------------------- | ------------------- |
-| yuga                               | ~8 kB                             | Only without native `Temporal` | Yes                   | Yes                 |
-| Day.js (core + `utc` + `timezone`) | ~4 kB (core alone ~3 kB)          | No                             | Plugins, over `Intl`  | Yes                 |
-| date-fns (`format`, `addDays`)     | ~5 kB (~6 kB with `@date-fns/tz`) | No                             | Add-on `@date-fns/tz` | Yes (plain `Date`s) |
-| Luxon (`DateTime`)                 | ~20 kB                            | No                             | Yes, over `Intl`      | Yes                 |
-
-yuga is the largest of the small three: it spends bytes on a chained API, zones and `Intl` locales. Sizes are for the versions in this repo's `devDependencies`; the live numbers for every module are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/). No speed claims here; the benchmarks are in `benchmarks/`.
+The picture is `main`'s latest [report](https://vitest.igan.dev/yuga/), with every test, each benchmark against the best other library, and what is in the bundle. The size on it is core's. Each addon you install adds its own.
 
 ## Requirements
 
