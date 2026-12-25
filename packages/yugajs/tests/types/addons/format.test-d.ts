@@ -84,3 +84,35 @@ test("addons/format types, core and a factory with another addon have none of it
   // @ts-expect-error -- nor `locale()`.
   yuga.with(isLeapYear)().locale();
 });
+
+const fromGenericFactory = <Ids extends string>(given: yuga.Factory<Ids | "format">) =>
+  given().format();
+const fromGenericInstance = <Ids extends string>(given: yuga.Yuga<Ids | "format">) =>
+  given.add(1, "day").format("YYYY");
+const fromTwoAddons = <Ids extends string>(given: yuga.Yuga<Ids | "format" | "isLeapYear">) =>
+  given.isLeapYear() ? given.format("YYYY") : "";
+// @ts-expect-error -- nothing says the factory has the addon.
+export const unknownAddons = <Ids extends string>(given: yuga.Yuga<Ids>) => given.format();
+
+test("addons/format types, a generic factory or instance that requires the addon has `format`", () => {
+  expectTypeOf(fromGenericFactory(factory)).toBeString();
+  expectTypeOf(fromGenericInstance(day)).toBeString();
+  expectTypeOf(fromTwoAddons(yuga.with(format, isLeapYear)())).toBeString();
+  // @ts-expect-error -- core has no `format`.
+  fromGenericFactory(yuga);
+  // @ts-expect-error -- core has no `format`.
+  fromGenericInstance(yuga());
+});
+
+// NOTE: An addon's method has to stay a method, a subclass can't override a property with one.
+declare const Base: new () => ReturnType<typeof factory>;
+
+class Sub extends Base {
+  override format(template?: string): string {
+    return `x${super.format(template)}`;
+  }
+}
+
+test("addons/format types, a subclass can override the method of an addon", () => {
+  expectTypeOf<Sub["format"]>().returns.toBeString();
+});
