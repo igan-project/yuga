@@ -1063,6 +1063,7 @@ const resolvedOf = new WeakMap<
   {
     zone: string;
     calendar: string;
+    t: unknown;
     thin: (place: () => number) => boolean;
   }
 >();
@@ -1088,17 +1089,20 @@ const write = (
     text = format.formatRange(start, end);
 
     let own = resolvedOf.get(format);
+    const t = patterns?.["t"];
 
     // NOTE: perf, what a formatter resolves to is read once (`resolvedOptions` makes an object, the
     // key and the thin spaces are looked up in a few strings). A formatter has its own options and
-    // its instance's locale, the same ones every time.
-    if (!own) {
+    // its instance's locale, the same ones every time. The pack's `t` is the factory's, a factory
+    // without the pack writes with the same formatter.
+    if (!own || own.t !== t) {
       const resolved = format.resolvedOptions();
 
       own = {
         zone: resolved.timeZone,
         calendar: resolved.calendar,
-        thin: thinOf(patterns?.["t"], resolved, used),
+        t,
+        thin: thinOf(t, resolved, used),
       };
       resolvedOf.set(format, own);
     }
