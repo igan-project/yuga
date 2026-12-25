@@ -2792,7 +2792,7 @@ describe.runIf(isNode)("Week of an engine without getWeekInfo", () => {
   });
 });
 
-// cspell:ignore touko madeup
+// cspell:ignore touko toukok madeup
 describe("a tag with a Unicode extension (#622, #624)", () => {
   const factory = base.with(localesAddon, formatAddon, bounds);
   const text = (tag: string, pattern: string): string =>
@@ -2800,12 +2800,17 @@ describe("a tag with a Unicode extension (#622, #624)", () => {
   const months = Array.from({ length: 12 }, (_, month) => `made ${month}`);
 
   it.each([
-    ["fi-u-nu-arab", "D MMM", "15 touko"],
     ["ja-u-nu-arab", "MMMM", "٥月"],
     ["ja-u-nu-arab", "MMM", "٥月"],
     ["ja-u-nu-hanidec", "MMMM", "五月"],
   ])("keeps the month names of %s (%s)", (tag, pattern, expected) => {
     expect(text(tag, pattern)).toBe(expected);
+  });
+
+  it("keeps the month names of a tag that writes other digits", () => {
+    // NOTE: Engines write Finnish's short month in a date differently ("touko", "toukok.").
+    expect(text("fi-u-nu-arab", "D MMM")).toBe(text("fi", "D MMM"));
+    expect(text("fi-u-nu-arab", "D MMM")).toMatch(/^15 touko/);
   });
 
   it("applies names defined for the plain tag, defined before or after the first use", () => {
