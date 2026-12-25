@@ -1,14 +1,15 @@
 name: Report Comment 🔗
 # NOTE: CircleCI's `deploy-reports` publishes every commit's reports at https://vitest.igan.dev/yuga/<sha>/
 # (see `.circleci/deploy-reports.sh`). Once it succeeds, the pull request of that commit gets one comment
-# with the report's banner, edited on every later commit. `deploy-benchmarks-on-demand` publishes the
-# whole page to the same address, the comment is then written again. CircleCI holds no GitHub token for
+# with the report's banner, edited on every later commit. The codemod (`packages/codemod/`) has its
+# own report at `/yuga-codemod/<sha>/`, and the changed files choose the banners.
+# `deploy-benchmarks-on-demand` publishes the whole page to the same address, the comment is then written again. CircleCI holds no GitHub token for
 # this, the comment is written here as the Igaide GitHub App (`IGAIDE_CLIENT_ID`, `IGAIDE_PRIVATE_KEY`).
 #
 # `status` runs this file from `main`, nothing from the commit is checked out or run. The report itself
 # comes from the pull request's code, so what is read from it (`banner.svg`'s headers, `summary` in
-# `meta.json`) is not trusted. The same file works in every package, only `PACKAGE` and the jobs' names
-# differ.
+# `meta.json`) is not trusted. The other packages have this file too, with their own `PACKAGE` and
+# jobs' names, without the codemod's part.
 on:
   status:
 
@@ -61,45 +62,79 @@ jobs:
           fi
 
           short="${SHA:0:7}"
-          url="https://vitest.igan.dev/${PACKAGE}/${SHA}"
-          # NOTE: The script reads the report at the Worker's own address: the same public files, but
-          # igan.dev's bot protection answers a GitHub runner's `curl` with a 403. The comment's links
-          # and image stay on `url`, which browsers and GitHub's image proxy load.
-          files="https://igan-reports.iganprojectcontact.workers.dev/${PACKAGE}/${SHA}"
           get() { curl --silent --show-error --fail --max-time 20 --retry 2 --proto "=https" "$@"; }
 
-          meta="$(mktemp)"
-          status="$(get --max-filesize 1000000 --output "${meta}" --write-out '%{http_code}' "${files}/meta.json" || true)"
-          # NOTE: The status is checked, as some builds of curl exit with 0 on a 404 when retrying.
-          if [[ "${status}" != 200 ]]; then echo "::warning::GET ${files}/meta.json failed with status ${status}."; fi
+          # Sets `section` to the HTML of one report: `section <package> <what its report has>`. Not
+          # printed, so the warnings stay in the log.
+          section() {
+            local url="https://vitest.igan.dev/$1/${SHA}"
+            # NOTE: The script reads the report at the Worker's own address: the same public files, but
+            # igan.dev's bot protection answers a GitHub runner's `curl` with a 403. The comment's links
+            # and image stay on `url`, which browsers and GitHub's image proxy load.
+            local at="https://igan-reports.iganprojectcontact.workers.dev/$1/${SHA}"
+            local meta status summary banner image
 
-          # NOTE: Only letters, digits, spaces and a few signs are kept of the sentence, so nothing in it
-          # can end the attribute, be HTML or Markdown, or mention anyone. Anything but a string is
-          # left out.
-          summary="$(head -c 100000 "${meta}" | jq -rn '
-            first(inputs) | .summary | strings | .[0:1000]
-            | gsub("\\s+"; " ") | gsub("\u0027"; "\u2019")
-            | gsub("[^\\p{L}\\p{N} \u2019.,:()/+%-]"; "") | gsub("//+"; "/")
-            | .[0:200] | gsub("^ +| +$"; "")' 2> /dev/null || true)"
-          banner="$(get --head --output /dev/null --write-out '%{http_code} %{content_type}' "${files}/banner.svg" || true)"
-          if [[ "${banner}" != 200\ * ]]; then echo "::warning::HEAD ${files}/banner.svg failed with status ${banner%% *}."; fi
+            meta="$(mktemp)"
+            status="$(get --max-filesize 1000000 --output "${meta}" --write-out '%{http_code}' "${at}/meta.json" || true)"
+            # NOTE: The status is checked, as some builds of curl exit with 0 on a 404 when retrying.
+            if [[ "${status}" != 200 ]]; then echo "::warning::GET ${at}/meta.json failed with status ${status}."; fi
 
-          # NOTE: GitHub's image proxy caches by address, so the whole page's banner has its own.
-          image="${url}/banner.svg"
-          if [[ "${CONTEXT}" == *benchmarks* ]]; then image="${image}?benchmarks"; fi
+            # NOTE: Only letters, digits, spaces and a few signs are kept of the sentence, so nothing in
+            # it can end the attribute, be HTML or Markdown, or mention anyone. Anything but a string is
+            # left out.
+            summary="$(head -c 100000 "${meta}" | jq -rn '
+              first(inputs) | .summary | strings | .[0:1000]
+              | gsub("\\s+"; " ") | gsub("\u0027"; "\u2019")
+              | gsub("[^\\p{L}\\p{N} \u2019.,:()/+%-]"; "") | gsub("//+"; "/")
+              | .[0:200] | gsub("^ +| +$"; "")' 2> /dev/null || true)"
+            banner="$(get --head --output /dev/null --write-out '%{http_code} %{content_type}' "${at}/banner.svg" || true)"
+            if [[ "${banner}" != 200\ * ]]; then echo "::warning::HEAD ${at}/banner.svg failed with status ${banner%% *}."; fi
 
-          if [[ -n "${summary}" && "${banner}" =~ ^200\ image/svg\+xml(;.*)?$ ]]; then
-            report="<a href=\"${url}/\"><img src=\"${image}\" width=\"800\" alt=\"${summary}\"></a>"
-          else
-            report="🧾 Tests, benchmarks and bundle size for ${short}: ${url}/"
-          fi
+            # NOTE: GitHub's image proxy caches by address, so the whole page's banner has its own.
+            image="${url}/banner.svg"
+            if [[ "${CONTEXT}" == *benchmarks* ]]; then image="${image}?benchmarks"; fi
+
+            if [[ -n "${summary}" && "${banner}" =~ ^200\ image/svg\+xml(;.*)?$ ]]; then
+              section="<a href=\"${url}/\"><img src=\"${image}\" width=\"800\" alt=\"${summary}\"></a>"
+            else
+              section="🧾 $2 for ${short}: https://vitest.igan.dev/$1/${short}/"
+            fi
+          }
           marker="<!-- ${PACKAGE}-reports -->"
-          body="${marker}
+
+          for number in ${numbers}; do
+            # NOTE: Which banners, by the packages the pull request changes, from the files GitHub
+            # lists for it (their names are only matched, never run): the codemod's when something of
+            # it changed, yuga's when its source, `package.json` or benchmarks did, or when the codemod
+            # didn't. Without the list, yuga's.
+            if ! changed="$(gh api "repos/${REPOSITORY}/pulls/${number}/files?per_page=100" --paginate \
+              --jq '.[] | .filename, (.previous_filename // empty)')"; then
+              echo "::warning::GET repos/${REPOSITORY}/pulls/${number}/files failed."
+              changed=""
+            fi
+            yuga="" codemod=""
+            while IFS= read -r path; do
+              case "${path}" in
+                packages/codemod/*) codemod=1 ;;
+                packages/yugajs/src/* | packages/yugajs/package.json | packages/yugajs/benchmarks/*) yuga=1 ;;
+              esac
+            done <<< "${changed}"
+
+            report="" first="${PACKAGE}-codemod"
+            if [[ -n "${yuga}" || -z "${codemod}" ]]; then
+              section "${PACKAGE}" "Tests, benchmarks and bundle size"
+              report="${section}" first="${PACKAGE}"
+            fi
+            if [[ -n "${codemod}" ]]; then
+              section "${PACKAGE}-codemod" "The codemod's tests"
+              report+="${report:+$'\n\n'}${section}"
+            fi
+            url="https://vitest.igan.dev/${first}/${SHA}"
+            body="${marker}
           ${report}
 
           <sub><a href=\"${url}/\">Report for ${short}</a>. Reports are kept for 30 days.</sub>"
 
-          for number in ${numbers}; do
             # NOTE: Only the app's own comments, it can't edit anyone else's.
             id="$(gh api "repos/${REPOSITORY}/issues/${number}/comments" --paginate \
               --jq ".[] | select(.user.login == \"${APP_SLUG}[bot]\" and (.body | startswith(\"${marker}\"))) | .id" | head -n 1)"
