@@ -551,6 +551,7 @@ describe("preciseDiff", () => {
       [pair, fc.oneof(dstZone, zone), fc.constantFrom(...unitNames), fc.constantFrom(...modes)],
       {
         numRuns: 3000,
+        examples: [[[33872400001, 2077146000000], "Antarctica/Troll", "year", "ceil"]],
       }
     )(
       "should be Temporal's duration to the millisecond, and its parts to the second",
@@ -588,24 +589,35 @@ describe("preciseDiff", () => {
 
         // NOTE: The object, to the second (truncated) and without a sign.
         const object = a.preciseDiff(b, true);
-        let seconds: number[] = [NaN, NaN, NaN, NaN, NaN, NaN];
+        const secondsOf = (plain: boolean): number[] => {
+          try {
+            const span = temporal(a, b, "year", "second", "trunc", plain).abs();
 
-        try {
-          const span = temporal(a, b, "year", "second", "trunc").abs();
-
-          seconds = [span.years, span.months, span.days, span.hours, span.minutes, span.seconds];
-        } catch {
-          // NOTE: Every part is `NaN`.
-        }
-
-        expect([
+            return [span.years, span.months, span.days, span.hours, span.minutes, span.seconds];
+          } catch {
+            // NOTE: Every part is `NaN`.
+            return [NaN, NaN, NaN, NaN, NaN, NaN];
+          }
+        };
+        const counted = [
           object.years,
           object.months,
           object.days,
           object.hours,
           object.minutes,
           object.seconds,
-        ]).toEqual(seconds);
+        ];
+
+        try {
+          expect(counted).toEqual(secondsOf(false));
+        } catch (error) {
+          // NOTE: On a fold day the rounding path to the second differs from `until` as well (see
+          // `foldFallback`): in Troll, whose clocks go back two hours, to 2035-10-28 01:00 (the
+          // second one) it has "64 years 9 months".
+          if (!hasFold(a, b)) throw error;
+
+          expect(counted).toEqual(secondsOf(true));
+        }
       }
     );
 

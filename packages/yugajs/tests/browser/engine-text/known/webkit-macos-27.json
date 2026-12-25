@@ -1,0 +1,8 @@
+{
+"engine-ranges": {
+  "hi": {"am-pm day period": "सुबह 10 – दोप॰ 1"},
+  "hi-IN": {"am-pm day period": "सुबह 10 – दोप॰ 1"},
+  "ur": {"day day period": "صبح 9 – سہ پہر 5", "days day period": "15/5/2024، رات 12 – 17/5/2024، رات 12", "months day period": "15/5/2024، صبح 9 – 2/6/2024، رات 9", "years day period": "30/12/2024، صبح 9 – 2/1/2025، رات 9", "am-pm day period": "صبح 10 – دوپہر 1"},
+  "ur-IN": {"day day period": "صبح ۹ – سہ پہر ۵", "days day period": "۱۵/۵/۲۰۲۴، رات ۱۲ – ۱۷/۵/۲۰۲۴، رات ۱۲", "months day period": "۱۵/۵/۲۰۲۴، صبح ۹ – ۲/۶/۲۰۲۴، رات ۹", "years day period": "۳۰/۱۲/۲۰۲۴، صبح ۹ – ۲/۱/۲۰۲۵، رات ۹", "am-pm day period": "صبح ۱۰ – دوپہر ۱"}
+}
+}
