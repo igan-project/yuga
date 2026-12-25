@@ -26,7 +26,9 @@ function scratch(notes: string | null, log: string | null) {
 
 describe("release notes", () => {
   it("keeps the header constant the same as the file's comment", () => {
-    expect(`${HEADER}\n`).toBe(readFileSync("RELEASE_NOTES.md", "utf8"));
+    // NOTE: The notes of the next release are written below the comment, so only the start is its.
+    const file = readFileSync("RELEASE_NOTES.md", "utf8");
+    expect(file.slice(0, HEADER.length + 1)).toBe(`${HEADER}\n`);
     expect(notesOf(`${HEADER}\n`)).toEqual({ notes: "", demoted: false });
   });
 
