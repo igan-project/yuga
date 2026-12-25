@@ -12,6 +12,11 @@ import { defineConfig, type UserConfig } from "tsdown";
 // 'Temporal'" or, with `skipLibCheck`, `any`. A `/// <reference lib>` in `src/index.ts` isn't kept by
 // the bundler, so it's added here. The same goes for `Symbol.dispose` (`observable`'s subscriptions) and
 // the `esnext.disposable` lib.
+//
+// NOTE: It imports every addon's declarations too, for types only: a `.d.ts` that names a factory
+// (`export declare const yuga: Factory<"format">`, from a package that shares one) imports only
+// `yugajs`, so the app compiling against it would miss the addon's members. Factories show them by
+// their ids, so a factory without the addon doesn't have them.
 const declarations = [
   '/// <reference lib="esnext.temporal" />',
   '/// <reference lib="esnext.disposable" />',
@@ -22,6 +27,7 @@ const declarations = [
     "declarations/utils.d.ts",
     "declarations/addons.d.ts",
   ].map((path) => `/// <reference path="./${path}" />`),
+  'import "./addons/index.js";',
 ].join("\n");
 
 // NOTE: The modules core imports. Addons import them too, and a bundler puts what several entries
