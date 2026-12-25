@@ -4,6 +4,7 @@ import { locales } from "@/addons/locales/index.js";
 import { relativeTime, type RelativeTimeThreshold } from "@/addons/relative-time/index.js";
 import { relativeWords, unitWords, wordsOptions } from "@/shared/relative-words.js";
 import { yuga as root } from "@/index.js";
+import type { yuga as yugaType } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -864,6 +865,52 @@ describe("word packs of relative words (#444)", () => {
           .locale("nn")
           .from("2024-01-14", { numeric: "auto", withoutSuffix: false })
       ).toBe(new Intl.RelativeTimeFormat("nn", { numeric: "auto" }).format(-1, "day"));
+    }
+  );
+
+  // NOTE: A pack as `word-packs:update` writes it for an engine without a locale's data, its texts
+  // unlike any engine's.
+  const named: yugaType.WordsPack = {
+    kind: "words",
+    tag: "fr",
+    relativeWords: {
+      year: { named: { "-1": "l'an passé" } },
+      day: { past: { two: "deux: {0}", other: "{0}" }, named: {}, plurals: "ar" },
+    },
+  };
+
+  it.each(["auto", "never"] as const)(
+    "should write a pack's named words and counts with %s",
+    (numeric) => {
+      const loaded = intl.locale("fr", [named]);
+      const now = loaded("2024-06-13");
+
+      expect(now.locale("fr").from("2025-06-13", { numeric })).toBe("l'an passé");
+      // NOTE: A count without a word is the count, in a unit of named words.
+      expect(now.locale("fr").from("2021-06-13", { numeric })).toBe(
+        new Intl.RelativeTimeFormat("fr").format(3, "year")
+      );
+      expect(now.locale("fr").from("2024-06-14", { numeric })).toBe("1");
+    }
+  );
+
+  it("should pick the words by the plural rules a pack names", () => {
+    const loaded = intl.locale("fr", [named]);
+
+    expect(loaded("2024-06-13").locale("fr").from("2024-06-15")).toBe("deux: 2");
+    expect(loaded("2024-06-13").locale("fr").from("2025-06-13", { numeric: "always" })).toBe(
+      new Intl.RelativeTimeFormat("fr").format(-1, "year")
+    );
+  });
+
+  it.each(["auto", "never"] as const)(
+    "should write CLDR's words of last year from the Swedish pack with %s",
+    async (numeric) => {
+      const loaded = intl.locale((await import("@/locale/sv.js")).default);
+
+      // cspell:disable
+      expect(loaded("2024-06-13").locale("sv").from("2025-06-13", { numeric })).toBe("förra året");
+      // cspell:enable
     }
   );
 });

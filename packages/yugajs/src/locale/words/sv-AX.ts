@@ -12,4 +12,5 @@ export default <yuga.WordsPack>{
     LLL: "D MMMM YYYY[ kl. ]HH:mm",
     LLLL: "dddd D MMMM YYYY[ kl. ]HH:mm",
   },
+  relativeWords: { year: { named: { "0": "i år", "1": "nästa år", "-1": "förra året" } } },
 };

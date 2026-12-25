@@ -35,5 +35,13 @@ export default <yuga.WordsPack>{
   weekdaysMin: ["Cy", "Mb", "Ka", "Gt", "Ka", "Gn", "Gn"],
   $months: undefined,
   $monthsShort: undefined,
-  relativeWords: { day: { auto: ["ejo", "uyu munsi", "ejo"] } },
+  relativeWords: {
+    day: {
+      named: { "0": "uyu munsi", "1": "ejo", "-1": "ejo" },
+      auto: ["ejo", "uyu munsi", "ejo"],
+    },
+    week: { named: { "0": "iki cyumweru", "1": "icyumweru gitaha", "-1": "icyumweru gishize" } },
+    month: { named: { "0": "uku kwezi", "1": "ukwezi gutaha", "-1": "ukwezi gushize" } },
+    year: { named: { "0": "uyu mwaka", "1": "umwaka utaha", "-1": "umwaka ushize" } },
+  },
 };
