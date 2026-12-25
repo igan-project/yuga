@@ -71,7 +71,7 @@ Other renames:
 - the `shift` plugin and `yuga.shifted()`: `periods` and `yuga.periods()`
 - `prevBusinessDay()`: `previousBusinessDay()`
 - `arraySupport`, `bigIntSupport`, `objectSupport`, `plainDateSupport`: one `inputs` addon
-- `subscribable`: `observable`. `pluralGetSet` is removed.
+- `pluralGetSet` is removed.
 
 ### Rules in words
 
