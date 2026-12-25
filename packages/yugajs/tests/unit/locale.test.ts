@@ -2645,14 +2645,23 @@ describe("a partial locale of define and a pack (#612)", () => {
 });
 
 describe("a range pack for a tag with a Unicode extension (#601)", () => {
-  it.each(["fr-u-nu-latn", "fr-u-nu-arab", "fr-u-hc-h12"])(
-    "should write the numbers and the hours %s asks for",
-    (tag) => {
-      const intl = makeRanges();
+  // NOTE: CLDR's text in every engine, the pack's thin spaces around the dash with it.
+  it.each([
+    ["fr-u-nu-latn", "15 mai 2024, 09:00\u2009–\u200911:00"],
+    ["fr-u-hc-h12", "15 mai 2024, 9:00\u2009–\u200911:00 AM"],
+  ])("should write the numbers and the hours %s asks for", (tag, text) => {
+    const intl = makeRanges();
 
-      expect(rangeOf(intl.locale("fr", [devaRange as never]), tag)).toBe(rangeOf(intl, tag));
-    }
-  );
+    expect(rangeOf(intl.locale("fr", [devaRange as never]), tag)).toBe(text);
+  });
+
+  // NOTE: The dash is the engine's here, its spaces too.
+  it("should write the digits fr-u-nu-arab asks for", () => {
+    const intl = makeRanges();
+    const tag = "fr-u-nu-arab";
+
+    expect(rangeOf(intl.locale("fr", [devaRange as never]), tag)).toBe(rangeOf(intl, tag));
+  });
 });
 
 describe("what a pack leaves to the engine (#601, #612)", () => {

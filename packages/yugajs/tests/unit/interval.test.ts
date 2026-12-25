@@ -1663,6 +1663,27 @@ describe("Range packs", () => {
       )
     );
 
+  it("should write a pack's thin spaces after a range was written without the pack", async () => {
+    const write = Intl.DateTimeFormat.prototype.formatRange;
+    // NOTE: An engine that writes plain spaces around the dash (Chromium's `en-GB`).
+    const engine = vi
+      .spyOn(Intl.DateTimeFormat.prototype, "formatRange")
+      .mockImplementation(function (this: Intl.DateTimeFormat, start, end) {
+        return write.call(this, start, end).replaceAll("\u2009", " ");
+      });
+    const rangeOf = (factory: typeof yuga): string =>
+      factory
+        .interval(factory.utc("2024-05-15"), factory.utc("2024-08-03"))
+        .locale("en-GB")
+        .formatRange({ dateStyle: "long", timeZone: "Pacific/Chatham" });
+    const loaded = await packed(yuga, "en-GB");
+
+    expect(rangeOf(yuga)).toBe("15 May – 3 August 2024");
+    expect(rangeOf(loaded)).toBe("15 May\u2009–\u20093 August 2024");
+    expect(rangeOf(yuga)).toBe("15 May – 3 August 2024");
+    engine.mockRestore();
+  });
+
   it("should read the thin spaces of a tag's language, not of its private use part", () => {
     // NOTE: `gb` of `en-x-gb` isn't a region.
     expect(every("en-x-gb")).toEqual(every("en"));
