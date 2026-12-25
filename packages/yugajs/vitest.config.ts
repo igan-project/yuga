@@ -48,7 +48,7 @@ const reporters = [
           footer: "yugajs is part of igan, a set of libraries for calendars and scheduling.",
           descriptions: {
             tests:
-              "Every square is one test, grouped by file. Most compare yugajs against Day.js and Moment directly; the rest check behavior neither library has.",
+              "Most tests compare yugajs against Day.js and Moment directly; the rest check behavior neither library has. Open a folder, then a file, to see each test.",
           },
         }),
       ]
