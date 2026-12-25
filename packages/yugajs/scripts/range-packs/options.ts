@@ -113,6 +113,11 @@ export const widthPairs: [start: number, end: number][] = (() => {
     if (month < 10) add([2027, month, 15], [2027, month + 2, 20]);
   }
 
+  // NOTE: One-digit hours across days, months and years: a locale can pad them there alone.
+  add([2027, 2, 5, 9, 5], [2027, 2, 6, 14, 30]);
+  add([2027, 2, 5, 9, 5], [2027, 3, 6, 14, 30]);
+  add([2027, 2, 5, 9, 5], [2028, 2, 6, 14, 30]);
+
   for (const [from, to] of [
     ["00:05", "01:07"],
     ["03:05", "05:09"],
@@ -120,6 +125,8 @@ export const widthPairs: [start: number, end: number][] = (() => {
     ["09:05", "09:07"],
     ["09:05", "11:30"],
     ["09:05", "14:30"],
+    ["09:05", "12:30"],
+    ["03:05", "12:30"],
     ["12:00", "12:30"],
     ["13:05", "15:09"],
     ["18:05", "20:07"],

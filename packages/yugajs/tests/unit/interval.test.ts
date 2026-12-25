@@ -1432,6 +1432,29 @@ describe("Range packs", () => {
     }
   );
 
+  // NOTE: Ranges the dates of `pairs` don't reach: an hour of one digit on another day, hours
+  // whose part of the day has another name in a range than alone, and a `numberingSystem`.
+  // cspell:disable
+  // prettier-ignore
+  it.each<[tag: string, options: Intl.DateTimeFormatOptions, start: string, end: string, text: string]>([
+    ["gu",{"timeStyle":"short"},"2027-03-05T09:05Z","2027-03-06T14:30Z","5/3/2027 09:05 AM – 6/3/2027 02:30 PM"],
+    ["kn",{"timeStyle":"short"},"2027-03-05T09:05Z","2027-03-06T14:30Z","5/3/2027, 09:05 AM – 6/3/2027, 02:30 PM"],
+    ["zh-Hant",{"hour":"numeric","minute":"numeric"},"2027-03-05T00:05Z","2027-03-05T03:30Z","凌晨12:05至3:30"],
+    ["zh-MO",{"hour":"numeric","minute":"numeric"},"2027-03-05T09:05Z","2027-03-05T12:30Z","上午9:05至中午12:30"],
+    ["zh-Hant-MY",{"timeStyle":"short"},"2027-03-05T00:05Z","2027-03-05T03:30Z","凌晨12:05至3:30"],
+    ["ar",{"hour":"numeric","dayPeriod":"short"},"2027-03-05T00:05Z","2027-03-05T03:30Z","12–3 فجرًا"],
+    ["ar",{"dateStyle":"short","numberingSystem":"arab"},"2027-01-05T10:00Z","2027-01-07T12:00Z","٥\u200f/١\u200f/٢٠٢٧ – ٧\u200f/١\u200f/٢٠٢٧"],
+  ])(
+    "should write %s's range with %j from %s to %s as CLDR does",
+    async (tag, options, start, end, text) => {
+      const name = registerPack((await rangeLoaders[tag]!()).default, tag);
+      const value = yuga.interval(yuga.utc(start), yuga.utc(end)).locale(name);
+
+      expect(spaces(value.formatRange(options))).toBe(spaces(text));
+    }
+  );
+  // cspell:enable
+
   // NOTE: The locales a browser has no data for (Chromium's build leaves out 68 of the 193 measured,
   // and writes English or `M05` for their months): a pack can't write what the engine lacks, so these
   // run in the engines that have them all (Node.js, Firefox, WebKit).
