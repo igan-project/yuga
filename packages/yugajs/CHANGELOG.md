@@ -1,5 +1,486 @@
 # yugajs
 
+## 0.5.0
+
+0.5.0 makes core only the engine. Everything else is an addon that you install, so an app that only reads and moves dates ships about a third less. It is a breaking release with no deprecated aliases: the [upgrade guide](https://yuga.igan.dev/start/upgrade/) lists every change.
+
+### Breaking
+
+Extensions and plugins are now addons, imported from `yugajs/addons`. `extend` and `plug` are gone. `yuga.with(...)` returns a new factory and never changes the old one.
+
+```diff
+- import { yuga } from "yugajs";
+- import { isToday } from "yugajs/extension/is-today";
+- import { minMax } from "yugajs/plugin/min-max";
+- yuga.extend(isToday);
+- yuga.plug(minMax);
++ import { yuga as base } from "yugajs";
++ import { isToday, minMax } from "yugajs/addons";
++ export const yuga = base.with(isToday, minMax);
+```
+
+Types follow the factory. There is no global augmentation: `base().isToday()` is a type error, `yuga().isToday()` is not.
+
+Much of the old core is now in addons: `format`, `bounds` (`startOf`, `isBefore`, ...), `diff`, `setters`, `get`, `locales`, and `lenientParse` and `rfc2822` for strings that are not ISO 8601. The [guide's table](https://yuga.igan.dev/start/upgrade/#which-addon-each-method-needs) lists them all. Without `setters`, JavaScript code that calls `date.month(3)` only reads the month.
+
+```diff
+- yuga("2024/05/15").isValid();                  // true
++ base("2024/05/15").isValid();                  // false
++ base.with(lenientParse)("2024/05/15").isValid(); // true
+```
+
+A locale is chosen on a new factory and registered with `yuga.define`. The same goes for the default time zone and the calendar.
+
+```diff
+- yuga.locale("fr");                             // changes yuga
+- yuga.tz.setDefault("Asia/Tokyo");
+- yuga.locale("x-team", { ...yuga.en, name: "x-team", weekStart: 1 }, true);
++ const french = yuga.locale("fr");              // yuga stays English
++ const tokyo = yuga.tz.default("Asia/Tokyo");
++ yuga.define({ locales: { en: { weekStart: 1 } } }); // for every factory; call it on one with `locales`
+```
+
+The system time zone is read once, on first use. Set `TZ` before the process starts, or use `.tz(zone)`.
+
+```diff
+  process.env.TZ = "Asia/Tokyo";                 // was Europe/Paris, and yuga was used
+- yuga("2024-01-01 12:00").format("Z");          // "+09:00"
++ yuga("2024-01-01 12:00").format("Z");          // "+01:00"
+```
+
+Recurrence rules have new names. The RRULE properties are the same, but `includeStart` and the time zone of all-day rules are written as `X-` properties, which 0.4.0 doesn't read.
+
+```diff
+- yuga.recurrence({ freq: "monthly", byDay: "-1FR", except: ["2024-02-23 09:00"] }, "2024-01-01 09:00");
++ yuga.recurrence(
++   { frequency: "monthly", byDay: { weekday: "friday", nth: -1 }, exclude: ["2024-02-23 09:00"] },
++   "2024-01-01 09:00"
++ );
+```
+
+A rule reads a date without an offset, such as `rule.next("2024-01-03T08:00")`, in its own time zone, not the system's.
+
+Other renames:
+
+- `bySetPos`, `byWeekNo`, `maxOccurrences`: `byPosition`, `byWeekNumber`, `maximumOccurrences`
+- `rule.includes()`, `rule.occurrences()`: `rule.contains()`, `rule.iterate()`
+- the `shift` plugin and `yuga.shifted()`: `periods` and `yuga.periods()`
+- `prevBusinessDay()`: `previousBusinessDay()`
+- `arraySupport`, `bigIntSupport`, `objectSupport`, `plainDateSupport`: one `inputs` addon
+- `pluralGetSet` is removed.
+
+The types need TypeScript 6 or later. On 5.x, set `skipLibCheck` and import `temporal-polyfill/types/global`. On 6 or later, remove that import if you have it: the types use TypeScript's own `Temporal`, and the two are duplicate identifiers.
+
+### Rules in words
+
+`rule.humanize()` describes a rule in the language of its locale.
+
+```ts
+const rule = yuga.recurrence(
+  { frequency: "weekly", interval: 2, byDay: ["monday", "wednesday"], count: 10 },
+  "2024-05-13 09:30"
+);
+
+rule.humanize({ zone: false }); // "every 2 weeks on Monday and Wednesday at 9:30 AM for 10 times"
+```
+
+With a [locale pack](https://yuga.igan.dev/guides/locales/#locale-packs), another language reads as a full sentence too. Without one it is still in its own words, in a shorter form, such as Japanese "2 週間 · 月曜日、水曜日 · 9:30 · 10×".
+
+### Rules in other calendars
+
+`calendar` (`RSCALE` in text) repeats a rule in the Hebrew, Chinese, Persian and other calendars. It needs the `chronology` addon.
+
+```ts
+yuga.recurrence({ frequency: "yearly", calendar: "hebrew", count: 3 }, "2025-04-13").all();
+// 15 Nisan each year: 2025-04-13, 2026-04-02, 2027-04-22
+```
+
+### Do two rules conflict?
+
+The new `recurrenceConflicts` addon answers it, for most pairs by calculation, also when the rules never end.
+
+```ts
+const weekly = yuga.recurrence(
+  { frequency: "weekly", byDay: "monday", duration: "PT1H" },
+  "2024-05-06 09:00"
+);
+const monthly = yuga.recurrence(
+  { frequency: "monthly", byMonthDay: 20, duration: "PT2H" },
+  "2024-05-20 08:00"
+);
+
+weekly.conflicts(monthly); // { conflict: true, decided: true, at: 2024-05-20 09:00, method: "calculated" }
+```
+
+### How long an occurrence lasts
+
+A rule now takes a `duration`. `contains` looks inside each occurrence, and with the `interval` addon `intervals` lists them.
+
+```ts
+weekly.contains("2024-05-13 09:30"); // true
+weekly.intervals("2024-05-01", "2024-05-15"); // 6 May 09:00 to 10:00, 13 May 09:00 to 10:00
+```
+
+### Observable time
+
+The `observable` addon emits the time at each wall-clock boundary, and the future occurrences of a rule with `rule.observe()`. It works with `for await`, `AbortSignal`, RxJS and React and Svelte stores.
+
+```ts
+const stop = yuga.every("minute").subscribe((now) => console.log(now.format("HH:mm")));
+```
+
+### Also new
+
+- `custom-chronology` adds calendars that `Temporal` does not have, such as a fiscal 4-4-5 calendar.
+- `yuga.recurrence(text, start, true)` reads strictly: a rule that deviates from RFC 5545 is invalid.
+- `a.with(b)` combines two factories.
+- A duration has `isValid()`: `yuga.duration("x")` is invalid, not zero.
+
+With `temporal-polyfill`, a locale's week methods no longer throw on Node.js 20 and 22. Calendars other than ISO and Gregorian need `temporal-polyfill/full/global`, and in development the `chronology` addon warns when a calendar is missing.
+
+### Same text in every engine
+
+Browsers carry different locale data, Safari most of all. A locale pack gives the same CLDR text everywhere, and you only ship the ones you import. Everything works without them, in every locale: the text is then the engine's own.
+
+```ts
+import fr from "yugajs/locale/fr";
+
+const french = base.with(format).locale(fr);
+
+french("2024-05-15").format("dddd D MMMM"); // "mercredi 15 mai"
+```
+
+### Smaller and faster
+
+Brotli, bundled and minified for production with Rolldown:
+
+| What the app imports           | 0.4.0   | 0.5.0   |
+| ------------------------------ | ------- | ------- |
+| core                           | 9.0 kB  | 5.8 kB  |
+| core and `format`              | 9.0 kB  | 9.7 kB  |
+| addons for all of 0.4.0's core | 9.0 kB  | 12.9 kB |
+| core and recurrence            | 14.0 kB | 27.2 kB |
+
+The savings are for apps that leave addons out. `format` with its locales, and recurrence rules with all that is new in them, are larger than before. Local date strings, and dates in the system time zone, are read faster.
+
+### Fixed
+
+- All-day rules in UTC read back the same in any system time zone.
+- `exclude`, `dates` and `until` of a rule are read in the rule's time zone, not the system's.
+- `interval.count("hour")` counts both passes of a repeated hour in Chatham.
+- Parsing a date with a week that does not contain it gives an invalid date.
+- `preciseDiff` gives the same result when the other instance is in another time zone, around a fall back.
+- `between()` and `previous()` of hourly, minutely and secondly rules agree with `all()` around a clock change.
+- `duration.toTemporal()` no longer gives 1000 nanoseconds for a fraction of a millisecond.
+
+### Minor Changes
+
+<details>
+<summary>28 changes</summary>
+
+- 15ea7f2: **Breaking:** extensions and plugins are now one kind of import, **addons**, and the import paths change. The old paths are removed with no aliases.
+
+  | Before                                                                                       | After                                                                                               |
+  | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+  | `yugajs/extension/<name>`                                                                    | `yugajs/addons/<name>`                                                                              |
+  | `yugajs/plugin/<name>`                                                                       | `yugajs/addons/<name>`                                                                              |
+  | `localeDataExtension` from `yugajs/extension/locale-data`                                    | `localeData` from `yugajs/addons/locale-data`, which adds both the instance and the factory methods |
+  | `templateFor` from `yugajs/extension/localized-format`                                       | not public, the code addons share is internal                                                       |
+  | `intlNameOf`, `rtfOf`, `unitWords` and `relativeWords` from `yugajs/extension/relative-time` | not public, the code addons share is internal                                                       |
+  | `weekYear` from `yugajs/extension/weeks`                                                     | not public, the code addons share is internal                                                       |
+  - `yugajs/addons` is one entry of every addon, as named exports: `import { recurrence, duration } from "yugajs/addons"`. A bundler keeps only the addons you use, each costs what it does through its own `yugajs/addons/<name>`. Without a bundler (Node.js, a test runner, a CDN) it loads all of them, use `yugajs/addons/<name>` there.
+  - `templateFor`, `intlNameOf`, `rtfOf`, `unitWords`, `relativeWords` and `weekYear` are no longer exported: the code addons share is internal, and the addons import each other only when one depends on the other (`duration` for `duration-format`, `interval` and `precise-diff`).
+
+- 9865a6a: Factories built separately combine: `a.with(b)`, or `a(b)`, gives a factory with a's addons and then b's, each with the config it has in its factory, the same as `yuga.with(addonA).with(addonB)`.
+
+  - The types follow: `a.with(b)` and `a(b)` are `Factory<IdsA | IdsB>`.
+  - An addon in both with different configs gets b's (the later one wins, as with `[addon, config]`). An addon b has with no config (a dependency or a bare mention) keeps the config a has for it.
+  - A factory mixes with addons and tuples in one call: `a.with(b, [tz, { zone: "UTC" }])`.
+  - Nothing new returns `a` itself. An addon or another function passed to a factory is still parsed (an invalid instance).
+
+- f69ebcd: **Breaking:** core is now only the engine (time zones and offsets, fields, parsing ISO 8601 strings and numbers, units, `add` and `subtract`, the getters, `with`, `$`, `valueOf`, `yuga.unix`, `toDate`, `toISOString`, `toJSON`, `toString`, `isValid`, `toTemporal`, Node.js inspect in development). Everything else Day.js has is an addon you install with `yuga.with(...)`. The old behavior is removed from core with no aliases. Without an addon its members are absent from that factory's types (a type error), and at runtime they are not there.
+
+  | Was in core                                                                              | Addon (`yugajs/addons/<name>`) | Without it                                                                                                                                                                              |
+  | ---------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `startOf`, `endOf`, `isBefore`, `isAfter`, `isSame`, `isSameOrBefore`, `isSameOrAfter`   | `bounds`                       | the methods are absent                                                                                                                                                                  |
+  | `format`, its tokens, `yuga.$.format` and `yuga.$.formatToken`                           | `format` (installs `locales`)  | no `format`                                                                                                                                                                             |
+  | `yuga.locale`, `yuga.locales`, `yuga.en`, `yuga.Ls`, `instance.locale()`, `{ locale }`   | `locales`                      | none of them, every instance is English (`en`, weeks start on Sunday). Locales built from any tag through `Intl`, and `yuga.$.localeOf` are the addon's                                 |
+  | `set` and the setter forms of the unit methods (`hour(5)`, `month(1)`)                   | `setters`                      | `hour()` and the other unit methods only read (in JavaScript without types `date.month(3)` ignores the argument and returns the month). `inputs` (the object form of `set`) installs it |
+  | `get`                                                                                    | `get`                          | no `get`, use `hour()` and the other getters                                                                                                                                            |
+  | `toString` with the zone's name, `toUTCString`, `offsetName`                             | `zoneNames`                    | `toString()` has the numeric offset where the name was (`Mon Dec 21 2026 10:00:00 GMT+0200`), the same in every engine. `toUTCString` and `offsetName` are absent                       |
+  | RFC 2822 strings (`Wed, 15 May 2024 10:20:30 +0200`)                                     | `rfc2822`                      | invalid                                                                                                                                                                                 |
+  | `2024/05/15`, `20240515`, `2024-5-5`, `May 15, 2024` and the other forms of `Date.parse` | `lenientParse`                 | invalid. Core reads ISO 8601 (`2024-05-15`, `2024-05-15T10:20:30Z`, with an offset or an expanded year) and nothing else                                                                |
+  | `diff`, with `yuga.DiffOptions`                                                          | `diff`                         | absent                                                                                                                                                                                  |
+
+  To migrate, install what you use (a Day.js project takes all of them, the codemod writes this):
+
+  ```ts
+  import { yuga as base } from "yugajs";
+  import {
+    bounds,
+    diff,
+    format,
+    get,
+    lenientParse,
+    rfc2822,
+    setters,
+    zoneNames,
+  } from "yugajs/addons";
+
+  export const yuga = base.with(
+    diff,
+    bounds,
+    format,
+    get,
+    lenientParse,
+    rfc2822,
+    setters,
+    zoneNames
+  );
+  ```
+
+  - Addons list the addons they use as `dependencies`, which are installed first with their default config, so `weeks` installs `format` and `setters`, `interval` installs `duration`, `diff`, `bounds` and `format`, and `recurrence` installs `zoneNames`, `bounds`, `format` and `setters`. `duration`, `durationFormat`, `interval` and `preciseDiff` don't install `setters`. Check `dependencies` of the addons you use, not the addons they pull in.
+  - `format` installs `locales`: a locale switched by a tag needs nothing more.
+  - `yuga.$` loses `localeOf`, `format`, `formatToken` and `intlName` (public in 0.4.0): the `locales` and `format` addons set `localeOf`, `format` and `formatToken` on their factories, `intlName` is internal to the `locales` addon (and `intlNameOf` is no longer exported). It gains `rfc` (the hook of `rfc2822`) and `localeName` (the hook of `locales`), both for addons, `valueOfAdd` and `previous(name)` (for addons that wrap a method: it gives the holder `{ f }` of the method this factory's class had before the addon).
+  - The type `yuga.Fields.Mutators` is removed. `toISOString`, `toJSON` and `toString` stay in core: `JSON.stringify(date)` is the ISO string and `String(date)` the numeric-offset form.
+
+- 652ee36: New addon `yugajs/addons/custom-chronology`: it adds calendars that `Temporal` and `Intl` don't know (a fiscal 4-4-5 calendar, the Jalali calendar, a historical one). Register them with `yuga.define({ calendars })`, under lowercase ids other than `"gregory"` and `"iso8601"`. A calendar is a few functions (`fieldsOf`, `isoOf`, `addMonths`, `daysInMonth`, `monthsInYear`, and optional `names` and `inLeapYear`), and a registered id works as a built-in one in `chronology()`, the `chronology` of a config, `format`, `add`, `startOf`, `endOf`, `diff`, `set`, `daysInMonth()`, `dayOfYear()` and `isLeapYear()`. A function that throws or returns a value that isn't a date makes the instance invalid, it never throws. Its ids join `yuga.Chronology` through declaration merging of `Chronologies`. The chronology addon finds them through two new hooks of `yuga.$.calendar`, `known` (whether a calendar id is valid although `Intl` doesn't know it) and `names` (the name of an instance's month or era).
+- 3febe73: **Breaking:** yuga no longer checks for values outside its declared types, which makes core and every addon smaller. Values of the declared types never throw: an invalid date, duration or rule, `NaN`, an unknown unit spelling the types allow, or a zone, locale or calendar that Temporal or Intl can't use still give an invalid result, `null` or the documented fallback. Values outside the declared types (a number where a unit name is declared, a class instance where a plain object is declared) may throw. A throw from your own code (a revoked proxy, a getter or trap that throws, a callback, an augmenter, an addon's install function) reaches you unchanged instead of becoming an invalid result.
+
+  `updateLocale` with a required field (`name`, `months`, `weekdays`, `ordinal`) set to `undefined` keeps that field.
+
+- 6c49ea2: **Breaking:** a locale object is no longer taken where a locale is chosen: `date.locale(name, object)`, `date.locale(object)`, `yuga(value, { locale: object })`, `yuga(value, format, locale)` and the `locale` of a duration, an interval or a rule. It stored the object in its factory's locale table, so other dates of that factory saw it, against the immutable factories. Define a locale of your own with `yuga.define({ locales: { name: object } })` and use it by its name, `date.locale(name)`. `date.locale()` and `date.locale(tag)` are unchanged.
+- b5fe854: A duration has `isValid()`, and input it can't read is an invalid duration, not a zero one: `yuga.duration("x")`, an object with a key that isn't a unit, a `NaN` or infinite part or number are invalid (Day.js gives `P0D`, so a typo no longer becomes zero). An invalid duration has `NaN` getters and totals (`hours()`, `asHours()`, `get()`), `"Invalid Duration"` as its `toISOString()` and `format()`, `null` as its `toJSON()` and `toTemporal()`, and an invalid result for `add` and `subtract`, and for a date's `add` and `subtract` of it. The `duration-format` addon's `format()` is `"Invalid Duration"` too (it was zero). `isValid()` narrows like an interval's, `toJSON()` is a `string` after it.
+
+  **Breaking:** `toJSON()` of an invalid duration is `null` (it was `"P0D"`), and `toISOString()` is `"Invalid Duration"`.
+
+- da73230: **Breaking:** the `exact` option of `diff` (`a.diff(b, "month", { exact: true })`, Temporal's calendar arithmetic) moves from core's `diff` to the `precise-diff` addon, so an app that only needs the normal `diff` gets smaller. It now needs `preciseDiff`: install it (`yuga.with(diff, preciseDiff)`, or `preciseDiff` alone, it installs `diff`), and `{ exact: true }` gives the same results as before. Without `preciseDiff` the option is ignored: `diff` returns the normal (Day.js algorithm) difference and doesn't throw. `yuga.DiffOptions.exact` is declared by `precise-diff` too.
+- a1b0eb5: **Breaking:** instances no longer expose their internals in the types. The short getters `y`, `M`, `D`, `h`, `m`, `s`, `ms`, `d`, `q` and `w` (fast field reads used by core and addons, `year()`, `month()`... are the API) and the fields `$e`, `$z`, `$l`, `$k`, `$T`, `$v` and `$isYugaClass` are type errors on `yuga(x)` and gone from autocomplete. The constructor from epoch milliseconds is hidden too (`Yuga.create` is public). Runtime is unchanged.
+
+  An addon (or an app) that needs them opts in with a type-only import, which types them as before:
+
+  ```ts
+  import type {} from "yugajs/declarations/internal";
+  ```
+
+- b203f60: **Breaking:** factories are immutable, so `with` is cached. Nothing changes a factory after it is made, and the setters that did return a new factory instead. The old calls are removed with no aliases.
+
+  | Was                                                                                 | Now                                                                                                                                                                                          |
+  | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `yuga.locale("fr")` set the locale of the factory and returned its name             | returns a new factory whose locale is `fr`. `yuga.locale()` still returns the current tag. An unknown locale returns the same factory                                                        |
+  | `yuga.locale(object)`, `yuga.locale(name, object)` registered a locale (and set it) | `yuga.define({ locales: { name: object } })`, then `yuga.locale(name)`                                                                                                                       |
+  | `yuga.locale(name, object, true)` resolved without setting                          | gone, `yuga.define({ locales })` registers                                                                                                                                                   |
+  | `yuga.tz.setDefault(zone)`                                                          | `yuga.tz.default(zone)` returns a new factory with that default time zone (`null` is the system's, an unknown zone returns the same factory). `yuga.tz.default()` returns the zone or `null` |
+  | `yuga.chronology(id)` set the chronology and returned it                            | returns a new factory with that chronology. `yuga.chronology()` returns the id. A locale tag with a calendar (`yuga.locale("he-u-ca-hebrew")`) makes a factory with both                     |
+  | `yuga.locales`, `yuga.Ls` were writable                                             | read-only views: a name can't be added or replaced                                                                                                                                           |
+  - `yuga.define({ locales, calendars })` is the one way to register global data, for every factory. Each addon adds its key to the exported `yuga.Definitions` interface (declaration merging) and handles it when installed: `locales` (`yugajs/addons/locales`) and `calendars` (`yugajs/addons/custom-chronology`). A key whose addon the factory lacks is ignored. It returns `null`. A locale that isn't a full one is merged over the locale of its name, the registered one or the one built from `Intl`: `yuga.define({ locales: { fr: { weekStart: 1 } } })` changes one setting and keeps the rest. `yuga.define` takes the locale types of the factory it's called on.
+
+  - `yuga.locales` and `yuga.Ls` don't take a new or replaced name, nothing else registers a locale. `define` on a factory without the addon that reads its key does nothing, and warns in development.
+  - Don't change the hooks (`yuga.$`) of a factory after it is made: `with(addon)` is cached, so it's shared. Install an addon that sets them instead.
+
+- 1e9d259: With the recurrence addon installed too, in either order, a rule has `intervals(from, to)` for its occurrences in a range as intervals of the rule's duration, and `between()` and `intervals()` take an `Interval` as the range.
+- fdc9c10: **Breaking:** the input plugins and extensions are merged, and `pluralGetSet` is removed. The old entries are removed with no aliases, so each needs one import and one `with` entry instead of several.
+
+  | Before                                                                                                                                                                                                                               | After                                    |
+  | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+  | `arraySupport` from `yugajs/extension/array-support`, `bigIntSupport` from `yugajs/extension/big-int-support`, `objectSupport` from `yugajs/extension/object-support`, `plainDateSupport` from `yugajs/extension/plain-date-support` | `inputs` from `yugajs/addons/inputs`     |
+  | `pluralGetSet` from `yugajs/extension/plural-get-set` (`minutes()`, `years(2020)`)                                                                                                                                                   | removed: use `minute()` and `year(2020)` |
+
+  ```ts
+  // Before
+  import { yuga } from "yugajs";
+  import { arraySupport } from "yugajs/extension/array-support";
+  import { objectSupport } from "yugajs/extension/object-support";
+
+  yuga.extend(arraySupport);
+  yuga.extend(objectSupport);
+
+  // After
+  import { yuga as base } from "yugajs";
+  import { inputs } from "yugajs/addons/inputs";
+  const yuga = base.with(inputs);
+  ```
+
+  - `inputs` reads arrays, BigInt values, plain objects, `Temporal.PlainDate` and `Temporal.PlainDateTime`, and sets, adds and subtracts by object (`add({ months: 1, days: 1 })`). A factory with it accepts all of those kinds of input.
+  - `pluralGetSet` only added Day.js's plural aliases (`minutes()` for `minute()`), which yuga's API doesn't have. The codemod leaves the plugin with a TODO.
+  - The codemod maps the Day.js plugins `arraySupport`, `bigIntSupport` and `objectSupport` to `inputs`.
+
+- 1a637f7: Add the `observable` addon (`yugajs/addons/observable`): `yuga.every(unit, { zone, immediate, signal })` is a source that emits the time at each wall-clock boundary (second to year, DST-aware, no drift), and with the recurrence addon installed `rule.observe()` emits each future occurrence and completes when there are none. Sources work with `subscribe` (a function or an observer, disposable), `for await`, `once()`, `AbortSignal`, RxJS (`Symbol.observable`) and React and Svelte stores (`current`).
+
+  The same addon adds `day.subscribe((next, previous) => …, { deep })`: it calls its subscribers with every new instance a method makes from the instance (`add`, `startOf`, `tz`…), returns a function that unsubscribes (disposable with `using`), and accepts an observer object, so `from(day)` works with RxJS. Instances nobody subscribed to pay nothing.
+
+- 5645686: **Breaking:** `prevBusinessDay()` of the business-days addon is now `previousBusinessDay()`, matching a recurrence's `previous`. `prevBusinessDay` is removed, and the Day.js codemod renames it.
+- ca2c164: **Breaking:** members few apps use leave core, and `yuga.with` gets them from addons.
+
+  - The week of the year, `week()` and its setter, is in `yugajs/addons/weeks`. `yuga.$.weekOfYear` and `yuga.$.yearStart` are gone, and the week is no longer cached on the instance.
+  - `get("week")` and `set("week", n)` (and `"isoWeek"`, `"weeks"`, `"w"`) need `weeks`: without it they are type errors, `get` is `NaN` and `set` gives an invalid date. The same goes for `set({ week: 3 })`, and a parsed object (`yuga({ week: 3, year: 2024 })`) no longer accepts it in any factory, since it is ignored. `add` and `subtract` still take weeks everywhere.
+  - The setter form of `utcOffset(offset, keepLocalTime)` is in `yugajs/addons/setters`, `utcOffset()` stays in core.
+  - `unix()`, `toInstant()` and `toPlainDate()` are in the new `yugajs/addons/conversions`. `yuga.unix(seconds)`, `toTemporal()`, `toDate()` and `toString()` stay in core. `toPlainDate()` is the date of the real moment, also in other calendars and for instances with periods that start elsewhere.
+  - Without the addons a factory has no such method, in its types either. `periods` keeps the ISO week for instances without periods without installing `weeks`.
+  - The `util.inspect` hooks of instances, durations, intervals and recurrences are development only (`process.env.NODE_ENV !== "production"`): production builds drop them, and `console.log` shows the raw object.
+
+- bbb4ccf: The new `recurrenceConflicts` addon (`yugajs/addons/recurrence-conflicts`, it installs `recurrence`) tells whether recurrence rules share time, apart from `recurrence` so apps that only expand rules don't pay for it.
+
+  `rule.conflicts(other)` tells whether two rules share an instant: `{ conflict, decided, at, method }`. `at` is the first shared instant, or the start of the first overlap when the rules have a `duration`. It calculates rules by arithmetic and calendar walks, without generating their occurrences (`method: "calculated"`, `decided` even for rules without an end): yearly, monthly, weekly, daily, hourly, minutely and secondly rules with `INTERVAL`, `BYDAY` (nth weekdays too), `BYMONTH`, `BYMONTHDAY`, `BYYEARDAY`, `BYWEEKNO`, `BYHOUR`, `BYMINUTE`, `BYSECOND` (also as filters of an hourly or faster rule), `BYSETPOS`, `until`, any `count` (`includeStart` too), all-day rules (one calendar day each, without a `duration`), `dates`, `exclude`, durations (of days too) and time zones (the hours around each clock change are resolved on the wall clocks, as `all()` does). A calculation has a work cap: a pair that needs more (a cycle of over 3,200 years without a conflict, too many moments to meet) gives up with `decided: false` and is never generated, so a call can't hang. Pairs of finite rules of at most 32 occurrences, hourly or faster rules with `BYSETPOS`, and rules with `COUNT` and `UNTIL` are generated up to the safety caps (`method: "generated"`, `decided` is `false` when it stopped at them). A calculation ignores the safety caps (`maximumOccurrences`, `maximumIterations`) of the rules.
+
+  `rule.conflicts(rules)` also takes a list and returns an aligned array of results (`results[i]` is `rule.conflicts(rules[i])`), and `yuga.recurrence.conflicts(rules)` returns every pair of a list that conflicts or isn't decided, as `{ a, b, conflict, decided, at, method }` in the order of the list, leaving out the pairs decided not to conflict. A list of more than 100,000 entries gives no results. `conflicts` takes a rule of any factory in its types, with or without more addons. A counted rule with a long repeat cycle is calculated whenever its last occurrence is within 20,000 years of 2100 (or of its start, if that is later).
+
+- 5645686: **Breaking:** `rule.includes(date)` is now `rule.contains(date, unit?)`, the same as `interval.contains`. `includes` is removed. With a unit it tells whether an occurrence is in the same unit as the date, read in the rule's time zone: `rule.contains(date, "day")` is whether the rule occurs on that day, and `"week"` starts on the locale's first day of the week. Without a unit it is an exact match, as `includes` was, but a date without an offset (a string, another wall clock) is read in the rule's time zone, where `includes` read it in the system's: for a 09:00 rule in Tokyo, on a computer in Paris, `includes("2024-01-03T09:00")` was `false` and `contains` is `true`. A date or unit it can't read is `false`. With a `duration`, an occurrence is a window, `[start, start + duration)`: a date inside it is contained, and with a unit so is any window that overlaps the unit, even one that started before it (a 23:00 occurrence of two hours is on the next day too). An all-day rule without a `duration` lasts one calendar day (RFC 5545) in the rule's time zone, so any moment of an occurrence's day is contained. It answers by the rule itself (`count`, `until`, `dates` and `exclude`), not by the occurrences `all()` lists: a daily rule with `count: 150000` contains its 120,000th day, whatever `maximumOccurrences` is.
+- 1e9d259: A recurrence rule has a `duration` option for how long each occurrence lasts (milliseconds, an ISO 8601 string such as `"PT1H"`, or a duration), read as `rule.duration()` (`null` when unset or invalid). `toString()` writes it as a `DURATION` line and `yuga.recurrence()` reads it back. An all-day rule without one lasts one calendar day.
+- 2652461: Add `rule.humanize()` to recurrence rules. It describes a rule in words, such as "every 2 weeks on Monday and Wednesday at 9:30 AM EST for 10 times". Weekday and month names, ordinals, units, times and dates come from the rule's locale. Pass `{ start: true }` to add the start date and `{ zone: false }` to leave out the time zone. An invalid rule gives "Invalid Recurrence".
+
+  - English has its full sentence built in. Another language reads naturally with its locale pack (`yugajs/locale/recurrence/<tag>`, or `yugajs/locale/<tag>`). Without one the rule is described with what `Intl` gives alone, joined by `·` (Japanese: `"2 週間 · 月曜日、水曜日 · 9:30 · 10×"`), with no English word.
+  - A locale of your own translates the phrases in its optional `recurrence` entry (`yuga.RecurrenceWords`): whole phrases with placeholders (`"every {unit}"`), with tables for the plural category, gender and ordinals.
+
+- 5645686: **Breaking:** `rule.occurrences(from?)` is now `rule.iterate(from?)`, the name of the interval addon's lazy generator. `occurrences` is removed.
+- 755fa7e: **Breaking:** the options of a recurrence rule are written out, in the options a rule is made from, in `rule.options` and in the types. The RRULE properties are the same: it still reads and writes `FREQ`, `BYSETPOS`, `BYWEEKNO`, `BYDAY=MO,-1FR` and `WKST=MO`. But `toString()` now writes `includeStart`, and the time zone of an all-day rule, as `X-` properties (`X-YUGA-INCLUDE-START`, `X-YUGA-TZID`), which 0.4.0 doesn't read. The old names are removed with no aliases: an old name is an unknown option (ignored), except `freq`, whose absence makes the rule invalid, and an old weekday (`"MO"`, `"2MO"`, a number in an object) is an invalid rule.
+
+  - `freq` is `frequency`
+  - `bySetPos` is `byPosition`
+  - `byWeekNo` is `byWeekNumber`
+  - `maxIterations`, `maxCandidates` and `maxOccurrences` are `maximumIterations`, `maximumCandidates` and `maximumOccurrences`
+  - the weekdays of `byDay` and `weekStart`, `"MO"` to `"SU"`, are `"monday"` to `"sunday"` (lowercase only)
+  - an nth weekday of `byDay`, `"2MO"` or `"-1FR"`, is `{ weekday: "monday", nth: 2 }` or `{ weekday: "friday", nth: -1 }`. The object form takes a weekday name and `nth` (it was `weekday` as a number, 0 is Sunday, and `n`): a number for `weekday`, or an object with another key (such as the old `n`), is an invalid rule
+
+  `rule.options.byDay` and `rule.options.weekStart` read the same way, and `RecurrenceWeekday` is the names.
+
+- be1c2a4: Recurrence rules recur in other calendars: RFC 7529's `RSCALE` and `SKIP`, through the calendars of `yugajs/addons/chronology` and `custom-chronology`. `calendar` is a chronology id (any case, with the CLDR aliases: `"hebrew"`, `"islamicc"`, `"gregorian"`) and `skip` is `"omit"` (the default), `"backward"` or `"forward"`; in text, `RSCALE=HEBREW;SKIP=FORWARD`. `byMonth`, `byMonthDay`, `byYearDay` and the nth weekday of `byDay` are then the calendar's, read in the rule's time zone; the start, `until` and the occurrences stay Gregorian instants. A leap month is `{ month: 5, leap: true }` in `byMonth` (`5L` in text, written back the same): a plain `5` is the regular month only. `skip` moves a date the calendar doesn't have (the 30th of a 29-day month, a leap month in a common year) to the previous or next valid one (`SKIP=FORWARD` moves a missing `12L` to the first month of the next year, `BACKWARD` to the regular 12). A month of `byMonth` moves in a yearly rule only, a day of `byMonthDay` in a yearly or monthly one (a day moved forward can be the first of the next month, or year, and is an occurrence when it is the start); weekly and faster rules only keep the days the calendar has, and a day counted from the end that the month lacks (`-31` in a month of 30 days) is always left out. Months are numbered by their month code: 1 to 12 everywhere, 13 and leap months only in calendars that have them (Hebrew's only leap month is `5L`, Chinese and Dangi have one after any of 1 to 12, Ethiopic and Coptic have a 13th month), any other is an invalid rule, and `{ month: 5, leap: false }` is the plain 5. `byYearDay` counts in the calendar's year (up to 390). Without `calendar`, `skip` is ignored, and invalid in a strict rule. A calendar the addon doesn't have is an invalid rule (`"gregorian"` always works), `byWeekNumber` is invalid in a calendar other than Gregorian, and `conflicts` generates the rules in another calendar. `options.calendar` and `options.skip` are readable and `toString()` writes them back. `humanize()` names the months the way the calendar and the locale write them (`RSCALE=HEBREW;BYMONTH=5L` reads "in Adar I") and describes `SKIP`.
+- 061db52: `yuga.recurrence(text, start?, strict?)` and `yuga.recurrence(options, start?, strict?)` read strictly with `true`, as `yuga(text, format, strict)` does: a rule that deviates from RFC 5545 is invalid (`isValid()` is `false`) instead of being read leniently. It rejects a date `UNTIL` with a `DTSTART` that has a time, an `UNTIL` that isn't in UTC when the `DTSTART` has a `TZID`, `BYWEEKNO`, `BYYEARDAY`, `BYMONTHDAY`, an nth weekday or `BYSETPOS` where RFC 5545 doesn't allow it, a rule part twice, whitespace, no `DTSTART`, a `TZID` on a UTC time or a date, a `VALUE` that isn't the form of its value (a date needs `VALUE=DATE`), a date that doesn't exist, and a `DURATION` that isn't an RFC 5545 one. It checks the `X-YUGA-` lines too (once each, no whitespace, `X-YUGA-TZID` only on an all-day rule) and reads a second 60 as the next minute. A strict rule stays strict through `with`, `tz` and `locale`. Without it nothing changes.
+- 90af88c: **Breaking:** two names now say what they do, with no aliases.
+
+  The dates a recurrence rule leaves out are `exclude`, not `except`. An "exception" can also be an occurrence that was moved or changed, which these are not. iCalendar text is the same, still `EXDATE`.
+
+  The `shift` plugin of 0.4.0 is the `periods` addon: it moves no date, it sets where years, months, weeks and days start.
+
+  | Before                                  | After                                   |
+  | --------------------------------------- | --------------------------------------- |
+  | `except`, the option of a rule          | `exclude`                               |
+  | `rule.options.except`                   | `rule.options.exclude`                  |
+  | `yugajs/plugin/shift`, `shift`          | `yugajs/addons/periods`, `periods`      |
+  | `yuga.shifted(date, { year: "04-06" })` | `yuga.periods(date, { year: "04-06" })` |
+  | `yuga.Shifts`, the type                 | `yuga.Periods`                          |
+  | `instance.unshift()`                    | `instance.withoutPeriods()`             |
+
+  To migrate, rename them as in the table.
+
+- bce0bb6: Every engine can print the same, CLDR text with opt-in **locale packs**: month and weekday names, date templates, day periods, relative time, duration text, date ranges and rule descriptions. Everything works without them, in every locale: the text is then the engine's own, and engines differ (Safari's Apple data, older ICU). A pack is a fix for that, and an app pays only for the ones it imports.
+
+  `yuga.locale(pack)` returns a factory that has the pack and whose locale is its tag:
+
+  ```ts
+  import { yuga as base } from "yugajs";
+  import { format } from "yugajs/addons";
+  import fr from "yugajs/locale/fr";
+
+  const yuga = base.with(format).locale(fr);
+
+  yuga("2024-05-15").format("dddd D MMMM"); // "mercredi 15 mai"
+  ```
+
+  - `yugajs/locale/<tag>` holds every pack of a tag. `yuga.locale(await import("yugajs/locale/fr"))` loads it lazily, the app chooses its own split points.
+  - One kind at a time, `yugajs/locale/<kind>/<tag>` (`words`, `duration`, `range` for `formatRange` of intervals, `recurrence` for `humanize()` of rules), passed as an array: `yuga.locale("fr", [frRange, frRecurrence])`.
+  - Packs belong to factories and are inherited through `with`, `locale`, `tz.default` and `chronology`. A pack for an addon the factory doesn't have is ignored, nothing throws.
+  - `yuga("2024-05-15").locale("fr")` uses its factory's packs; in development it warns once when that factory has none for a language that has them.
+  - A pack also serves the other tags of its locale: an alias (`iw` for `he`) and a language with its default script or region written out (`az-Latn`, `ru-RU`). A tag with packs of its own uses those (`es`, `es-ES`), and a region that differs (`de-AT`, `ar-EG`) keeps the engine's text. A tag with a Unicode extension (`ru-u-nu-latn`) uses the packs of the tag without it. Where the extension changes the text, the engine writes it: names holding digits and, unless it's `latn`, date ranges under `nu`; templates and date ranges with an hour under `hc`.
+  - A pack also serves the tags it lists in `serves`: `pt-PT`'s names are `pt-AO`'s, `en-001`'s are `en-AU`'s, and an engine without such a region's data formats it as that parent. A hand-written pack of a parent serves a child only when it lists it.
+  - Names and templates you register with `yuga.define` under a name (`he`) win over a pack's for that name (not for `he-u-nu-latn`), before or after the factory is used. With a partial locale the rest still comes from the pack, each of `formats` on its own, except what is read from a name you registered (`dd`, month names in a date).
+
+- 0eb9a2b: **Breaking:** the system time zone is read once, on first use, and a change of `process.env.TZ` at runtime is no longer supported (Day.js and Luxon follow it). Fields and wall-clock conversions of instances in the system time zone come from the cached zone, not from `Date`, so they are faster to create and read, and so are month, year and DST-day arithmetic.
+
+  Not everything follows the cached zone: `toDate()` is a `Date`, and `toString()` of the `zone-names` addon (`toDate().toString()`) and the strings the `lenient-parse` addon leaves to `Date` (`"January 1, 2024 12:00"`) still read the live zone. After a change of `TZ` at runtime, results can mix the old and the new zone. Set `TZ` before the process starts, or use `.tz(zone)` for a time zone that changes.
+
+  A system time zone `Temporal` doesn't know (a malformed `TZ`) or reads differently from `Date` (a fixed `TZ` such as `EST5`, which `Temporal` reads as UTC) has its offsets and wall clocks read from `Date`, so they stay right in every epoch, with daylight saving time and the seconds of local mean time: fields, wall-clock conversions, `startOf` and `endOf` (the hour, minute and second at a 30-minute daylight saving change too), `offsetName()`, `diff`, `toTemporal()` and the `chronology` addon all follow the offset `Date` has at the instant (except the `chronology` addon's `startOf` and `endOf` of a month, quarter or year in a calendar it has no rules or lunar table for, which take the instant's offset to the bound). What is built as a `Temporal` value gets that offset as a fixed time zone (`"-04:00"`, to the minute) at the instant, but `yuga.tz.guess()`, `tz()` and the interval addon's `formatRange` and `tz()` give the offset `Date` has now, not at the instant, so a `Temporal` result across a daylight saving change (`preciseDiff` with a smallest unit above the millisecond, and the recurrence, periods and interval addons) is right when its instants share an offset. `offsetName()` is then `GMT-4`, the name of an offset (`Date` has no zone names). The bounds of an hour, minute or second in the repeated hour of a fall back of a whole unit (the first 01:30 of New York's 2024-11-03) end at the end of the second one: `endOf('hour' | 'minute' | 'second')` ends one unit late there, `startOf` is right.
+
+  For such a time zone, precise-diff and the recurrence, periods and interval addons are exact only when both instants share an offset: across a daylight saving change they can differ from a named zone. A stretch is taken to keep one offset when `Date` has the same offset at an instant and a day either side, so two changes within two days that cancel out are missed.
+
+- 3631756: **Breaking:** types follow each factory, there is no global augmentation any more. `yuga.with(recurrence)` has the types of recurrence, and `yuga` without it doesn't, so a method of an addon you didn't install is a type error instead of a runtime one.
+
+  - `Yuga`, `Factory`, `Recurrence`, `Duration`, `Interval` and `Locale` take the ids of the addons a factory has (`Yuga<"recurrence" | "interval">`), and what returns an instance returns the factory's own type through any chain. With no argument they are core's (`Yuga` is a plain instance). You rarely write the argument, the factory from `with` has it.
+  - Fields addons add to core's types follow the factory too: a locale's `relativeTime`, `calendar`, `formats` and the like, `yuga.$` helpers, and what `yuga()` parses (`yuga([2024])` needs `inputs`). Locales are still shared by every factory at runtime, only their types follow.
+  - Addon authors: `defineAddon<Config, "id">` and register the types in `AddonKinds` instead of augmenting `Yuga`, `Factory`, `Locale` and the like. An entry is keyed by the addon's id and has one object per kind it extends (`Yuga`, `Factory`, `Recurrence`, `Duration`, `Interval`, `Value`, `Options`, `Locale`, `Utils`, `Input`), which can name the factory's types with the ids it is given.
+  - The new `augment` addon has `yuga.augment({ key: fn }, { quiet: true })`, an escape hatch for a local fix before a patched release. It changes core's class and, through it, every factory made after `augment` was installed. Each function is `(Class, factory) => void`, run in key order; addons can't be passed. A key is applied once (hot reload is safe). In development it warns once for each key (`quiet`: `true`, or the keys to silence), and once when factories made before it was installed exist, as it doesn't reach them. A function that throws is reported and never throws out of `augment`.
+
+- b3ed321: **Breaking:** installing an addon returns a new factory and leaves the one it was called on unchanged. `yuga.extend` and `yuga.plug` are removed (no aliases), use `with`.
+
+  ```diff
+  - yuga.extend(isToday);
+  - yuga.plug(minMax);
+  - yuga.plug(recurrence);
+  + import { yuga as base } from "yugajs";
+  + import { isToday, minMax, recurrence } from "yugajs/addons";
+  + export const yuga = base.with(isToday, minMax, recurrence);
+  ```
+
+  - `yuga.with(a, b, c)` and `yuga.with(a).with(b)` both work. `yuga.with([relativeTime, config], format)` gives the addon its config as a tuple (each tuple's config is checked against its addon's config type, a bare object among the addons is a type error, and throws), and the same config object (`===`) on a factory that has it returns that factory. A new config replaces the old one in the new factory only.
+  - Every factory has its own settings (the current locale, default time zone and default chronology, copied when it is made), hooks, format tokens, and its own `Duration` and `Recurrence` classes, so what an addon adds to them never reaches another factory. `isDuration`, `isInterval` and `isRecurrence` are true for the values of any factory. Time zone data and the registered locales are shared by all factories.
+  - `yuga.with(a)` on a factory that has `a` with a config makes a child with the default config.
+  - `with` types any number of addons and tuples, and `with(addon)` is cached by factory and addon: `base.with(addon) === base.with(addon)`. An addon that throws when it's installed throws to the caller of `with`, and the factory it was called on is left as it was.
+  - An addon can list `dependencies`: `with` installs the missing ones first, with their default config (`durationFormat`, `interval` and `preciseDiff` need `duration`).
+  - Instances of different factories compare, and `isYuga` is true for all of them. What a factory returns belongs to that factory, `yuga(instance)` moves an instance into it.
+  - Addons are made with `defineAddon((config, Class, factory) => { ... })`, exported from `yugajs` along with the `Addon` type. It replaces `defineExtension` and `definePlugin`. An addon that is an extension keeps its `Class` first, one that was a plugin swaps its arguments: `(config, factory, Class)` is now `(config, Class, factory)`.
+  - Types follow: an instance, duration, interval or rule of a factory with fewer addons isn't assignable to the type of one with more (`Yuga<"format">`), the other way is. The methods that take another interval, rule or duration (`overlaps`, `union`, `add` and the others) accept one of any factory.
+
+</details>
+
+### Patch Changes
+
+<details>
+<summary>15 changes</summary>
+
+- 5db8991: The types of the addons now accept exactly the calls that work.
+
+  - `preciseDiff`'s `largest` and `smallest` no longer take the quarter, which Temporal doesn't have (`yuga.PreciseUnit`).
+  - `recurrence`'s `frequency` takes only the frequencies and units a rule reads (`"quarter"`, `"millisecond"` and `"D"` are type errors, they made an invalid rule), and `duration` takes milliseconds, ISO 8601 text (`"PT1H30M"`), an object of weeks to milliseconds or a duration, instead of any string or object.
+  - With the `inputs` addon, `recurrence`'s `start`, `until`, `dates` and `exclude` take what `inputs` parses (`until: [2024, 5, 1]`).
+  - **Breaking:** `"islamic"` and `"islamic-rgsa"` are no longer chronology ids: no engine's Temporal reads them, and they were ignored (the ISO calendar).
+  - `Locale.formats` is keyed by `LT`, `LTS`, `L`, `LL`, `LLL`, `LLLL`, `l`, `ll`, `lll` and `llll` (`yuga.LocalizedFormatKey`).
+
+- 86bbc61: In the chronology addon, setting a date in the earliest month of the range (`set("date", …)` near -8.64e15) is now valid wherever the result is within the range, in every calendar, Chinese and Dangi included. It was invalid there before, while a large value that moved the date far from the end was valid.
+- 21dbc44: Core's types now match what core does: each call type-checks exactly when it works. **Breaking, types only:**
+
+  - `format` and `strict` are no longer options of `yuga(parsable, options)`, and the format calls (`yuga(text, format, locale?, strict?)`, `yuga.tz(text, format, zone)` and `yuga.utc(text, format?, locale?, strict?)`) are no longer core's. They did nothing without `customParseFormat` (the date was invalid). They are typed by `yugajs/addons/custom-parse-format`, and with it every one of those calls type-checks as before, `yuga.tz` now takes a list of formats like the others.
+  - Units take every spelling that works in upper case too (`"H"`, `"S"`, `"W"`, `"Y"`, `"MS"`, `"MONTHS"`, `"ISOWEEK"`), the types list lower, Capitalized and UPPER case spellings and the runtime takes any case. The week spellings are still gated by the `weeks` addon in `get` and `set`.
+  - `add` and `subtract` take a `bigint`, in core and in `yugajs/addons/inputs`.
+  - `instance.constructor` is typed as the class, so `instance.constructor.f` (the way back to the factory) is no longer an error.
+  - `yuga.$.handlers` is typed by constructor: the `add` and `set` handlers of a constructor get its instances as the value, not `never`.
+  - `yuga.$.number` takes a number, bigint, string, `null`, `undefined` or something with a `valueOf` that returns a number (a duration, an instance), not any object.
+  - `Fields.Values` of `yugajs/declarations/internal` has no `w` (it is a getter only the `weeks` addon adds, and is `number | undefined` there), and the `static $`, `s` and `a` of the exported `Yuga` class are no longer in the published types (`f` stays).
+  - The published types reference TypeScript's `esnext.temporal` lib, so an app on `lib: ["ES2022"]` no longer gets "Cannot find namespace 'Temporal'" (or `any` with `skipLibCheck`). The README says which `lib` to use.
+
+- 35134da: `duration.toTemporal()` (and so `toLocaleString`) splits the milliseconds' fraction into microseconds and nanoseconds in whole nanoseconds, so a number like `8572678.37` is `678 ms, 370 µs` and not `369 µs, 1000 ns`.
+- 69d3d89: `toString()` writes `includeStart` as the experimental line `X-YUGA-INCLUDE-START:TRUE` (nothing when it is `false`), and `yuga.recurrence(text)` reads it back, so a rule's own text keeps its start as an occurrence. Other readers skip the line.
+- 70eb6df: `interval.count("hour")` counts wall-clock hours in zones with a transition off the hour (Chatham, Lord Howe): the second pass of a repeated hour counts again, as in New York.
+- 0befb82: Faster, with no change in behavior:
+
+  - Local date and date-time strings (`YYYY-MM-DD`, `YYYY-MM-DD HH:mm`, `YYYY-MM-DDTHH:mm:ss.SSS`) are read by position instead of by a regex.
+  - `format`, `toUTCString` and `add` and `subtract` of an invalid instance (which now return the same instance, as `set` does).
+  - The unit getters (`hour()`, `month()`, `year()`) stay fast after their setter has run.
+  - Parsing a recurrence rule, its `next`, and reading an invalid one.
+  - `yuga.interval` from an ISO 8601 string.
+
+- 803fb76: In development, `yuga.locale(tag)` and `.locale(tag)` now log a `console.warn` the first time a tag is refused because 512 locales were already built out of `Intl`. Register the locales you need with `yuga.define({ locales: { name: object } })`. Production builds don't include the warning.
+- 1dbb1c4: `preciseDiff` gives the same duration for an instance in another time zone as for one in the first instance's zone when a DST fall back lies between them.
+- 061db52: `toString()` of an all-day rule writes its time zone, UTC too, as an `X-YUGA-TZID:…` line, with `DTSTART;VALUE=DATE:…` and no `TZID`, since RFC 5545 has no `TZID` on a date. The days now read back the same in any system time zone (an all-day rule in UTC was read in the system's). `yuga.recurrence` reads `X-YUGA-TZID`, and still reads the earlier `DTSTART;VALUE=DATE;TZID=…` form, but not in strict mode.
+- fe94667: The recurrence addon reads a string (or any wall-clock value) in the `dates`, `exclude` and `until` options in the rule's time zone, the start's, as RFC 5545 reads `RDATE`, `EXDATE` and `UNTIL`, not in the system's. A yuga instance, `Date`, number or string with an offset keeps its moment.
+
+  **Breaking:** the queries do the same: `next`, `previous`, `between`, `iterate(from)` and the interval addon's `intervals` read such a date in the rule's time zone, as `contains` does (in 0.4.0, in the system's). For a 09:00 rule in Tokyo, on a computer in Paris, `next("2024-01-03T08:00")` was 4 January and is now 3 January, and the occurrences are in the rule's time zone as before. Give the date an offset, or pass an instance, to keep a moment.
+
+  `next()` and `previous()` are no longer stopped by `maximumOccurrences`, which caps the lists and counts (`all()`, `between()`, `count()`): in 0.4.0, past that many occurrences of a rule, `next()` was `null` and `previous()` gave the last one under it.
+
+- 9caf826: `rule.between()` and `rule.previous()` of an hourly, minutely or secondly recurrence rule now agree with `all()` around a clock change: they include the occurrences a forward change moves (of any length, such as Samoa's skipped day), and `previous()` no longer returns a time that the list leaves out, in the hour after a forward change or the repeated hour of a backward one.
+- 93cc4df: Engines with `temporal-polyfill`: locales built from a language tag no longer throw on week methods where `Intl.Locale#getWeekInfo` is missing (Node.js 20 and 22 read the `weekInfo` getter, an engine with neither starts weeks on Monday with a Saturday and Sunday weekend and warns in development), and the chronology addon warns in development when `Temporal` lacks a calendar, which needs `temporal-polyfill/full/global`.
+- 3206eb2: Results are the same across engines in more places, with no pack needed:
+
+  - Bengali, Marathi and Urdu of India write their own digits, and Swiss French writes its decimal comma in `format` and in `toLocaleString` of durations.
+  - `diff` of the Chinese and Dangi calendars at the ends of the range of dates is a finite number in Safari, it was `NaN`.
+  - A relative time or a duration without a suffix keeps the order of the number and the unit that the engine gives (Hausa wrote `" 14ranaku"` and now writes `"ranaku 14"`, the same for Swahili, Yoruba and other languages that write the unit first).
+  - `toLocaleString` of durations no longer has the isolate characters Apple adds.
+  - Korean long dates have the unpadded month CLDR writes (`2024년 5월 15일`, it was `2024년 05 15일`).
+
+- e66ad33: Parsing a date together with a week (`ww`, `w`) that doesn't contain it now gives an invalid date instead of letting the week win. A month with a week and no day reads the first day of the month in that week. `yuga.$.parseTokens` handlers get a fifth argument, `read`: the values the format itself read.
+
+</details>
+
 ## 0.4.0
 
 0.4.0 widens yugajs from a Day.js replacement to one that also replaces the common Moment.js plugins, and makes yugajs behave the same in every engine. It is a breaking release; see the changelog for every breaking change.
