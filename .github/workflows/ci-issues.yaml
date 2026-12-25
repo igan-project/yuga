@@ -1,13 +1,14 @@
 name: CircleCI Issues 🐛
 # NOTE: Opens issues for the scheduled CircleCI runs on `main`: the nightly's failing and flaky
-# tests, and the mutation runs that failed (see `.circleci/issues.ts`). It polls CircleCI's public
-# API every 3 hours instead of reacting to statuses, which CircleCI's docs don't promise for
-# scheduled pipelines, and needs no CircleCI secret: CircleCI's API is public for this project. The
+# tests, and the mutation runs that failed (see `.circleci/issues.ts`). It runs when a job of theirs
+# ends, and by hand. It needs no CircleCI secret: CircleCI's API is public for this project. The
 # issues are opened as the Igaide GitHub App (`IGAIDE_CLIENT_ID`, `IGAIDE_PRIVATE_KEY`). Each issue
 # and comment is posted once (its body marks it).
 on:
-  schedule:
-    - cron: "30 */3 * * *"
+  # NOTE: CircleCI's jobs report as commit statuses, so the end of each nightly or mutation job starts
+  # this (`if` below). The script skips a workflow that still runs, so the last job to end opens the
+  # issues. It reads the last 2 days' runs, so one it missed is found after the next nightly.
+  status:
   # NOTE: By hand too, `dry_run` prints the issues without opening them.
   workflow_dispatch:
     inputs:
@@ -16,17 +17,30 @@ on:
         type: boolean
         default: true
 
-# NOTE: One at a time, two runs would open the same issues.
-concurrency: ${{ github.workflow }}
-
 # NOTE: Checkout's read only, the app's token opens the issues.
 permissions:
   contents: read
 
 jobs:
   issues:
+    # NOTE: `nightly-preview` is a job of pull requests, not of the nightly.
+    if: >-
+      github.event_name != 'status' ||
+      (github.event.state != 'pending' &&
+      github.event.context != 'ci/circleci: nightly-preview' &&
+      (startsWith(github.event.context, 'ci/circleci: nightly-') ||
+      startsWith(github.event.context, 'ci/circleci: mutation')))
+    # NOTE: One at a time, two runs would open the same issues. A newer run replaces the one that
+    # waits, so the last job's is never lost. On the job, not the workflow: there the runs this `if`
+    # skips would replace it too.
+    concurrency: ${{ github.workflow }}
     runs-on: ubuntu-latest
     steps:
+      # NOTE: The last job's status arrives a moment before CircleCI marks the workflow as finished.
+      - name: Wait for the workflow to finish ⏳
+        if: github.event_name == 'status'
+        run: sleep 60
+
       - name: Igaide token 🔑
         id: app
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
