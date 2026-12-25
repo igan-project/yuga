@@ -10,9 +10,11 @@ import { defineConfig, type UserConfig } from "tsdown";
 // NOTE: The types use the global `Temporal`, which only the `esnext.temporal` lib declares (TypeScript's
 // own, or `temporal-polyfill`'s): without it an app on `lib: ["ES2022"]` gets "Cannot find namespace
 // 'Temporal'" or, with `skipLibCheck`, `any`. A `/// <reference lib>` in `src/index.ts` isn't kept by
-// the bundler, so it's added here.
+// the bundler, so it's added here. The same goes for `Symbol.dispose` (`observable`'s subscriptions) and
+// the `esnext.disposable` lib.
 const declarations = [
   '/// <reference lib="esnext.temporal" />',
+  '/// <reference lib="esnext.disposable" />',
   ...[
     "declarations/fields.d.ts",
     "declarations/locale.d.ts",

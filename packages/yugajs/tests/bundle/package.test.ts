@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -68,6 +68,21 @@ describe("Package contents", () => {
 
     expect(targets.length).toBeGreaterThan(0);
     for (const target of targets) expect(tarball, `${target}`).toContain(target.slice(2));
+  });
+
+  it("should have types that compile on an app's older lib, without skipLibCheck", () => {
+    // NOTE: `ES2022` declares neither `Temporal` nor `Symbol.dispose`, the types reference their libs.
+    // `AbortSignal` is from `DOM` (or `@types/node`), which every app has.
+    const options =
+      "--ignoreConfig --noEmit --strict --module nodenext --target es2022 --lib ES2022,DOM";
+    const { status, stdout } = spawnSync(
+      "pnpm",
+      ["exec", "tsc", ...options.split(" "), "--types", "", "tests/bundle/older-lib.ts"],
+      { encoding: "utf8" }
+    );
+
+    expect(stdout).toBe("");
+    expect(status).toBe(0);
   });
 
   it("should reference the lib of Temporal in the types, and keep the internals out of them", () => {
