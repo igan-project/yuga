@@ -1,7 +1,7 @@
 name: CircleCI Issues 🐛
 # NOTE: Opens issues for the scheduled CircleCI runs on `main`: the nightly's failing and flaky
 # tests, and the mutation runs that failed (see `.circleci/issues.ts`). It runs when the nightly ends,
-# and every 3 hours too, as CircleCI's docs don't promise statuses for scheduled pipelines. It needs
+# and once a day too, as CircleCI's docs don't promise statuses for scheduled pipelines. It needs
 # no CircleCI secret: CircleCI's API is public for this project. The
 # issues are opened as the Igaide GitHub App (`IGAIDE_CLIENT_ID`, `IGAIDE_PRIVATE_KEY`). Each issue
 # and comment is posted once (its body marks it).
@@ -11,7 +11,7 @@ on:
   status:
   # NOTE: For the mutation runs, and for a nightly the statuses missed.
   schedule:
-    - cron: "30 */3 * * *"
+    - cron: "30 6 * * *"
   # NOTE: By hand too, `dry_run` prints the issues without opening them.
   workflow_dispatch:
     inputs:
