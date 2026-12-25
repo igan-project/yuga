@@ -26,7 +26,17 @@ export default <yuga.WordsPack>{
     hour: { past: "-{0} h", future: "+{0} h", plain: "{0} Ọtụtụ awa" },
     day: { past: "-{0} d", future: "+{0} d", plain: "{0} Ọtụtụ Ubochi" },
     week: { past: "-{0} w", future: "+{0} w", plain: "{0} Ọtụtụ Izu" },
-    month: { past: "-{0} m", future: "+{0} m", plain: "{0} Ọnwa" },
-    year: { past: "-{0} y", future: "+{0} y", plain: "{0} Ọtụtụ Afọ" },
+    month: {
+      past: "-{0} m",
+      future: "+{0} m",
+      plain: "{0} Ọnwa",
+      named: { "0": "Ọnwa a", "1": "Ọnwa na-abịa", "-1": "Ọnwa gara aga" },
+    },
+    year: {
+      past: "-{0} y",
+      future: "+{0} y",
+      plain: "{0} Ọtụtụ Afọ",
+      named: { "0": "Afọ a", "1": "Afọ na-abịa", "-1": "Afọ gara aga" },
+    },
   },
 };
