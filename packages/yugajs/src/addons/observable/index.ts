@@ -18,6 +18,16 @@ declare global {
   }
 }
 
+/**
+ * What an `AbortSignal` is read by, spelled out: the global is `DOM`'s (or `@types/node`'s), and an
+ * app without them compiles these types too.
+ */
+interface AbortSignalLike {
+  readonly aborted: boolean;
+  addEventListener(type: "abort", listener: () => void, options?: object): void;
+  removeEventListener(type: "abort", listener: () => void, options?: object): void;
+}
+
 declare module "yugajs" {
   export namespace yuga {
     /**
@@ -110,7 +120,7 @@ declare module "yugajs" {
        * and resolves the pending `once()` to `null`. An already aborted one makes a source that
        * never emits.
        */
-      signal?: AbortSignal;
+      signal?: AbortSignalLike;
     }
 
     /**
@@ -122,7 +132,7 @@ declare module "yugajs" {
        * and resolves the pending `once()` to `null`. An already aborted one makes a source that
        * never emits.
        */
-      signal?: AbortSignal;
+      signal?: AbortSignalLike;
     }
 
     /**
@@ -272,7 +282,7 @@ const makeSource = <T>(
   plan: () => Plan<T> | null,
   current: T | null,
   fresh?: () => T,
-  input?: AbortSignal
+  input?: AbortSignalLike
 ): yugaType.Source<T, T> => {
   const signal = input;
   const aborted = !!input?.aborted;

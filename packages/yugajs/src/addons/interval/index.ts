@@ -212,32 +212,6 @@ declare module "yugajs" {
     }
 
     /**
-     * CLDR's interval patterns where the engines' text differs, by the format and where the dates
-     * differ the most: `".Ms:d"` is a `medium` date and a `short` time with the day differing,
-     * `"y1M3d1:M"` the options `year`, `month: "short"` and `day` with the month differing (a
-     * letter and the width of the option: 1 `numeric`, 2 `2-digit`, 3 `short`, 4 `long`, 5
-     * `narrow`). A pattern writes the numbers (`1` a year, `D` a day, `J` an hour) in the locale's
-     * digits and the months, weekdays and day periods with the engine's own names, CLDR's text for
-     * the rest: `"D–D 5 1"` is `15–17 May 2024`, `\\` quotes the next character. The first of a
-     * field is the start's, the second the end's. The other keys are the names an engine writes
-     * differently, `"5": "May>of May"`, CLDR's text for the engine's (`P.s` for the day periods of
-     * a format only), `n` the numbering system and `c` the calendar to write them in, `t` where the
-     * dash is between thin spaces.
-     */
-    export type RangeRules = { [key: string]: string };
-
-    /**
-     * What a range pack (`yugajs/locale/range/en`) holds: CLDR's patterns of the ranges
-     * `formatRange` writes, where the engine's own data differs. A partial locale to register under
-     * the language's name (`yuga.define({ locales: { en } })`), or given to a factory with
-     * `yuga.locale("en", [en])`.
-     */
-    export interface RangePack extends Pack {
-      readonly kind: "range";
-      range: RangeRules;
-    }
-
-    /**
      * What the interval addon adds to the types of a factory that has it (and the duration addon it
      * installs): with the recurrence addon too, a rule of that factory has `intervals()` and takes
      * an interval in `between()`.

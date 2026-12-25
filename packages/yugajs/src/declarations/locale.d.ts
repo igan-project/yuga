@@ -104,6 +104,212 @@ declare module "yugajs" {
     }
 
     /**
+     * CLDR's interval patterns where the engines' text differs, by the format and where the dates
+     * differ the most: `".Ms:d"` is a `medium` date and a `short` time with the day differing,
+     * `"y1M3d1:M"` the options `year`, `month: "short"` and `day` with the month differing (a
+     * letter and the width of the option: 1 `numeric`, 2 `2-digit`, 3 `short`, 4 `long`, 5
+     * `narrow`). A pattern writes the numbers (`1` a year, `D` a day, `J` an hour) in the locale's
+     * digits and the months, weekdays and day periods with the engine's own names, CLDR's text for
+     * the rest: `"D–D 5 1"` is `15–17 May 2024`, `\\` quotes the next character. The first of a
+     * field is the start's, the second the end's. The other keys are the names an engine writes
+     * differently, `"5": "May>of May"`, CLDR's text for the engine's (`P.s` for the day periods of
+     * a format only), `n` the numbering system and `c` the calendar to write them in, `t` where the
+     * dash is between thin spaces.
+     */
+    export type RangeRules = { [key: string]: string };
+
+    /**
+     * What a range pack (`yugajs/locale/range/en`) holds: CLDR's patterns of the ranges
+     * `formatRange` writes, where the engine's own data differs. A partial locale to register under
+     * the language's name (`yuga.define({ locales: { en } })`), or given to a factory with
+     * `yuga.locale("en", [en])`.
+     */
+    export interface RangePack extends Pack {
+      readonly kind: "range";
+      range: RangeRules;
+    }
+
+    /**
+     * A pack of `toLocaleString`'s words, merged into a locale: `yuga.define({ locales: { de } })`.
+     */
+    export interface DurationFormatPack extends Pack {
+      readonly kind: "duration";
+      duration: DurationFormatter;
+    }
+
+    /**
+     * The text of a duration in CLDR's words, what a pack holds (see `build.ts`).
+     */
+    export type DurationFormatter = (
+      formatter: Intl.DurationFormat,
+      total: Temporal.Duration,
+      native?: boolean
+    ) => string;
+
+    /**
+     * A phrase with placeholders in braces (`"every {unit}"`), or a table of them to choose from.
+     *
+     * A table is keyed by what the phrase depends on, the first key that exists is taken and a
+     * table that results is chosen from again: a plural category of `Intl.PluralRules` (`one`,
+     * `two`, `few`, `many`, `other`), a unit's letter (`y`, `M`, `w`, `d`, `h`, `m`, `s`), a
+     * weekday's number (`"0"` is Sunday) or a count (`"2"`), whichever the word documents. `other`
+     * is the last choice.
+     */
+    export type RecurrencePattern = string | { [key: string]: RecurrencePattern };
+
+    /**
+     * The phrases `rule.humanize()` puts together, each a whole phrase with placeholders rather
+     * than single words, so a language can order them and inflect them its own way. A locale
+     * supplies the ones it has in its `recurrence`, English's are used for the rest. The packs of
+     * `yugajs/locale/recurrence/*` (`import fr from "yugajs/locale/recurrence/fr"; yuga.define({
+     * locales: { fr } })`) hold all of them for a language.
+     *
+     * Names, unit nouns and times come from the locale's `Intl` data, the placeholders hold them:
+     * `{unit}` (`"2 weeks"`, `"week"` for 1), `{days}`, `{months}`, `{date}`, `{times}`...
+     */
+    export interface RecurrenceWords {
+      /**
+       * The frequency (`"every day"`, `"every 2 weeks"`). Placeholders: `{n}` the interval,
+       * `{unit}` the unit's noun with the count (`"2 weeks"`, `"week"` for 1). A table is keyed by
+       * the unit's letter (for words that agree with its gender: a word in front of a day is not
+       * the one in front of a week), then by the interval (`"1"`) or its plural category (`"every
+       * {n} weeks"`).
+       */
+      every: RecurrencePattern;
+      /**
+       * Monday to Friday, in place of `every` (`"every weekday"`).
+       */
+      weekday: string;
+      /**
+       * The weekdays (`"on Monday and Wednesday"`), `{days}`.
+       */
+      on: string;
+      /**
+       * The months (`"in March and May"`), `{months}`.
+       */
+      in: string;
+      /**
+       * The days of the month (`"on the 1st and last day of the month"`), `{days}` are ordinals.
+       */
+      monthDay: string;
+      /**
+       * The days of the year, like `monthDay`.
+       */
+      yearDay: string;
+      /**
+       * The weeks of the year (`"in week 2"`), `{weeks}`.
+       */
+      weekNumber: string;
+      /**
+       * The positions in the set (`"on the 1st instance"`), `{positions}` are ordinals.
+       */
+      position: string;
+      /**
+       * A date or month the calendar doesn't have moves to the previous one (`skip: "backward"`).
+       */
+      skipBackward: string;
+      /**
+       * Like `skipBackward`, the next valid date (`skip: "forward"`).
+       */
+      skipForward: string;
+      /**
+       * The times (`"at 9:30 AM and 10:30 AM UTC"`), `{times}`, with the zone's name when the rule
+       * has one. A table is keyed by the first hour as it is written (`"1"`, `"13"`), for the
+       * languages whose word depends on it (Spanish "a la 1:00", "a las 2:00").
+       */
+      at: RecurrencePattern;
+      /**
+       * The minutes of a rule with no hours (`"at minute 15"`), `{minutes}`.
+       */
+      atMinute: string;
+      /**
+       * The seconds of a rule with no hours, `{seconds}`.
+       */
+      atSecond: string;
+      /**
+       * The first date, with the option `start` (`"starting from January 6, 2025"`), `{date}`.
+       */
+      from: string;
+      /**
+       * The last date (`"until March 1, 2025"`), `{date}`.
+       */
+      until: string;
+      /**
+       * The count (`"for 10 times"`), `{n}`. A table is keyed by the count's plural category.
+       */
+      count: RecurrencePattern;
+      /**
+       * A weekday that has an ordinal (`"2nd Monday"`), `{ordinal}` and `{day}`.
+       */
+      nth: string;
+      /**
+       * The last (`"last Friday"`, `"on the last day"`). A table is keyed by the weekday's number
+       * (`"5"`) for the languages that agree the word with it, `"D"` is for a day of the month or
+       * year, or a position.
+       */
+      last: RecurrencePattern;
+      /**
+       * A position from the end other than the last (`"2nd to last"`), `{ordinal}` the position's
+       * ordinal and `{n}` its number. A table is keyed by the number (`"2"` is the one before the
+       * last in German), then like `last`, then by the plural category.
+       */
+      toLast: RecurrencePattern;
+      /**
+       * The week's first day (`"week starts on Monday"`), `{day}`.
+       */
+      weekStart: string;
+      /**
+       * The additional dates (`"with 2 additional dates"`), `{n}`. A table is keyed by the plural
+       * category.
+       */
+      extraDates: RecurrencePattern;
+      /**
+       * The excluded dates (`"excluding 1 date"`), `{n}`. Like `extraDates`.
+       */
+      excludeDates: RecurrencePattern;
+      /**
+       * Joins the last two items of a list. An empty one (what the packs have) writes the lists
+       * with `Intl.ListFormat` of the locale instead.
+       */
+      and: string;
+      /**
+       * The ordinal of a day or position (`"{n}."` is German's), `{n}`. A table is keyed by the
+       * weekday's number or `"D"`, then by a number (`"#2"`) or the plural category of an ordinal
+       * (`Intl.PluralRules` with `type: "ordinal"`: `"{n}st"` for `one` in English). The locale's
+       * `ordinal` is used when there is none.
+       */
+      ordinal?: RecurrencePattern;
+      /**
+       * The weekdays' names as they are after `on`, `nth` and `weekStart` (the accusative of Slavic
+       * languages), from Sunday. The locale's `weekdays` are used when there is none.
+       */
+      onDays?: readonly string[];
+      /**
+       * The months' names as they are after `in`, from January (the prepositional of Slavic
+       * languages). The locale's `months` are used when there is none.
+       */
+      inMonths?: readonly string[];
+      /**
+       * The order of the phrases in the text, each a name in braces that is left out when the rule
+       * has none of it: `{every}`, `{on}`, `{in}`, `{monthDay}`, `{yearDay}`, `{weekNumber}`,
+       * `{skip}`, `{at}`, `{from}`, `{until}`, `{count}`, `{position}`, `{weekStart}`, `{extra}`
+       * and `{exclude}` (English's order is the default). The spaces around a phrase that is left
+       * out are collapsed.
+       */
+      order?: string;
+    }
+
+    /**
+     * What a pack of `yugajs/locale/recurrence/*` is: the words of a language for
+     * `rule.humanize()`, a partial locale to register under the language's name (`yuga.define({
+     * locales: { fr } })`).
+     */
+    export interface RecurrencePack extends Pack {
+      readonly kind: "recurrence";
+      recurrence: RecurrenceWords;
+    }
+
+    /**
      * What a word pack (`yugajs/locale/words/fi`) holds: the text of CLDR where the engine's own
      * data differs (Apple's, in Safari, older ICU data, in Safari on Linux): names, templates, day
      * periods and relative words. `yuga.locale(tag, [pack])` applies it and replaces the names of

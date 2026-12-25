@@ -110,8 +110,8 @@ declare module "yugajs" {
              *
              * @example
              *   import frRange from "yugajs/locale/range/fr";
-             *   import frWords from "yugajs/locale/words/fr";
-             *   yuga.locale("fr", [frRange, frWords]);
+             *   import frWords from "yugajs/locale/words/fr-CA";
+             *   yuga.locale("fr-CA", [frRange, frWords]);
              */
             (tag: string, packs: readonly Pack[]): Factory<Ids>;
           };
