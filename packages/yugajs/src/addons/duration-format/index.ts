@@ -912,7 +912,14 @@ export const durationFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // addon doesn't export its class. Nothing is shared with another factory.
     const prototype = <Record<string, unknown>>Object.getPrototypeOf(create());
 
-    prototype["toLocaleString"] = toLocaleString;
+    // NOTE: Defined, not assigned: under SES's `lockdown()` the inherited
+    // `Object.prototype.toLocaleString` is read-only, and an assignment over it throws.
+    Object.defineProperty(prototype, "toLocaleString", {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value: toLocaleString,
+    });
     prototype["format"] = format;
   },
   [duration, locales]
