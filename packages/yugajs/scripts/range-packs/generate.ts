@@ -66,7 +66,7 @@ const candidates: { [type: string]: string[] } = {
   minute: ["N"],
   second: ["S"],
   era: ["G"],
-  dayPeriod: ["P"],
+  dayPeriod: ["P", "B"],
   timeZoneName: ["Z"],
   fractionalSecond: ["F"],
 };
@@ -429,7 +429,10 @@ const packsOf = (
       const own = FP[engine][locale]!;
 
       for (const token in reference.t) {
-        if (own.cal !== reference.cal && "3456790".includes(token)) continue;
+        // NOTE: `3` and `4` are numbers, the library writes them itself in the digits asked
+        // for: a map of them would undo a `numberingSystem` option.
+        if ("34".includes(token) || (own.cal !== reference.cal && "56790".includes(token)))
+          continue;
 
         reference.t[token]!.forEach((text, at) => add(token, own.t[token]![at], text));
       }

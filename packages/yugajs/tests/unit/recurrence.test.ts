@@ -1,6 +1,6 @@
 import { yuga as olderCore } from "@/index.js";
 import { recurrence as olderRecurrence } from "@/addons/recurrence/index.js";
-import { inOlder, parentPack } from "./helpers.js";
+import { inOlder, parentPack, isNode } from "./helpers.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
 // cspell:ignore ومايو BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS
@@ -8157,5 +8157,34 @@ describe("Dates given to a query, in the rule's time zone", () => {
     expect(time(rule.previous("2024-02-03 10:00"))).toBe(
       epochIn("2024-02-03T09:00:00", "Asia/Tokyo")
     );
+  });
+});
+
+// NOTE: Node only, `vi.resetModules` loads no second copy in browser mode.
+describe.runIf(isNode)("rules of another copy of yugajs", () => {
+  const here = core.with(recurrence);
+  let there: typeof here;
+
+  beforeAll(async () => {
+    vi.resetModules();
+    const [{ yuga: otherCore }, { recurrence: otherRecurrence }] = await Promise.all([
+      import("@/index.js"),
+      import("@/addons/recurrence/index.js"),
+    ]);
+
+    there = otherCore.with(otherRecurrence);
+    vi.resetModules();
+  });
+
+  it("should recognize a rule of another copy, not a lookalike or a hostile object", () => {
+    const options = <const>{ frequency: "daily", start: "2024-01-01T00:00Z", count: 2 };
+    const revoked = Proxy.revocable({}, {});
+
+    revoked.revoke();
+
+    expect(here.isRecurrence(there.recurrence(options))).toBe(true);
+
+    for (const value of [{ options }, Object.create(null), revoked.proxy, null])
+      expect(here.isRecurrence(value)).toBe(false);
   });
 });

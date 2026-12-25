@@ -1,6 +1,6 @@
 import { yuga as olderCore } from "@/index.js";
 import { interval as olderInterval } from "@/addons/interval/index.js";
-import { inOlder, parentPack } from "./helpers.js";
+import { inOlder, parentPack, isNode } from "./helpers.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
 import { setters } from "@/addons/setters/index.js";
@@ -17,7 +17,7 @@ import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { DateTime, Duration, Interval } from "luxon";
 import { Temporal as Oracle } from "temporal-polyfill/implementation";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { zones } from "./arbitraries.js";
 import { checkRatio, inspect, packed, useSystemZone } from "./helpers.js";
 
@@ -1432,6 +1432,29 @@ describe("Range packs", () => {
     }
   );
 
+  // NOTE: Ranges the dates of `pairs` don't reach: an hour of one digit on another day, hours
+  // whose part of the day has another name in a range than alone, and a `numberingSystem`.
+  // cspell:disable
+  // prettier-ignore
+  it.each<[tag: string, options: Intl.DateTimeFormatOptions, start: string, end: string, text: string]>([
+    ["gu",{"timeStyle":"short"},"2027-03-05T09:05Z","2027-03-06T14:30Z","5/3/2027 09:05 AM – 6/3/2027 02:30 PM"],
+    ["kn",{"timeStyle":"short"},"2027-03-05T09:05Z","2027-03-06T14:30Z","5/3/2027, 09:05 AM – 6/3/2027, 02:30 PM"],
+    ["zh-Hant",{"hour":"numeric","minute":"numeric"},"2027-03-05T00:05Z","2027-03-05T03:30Z","凌晨12:05至3:30"],
+    ["zh-MO",{"hour":"numeric","minute":"numeric"},"2027-03-05T09:05Z","2027-03-05T12:30Z","上午9:05至中午12:30"],
+    ["zh-Hant-MY",{"timeStyle":"short"},"2027-03-05T00:05Z","2027-03-05T03:30Z","凌晨12:05至3:30"],
+    ["ar",{"hour":"numeric","dayPeriod":"short"},"2027-03-05T00:05Z","2027-03-05T03:30Z","12–3 فجرًا"],
+    ["ar",{"dateStyle":"short","numberingSystem":"arab"},"2027-01-05T10:00Z","2027-01-07T12:00Z","٥\u200f/١\u200f/٢٠٢٧ – ٧\u200f/١\u200f/٢٠٢٧"],
+  ])(
+    "should write %s's range with %j from %s to %s as CLDR does",
+    async (tag, options, start, end, text) => {
+      const name = registerPack((await rangeLoaders[tag]!()).default, tag);
+      const value = yuga.interval(yuga.utc(start), yuga.utc(end)).locale(name);
+
+      expect(spaces(value.formatRange(options))).toBe(spaces(text));
+    }
+  );
+  // cspell:enable
+
   // NOTE: The locales a browser has no data for (Chromium's build leaves out 68 of the 193 measured,
   // and writes English or `M05` for their months): a pack can't write what the engine lacks, so these
   // run in the engines that have them all (Node.js, Firefox, WebKit).
@@ -2425,7 +2448,7 @@ describe("Bad input", () => {
 
   describe("Interval never throws", () => {
     const methods = Object.getOwnPropertyNames(Object.getPrototypeOf(value)).filter(
-      (name) => name !== "constructor"
+      (name) => name !== "constructor" && name !== "$isIntervalClass"
     ) as (keyof yugaType.Interval)[];
 
     // NOTE: Arguments of every invalid kind of the declared types of each method.
@@ -3589,5 +3612,52 @@ describe("a pack's parent in an older ICU", () => {
 
       expect(written.formatRange({ month: "long", day: "numeric" })).toContain("～");
     });
+  });
+});
+
+// NOTE: Node only, `vi.resetModules` loads no second copy in browser mode.
+describe.runIf(isNode)("intervals of another copy of yugajs", () => {
+  const here = core.with(interval);
+  let there: typeof here;
+
+  beforeAll(async () => {
+    vi.resetModules();
+    const [{ yuga: otherCore }, { interval: otherInterval }] = await Promise.all([
+      import("@/index.js"),
+      import("@/addons/interval/index.js"),
+    ]);
+
+    there = otherCore.with(otherInterval);
+    vi.resetModules();
+  });
+
+  it("should answer for an interval of another copy as for its own", () => {
+    const own = here.interval("2024-01-05T00:00Z", "2024-01-20T00:00Z");
+    const other = there.interval("2024-01-01T00:00Z", "2024-01-10T00:00Z");
+    const same = here.interval("2024-01-01T00:00Z", "2024-01-10T00:00Z");
+
+    expect(here.isInterval(other)).toBe(true);
+    expect(own.overlaps(other)).toBe(true);
+    expect(own.engulfs(other)).toBe(own.engulfs(same));
+    expect(own.union(other).toISOString()).toBe(own.union(same).toISOString());
+    expect(here.interval.xor([own, other]).map((value) => value.toISOString())).toEqual(
+      here.interval.xor([own, same]).map((value) => value.toISOString())
+    );
+  });
+
+  it("should not take a lookalike or a hostile object as an interval", () => {
+    const other = there.interval("2024-01-01", "2024-01-10");
+    const revoked = Proxy.revocable({}, {});
+
+    revoked.revoke();
+
+    for (const value of [
+      { start: other.start, end: other.end },
+      Object.create(null),
+      revoked.proxy,
+      null,
+      "2024-01-01/2024-01-10",
+    ])
+      expect(here.isInterval(value)).toBe(false);
   });
 });
