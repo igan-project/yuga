@@ -7,6 +7,10 @@
 #   (`deploy-benchmarks`, see `ci.yml`). Without it (`deploy-reports`, the tests' page) the root keeps
 #   the last whole page.
 # - The Worker removes per-commit reports older than 30 days.
+#
+# The codemod's report (`packages/codemod/site/`) goes to https://vitest.igan.dev/yuga-codemod/ the
+# same way, from `deploy-reports` only: it has no benchmarks, so it's whole there, and main's is its
+# latest.
 set -euo pipefail
 
 # NOTE: The credentials come from the `igan-reports` context. A forked pull request's workflow waits
@@ -26,3 +30,10 @@ latest=""
 if [ "${1-}" = "--latest-on-main" ] && [ "${CIRCLE_BRANCH:-}" = "main" ]; then latest="--latest"; fi
 
 "$(dirname "$0")/upload-reports.sh" yuga "${CIRCLE_SHA1:?}" packages/yugajs/site ${latest}
+
+if [ "${1-}" != "--latest-on-main" ]; then
+  latest=""
+  if [ "${CIRCLE_BRANCH:-}" = "main" ]; then latest="--latest"; fi
+
+  "$(dirname "$0")/upload-reports.sh" yuga-codemod "${CIRCLE_SHA1}" packages/codemod/site ${latest}
+fi

@@ -351,11 +351,18 @@ jobs:
           command: |
             pnpm vitest run --project=bundle --project="types:*" --reporter=blob --outputFile.blob=.vitest-reports/rest.json || true
             REPORT=1 pnpm vitest run --merge-reports=.vitest-reports || true
-      # NOTE: Only `site/` moves on to `deploy-reports`, the job with the R2 credentials.
+      - run:
+          name: Codemod Test Report 🔁
+          # NOTE: The codemod's own page (`packages/codemod/site/`), published as `yuga-codemod`. Its
+          # tests run again, they take seconds. `|| true` as above, `test-bundle` gates the build.
+          working_directory: packages/codemod
+          command: REPORT=1 pnpm vitest run || true
+      # NOTE: Only the `site/` folders move on to `deploy-reports`, the job with the R2 credentials.
       - persist_to_workspace:
           root: .
           paths:
             - packages/yugajs/site
+            - packages/codemod/site
 
   # NOTE: Each machine measures, then profiles, a share of the benchmark files (see `benchmarks.sh`),
   # split by the times of the last runs so they end together.
@@ -433,7 +440,8 @@ jobs:
           at: .
       - run:
           name: Publish Reports 🚀
-          # NOTE: Every commit's reports at https://vitest.igan.dev/yuga/<sha>/, main's at the root too.
+          # NOTE: Every commit's reports at https://vitest.igan.dev/yuga/<sha>/ (the codemod's at
+          # `/yuga-codemod/<sha>/`), main's at the root too.
           command: .circleci/deploy-reports.sh<<# parameters.latest >> --latest-on-main<</ parameters.latest >>
 
 workflows:
