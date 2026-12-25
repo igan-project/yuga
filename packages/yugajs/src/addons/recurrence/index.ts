@@ -820,11 +820,14 @@ declare module "yugajs" {
 
       /**
        * The first occurrence after a date (now by default). `null` means there is none, or the date
-       * is invalid. On the Gregorian calendar the answer is always final: a rule that has none ends
-       * the search once its cycle of 400 years is read. Only a rule in another calendar (`RSCALE`),
-       * a search that would take over the default caps of 200,000 periods or 2,000,000 days or
-       * times, or one stopped by a `maximumIterations` or `maximumCandidates` that is set, stops at
-       * a safety cap: with `{ decided: true }` the result says so.
+       * is invalid. A date without an offset (a string, another wall clock) is read in the rule's
+       * time zone, the start's, here and in every query. An instance, `Date`, number or string with
+       * an offset is its moment. `maximumOccurrences` doesn't stop the search. On the Gregorian
+       * calendar the answer is always final: a rule that has none ends the search once its cycle of
+       * 400 years is read. Only a rule in another calendar (`RSCALE`), a search that would take
+       * over the default caps of 200,000 periods or 2,000,000 days or times, or one stopped by a
+       * `maximumIterations` or `maximumCandidates` that is set, stops at a safety cap: with `{
+       * decided: true }` the result says so.
        *
        * @param inclusive - An occurrence at the date itself counts.
        * @param options - `{ decided: true }` gives `{ date, decided }`, `decided` being `false`
@@ -849,7 +852,8 @@ declare module "yugajs" {
       ): yugaType.Yuga<Ids> | null | RecurrenceFind<Ids>;
       /**
        * The last occurrence before a date (now by default). `null` means there is none, or the date
-       * is invalid. The answer is final on the Gregorian calendar, as `next`'s is.
+       * is invalid. A date without an offset is read in the rule's time zone, as by `next`. The
+       * answer is final on the Gregorian calendar, as `next`'s is.
        *
        * @param inclusive - An occurrence at the date itself counts.
        * @param options - `{ decided: true }` gives `{ date, decided }`, as `next`.
@@ -871,8 +875,8 @@ declare module "yugajs" {
       ): yugaType.Yuga<Ids> | null | RecurrenceFind<Ids>;
       /**
        * The occurrences between two dates, `maximumOccurrences` at most: a longer list is cut
-       * there. None for a date it can't read. On the Gregorian calendar only `maximumOccurrences`
-       * cuts a range.
+       * there. A date without an offset is read in the rule's time zone, as by `next`. None for a
+       * date it can't read. On the Gregorian calendar only `maximumOccurrences` cuts a range.
        *
        * @param inclusive - Occurrences at either date count.
        * @param options - `{ decided: true }` gives `{ dates, decided }`: `decided` is `false` when
@@ -905,7 +909,8 @@ declare module "yugajs" {
       all(limit?: number): yugaType.Yuga<Ids>[];
       /**
        * The occurrences at or after a date (all of them by default), lazily: a loop can stop
-       * anywhere, even in a rule without an end.
+       * anywhere, even in a rule without an end. A date without an offset is read in the rule's
+       * time zone, as by `next`.
        */
       iterate(from?: yugaType.Parsable<Ids>): Generator<yugaType.Yuga<Ids>, void, undefined>;
       /**
@@ -913,16 +918,17 @@ declare module "yugajs" {
        */
       [Symbol.iterator](): Generator<yugaType.Yuga<Ids>, void, undefined>;
       /**
-       * Whether a date is an occurrence, at the same moment. With a unit, whether an occurrence is
-       * in the same unit as the date, in the rule's time zone (`"day"` is whether the rule occurs
-       * on that day), `"week"` from the locale's first day of the week. With a `duration` an
-       * occurrence is a window, `[start, start + duration)`: a date inside it counts, and so does a
-       * window that overlaps the unit (one that ends where the unit starts doesn't), even if it
-       * started before. An all-day occurrence without a `duration` lasts one calendar day (RFC
-       * 5545). The answer is the rule's own (`count`, `until`, `dates` and `exclude`): it isn't cut
-       * at `maximumOccurrences`, as `all()` is: the last occurrence of a `count` is calculated (a
-       * rule that can't be calculated is read as its first 200,000 occurrences). `false` for a date
-       * or a unit it can't read.
+       * Whether a date is an occurrence, at the same moment (a date without an offset is read in
+       * the rule's time zone, as by `next`). With a unit, whether an occurrence is in the same unit
+       * as the date, in the rule's time zone (`"day"` is whether the rule occurs on that day),
+       * `"week"` from the locale's first day of the week. With a `duration` an occurrence is a
+       * window, `[start, start + duration)`: a date inside it counts, and so does a window that
+       * overlaps the unit (one that ends where the unit starts doesn't), even if it started before.
+       * An all-day occurrence without a `duration` lasts one calendar day (RFC 5545). The answer is
+       * the rule's own (`count`, `until`, `dates` and `exclude`): it isn't cut at
+       * `maximumOccurrences`, as `all()` is: the last occurrence of a `count` is calculated (a rule
+       * that can't be calculated is read as its first 200,000 occurrences). `false` for a date or a
+       * unit it can't read.
        */
       contains(date: yugaType.Parsable<Ids>, unit?: yugaType.Unit | "isoWeek"): boolean;
       /**
@@ -2255,11 +2261,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      *
      * @throws { RangeError } When it is invalid.
      */
-    const epochOf = (parsable: yugaType.Parsable<Id>): number => {
-      const epoch = factory.$.epoch(parsable);
+    const epochIn = (parsable: yugaType.Parsable<Id> | undefined, zone: string | undefined) =>
+      factory.$.epoch(factory.tz(<yugaType.Parsable<Id>>parsable, zone));
 
-      return epoch === epoch ? epoch : fail();
-    };
+    const readable = (epoch: number): number => (epoch === epoch ? epoch : fail());
+    const epochOf = (parsable: yugaType.Parsable<Id>) => readable(factory.$.epoch(parsable));
 
     /**
      * A list option (set) as sorted numbers without duplicates, `null` when empty.
@@ -2518,7 +2524,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: RFC 5545 reads `RDATE`, `EXDATE` and `UNTIL` in the start's time zone: a wall clock (a string
       // without an offset) is read in it, as `yuga.tz(parsable, zone)` does (a gap or overlap resolves
       // the same), a moment keeps its own.
-      const inZone = (parsable: yugaType.Parsable<Id>) => epochOf(factory.tz(parsable, zone));
+      const inZone = (parsable: yugaType.Parsable<Id>) => readable(epochIn(parsable, zone));
 
       const start = instance(base);
       const options = <Mutable<yugaType.RecurrenceRule<Id>>>{
@@ -2693,6 +2699,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         }
       }
 
+      // NOTE: The moment of a date a query takes: a wall-clock value (a string without an offset) is
+      // read in the rule's time zone, the start's, as `dates`, `exclude` and `until` are. `NaN` for a
+      // date it can't read, and for an invalid rule. The interval addon's `intervals` reads through it.
+      $q(date: yugaType.Parsable<Id> | undefined): number {
+        return this.$r ? epochIn(date, this.options.start.$z) : NaN;
+      }
+
       duration(): yugaType.RuleDuration<Id> | null {
         const text = this.$r && this.$u ? this.options.duration! : null;
 
@@ -2726,7 +2739,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         inclusive?: boolean,
         options?: { decided?: boolean }
       ): yugaType.Yuga<Id> | null | yugaType.RecurrenceFind<Id> {
-        const from = factory.$.epoch(after);
+        const from = this.$q(after);
         let date: yugaType.Yuga<Id> | null = null;
 
         retry(this, (rule) => {
@@ -2762,7 +2775,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         options?: { decided?: boolean }
       ): yugaType.Yuga<Id> | null | yugaType.RecurrenceFind<Id> {
         // NOTE: The last occurrence before `to` (excluded).
-        const to = factory.$.epoch(before) + +!!inclusive;
+        const to = this.$q(before) + +!!inclusive;
         let result: yugaType.Yuga<Id> | undefined;
 
         cut = false;
@@ -2833,8 +2846,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         startIncluded: boolean,
         endIncluded: boolean
       ): yugaType.Yuga<Id>[] {
-        const start = factory.$.epoch(from);
-        const end = factory.$.epoch(<yugaType.Parsable<Id>>to);
+        const start = this.$q(from);
+        const end = this.$q(to);
         const result: yugaType.Yuga<Id>[] = [];
 
         cut = false;
@@ -2881,7 +2894,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       iterate(from?: yugaType.Parsable<Id>): Generator<yugaType.Yuga<Id>, void, undefined> {
-        return stream(this, from === undefined ? -Infinity : factory.$.epoch(from));
+        return stream(this, from === undefined ? -Infinity : this.$q(from));
       }
 
       [Symbol.iterator](): Generator<yugaType.Yuga<Id>, void, undefined> {
@@ -2889,14 +2902,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       contains(date: yugaType.Parsable<Id>, unit?: yugaType.Unit | "isoWeek"): boolean {
-        if (!this.$r) return false;
-
-        // NOTE: A wall clock (a plain date, a string without an offset) is read in the rule's time zone,
-        // as its `dates` are, a moment keeps its own.
-        const { $z, $l } = this.options.start;
-        const epoch = factory.$.epoch(factory.tz(date, $z));
+        const epoch = this.$q(date);
 
         if (epoch !== epoch) return false;
+
+        const { $z, $l } = this.options.start;
 
         let first = epoch;
         let last = epoch;

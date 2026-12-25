@@ -2,7 +2,7 @@
 "yugajs": minor
 ---
 
-**Breaking:** the options of a recurrence rule are written out, in the options a rule is made from, in `rule.options` and in the types. The RRULE text is unchanged: it still reads and writes `FREQ`, `BYSETPOS`, `BYWEEKNO`, `BYDAY=MO,-1FR` and `WKST=MO`. The old names are removed with no aliases: an old name is an unknown option (ignored), except `freq`, whose absence makes the rule invalid, and an old weekday (`"MO"`, `"2MO"`, a number in an object) is an invalid rule.
+**Breaking:** the options of a recurrence rule are written out, in the options a rule is made from, in `rule.options` and in the types. The RRULE properties are the same: it still reads and writes `FREQ`, `BYSETPOS`, `BYWEEKNO`, `BYDAY=MO,-1FR` and `WKST=MO`. But `toString()` now writes `includeStart`, and the time zone of an all-day rule, as `X-` properties (`X-YUGA-INCLUDE-START`, `X-YUGA-TZID`), which 0.4.0 doesn't read. The old names are removed with no aliases: an old name is an unknown option (ignored), except `freq`, whose absence makes the rule invalid, and an old weekday (`"MO"`, `"2MO"`, a number in an object) is an invalid rule.
 
 - `freq` is `frequency`
 - `bySetPos` is `byPosition`

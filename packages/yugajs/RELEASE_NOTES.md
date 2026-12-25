@@ -43,7 +43,7 @@ A locale is chosen on a new factory and registered with `yuga.define`. The same 
 - yuga.locale("x-team", { ...yuga.en, name: "x-team", weekStart: 1 }, true);
 + const french = yuga.locale("fr");              // yuga stays English
 + const tokyo = yuga.tz.default("Asia/Tokyo");
-+ yuga.define({ locales: { en: { weekStart: 1 } } }); // for every factory
++ yuga.define({ locales: { en: { weekStart: 1 } } }); // for every factory; call it on one with `locales`
 ```
 
 The system time zone is read once, on first use. Set `TZ` before the process starts, or use `.tz(zone)`.
@@ -54,7 +54,7 @@ The system time zone is read once, on first use. Set `TZ` before the process sta
 + yuga("2024-01-01 12:00").format("Z");          // "+01:00"
 ```
 
-Recurrence rules have new names. The RRULE text is the same.
+Recurrence rules have new names. The RRULE properties are the same, but `includeStart` and the time zone of all-day rules are written as `X-` properties, which 0.4.0 doesn't read.
 
 ```diff
 - yuga.recurrence({ freq: "monthly", byDay: "-1FR", except: ["2024-02-23 09:00"] }, "2024-01-01 09:00");
@@ -63,6 +63,8 @@ Recurrence rules have new names. The RRULE text is the same.
 +   "2024-01-01 09:00"
 + );
 ```
+
+A rule reads a date without an offset, such as `rule.next("2024-01-03T08:00")`, in its own time zone, not the system's.
 
 Other renames:
 
