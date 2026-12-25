@@ -755,20 +755,21 @@ const make = (
     // NOTE: The class of the factory, a function the same as `class extends Yuga {}` (the
     // constructor and the statics are inherited), see `initialize`. The cast through `unknown` is the
     // one TypeScript can't check: a function has no construct signature, it is made one here.
-    const Child = <typeof Yuga>(
-      (<unknown>(
-        function (
-          this: Yuga,
-          config: yuga.Config | number,
-          zone?: string,
-          localeName?: string,
-          chronology?: string,
-          temporal?: Temporal.ZonedDateTime | null
-        ) {
-          initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology, temporal);
-        }
-      ))
-    );
+    //
+    // NOTE: The key names it `Yuga`, as core's class: the minifier renames a function's own name (it
+    // keeps classes'), and `util.inspect` and `console.log` print that name.
+    const Child = <typeof Yuga>(<unknown>{
+      Yuga: function (
+        this: Yuga,
+        config: yuga.Config | number,
+        zone?: string,
+        localeName?: string,
+        chronology?: string,
+        temporal?: Temporal.ZonedDateTime | null
+      ) {
+        initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology, temporal);
+      },
+    }.Yuga);
 
     Object.setPrototypeOf(Child, Yuga);
     Object.setPrototypeOf(Child.prototype, Yuga.prototype);

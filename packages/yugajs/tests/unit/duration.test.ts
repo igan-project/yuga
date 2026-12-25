@@ -302,9 +302,71 @@ describe("duration format and toISOString (against Day.js)", () => {
   }
 
   it("Should match Day.js's toISOString for every case", () => {
-    for (const item of cases) {
-      expect(yd(...item).toISOString()).toBe(dj(...item).toISOString());
+    const differing = cases
+      .map((item) => [yd(...item).toISOString(), dj(...item).toISOString()])
+      .filter(([text, other]) => text !== other);
+
+    // NOTE: Differs from Day.js on purpose for parts of different signs, see below.
+    expect(differing).toEqual([["P1.5DT-3H", "-P1.5DT3H"]]);
+  });
+
+  // NOTE: Differs from Day.js on purpose for parts of different signs: it drops each part's own sign
+  // and leads with "-", so `{ months: 1, days: -1 }` reads back as -1 month and -1 day.
+  it("should write parts of different signs each with its own sign", () => {
+    for (const [input, text] of <const>[
+      [{ months: 1, days: -1 }, "P1M-1D"],
+      [{ months: -1, days: 1 }, "P-1M1D"],
+      [{ days: 1, hours: -1 }, "P1DT-1H"],
+      [{ hours: 1, minutes: -30 }, "PT1H-30M"],
+      [{ minutes: 1, seconds: -1, milliseconds: -500 }, "PT1M-1.5S"],
+      [{ weeks: 1, days: -7, hours: 1 }, "PT1H"],
+      [{ weeks: -1, days: 1, seconds: 1, milliseconds: -2000 }, "-P6DT1S"],
+    ]) {
+      const value = yuga.duration(input);
+
+      expect(value.toISOString()).toBe(text);
+      expect(yuga.duration(text).asMilliseconds()).toBeCloseTo(value.asMilliseconds(), 6);
     }
+  });
+
+  const part = fc.integer({ min: -100, max: 100 });
+
+  test.prop([
+    fc.record({
+      years: part,
+      months: part,
+      weeks: part,
+      days: part,
+      hours: part,
+      minutes: part,
+      seconds: part,
+      milliseconds: fc.integer({ min: -5000, max: 5000 }),
+    }),
+  ])("should read its ISO text back as the same parts", (input) => {
+    const value = yuga.duration(input);
+    const back = yuga.duration(value.toISOString());
+    const seconds = Math.round(input.seconds * 1e3 + input.milliseconds) / 1e3;
+
+    expect(back.years()).toBeCloseTo(input.years, 9);
+    expect(back.months()).toBeCloseTo(input.months, 9);
+    expect(back.days()).toBeCloseTo(input.weeks * 7 + input.days, 9);
+    expect(back.hours()).toBeCloseTo(input.hours, 9);
+    expect(back.minutes()).toBeCloseTo(input.minutes, 9);
+    // NOTE: Read from text, the seconds hold their fraction.
+    expect(back.seconds()).toBeCloseTo(seconds, 9);
+    expect(back.asMilliseconds()).toBeCloseTo(value.asMilliseconds(), 3);
+    expect(back.toISOString()).toBe(value.toISOString());
+  });
+
+  test.prop([durationInput])("should read the ISO text of any input back", (input) => {
+    const value = yuga.duration(input);
+
+    fc.pre(value.isValid());
+
+    const back = yuga.duration(value.toISOString());
+
+    expect(back.toISOString()).toBe(value.toISOString());
+    expect(Math.abs(back.asMilliseconds() - value.asMilliseconds())).toBeLessThanOrEqual(1);
   });
 
   // NOTE: The documented bug fix: a missing part is 0 (Day.js: `"undefined:90"`).
