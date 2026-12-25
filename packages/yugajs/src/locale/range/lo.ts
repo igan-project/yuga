@@ -4,9 +4,9 @@ export default <yuga.RangePack>{
   kind: "range",
   tag: "lo",
   range: {
-    ".F": "X, E/4/1 – X, E/4/1|~|~|X, D 6 1|~",
-    ".Fm": "X, D 6 1, J:N:S – X, D 6 1, J:N:S|~|~|X, D 6 1, J:N:S – J:N:S|~",
-    ".Fs": "X, D 6 1, J:N – X, D 6 1, J:N|~|~|X, D 6 1, K:N–K:N|~",
+    ".F": "X, E/4/1 – X, E/4/1|~|~|X, D 6 1|~|~|~",
+    ".Fm": "X, D 6 1, J:N:S – X, D 6 1, J:N:S|~|~|X, D 6 1, J:N:S – J:N:S|~|~",
+    ".Fs": "X, D 6 1, J:N – X, D 6 1, J:N|~|~|X, D 6 1, K:N–K:N|~|~",
     ".Lm": "D 6 1, J:N:S – D 6 1, J:N:S|~|~|D 6 1, J:N:S – J:N:S|~",
     ".Ls": "D 6 1, J:N – D 6 1, J:N|~|~",
     ".M@hebrew": "D 5 G 1– D 5 G 1||G 1 5 D–D",

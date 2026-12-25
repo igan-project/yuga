@@ -1444,6 +1444,11 @@ describe("Range packs", () => {
     ["zh-Hant-MY",{"timeStyle":"short"},"2027-03-05T00:05Z","2027-03-05T03:30Z","凌晨12:05至3:30"],
     ["ar",{"hour":"numeric","dayPeriod":"short"},"2027-03-05T00:05Z","2027-03-05T03:30Z","12–3 فجرًا"],
     ["ar",{"dateStyle":"short","numberingSystem":"arab"},"2027-01-05T10:00Z","2027-01-07T12:00Z","٥\u200f/١\u200f/٢٠٢٧ – ٧\u200f/١\u200f/٢٠٢٧"],
+    ["ar-IQ",{"era":"short","year":"numeric","month":"short"},"2027-03-05T10:00Z","2028-10-05T12:00Z","آذار ٢٠٢٧ – تشرين\u00A0الأول ٢٠٢٨ م"],
+    ["el",{"era":"short","year":"numeric","month":"short"},"2027-05-05T10:00Z","2027-08-05T12:00Z","Μάι 2027 μ.Χ. - Αύγ 2027 μ.Χ."],
+    ["zh-MO",{"hour":"numeric","minute":"numeric"},"2027-03-05T23:05Z","2027-03-05T23:30Z","下午11:05至11:30"],
+    ["zh",{"hour":"numeric","minute":"2-digit","hour12":true},"2027-03-05T09:05Z","2027-03-06T12:30Z","2027/3/5 上午9:05 – 2027/3/6 下午12:30"],
+    ["ru",{"dateStyle":"medium"},"2027-06-05T09:05Z","2027-06-05T09:30Z","5 июн. 2027 г."],
   ])(
     "should write %s's range with %j from %s to %s as CLDR does",
     async (tag, options, start, end, text) => {
@@ -1717,7 +1722,7 @@ describe("Range packs", () => {
     const loaders = rangeLoaders;
     const tags = Object.keys(loaders);
 
-    expect(tags).toHaveLength(283);
+    expect(tags).toHaveLength(286);
 
     const packs = await Promise.all(
       tags.map(async (tag) => [tag, (<yugaType.RangePack>(await loaders[tag]!()).default).range])

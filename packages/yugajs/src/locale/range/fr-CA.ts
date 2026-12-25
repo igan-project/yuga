@@ -6,20 +6,23 @@ export default <yuga.RangePack>{
   range: {
     ".F": "||X D 6 – X D 6 1",
     ".Fm":
-      "X D 6 1 à K h N min S s – X D 6 1 à K h N min S s|~|~|X D 6 1, K h N min S s – K h N min S s|~",
+      "X D 6 1 à K h N min S s – X D 6 1 à K h N min S s|~|~|X D 6 1, K h N min S s – K h N min S s|~|~",
     ".Fs": "X D 6 1 à K h N – X D 6 1 à K h N|~|~",
     ".Lm":
-      "D 6 1 à K h N min S s – D 6 1 à K h N min S s|~|~|D 6 1, K h N min S s – K h N min S s|~",
+      "D 6 1 à K h N min S s – D 6 1 à K h N min S s|~|~|D 6 1, K h N min S s – K h N min S s|~|~",
     ".Ls": "D 6 1 à K h N – D 6 1 à K h N|~|~",
     ".M@hebrew": "||D–D 5 1 G|D 5 1 G|~",
-    ".Mm": "D 5 1, K h N min S s – D 5 1, K h N min S s|~|~|D 5 1, K h N min S s – K h N min S s|~",
+    ".Mm":
+      "D 5 1, K h N min S s – D 5 1, K h N min S s|~|~|D 5 1, K h N min S s – K h N min S s|~|~",
     ".Ms": "D 5 1, K h N – D 5 1, K h N|~|~",
-    ".Sm": "1-4-E K h N min S s – 1-4-E K h N min S s|~|~|1-4-E, K h N min S s – K h N min S s|~",
+    ".Sm": "1-4-E K h N min S s – 1-4-E K h N min S s|~|~|1-4-E, K h N min S s – K h N min S s|~|~",
     ".Ss": "1-4-E K h N – 1-4-E K h N|~|~",
-    ".m": "1-4-E K h N min S s – 1-4-E K h N min S s|~|~|K h N min S s – K h N min S s|~",
+    ".m": "1-4-E K h N min S s – 1-4-E K h N min S s|~|~|K h N min S s – K h N min S s|~|~",
     ".s": "1-4-E K h N – 1-4-E K h N|~|~",
     ".sH": "1-4-E K h N – 1-4-E K h N|~|~",
+    ".sh": "1-4-E H h N P – 1-4-E H h N P|~|~",
     H2m2: "1-4-E K h N – 1-4-E K h N|~|~",
+    h1m2: "1-4-E H h N P – 1-4-E H h N P|~|~",
     j1m1: "1-4-E K h N – 1-4-E K h N|~|~",
     j1m1z3: "1-4-E K h N Z – 1-4-E K h N Z|~|~",
     j1m2: "1-4-E K h N – 1-4-E K h N|~|~",

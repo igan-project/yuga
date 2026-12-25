@@ -5,6 +5,7 @@
 import type * as Range from "../../src/addons/interval/range.ts";
 import {
   hourPeriodLocales,
+  latePairs,
   options,
   pairs,
   periodNames,
@@ -59,7 +60,7 @@ const places = ["y", "M", "d", "a", "h", "m", "s"];
  */
 const candidates: { [type: string]: string[] } = {
   year: ["1", "2"],
-  month: ["3", "4", "5", "6", "7", "9", "0"],
+  month: ["3", "4", "5", "6", "7", "9", "0", "M"],
   day: ["D", "E"],
   weekday: ["W", "X", "8"],
   hour: ["H", "I", "J", "K"],
@@ -197,9 +198,27 @@ const patternsOf = (
 
         if (!answer) continue;
 
+        // NOTE: A time of day has a range within a minute (seconds), one moment's pattern would
+        // write its start alone.
+        if (
+          pair === "moment" &&
+          Object.keys(options[name]!).some((key) =>
+            /^(timeStyle|hour|minute|second|dayPeriod|fractionalSecondDigits)$/.test(key)
+          )
+        )
+          continue;
+
+        // NOTE: The Hebrew calendar and fractions of a second have patterns for the pairs of one
+        // grid entry each alone: the others' are further from Node.js's text than the engines' own.
+        if ((name === "hebrew" || name === "fraction") && latePairs.has(pair)) continue;
+
         const format = formatOf(locale, name);
         const option = name === "default" ? undefined : options[name];
         const resolved = format.resolvedOptions();
+
+        // NOTE: Hours of 0 to 11 (`en-JP` with `hour12`) are no token's, the engine's text stays.
+        if (resolved.hourCycle === "h11") continue;
+
         const start = Date.parse(first);
         const end = Date.parse(last);
         const style = keyOf(resolved, option);
@@ -356,12 +375,18 @@ const packsOf = (
   // NOTE: A locale Chromium's ICU has no data for is a different text at nearly every range: it
   // isn't made right, those locales' packs are for the other engines.
   const wrong: { [locale: string]: number } = {};
+  const total: { [locale: string]: number } = {};
 
-  for (const key in node)
-    if (written("chromium", key) !== node[key]![0])
-      wrong[key.split("|")[0]!] = (wrong[key.split("|")[0]!] ?? 0) + 1;
+  for (const key in node) {
+    const locale = key.split("|")[0]!;
 
-  const chromiumBad = new Set(Object.keys(wrong).filter((locale) => wrong[locale]! >= 80));
+    total[locale] = (total[locale] ?? 0) + 1;
+    if (written("chromium", key) !== node[key]![0]) wrong[locale] = (wrong[locale] ?? 0) + 1;
+  }
+
+  const chromiumBad = new Set(
+    Object.keys(wrong).filter((locale) => wrong[locale]! >= total[locale]! / 5)
+  );
 
   // NOTE: The probe keys an engine writes differently from Node.js, by locale.
   const need: { [locale: string]: Set<string> } = {};
@@ -438,7 +463,10 @@ const packsOf = (
       }
 
       for (const name in reference.P) {
-        const style = (packKeyOf[`${locale}|${name}|sameMonth`] ?? "").split(":")[0]!;
+        const style = Object.keys(pairs)
+          .map((pair) => packKeyOf[`${locale}|${name}|${pair}`])
+          .find(Boolean)
+          ?.split(":")[0];
 
         // NOTE: No pattern was made for the options (no key), nothing reads the names of its style.
         if (!style) continue;

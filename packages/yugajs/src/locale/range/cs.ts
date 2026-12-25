@@ -4,9 +4,9 @@ export default <yuga.RangePack>{
   kind: "range",
   tag: "cs",
   range: {
-    ".S": "E.4.2 – E.4.2|~|~|E.4.2|~",
-    ".Sm": "E. 4. 2 J:N:S – E. 4. 2 J:N:S|~|~|D. 3. 2 J:N:S – J:N:S|~",
-    ".Ss": "E. 4. 2 J:N – E. 4. 2 J:N|~|~|E. 4. 2 J:N–J:N|~",
+    ".S": "E.4.2 – E.4.2|~|~|E.4.2|~|~|D.4.2",
+    ".Sm": "E. 4. 2 J:N:S – E. 4. 2 J:N:S|~|~|D. 3. 2 J:N:S – J:N:S|~|~",
+    ".Ss": "E. 4. 2 J:N – E. 4. 2 J:N|~|~|E. 4. 2 J:N–J:N|~|~",
     G3y1M3: "7 1 G – 7 1 G|~",
     M3d1: "E.4.1 – E.4.1||D. 3. – D. 3.",
     y1M4: "|7 1 – 7 1",

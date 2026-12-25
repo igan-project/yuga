@@ -15,7 +15,7 @@ export default <yuga.RangePack>{
     ".m": "E.4.1, K:N:S – E.4.1, K:N:S|~|~|K:N:S – K:N:S|~",
     ".s": "E.4.1, K:N – E.4.1, K:N|~|~",
     ".sH": "E.4.1, K:N – E.4.1, K:N|~|~",
-    E4M4d1: "|||6 D, X|~",
+    E4M4d1: "|||6 D, X|~|~|~",
     H2m2: "E.4.1, K:N – E.4.1, K:N|~|~",
     j1m1: "E.4.1, K:N – E.4.1, K:N|~|~",
     j1m2: "E.4.1, K:N – E.4.1, K:N|~|~",
