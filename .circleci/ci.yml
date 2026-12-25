@@ -335,6 +335,12 @@ jobs:
       - attach_workspace:
           at: .
       - run:
+          name: Size Map 📦
+          # NOTE: The same tsdown config as the published build, with a source map in a separate folder.
+          # Before the tests: the reporter puts the size in the banner and `summary` it writes.
+          working_directory: packages/yugajs
+          command: pnpm tsdown --sourcemap -d .size && pnpm vitest-report size .size/index.js --out site --fold tokens,tokenIndexes
+      - run:
           name: Test Report 🧾
           # NOTE: `|| true` so failing tests are still published, the `test` and `build` jobs gate the
           # build. The unit tests aren't run again: `test` left their blob report in the workspace
@@ -345,11 +351,6 @@ jobs:
           command: |
             pnpm vitest run --project=bundle --project="types:*" --reporter=blob --outputFile.blob=.vitest-reports/rest.json || true
             REPORT=1 pnpm vitest run --merge-reports=.vitest-reports || true
-      - run:
-          name: Size Map 📦
-          # NOTE: The same tsdown config as the published build, with a source map in a separate folder.
-          working_directory: packages/yugajs
-          command: pnpm tsdown --sourcemap -d .size && pnpm vitest-report size .size/index.js --out site --fold tokens,tokenIndexes
       # NOTE: Only `site/` moves on to `deploy-reports`, the job with the R2 credentials.
       - persist_to_workspace:
           root: .
