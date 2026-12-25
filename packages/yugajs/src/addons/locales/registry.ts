@@ -1,3 +1,4 @@
+// cspell:ignore hanidec
 import type { yuga } from "yugajs";
 import { intlName, intlTag } from "./intl-name.js";
 
@@ -118,9 +119,10 @@ names.forEach(([key, type, style]) =>
     return style === "narrow" && new Set(list).size < 7
       ? locale.weekdaysShort!.map((short) => short.slice(0, 2))
       : // NOTE: The names in a date are only kept when they differ from the standalone ones, and
-        // aren't numbers (Czech's short month in a date is "1", Japanese's long one too).
+        // aren't numbers (Czech's short month in a date is "1", Japanese's long one too), in the digits
+        // of any numbering system (`-u-nu-arab`'s; `一` is `hanidec`'s 1, January's).
         inDate &&
-          (/\d/.test(list.join()) ||
+          (/\p{Nd}|一/u.test(list.join()) ||
             list.join() === locale[<"months" | "monthsShort">key.slice(1)]!.join())
         ? undefined
         : list;
