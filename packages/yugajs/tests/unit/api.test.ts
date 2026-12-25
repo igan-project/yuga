@@ -1552,7 +1552,8 @@ describe("options of a factory call", () => {
 describe("Mistakes a factory reports", () => {
   it("should warn when define gets a key whose addon the factory lacks", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const definitions = <yugaType.Definitions>{ locales: { en: {} } };
+    // NOTE: No locale in it: registering one, even an empty part of `en`, outlives the test.
+    const definitions = <yugaType.Definitions>{ locales: {} };
 
     expect(base.define(definitions)).toBeNull();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('define() ignored "locales"'));
