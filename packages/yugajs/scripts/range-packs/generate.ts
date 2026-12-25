@@ -258,6 +258,9 @@ const patternsOf = (
           // NOTE: V8 crashes (a fatal error) on the long month with a year in the Hebrew calendar of Telugu.
           if (name === "hebrew") choices = choices.filter((token) => token !== "7");
           if (type === "hour") choices = prefer;
+          // NOTE: `M` is for a month with an era (Greek): elsewhere it passes patterns (the Hebrew
+          // calendar's) that engines write apart.
+          if (!option?.era) choices = choices.filter((token) => token !== "M");
           if (type === "dayPeriod" && hourPeriodLocales.has(locale)) choices = ["Q"];
           if (type === "weekday") choices = /^\.F|E4/.test(key) ? ["X", "W", "8"] : ["W", "X", "8"];
 

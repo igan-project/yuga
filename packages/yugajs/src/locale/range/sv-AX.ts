@@ -9,7 +9,6 @@ export default <yuga.RangePack>{
     ".Lm": "D 6 1 kl. K:N:S–D 6 1 kl. K:N:S|~|~|D 6 1 K:N:S–K:N:S|~|~",
     ".Ls": "D 6 1 kl. K:N–D 6 1 kl. K:N|~|~",
     ".M": "1-4-E–1-4-E|1-4-E–4-E|1-4-E–E|D.3.1|~|~|~",
-    ".M@hebrew": "|D.M.1–D.M.1 G|~|D.M.1 G|~",
     ".Mm": "1-4-E K:N:S–1-4-E K:N:S|~|~|1-4-E K:N:S–K:N:S|~|~",
     ".Ms": "1-4-E K:N–1-4-E K:N|~|~|1-4-E K:N–K:N|~|~",
     ".S": "1-4-E–1-4-E|1-4-E–4-E|1-4-E–E|D.3.1|~|~|~",

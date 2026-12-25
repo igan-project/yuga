@@ -13,7 +13,6 @@ export default <yuga.RangePack>{
       "D de 6 de 1 a las H:N:S P – D de 6 de 1 a las H:N:S P|~|~|D de 6 de 1, H:N:S P – H:N:S P|~|~",
     ".Ls":
       "D de 6 de 1 a las H:N P – D de 6 de 1 a las H:N P|~|~|D de 6 de 1, H:N P – H:N P|D de 6 de 1, H:N–H:N P|~",
-    ".M@hebrew": "|||D/M/1 G|~",
     ".Mm": "D/4/1, H:N:S P – D/4/1, H:N:S P|~|~|D/3/1, H:N:S P – H:N:S P|~|~",
     ".Ms": "D/4/1, H:N P – D/4/1, H:N P|~|~|D/4/1, H:N P – H:N P|D/4/1, H:N–H:N P|~",
     ".Sm": "D/4/2, H:N:S P – D/4/2, H:N:S P|~|~|D/3/2, H:N:S P – H:N:S P|~|~",

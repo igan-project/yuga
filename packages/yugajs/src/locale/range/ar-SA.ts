@@ -12,7 +12,6 @@ export default <yuga.RangePack>{
     ".Lm": "D 5 1 في H:N:S P – D 5 1 في H:N:S P|~|~|D 5 1، H:N:S P – H:N:S P|~|~",
     ".Ls": "D 5 1 في H:N P – D 5 1 في H:N P|~|~|D 5 1، H:N P – H:N P|D 5 1، H:N–H:N P|~",
     ".M": "D‏/3‏/1 – D‏/3‏/1|~|~|E‏/4‏/1|~|~|D‏/4‏/1",
-    ".M@hebrew": "E-M-1 – E-M-1 G|~|~|E‏/M‏/1 G|~",
     ".Mm": "E‏/4‏/1، H:N:S P – E‏/4‏/1، H:N:S P|~|~|D‏/3‏/1، H:N:S P – H:N:S P|~|~",
     ".Ms": "E‏/4‏/1، H:N P – E‏/4‏/1، H:N P|~|~|E‏/4‏/1، H:N P – H:N P|E‏/4‏/1، H:N–H:N P|~",
     ".S": "D‏/3‏/1 – D‏/3‏/1|~|~|D‏/3‏/1|~|~|~",

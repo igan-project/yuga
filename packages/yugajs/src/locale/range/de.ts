@@ -6,7 +6,6 @@ export default <yuga.RangePack>{
   range: {
     ".Fs": "|||X, D. 6 1, K:N–K:N \\Uhr|~|~",
     ".Ls": "|||D. 6 1, K:N–K:N \\Uhr|~|~",
-    ".M@hebrew": "G 1-M-E – 1-M-E|~|~|E.M.1 G|~",
     ".Ms": "|||E.4.1, K:N–K:N \\Uhr|~|~",
     ".Ss": "|||E.4.2, K:N–K:N \\Uhr|~|~",
     ".s": "|||K:N–K:N \\Uhr|~|~",
