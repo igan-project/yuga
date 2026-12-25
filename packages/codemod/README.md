@@ -1,4 +1,19 @@
+<a href="https://yuga.igan.dev"><img src="https://raw.githubusercontent.com/igan-project/atmospherics/main/brand/banners/yuga.png" alt="yuga: a modern date and time API on Temporal" width="100%"></a>
+
 # @yugajs/codemod
+
+<p align="center">
+  <a href="https://yuga.igan.dev/start/from-dayjs/"><b>DOCS</b></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="https://github.com/igan-project/yuga/tree/main/packages/codemod"><b>GITHUB</b></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="https://www.npmjs.com/package/@yugajs/codemod"><b>NPM</b></a>
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/@yugajs/codemod"><img src="https://img.shields.io/npm/v/@yugajs/codemod" alt="npm version"></a>
+  <a href="https://github.com/igan-project/yuga/blob/main/packages/codemod/LICENSE"><img src="https://img.shields.io/npm/l/@yugajs/codemod" alt="MIT license"></a>
+</p>
 
 Moves a codebase from [Day.js](https://day.js.org) to [yugajs](https://yuga.igan.dev). It rewrites the
 imports, the plugin setup and the types, and leaves a `// TODO(yuga): ...` comment where yuga behaves
@@ -124,3 +139,9 @@ npx jscodeshift -t node_modules/@yugajs/codemod/dist/transform.js --parser=tsx -
 
 This way no module is written: the imports come from `yugajs`, without any addon. Prefer
 `npx @yugajs/codemod`.
+
+<br>
+
+<a href="https://igan.dev"><img src="https://raw.githubusercontent.com/igan-project/atmospherics/main/brand/logo/igan-banner.svg" alt="igan" height="40"></a>
+
+yugajs' codemod is part of [igan](https://igan.dev), MIT licensed.
