@@ -194,6 +194,10 @@ const built = new Set<string>();
 // is entirely the app's.
 const definedKeys = new WeakMap<yuga.Locale, string[]>();
 
+// NOTE: What `yuga.define` gave a tag with an extension itself, which wins over what its plain tag
+// has.
+const exact = new Map<string, object>();
+
 // NOTE: CLDR's parents named by the packs a factory's layer was made with (and those of the layers
 // under it), by the key of the tag they were given for: what each pack serves and its tag.
 const parentsOf = new WeakMap<object, Record<string, (readonly [tag: string, serves: string])[]>>();
@@ -284,6 +288,57 @@ const merge = (base: yuga.Locale, partial: Partial<yuga.Locale>): yuga.Locale =>
     ...Object.getOwnPropertyDescriptors({ ...partial, name: base.name }),
   });
 
+const isTag = (tag: string): boolean => {
+  try {
+    return !!new Intl.Locale(tag);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The locale of the plain tag of a tag with a `-u-` extension (`he` for `he-u-nu-latn`) when the
+ * app defined names or anything else for it: the extension only sets options, those apply to it
+ * too.
+ */
+const definedFor = (tag: string): yuga.Locale | undefined => {
+  const from = plain(tag) === tag ? undefined : registry[plain(tag)];
+
+  return from === en || definedKeys.get(from!)?.length === 0 ? undefined : from;
+};
+
+/**
+ * A tag with an extension with what its plain tag was given (see `definedFor`), under what
+ * `yuga.define` gave the tag itself. A complete locale of the app is copied under the tag, so its
+ * digits are the extension's.
+ */
+const inherit = (name: string, current?: yuga.Locale): yuga.Locale => {
+  const from = definedFor(name);
+
+  if (!from) return current!;
+
+  const keys = definedKeys.get(from);
+  const made = merge(
+    keys
+      ? merge(
+          current!,
+          Object.fromEntries(
+            keys.map((key) => [key, (<Record<string, unknown>>(<unknown>from))[key]])
+          )
+        )
+      : Object.defineProperties(Object.create(Object.getPrototypeOf(from)), {
+          ...Object.getOwnPropertyDescriptors(from),
+          name: { value: name, enumerable: true },
+        }),
+    exact.get(name) ?? {}
+  );
+  const had = definedKeys.get(current!);
+
+  if (keys && had) definedKeys.set(made, had.concat(keys));
+
+  return made;
+};
+
 /**
  * The part of a date as an `Intl` format writes it (the day period), nothing when it writes none
  * (`fr-CM`'s 12-hour pattern has no period).
@@ -370,6 +425,15 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         return undefined;
       }
 
+      const from = definedFor(name);
+
+      // NOTE: A complete locale of the app needs no `Intl` data, its tag only has to be valid.
+      if (from && !definedKeys.has(from) && isTag(name)) {
+        built.add(name);
+
+        return inherit(name);
+      }
+
       if (!hasIntlData(name)) return undefined;
 
       let periods: string[] | undefined;
@@ -400,7 +464,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
       definedKeys.set(own, []);
 
-      return own;
+      return inherit(name, own);
     };
 
     // NOTE: The locales of this factory: the ones it loaded packs for, over the registry every
@@ -610,7 +674,16 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
     $.definers.locales = (data) => {
       for (const name in data) {
-        const registered = registry[locale(resolve, name, <yuga.Locale>data[name], registry) ?? ""];
+        const object = <yuga.Locale>data[name];
+        const tag = locale(resolve, name, object, registry) ?? "";
+        const registered = registry[tag];
+
+        if (plain(tag) !== tag) exact.set(tag, { ...exact.get(tag), ...object });
+        else
+          // NOTE: The tags with an extension built already have the plain tag's new ones too.
+          for (const extended of built)
+            if (plain(extended) === tag && registry[extended])
+              registry[extended] = inherit(extended, registry[extended]);
 
         // NOTE: The lists of a locale registered globally (`months[0] = "X"`) are read-only, every
         // factory shares them. Shallow: the lists, not what is inside a `recurrence` object.

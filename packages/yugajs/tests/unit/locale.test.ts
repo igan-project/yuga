@@ -19,6 +19,7 @@ import esPack from "@/locale/es.js";
 import fiPack from "@/locale/fi.js";
 import frDuration from "@/locale/duration/fr.js";
 import elPack from "@/locale/el.js";
+import etPack from "@/locale/et.js";
 import frPack from "@/locale/fr.js";
 import frRange from "@/locale/range/fr.js";
 import frRecurrence from "@/locale/recurrence/fr.js";
@@ -2788,5 +2789,65 @@ describe.runIf(isNode)("Week of an engine without getWeekInfo", () => {
       }
       warn.mockRestore();
     }
+  });
+});
+
+// cspell:ignore touko madeup
+describe("a tag with a Unicode extension (#622, #624)", () => {
+  const factory = base.with(localesAddon, formatAddon, bounds);
+  const text = (tag: string, pattern: string): string =>
+    factory("2024-05-15").locale(tag).format(pattern);
+  const months = Array.from({ length: 12 }, (_, month) => `made ${month}`);
+
+  it.each([
+    ["fi-u-nu-arab", "D MMM", "15 touko"],
+    ["ja-u-nu-arab", "MMMM", "٥月"],
+    ["ja-u-nu-arab", "MMM", "٥月"],
+    ["ja-u-nu-hanidec", "MMMM", "五月"],
+  ])("keeps the month names of %s (%s)", (tag, pattern, expected) => {
+    expect(text(tag, pattern)).toBe(expected);
+  });
+
+  it("applies names defined for the plain tag, defined before or after the first use", () => {
+    factory.define({ locales: { sk: { months } } });
+    expect(text("sk-u-nu-latn", "MMMM")).toBe("made 4");
+    expect(text("sl-u-nu-latn", "MMMM")).toBe("maj");
+    factory.define({ locales: { sl: { months } } });
+    expect(text("sl-u-nu-latn", "MMMM")).toBe("made 4");
+    expect(factory.with(localesAddon)("2024-05-15").locale("sl-u-nu-latn").format("MMMM")).toBe(
+      "made 4"
+    );
+  });
+
+  it("keeps the extension's digits", () => {
+    factory.define({ locales: { da: { months } } });
+    expect(text("da-u-nu-arab", "MMMM D")).toBe("made 4 15");
+  });
+
+  it("prefers what the tag itself was given", () => {
+    const own = months.map((month) => `own ${month}`);
+
+    factory.define({ locales: { "sv-u-nu-latn": { months: own } } });
+    factory.define({ locales: { sv: { months, weekStart: 3 } } });
+    expect(text("sv-u-nu-latn", "MMMM")).toBe("own made 4");
+    expect(factory("2024-05-15").locale("sv-u-nu-latn").startOf("week").format("D")).toBe("15");
+  });
+
+  it("applies a locale of the app's own to its tag with an extension", () => {
+    factory.define({
+      locales: { madeup: { ...factory.en, name: "madeup", months } },
+    });
+    expect(text("madeup-u-nu-latn", "MMMM D")).toBe("made 4 15");
+    expect(factory("2024-05-15").locale("madeup-u-nu-latn").locale()).toBe("madeup-u-nu-latn");
+    expect(factory("2024-05-15").locale("madeup-u-abcdefghi").locale()).toBe("en");
+  });
+
+  it("keeps names defined for the plain tag over a factory's pack", () => {
+    const estonian = factory.locale(etPack);
+    const may = (): string => estonian("2024-05-15").locale("et-u-nu-latn").format("MMMM");
+
+    expect(may()).toBe("mai");
+    factory.define({ locales: { et: { months } } });
+    expect(may()).toBe("made 4");
   });
 });
