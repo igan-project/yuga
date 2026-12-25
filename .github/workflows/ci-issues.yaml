@@ -1,17 +1,14 @@
 name: CircleCI Issues 🐛
 # NOTE: Opens issues for the scheduled CircleCI runs on `main`: the nightly's failing and flaky
-# tests, and the mutation runs that failed (see `.circleci/issues.ts`). It runs when the nightly ends,
-# and once a day too, as CircleCI's docs don't promise statuses for scheduled pipelines. It needs
-# no CircleCI secret: CircleCI's API is public for this project. The
+# tests, and the mutation runs that failed (see `.circleci/issues.ts`). It runs when a job of theirs
+# ends, and by hand. It needs no CircleCI secret: CircleCI's API is public for this project. The
 # issues are opened as the Igaide GitHub App (`IGAIDE_CLIENT_ID`, `IGAIDE_PRIVATE_KEY`). Each issue
 # and comment is posted once (its body marks it).
 on:
-  # NOTE: CircleCI's jobs report as commit statuses, so the end of each nightly job starts this (`if`
-  # below). The script skips a nightly that still runs, so the last job to end opens the issues.
+  # NOTE: CircleCI's jobs report as commit statuses, so the end of each nightly or mutation job starts
+  # this (`if` below). The script skips a workflow that still runs, so the last job to end opens the
+  # issues. It reads the last 2 days' runs, so one it missed is found after the next nightly.
   status:
-  # NOTE: For the mutation runs, and for a nightly the statuses missed.
-  schedule:
-    - cron: "30 6 * * *"
   # NOTE: By hand too, `dry_run` prints the issues without opening them.
   workflow_dispatch:
     inputs:
@@ -30,8 +27,9 @@ jobs:
     if: >-
       github.event_name != 'status' ||
       (github.event.state != 'pending' &&
-      startsWith(github.event.context, 'ci/circleci: nightly-') &&
-      github.event.context != 'ci/circleci: nightly-preview')
+      github.event.context != 'ci/circleci: nightly-preview' &&
+      (startsWith(github.event.context, 'ci/circleci: nightly-') ||
+      startsWith(github.event.context, 'ci/circleci: mutation')))
     # NOTE: One at a time, two runs would open the same issues. A newer run replaces the one that
     # waits, so the last job's is never lost. On the job, not the workflow: there the runs this `if`
     # skips would replace it too.
