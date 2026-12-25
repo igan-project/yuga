@@ -1055,15 +1055,15 @@ class Interval {
 const invalid = "Invalid Interval";
 
 /**
- * What a range formatter resolves to: the time zone and calendar, and where the dash is between
- * thin spaces (by the place the dates differ the most in).
+ * What a range formatter resolves to, and where the dash is between thin spaces (by the place the
+ * dates differ the most in) with the pack's `t` it was read with.
  */
 const resolvedOf = new WeakMap<
   Intl.DateTimeFormat,
   {
-    zone: string;
-    calendar: string;
-    thin: (place: () => number) => boolean;
+    resolved: Intl.ResolvedDateTimeFormatOptions;
+    t: Parameters<typeof thinOf>[0];
+    thin: ReturnType<typeof thinOf>;
   }
 >();
 
@@ -1088,24 +1088,24 @@ const write = (
     text = format.formatRange(start, end);
 
     let own = resolvedOf.get(format);
+    const t = patterns?.["t"];
 
     // NOTE: perf, what a formatter resolves to is read once (`resolvedOptions` makes an object, the
     // key and the thin spaces are looked up in a few strings). A formatter has its own options and
-    // its instance's locale, the same ones every time.
-    if (!own) {
+    // its instance's locale, the same ones every time. The pack's `t` is the factory's, a factory
+    // without the pack writes with the same formatter.
+    if (!own || own.t !== t) {
       const resolved = format.resolvedOptions();
 
-      own = {
-        zone: resolved.timeZone,
-        calendar: resolved.calendar,
-        thin: thinOf(patterns?.["t"], resolved, used),
-      };
+      own = { resolved, t, thin: thinOf(t, resolved, used) };
       resolvedOf.set(format, own);
     }
 
+    const { timeZone, calendar } = own.resolved;
+
     if (
       own.thin(() =>
-        difference(own.zone, (!used?.calendar && patterns?.["c"]) || own.calendar, start, end)
+        difference(timeZone, (!used?.calendar && patterns?.["c"]) || calendar, start, end)
       )
     )
       text = text.replaceAll(" – ", "\u2009–\u2009");

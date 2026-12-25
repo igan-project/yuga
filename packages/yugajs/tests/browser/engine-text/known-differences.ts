@@ -1,10 +1,10 @@
-// NOTE: The differences found by the engine comparison (`engine-text.test.ts`) and not fixed yet, one
-// list per engine, `known/*.json`: measured in Chromium and Firefox (the same on Linux and macOS),
-// WebKit on Linux (the GTK build's ICU) and on macOS 27.3 (Apple's data, Safari's). The ICU data of an
-// engine is older or newer than Node.js's CLDR, or its text has a variant yuga's packs and
-// normalization don't cover. Each is a yuga bug (#444): remove the entry when it's fixed (the test
-// fails until you do). To list a new one, add the sample's label and the engine's text from the
-// failure's diff.
+// NOTE: The differences found by the engine comparison (`engine-text.test.ts`) and not fixed yet,
+// one list per engine, `known/*.json`: measured in Chromium and Firefox (the same on Linux and
+// macOS), WebKit on Linux (the GTK build's ICU) and on macOS (Apple's data, Safari's;
+// `webkit-macos-27.json` has what only macOS 27 writes). The ICU data of an engine is older or
+// newer than Node.js's CLDR, or its text has a variant yuga's packs and normalization don't cover.
+// Each is a yuga bug (#444): remove the entry when it's fixed (the test fails until you do). To
+// list a new one, add the sample's label and the engine's text from the failure's diff.
 //
 // What is left of the engine's ranges (`engine-ranges`) is the engine's own data, none of it is
 // spaces: the Hebrew calendar (Apple's and the GTK build's data have other month names, digits and
@@ -14,6 +14,7 @@
 import chromium from "./known/chromium.json" with { type: "json" };
 import firefox from "./known/firefox.json" with { type: "json" };
 import webkitLinux from "./known/webkit-linux.json" with { type: "json" };
+import webkitMacos27 from "./known/webkit-macos-27.json" with { type: "json" };
 import webkitMacos from "./known/webkit-macos.json" with { type: "json" };
 import type { Engine } from "./exceptions.js";
 import type { Api } from "./samples.js";
@@ -24,11 +25,27 @@ import type { Api } from "./samples.js";
  */
 type Differences = Partial<Record<Api, Record<string, Record<string, string>>>>;
 
+/**
+ * The texts of one macOS only (its major version), over the ones every macOS writes: Apple's data
+ * is the system's, so a newer or older one writes other texts. A tag here replaces the tag's list.
+ */
+const macosOnly: Partial<Record<string, Differences>> = { "27": webkitMacos27 };
+
+const macos = ((): Differences => {
+  const own = macosOnly[import.meta.env["MACOS_VERSION"] ?? ""] ?? {};
+  const merged: Differences = { ...webkitMacos };
+
+  for (const [api, tags] of <[Api, Record<string, Record<string, string>>][]>Object.entries(own))
+    merged[api] = { ...merged[api], ...tags };
+
+  return merged;
+})();
+
 const known: Record<Exclude<Engine, "node">, Differences> = {
   chromium,
   firefox,
   "webkit-linux": webkitLinux,
-  "webkit-macos": webkitMacos,
+  "webkit-macos": macos,
 };
 
 /**
