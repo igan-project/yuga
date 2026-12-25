@@ -1171,7 +1171,9 @@ declare namespace yuga {
    * NOTE: An alias of `YugaMembers` (core's members) and the kinds, since an interface can't extend
    * what depends on the type parameter.
    */
-  export type Yuga<Ids extends string = never> = YugaMembers<Ids> & Kinds<Ids, "Yuga">;
+  export type Yuga<Ids extends string = never> = YugaMembers<Ids> &
+    Kinds<Ids, "Yuga"> &
+    OpenMembers<Ids>;
 
   export namespace Yuga {
     /**
@@ -1696,6 +1698,55 @@ declare namespace yuga {
           {};
     }[Ids]
   >;
+
+  /**
+   * A key (`"format\nformat"`) for each member the addons `Ids` add to an instance: the id of the
+   * addon and the member's name. It distributes over `Ids`, so the ids a generic union names (`Ids
+   * | "format"`) are known while the type parameter stays deferred.
+   */
+  type MemberKeys<Ids extends string, I extends string = Ids> = I extends keyof AddonKinds<Ids>
+    ? AddonKinds<Ids>[I] extends Record<"Yuga", infer Members>
+      ? `${I}\n${keyof Members & string}`
+      : never
+    : never;
+
+  /**
+   * `never` for concrete `Ids`, deferred while they have a type parameter.
+   */
+  type OpenKeys<Ids extends string> = [Ids] extends [string]
+    ? never
+    : { [Key in MemberKeys<Ids>]: true };
+
+  /**
+   * The member of a key of `MemberKeys`, of all of them when addons share a name.
+   */
+  type MemberOf<Ids extends string, Key> = UnionToIntersection<
+    Key extends `${infer I}\n${infer Name}`
+      ? I extends keyof AddonKinds<Ids>
+        ? AddonKinds<Ids>[I] extends Record<"Yuga", infer Members>
+          ? Name extends keyof Members
+            ? Members[Name]
+            : never
+          : never
+        : never
+      : never
+  >;
+
+  /**
+   * What `Kinds` can't give an instance while `Ids` has a type parameter, as it is deferred as a
+   * whole then: the members of the ids a generic union names. The compiler finds the keys through
+   * the constraint of the deferred `OpenKeys`. It's empty for concrete `Ids`, so there the members
+   * stay the methods `Kinds` has, which a class can override (a mapped type's members are
+   * properties).
+   *
+   * NOTE: Not on factories: with it the built types of `Factory` are circular.
+   */
+  type OpenMembers<Ids extends string> = {
+    [Key in keyof OpenKeys<Ids> as Key extends `${string}\n${infer Name}` ? Name : never]: MemberOf<
+      Ids,
+      Key
+    >;
+  };
 
   /**
    * The extra values `yuga()` parses with the addons `Ids` (their `Input` kind), `never` for none.
