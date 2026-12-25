@@ -2,9 +2,7 @@
 "yugajs": patch
 ---
 
-<!-- cspell:words ranaku -->
-
-Results are the same across engines in more places, with no pack needed (#444):
+Results are the same across engines in more places, with no pack needed:
 
 - Bengali, Marathi and Urdu of India write their own digits, and Swiss French writes its decimal comma in `format` and in `toLocaleString` of durations.
 - `diff` of the Chinese and Dangi calendars at the ends of the range of dates is a finite number in Safari, it was `NaN`.
