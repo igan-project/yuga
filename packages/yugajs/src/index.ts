@@ -1171,7 +1171,9 @@ declare namespace yuga {
    * NOTE: An alias of `YugaMembers` (core's members) and the kinds, since an interface can't extend
    * what depends on the type parameter.
    */
-  export type Yuga<Ids extends string = never> = YugaMembers<Ids> & Kinds<Ids, "Yuga">;
+  export type Yuga<Ids extends string = never> = YugaMembers<Ids> &
+    Kinds<Ids, "Yuga"> &
+    NamedKinds<Ids, "Yuga">;
 
   export namespace Yuga {
     /**
@@ -1696,6 +1698,34 @@ declare namespace yuga {
           {};
     }[Ids]
   >;
+
+  type KindOf<
+    Ids extends string,
+    Kind extends string,
+    I extends string,
+  > = I extends keyof AddonKinds<Ids>
+    ? AddonKinds<Ids>[I] extends Record<Kind, infer Members>
+      ? Members
+      : // oxlint-disable-next-line typescript/no-empty-object-type
+        {}
+    : // oxlint-disable-next-line typescript/no-empty-object-type
+      {};
+
+  type Named<I extends string, Name> = Name extends PropertyKey ? [I, Name] : never;
+
+  // NOTE: Distributes over `Ids`, a type parameter in them stays deferred and the known ids don't.
+  type NamedMembers<
+    Ids extends string,
+    Kind extends string,
+    I extends string = Ids,
+  > = I extends unknown ? Named<I, keyof KindOf<Ids, Kind, I>> : never;
+
+  // NOTE: `Kinds` again, keyed by member name: `Kinds` is deferred as a whole while `Ids` has a type
+  // parameter (`Ids | "format"`), a mapped type still has the members of the ids it knows.
+  type NamedKinds<Ids extends string, Kind extends string> = {
+    [Pair in NamedMembers<Ids, Kind> as Pair[1]]: KindOf<Ids, Kind, Pair[0]>[Pair[1] &
+      keyof KindOf<Ids, Kind, Pair[0]>];
+  };
 
   /**
    * The extra values `yuga()` parses with the addons `Ids` (their `Input` kind), `never` for none.

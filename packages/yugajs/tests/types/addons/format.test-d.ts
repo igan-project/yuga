@@ -84,3 +84,19 @@ test("addons/format types, core and a factory with another addon have none of it
   // @ts-expect-error -- nor `locale()`.
   yuga.with(isLeapYear)().locale();
 });
+
+const fromGenericFactory = <Ids extends string>(given: yuga.Factory<Ids | "format">) =>
+  given().format();
+const fromGenericInstance = <Ids extends string>(given: yuga.Yuga<Ids | "format">) =>
+  given.add(1, "day").format("YYYY");
+// @ts-expect-error -- nothing says the factory has the addon.
+export const unknownAddons = <Ids extends string>(given: yuga.Yuga<Ids>) => given.format();
+
+test("addons/format types, a generic factory or instance that requires the addon has `format`", () => {
+  expectTypeOf(fromGenericFactory(factory)).toBeString();
+  expectTypeOf(fromGenericInstance(day)).toBeString();
+  // @ts-expect-error -- core has no `format`.
+  fromGenericFactory(yuga);
+  // @ts-expect-error -- core has no `format`.
+  fromGenericInstance(yuga());
+});
