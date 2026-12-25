@@ -1563,6 +1563,12 @@ export default function transform(
           );
         }
       }
+      if (method === "tz" && args.length === 0 && callee.object.type === "CallExpression") {
+        on(
+          "tz-name",
+          "tz() without a zone reads the zone's name, Day.js converts to the default zone: pass the zone."
+        );
+      }
       if (method === "toString" && args.length === 0) {
         on(
           "to-string",

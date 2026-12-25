@@ -18,7 +18,7 @@ import { addonsOf, mergeModule } from "./merge.ts";
 import { buildModule, defaultModule, type Install } from "./module.ts";
 import transform from "./transform.ts";
 
-const usage = `Usage: yugajs-codemod <paths...> [--module <path>] [--dry]
+const usage = `Usage: npx @yugajs/codemod <paths...> [--module <path>] [--dry]
 
 Moves Day.js code to yugajs: rewrites the imports, the plugin setup and the types, and leaves
 "// TODO(yuga): ..." where the behavior differs.
@@ -195,14 +195,17 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
       options: Record<string, unknown>
     ) => Promise<{ ok: number; nochange: number; skip: number; error: number }>;
   };
-  const folder = mkdtempSync(`${tmpdir()}/yugajs-codemod-`);
+  const folder = mkdtempSync(`${tmpdir()}/yugajs-migrate-`);
   const log = `${folder}/findings.jsonl`;
   appendFileSync(log, "");
   let result;
   let findings;
   try {
+    // NOTE: `transform.ts` from a checkout, `transform.js` next to the built `cli.js` in the package.
     result = await runJscodeshift(
-      fileURLToPath(new URL("./transform.ts", import.meta.url)),
+      fileURLToPath(
+        new URL(`./transform.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`, import.meta.url)
+      ),
       positionals,
       {
         parser: "tsx",
@@ -210,7 +213,9 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
         ignorePattern: ["**/node_modules/**"],
         dry: values.dry,
         module,
-        babel: true,
+        // NOTE: Node.js loads the transform itself (`require` of an ES module, types stripped in a
+        // checkout), Babel's require hook isn't needed.
+        babel: false,
         verbose: 0,
         log,
       }
@@ -274,7 +279,7 @@ export const main = async (
   try {
     return await run(argv, write);
   } catch (error) {
-    write(`yugajs-codemod failed: ${(error as Error).stack ?? String(error)}\n`);
+    write(`@yugajs/codemod failed: ${(error as Error).stack ?? String(error)}\n`);
     return 1;
   }
 };

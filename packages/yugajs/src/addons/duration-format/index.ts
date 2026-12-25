@@ -53,23 +53,6 @@ declare module "yugajs" {
     }
 
     /**
-     * A pack of `toLocaleString`'s words, merged into a locale: `yuga.define({ locales: { de } })`.
-     */
-    export interface DurationFormatPack extends Pack {
-      readonly kind: "duration";
-      duration: DurationFormatter;
-    }
-
-    /**
-     * The text of a duration in CLDR's words, what a pack holds (see `build.ts`).
-     */
-    export type DurationFormatter = (
-      formatter: Intl.DurationFormat,
-      total: Temporal.Duration,
-      native?: boolean
-    ) => string;
-
-    /**
      * The words of `trim`: which zero units to drop.
      */
     export type DurationTrim = "large" | "small" | "both" | "mid" | "final" | "all";

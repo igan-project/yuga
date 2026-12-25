@@ -75,6 +75,8 @@ Other renames:
 - `arraySupport`, `bigIntSupport`, `objectSupport`, `plainDateSupport`: one `inputs` addon
 - `pluralGetSet` is removed.
 
+The types need TypeScript 6 or later. On 5.x, set `skipLibCheck` and import `temporal-polyfill/types/global`. On 6 or later, remove that import if you have it: the types use TypeScript's own `Temporal`, and the two are duplicate identifiers.
+
 ### Rules in words
 
 `rule.humanize()` describes a rule in the language of its locale.
