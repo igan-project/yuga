@@ -12,6 +12,7 @@ import { en, locales } from "@/addons/locales/registry.js";
 import { locale as resolve } from "@/addons/locales/resolve.js";
 import { format as formatAddon } from "@/addons/format/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
+import afPack from "@/locale/af.js";
 import enAuPack from "@/locale/en-AU.js";
 import esClPack from "@/locale/es-CL.js";
 import esMxPack from "@/locale/es-MX.js";
@@ -19,7 +20,6 @@ import esPack from "@/locale/es.js";
 import fiPack from "@/locale/fi.js";
 import frDuration from "@/locale/duration/fr.js";
 import elPack from "@/locale/el.js";
-import etPack from "@/locale/et.js";
 import frPack from "@/locale/fr.js";
 import frRange from "@/locale/range/fr.js";
 import frRecurrence from "@/locale/recurrence/fr.js";
@@ -2794,6 +2794,8 @@ describe.runIf(isNode)("Week of an engine without getWeekInfo", () => {
 
 // cspell:ignore touko toukok madeup
 describe("a tag with a Unicode extension (#622, #624)", () => {
+  // NOTE: Names given to `define` stay for the whole file, so each test uses a language of its own
+  // that no other test here uses, and that every browser supports.
   const factory = base.with(localesAddon, formatAddon, bounds);
   const text = (tag: string, pattern: string): string =>
     factory("2024-05-15").locale(tag).format(pattern);
@@ -2814,12 +2816,12 @@ describe("a tag with a Unicode extension (#622, #624)", () => {
   });
 
   it("applies names defined for the plain tag, defined before or after the first use", () => {
-    factory.define({ locales: { sk: { months } } });
-    expect(text("sk-u-nu-latn", "MMMM")).toBe("made 4");
-    expect(text("sl-u-nu-latn", "MMMM")).toBe("maj");
-    factory.define({ locales: { sl: { months } } });
-    expect(text("sl-u-nu-latn", "MMMM")).toBe("made 4");
-    expect(factory.with(localesAddon)("2024-05-15").locale("sl-u-nu-latn").format("MMMM")).toBe(
+    factory.define({ locales: { vi: { months } } });
+    expect(text("vi-u-nu-latn", "MMMM")).toBe("made 4");
+    expect(text("ms-u-nu-latn", "MMMM")).toBe("Mei");
+    factory.define({ locales: { ms: { months } } });
+    expect(text("ms-u-nu-latn", "MMMM")).toBe("made 4");
+    expect(factory.with(localesAddon)("2024-05-15").locale("ms-u-nu-latn").format("MMMM")).toBe(
       "made 4"
     );
   });
@@ -2832,10 +2834,10 @@ describe("a tag with a Unicode extension (#622, #624)", () => {
   it("prefers what the tag itself was given", () => {
     const own = months.map((month) => `own ${month}`);
 
-    factory.define({ locales: { "sv-u-nu-latn": { months: own } } });
-    factory.define({ locales: { sv: { months, weekStart: 3 } } });
-    expect(text("sv-u-nu-latn", "MMMM")).toBe("own made 4");
-    expect(factory("2024-05-15").locale("sv-u-nu-latn").startOf("week").format("D")).toBe("15");
+    factory.define({ locales: { "fil-u-nu-latn": { months: own } } });
+    factory.define({ locales: { fil: { months, weekStart: 3 } } });
+    expect(text("fil-u-nu-latn", "MMMM")).toBe("own made 4");
+    expect(factory("2024-05-15").locale("fil-u-nu-latn").startOf("week").format("D")).toBe("15");
   });
 
   it("applies a locale of the app's own to its tag with an extension", () => {
@@ -2848,11 +2850,11 @@ describe("a tag with a Unicode extension (#622, #624)", () => {
   });
 
   it("keeps names defined for the plain tag over a factory's pack", () => {
-    const estonian = factory.locale(etPack);
-    const may = (): string => estonian("2024-05-15").locale("et-u-nu-latn").format("MMMM");
+    const afrikaans = factory.locale(afPack);
+    const may = (): string => afrikaans("2024-05-15").locale("af-u-nu-latn").format("MMMM");
 
-    expect(may()).toBe("mai");
-    factory.define({ locales: { et: { months } } });
+    expect(may()).toBe("Mei");
+    factory.define({ locales: { af: { months } } });
     expect(may()).toBe("made 4");
   });
 });
