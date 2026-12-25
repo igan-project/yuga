@@ -451,7 +451,14 @@ const maxParts = 1e5;
 /**
  * Whether a value is an interval.
  */
-const isInterval = (value: unknown): value is Interval => value instanceof Interval;
+const isInterval = (value: unknown): value is Interval => {
+  // NOTE: The same as `isDuration`, an interval of another copy of yugajs is one.
+  try {
+    return typeof value === "object" && (<Interval | null>value)?.$isIntervalClass === true;
+  } catch {
+    return false;
+  }
+};
 
 /**
  * An interval of any value `yuga.interval(value)` reads (an ISO 8601 string, a parsable up to
@@ -706,6 +713,9 @@ const both = (
 interface Interval extends yugaType.IntervalMembers<Id> {}
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 class Interval {
+  // NOTE: The marker of the class (see `isInterval`).
+  declare $isIntervalClass: true;
+
   readonly start: yugaType.Yuga<Id>;
   readonly end: yugaType.Yuga<Id>;
 
@@ -1026,6 +1036,8 @@ class Interval {
     }
   }
 }
+
+Interval.prototype.$isIntervalClass = true;
 
 const invalid = "Invalid Interval";
 
