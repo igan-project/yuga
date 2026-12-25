@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 import { resolve } from "./vitest.unit.ts";
@@ -12,6 +13,12 @@ import UniqueNames from "./tests/shared/unique-names.ts";
 //
 // `pnpm engine-text:update` writes the fixtures again (Node.js only).
 const include = ["tests/browser/engine-text/engine-text.test.ts"];
+// NOTE: WebKit on macOS writes the system's data, some known differences are of one version's
+// (`known-differences.ts`). The browser can't tell it, its user agent's is frozen.
+const macos =
+  process.platform === "darwin"
+    ? execFileSync("sw_vers", ["-productVersion"], { encoding: "utf8" }).split(".")[0]!
+    : "";
 
 export default defineConfig({
   test: {
@@ -33,6 +40,7 @@ export default defineConfig({
         test: {
           name: "engines",
           include,
+          env: { MACOS_VERSION: macos },
           setupFiles: ["tests/browser/setup.ts"],
           // NOTE: The slowest comparison is a few seconds in WebKit, the page loads every pack of a locale.
           testTimeout: 60_000,
