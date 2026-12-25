@@ -6,6 +6,8 @@ const factory = yuga.with(businessDays);
 yuga.with([businessDays, { workingDays: [0, 1, 2, 3, 4] }]);
 yuga.with([businessDays, { holidays: ["2024-12-25", new Date(), yuga(), 0] }]);
 yuga.with([businessDays, { holidays: (instance) => instance.month() === 11 }]);
+// @ts-expect-error -- `weekend` isn't a key of the config.
+yuga.with([businessDays, { weekend: [6, 7] }]);
 
 const day = factory();
 const config: BusinessDaysConfig = { workingDays: [1, 2], holidays: [] };
