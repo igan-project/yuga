@@ -145,6 +145,11 @@ declare module "yugajs" {
        */
       toISOString(): string;
       /**
+       * `toISOString()`, so `String(duration)` and template literals print it. `+duration` and
+       * `duration + 1` are still the milliseconds.
+       */
+      toString(): string;
+      /**
        * `toISOString()`, `null` when invalid (the same as an invalid date, interval or rule).
        */
       toJSON(): string | null;
@@ -474,6 +479,10 @@ class Duration {
     const result = `${y < 0 || M < 0 || d < 0 || h < 0 || m < 0 || s < 0 ? "-" : ""}P${isoPart(y, "Y")}${isoPart(M, "M")}${isoPart(d, "D")}${time && "T"}${time}`;
 
     return result === "P" ? "P0D" : result;
+  }
+
+  toString(): string {
+    return this.toISOString();
   }
 
   toJSON(): string | null {

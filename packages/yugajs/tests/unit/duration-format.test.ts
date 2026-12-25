@@ -971,11 +971,11 @@ describe("durationFormat isolation between factories", () => {
 
     expect(text(formatted.duration(input))).toBe("1 hr, 30 min");
     expect(formatted.duration(input).format("h:mm")).toBe("1:30");
-    expect(text(earlier.duration(input))).toBe("[object Object]");
-    expect(text(other.duration(input))).toBe("[object Object]");
+    expect(text(earlier.duration(input))).toBe("PT1H30M");
+    expect(text(other.duration(input))).toBe("PT1H30M");
     expect(earlier.duration(input).format).not.toBe(formatted.duration(input).format);
     expect(other.duration(input).format).not.toBe(formatted.duration(input).format);
-    expect(text(core.with(duration).duration(input))).toBe("[object Object]");
+    expect(text(core.with(duration).duration(input))).toBe("PT1H30M");
   });
 
   it("keeps the formatting on the durations a formatted duration makes", () => {
@@ -1557,5 +1557,23 @@ describe("a pack's parent in an older ICU", () => {
 
       expect(factory.duration(5_400_000).toLocaleString({ style: "long" })).toContain("時間");
     });
+  });
+});
+
+describe("duration-format under a frozen Object.prototype (SES)", () => {
+  it("should install while the inherited toLocaleString is read-only", () => {
+    const original = Object.getOwnPropertyDescriptor(Object.prototype, "toLocaleString")!;
+
+    // oxlint-disable-next-line eslint/no-extend-native -- what lockdown() does, restored below.
+    Object.defineProperty(Object.prototype, "toLocaleString", { writable: false });
+
+    try {
+      const factory = core.with(duration, localesAddon, durationFormat);
+
+      expect(factory.duration(1000).toLocaleString()).toBe("1 sec");
+    } finally {
+      // oxlint-disable-next-line eslint/no-extend-native -- restores the original.
+      Object.defineProperty(Object.prototype, "toLocaleString", original);
+    }
   });
 });
