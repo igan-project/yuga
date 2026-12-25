@@ -28,6 +28,7 @@ const numbers: {
  * `8` the long one alone (`cccc`, the nominative of a weekday), `9` and `0` the short and long
  * names of a month alone (`LLL`, `LLLL`). An era (`G`), a day period (`P`, `at night` or `pm`), a
  * time zone name (`Z`) and fractional seconds (`F`) are the format's own: the ones of its options.
+ * `B` is the day period by the hour (`in the morning`) where the format's own is another one.
  */
 const names: {
   [token: string]: [Intl.DateTimeFormatPartTypes, Intl.DateTimeFormatOptions?];
@@ -42,6 +43,7 @@ const names: {
   X: ["weekday", { day: "numeric", weekday: "long" }],
   G: ["era"],
   P: ["dayPeriod"],
+  B: ["dayPeriod"],
   Q: ["dayPeriod"],
   Z: ["timeZoneName"],
   F: ["fractionalSecond"],
@@ -139,7 +141,7 @@ const text = (
 
   return (
     (!own
-      ? type === "dayPeriod" && options?.dayPeriod
+      ? type === "dayPeriod" && (token === "B" || options?.dayPeriod)
         ? // NOTE: A range writes the abbreviated day period (`short`) whatever the option's width.
           formatter(
             `${resolved.locale} ${resolved.timeZone} ${calendar} ${system} period`,
@@ -394,6 +396,7 @@ export const patternText = (
 
   const seen = new Set<string>();
   let written = "";
+  let late: boolean | undefined;
 
   for (let at = 0; at < pattern.length; at++) {
     const char = pattern[at]!;
@@ -401,7 +404,11 @@ export const patternText = (
 
     if (char === "\\") written += pattern[++at];
     else if (field) {
-      const own = text(format, resolved, patterns, options, char, seen.has(field) ? end : start);
+      // NOTE: From the first field written twice on, every field is the end's, as `Intl` writes it:
+      // one day period after both hours (`12–3 B`) is the end's.
+      late ||= seen.has(field);
+
+      const own = text(format, resolved, patterns, options, char, late ? end : start);
 
       // NOTE: A field's second place is the end's. The pack's names are the engine's text and
       // CLDR's (`AM>a. m.|PM>p. m.`), a format's own (`P.s`) first.
