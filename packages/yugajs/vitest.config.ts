@@ -107,12 +107,18 @@ export default defineConfig({
         },
       },
       {
-        // NOTE: Vite finds `temporal-polyfill/implementation` (the oracle of `diff-exact.test.ts`) and
-        // `rrule-temporal` (the oracle of `recurrence-oracle.test.ts`, and of `humanize` in `recurrence.test.ts`) only
-        // when a test imports them, then bundles them and reloads the page mid-run. Bundled up front instead.
+        // NOTE: Vite finds `temporal-polyfill/implementation` (the oracle of `diff-exact.test.ts`), its
+        // `full` one (`chronology.test.ts`) and `rrule-temporal` (the oracle of
+        // `recurrence-oracle.test.ts`, and of `humanize` in `recurrence.test.ts`) only when a test
+        // imports them, then bundles them and reloads the page mid-run. Bundled up front instead.
         // cspell:ignore totext
         optimizeDeps: {
-          include: ["temporal-polyfill/implementation", "rrule-temporal", "rrule-temporal/totext"],
+          include: [
+            "temporal-polyfill/implementation",
+            "temporal-polyfill/full/implementation",
+            "rrule-temporal",
+            "rrule-temporal/totext",
+          ],
         },
         resolve: {
           alias: [
