@@ -4,6 +4,7 @@ import { duration } from "yugajs/addons/duration";
 import { locales } from "yugajs/addons/locales";
 import { zoneNames } from "yugajs/addons/zone-names";
 import { inspect } from "node:util";
+import { run } from "./helpers.js";
 import { describe, expect, it } from "vitest";
 
 // NOTE: The bundle is minified (`minify: true`), which renames every variable, function and class,
@@ -54,6 +55,40 @@ describe("Names the minifier keeps", () => {
     expect(instance.constructor).toBe(Yuga);
     expect(instance instanceof Yuga).toBe(true);
     expect(yuga.isYuga(instance)).toBe(true);
+  });
+
+  it("should keep the name of the class of a factory made by with", () => {
+    const factory = yuga.with(duration);
+
+    for (const value of [factory(), factory.with(locales)()]) {
+      expect(value.constructor.name).toBe("Yuga");
+      expect(inspect(value)).toMatch(/^Yuga</);
+    }
+  });
+
+  it("should print the names of the classes in production", () => {
+    // NOTE: A process of its own, the development hooks are read once, when a module is loaded.
+    const printed = run(
+      `import { inspect } from "node:util";
+      import { yuga } from "yugajs";
+      import { duration } from "yugajs/addons/duration";
+      import { interval } from "yugajs/addons/interval";
+      import { recurrence } from "yugajs/addons/recurrence";
+      const factory = yuga.with(duration, interval, recurrence);
+      const values = [
+        yuga(),
+        factory(),
+        factory.with()(),
+        factory.duration(5000),
+        factory.interval(factory(), factory().add(1, "day")),
+        factory.recurrence({ freq: "daily" }),
+      ];
+      console.log(JSON.stringify(values.map((value) => inspect(value, { depth: 0 }).split(" ")[0])));`,
+      [],
+      { NODE_ENV: "production" }
+    );
+
+    expect(printed).toEqual(["Yuga", "Yuga", "Yuga", "Duration", "Interval", "Recurrence"]);
   });
 
   it("should keep the name of the duration's class", () => {
