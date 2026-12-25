@@ -201,7 +201,7 @@ describe("Time zones & Temporal", () => {
     "toInstant",
     compare({
       yugajs: () => yugaConverted.toInstant(),
-      Temporal: () => Temporal.Instant.fromEpochMilliseconds(timestamp),
+      temporal: () => Temporal.Instant.fromEpochMilliseconds(timestamp),
     })
   );
 
@@ -209,7 +209,7 @@ describe("Time zones & Temporal", () => {
     "toPlainDate",
     compare({
       yugajs: () => yugaConverted.toPlainDate(),
-      Temporal: () =>
+      temporal: () =>
         Temporal.Instant.fromEpochMilliseconds(timestamp)
           .toZonedDateTimeISO(systemZone)
           .toPlainDate(),
