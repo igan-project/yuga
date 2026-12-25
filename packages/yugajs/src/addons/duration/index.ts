@@ -141,7 +141,8 @@ declare module "yugajs" {
       format(template?: string): string;
       /**
        * ISO 8601 (`"P1DT2H"`), weeks become days, `"P0D"` when empty, `"Invalid Duration"` when
-       * invalid.
+       * invalid. The sign leads when no part is positive (`"-P1M2D"`), parts of different signs
+       * have their own (`"P1M-1D"`).
        */
       toISOString(): string;
       /**
@@ -314,8 +315,8 @@ const truncate = (value: number): number => Math.trunc(value) + 0;
 /**
  * A part of an ISO 8601 string (`"5H"`), nothing for zero.
  */
-const isoPart = (value: number, suffix: string): string =>
-  value ? `${value < 0 ? -value : value}${suffix}` : "";
+const isoPart = (value: number, suffix: string, flip: boolean): string =>
+  value ? `${flip ? -value : value}${suffix}` : "";
 
 // NOTE: Parts by short unit (`y M w d h m s ms`).
 type Parts = Partial<Record<string, number>>;
@@ -472,14 +473,18 @@ class Duration {
 
     const { y = 0, M = 0, w = 0, h = 0, m = 0, ms = 0 } = this.$d;
     // NOTE: Day.js's rules: weeks are days, zero parts are left out, milliseconds are decimals of
-    // the seconds, and a negative part makes the whole string negative.
+    // the seconds, and the sign leads the text when no part is positive. Unlike Day.js, parts of
+    // different signs keep their own, so the text reads back as the same duration.
     const d = (+this.$d["d"]! || 0) + w * 7;
     let s = this.$d["s"] || 0;
 
     if (ms) s = Math.round((s + ms / 1e3) * 1e3) / 1e3;
 
-    const time = isoPart(h, "H") + isoPart(m, "M") + isoPart(s, "S");
-    const result = `${y < 0 || M < 0 || d < 0 || h < 0 || m < 0 || s < 0 ? "-" : ""}P${isoPart(y, "Y")}${isoPart(M, "M")}${isoPart(d, "D")}${time && "T"}${time}`;
+    const flip =
+      (y < 0 || M < 0 || d < 0 || h < 0 || m < 0 || s < 0) &&
+      !(y > 0 || M > 0 || d > 0 || h > 0 || m > 0 || s > 0);
+    const time = isoPart(h, "H", flip) + isoPart(m, "M", flip) + isoPart(s, "S", flip);
+    const result = `${flip ? "-" : ""}P${isoPart(y, "Y", flip)}${isoPart(M, "M", flip)}${isoPart(d, "D", flip)}${time && "T"}${time}`;
 
     return result === "P" ? "P0D" : result;
   }
