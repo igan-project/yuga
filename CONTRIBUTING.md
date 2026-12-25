@@ -11,7 +11,7 @@ pnpm install --frozen-lockfile
 pnpm check
 ```
 
-The repo is a pnpm workspace: `packages/yugajs` is the library (published as `yugajs`) and `packages/codemod` is the Day.js codemod (private). The scripts below run from the root. `README.md` and `LICENSE` are also copied into `packages/yugajs/`, which is what npm publishes: keep the copies equal to the root's (a test checks).
+The repo is a pnpm workspace: `packages/yugajs` is the library (published as `yugajs`) and `packages/codemod` is the Day.js codemod (published as `@yugajs/codemod`). The scripts below run from the root. `README.md` and `LICENSE` are also copied into `packages/yugajs/`, which is what npm publishes: keep the copies equal to the root's (a test checks).
 
 ## Scripts
 

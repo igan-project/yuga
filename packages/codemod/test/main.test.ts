@@ -15,7 +15,7 @@ import { addonsOf, mergeModule } from "../src/merge.ts";
 import { header } from "../src/module.ts";
 import { core } from "./helpers.ts";
 
-const folder = mkdtempSync(`${tmpdir()}/yugajs-codemod-main-`);
+const folder = mkdtempSync(`${tmpdir()}/yugajs-migrate-main-`);
 
 const codemod = async (...args: string[]): Promise<{ out: string; status: number }> => {
   let out = "";
@@ -62,7 +62,7 @@ describe("main", () => {
       return true;
     });
     expect(await main(["--help"])).toBe(0);
-    expect(written.join("")).toContain("Usage: yugajs-codemod");
+    expect(written.join("")).toContain("Usage: npx @yugajs/codemod");
   });
 
   test("main skips node_modules and other file types, and counts one TODO as a comment", async () => {
@@ -96,16 +96,16 @@ export const c = dayjs().toISOString(true);
   test("main prints the usage, with no paths (exit 1) or for --help (exit 0)", async () => {
     const none = await codemod();
     expect(none.status).toBe(1);
-    expect(none.out).toContain("Usage: yugajs-codemod <paths...>");
+    expect(none.out).toContain("Usage: npx @yugajs/codemod <paths...>");
     const help = await codemod("--help");
     expect(help.status).toBe(0);
-    expect(help.out).toContain("Usage: yugajs-codemod");
+    expect(help.out).toContain("Usage: npx @yugajs/codemod");
   });
 
   test("main reports an unknown option and never throws", async () => {
     const { out, status } = await codemod("--nope", folder);
     expect(status).toBe(1);
-    expect(out).toContain("yugajs-codemod failed:");
+    expect(out).toContain("@yugajs/codemod failed:");
   });
 
   test("main without an extend writes the module next to the first Day.js file", async () => {
@@ -504,7 +504,7 @@ export const c = dayjs().toISOString(true);
     chmodSync(module, 0o644);
     // NOTE: The run itself fails on the unreadable file, the codemod doesn't throw.
     expect(status).toBe(1);
-    expect(out).not.toContain("yugajs-codemod failed:");
+    expect(out).not.toContain("@yugajs/codemod failed:");
     expect(out).toContain("left untouched");
     expect(read(module)).toBe("x");
   });

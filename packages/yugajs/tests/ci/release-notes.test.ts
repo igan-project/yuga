@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import {
+  collapse,
   collapseSections,
   HEADER,
   insertNotes,
@@ -81,7 +82,7 @@ describe("release notes", () => {
     const { notesPath, changelogPath } = scratch(`${header}\n\n### Breaking\n\nText\n`, changelog);
     expect(run(notesPath, changelogPath)).toContain("Added the notes");
     expect(readFileSync(changelogPath, "utf8")).toContain(
-      "## 0.5.0\n\n### Breaking\n\nText\n\n<details>\n<summary>Minor Changes (1)"
+      "## 0.5.0\n\n### Breaking\n\nText\n\n### Minor Changes\n\n<details>\n<summary>1 change</summary>"
     );
     expect(readFileSync(notesPath, "utf8")).toBe(`${HEADER}\n`);
     expect(run(notesPath, changelogPath)).toContain("no notes");
@@ -92,7 +93,7 @@ describe("release notes", () => {
     expect(run(notesPath, changelogPath)).toContain("# and ## headings became ###");
     expect(readFileSync(notesPath, "utf8")).toBe(`${HEADER}\n`);
     expect(readFileSync(changelogPath, "utf8")).toContain(
-      "## 0.5.0\n\nAbove\n\n### Big\n\ntext --> more\n\n<details>\n<summary>Minor Changes (1)"
+      "## 0.5.0\n\nAbove\n\n### Big\n\ntext --> more\n\n### Minor Changes\n\n<details>\n<summary>1 change</summary>"
     );
   });
 
@@ -114,6 +115,25 @@ describe("release notes", () => {
     );
   });
 
+  it("keeps the headings on request, and does not wrap under them twice", () => {
+    const once = collapseSections(log, false, true);
+    expect(once).toContain(
+      "### Major Changes\n\n<details>\n<summary>2 changes</summary>\n\n- a: one"
+    );
+    expect(once).toContain("### Minor Changes\n\n<details>\n<summary>1 change</summary>");
+    expect(collapseSections(once, false, true)).toBe(once);
+    expect(collapseSections(once)).toBe(once);
+  });
+
+  it("wraps another package's changelog without headings", () => {
+    const { changelogPath } = scratch(null, changelog);
+    expect(collapse(changelogPath)).toContain("Wrapped");
+    expect(readFileSync(changelogPath, "utf8")).toContain(
+      "## 0.5.0\n\n<details>\n<summary>Minor Changes (1)</summary>"
+    );
+    expect(collapse("/nonexistent/dir/c.md")).toContain("nothing to wrap");
+  });
+
   it("does not wrap twice, and keeps the line endings", () => {
     const once = collapseSections(log);
     expect(collapseSections(once)).toBe(once);
@@ -126,7 +146,7 @@ describe("release notes", () => {
     run(withNotes.notesPath, withNotes.changelogPath);
     const text = readFileSync(withNotes.changelogPath, "utf8");
     expect(text).toContain(
-      "## 0.5.0\n\n### Big\n\ntext\n\n<details>\n<summary>Minor Changes (1)</summary>"
+      "## 0.5.0\n\n### Big\n\ntext\n\n### Minor Changes\n\n<details>\n<summary>1 change</summary>"
     );
     expect(text).toContain("## 0.4.0\n\n### Minor Changes\n");
     run(withNotes.notesPath, withNotes.changelogPath);
@@ -134,7 +154,7 @@ describe("release notes", () => {
     const none = scratch(`${header}\n`, changelog);
     expect(run(none.notesPath, none.changelogPath)).toContain("Wrapped");
     expect(readFileSync(none.changelogPath, "utf8")).toContain(
-      "<summary>Minor Changes (1)</summary>"
+      "### Minor Changes\n\n<details>\n<summary>1 change</summary>"
     );
   });
 
@@ -142,7 +162,7 @@ describe("release notes", () => {
     const { notesPath, changelogPath } = scratch(`${header}\n\n# Patch Changes\n\nhi\n`, changelog);
     run(notesPath, changelogPath);
     expect(readFileSync(changelogPath, "utf8")).toContain(
-      "## 0.5.0\n\n### Patch Changes\n\nhi\n\n<details>\n<summary>Minor Changes (1)</summary>"
+      "## 0.5.0\n\n### Patch Changes\n\nhi\n\n### Minor Changes\n\n<details>\n<summary>1 change</summary>"
     );
   });
 

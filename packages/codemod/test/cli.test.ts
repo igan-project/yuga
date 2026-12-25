@@ -16,7 +16,7 @@ import { header } from "../src/module.ts";
 import { addonsImport, core } from "./helpers.ts";
 
 const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-const folder = mkdtempSync(`${tmpdir()}/yugajs-codemod-`);
+const folder = mkdtempSync(`${tmpdir()}/yugajs-migrate-`);
 const source = `import dayjs from "dayjs";\nexport const s = dayjs().toString();\n`;
 
 const yugaCodemod = (...args: string[]): { stdout: string; status: number | null } => {
@@ -66,7 +66,7 @@ describe("cli", () => {
   test("prints the usage without paths", () => {
     const { stdout, status } = yugaCodemod();
     expect(status).toBe(1);
-    expect(stdout).toContain("Usage: yugajs-codemod <paths...> [--module <path>] [--dry]");
+    expect(stdout).toContain("Usage: npx @yugajs/codemod <paths...> [--module <path>] [--dry]");
   });
 
   test("--dry changes nothing, a run rewrites the files and reports the TODOs", () => {
@@ -103,7 +103,7 @@ describe("cli", () => {
     try {
       await import("../src/cli.ts");
       expect(process.exitCode).toBe(0);
-      expect(write).toHaveBeenCalledWith(expect.stringContaining("Usage: yugajs-codemod"));
+      expect(write).toHaveBeenCalledWith(expect.stringContaining("Usage: npx @yugajs/codemod"));
     } finally {
       write.mockRestore();
       process.argv = argv;
@@ -118,7 +118,7 @@ describe("cli", () => {
       encoding: "utf8",
     });
     expect(status).toBe(1);
-    expect(stdout).toContain("Usage: yugajs-codemod");
+    expect(stdout).toContain("Usage: npx @yugajs/codemod");
   });
 
   describe("the configured module", () => {
