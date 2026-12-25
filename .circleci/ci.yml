@@ -249,7 +249,7 @@ jobs:
           name: Test Codemod 🔁
           # NOTE: The Day.js codemod (`packages/codemod/`), here because its end-to-end test runs its output
           # against the built `dist` from the workspace.
-          command: pnpm --filter yugajs-codemod test
+          command: pnpm turbo test --filter=@yugajs/codemod
       - run:
           name: Package Lint 📦
           # NOTE: publint and Are the Types Wrong? on the packed `dist` (see `package:check`). The

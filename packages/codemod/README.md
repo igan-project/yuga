@@ -1,17 +1,18 @@
-# yugajs-codemod
+# @yugajs/codemod
 
 A codemod that moves a codebase from [Day.js](https://day.js.org) to yugajs. It rewrites the imports,
 the plugin setup and the types, and leaves a `// TODO(yuga): ...` comment where yuga behaves
 differently, for a human to review.
 
-It is private for now (not published), and runs from a checkout of this repository.
+It writes code for yugajs 0.5.
 
 ## Usage
 
 ```sh
-pnpm install
-node packages/codemod/src/cli.ts <paths...> [--module <path>] [--dry]
+npx @yugajs/codemod <paths...> [--module <path>] [--dry]
 ```
+
+It needs Node.js 20.19 or later, or 22.12 or later.
 
 `<paths>` are files or folders (`.js .jsx .ts .tsx .mjs .cjs .mts .cts`, `node_modules` is skipped).
 Commit first: files are rewritten in place. `--dry` writes nothing and shows what would change.
@@ -81,15 +82,19 @@ export type Yuga = ReturnType<typeof yuga>;
   calls.
 - A config is copied as written: if it uses a local variable, the module has to import it.
 
-The codemod is a [jscodeshift](https://github.com/facebook/jscodeshift) transform (`src/transform.ts`,
+The codemod is a [jscodeshift](https://github.com/facebook/jscodeshift) transform (`dist/transform.js`,
 the `tsx` parser), so it also runs with jscodeshift's own CLI:
 
 ```sh
-npx jscodeshift -t packages/codemod/src/transform.ts --parser=tsx --extensions=js,jsx,ts,tsx src
+npm install --save-dev @yugajs/codemod
+npx jscodeshift -t node_modules/@yugajs/codemod/dist/transform.js --parser=tsx --extensions=js,jsx,ts,tsx src
 ```
 
+That way no configured module is written: the imports come from `yugajs`, without the addons the code
+may need. Use `npx @yugajs/codemod` unless you add them yourself.
+
 It prints every file with its TODOs (`file line N: message`) and a summary by kind. It doesn't touch
-your `package.json`: remove `dayjs` and add `yugajs` yourself.
+your `package.json`: remove `dayjs` and add `yugajs` (0.5) yourself.
 
 ## What it rewrites
 
@@ -116,7 +121,7 @@ and so are paths with `.js`.
 
 ### Plugins
 
-Built from `src/mapping.ts`, which covers every official Day.js plugin:
+Every official Day.js plugin is covered:
 
 - Core (nothing to install): `utc`, `timezone`, `isSameOrBefore`, `isSameOrAfter`, `quarterOfYear`,
   `weekOfYear`, `negativeYear`.
@@ -191,9 +196,3 @@ A comment is added once: running the codemod again changes nothing.
 - The output keeps your formatting where it can, but new import lines are in recast's style: run your
   formatter after it.
 - Locale names that aren't a BCP 47 tag (Day.js's `x-pseudo`) have no yuga locale.
-
-## Tests
-
-`pnpm test` at the root runs them (the `codemod` project), or `pnpm vitest run --project=codemod`.
-The end to end test (`test/e2e.test.ts`) runs a snippet against Day.js and its output against the
-built bundle, so `pnpm build` first.

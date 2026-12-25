@@ -10,6 +10,10 @@
 // the changelog stay short until opened. The notes stay open above them. This happens without notes
 // too.
 //
+// yugajs keeps each section's `###` heading above its `<details>`, the codemod's changelog (the
+// second public package) gets none. changesets/action orders the packages of the pull request body by
+// the bump level it reads from those headings, so yugajs stays first.
+//
 // It never throws: no notes file or notes below the header only skips the notes, and no changelog
 // or no `## x.y.z` heading in it is a message and an exit code of 0, with the files untouched.
 //
@@ -131,9 +135,10 @@ const VERSION = /^ {0,3}## v?\d+\.\d+\.\d+\S*\s*$/;
  * of its top-level list items. The blank lines around the body are what makes GitHub render the
  * Markdown in it. Headings in code blocks are not sections, and a section that is wrapped has no
  * heading left, so a second run changes nothing. The notes' own `###` headings are not wrapped:
- * only the three names of the changesets are.
+ * only the three names of the changesets are. With `headings`, the `###` heading stays above the
+ * `<details>`, which a second run finds and leaves as it is.
  */
-export function collapseSections(changelog: string, all = false): string {
+export function collapseSections(changelog: string, all = false, headings = false): string {
   const eol = changelog.includes("\r\n") ? "\r\n" : "\n";
   const lines = blocks(changelog.replaceAll("\r\n", "\n")).flatMap(({ fenced, lines: group }) =>
     group.map((text) => ({ text, fenced }))
@@ -157,13 +162,21 @@ export function collapseSections(changelog: string, all = false): string {
       end++;
     }
     const body = lines.slice(i + 1, end);
+    if (body.find((l) => l.text.trim() !== "")?.text === "<details>") {
+      out.push(text);
+      i++;
+      continue;
+    }
     const count = body.filter((l) => !l.fenced && /^(?:[-*+]|\d+[.)])\s/.test(l.text)).length;
     const eof = end === lines.length && body.at(-1)?.text === "";
     while (body.length > 0 && body.at(-1)!.text.trim() === "") body.pop();
     while (body.length > 0 && body[0]!.text.trim() === "") body.shift();
+    if (headings) out.push(text, "");
     out.push(
       "<details>",
-      `<summary>${kind} Changes (${count})</summary>`,
+      headings
+        ? `<summary>${count} ${count === 1 ? "change" : "changes"}</summary>`
+        : `<summary>${kind} Changes (${count})</summary>`,
       "",
       ...body.map((l) => l.text),
       "",
@@ -193,7 +206,7 @@ export function run(notesPath = "RELEASE_NOTES.md", changelogPath = "CHANGELOG.m
     const original = readFileSync(changelogPath, "utf8");
     // NOTE: The sections are wrapped before the notes go in, so a heading of the notes named as one
     // of them ("### Patch Changes") stays open.
-    let next = collapseSections(original);
+    let next = collapseSections(original, false, true);
     if (notes !== "") {
       const inserted = insertNotes(next, notes);
       if (inserted === null) {
@@ -211,4 +224,23 @@ export function run(notesPath = "RELEASE_NOTES.md", changelogPath = "CHANGELOG.m
   }
 }
 
-if (import.meta.main) console.log(run());
+/**
+ * Wraps the sections of the newest version of another package's changelog, without headings.
+ * Returns what it did.
+ */
+export function collapse(changelogPath: string): string {
+  try {
+    if (!existsSync(changelogPath)) return `No ${changelogPath}, nothing to wrap.`;
+    const original = readFileSync(changelogPath, "utf8");
+    const next = collapseSections(original);
+    if (next !== original) writeFileSync(changelogPath, next);
+    return `Wrapped the sections of ${changelogPath}.`;
+  } catch (error) {
+    return `Could not wrap the sections: ${error instanceof Error ? error.message : String(error)}.`;
+  }
+}
+
+if (import.meta.main) {
+  console.log(run());
+  console.log(collapse("../codemod/CHANGELOG.md"));
+}

@@ -238,6 +238,12 @@ importers:
       dayjs:
         specifier: 1.11.23
         version: 1.11.23
+      publint:
+        specifier: 0.3.25
+        version: 0.3.25
+      tsdown:
+        specifier: 0.23.11
+        version: 0.23.11(@arethetypeswrong/core@0.18.5)(publint@0.3.25)(typescript@7.1.2)
       typescript:
         specifier: 7.1.2
         version: 7.1.2
