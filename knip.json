@@ -5,7 +5,7 @@
       "entry": [".circleci/*.ts", ".github/*.ts"]
     },
     "packages/yugajs": {
-      "entry": ["tests/types/**/*.test-d.ts", "tests/bundle/older-lib.ts"],
+      "entry": ["tests/types/**/*.test-d.ts", "tests/bundle/older-*.ts", "tests/bundle/packs/*.ts"],
       "ignore": ["templates/**"],
       "vitest": {
         "config": [

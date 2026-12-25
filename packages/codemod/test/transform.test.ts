@@ -768,6 +768,13 @@ describe("flags", () => {
     expect(flagged(`dayjs().offsetName();`)).toHaveLength(1);
   });
 
+  test("tz() of a date without a zone reads the name in yuga", () => {
+    expect(flagged(`dayjs("2024-05-15").tz();`)).toHaveLength(1);
+    expect(flagged(`dayjs.utc("2024-05-15").tz().format();`)).toHaveLength(1);
+    expect(flagged(`dayjs().tz("Asia/Tokyo");`)).toEqual([]);
+    expect(flagged(`dayjs.tz();`)).toEqual([]);
+  });
+
   test("durations, locale data, BigInt and internals", () => {
     expect(flagged(`dayjs.duration("-P1D");`)).toHaveLength(1);
     expect(flagged(`dayjs.duration(90, "minutes").format("HH:mm");`)).toHaveLength(1);
@@ -1319,6 +1326,16 @@ export type Yuga = ReturnType<typeof yuga>;
     ]);
 
     expect(module).toContain(`base.with(${core});`);
+  });
+
+  test("plugins that drop Day.js's UTC Z leave a note in the module", () => {
+    for (const plugin of ["advancedFormat", "buddhistEra", "localizedFormat"]) {
+      const extending = `import dayjs from "dayjs";\nimport p from "dayjs/plugin/${plugin}";\ndayjs.extend(p);\n`;
+      expect(moduleOf(["src/a.ts", extending])).toContain('UTC date with "+00:00"');
+    }
+    expect(moduleOf(["src/a.ts", `import dayjs from "dayjs";\ndayjs();\n`])).not.toContain(
+      "+00:00"
+    );
   });
 
   test("offsetName and the timezone plugin install zoneNames", () => {

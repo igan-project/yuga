@@ -7,6 +7,6 @@
     "isolatedDeclarations": false,
     "paths": {}
   },
-  "include": ["src", "test"],
+  "include": ["src", "test", "tsdown.config.ts"],
   "exclude": ["test/.e2e"]
 }

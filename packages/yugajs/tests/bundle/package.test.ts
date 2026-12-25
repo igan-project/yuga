@@ -49,6 +49,31 @@ const subpaths = [
 
 const declarations = distFiles("dist/declarations/*.d.ts");
 
+/**
+ * Compiles files of `tests/bundle` as an app would, against the built types.
+ */
+function compile(
+  lib: string,
+  types: string,
+  files: string[]
+): { status: number | null; stdout: string } {
+  const options = `--ignoreConfig --noEmit --strict --module nodenext --target es2022 --lib ${lib}`;
+  const { status, stdout } = spawnSync(
+    "pnpm",
+    [
+      "exec",
+      "tsc",
+      ...options.split(" "),
+      "--types",
+      types,
+      ...files.map((f) => `tests/bundle/${f}`),
+    ],
+    { encoding: "utf8" }
+  );
+
+  return { status, stdout };
+}
+
 describe("Package contents", () => {
   it("should ship the files of every export, scripts and types", () => {
     for (const subpath of subpaths) {
@@ -70,20 +95,22 @@ describe("Package contents", () => {
     for (const target of targets) expect(tarball, `${target}`).toContain(target.slice(2));
   });
 
-  it("should have types that compile on an app's older lib, without skipLibCheck", () => {
-    // NOTE: `ES2022` declares neither `Temporal` nor `Symbol.dispose`, the types reference their libs.
-    // `AbortSignal` is from `DOM` (or `@types/node`), which every app has.
-    const options =
-      "--ignoreConfig --noEmit --strict --module nodenext --target es2022 --lib ES2022,DOM";
-    const { status, stdout } = spawnSync(
-      "pnpm",
-      ["exec", "tsc", ...options.split(" "), "--types", "", "tests/bundle/older-lib.ts"],
-      { encoding: "utf8" }
-    );
-
-    expect(stdout).toBe("");
-    expect(status).toBe(0);
+  // NOTE: `ES2022` declares neither `Temporal` nor `Symbol.dispose`, the types reference their libs.
+  it.each([
+    { app: "without DOM", lib: "ES2022", types: "", files: ["older-lib.ts"] },
+    { app: "with DOM", lib: "ES2022,DOM", types: "", files: ["older-lib.ts", "older-signal.ts"] },
+    { app: "of Node.js", lib: "ES2022", types: "node", files: ["older-lib.ts", "older-signal.ts"] },
+  ])("should have types that compile on an older lib $app, without skipLibCheck", (app) => {
+    expect(compile(app.lib, app.types, app.files)).toEqual({ status: 0, stdout: "" });
   });
+
+  // NOTE: One compile each: an addon imported by any file of a program declares its types for all.
+  it.each(["base", "words", "duration", "range", "recurrence"])(
+    "should have types of a %s pack that compile without its addon",
+    (kind) => {
+      expect(compile("ES2022", "", [`packs/${kind}.ts`])).toEqual({ status: 0, stdout: "" });
+    }
+  );
 
   it("should reference the lib of Temporal in the types, and keep the internals out of them", () => {
     const types = read("dist/index.d.ts");
