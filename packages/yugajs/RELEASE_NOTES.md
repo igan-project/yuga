@@ -140,6 +140,8 @@ const stop = yuga.every("minute").subscribe((now) => console.log(now.format("HH:
 - `a.with(b)` combines two factories.
 - A duration has `isValid()`: `yuga.duration("x")` is invalid, not zero.
 
+With `temporal-polyfill`, a locale's week methods no longer throw on Node.js 20 and 22. Calendars other than ISO and Gregorian need `temporal-polyfill/full/global`, and in development the `chronology` addon warns when a calendar is missing.
+
 ### Same text in every engine
 
 Browsers carry different locale data, Safari most of all. A locale pack gives the same CLDR text everywhere, and you only ship the ones you import. Everything works without them, in every locale: the text is then the engine's own.
