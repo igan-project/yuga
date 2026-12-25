@@ -2748,3 +2748,45 @@ describe("a range pack for a region named NU (#601)", () => {
     }
   );
 });
+
+// NOTE: Fresh modules (`vi.resetModules`) are Node only, a browser keeps the ones it loaded.
+describe.runIf(isNode)("Week of an engine without getWeekInfo", () => {
+  it.each([
+    { engine: "the weekInfo getter", weekInfo: { firstDay: 7 }, day: 0, warnings: 0 },
+    { engine: "no week info", weekInfo: undefined, day: 1, warnings: 1 },
+  ])("should start a week of a tag on an engine with $engine", async (engine) => {
+    const proto = Intl.Locale.prototype;
+    const saved = ["getWeekInfo", "weekInfo"].map(
+      (name) => [name, Object.getOwnPropertyDescriptor(proto, name)] as const
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      for (const [name] of saved) Reflect.deleteProperty(proto, name);
+      if (engine.weekInfo)
+        Object.defineProperty(proto, "weekInfo", {
+          configurable: true,
+          get: () => engine.weekInfo,
+        });
+      vi.resetModules();
+      const { yuga: fresh } = await import("@/index.js");
+      const addons = await Promise.all([
+        import("@/addons/locales/index.js"),
+        import("@/addons/bounds/index.js"),
+      ]);
+      const factory = fresh.with(addons[0].locales, addons[1].bounds);
+
+      // NOTE: German's week starts on Monday, the getter here says Sunday.
+      for (const tag of ["de", "he"])
+        expect(factory("2024-03-15T12:00").locale(tag).startOf("week").day()).toBe(engine.day);
+      expect(
+        warn.mock.calls.filter(([message]) => String(message).includes("week info"))
+      ).toHaveLength(engine.warnings);
+    } finally {
+      for (const [name, descriptor] of saved) {
+        Reflect.deleteProperty(proto, name);
+        if (descriptor) Object.defineProperty(proto, name, descriptor);
+      }
+      warn.mockRestore();
+    }
+  });
+});

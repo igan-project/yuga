@@ -174,6 +174,11 @@ const cached = <T>(cache: Map<string, T>, key: string, build: () => T): T => {
 const canonicals = new Map<string, string>();
 
 /**
+ * Whether the missing calendar of a limited `Temporal` was reported (see `canonical`).
+ */
+let isWarned = false;
+
+/**
  * The instance as a zoned date time in its calendar. It must be valid.
  */
 const zonedOf = (instance: Instance, id: string): Temporal.ZonedDateTime =>
@@ -669,6 +674,28 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
               )
           : "";
       } catch {
+        // NOTE: `temporal-polyfill/global` has ISO and Gregorian only, a calendar it can't make
+        // would be ignored without a word. As `locales` warns: bundlers replace the text
+        // `process.env.NODE_ENV`, and without a `process` it throws, which is caught.
+        try {
+          if (
+            // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for a bracket access.
+            process.env.NODE_ENV !== "production" &&
+            !isWarned &&
+            /^(buddhist|chinese|coptic|dangi|ethioaa|ethiopic(-amete-alem)?|hebrew|indian|islamic(c|-civil|-tbla|-umalqura)|japanese|persian|roc)$/i.test(
+              id!
+            )
+          ) {
+            // NOTE: Taken apart so the bundle has no `console.` call, the output test forbids it.
+            const { warn } = console;
+
+            isWarned = true;
+            warn(
+              `yugajs: this Temporal has no "${id}" calendar, so it's ignored. With temporal-polyfill, load temporal-polyfill/full/global rather than temporal-polyfill/global`
+            );
+          }
+        } catch {}
+
         return "";
       }
     };

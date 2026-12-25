@@ -85,16 +85,17 @@ The picture is `main`'s latest [report](https://vitest.igan.dev/yuga/), with eve
 
 ## Requirements
 
-yuga needs the native `Temporal` API: Node.js 26+, Chrome 144, Firefox 139 or Safari 27.3 (the first versions that ship it). It doesn't bundle a polyfill. Elsewhere, load [`temporal-polyfill`](https://www.npmjs.com/package/temporal-polyfill) once, before anything imports yugajs:
+yuga needs the native `Temporal` API: Node.js 26+, Chrome 144, Firefox 139 or Safari 27.3 (the first versions that ship it). It doesn't bundle a polyfill. Elsewhere, load [`temporal-polyfill`](https://www.npmjs.com/package/temporal-polyfill) once, before anything imports yugajs. With it, Node.js 20 is the oldest that works (Node.js 18 lacks methods yuga uses):
 
 ```ts
 import "temporal-polyfill/global"; // defines globalThis.Temporal only when it's missing
+// Other calendars than ISO and Gregorian (`chronology("hebrew")`) need "temporal-polyfill/full/global".
 import { yuga } from "yugajs";
 ```
 
 For TypeScript, the types use the global `Temporal` and reference TypeScript's `esnext.temporal` lib for it (add `"ESNext.Temporal"` to `lib` in `tsconfig.json` to say so yourself). A TypeScript without that lib needs the global types of `temporal-polyfill`.
 
-Locales built from a language tag also read `Intl.Locale#getWeekInfo`, which is older than `Temporal` everywhere except Firefox, where it needs 153 (Node.js 24, Chrome 130, Safari 17). `temporal-polyfill` is needed in every browser before Temporal and in Node.js below 26, and is safe to always load. `@formatjs/intl-locale` is only for `getWeekInfo` (Firefox 139 to 152, language-tag locales), and the `Intl.DurationFormat` polyfill is optional (older browsers get `format()` output from the duration-format addon). CI tests the latest Chromium, Firefox and WebKit through Playwright. See [Install](https://yuga.igan.dev/start/install/#requirements) for its polyfill.
+Locales built from a language tag also read `Intl.Locale#getWeekInfo`, which is older than `Temporal` everywhere except Firefox, where it needs 153 (Node.js 24, Chrome 130, Safari 17); Node.js 20 and 22 have the older `weekInfo`, which yuga reads too. `temporal-polyfill` is needed in every browser before Temporal and in Node.js below 26, and is safe to always load. `@formatjs/intl-locale` is only for week info (Firefox 139 to 152, and browsers older than Temporal that lack it, language-tag locales): without it their weeks start on Monday with a Saturday and Sunday weekend, and the `Intl.DurationFormat` polyfill is optional (older browsers get `format()` output from the duration-format addon). CI tests the latest Chromium, Firefox and WebKit through Playwright. See [Install](https://yuga.igan.dev/start/install/#requirements) for its polyfill.
 
 [Start here](https://yuga.igan.dev/start/install/), or [move from Day.js](https://yuga.igan.dev/migrate/from-dayjs/). Every push's tests, benchmarks and bundle size are on [vitest.igan.dev/yuga](https://vitest.igan.dev/yuga/). To help, see [CONTRIBUTING.md](CONTRIBUTING.md). If yuga saved you from a DST bug, a ⭐ helps others find it.
 

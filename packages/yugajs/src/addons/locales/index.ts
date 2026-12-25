@@ -4,7 +4,7 @@ import { chainOf } from "../../shared/locale-chain.js";
 import localeTags from "../../shared/locale-tags.js";
 import type { Settings } from "../../utils.js";
 import { ancestorOf, has } from "./ancestor.js";
-import { useAncestor } from "./intl-name.js";
+import { useAncestor, weekOf } from "./intl-name.js";
 import { takePacks, takesPack } from "../../shared/packs.js";
 import { en, lazy, locales as registry } from "./registry.js";
 import { hasIntlData, locale } from "./resolve.js";
@@ -180,11 +180,6 @@ const MIN_DAYS_4 =
   "ADANATAXBEBGCHCZDEDKEEESFIFJFOFRGBGFGGGIGPGRHUIEIMISITJELILTLUMCMQNLNOPLPTRERUSESJSKSMVA";
 
 /**
- * An `Intl.Locale` with its week (`getWeekInfo` isn't in TypeScript's library yet).
- */
-type Tag = Intl.Locale & { getWeekInfo(): { firstDay: number } };
-
-/**
  * The tags of the locales built out of `Intl`, at most 512: every valid tag is a locale,
  * private-use ones too (`en-x-u123`), an application that reads tags from its users would otherwise
  * register them without end.
@@ -325,21 +320,21 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
     const settings = (<typeof Class & { s: Settings }>Class).s;
     const { ordinal } = en;
 
-    const parts: Record<string, (tag: Tag) => number | typeof ordinal | StringConstructor> = {
-      // NOTE: Intl's `firstDay` is 1 (Monday) to 7 (Sunday), Day.js's `weekStart` is 0 (Sunday) to 6.
-      weekStart: (tag) => tag.getWeekInfo().firstDay % 7,
-      // NOTE: Day.js's `yearStart`, the days of the new year the first week needs. Intl's
-      // `minimalDays` is gone in Node.js 26, so it is CLDR's territories whose first week needs 4
-      // days, the rest need 1.
-      yearStart: (tag) => (RegExp(`^(..)*${tag.maximize().region}`).test(MIN_DAYS_4) ? 4 : 1),
-      // NOTE: There's no `Intl` API for ordinal suffixes, only English has them.
-      ordinal: (tag) => (tag.language === "en" ? ordinal : String),
-    };
+    const parts: Record<string, (tag: Intl.Locale) => number | typeof ordinal | StringConstructor> =
+      {
+        // NOTE: Intl's `firstDay` is 1 (Monday) to 7 (Sunday), Day.js's `weekStart` is 0 (Sunday) to 6.
+        weekStart: (tag) => weekOf(tag).firstDay % 7,
+        // NOTE: Day.js's `yearStart`, the days of the new year the first week needs. Intl's
+        // `minimalDays` is gone in Node.js 26, so it is CLDR's territories whose first week needs 4
+        // days, the rest need 1.
+        yearStart: (tag) => (RegExp(`^(..)*${tag.maximize().region}`).test(MIN_DAYS_4) ? 4 : 1),
+        // NOTE: There's no `Intl` API for ordinal suffixes, only English has them.
+        ordinal: (tag) => (tag.language === "en" ? ordinal : String),
+      };
     let getters: PropertyDescriptorMap = {};
 
     // NOTE: After the names (core's), a locale's keys are in the order of `getters`.
-    for (const key in parts)
-      getters = lazy(key, ({ name }) => parts[key]!(<Tag>new Intl.Locale(name)));
+    for (const key in parts) getters = lazy(key, ({ name }) => parts[key]!(new Intl.Locale(name)));
 
     /**
      * Builds a locale out of `Intl`, `undefined` when the tag is invalid or unsupported, and once

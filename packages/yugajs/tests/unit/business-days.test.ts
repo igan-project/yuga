@@ -496,6 +496,7 @@ describe("Mutation gaps of the caps and the fallbacks", () => {
   it("should fall back to a Saturday and Sunday weekend without getWeekInfo", () => {
     const proto = <{ getWeekInfo?: unknown }>Intl.Locale.prototype;
     const saved = proto.getWeekInfo;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     delete proto.getWeekInfo;
     try {
       const locale = withConfig(undefined);
@@ -503,6 +504,7 @@ describe("Mutation gaps of the caps and the fallbacks", () => {
       expect(yuga.utc("2024-05-17").locale(locale).isBusinessDay()).toBe(true);
     } finally {
       proto.getWeekInfo = saved;
+      warn.mockRestore();
     }
   });
 
@@ -982,5 +984,56 @@ describe("a pack's parent in an older ICU", () => {
       if (original) Object.defineProperty(Intl.Locale.prototype, "getWeekInfo", original);
       else delete (<{ getWeekInfo?: unknown }>(<unknown>Intl.Locale.prototype)).getWeekInfo;
     }
+  });
+});
+
+/**
+ * Runs `read` with fresh modules on an engine whose only week info is `weekInfo` (if given).
+ */
+const onOlderEngine = async (
+  weekInfo: { firstDay: number; weekend: number[] } | undefined,
+  read: (factory: (input: string) => { isBusinessDay(): boolean }, warn: unknown) => void
+) => {
+  const proto = Intl.Locale.prototype;
+  const saved = ["getWeekInfo", "weekInfo"].map(
+    (name) => [name, Object.getOwnPropertyDescriptor(proto, name)] as const
+  );
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    for (const [name] of saved) Reflect.deleteProperty(proto, name);
+    if (weekInfo)
+      Object.defineProperty(proto, "weekInfo", { configurable: true, get: () => weekInfo });
+    vi.resetModules();
+    const { yuga: fresh } = await import("@/index.js");
+    const addon = await import("@/addons/business-days/index.js");
+
+    read(fresh.with(addon.businessDays), warn);
+  } finally {
+    for (const [name, descriptor] of saved) {
+      Reflect.deleteProperty(proto, name);
+      if (descriptor) Object.defineProperty(proto, name, descriptor);
+    }
+    warn.mockRestore();
+  }
+};
+
+// NOTE: Fresh modules (`vi.resetModules`) are Node only, a browser keeps the ones it loaded.
+describe.runIf(isNode)("Engines without getWeekInfo", () => {
+  it("should read the weekend of the older weekInfo getter", async () => {
+    await onOlderEngine({ firstDay: 6, weekend: [5, 6] }, (factory, warn) => {
+      expect(factory("2024-05-17T12:00").isBusinessDay()).toBe(false);
+      expect(factory("2024-05-19T12:00").isBusinessDay()).toBe(true);
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
+
+  it("should warn once and keep Saturday and Sunday with no week info", async () => {
+    await onOlderEngine(undefined, (factory, warn) => {
+      expect(factory("2024-05-18T12:00").isBusinessDay()).toBe(false);
+      expect(factory("2024-05-17T12:00").isBusinessDay()).toBe(true);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining("@formatjs/intl-locale")
+      );
+    });
   });
 });
