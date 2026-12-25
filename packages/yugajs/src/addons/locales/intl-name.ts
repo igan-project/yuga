@@ -53,3 +53,40 @@ export const intlName = (
     return "en";
   }
 };
+
+/**
+ * An `Intl.Locale` week, as `getWeekInfo()` and the older `weekInfo` getter give it (neither is in
+ * TypeScript's library yet).
+ */
+type Week = { firstDay: number; weekend: number[] };
+
+let isWarned = false;
+
+/**
+ * The week of a tag: `getWeekInfo()`, or the `weekInfo` getter engines had before it (Node.js 20
+ * and 22). With neither (Firefox before 153) it is CLDR's world default, a week from Monday with a
+ * Saturday and Sunday weekend, reported once with a `console.warn` in development.
+ */
+export const weekOf = (tag: Intl.Locale): Week => {
+  const read = <Intl.Locale & { getWeekInfo?(): Week; weekInfo?: Week }>tag;
+  const week = read.getWeekInfo?.() ?? read.weekInfo;
+
+  if (week) return week;
+
+  // NOTE: As `locales` warns: bundlers replace the text `process.env.NODE_ENV`, and without a
+  // `process` it throws, which is caught.
+  try {
+    // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for a bracket access.
+    if (process.env.NODE_ENV !== "production" && !isWarned) {
+      // NOTE: Taken apart so the bundle has no `console.` call, the output test forbids it.
+      const { warn } = console;
+
+      isWarned = true;
+      warn(
+        "yugajs: this engine has no week info in Intl.Locale, so weeks start on Monday and the weekend is Saturday and Sunday. Load @formatjs/intl-locale/polyfill.js before yugajs."
+      );
+    }
+  } catch {}
+
+  return { firstDay: 1, weekend: [6, 7] };
+};

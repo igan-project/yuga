@@ -26,7 +26,7 @@ import moment from "moment";
 import momentHijri from "moment-hijri";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
-import { checkRatio, stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
+import { checkRatio, isNode, stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
 
 const yuga = base.with(
   bounds,
@@ -2619,5 +2619,49 @@ describe("a pack's parent in an older ICU", () => {
 
       expect(factory.utc("2024-03-01").chronology("persian").format("MMMM")).toBe("12月");
     });
+  });
+});
+
+/**
+ * A date in `id` with fresh modules on a polyfill's `Temporal`.
+ */
+const inPolyfill = async (polyfill: { Temporal: unknown }, ids: string[]) => {
+  vi.stubGlobal("Temporal", polyfill.Temporal);
+  vi.resetModules();
+  const { yuga: fresh } = await import("@/index.js");
+  const addons = await Promise.all([
+    import("@/addons/chronology/index.js"),
+    import("@/addons/format/index.js"),
+  ]);
+  const date = fresh.with(addons[1].format, addons[0].chronology).utc("2024-03-15T12:00");
+
+  return ids.map((id) => date.chronology(<"hebrew">id).format("D MMMM YYYY"));
+};
+
+// NOTE: Fresh modules (`vi.resetModules`) are Node only, a browser keeps the ones it loaded.
+describe.runIf(isNode)("Calendars with temporal-polyfill", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("should format a calendar with the full polyfill", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await expect(
+      inPolyfill(await import("temporal-polyfill/full/implementation"), ["hebrew"])
+    ).resolves.toEqual(["5 Adar II 5784"]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("should ignore a calendar the basic polyfill lacks, with one warning", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await expect(
+      inPolyfill(await import("temporal-polyfill/implementation"), ["klingon", "hebrew", "persian"])
+    ).resolves.toEqual(["15 March 2024", "15 March 2024", "15 March 2024"]);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("temporal-polyfill/full/global")
+    );
   });
 });
