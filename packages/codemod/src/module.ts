@@ -156,6 +156,13 @@ export const buildModule = (
     }
   }
   calls.push(run);
+  // NOTE: These Day.js plugins format with their own default, without the "Z" of the `utc` plugin.
+  // yuga is as the `utc` plugin alone, see `format` in `yugajs/addons`.
+  if (["advancedFormat", "buddhistEra", "localizedFormat"].some((name) => kept.has(name))) {
+    todos.push(
+      '// TODO(yuga): with advancedFormat, buddhistEra or localizedFormat, Day.js\'s format() without a template ends a UTC date with "+00:00", yuga with "Z". Pass "YYYY-MM-DDTHH:mm:ssZ" where the text matters.'
+    );
+  }
   const chain = calls
     .filter((args) => args.length > 0)
     .map((args) => `.with(${args.join(", ")})`)
