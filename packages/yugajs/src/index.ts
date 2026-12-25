@@ -717,10 +717,23 @@ const make = (
   const definers = ($.definers = Object.create(null));
 
   yuga.define = (definitions) => {
-    for (const key in definitions)
-      (<Record<string, ((data: object) => void) | undefined>>definers)[key]?.(
-        (<Record<string, object>>definitions)[key]!
-      );
+    for (const key in definitions) {
+      const definer = (<Record<string, ((data: object) => void) | undefined>>definers)[key];
+
+      if (definer) definer((<Record<string, object>>definitions)[key]!);
+      else
+        try {
+          // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+          if (process.env.NODE_ENV !== "production") {
+            // NOTE: Not `console.warn(`, the built code has no logging call of its own.
+            const { warn } = console;
+
+            warn(
+              `yugajs: define() ignored "${key}": this factory lacks the addon that reads it (\`locales\` for locales, \`customChronology\` for calendars). Call it on a factory that has it.`
+            );
+          }
+        } catch {}
+    }
 
     return null;
   };
@@ -841,6 +854,21 @@ const make = (
       }
 
       const [addon, config] = Array.isArray(entry) ? entry : [entry];
+
+      // NOTE: A config that isn't in a tuple, the mistake of `with(addon, config)`. Development only,
+      // a production build fails when it calls the value. Thrown outside the `try`, which is for a
+      // `process` that isn't there.
+      let misplaced = false;
+
+      try {
+        // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+        if (process.env.NODE_ENV !== "production") misplaced = typeof addon !== "function";
+      } catch {}
+
+      if (misplaced)
+        throw new TypeError(
+          "yugajs: with() takes addons and factories. An addon's config goes in a tuple with it: with([addon, config])."
+        );
 
       pairs.push([addon, config]);
       if (Array.isArray(entry)) explicit.set(addon, config);

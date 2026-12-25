@@ -20,7 +20,7 @@ import { interval as intervalAddon } from "@/addons/interval/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { toText } from "rrule-temporal/totext";
 import { RRuleTemporal } from "rrule-temporal";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkRatio, inspect, stubSystemZone } from "./helpers.js";
 
 declare global {
@@ -8036,5 +8036,126 @@ describe("a pack's parent in an older ICU", () => {
 
       expect(rule.humanize()).toContain("月曜日、水曜日");
     });
+  });
+});
+
+const tokyo = () =>
+  yuga.recurrence("DTSTART;TZID=Asia/Tokyo:20240101T090000\nRRULE:FREQ=DAILY;COUNT=8");
+const at = (day: number) => epochIn(`2024-01-0${day}T09:00:00`, "Asia/Tokyo");
+const time = (date: core.Yuga | null) => date && Number(date);
+
+// The same moment, 09:00 of 3 January in Tokyo, written every way, and a second before it.
+const third = at(3);
+
+const midnightOf = (n: number) => epochIn(`2024-01-0${n}T00:00:00`, "Asia/Tokyo");
+
+describe("Dates given to a query, in the rule's time zone", () => {
+  // 09:00 in Tokyo, on a computer in Paris: a string read in the wrong one is 8 hours off.
+  beforeEach(() => stubSystemZone("Europe/Paris"));
+
+  const forms: [string, () => core.Parsable, () => core.Parsable][] = [
+    ["a string without an offset", () => "2024-01-03T09:00:00", () => "2024-01-03T08:59:59"],
+    [
+      "a string with an offset",
+      () => "2024-01-03T01:00:00+01:00",
+      () => "2024-01-03T08:59:59+09:00",
+    ],
+    ["an instance", () => yuga.tz(third, "Europe/Paris"), () => yuga.tz(third - 1000, "UTC")],
+    ["a Date", () => new Date(third), () => new Date(third - 1000)],
+    ["a number", () => third, () => third - 1000],
+  ];
+
+  it.each(forms)("should read %s", (_, exact, before) => {
+    const rule = tokyo();
+
+    expect(rule.contains(exact())).toBe(true);
+    expect(rule.contains(before())).toBe(false);
+    expect(time(rule.next(before()))).toBe(at(3));
+    expect(time(rule.next(exact()))).toBe(at(4));
+    expect(time(rule.next(exact(), true))).toBe(at(3));
+    expect(time(rule.previous(exact()))).toBe(at(2));
+    expect(time(rule.previous(exact(), true))).toBe(at(3));
+    expect(epochList(rule.between(exact(), at(5)))).toEqual([at(4)]);
+    expect(epochList(rule.between(at(1), before(), true))).toEqual([at(1), at(2)]);
+    expect(epochList([...rule.iterate(before())].slice(0, 2))).toEqual([at(3), at(4)]);
+  });
+
+  it("should give occurrences in the rule's zone, whatever the date's", () => {
+    const next = tokyo().next(yuga.tz("2024-01-03 00:00", "America/New_York"))!;
+
+    expect(next.format("YYYY-MM-DD HH:mm Z")).toBe("2024-01-04 09:00 +09:00");
+  });
+
+  it("should read a date without a time as its midnight in the rule's zone", () => {
+    const rule = tokyo();
+    const midnight = epochIn("2024-01-03T00:00:00", "Asia/Tokyo");
+
+    expect(time(rule.next("2024-01-03"))).toBe(at(3));
+    expect(time(rule.previous("2024-01-03"))).toBe(at(2));
+    expect(epochList(rule.between("2024-01-03", "2024-01-04"))).toEqual([at(3)]);
+    expect(rule.contains("2024-01-03")).toBe(false);
+    expect(rule.contains("2024-01-03", "day")).toBe(true);
+    expect(rule.contains(midnight)).toBe(false);
+  });
+
+  it("should read the range of an all-day rule's queries in its zone", () => {
+    const rule = yuga.recurrence(
+      { frequency: "daily", count: 5, allDay: true },
+      yuga.tz("2024-01-01", "Asia/Tokyo")
+    );
+
+    expect(time(rule.next("2024-01-03"))).toBe(midnightOf(4));
+    expect(time(rule.previous("2024-01-03"))).toBe(midnightOf(2));
+    expect(epochList(rule.between("2024-01-03", "2024-01-04", true))).toEqual([
+      midnightOf(3),
+      midnightOf(4),
+    ]);
+    expect(time([...rule.iterate("2024-01-03")][0]!)).toBe(midnightOf(3));
+    expect(rule.contains("2024-01-03 23:59")).toBe(true);
+  });
+
+  it("should read a time in a gap or a fold of the rule's zone as Temporal does", () => {
+    const rule = yuga.recurrence(
+      { frequency: "minutely", interval: 30 },
+      yuga.tz("2024-03-01 00:00", "America/New_York")
+    );
+    // 02:30 is skipped on 10 March, 01:30 happens twice on 3 November: Temporal's `compatible`
+    // moves the first forward and takes the earlier of the second.
+    for (const text of ["2024-03-10T02:30:00", "2024-11-03T01:30:00"]) {
+      const moment = epochIn(text, "America/New_York");
+
+      expect(time(rule.next(text, true))).toBe(time(rule.next(moment, true)));
+      expect(time(rule.next(text, true))).toBe(moment);
+      expect(time(rule.previous(text, true))).toBe(moment);
+      expect(epochList(rule.between(text, text, true))).toEqual([moment]);
+      expect(time(rule.iterate(text).next().value!)).toBe(moment);
+      expect(rule.contains(text)).toBe(true);
+    }
+  });
+
+  it("should read the range of intervals in the rule's zone", () => {
+    const rule = yuga
+      .with(intervalAddon)
+      .recurrence(
+        { frequency: "daily", count: 8, duration: "PT1H" },
+        yuga.tz("2024-01-01 09:00", "Asia/Tokyo")
+      );
+    const starts = (from: string, to: string) =>
+      rule.intervals(from, to).map(({ start }) => Number(start));
+
+    expect(starts("2024-01-03 09:30", "2024-01-05 09:00")).toEqual([at(3), at(4)]);
+    expect(starts("2024-01-03 10:00", "2024-01-04 09:00:01")).toEqual([at(4)]);
+  });
+
+  it("should read an added date and the start of a text with its own zone in that zone", () => {
+    const rule = yuga.recurrence(
+      { frequency: "yearly", count: 1, dates: ["2024-02-03 09:00"] },
+      yuga.tz("2024-01-01 09:00", "Asia/Tokyo")
+    );
+
+    expect(time(rule.next("2024-02-03 08:00"))).toBe(epochIn("2024-02-03T09:00:00", "Asia/Tokyo"));
+    expect(time(rule.previous("2024-02-03 10:00"))).toBe(
+      epochIn("2024-02-03T09:00:00", "Asia/Tokyo")
+    );
   });
 });

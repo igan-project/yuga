@@ -1548,3 +1548,38 @@ describe("options of a factory call", () => {
     expect(base("2024-05-15T10:00:00Z", Object.create({ utc: true })).utcOffset()).toBe(0);
   });
 });
+
+describe("Mistakes a factory reports", () => {
+  it("should warn when define gets a key whose addon the factory lacks", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    // NOTE: No locale in it: registering one, even an empty part of `en`, outlives the test.
+    const definitions = <yugaType.Definitions>{ locales: {} };
+
+    expect(base.define(definitions)).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('define() ignored "locales"'));
+
+    warn.mockClear();
+    base.with(locales).define(definitions);
+    expect(warn).not.toHaveBeenCalled();
+
+    warn.mockRestore();
+  });
+
+  // NOTE: A browser build has `NODE_ENV` replaced, only Node.js reads it at run time.
+  it.runIf(isNode)("should not warn or explain in production", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    vi.stubEnv("NODE_ENV", "production");
+    base.define(<yugaType.Definitions>{ locales: {} });
+    expect(warn).not.toHaveBeenCalled();
+    expect(() => base.with(formatAddon, <never>{})).toThrow(TypeError);
+
+    vi.unstubAllEnvs();
+    warn.mockRestore();
+  });
+
+  it("should say how an addon takes its config", () => {
+    for (const entries of [[formatAddon, {}], [{}], [[{}, 1]], [undefined, formatAddon]])
+      expect(() => base.with(...(<[]>(<unknown>entries)))).toThrow("with([addon, config])");
+  });
+});

@@ -274,7 +274,8 @@ declare module "yugajs" {
           ? {
               /**
                * The occurrences in a range as intervals: each starts at the occurrence and lasts
-               * the rule's `duration`. None without a `duration`, and for a range it can't read.
+               * the rule's `duration`. None without a `duration`, and for a range it can't read. A
+               * date without an offset is read in the rule's time zone, as by `next`.
                *
                * An occurrence is in when its interval overlaps the range, the same as
                * `Interval#overlaps` (half-open: one that ends exactly where the range starts, or
@@ -1286,7 +1287,7 @@ type Bounded = (
   end: boolean
 ) => yugaType.Yuga<Id>[];
 
-const wire = (rule: object, factory: Factory): void => {
+const wire = (rule: object): void => {
   const proto = <yugaType.Recurrence<Id | "recurrence">>rule;
   proto.between = <(typeof proto)["between"]>(
     function (
@@ -1316,8 +1317,9 @@ const wire = (rule: object, factory: Factory): void => {
       c?: boolean
     ) {
       const [from, to, inclusive] = rangeOf(a, b, c);
-      const start = factory.$.epoch(<yugaType.Parsable<Id>>from);
-      const end = factory.$.epoch(<yugaType.Parsable<Id>>to);
+      const query = <yugaType.Recurrence & { $q: (date: yugaType.Parsable<Id>) => number }>this;
+      const start = query.$q(from);
+      const end = query.$q(to);
       const { $a: span, $u: set } = <
         yugaType.Recurrence & {
           $a: [number, number] | null;
@@ -1414,7 +1416,7 @@ export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // NOTE: `$p` is the recurrence addon's private hook, declared by no type.
     const rule = (<{ recurrence?: { $p?: object } }>yuga).recurrence?.$p;
 
-    if (rule) wire(rule, yuga);
+    if (rule) wire(rule);
   },
   [duration, diff, boundsAddon, formatAddon]
 );
