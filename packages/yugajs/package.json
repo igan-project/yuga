@@ -97,6 +97,7 @@
     "test:engines": "vitest run --config vitest.engines.config.ts",
     "parent-locales:update": "node scripts/parent-locales.ts",
     "locale-packs:update": "node scripts/locale-packs.ts",
+    "word-packs:update": "node scripts/word-packs.ts",
     "range-packs:update": "node scripts/range-packs.ts update",
     "range-packs:probe": "node scripts/range-packs.ts probe",
     "engine-text:update": "ENGINE_TEXT_UPDATE=1 vitest run --config vitest.engines.config.ts --project \"engines (node)\" tests/browser/engine-text/update.test.ts",

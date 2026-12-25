@@ -42,5 +42,15 @@ export default <yuga.WordsPack>{
   weekdaysShort: ["Àìkú", "Ajé", "Ìsẹ́gun", "Ọjọ́rú", "Ọjọ́bọ", "Ẹtì", "Àbámẹ́ta"],
   $months: undefined,
   $monthsShort: undefined,
-  relativeWords: { year: { past: "{0} Ọdún sẹ́yìn", future: "ní {0} Ọdún", plain: "{0} ọ̀dún" } },
+  relativeWords: {
+    year: {
+      past: "{0} Ọdún sẹ́yìn",
+      future: "ní {0} Ọdún",
+      plain: "{0} ọ̀dún",
+      named: { "0": "Ọdún yìí", "1": "Àmọ́dún", "-1": "Èṣí" },
+    },
+    second: { named: { "0": "nísinsìyí" } },
+    minute: { named: { "0": "ìṣẹ́jú yìí" } },
+    hour: { named: { "0": "wákàtí yìí" } },
+  },
 };

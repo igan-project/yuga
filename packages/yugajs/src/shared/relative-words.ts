@@ -204,28 +204,43 @@ const packWords = (
   const amount = key.length > 1 || key === "s" ? count : 1;
   const unit = intlUnits[key[0]!]!;
 
-  // NOTE: `numeric: "auto"` and `"never"` keep the words `Intl` has for a count ("yesterday", the dual
-  // of Hebrew's years), the pack has the text of the counts it prints.
-  if (
-    !withoutSuffix &&
-    numeric &&
-    numeric !== "always" &&
-    !rtfOf(name, true)
-      .formatToParts(isFuture ? amount : -amount, unit)
-      .some(({ type }) => type === "integer")
-  ) {
-    return undefined;
+  const words = (<yuga.Locale & { relativeWords?: yuga.RelativeWords }>locale).relativeWords?.[
+    <"day">unit
+  ];
+  const signed = isFuture ? amount : -amount;
+
+  // NOTE: `numeric: "auto"` and `"never"` write words instead of some counts ("yesterday", the dual
+  // of Hebrew's years): the pack's (`named`) when the engine's differ, otherwise the engine's.
+  if (!withoutSuffix && numeric && numeric !== "always") {
+    if (words?.named) {
+      const named = words.named[<"0">`${signed}`];
+
+      if (named !== undefined) return named;
+    } else if (
+      !rtfOf(name, true)
+        .formatToParts(signed, unit)
+        .some(({ type }) => type === "integer")
+    ) {
+      return undefined;
+    }
   }
 
-  const text = (<yuga.Locale & { relativeWords?: yuga.RelativeWords }>locale).relativeWords?.[
-    <"day">unit
-  ]?.[withoutSuffix ? "plain" : isFuture ? "future" : "past"];
+  const text = words?.[withoutSuffix ? "plain" : isFuture ? "future" : "past"];
+
+  // NOTE: A count the pack has no text of, in a unit with `named`: the engine's `numeric: "always"`.
+  if (text === undefined) {
+    return words?.named && !withoutSuffix ? rtfOf(name).format(signed, unit) : undefined;
+  }
 
   return (
     typeof text === "object"
-      ? (text[new Intl.PluralRules(name).select(amount)] ?? text.other)
+      ? (text[new Intl.PluralRules(words!.plurals ?? name).select(amount)] ?? text.other)
       : text
-  )?.replace("{0}", new Intl.NumberFormat(name).format(amount));
+  )?.replace(
+    "{0}",
+    // NOTE: CLDR's Arabic has Latin digits, older ICU data Arabic ones.
+    new Intl.NumberFormat(name, name === "ar" ? { numberingSystem: "latn" } : {}).format(amount)
+  );
 };
 
 /**
