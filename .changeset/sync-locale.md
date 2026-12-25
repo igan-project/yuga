@@ -2,7 +2,7 @@
 "yugajs": minor
 ---
 
-Every engine can print the same, CLDR text with opt-in **locale packs** (#444, #586): month and weekday names, date templates, day periods, relative time, duration text, date ranges and rule descriptions. Everything works without them, in every locale: the text is then the engine's own, and engines differ (Safari's Apple data, older ICU). A pack is a fix for that, and an app pays only for the ones it imports.
+Every engine can print the same, CLDR text with opt-in **locale packs**: month and weekday names, date templates, day periods, relative time, duration text, date ranges and rule descriptions. Everything works without them, in every locale: the text is then the engine's own, and engines differ (Safari's Apple data, older ICU). A pack is a fix for that, and an app pays only for the ones it imports.
 
 `yuga.locale(pack)` returns a factory that has the pack and whose locale is its tag:
 
