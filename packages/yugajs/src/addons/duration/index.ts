@@ -355,6 +355,9 @@ class Duration {
   // NOTE: The nominal (calendar) days, for the recurrence addon: `d` and `w` of a unit, parts or
   // ISO text, 0 for exact time, `NaN` when years or months are involved (no fixed length).
   declare $n: number;
+
+  // NOTE: The marker of the class (see `isDuration`), a getter to keep instances' shape.
+  declare $isDurationClass: true;
   $locale: string;
   // NOTE: The factory of the duration, set on the prototype of the factory's own class (not on the
   // instance: it stays plain data, `structuredClone` copies it).
@@ -586,6 +589,8 @@ class Duration {
   }
 }
 
+Duration.prototype.$isDurationClass = true;
+
 /**
  * `Duration#humanize`, see `yuga.Duration`.
  */
@@ -720,7 +725,15 @@ const balance = (duration: Duration, ms: number): void => {
 /**
  * Checks if a value is a duration of any factory.
  */
-const isDuration = (value: unknown): value is Duration => value instanceof Duration;
+const isDuration = (value: unknown): value is Duration => {
+  // NOTE: By the marker on the prototype, so a duration of another copy of yugajs is one. Read in a
+  // `try`, so hostile input (a proxy, a getter that throws) is none.
+  try {
+    return typeof value === "object" && (<Duration | null>value)?.$isDurationClass === true;
+  } catch {
+    return false;
+  }
+};
 
 /**
  * Checks if a value is a `Temporal.Duration`.
