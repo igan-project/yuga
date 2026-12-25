@@ -21,6 +21,7 @@ meridiems
 michaelhazan
 parsables
 polyton
+ranaku
 SSSZ
 SSSZZ
 tarask

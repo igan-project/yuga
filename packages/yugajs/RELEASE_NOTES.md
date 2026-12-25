@@ -169,3 +169,6 @@ The savings are for apps that leave addons out. `format` with its locales, and r
 - `exclude`, `dates` and `until` of a rule are read in the rule's time zone, not the system's.
 - `interval.count("hour")` counts both passes of a repeated hour in Chatham.
 - Parsing a date with a week that does not contain it gives an invalid date.
+- `preciseDiff` gives the same result when the other instance is in another time zone, around a fall back.
+- `between()` and `previous()` of hourly, minutely and secondly rules agree with `all()` around a clock change.
+- `duration.toTemporal()` no longer gives 1000 nanoseconds for a fraction of a millisecond.
