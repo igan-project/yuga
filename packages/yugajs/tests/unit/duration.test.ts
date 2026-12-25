@@ -13,8 +13,8 @@ import dayjsDuration from "dayjs/plugin/duration.js";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { inspect, packed } from "./helpers.js";
+import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
+import { inspect, packed, isNode } from "./helpers.js";
 import { durationInput, durationObject, wallClock } from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
 
@@ -1598,6 +1598,58 @@ describe("Duration addon without setters", () => {
 
     expect(both.set("month", 1).toISOString()).toBe("2024-02-29T10:20:00.000Z");
     expect(both.month(5).add(1, "month").month()).toBe(6);
+  });
+});
+
+// NOTE: Node only, `vi.resetModules` loads no second copy in browser mode.
+describe.runIf(isNode)("durations of another copy of yugajs", () => {
+  const here = core.with(duration);
+  let there: typeof here;
+
+  beforeAll(async () => {
+    vi.resetModules();
+    const [{ yuga: otherCore }, { duration: otherDuration }] = await Promise.all([
+      import("@/index.js"),
+      import("@/addons/duration/index.js"),
+    ]);
+
+    there = otherCore.with(otherDuration);
+    vi.resetModules();
+  });
+
+  it("should recognize, copy and add a duration of another copy", () => {
+    const other = there.duration({ months: 1, days: 2 });
+
+    expect(here.isDuration(other)).toBe(true);
+    expect(here.duration(other).toISOString()).toBe("P1M2D");
+    expect(here.duration({ days: 1 }).add(other).toISOString()).toBe("P1M3D");
+    expect(here("2024-01-01T00:00:00Z").utc().add(other).toISOString()).toBe(
+      "2024-02-03T00:00:00.000Z"
+    );
+  });
+
+  it("should not take a lookalike or a hostile object as a duration", () => {
+    const revoked = Proxy.revocable({}, {});
+
+    revoked.revoke();
+
+    for (const value of [
+      { $ms: 1, $n: 0, $d: {} },
+      { ...there.duration(1) },
+      Object.create(null),
+      revoked.proxy,
+      new Proxy(
+        {},
+        {
+          get: () => {
+            throw new Error("hostile");
+          },
+        }
+      ),
+      null,
+      5,
+    ])
+      expect(here.isDuration(value)).toBe(false);
   });
 });
 
