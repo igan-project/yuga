@@ -356,7 +356,7 @@ class Duration {
   // ISO text, 0 for exact time, `NaN` when years or months are involved (no fixed length).
   declare $n: number;
 
-  // NOTE: The marker of the class (see `isDuration`), a getter to keep instances' shape.
+  // NOTE: The marker of the class (see `isDuration`), on the prototype, so instances keep their shape.
   declare $isDurationClass: true;
   $locale: string;
   // NOTE: The factory of the duration, set on the prototype of the factory's own class (not on the
