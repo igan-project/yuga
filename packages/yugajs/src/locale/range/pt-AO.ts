@@ -9,6 +9,8 @@ export default <yuga.RangePack>{
     E4M4d1: "X, D de 6 – X, D de 6|~|~",
     G3y1M3: "9 1 – 9 1 G|9 – 9 1 G",
     M3d1: "E/4/1 – E/4/1|E/4 – E/4|~",
+    M4: "6 – 6|~",
+    M4d1: "||D–D de 6",
     h1m2: "E/4/1, H:N P – E/4/1, H:N P|~|~|H:N P – H:N P|H:N – H:N P|~",
     y1M4d1: "||D–D de 6 de 1",
     P: "AM>a.m.|PM>p.m.|da manhã>a.m.|da tarde>p.m.",

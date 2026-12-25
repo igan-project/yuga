@@ -11,6 +11,8 @@ export default <yuga.RangePack>{
     G3y1M3: "G1-4 – 1-4|~",
     H2m2: "|||K:N–K:N|~|~",
     M3d1: "D/3/1至D/3/1|3/D – 3/D|~",
+    M4: "0–0|~",
+    M4d1: "D/3/1至D/3/1|3/D – 3/D|~",
     j1m1z3: "D/3/1 ZPH:N–D/3/1 ZPH:N|~|~",
     y1M3d1j1m2: "D/3/1 PH:N–D/3/1 PH:N|~|~|D/3/1 PH:N至PH:N|D/3/1 PH:N至H:N|~",
     y1M4: "1/3 – 1/3|1年3月至1年3月",

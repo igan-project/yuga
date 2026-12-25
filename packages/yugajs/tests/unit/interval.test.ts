@@ -1448,7 +1448,11 @@ describe("Range packs", () => {
     ["el",{"era":"short","year":"numeric","month":"short"},"2027-05-05T10:00Z","2027-08-05T12:00Z","Μάι 2027 μ.Χ. - Αύγ 2027 μ.Χ."],
     ["zh-MO",{"hour":"numeric","minute":"numeric"},"2027-03-05T23:05Z","2027-03-05T23:30Z","下午11:05至11:30"],
     ["zh",{"hour":"numeric","minute":"2-digit","hour12":true},"2027-03-05T09:05Z","2027-03-06T12:30Z","2027/3/5 上午9:05 – 2027/3/6 下午12:30"],
-    ["ru",{"dateStyle":"medium"},"2027-06-05T09:05Z","2027-06-05T09:30Z","5 июн. 2027 г."],
+    ["ru",{"dateStyle":"medium"},"2027-06-15T10:00Z","2027-09-20T12:00Z","15 июн. – 20 сент. 2027 г."],
+    ["de",{"hour":"2-digit","minute":"2-digit"},"2024-05-15T13:05Z","2024-05-15T13:30Z","13:05–13:30 Uhr"],
+    ["ar",{"minute":"2-digit"},"2024-05-15T09:05Z","2024-05-15T14:30Z","5 – 30"],
+    ["fr",{"month":"long"},"2024-05-15T10:00Z","2024-06-20T10:00Z","mai – juin"],
+    ["ja",{"month":"long","day":"numeric"},"2024-05-15T10:00Z","2024-06-20T10:00Z","05/15～06/20"],
   ])(
     "should write %s's range with %j from %s to %s as CLDR does",
     async (tag, options, start, end, text) => {

@@ -64,7 +64,7 @@ const candidates: { [type: string]: string[] } = {
   day: ["D", "E"],
   weekday: ["W", "X", "8"],
   hour: ["H", "I", "J", "K"],
-  minute: ["N"],
+  minute: ["N", "O"],
   second: ["S"],
   era: ["G"],
   dayPeriod: ["P", "B"],

@@ -46,6 +46,12 @@ options["fraction"] = { minute: "numeric", second: "numeric", fractionalSecondDi
 options["cycle"] = { timeStyle: "short", hourCycle: "h23" };
 options["h12"] = { hour: "numeric", minute: "2-digit", hour12: true };
 options["ts12"] = { timeStyle: "short", hour12: true };
+// NOTE: Fields apps ask for alone: minutes, seconds, two-digit hours, a month with or without a day.
+options["m2"] = { minute: "2-digit" };
+options["ms2"] = { minute: "2-digit", second: "2-digit" };
+options["hm2"] = { hour: "2-digit", minute: "2-digit" };
+options["mo"] = { month: "long" };
+options["md"] = { month: "long", day: "numeric" };
 options["numbering"] = { dateStyle: "medium", numberingSystem: "arab" };
 options["hebrew"] = { dateStyle: "medium", calendar: "hebrew" };
 
@@ -71,6 +77,7 @@ export const periodOptions: string[] = [
   "cycle",
   "h12",
   "ts12",
+  "hm2",
 ];
 
 /**

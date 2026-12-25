@@ -5,6 +5,7 @@ export default <yuga.RangePack>{
   tag: "th",
   range: {
     ".sh": "D/3/1 H:N P - D/3/1 H:N P|~|~|H:N P – H:N P|H:N–H:N P|~",
+    M4: "6 - 6|~",
     h1m2: "D/3/1 H:N P - D/3/1 H:N P|~|~|H:N P – H:N P|H:N–H:N P|~",
     j1m1z3: "D/3/1 K:N Z - D/3/1 K:N Z|~|~",
     P: "ก่อนเที่ยง>AM|หลังเที่ยง>PM",

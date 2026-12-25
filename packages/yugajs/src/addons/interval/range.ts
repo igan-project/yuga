@@ -18,6 +18,7 @@ const numbers: {
   J: ["hour", 1, 24],
   K: ["hour", 2, 24],
   N: ["minute", 2],
+  O: ["minute", 1],
   S: ["second", 2],
 };
 

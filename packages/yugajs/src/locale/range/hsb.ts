@@ -5,6 +5,7 @@ export default <yuga.RangePack>{
   tag: "hsb",
   range: {
     ".sh": "D.3.1 H:N P – D.3.1 H:N P|~|~|H:N P – H:N P|H:N – H:N P|~",
+    M4: "7 – 7",
     h1m2: "D.3.1 H:N P – D.3.1 H:N P|~|~|H:N P – H:N P|H:N – H:N P|~",
     y1M4: "|7 1 – 7 1",
     P: "dopołdnja>dop.|popołdnju>pop.",
