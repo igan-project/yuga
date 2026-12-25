@@ -93,7 +93,7 @@ import "temporal-polyfill/global"; // defines globalThis.Temporal only when it's
 import { yuga } from "yugajs";
 ```
 
-For TypeScript 6 or later, the types use the global `Temporal` and reference TypeScript's `esnext.temporal` lib for it, so don't import `temporal-polyfill/types/global` as well (duplicate identifiers). TypeScript 5.x has no such lib: set `skipLibCheck` and import `temporal-polyfill/types/global`. A library that exports its factory also writes `import "yugajs/addons";` in that file, so its emitted declarations keep the addons' methods for the apps that use it.
+For TypeScript 6 or later, the types use the global `Temporal` and reference TypeScript's `esnext.temporal` lib for it, so don't import `temporal-polyfill/types/global` as well (duplicate identifiers). TypeScript 5.x has no such lib: set `skipLibCheck` and import `temporal-polyfill/types/global`.
 
 Locales built from a language tag also read `Intl.Locale#getWeekInfo`, which is older than `Temporal` everywhere except Firefox, where it needs 153 (Node.js 24, Chrome 130, Safari 17); Node.js 20 and 22 have the older `weekInfo`, which yuga reads too. `temporal-polyfill` is needed in every browser before Temporal and in Node.js below 26, and is safe to always load. `@formatjs/intl-locale` is only for week info (Firefox 139 to 152, and browsers older than Temporal that lack it, language-tag locales): without it their weeks start on Monday with a Saturday and Sunday weekend, and the `Intl.DurationFormat` polyfill is optional (older browsers get `format()` output from the duration-format addon). CI tests the latest Chromium, Firefox and WebKit through Playwright. See [Install](https://yuga.igan.dev/start/install/#requirements) for its polyfill.
 

@@ -1497,6 +1497,15 @@ declare namespace yuga {
   type KeysOf<T> = T extends unknown ? keyof T : never;
 
   /**
+   * The type a key that isn't in an addon's config has to be, so the error names the key. Not
+   * `never`: TypeScript then reads an array under it as `number[]` and reports a valid key's tuple
+   * instead.
+   */
+  interface NotAConfigKey<Key> {
+    readonly notAKeyOfTheAddonsConfig: Key;
+  }
+
+  /**
    * What a tuple entry's config can't have: a key its addon's config type lacks (`WithEntry` checks
    * the rest). A bare addon has no such check.
    */
@@ -1504,7 +1513,9 @@ declare namespace yuga {
     ? readonly [
         addon: unknown,
         // NOTE: `undefined` is `WithEntry`'s to refuse, for the addons whose config doesn't take it.
-        config: { [Key in Exclude<keyof Given, KeysOf<ConfigOf<A>>>]: never } | undefined,
+        config:
+          | { [Key in Exclude<keyof Given, KeysOf<ConfigOf<A>>>]: NotAConfigKey<Key> }
+          | undefined,
       ]
     : unknown;
 
