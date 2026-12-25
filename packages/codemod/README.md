@@ -1,4 +1,4 @@
-<a href="https://yuga.igan.dev"><img src="https://raw.githubusercontent.com/igan-project/atmospherics/main/brand/banners/yuga.png" alt="yuga: a modern date and time API on Temporal" width="100%"></a>
+<a href="https://yuga.igan.dev/start/from-dayjs/"><img src="https://raw.githubusercontent.com/igan-project/atmospherics/main/brand/banners/yuga-codemod.png" alt="yuga codemod: moves a project from Day.js to yugajs" width="100%"></a>
 
 # @yugajs/codemod
 
