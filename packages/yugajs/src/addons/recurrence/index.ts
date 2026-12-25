@@ -956,8 +956,12 @@ declare module "yugajs" {
  * What every factory's `Recurrence` extends (each has its own class), so `isRecurrence` is true for
  * a rule of any factory, the same as `isDuration` and `isInterval`.
  */
-// oxlint-disable-next-line typescript/no-extraneous-class
-class RuleBase {}
+class RuleBase {
+  // NOTE: The marker of the rules, of another copy of yugajs too.
+  declare $isRecurrenceClass: true;
+}
+
+RuleBase.prototype.$isRecurrenceClass = true;
 
 type Id = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setters";
 
@@ -4684,7 +4688,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     );
     // NOTE: A rule of any factory, the same as `isDuration` and `isInterval`.
     factory.isRecurrence = (value): value is yugaType.Recurrence<Id> => {
-      return value instanceof RuleBase;
+      try {
+        return typeof value === "object" && (<RuleBase | null>value)?.$isRecurrenceClass === true;
+      } catch {
+        return false;
+      }
     };
     // NOTE: `$w` is the interval addon's private hook, declared by no type.
     (<{ interval?: { $w?: (rule: object, factory: yugaType.Factory<Id>) => void } }>(
