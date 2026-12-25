@@ -625,6 +625,17 @@ async function openIssues(client: ReturnType<typeof github>): Promise<Map<string
 }
 
 /**
+ * The commit a pipeline ran, null when it names none. A GitHub App's pipelines (and the schedules)
+ * have no `vcs`, their commit is in the trigger's parameters.
+ */
+export function commitOf(pipeline: {
+  vcs?: { revision?: string };
+  trigger_parameters?: { git?: { checkout_sha?: string } };
+}): string | null {
+  return pipeline.vcs?.revision ?? pipeline.trigger_parameters?.git?.checkout_sha ?? null;
+}
+
+/**
  * The nightly and mutation runs of the last 2 days on `main` that finished.
  */
 async function runs() {
@@ -633,7 +644,8 @@ async function runs() {
     id: string;
     number: number;
     created_at: string;
-    vcs: { revision: string };
+    vcs?: { revision?: string };
+    trigger_parameters?: { git?: { checkout_sha?: string } };
   }>(
     `${circleci}/project/${slug}/pipeline?branch=main`,
     (pipeline) => Date.parse(pipeline.created_at) < since
@@ -642,6 +654,14 @@ async function runs() {
   const result = [];
 
   for (const pipeline of pipelines) {
+    const commit = commitOf(pipeline);
+
+    // NOTE: An issue names the commit it saw, a run of none can't be reported.
+    if (commit === null) {
+      console.log(`Pipeline ${pipeline.number}: no commit, skipped`);
+      continue;
+    }
+
     const workflows: { id: string; name: string; status: string }[] = await pages(
       `${circleci}/pipeline/${pipeline.id}/workflow`
     );
@@ -651,14 +671,14 @@ async function runs() {
         ["nightly", "mutation", "mutation-static"].includes(workflow.name) &&
         finished.has(workflow.status)
       )
-        result.push({ pipeline, workflow });
+        result.push({ pipeline: { ...pipeline, commit }, workflow });
   }
 
   return result;
 }
 
 async function nightlyFailures(
-  pipeline: { number: number; vcs: { revision: string } },
+  pipeline: { number: number; commit: string },
   workflow: { id: string }
 ) {
   const jobs: { job_number?: number; name: string }[] = await pages(
@@ -689,7 +709,7 @@ async function nightlyFailures(
       ...failuresOf(tests, {
         meta: await get(metaFile.url),
         url: `https://app.circleci.com/pipelines/${slug}/${pipeline.number}/workflows/${workflow.id}/jobs/${number}`,
-        commit: pipeline.vcs.revision,
+        commit: pipeline.commit,
         pipeline: pipeline.number,
       })
     );
@@ -700,7 +720,7 @@ async function nightlyFailures(
 }
 
 async function mutationRun(
-  pipeline: { number: number; vcs: { revision: string } },
+  pipeline: { number: number; commit: string },
   workflow: { id: string; name: string }
 ) {
   const jobs: { job_number?: number; name: string; status: string }[] = await pages(
@@ -821,7 +841,7 @@ async function main(args: string[]) {
               mutationIssue({
                 workflow: workflow.name,
                 pipeline: pipeline.number,
-                commit: pipeline.vcs.revision,
+                commit: pipeline.commit,
                 jobs: await mutationRun(pipeline, workflow),
               }),
             ];

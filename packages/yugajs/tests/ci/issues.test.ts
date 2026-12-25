@@ -1,6 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   areaOf,
+  commitOf,
   doneMarker,
   doneOf,
   failuresOf,
@@ -73,6 +74,19 @@ const titleIn = (zones: string[]) => {
   return action?.type === "create" && action.title;
 };
 const milestone = (title: string, due: string | null = null) => ({ title, due_on: due });
+
+describe("commitOf", () => {
+  it("should read the commit of a pipeline from its vcs or its trigger, null of neither", () => {
+    const git = { checkout_sha: "5c449540" };
+
+    expect(commitOf({ vcs: { revision: "0009c06d" }, trigger_parameters: { git } })).toBe(
+      "0009c06d"
+    );
+    expect(commitOf({ trigger_parameters: { git } })).toBe("5c449540");
+    expect(commitOf({ trigger_parameters: {} })).toBeNull();
+    expect(commitOf({})).toBeNull();
+  });
+});
 
 describe("failuresOf", () => {
   it("should keep the failures, flaky or not, with their run's facts", () => {
