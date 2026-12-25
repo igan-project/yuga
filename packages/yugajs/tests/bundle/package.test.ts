@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   addons,
@@ -50,14 +51,15 @@ const subpaths = [
 const declarations = distFiles("dist/declarations/*.d.ts");
 
 /**
- * Compiles files of `tests/bundle` as an app would, against the built types.
+ * Compiles files of `tests/bundle` (or absolute paths) as an app would, against the built types.
  */
 function compile(
   lib: string,
   types: string,
-  files: string[]
+  files: string[],
+  output = "--noEmit"
 ): { status: number | null; stdout: string } {
-  const options = `--ignoreConfig --noEmit --strict --module nodenext --target es2022 --lib ${lib}`;
+  const options = `--ignoreConfig ${output} --strict --module nodenext --target es2022 --lib ${lib}`;
   const { status, stdout } = spawnSync(
     "pnpm",
     [
@@ -66,12 +68,23 @@ function compile(
       ...options.split(" "),
       "--types",
       types,
-      ...files.map((f) => `tests/bundle/${f}`),
+      ...files.map((f) => resolve(fromRoot("tests/bundle"), f)),
     ],
     { encoding: "utf8" }
   );
 
   return { status, stdout };
+}
+
+// NOTE: The temporary folder is inside the package, for its files to resolve `yugajs`.
+function inTemporaryFolder(test: (folder: string) => void): void {
+  const folder = mkdtempSync(fromRoot("tests/bundle/emitted-"));
+
+  try {
+    test(folder);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 }
 
 describe("Package contents", () => {
@@ -111,6 +124,58 @@ describe("Package contents", () => {
       expect(compile("ES2022", "", [`packs/${kind}.ts`])).toEqual({ status: 0, stdout: "" });
     }
   );
+
+  it("should give an app the addons of a factory that another package emitted declarations of", () => {
+    inTemporaryFolder((folder) => {
+      writeFileSync(
+        join(folder, "lib.ts"),
+        `import { yuga as base } from "yugajs";
+import { duration } from "yugajs/addons/duration";
+import { format } from "yugajs/addons/format";
+export const yuga = base.with(format, duration);
+`
+      );
+      expect(
+        compile(
+          "ES2022",
+          "",
+          [join(folder, "lib.ts")],
+          `--declaration --emitDeclarationOnly --rootDir ${folder} --outDir ${join(folder, "out")}`
+        )
+      ).toEqual({ status: 0, stdout: "" });
+      writeFileSync(
+        join(folder, "out/app.ts"),
+        `import { yuga as base } from "yugajs";
+import { yuga } from "./lib.js";
+export const text: string = yuga().format("YYYY");
+export const iso: string = yuga.duration(1, "day").toISOString();
+// @ts-expect-error -- a factory without the addon doesn't have it.
+base().format("YYYY");
+`
+      );
+
+      expect(compile("ES2022", "", [join(folder, "out/app.ts")])).toEqual({
+        status: 0,
+        stdout: "",
+      });
+    });
+  });
+
+  it("should name a key that an addon's config doesn't have", () => {
+    inTemporaryFolder((folder) => {
+      writeFileSync(
+        join(folder, "app.ts"),
+        `import { yuga } from "yugajs";
+import { businessDays } from "yugajs/addons/business-days";
+export const factory = yuga.with([businessDays, { weekend: [6, 7] }]);
+`
+      );
+
+      expect(compile("ES2022", "", [join(folder, "app.ts")]).stdout).toContain(
+        `NotAConfigKey<"weekend">`
+      );
+    });
+  });
 
   it("should reference the lib of Temporal in the types, and keep the internals out of them", () => {
     const types = read("dist/index.d.ts");
