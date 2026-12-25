@@ -100,28 +100,6 @@ const partlySkipped = (epoch: number, zone = Temporal.Now.timeZoneId()) => {
 };
 
 /**
- * Whether a DST fall back of a part of an hour repeats part of the wall-clock hour of an epoch in a
- * time zone (the system's by default): a transition within two hours of the epoch (at it included)
- * back by an offset that isn't whole hours (Lord Howe's 30 minutes).
- */
-const partlyRepeated = (epoch: number, zone = Temporal.Now.timeZoneId()) => {
-  const instant = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone);
-
-  return [
-    instant.getTimeZoneTransition("previous"),
-    instant.getTimeZoneTransition("next"),
-    instant,
-  ].some((transition) => {
-    if (!transition || Math.abs(transition.epochMilliseconds - epoch) > 144e5) return false;
-
-    const change =
-      transition.offsetNanoseconds - transition.subtract({ nanoseconds: 1 }).offsetNanoseconds;
-
-    return change < 0 && change % 36e11 !== 0;
-  });
-};
-
-/**
  * The fields below a unit and their values at its start (`en`'s weeks start on Sunday).
  */
 const boundaries: Record<string, [string, string]> = {
@@ -203,6 +181,14 @@ const temporalBounds = (
           : exact;
     }
 
+    // NOTE: A fall back of a whole hour in the middle of a wall-clock one (Chatham's 03:45 to 02:45)
+    // starts a unit of its own, which the floor of the wall clock reads as the one before.
+    if (next.epochMilliseconds <= epoch) {
+      start = instant.add({ nanoseconds: 1 }).getTimeZoneTransition("previous")!;
+      // NOTE: The next wall clock is repeated too, its second time.
+      next = wall.add({ [`${name}s`]: 1 }).toZonedDateTime(zone, { disambiguation: "later" });
+    }
+
     return [start.epochMilliseconds, next.epochMilliseconds];
   }
 
@@ -228,6 +214,29 @@ const temporalBounds = (
     first.toZonedDateTime(zone).epochMilliseconds,
     first.add(span).toZonedDateTime(zone).epochMilliseconds,
   ];
+};
+
+/**
+ * Whether a DST fall back off the hour starts or cuts the hour of an epoch in a time zone (the
+ * system's by default), and repeats part of a wall-clock one: Lord Howe's 01:30, inside the hour of
+ * 01:00, Chatham's 02:45, where an hour starts that ends at 03:00.
+ */
+const partlyRepeated = (epoch: number, zone = Temporal.Now.timeZoneId()) => {
+  const [start, next] = temporalBounds(epoch, "h", zone);
+  // NOTE: The last transition before the next hour, at the start of this one included.
+  const transition = Temporal.Instant.fromEpochMilliseconds(next)
+    .toZonedDateTimeISO(zone)
+    .getTimeZoneTransition("previous");
+
+  if (!transition || transition.epochMilliseconds < start) return false;
+
+  const before = transition.subtract({ nanoseconds: 1 });
+
+  return (
+    transition.offsetNanoseconds < before.offsetNanoseconds &&
+    (offHour(before.toPlainDateTime().add({ nanoseconds: 1 })) ||
+      offHour(transition.toPlainDateTime()))
+  );
 };
 
 /**
@@ -869,6 +878,22 @@ describe("Manipulate", () => {
       }
     });
 
+    it("should end an hour a DST fall back starts in the middle of at the next wall clock", () => {
+      // NOTE: Chatham went back from 03:45+13:45 to 02:45+12:45 on 2004-03-21, the instant of the
+      // change starts an hour of 15 minutes, which the next one follows at 03:00+12:45.
+      const zone = "Pacific/Chatham";
+      const start = 1079791200000;
+      const next = Date.parse("2004-03-21T03:00+12:45");
+
+      expect(partlyRepeated(start, zone)).toBe(true);
+      expect(temporalBounds(start, "h", zone)).toEqual([start, next]);
+      expect(+yuga.tz(start, zone).startOf("h")).toBe(start);
+      expect(+yuga.tz(start, zone).endOf("h")).toBe(next - 1);
+      expect(+yuga.tz(next, zone).startOf("h")).toBe(next);
+      // NOTE: The hour before ends at the change, and is checked as any other.
+      expect(partlyRepeated(start - 1, zone)).toBe(false);
+    });
+
     it("should contain an instance at a DST gap that partly skips its hour", () => {
       // NOTE: Lord Howe skipped 02:00 to 02:30 on 2024-10-06, the instant of the change is 02:30.
       const zone = "Australia/Lord_Howe";
@@ -886,6 +911,8 @@ describe("Manipulate", () => {
       // system's, and for the Temporal oracle (`temporalBounds`).
       // - Chatham skipped 02:45+12:45 to 03:45+13:45 on 2000-10-01: the hour of 02:00 is 45 minutes
       //   and the one of 03:00 starts at the gap's end, 15 minutes long. A minute isn't affected.
+      // - Chatham went back from 03:45+13:45 to 02:45+12:45 on 2004-03-21, the instant of the change
+      //   starts an hour of 15 minutes.
       // - Lord Howe went back from 02:00+11:00 to 01:30+10:30 on 2004-03-28, the hour of 01:00+11:00
       //   goes on to 02:00+10:30, 90 minutes long.
       // - New York went back from 02:00-04:00 to 01:00-05:00 on 2024-11-03, its two 01:00 hours are
@@ -925,6 +952,13 @@ describe("Manipulate", () => {
           "m",
           "2000-10-01T03:45:00+13:45",
           "2000-10-01T03:45:59.999+13:45",
+        ],
+        [
+          "Pacific/Chatham",
+          "2004-03-21T02:45:00+12:45",
+          "h",
+          "2004-03-21T02:45:00+12:45",
+          "2004-03-21T02:59:59.999+12:45",
         ],
         [
           "Australia/Lord_Howe",
@@ -996,13 +1030,16 @@ describe("Manipulate", () => {
         // NOTE: Temporal's start of the next unit.
         const reference = temporalBounds(epoch, unit)[1];
 
-        // NOTE: An hour a fall back of 30 minutes partly repeats is longer than an hour (Lord Howe's
-        // 01:00+11:00 to 02:00+10:30), the next one starts at the end and not an hour after the start.
+        // NOTE: An hour a fall back off the hour starts or cuts isn't an hour long (Lord Howe's
+        // 01:00+11:00 to 02:00+10:30, Chatham's 02:45+12:45 to 03:00), the next one starts at the
+        // end and not an hour after the start.
         if (unit === "h" && partlyRepeated(epoch)) {
           const following = yuga(+instance.endOf(unit) + 1);
 
+          expect(+following).toBe(reference);
           expect(+following.startOf(unit)).toBe(+following);
           expect(+following.endOf(unit)).toBeGreaterThan(+following);
+          expect(+yuga(+following - 1).startOf(unit)).toBe(+start);
 
           return;
         }
