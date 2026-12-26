@@ -16,8 +16,9 @@ const REGEX_PARSE =
  * `yugajs/addons/lenient-parse`.
  *
  * NOTE: Without it only ISO 8601 shapes (`2024-05-15`, `2024-05-15T10:20:30.5+02:00`…) are read by
- * core, any other string is invalid, the same in every engine. What `Date` reads differs by engine
- * (`202405` is the year 202405 in V8), so it is the same with this addon.
+ * core, any other string is invalid, the same in every engine. What `Date` reads differs by engine,
+ * so it does with this addon too, for the strings the loose shape doesn't cover (`202405` is May
+ * 2024, where V8's `Date` reads the year 202405).
  */
 export const lenientParse: Addon<undefined, "lenientParse"> = defineAddon<
   undefined,

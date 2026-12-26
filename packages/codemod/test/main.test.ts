@@ -509,3 +509,236 @@ export const c = dayjs().toISOString(true);
     expect(read(module)).toBe("x");
   });
 });
+
+const project = (name: string, files: Record<string, string>): string => {
+  const root = `${folder}/${name}`;
+  for (const [path, text] of Object.entries(files)) {
+    write(root, path, text);
+  }
+  return root;
+};
+
+const extendsUtc = `import dayjs from "dayjs";\nimport utc from "dayjs/plugin/utc";\ndayjs.extend(utc);\n`;
+const uses = (from: string): string =>
+  `import d from "${from}";\nexport const s = d.isDayjs(d().tz());\n`;
+
+describe("main, Day.js through local modules", () => {
+  beforeAll(() => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+  });
+  afterAll(() => {
+    vi.restoreAllMocks();
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  // NOTE: Importers come before and after the wrapper in the run's order.
+  test("main follows default, named, renamed, star and chained re-exports", async () => {
+    const root = project("wrappers", {
+      "m/date.ts": `${extendsUtc}export default dayjs;\nexport const named = dayjs;\nexport { dayjs as renamed };\n`,
+      "m/chain/index.ts": `export { default } from "../date";\nexport { default as again } from "../date.js";\nexport * from "../date";\n`,
+      "m/chain/top.ts": `export * from ".";\nimport d from ".";\nconst alias = d;\nexport default alias;\n`,
+      "a-default.ts": uses("./m/date"),
+      "z-default.ts": uses("./m/date"),
+      "named.ts": `import { named, renamed as r } from "./m/date";\nexport const s = [named.isDayjs(1), r().toString()];\n`,
+      "index.ts": uses("./m/chain"),
+      "again.ts": `import { again, named } from "./m/chain/top";\nexport const s = [again.isDayjs(1), named.isDayjs(2)];\n`,
+      "top.ts": uses("./m/chain/top"),
+      "shadow.ts": `import d from "./m/date";\nexport const f = (d: Date) => d.toString();\nexport const s = d.isDayjs(1);\n`,
+    });
+    const { out, status } = await codemod(root);
+    expect(status).toBe(0);
+    for (const file of ["a-default", "z-default", "index", "top"]) {
+      const text = read(`${root}/${file}.ts`);
+      expect(text).toContain("d.isYuga(");
+      expect(text).toContain("tz() without a zone");
+    }
+    expect(read(`${root}/named.ts`)).toContain("named.isYuga(1)");
+    expect(read(`${root}/named.ts`)).toContain("toString() is the local string");
+    expect(read(`${root}/again.ts`)).toContain("[again.isYuga(1), named.isYuga(2)]");
+    expect(read(`${root}/shadow.ts`)).not.toContain("toString() is");
+    expect(out).not.toContain("wrapper-");
+  });
+
+  test("main follows CommonJS wrappers", async () => {
+    const root = project("wrappers-cjs", {
+      "one.cjs": `const dayjs = require("dayjs");\nmodule.exports = dayjs;\n`,
+      "two.cjs": `module.exports = require("./one.cjs");\n`,
+      "bag.cjs": `const dayjs = require("./two.cjs");\nmodule.exports = { dayjs };\nexports.other = dayjs;\n`,
+      "a.cjs": `const d = require("./two.cjs");\nexports.s = d.isDayjs(1);\n`,
+      "b.cjs": `const { dayjs, other: o } = require("./bag.cjs");\nexports.s = [dayjs.isDayjs(1), o.isDayjs(2)];\n`,
+      "c.cjs": `const o = require("./bag.cjs").other;\nexports.s = o.isDayjs(1);\n`,
+    });
+    const { status } = await codemod(root);
+    expect(status).toBe(0);
+    expect(read(`${root}/a.cjs`)).toContain("d.isYuga(1)");
+    expect(read(`${root}/b.cjs`)).toContain("[dayjs.isYuga(1), o.isYuga(2)]");
+    expect(read(`${root}/c.cjs`)).toContain("o.isYuga(1)");
+  });
+
+  test("main follows tsconfig paths, and flags an alias it can't resolve", async () => {
+    const root = project("aliases", {
+      "tsconfig.json": `{\n  // aliases\n  "compilerOptions": { "paths": { "@/*": ["./src/*"], } },\n}\n`,
+      "src/date.ts": `${extendsUtc}export default dayjs;\n`,
+      "src/a.ts": uses("@/date"),
+      "src/b.ts": uses("~/date"),
+    });
+    const { out } = await codemod(`${root}/src`);
+    expect(read(`${root}/src/a.ts`)).toContain("d.isYuga(");
+    expect(read(`${root}/src/b.ts`)).toContain(`"~/date" couldn't be resolved`);
+    expect(out).toContain("wrapper-unresolved");
+  });
+
+  test("main flags what it can't follow, and a wrapper outside the run", async () => {
+    const root = project("opaque", {
+      "lib/date.ts": `${extendsUtc}export default dayjs;\n`,
+      "lib/bag.ts": `import dayjs from "dayjs";\nexport const tools = { dayjs };\nexport const get = () => dayjs;\n`,
+      "src/a.ts": `import { tools, get } from "../lib/bag";\nimport * as all from "../lib/date";\nexport const s = [tools, get, all, import("../lib/date")];\n`,
+      "src/b.ts": uses("../lib/date"),
+    });
+    const { out } = await codemod(`${root}/src`, `${root}/lib/bag.ts`);
+    expect(read(`${root}/src/a.ts`)).toContain("in a way the codemod can't follow");
+    expect(read(`${root}/src/b.ts`)).toContain("isn't in this run");
+    expect(read(`${root}/src/b.ts`)).toContain("d.isDayjs(");
+    expect(out).toContain("wrapper-outside");
+  });
+
+  test.each([
+    [
+      "a TypeScript file in the run",
+      { "a.cjs": extendsUtc, "src/b.ts": "export const b = 1;\n" },
+      ".",
+    ],
+    [
+      "a tsconfig that covers TypeScript files",
+      { "tsconfig.json": "{}", "js/a.jsx": extendsUtc, "src/b.ts": "export const b = 1;\n" },
+      "js",
+    ],
+  ])("main writes yuga.ts with %s", async (name, files, path) => {
+    const root = project(name.replaceAll(" ", "-"), files);
+    const { out } = await codemod(`${root}/${path}`);
+    expect(out).toMatch(/Wrote the configured module .*yuga\.ts/);
+  });
+
+  test("main writes yuga.js in a JavaScript project with a config file in TypeScript", async () => {
+    const root = project("javascript", {
+      "tsconfig.json": "{}",
+      "vite.config.ts": "export default {};\n",
+      "types.d.ts": "declare const a: number;\n",
+      "src/a.js": extendsUtc,
+    });
+    await codemod(`${root}/src`);
+    expect(existsSync(`${root}/src/yuga.js`)).toBe(true);
+  });
+
+  test("main keeps the yuga.js an earlier run wrote", async () => {
+    const root = project("earlier", { "a.js": extendsUtc });
+    await codemod(root);
+    write(root, "b.ts", `import dayjs from "dayjs";\nexport const d = dayjs();\n`);
+    write(root, "a.js", extendsUtc);
+    const { out } = await codemod(root);
+    expect(out).toContain("yuga.js");
+    expect(existsSync(`${root}/yuga.ts`)).toBe(false);
+  });
+});
+
+const manifest = (fields: object): string => JSON.stringify(fields);
+
+describe("main, workspaces and files outside the run", () => {
+  beforeAll(() => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+  });
+  afterAll(() => {
+    vi.restoreAllMocks();
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const wrapper = `${extendsUtc}export default dayjs;\n`;
+
+  test.each([
+    ["npm", { "package.json": manifest({ workspaces: ["packages/*", "!packages/skip"] }) }],
+    ["yarn", { "package.json": manifest({ workspaces: { packages: ["./packages/**"] } }) }],
+    [
+      "pnpm",
+      {
+        "pnpm-workspace.yaml":
+          "packages:\n  # libraries\n  - 'packages/*'\n  - \"!packages/skip\"\n",
+      },
+    ],
+  ])("main resolves a %s workspace package by its name", async (tool, rootFiles) => {
+    const root = project(`workspace-${tool}`, {
+      ...(rootFiles as Record<string, string>),
+      "packages/main/package.json": manifest({ name: "@acme/main", main: "index.ts" }),
+      "packages/main/index.ts": wrapper,
+      "packages/built/package.json": manifest({
+        name: "built",
+        main: "./dist/index.js",
+        types: "./dist/index.d.ts",
+      }),
+      "packages/built/src/index.ts": wrapper,
+      "packages/exported/package.json": manifest({
+        name: "@acme/exported",
+        exports: {
+          ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
+          "./sub/*": "./src/*.ts",
+        },
+      }),
+      "packages/exported/src/index.ts": wrapper,
+      "packages/exported/src/day.ts": wrapper,
+      "packages/app/package.json": manifest({ name: "app" }),
+      "packages/app/a.ts": uses("@acme/main"),
+      "packages/app/b.ts": uses("built"),
+      "packages/app/c.ts": uses("@acme/exported"),
+      "packages/app/d.ts": uses("@acme/exported/sub/day"),
+    });
+    await codemod(`${root}/packages`);
+    for (const file of ["a", "b", "c", "d"]) {
+      expect(read(`${root}/packages/app/${file}.ts`)).toContain("d.isYuga(");
+    }
+  });
+
+  test("main names the importers of a package it can't resolve to source", async () => {
+    const root = project("workspace-unresolved", {
+      "package.json": manifest({ workspaces: ["packages/*"] }),
+      "packages/odd/package.json": manifest({ name: "odd", main: "./generated/none.js" }),
+      "packages/odd/code/date.ts": wrapper,
+      "packages/app/a.ts": uses("odd"),
+    });
+    const { out } = await codemod(`${root}/packages`);
+    expect(out).toContain("weren't converted, check them:");
+    expect(out).toMatch(/app\/a\.ts:1 \(wrapper-unresolved\)/);
+  });
+
+  test("main names the importers outside the run, and a later run converts them", async () => {
+    const root = project("outside", {
+      "package.json": manifest({ name: "outside" }),
+      "src/lib/date.ts": wrapper,
+      "src/app/a.ts": uses("../lib/date"),
+      "src/app/again.ts": `export { default } from "../lib/date";\n`,
+      "src/app/b.ts": uses("./again"),
+      "src/app/plugin.ts": `import d from "../lib/date";\nimport duration from "dayjs/plugin/duration";\nd.extend(duration);\n`,
+      "src/app/none.ts": `export const n = 1;\n`,
+    });
+    const first = await codemod(`${root}/src/lib`);
+    expect(first.out).toContain("Not converted: 4 files outside the paths import");
+    const command = /npx @yugajs\/codemod (.*) --module (\S+)/.exec(first.out)!;
+    expect(command[1]!.split(" ")).toHaveLength(4);
+    const second = await codemod(...command[1]!.split(" "), "--module", command[2]!);
+    expect(second.status).toBe(0);
+    expect(second.out).not.toContain("wrapper-");
+    expect(second.out).not.toContain("Not converted");
+    expect(read(`${root}/src/app/a.ts`)).toContain("d.isYuga(");
+    expect(read(`${root}/src/app/b.ts`)).toContain("d.isYuga(");
+    expect(read(`${root}/src/lib/yuga.ts`)).toContain("duration");
+  });
+
+  test("a later run without --module follows a converted wrapper", async () => {
+    const root = project("later", { "date.ts": wrapper, "a.ts": uses("./date") });
+    await codemod(`${root}/date.ts`);
+    await codemod(`${root}/a.ts`);
+    expect(read(`${root}/a.ts`)).toContain("d.isYuga(");
+  });
+});

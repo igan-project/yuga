@@ -85,8 +85,8 @@ declare module "yugajs" {
        * +Infinity), `"expand"` (away from zero), or to the nearest with the tie going to
        * `"halfTrunc"` (toward zero), `"halfFloor"`, `"halfCeil"`, `"halfExpand"` (away from zero,
        * `Math.round`'s for a positive duration) or `"halfEven"`. A rounding up carries into the
-       * units above (59.6 seconds of `"m:ss"` is `"1:00"` with `"halfExpand"`, `"0:59"` by
-       * default). Anything else is the default.
+       * units above (59.6 seconds of `"m:ss"` is `"1:00"` with `"halfExpand"`, `"59"` by default,
+       * where `trim` drops the minutes). Anything else is the default.
        */
       roundingMode?:
         | "ceil"
@@ -193,10 +193,11 @@ declare module "yugajs" {
            * ("hrs", "mins"). An invalid duration is `"Invalid Duration"`, as the plain `format`'s.
            * The settings of its own number formatter (`useToLocaleString`, `groupingSeparator`,
            * `decimalSeparator`, `grouping`) are left out. Where moment-duration-format is wrong,
-           * this isn't: the last unit is cut and not rounded by default (`"0:59"` for 59.6 seconds,
-           * as `Intl.DurationFormat`'s), the rounding is exact, `trim` looks at the value that is
-           * printed (not its floor), milliseconds carry into seconds, a padded number isn't
-           * grouped, `undefined` settings are not set, and every `__` and `_` of a text is a name.
+           * this isn't: the last unit is cut and not rounded by default (`"59"` for 59.6 seconds of
+           * `"m:ss"`, as `Intl.DurationFormat` cuts it), the rounding is exact, `trim` looks at the
+           * value that is printed (not its floor), milliseconds carry into seconds, a padded number
+           * isn't grouped, `undefined` settings are not set, and every `__` and `_` of a text is a
+           * name.
            *
            * @example
            *   ```ts
