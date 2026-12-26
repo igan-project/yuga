@@ -134,7 +134,8 @@ const parse = (
  *   zone. Without the addon they are invalid, `Temporal.ZonedDateTime` and `Temporal.Instant` are
  *   read by core.
  * - Plain objects of values by unit (`{ year: 2024, month: 4 }`), and `set`, `add` and `subtract`
- *   with an object (`add({ months: 1, days: 1 })`).
+ *   with an object (`add({ months: 1, days: 1 })`). An object with a key that isn't a unit is
+ *   invalid (a serialized Firestore timestamp has `nanoseconds`), Day.js ignores the key.
  *
  * NOTE: Years 0-99 stay as written (`[50, 0, 1]` is the year 50), Day.js reads them as 1950, the
  * same as the `Date` constructor. A single value (`[2024]`) is January 1st of the year, the same as
@@ -202,6 +203,9 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<
           const unit = factory.$.unit(key);
 
           if (unit) values[unit === "d" ? "D" : unit] = (<Record<string, number>>parsable)[key];
+          // NOTE: An object with another key is from somewhere else (a serialized Firestore
+          // timestamp), reading a part of it would be a wrong date. Day.js ignores the key.
+          else if ((<Record<string, number | undefined>>parsable)[key] !== undefined) return NaN;
         }
 
         // NOTE: The same quirks as Day.js: the current values come from the instance's time zone, and
