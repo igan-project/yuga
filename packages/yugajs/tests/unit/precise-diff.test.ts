@@ -454,7 +454,7 @@ describe("preciseDiff", () => {
     it("should take isoWeek as the largest unit", () => {
       const date = yuga.utc("2025-03-02");
 
-      expect(date.preciseDiff("2024-01-01", { largest: <never>"isoWeek" }).weeks()).toBe(60);
+      expect(date.preciseDiff("2024-01-01", { largest: "isoWeek" }).weeks()).toBe(60);
     });
 
     it("should be the object and the string of the addons down to the second", () => {

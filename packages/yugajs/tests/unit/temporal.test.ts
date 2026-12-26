@@ -336,7 +336,7 @@ describe("Temporal", () => {
       expect(yuga("0050-01-01").month()).toBe(0);
       expect(yuga("0005-06-15 10:20").year()).toBe(5);
       expect(yuga("0050-01-01", "YYYY-MM-DD").year()).toBe(50);
-      expect((<Types.Yuga>new Yuga({ parsable: "0050-01-01", utc: true })).toISOString()).toBe(
+      expect(new Yuga({ parsable: "0050-01-01", utc: true }).toISOString()).toBe(
         "0050-01-01T00:00:00.000Z"
       );
       expect(yuga(zoned).set("year", 50).year()).toBe(50);

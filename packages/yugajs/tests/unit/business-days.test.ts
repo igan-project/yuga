@@ -870,7 +870,7 @@ describe("never throws", () => {
     const sample = chronologic.utc("2024-05-15");
 
     expect(sample.businessAdd(1, <never>"fortnight").isValid()).toBe(false);
-    expect(sample.businessAdd(1, <never>"isoWeek").valueOf()).toBe(
+    expect(sample.businessAdd(1, "isoWeek").valueOf()).toBe(
       sample.businessAdd(1, "week").valueOf()
     );
   });

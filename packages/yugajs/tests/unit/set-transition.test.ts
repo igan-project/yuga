@@ -214,7 +214,7 @@ const mockTransitions = (zone: string) => {
     const next = direction === "next";
     const previous = Math.floor(this.epochMilliseconds / step) * step;
     const fake = next ? previous + step : previous;
-    const real = <Temporal.ZonedDateTime | null>getTimeZoneTransition.call(this, direction);
+    const real: Temporal.ZonedDateTime | null = getTimeZoneTransition.call(this, direction);
     const epoch = real
       ? next
         ? Math.min(real.epochMilliseconds, fake)

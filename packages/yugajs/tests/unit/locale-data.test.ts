@@ -224,7 +224,7 @@ describe("updateLocale against Day.js", () => {
     dayjs.updateLocale("en", {
       months: custom.months,
       weekStart: 1,
-      ordinal: <never>((number: number) => `${number}!`),
+      ordinal: (number: number) => `${number}!`,
     });
     expect(result).toBe(yuga.locales["en"]);
     expect(result).not.toBe(yuga.en);
@@ -403,7 +403,7 @@ describe("Bad input", () => {
     const upper = yuga.en.months.map((name) => name.toUpperCase());
 
     yuga.updateLocale("xx-merge", { months: [...yuga.en.months] });
-    expect(yuga.updateLocale("xx-merge", <never>{ $months: upper })?.$months).toEqual(upper);
+    expect(yuga.updateLocale("xx-merge", { $months: upper })?.$months).toEqual(upper);
   });
 
   it("should leave $months of a locale that has it writable", () => {

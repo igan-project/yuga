@@ -1326,7 +1326,7 @@ describe("toLocaleString in CLDR's words", () => {
   });
 
   it.each(cases)("%s %s %s is %s", (locale, style, which, written) => {
-    expect(packed.duration(durations[which]!).locale(locale).toLocaleString({ style })).toBe(
+    expect(packed.duration(durations[which]).locale(locale).toLocaleString({ style })).toBe(
       written
     );
   });

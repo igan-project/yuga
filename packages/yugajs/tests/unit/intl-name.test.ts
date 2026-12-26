@@ -368,7 +368,7 @@ describe("a custom locale in every addon", () => {
       tags.push(tag);
 
       return new original(tag);
-    } as never);
+    });
 
     expect(yuga.utc("2024-05-18").locale(name).isBusinessDay()).toBe(false);
     expect(yuga.utc("2024-05-17").locale(name).isBusinessDay()).toBe(true);

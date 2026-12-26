@@ -585,7 +585,7 @@ describe("with", () => {
         calls.push("add");
 
         return add.apply(this, args);
-      } as typeof add;
+      };
     });
     const once = base.with(counting, inputs, duration);
     const chained = base.with(counting).with(isLeapYear).with(inputs).with(duration).with(isDST);
@@ -1563,7 +1563,7 @@ describe("Mistakes a factory reports", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     vi.stubEnv("NODE_ENV", "production");
-    base.define(<yugaType.Definitions>{ locales: {} });
+    base.define({ locales: {} });
     expect(warn).not.toHaveBeenCalled();
     expect(() => base.with(formatAddon, <never>{})).toThrow(TypeError);
 

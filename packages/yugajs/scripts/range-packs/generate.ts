@@ -312,7 +312,7 @@ const patternsOf = (
           }
         }
 
-        const pat = merged.map((item) => item.lit ?? item.set![0]).join("");
+        const pat = merged.map((item) => item.lit ?? item.set[0]).join("");
         const names = hourPeriodLocales.has(locale) && periodNames[locale];
         const got = patternText(
           format,
@@ -407,8 +407,7 @@ const packsOf = (
   const packKeyOf: { [probe: string]: string } = {};
 
   for (const locale in out)
-    for (const key in out[locale])
-      for (const probe of out[locale]![key]!.ks) packKeyOf[probe] = key;
+    for (const key in out[locale]) for (const probe of out[locale][key]!.ks) packKeyOf[probe] = key;
 
   const unrepresented: { [locale: string]: number } = {};
   const needKeys: { [locale: string]: Set<string> } = {};
@@ -501,9 +500,8 @@ const packsOf = (
 
     for (const style in cored)
       for (const engine in cored[style]!)
-        for (const text in cored[style]![engine]!)
-          (tally[engine] ??= {})[text] =
-            (tally[engine]![text] ?? 0) + cored[style]![engine]![text]!;
+        for (const text in cored[style][engine]!)
+          (tally[engine] ??= {})[text] = (tally[engine][text] ?? 0) + cored[style][engine][text]!;
 
     const common: { [engine: string]: string } = {};
 
@@ -520,7 +518,7 @@ const packsOf = (
       const own: { [engine: string]: string } = {};
 
       for (const engine in styled[style]!) {
-        const texts = Object.entries(styled[style]![engine]!).toSorted((a, b) => b[1] - a[1]);
+        const texts = Object.entries(styled[style][engine]!).toSorted((a, b) => b[1] - a[1]);
 
         if (texts[0]![0] !== common[engine]) own[engine] = texts[0]![0];
       }
@@ -573,7 +571,7 @@ const packsOf = (
   // locale's text?
   const fits = (locale: string, pack: { [key: string]: string }): boolean => {
     for (const key in out[locale]) {
-      const want = out[locale]![key]!.pat;
+      const want = out[locale][key]!.pat;
       const got = pack[key];
 
       if (

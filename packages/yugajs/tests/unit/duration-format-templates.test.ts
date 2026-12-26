@@ -42,14 +42,14 @@ const both = (
   const plain = (): Args =>
     args.map((argument) => (argument && typeof argument === "object" ? { ...argument } : argument));
   const oracle = <Formattable & ReturnType<typeof moment.duration>>(
-    moment.duration(<never>value, <never>unit)
+    moment.duration(value, <never>unit)
   );
   // NOTE: moment-duration-format rounds half away from zero (`Math.round` of the size) or, with its
   // `trunc`, cuts toward zero: yuga's `"halfExpand"` and `"trunc"` (its default is to cut).
   const own = plain().map((argument) => {
     if (!argument || typeof argument !== "object") return argument;
 
-    const settings = <Settings>argument;
+    const settings = argument;
 
     settings.roundingMode ??= "halfExpand";
     if (settings.trunc) settings.roundingMode = "trunc";
@@ -156,7 +156,7 @@ describe("duration format (moment-duration-format's templates)", () => {
     // NOTE: The README's own output is not compared, a few examples in it are old (a missing comma, a
     // stray bracket, a separator of another locale), moment-duration-format is the oracle.
     it.each(examples)("Should format %j with %j", (duration, args) => {
-      const { expected, actual } = both(<Value>duration[0], duration[1], args);
+      const { expected, actual } = both(duration[0], duration[1], args);
 
       expect(actual).toBe(differences.get(JSON.stringify([duration, args])) ?? expected);
     });

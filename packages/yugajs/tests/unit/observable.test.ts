@@ -1396,7 +1396,7 @@ describe("subscribe", () => {
         const error = vi.fn<(error: Error) => void>();
 
         day.subscribe({ next, complete, error } as never);
-        day.subscribe({} as never);
+        day.subscribe({});
         day.subscribe(null as never);
 
         const result = day.add(1, "day");

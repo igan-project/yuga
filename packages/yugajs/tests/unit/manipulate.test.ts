@@ -296,7 +296,7 @@ describe("Manipulate", () => {
                 // a day it skipped, local mean time).
                 wall
                   .toZonedDateTime(Temporal.Now.timeZoneId())
-                  .add(calendarUnits[unit]!(sign * amount, wall)).epochMilliseconds
+                  .add(calendarUnits[unit](sign * amount, wall)).epochMilliseconds
               : +dayjs(value).add(sign * amount, loose(unit));
 
           expect(+instance.add(amount, unit as base.Unit)).toBe(moved(1));
@@ -562,7 +562,7 @@ describe("Manipulate", () => {
 
       expect(+instance.startOf("isoWeek")).toBe(+new Date(2024, 4, 13));
       expect(+instance.endOf("isoWeek")).toBe(+new Date(2024, 4, 19, 23, 59, 59, 999));
-      expect(+instance.startOf("isoWeeks" as "isoWeek")).toBe(+new Date(2024, 4, 13));
+      expect(+instance.startOf("isoWeeks")).toBe(+new Date(2024, 4, 13));
     });
 
     it("should get the start and end of quarters (Day.js core doesn't support them)", () => {
@@ -570,7 +570,7 @@ describe("Manipulate", () => {
 
       expect(+instance.startOf("q")).toBe(+new Date(2024, 3, 1));
       expect(+instance.endOf("quarter")).toBe(+new Date(2024, 5, 30, 23, 59, 59, 999));
-      expect(+yuga("2024-12-31").startOf("Q" as base.Unit)).toBe(+new Date(2024, 9, 1));
+      expect(+yuga("2024-12-31").startOf("Q")).toBe(+new Date(2024, 9, 1));
       expect(+yuga("2024-12-31").endOf("q")).toBe(+new Date(2024, 11, 31, 23, 59, 59, 999));
     });
 

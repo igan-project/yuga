@@ -40,7 +40,7 @@ type Unit = yugaType.DurationUnit;
 
 // NOTE: Day.js's types are narrower than what it accepts at runtime.
 const dj = (input?: Input, unit?: Unit) => dayjs.duration(<never>input, <never>unit);
-const yd = (input?: Input, unit?: Unit) => yuga.duration(<never>input, unit);
+const yd = (input?: Input, unit?: Unit) => yuga.duration(input, unit);
 
 const units = [
   "milliseconds",
@@ -398,10 +398,7 @@ const carried = (ms: number) => {
 };
 
 const isoOf = (input: Record<string, number | string>) =>
-  yuga
-    .duration(input as never)
-    .toTemporal()
-    ?.toString();
+  yuga.duration(input).toTemporal()?.toString();
 
 describe("duration toTemporal", () => {
   it("Should have the parts of the duration", () => {
@@ -789,7 +786,7 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
           const start = Temporal.PlainDateTime.from(base).toZonedDateTime(
             Temporal.Now.timeZoneId()
           );
-          const span = Temporal.Duration.from(<never>input);
+          const span = Temporal.Duration.from(input);
 
           return (sign === 1 ? start.add(span) : start.subtract(span)).epochMilliseconds;
         };

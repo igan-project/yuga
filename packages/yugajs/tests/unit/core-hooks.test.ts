@@ -47,7 +47,7 @@ let yuga = <yugaType.Factory<Ids>>root;
  * An addon installed on the current factory itself, after what is set on it.
  */
 const direct = (addon: Addon<undefined, string>): void =>
-  addon(undefined, <yugaType.YugaClass>yuga().constructor, yuga);
+  addon(undefined, yuga().constructor, yuga);
 
 /**
  * A factory with the addons installed in `order`, whatever the order the hooks compose the same.

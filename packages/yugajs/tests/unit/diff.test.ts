@@ -357,8 +357,8 @@ describe("diff", () => {
           (["M", "Q", "y"] as const).forEach((unit, k) => {
             const [whole, float] = monthsExpected[i]![order]![k]!;
 
-            expect(yuga(x!).diff(y!, unit)).toBe(whole);
-            expect(yuga(x!).diff(y!, unit, true)).toBe(float);
+            expect(yuga(x).diff(y, unit)).toBe(whole);
+            expect(yuga(x).diff(y, unit, true)).toBe(float);
           });
         });
       }

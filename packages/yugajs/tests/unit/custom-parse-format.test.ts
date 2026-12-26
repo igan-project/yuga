@@ -152,10 +152,10 @@ describe("core with custom-parse-format", () => {
     expect(yuga("2024 03", "YYYY QQ").valueOf()).toBe(new Date(2024, 6, 1).getTime());
 
     // NOTE: They don't replace the built-in tokens.
-    yuga.$.parseTokens!["MM"] = ["(x)", () => {}];
+    yuga.$.parseTokens["MM"] = ["(x)", () => {}];
 
     expect(yuga("2024/05", "YYYY/MM").month()).toBe(4);
-    delete yuga.$.parseTokens!["MM"];
+    delete yuga.$.parseTokens["MM"];
   });
 
   it("should not let a custom token replace a built-in one in a format of its own", () => {
@@ -569,7 +569,7 @@ describe("Meridiem and optional-token gaps", () => {
       expect(yuga("2024-05-15 ", "YYYY-MM-DD EEE").isValid()).toBe(true);
       expect(seen).toEqual([""]);
     } finally {
-      delete yuga.$.parseTokens!["EEE"];
+      delete yuga.$.parseTokens["EEE"];
     }
   });
 

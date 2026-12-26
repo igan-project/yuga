@@ -79,13 +79,13 @@ const ask = (question: Question): Probe | RawProbe => {
           if (!format) throw failure;
 
           if (question.parts) {
-            const parts = format.formatRangeToParts(Date.parse(first!), Date.parse(last!));
+            const parts = format.formatRangeToParts(Date.parse(first), Date.parse(last));
 
             ranges[key] = [
               parts.map((part) => part.value).join(""),
               parts.map((part) => [part.type, part.value, part.source]),
             ];
-          } else ranges[key] = format.formatRange(Date.parse(first!), Date.parse(last!));
+          } else ranges[key] = format.formatRange(Date.parse(first), Date.parse(last));
         } catch (error) {
           ranges[key] = question.parts ? [String(error), []] : String(error);
         }

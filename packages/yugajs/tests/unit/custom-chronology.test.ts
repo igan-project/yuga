@@ -649,15 +649,13 @@ describe("customChronology installed with others", () => {
 
       // NOTE: The same as in a built-in calendar.
       expect(lib(taxYear, { chronology: "persian" }).isValid()).toBe(false);
-      expect(lib(taxYear, { chronology: <never>"fiscal-445" }).isValid()).toBe(false);
-      expect(lib(taxYear, { chronology: <never>"fiscal-445" }).format()).toBe("Invalid Date");
-      expect(lib(taxYear, { chronology: <never>"fiscal-445" }).year()).toBeNaN();
+      expect(lib(taxYear, { chronology: "fiscal-445" }).isValid()).toBe(false);
+      expect(lib(taxYear, { chronology: "fiscal-445" }).format()).toBe("Invalid Date");
+      expect(lib(taxYear, { chronology: "fiscal-445" }).year()).toBeNaN();
       // NOTE: An instance in the ISO or a custom calendar is fine.
-      expect(lib(plain, { chronology: <never>"fiscal-445" }).format("YYYY-MM-DD")).toBe(
-        "2024-08-15"
-      );
+      expect(lib(plain, { chronology: "fiscal-445" }).format("YYYY-MM-DD")).toBe("2024-08-15");
       expect(
-        lib(plain.chronology(<never>"fiscal-445"), { chronology: <never>"fiscal-445" }).isValid()
+        lib(plain.chronology(<never>"fiscal-445"), { chronology: "fiscal-445" }).isValid()
       ).toBe(true);
     }
   );
@@ -692,7 +690,7 @@ describe("customChronology installed with others", () => {
   it("should make define return null, and ignore keys that aren't calendars", () => {
     const lib = fresh(["custom"], {});
 
-    expect(lib.define({ calendars: <never>{ "define-null": fiscal } })).toBeNull();
+    expect(lib.define({ calendars: { "define-null": fiscal } })).toBeNull();
     expect(
       lib.define({ calendars: <never>{ "define-null": fiscal }, nothing: {} } as never)
     ).toBeNull();
@@ -1051,7 +1049,7 @@ describe("customChronology hardening", () => {
   const inUtc = (text: string) => lib(text, { zone: "UTC" });
 
   beforeAll(async () => {
-    lib = await isolated(<Record<string, CustomChronology>>{
+    lib = await isolated({
       "Case-Id": fiscal,
       "huge-year": broken({ monthsInYear: () => 1e12 }),
       // @ts-expect-error -- the fields of a year alone.
@@ -1061,7 +1059,7 @@ describe("customChronology hardening", () => {
         fieldsOf: (iso) => ({ ...iso, year: iso.year * 4 }),
         isoOf: (date) => ({ ...date, year: Math.trunc(date.year / 4) }),
       },
-    });
+    } satisfies Record<string, CustomChronology>);
   });
 
   it("should treat a year past the limit as invalid", () => {

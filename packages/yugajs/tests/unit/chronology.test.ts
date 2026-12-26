@@ -439,7 +439,7 @@ describe("Leap months", () => {
     let built = 0;
 
     // NOTE: Counts the Temporal dates the extension builds (it reads a year's months from them).
-    Temporal.PlainDate = <typeof PlainDate>class extends PlainDate {
+    Temporal.PlainDate = class extends PlainDate {
       constructor(...args: ConstructorParameters<typeof PlainDate>) {
         super(...args);
         built++;
@@ -1488,7 +1488,7 @@ const inLeapMonth = (instance: Instance): Instance => {
       const moved = zoned.add({ months });
 
       if (moved.monthCode.endsWith("L"))
-        return yuga(moved.epochMilliseconds).tz(instance.tz()!).chronology(instance.chronology());
+        return yuga(moved.epochMilliseconds).tz(instance.tz()).chronology(instance.chronology());
     }
   } catch {
     // NOTE: Past the range of dates.

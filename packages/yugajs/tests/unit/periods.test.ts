@@ -525,7 +525,7 @@ describe("Never throwing", () => {
   ];
 
   it.each(bad)("should be an invalid instance for %s", (_, periodStarts) => {
-    const value = yuga.periods("2024-08-12", <Periods>periodStarts);
+    const value = yuga.periods("2024-08-12", periodStarts);
 
     expect(value.isValid()).toBe(false);
     expect(value.year()).toBeNaN();
@@ -998,9 +998,9 @@ describe("Periods mutation gaps", () => {
   describe("The periodStarts it accepts", () => {
     it("should refuse a year that doesn't start on a date of the calendar", () => {
       for (const year of ["00-01", "13-01", "01-00", "02-30", "04-31", "06-31", "12-32"])
-        expect(at("2024-08-12", { year: <never>year }).isValid()).toBe(false);
+        expect(at("2024-08-12", { year: year }).isValid()).toBe(false);
       for (const year of ["02-29", "12-31", "01-01", "04-30"])
-        expect(at("2024-08-12", { year: <never>year }).isValid()).toBe(true);
+        expect(at("2024-08-12", { year: year }).isValid()).toBe(true);
     });
 
     it("should take the last minute and second of an hour", () => {
@@ -1013,7 +1013,7 @@ describe("Periods mutation gaps", () => {
 
     it("should refuse a minute or a second of 60", () => {
       for (const day of ["06:60", "06:00:60", "00:00:60", "24:00", "06:99:00"])
-        expect(at("2024-08-12", { day: <never>day }).isValid()).toBe(false);
+        expect(at("2024-08-12", { day: day }).isValid()).toBe(false);
     });
   });
 

@@ -161,7 +161,7 @@ describe("Units", () => {
 
   it("should bound the memo and never memoise unknown units", () => {
     expect(memo["Nope"]).toBeUndefined();
-    expect(yuga.$.unit(<Types.Unit>"Nope")).toBeNull();
+    expect(yuga.$.unit("Nope")).toBeNull();
     expect(memo["Nope"]).toBeUndefined();
 
     // NOTE: Every case of `milliseconds` is a known spelling, only the first ones are memoised.

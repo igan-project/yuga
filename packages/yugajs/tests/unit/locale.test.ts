@@ -896,7 +896,7 @@ describe("month names in a date", () => {
         ]) {
           const expected = `2024-${pad(month + 1)}-15`;
 
-          expect(yuga(value!, format!, name).format("YYYY-MM-DD")).toBe(expected);
+          expect(yuga(value, format!, name).format("YYYY-MM-DD")).toBe(expected);
           expect(moment(value, format, name).format("YYYY-MM-DD")).toBe(expected);
           // NOTE: Day.js's `customParseFormat` reads December in a date (the 24th name of
           // `months.s.concat(months.f)`) as month 24, December of the next year.
@@ -1630,7 +1630,7 @@ describe("yuga.locale, a tag, a pack or packs", () => {
       expect(() => {
         (<string[]>yuga.locales["frozen-test"]!.months)[0] = "X";
       }).toThrow(TypeError);
-      expect(yuga.locales["en"]!.months![0]).toBe("January");
+      expect(yuga.locales["en"]!.months[0]).toBe("January");
     } finally {
       delete locales["frozen-test"];
     }
@@ -2166,12 +2166,8 @@ describe("packs of another tag of the same locale (#598)", () => {
     } as const;
 
     for (const given of [
-      make()
-        .locale("he", [<never>short])
-        .locale("iw", [<never>other]),
-      make()
-        .locale("iw", [<never>other])
-        .locale("he", [<never>short]),
+      make().locale("he", [short]).locale("iw", [other]),
+      make().locale("iw", [other]).locale("he", [short]),
     ]) {
       expect(aliasText(given, "he")).toBe("F");
       expect(aliasText(given, "iw")).toBe("f");
@@ -2697,7 +2693,7 @@ describe("what a pack leaves to the engine (#601, #612)", () => {
         .interval("2024-05-15T09:00:00", "2024-05-18T11:00:00")
         .locale("fr-u-hc-h12")
         .formatRange({ dateStyle: "long", timeStyle });
-    const loaded = makeRanges().locale("fr", [rangePack as never]);
+    const loaded = makeRanges().locale("fr", [rangePack]);
 
     expect(rangeUnder(loaded)).toBe("X");
     expect(rangeUnder(loaded, "short")).toBe(rangeUnder(makeRanges(), "short"));

@@ -751,7 +751,7 @@ const expected = (list: Rule[]) => {
       const a = list[i]!;
       const result =
         a instanceof Object && "conflicts" in a
-          ? (<Rule>a).conflicts(<never>list[j])
+          ? a.conflicts(<never>list[j])
           : { conflict: false, decided: false, at: null, method: "generated" as const };
 
       if (result.conflict || !result.decided)
@@ -1020,7 +1020,7 @@ const calendarParts = (input: {
     options["byPosition"] = [setPos];
   }
 
-  return <never>options;
+  return options;
 };
 
 const bothWays = (a: Rule, b: Rule) => {
@@ -1195,7 +1195,7 @@ describe("conflicts by calculation", () => {
         input.zone
       );
       const options: core.RecurrenceOptions = {
-        frequency: <never>input.frequency,
+        frequency: input.frequency,
         interval: input.interval,
         maximumOccurrences: 3000,
         ...(input.frequency === "daily" || input.frequency === "weekly"
@@ -2754,8 +2754,8 @@ const countedRule = fc
       })[frequency]!;
 
       return {
-        options: <core.RecurrenceOptions>{
-          frequency: <never>frequency,
+        options: {
+          frequency: frequency,
           interval,
           count:
             dense && ["hourly", "minutely", "daily"].includes(frequency)
