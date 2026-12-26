@@ -15,7 +15,10 @@ const addons = addonsOf(app);
 afterAll(app.remove);
 
 // NOTE: Mismatches that are meant, each with its reason.
-const approved = [];
+const approved = [
+  // A stream: telling its units apart takes waiting for it.
+  { call: /\.every\(/, reason: "needs a clock" },
+];
 
 const receivers = [
   { name: "factory", code: "yuga" },
