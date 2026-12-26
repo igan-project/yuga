@@ -1812,3 +1812,66 @@ describe("a spread before a locale object", () => {
     ]);
   });
 });
+
+describe("transform, the factory as a class", () => {
+  test.each([
+    ["x instanceof dayjs", "yuga.isYuga(x)"],
+    ["!(x instanceof dayjs)", "!(yuga.isYuga(x))"],
+    ["x instanceof dayjs.Dayjs", "yuga.isYuga(x)"],
+    ["x instanceof (dayjs as any).Dayjs", "yuga.isYuga(x)"],
+    ["x instanceof dayjs().constructor", "yuga.isYuga(x)"],
+  ])("rewrites %s", (before, after) => {
+    const output = migrate(`import dayjs from "dayjs";\nexport const s = ${before};\n`);
+    expect(output).toContain(`export const s = ${after};`);
+    expect(output).not.toContain("TODO");
+  });
+
+  test("rewrites instanceof of the type imported as a value", () => {
+    const output = migrate(
+      `import { Dayjs } from "dayjs";\nexport const s = (x: object) => x instanceof Dayjs;\n`
+    );
+    expect(output).toBe(
+      `import { yuga } from "yugajs";\nexport const s = (x: object) => yuga.isYuga(x);\n`
+    );
+  });
+
+  test.each([
+    "x.constructor === dayjs",
+    "dayjs !== x.constructor",
+    "x.constructor == dayjs.Dayjs",
+    "dayjs.prototype",
+    "dayjs.Ls",
+  ])("flags %s", (expression) => {
+    const { output, reports } = run(
+      `import dayjs from "dayjs";\nexport const s = ${expression};\n`
+    );
+    expect(output).toContain("TODO(yuga):");
+    expect(reports).toHaveLength(1);
+  });
+
+  test.each([
+    [`export type { Dayjs } from "dayjs";`, `export type { Yuga as Dayjs } from "yugajs";`],
+    [`export { Dayjs as Day } from "dayjs";`, `export type { Yuga as Day } from "yugajs";`],
+    [
+      `export { default, type Dayjs } from "dayjs";`,
+      `export { yuga as default } from "yugajs";\nexport type { Yuga as Dayjs } from "yugajs";`,
+    ],
+  ])("rewrites %s", (before, after) => {
+    expect(migrate(`${before}\n`)).toBe(`${after}\n`);
+  });
+
+  test("keeps the types it can't re-export by name", () => {
+    const output = migrate(`export type { Dayjs, ConfigType } from "dayjs";\n`);
+    expect(output).toContain(`export type { Yuga as Dayjs } from "yugajs";`);
+    expect(output).toContain(`export type { ConfigType } from "dayjs";`);
+    expect(output).toContain("dayjs is re-exported");
+  });
+});
+
+describe("transform, a jscodeshift run without what the CLI reads first", () => {
+  test("leaves a file that imports nothing of Day.js untouched", () => {
+    expect(
+      run(`import a from "./missing";\nimport b from "some-package";\n`).output
+    ).toBeUndefined();
+  });
+});

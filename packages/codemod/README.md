@@ -31,7 +31,8 @@ npx @yugajs/codemod <paths...>         # change it
 ```
 
 - `<paths>` are files or folders (`.js .jsx .ts .tsx .mjs .cjs .mts .cts`). `node_modules` is
-  skipped.
+  skipped. Run it over the whole project at once: a local module that passes `dayjs` on is converted
+  with the files that import it.
 - `--module <path>` (`-m`) chooses where the configured module is written.
 - `--dry` (`-d`) writes nothing.
 
@@ -71,8 +72,10 @@ export type Yuga = ReturnType<typeof yuga>;
 - `diff`, `bounds`, `conversions`, `format`, `get`, `lenientParse`, `rfc2822`, `setters` and
   `zoneNames` are always there: they cover what Day.js has without plugins. The addons of your
   `extend` calls follow.
-- The module is `yuga.ts` next to the first `dayjs.extend` call (`yuga.js` in a JavaScript file), or,
-  with no `extend`, next to the first file that uses Day.js.
+- The module is next to the first `dayjs.extend` call, or, with no `extend`, next to the first file
+  that uses Day.js. It is `yuga.ts` when the run has TypeScript files, or the `tsconfig.json` above
+  that file covers some, and `yuga.js` otherwise. A `.js`, `.jsx` or `.cjs` file that imports
+  `yuga.ts` needs it compiled.
 - A later run adds the missing addons to a module the codemod wrote. A module you wrote is never
   changed: the run lists the addons to add and exits with 1.
 - A plugin's config is copied as written. If it uses a local variable, import it in the module.
@@ -83,7 +86,8 @@ export type Yuga = ReturnType<typeof yuga>;
 | ----------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `import dayjs from "dayjs"`, `require("dayjs")`                         | `import { yuga } from "./yuga"`, references renamed `yuga`   |
 | the same, when `yuga` is already taken                                  | `import { yuga as dayjs } from "./yuga"`                     |
-| `dayjs.isDayjs(x)`                                                      | `yuga.isYuga(x)`                                             |
+| `dayjs.isDayjs(x)`, `x instanceof dayjs`                                | `yuga.isYuga(x)`                                             |
+| `export type { Dayjs } from "dayjs"`                                    | `export type { Yuga as Dayjs } from "./yuga"`                |
 | the `Dayjs` type                                                        | `Yuga`, from your module                                     |
 | `ConfigType`, `UnitType` and the other unit types, `Duration`, `Locale` | `yuga.Parsable`, `yuga.Unit`, `yuga.Duration`, `yuga.Locale` |
 | `dayjs.extend(plugin)`                                                  | removed, the addon goes into your module                     |
@@ -95,6 +99,16 @@ export type Yuga = ReturnType<typeof yuga>;
 
 `locale` and `tz.default` return a new factory: use it where the old global setting applied. A form
 the codemod can't rewrite safely stays, with a TODO.
+
+## Your own modules around Day.js
+
+A module such as `date.ts` that extends the plugins and has `export default dayjs` is followed to the
+files that import it: their `d.isDayjs(x)` is rewritten and their calls are flagged as if they
+imported `dayjs`. This covers default, named and renamed exports, `export *`,
+`export { default } from`, CommonJS, index files, chains of such modules and the `paths` of
+`tsconfig.json` or `jsconfig.json`. Where it can't be followed (the module exports an object or a
+function that holds `dayjs`, an import that doesn't resolve, a namespace or dynamic import, a module
+outside the paths of the run), the file that imports it gets a TODO.
 
 ## Plugins
 
@@ -124,8 +138,11 @@ format, adding a duration, `duration.format()`, negative or non-ISO durations, `
   starts at `dayjs`, so `d.toString()` or `d.tz()` on a variable isn't.
 - With `advancedFormat`, `buddhistEra` or `localizedFormat`, Day.js's `format()` without a template
   ends a UTC date with `+00:00`; yuga prints `Z`. The module has a TODO for it.
-- `import dayjs = require("dayjs")` is flagged, not rewritten. A re-export or a `declare module` of
-  `dayjs`, and code that passes `dayjs` around (`const d = dayjs`), aren't followed.
+- `import dayjs = require("dayjs")` is flagged, not rewritten. Other re-exports from `dayjs` and a
+  `declare module` of it are flagged. In one file, code that passes `dayjs` around
+  (`const d = dayjs`) isn't followed.
+- A workspace package of a monorepo that passes `dayjs` on isn't followed to the packages that
+  import it by name.
 - The module is ESM, also in a CommonJS project: `require` of it needs Node.js 22.12 or later.
 
 ## With jscodeshift
