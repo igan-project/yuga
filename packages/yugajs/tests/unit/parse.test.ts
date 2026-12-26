@@ -1245,8 +1245,8 @@ describe("Dates of another realm", () => {
 
     const mocked = [base(before).valueOf(), base(new Date(7)).valueOf()];
 
-    // NOTE: Before the hooks: the nightly run's `afterEach` puts the real `Date` back, unstubbing
-    // after it would bring its fake one back for the tests that follow.
+    // NOTE: Before the hooks: the nightly run's `afterEach` puts the real `Date` back, and removing
+    // the mock after it would bring its fake one back for the tests that follow.
     vi.unstubAllGlobals();
 
     expect(mocked).toEqual([5, 7]);
