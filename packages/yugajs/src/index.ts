@@ -355,7 +355,8 @@ export class Yuga {
   declare readonly year: yuga.Yuga["year"];
 
   /**
-   * NOTE: The quarter is computed on access since it is rarely used.
+   * NOTE: The quarter is computed on access since it is rarely used. A year of another calendar can
+   * have more than 12 months, the 10th and later are the fourth quarter.
    *
    * @internal
    */
@@ -363,7 +364,7 @@ export class Yuga {
     // NOTE: perf, no `%`: once it has seen the `NaN` of an invalid instance, V8 computes it on
     // doubles, a call into C (~2 ns). A division and a floor stay a couple of instructions.
     // `NaN` stays `NaN` when invalid.
-    return Math.floor(fieldsOf(this)[1]! / 3) + 1;
+    return Math.min(4, Math.floor(fieldsOf(this)[1]! / 3) + 1);
   }
 
   // NOTE: perf, `create` builds instances with this constructor too (an epoch instead of a config):

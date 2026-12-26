@@ -756,10 +756,15 @@ class Interval {
     // `diff`'s (an addon's `"decade"`), an unknown one is `NaN` there.
     const key = factory.$.unit(unit ?? "ms") ?? unit;
 
+    const from = at(this.start, start);
+    const to = at(this.start, end);
+
+    // NOTE: A year has four quarters, whatever its months (another calendar's can have 13, a third
+    // more than `diff`'s 3 months each).
+    if (key === "q") return (to.y - from.y) * 4 + to.q - from.q;
+
     // NOTE: Both are starts of the unit, the difference is whole (rounded for floating point).
-    return Math.round(
-      at(this.start, end).diff(at(this.start, start), key === "D" ? "d" : key, true)
-    );
+    return Math.round(to.diff(from, key === "D" ? "d" : key, true));
   }
 
   contains(date: yugaType.Parsable<Id>, unit?: yugaType.Unit | "isoWeek"): boolean {

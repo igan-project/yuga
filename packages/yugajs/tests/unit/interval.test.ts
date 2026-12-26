@@ -1026,6 +1026,18 @@ describe("Splitting", () => {
   });
 });
 
+describe("count of quarters in years of 13 months", () => {
+  // NOTE: Four a year, the fourth has four months (13 months are not 4 quarters and a third).
+  it("should count four in each year", () => {
+    const start = yuga.utc("2026-09-12").chronology("ethiopic").startOf("year");
+
+    expect(yuga.interval(start, start.add(1, "year")).count("quarter")).toBe(4);
+    expect(yuga.interval(start, start.add(3, "year")).count("quarter")).toBe(12);
+    expect(yuga.interval(start.month(12), start.add(1, "year")).count("quarter")).toBe(1);
+    expect(yuga.interval(start.month(12), start.add(1, "year").add(1)).count("quarter")).toBe(2);
+  });
+});
+
 describe("Changing", () => {
   const value = yuga.interval("2024-05-15T10:00", "2024-05-15T12:00");
 
