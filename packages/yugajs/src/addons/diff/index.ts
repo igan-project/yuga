@@ -1,26 +1,7 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 
-/**
- * Every spelling of the date unit.
- */
-type DateSpelling =
-  | "D"
-  | "date"
-  | "dates"
-  | Capitalize<"date" | "dates">
-  | Uppercase<"date" | "dates">;
-
 declare module "yugajs" {
   export namespace yuga {
-    /**
-     * The unit of `diff` and of an interval's `length`: a unit written as one that spells the date
-     * (`"date"`, `"D"`), which they measure in milliseconds as Day.js does, is refused. A value of
-     * type `yuga.Unit` isn't.
-     */
-    export type DiffUnit<U extends yuga.Unit> = [U] extends [DateSpelling]
-      ? Exclude<yuga.Unit, DateSpelling>
-      : U;
-
     /**
      * The options of `diff`, a boolean is the same as `{ float }` (Day.js's third argument).
      */
@@ -39,8 +20,9 @@ declare module "yugajs" {
         Yuga: {
           /**
            * The difference from a parsable (now when omitted) to the instance in a unit,
-           * milliseconds by default. `NaN` when either is invalid (for every unit, Day.js gives `0`
-           * for months) and for an unknown unit (Day.js gives milliseconds).
+           * milliseconds by default, days for the date's spellings (`"date"`, `"D"`, where Day.js
+           * gives milliseconds). `NaN` when either is invalid (for every unit, Day.js gives `0` for
+           * months) and for an unknown unit (Day.js gives milliseconds).
            *
            * By default it matches Day.js: months, quarters and years use Moment.js's month
            * difference (`2024-05-15` to `2024-01-31` is 3.48 months), days and weeks discount the
@@ -55,9 +37,9 @@ declare module "yugajs" {
            *
            * @param options - `true` keeps the fraction (Day.js's `float`), see `DiffOptions`.
            */
-          diff<U extends yuga.Unit>(
+          diff(
             that?: yuga.Parsable<Ids>,
-            unit?: yuga.DiffUnit<U>,
+            unit?: yuga.Unit,
             options?: boolean | yuga.DiffOptions
           ): number;
         };
@@ -130,7 +112,9 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
 
       ({ float } = options && typeof options === "object" ? options : { float: options });
       // NOTE: perf, a missing unit isn't looked up.
-      const unit = uglyUnit == null ? undefined : shortUnit(uglyUnit);
+      const short = uglyUnit == null ? undefined : shortUnit(uglyUnit);
+      // NOTE: The date's spellings (`"date"`, `"D"`) count days, as `add` moves by them.
+      const unit = short === "D" ? "d" : short;
       let result: number;
 
       // NOTE: An unknown unit is `NaN`, a missing one milliseconds.

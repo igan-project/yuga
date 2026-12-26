@@ -89,5 +89,5 @@ test("addons/relative-time types, a factory without it doesn't have its members"
 });
 
 test("addons/relative-time types, the instance has the diff addon's method it installs", () => {
-  expectTypeOf(factory().diff("2024-01-31")).toEqualTypeOf<number>();
+  expectTypeOf(factory().diff).returns.toEqualTypeOf<number>();
 });

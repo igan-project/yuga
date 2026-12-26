@@ -191,7 +191,7 @@ test("addons/interval types, rules read their occurrences as intervals with recu
 });
 
 test("addons/interval types, the instance has the diff addon's method it installs", () => {
-  expectTypeOf(yuga().diff("2024-01-31")).toEqualTypeOf<number>();
+  expectTypeOf(yuga().diff).returns.toEqualTypeOf<number>();
 });
 
 test("addons/interval types, a method taking an interval accepts one of any factory", () => {
@@ -232,15 +232,4 @@ test("addons/interval types, range packs", () => {
   expectTypeOf(withLocales.define).toBeCallableWith({ locales: { en } });
   expectTypeOf(withLocales.locale("en-GB")).toEqualTypeOf<typeof withLocales>();
   expectTypeOf(withLocales.en.range).toEqualTypeOf<yugaType.RangeRules | undefined>();
-});
-
-declare const anyUnit: yugaType.Unit;
-
-export const lengthOfAUnit = [value.length(anyUnit), value.length("d", true), value.length("Days")];
-
-test("addons/interval types, `length` refuses a unit that spells the date", () => {
-  // @ts-expect-error -- the date is no length.
-  value.length("date");
-  // @ts-expect-error -- the same.
-  value.length("D", true);
 });

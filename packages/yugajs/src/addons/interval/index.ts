@@ -41,9 +41,10 @@ declare module "yugajs" {
       readonly end: yugaType.Yuga<Ids>;
 
       /**
-       * The length in a unit, `end.diff(start, unit, float)`. `NaN` when invalid.
+       * The length in a unit, `end.diff(start, unit, float)`. `NaN` when invalid. The date's
+       * spellings (`"date"`, `"D"`) count days.
        */
-      length<U extends yugaType.Unit>(unit?: yugaType.DiffUnit<U>, float?: boolean): number;
+      length(unit?: yugaType.Unit, float?: boolean): number;
       /**
        * The length as a duration of milliseconds (`{ ms }`, so it adds back exactly), an invalid
        * one when the interval is.

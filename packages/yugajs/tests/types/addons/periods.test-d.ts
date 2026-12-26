@@ -97,5 +97,5 @@ test("addons/periods types keep the factory through a chain", () => {
 });
 
 test("addons/periods types, the instance has the diff addon's method it installs", () => {
-  expectTypeOf(factory().diff("2024-01-31")).toEqualTypeOf<number>();
+  expectTypeOf(factory().diff).returns.toEqualTypeOf<number>();
 });

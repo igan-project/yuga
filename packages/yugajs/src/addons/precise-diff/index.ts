@@ -510,7 +510,9 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
 
         ({ float, exact } = options && typeof options === "object" ? options : { float: options });
 
-        const unit = uglyUnit == null ? undefined : shortUnit(uglyUnit);
+        const short = uglyUnit == null ? undefined : shortUnit(uglyUnit);
+        // NOTE: The date's spellings count days, the same as in the diff addon.
+        const unit = short === "D" ? "d" : short;
 
         // NOTE: Time units (and a missing or unknown unit) are the same exact time (or `NaN`), the
         // diff addon's.
