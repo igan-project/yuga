@@ -46,12 +46,12 @@ export type Wall = [
 export const wallIndex = { y: 0, M: 1, D: 2, h: 3, m: 4, s: 5, ms: 6 } as const;
 
 /**
- * An instance whose fields can be written, including the lazily built `Temporal` cache, the unit
- * fields cache (see `fieldsAt`).
+ * An instance whose fields can be written, including the unit fields of a calendar (see
+ * `fieldsOf`).
  */
 export type Writable = yuga.Mutable & {
-  $d: Temporal.ZonedDateTime | null | undefined;
   $c: number[] | undefined;
+  $h: Cache;
 };
 
 /**
@@ -752,11 +752,57 @@ export const fieldsAt = (epoch: number, timeZone: string | undefined): number[] 
 const utcWindow: OffsetWindow = [-Infinity, Infinity, 0];
 
 /**
- * The cached unit fields of an instance and its offset (see `fieldsAt`), all of them computed
- * together on the first read of any (the cascade).
+ * The caches of an instance, its `$h`: the unit fields (see `fieldsAt`) and the
+ * `Temporal.ZonedDateTime`, both built on the first read.
+ *
+ * NOTE: An object of private fields, not properties of the instance: it can be written when the
+ * instance is frozen, and it has no properties, so a read doesn't make an instance unequal (deep
+ * equality) to one that wasn't read. A `Proxy` of it (Vue) has no private fields, so it computes on
+ * every read. A calendar's fields are the instance's `$c`, a property: they are built with the
+ * instance, so equal instances have the same ones. Private fields of the instance itself would be
+ * slow: every factory has its own class, more than V8 caches.
+ */
+export class Cache {
+  #c: number[] | undefined;
+  #d: Temporal.ZonedDateTime | null | undefined;
+
+  constructor(temporal?: Temporal.ZonedDateTime | null) {
+    this.#d = temporal;
+  }
+
+  // NOTE: A `Proxy` of the caches (Vue) has no private fields, it gets new ones, thrown away after
+  // the read.
+  static of(instance: yuga.Yuga): Cache {
+    const cache = (<Writable>instance).$h;
+
+    return #c in cache ? cache : new Cache();
+  }
+
+  static fields(instance: yuga.Yuga): number[] {
+    return (Cache.of(instance).#c ??= fieldsAt(instance.$e, instance.$z));
+  }
+
+  static zoned(instance: yuga.Yuga): Temporal.ZonedDateTime | null {
+    // NOTE: `yugajs/addons/custom-chronology` makes a parsed instance invalid, the cache aside.
+    return instance.$e === instance.$e
+      ? (Cache.of(instance).#d ??= fromEpoch(instance.$e, instance.$z))
+      : null;
+  }
+
+  /**
+   * The `Temporal.ZonedDateTime` of an instance, if it's built.
+   */
+  static built(instance: yuga.Yuga): Temporal.ZonedDateTime | null | undefined {
+    return Cache.of(instance).#d;
+  }
+}
+
+/**
+ * The unit fields of an instance and its offset (see `fieldsAt`), all of them computed together on
+ * the first read of any (the cascade).
  */
 export const fieldsOf = (instance: yuga.Yuga): number[] =>
-  ((<Writable>instance).$c ??= fieldsAt(instance.$e, instance.$z));
+  (<Writable>instance).$c ?? Cache.fields(instance);
 
 /**
  * The wall-clock values of an instance.

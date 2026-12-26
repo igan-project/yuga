@@ -2500,14 +2500,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // duration (RFC 5545), which ends at the start of the next day (a day whose midnight is skipped by a
       // DST change starts later than 00:00, and is shorter than 24 hours). `recurrenceConflicts` reads it too.
       declare $a: [number, number] | null;
-      // NOTE: The compiled rule (`undefined` when invalid), and the occurrences of a rule with a `count`
-      // (from its start, expanded as far as a query needs them, `$g` is what's left to expand).
+      // NOTE: The compiled rule (`undefined` when invalid).
       declare $r: Compiled;
-      declare $f: Recurrence | undefined;
-      declare $c: yugaType.Yuga<Id>[] | undefined;
-      declare $g: Iterator<yugaType.Yuga<Id>, void> | undefined;
-      // NOTE: Whether the expansion of `$g` ended at a safety cap.
-      declare $k: boolean | undefined;
       // NOTE: Whether the rule was made strict: `with` (so `tz` and `locale`) checks the same.
       declare $s: boolean;
 
@@ -2539,6 +2533,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           // NOTE: The options as given (an object, so reading an option of an invalid rule doesn't throw).
           this.options = <yugaType.RecurrenceRule<Id>>input;
         }
+      }
+
+      $capped(): boolean {
+        return !!expansions.get(this)?.capped;
       }
 
       // NOTE: The moment of a date a query takes: a wall-clock value (a string without an offset) is
@@ -3120,28 +3118,43 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
     }
 
+    // NOTE: What queries compute on a rule is kept beside it, not on it: a rule can be frozen, and
+    // querying it doesn't make it unequal (deep equality) to an equal one. `rest` is what's left to
+    // expand of a rule with a `count`, `capped` whether the expansion ended at a safety cap.
+    const expansions = new WeakMap<
+      Recurrence,
+      {
+        cache: yugaType.Yuga<Id>[];
+        rest: Iterator<yugaType.Yuga<Id>, void> | undefined;
+        capped: boolean;
+      }
+    >();
+    const uncappedRules = new WeakMap<Recurrence, Recurrence>();
+
     /**
      * The occurrence of a rule with a `count` at an index, `undefined` past the last one.
      *
      * NOTE: perf, expanded once and cached on the rule as far as a query needs.
      */
     const cachedAt = (recurrence: Recurrence, at: number): yugaType.Yuga<Id> | undefined => {
-      let cache = recurrence.$c;
+      let expansion = expansions.get(recurrence);
 
-      if (!cache) {
-        cache = recurrence.$c = [];
-        recurrence.$g = counted(recurrence.$r);
+      if (!expansion) {
+        expansion = { cache: [], rest: counted(recurrence.$r), capped: false };
+        expansions.set(recurrence, expansion);
       }
 
-      while (cache.length <= at && recurrence.$g) {
+      const { cache } = expansion;
+
+      while (cache.length <= at && expansion.rest) {
         cut = false;
 
-        const { done, value } = recurrence.$g.next();
+        const { done, value } = expansion.rest.next();
 
         if (done) {
-          recurrence.$g = undefined;
+          expansion.rest = undefined;
           // NOTE: A `count` past `maximumOccurrences` is cut there too.
-          recurrence.$k =
+          expansion.capped =
             cut ||
             (cache.length >= recurrence.$r.maximumOccurrences &&
               recurrence.$r.count! > cache.length);
@@ -3149,7 +3162,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       // NOTE: The search read to the end of a rule that was cut.
-      if (cache.length <= at && recurrence.$k) cut = true;
+      if (cache.length <= at && expansion.capped) cut = true;
 
       return cache[at];
     };
@@ -4155,22 +4168,22 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (count === null || count <= maximumOccurrences) return rule;
 
-      if (!rule.$f) {
+      let own = uncappedRules.get(rule);
+
+      if (!own) {
         const profile = profileOf(rule);
         const end = profile.shape ? endOf(rule, profile) : false;
 
-        rule.$f = Object.assign(Object.create(rule), {
+        own = <Recurrence>Object.assign(Object.create(rule), {
           $r:
             typeof end === "number"
               ? { ...rule.$r, count: null, until: mathMin(end, rule.$r.until) }
               : { ...rule.$r, maximumOccurrences: 2e5 },
-          $c: undefined,
-          $g: undefined,
-          $k: undefined,
         });
+        uncappedRules.set(rule, own);
       }
 
-      return rule.$f!;
+      return own;
     };
 
     /**

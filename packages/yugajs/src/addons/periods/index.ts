@@ -3,7 +3,7 @@ import { diff } from "yugajs/addons/diff";
 import { format as formatAddon } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
 import { weekOfYear } from "../../shared/week-year.js";
-import { hasCalendar, type Writable } from "../../internal.js";
+import { fieldsAt, hasCalendar, type Writable } from "../../internal.js";
 import { dayOf, isoOf } from "./days.js";
 
 type Instance = yugaType.Yuga;
@@ -546,10 +546,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: An invalid instance has the invalid fields.
       if (!instance.$v) return undefined;
 
-      writable.$c = undefined;
-      instance.year();
-
-      const f = writable.$c!;
+      const f = (writable.$c = fieldsAt(writable.$e, writable.$z));
       const day = dayOf(f[0]!, f[1]! + 1, f[2]!);
       let time = ((f[3]! * 60 + f[4]!) * 60 + f[5]!) * 1e3 + f[6]! - p.dayTime;
       let start = day;

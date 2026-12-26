@@ -16,7 +16,6 @@ import {
   wallOf,
   systemWindowOf,
   type Wall,
-  type Writable,
 } from "../../internal.js";
 
 /**
@@ -144,7 +143,7 @@ export const boundsOf = (
     // the same as `add`.
     return size > 1 &&
       ($z
-        ? (<Writable>instance).$c![9]
+        ? fieldsOf(instance)[9]
         : epoch === epoch &&
           ((window = systemWindowOf(instance)), start < window[0] || next >= window[1]))
       ? $z || !isDateBacked()
