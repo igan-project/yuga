@@ -438,8 +438,12 @@ const fromMatch = (
 
     if (apply) {
       (later ??= []).push([apply, raw]);
+    } else if (at === 1 || at === 2) {
+      // NOTE: A zero month or day is one the format doesn't have (the first, or today's without a
+      // year), the same as Day.js. "00" doesn't roll back, strict parsing still rejects it.
+      wall[at] = value ? value - +(at === 1) : undefined;
     } else if (at !== undefined) {
-      wall[at] = at === 1 ? value - 1 : value;
+      wall[at] = value;
     } else if (token === "X" || token === "x") {
       // NOTE: Epoch milliseconds out of range are invalid, the same as a number parsable. The other
       // tokens are still read, an offset after it (`X Z`) is kept.
