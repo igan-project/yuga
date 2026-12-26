@@ -212,6 +212,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       duration: {
+        Requires: Id;
         /**
          * A duration of the factory, what a rule reads its `duration` as.
          */
@@ -930,8 +931,11 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const Own = { Duration: class extends Duration {} }.Duration;
 
     Own.prototype.$f = yuga;
+    // NOTE: A number is no unit: `Array#map` passes the index.
     yuga.duration = (input, unit) =>
-      <yugaType.Duration<Id>>new Own(input, unit, yuga.locale(), yuga);
+      <yugaType.Duration<Id>>(
+        new Own(input, typeof unit === "number" ? undefined : unit, yuga.locale(), yuga)
+      );
     yuga.isDuration = <typeof yuga.isDuration>isDuration;
 
     // NOTE: A duration of another factory is copied with its parts as this factory's own before an

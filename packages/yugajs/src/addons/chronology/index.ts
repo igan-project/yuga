@@ -62,6 +62,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       chronology: {
+        Requires: Id;
         Yuga: {
           /**
            * The calendar of the instance, its chronology (`"persian"`, `"islamic-umalqura"`,

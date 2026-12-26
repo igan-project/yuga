@@ -22,6 +22,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       inputs: {
+        Requires: Id;
         /**
          * More kinds of input, `yuga()` parses them (see `yuga.$.parse`).
          */
@@ -123,6 +124,8 @@ const parse = (
   return factory.$.fromWall([year, month - 1, day, hour, minute, second, millisecond], timeZone);
 };
 
+type Id = "inputs" | "setters";
+
 /**
  * Adds more kinds of input to `yuga(x)`, and sets and adds by object. Day.js's `arraySupport`,
  * `bigIntSupport`, `objectSupport` and `plainDateSupport` plugins in one addon:
@@ -148,10 +151,7 @@ const parse = (
  * the same as Day.js. Years 0-99 stay as written, Day.js reads them as 19xx (but `year: 0` is the
  * current year, also the same).
  */
-export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<
-  undefined,
-  "inputs" | "setters"
->(
+export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefined, Id>(
   (_, Class, factory) => {
     const { handlers } = factory.$;
 

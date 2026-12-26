@@ -543,3 +543,23 @@ describe("parseZone in another chronology", () => {
     );
   });
 });
+
+describe("parseZone passed to map", () => {
+  // NOTE: Its type takes no number second, `map` calls it with one in JavaScript.
+  const parse: (value: string | number) => ReturnType<typeof yuga.parseZone> = yuga.parseZone;
+
+  it("should ignore the index and the array", () => {
+    const values = [
+      "2024-01-01T10:00:00+05:00",
+      "2024-02-02T10:00:00-03:00",
+      "2024-03-03T10:00:00+01:00",
+    ];
+
+    expect(values.map(parse).map((instance) => instance.utcOffset())).toEqual([300, -180, 60]);
+    expect(values.map(parse).map((instance) => instance.locale())).toEqual(["en", "en", "en"]);
+  });
+
+  it("should ignore them for numbers too", () => {
+    expect([1e12, 2e12].map(parse).map(Number)).toEqual([1e12, 2e12]);
+  });
+});
