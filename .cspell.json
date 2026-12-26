@@ -11,6 +11,7 @@
   "dictionaries": ["words"],
   "useGitignore": true,
   "ignorePaths": [
+    "packages/yugajs/types-snapshot.txt",
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
     "**/package.json",
