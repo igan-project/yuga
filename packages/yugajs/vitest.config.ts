@@ -4,6 +4,7 @@ import { defineConfig } from "vitest/config";
 import { globSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { fromRoot, resolve, timeZone, unit, unitTests } from "./vitest.unit.ts";
 import UniqueNames from "./tests/shared/unique-names.ts";
+import { failedJobs } from "./tests/report/jobs.ts";
 
 // NOTE: An app's view of the built types (`pnpm build` first, see `tests/types/tsconfig.json`). One
 // project per file, with a tsconfig of its own that lists only that file: an extension's types are
@@ -83,6 +84,17 @@ export default defineConfig({
         },
       },
       ...typeProjects,
+      // NOTE: CI's `reports` job only (`REPORT_JOBS`): a failed test for every test job that didn't
+      // pass, none when all did (the project has no files then).
+      {
+        test: {
+          name: "jobs",
+          include:
+            process.env["REPORT_JOBS"] && failedJobs(fromRoot(".job-passed")).length > 0
+              ? ["tests/report/jobs.test.ts"]
+              : [],
+        },
+      },
       {
         test: {
           name: "bundle",
@@ -153,7 +165,16 @@ export default defineConfig({
             provider: playwright({
               contextOptions: { timezoneId: timeZone, locale: "en-US" },
             }),
-            instances: [{ browser: "chromium" }, { browser: "firefox" }, { browser: "webkit" }],
+            instances: [
+              { browser: "chromium" },
+              { browser: "firefox" },
+              { browser: "webkit" },
+              // NOTE: CI's macOS job (`WEBKIT_MACOS`), and the report (`REPORT`), which merges its
+              // results into a project of their own.
+              ...(process.env["WEBKIT_MACOS"] || process.env["REPORT"]
+                ? [{ browser: "webkit" as const, name: "browser (webkit, macOS)" }]
+                : []),
+            ],
           },
         },
       },
