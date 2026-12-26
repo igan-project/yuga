@@ -208,6 +208,45 @@ void yuga.with([optionalConfig, { suffix: "!" }]);
 // @ts-expect-error -- a required config is only accepted with its config.
 void yuga.with([extension]);
 
+// NOTE: A callback of a required config takes its parameters' types from the addon, in one entry.
+const callbackConfig = defineAddon<{ f: (n: number) => string }, "callbackConfig">(() => {});
+void yuga.with([
+  callbackConfig,
+  {
+    f: (n) => {
+      expectTypeOf(n).toEqualTypeOf<number>();
+      return n.toFixed();
+    },
+  },
+]);
+
+const nestedConfig = defineAddon<{ deep: { n: number; f: (n: number) => string } }, "nestedConfig">(
+  () => {}
+);
+void yuga.with([
+  nestedConfig,
+  {
+    deep: {
+      n: 1,
+      f: (n) => {
+        expectTypeOf(n).toEqualTypeOf<number>();
+        return n.toFixed();
+      },
+    },
+  },
+]);
+
+// NOTE: The same on a factory made by `with`.
+void yuga.with(optionalConfig).with([
+  callbackConfig,
+  {
+    f: (n) => {
+      expectTypeOf(n).toEqualTypeOf<number>();
+      return n.toFixed();
+    },
+  },
+]);
+
 // An instance.
 day.clone();
 // @ts-expect-error -- yugajs/addons/get.
