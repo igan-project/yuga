@@ -50,7 +50,7 @@ const wallBoundsOf = (
   size: number
 ): [number, number] => {
   const smallestUnit = size > 6e4 ? "hour" : size > 1e3 ? "minute" : "second";
-  const at = (ms: number) => fromEpoch(ms, timeZone)!;
+  const at = (ms: number) => fromEpoch(ms, timeZone);
   const floorOf = (instant: Temporal.ZonedDateTime) =>
     instant.round({ smallestUnit, roundingMode: "floor" });
   // NOTE: The wall clock truncated to the unit, as a number of units (the offsets are in seconds and

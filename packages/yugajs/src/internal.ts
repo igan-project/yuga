@@ -290,18 +290,13 @@ const readSystemZone = (): string => {
 };
 
 /**
- * Builds the zoned date time of epoch milliseconds, `null` when invalid. An `undefined` time zone
- * is the system's (`systemZoneId`, at the epoch).
+ * Builds the zoned date time of valid epoch milliseconds. An `undefined` time zone is the system's
+ * (`systemZoneId`, at the epoch).
  *
  * NOTE: This is the only place instances build a `Temporal.ZonedDateTime`, see `Yuga#$T`.
  */
-export const fromEpoch = (
-  epoch: number,
-  timeZone: string | undefined
-): Temporal.ZonedDateTime | null =>
-  epoch === epoch
-    ? new Temporal.ZonedDateTime(BigInt(epoch) * 1_000_000n, timeZone ?? systemZoneId(epoch))
-    : null;
+export const fromEpoch = (epoch: number, timeZone: string | undefined): Temporal.ZonedDateTime =>
+  new Temporal.ZonedDateTime(BigInt(epoch) * 1_000_000n, timeZone ?? systemZoneId(epoch));
 
 /**
  * The 400 years (146,097 days, a whole number of weeks) after which the calendar repeats itself, in

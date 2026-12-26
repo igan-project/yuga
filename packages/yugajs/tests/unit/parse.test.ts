@@ -1219,22 +1219,22 @@ describe("Bad input", () => {
   });
 });
 
+// NOTE: A `Date` of another realm (`vm`, an iframe, jsdom) has another prototype, in a browser and
+// Node alike.
+const foreignDate = (time: number): Date => {
+  const date = new Date(time);
+
+  Object.setPrototypeOf(date, { getTime: Date.prototype.getTime.bind(date) });
+
+  return date;
+};
+
 describe("Dates of another realm", () => {
-  // NOTE: A `Date` of another realm (`vm`, an iframe, jsdom) has another prototype, in a browser and
-  // Node alike.
-  const foreign = (time: number): Date => {
-    const date = new Date(time);
-
-    Object.setPrototypeOf(date, { getTime: Date.prototype.getTime.bind(date) });
-
-    return date;
-  };
-
   it("should read a Date that isn't an instance of this realm's Date", () => {
-    expect(foreign(5)).not.toBeInstanceOf(Date);
-    expect(base(foreign(5)).valueOf()).toBe(5);
-    expect(base.utc(foreign(5)).valueOf()).toBe(5);
-    expect(base(5).add(1, "ms").valueOf()).toBe(base(foreign(5)).add(1, "ms").valueOf());
+    expect(foreignDate(5)).not.toBeInstanceOf(Date);
+    expect(base(foreignDate(5)).valueOf()).toBe(5);
+    expect(base.utc(foreignDate(5)).valueOf()).toBe(5);
+    expect(base(5).add(1, "ms").valueOf()).toBe(base(foreignDate(5)).add(1, "ms").valueOf());
   });
 
   it("should read a Date made before a mock replaced Date", () => {

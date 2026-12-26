@@ -330,7 +330,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       ) {
         writable.$e = NaN;
         writable.$c = undefined;
-        
+
         return undefined;
       }
 
@@ -352,7 +352,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         // NOTE: A date the calendar can't give is an invalid instance.
         writable.$e = NaN;
         writable.$c = undefined;
-        
+
         return undefined;
       }
 

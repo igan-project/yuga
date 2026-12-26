@@ -1,4 +1,5 @@
 import { conversions } from "@/addons/conversions/index.js";
+
 import { bounds } from "@/addons/bounds/index.js";
 import { format } from "@/addons/format/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
@@ -11,6 +12,14 @@ import quarterPlugin from "dayjs/plugin/quarterOfYear.js";
 import utcPlugin from "dayjs/plugin/utc.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import bigIntSupportPlugin from "dayjs/plugin/bigIntSupport.js";
+
+const readObject = (object: object) =>
+  base
+    .with(
+      customParseFormat,
+      inputs
+    )(object as never)
+    .format("YYYY-MM-DD HH:mm:ss.SSS");
 
 describe("arrays and objects", () => {
   dayjs.extend(utcPlugin);
@@ -440,9 +449,21 @@ describe("arrays and objects", () => {
       { _seconds: 1_700_000_000, _nanoseconds: 0 },
     ])("should be invalid for an object with a key that isn't a unit (%o)", (object) => {
       expect(yuga(object as never).isValid()).toBe(false);
-      expect(yuga().set(object as never).isValid()).toBe(false);
-      expect(yuga().add(object as never).isValid()).toBe(false);
-      expect(yuga().subtract(object as never).isValid()).toBe(false);
+      expect(
+        yuga()
+          .set(object as never)
+          .isValid()
+      ).toBe(false);
+      expect(
+        yuga()
+          .add(object as never)
+          .isValid()
+      ).toBe(false);
+      expect(
+        yuga()
+          .subtract(object as never)
+          .isValid()
+      ).toBe(false);
     });
 
     it("should ignore a key without a value", () => {
@@ -452,12 +473,21 @@ describe("arrays and objects", () => {
     });
 
     it("should read the objects of toObject() of Day.js and Moment.js, and of Luxon", () => {
-      const read = (object: object) => yuga(object as never).format("YYYY-MM-DD HH:mm:ss.SSS");
       const fields = { years: 2024, months: 4, date: 15, hours: 10, minutes: 20 };
 
-      expect(read({ ...fields, seconds: 30, milliseconds: 40 })).toBe("2024-05-15 10:20:30.040");
+      expect(readObject({ ...fields, seconds: 30, milliseconds: 40 })).toBe(
+        "2024-05-15 10:20:30.040"
+      );
       expect(
-        read({ year: 2024, month: 4, day: 15, hour: 10, minute: 20, second: 30, millisecond: 40 })
+        readObject({
+          year: 2024,
+          month: 4,
+          day: 15,
+          hour: 10,
+          minute: 20,
+          second: 30,
+          millisecond: 40,
+        })
       ).toBe("2024-05-15 10:20:30.040");
     });
   });

@@ -1373,11 +1373,11 @@ describe("Frozen and compared instances", () => {
 
   it("should keep equal instances equal whichever was read", () => {
     const read = yuga("2024-03-01");
-    const fresh = yuga("2024-03-01");
+    const unread = yuga("2024-03-01");
 
     expect(read.year()).toBe(2024);
-    expect(read).toStrictEqual(fresh);
-    expect(read.clone()).toStrictEqual(fresh);
+    expect(read).toStrictEqual(unread);
+    expect(read.clone()).toStrictEqual(unread);
     expect(read).not.toStrictEqual(yuga("2024-03-02"));
   });
 });
