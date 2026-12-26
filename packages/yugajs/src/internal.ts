@@ -791,7 +791,7 @@ export class Cache {
   static of(instance: yuga.Yuga): Cache {
     const cache = (<Writable>instance).$h;
 
-    return cache && #c in cache ? cache : new Cache();
+    return #c in (cache || {}) ? cache : new Cache();
   }
 
   static fields(instance: yuga.Yuga): number[] {
