@@ -1,21 +1,29 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 
+/**
+ * Every spelling of the date unit.
+ */
+type DateSpelling =
+  | "D"
+  | "date"
+  | "dates"
+  | Capitalize<"date" | "dates">
+  | Uppercase<"date" | "dates">;
+
 declare module "yugajs" {
   export namespace yuga {
-    /**
-     * The options of `diff`, a boolean is the same as `{ float }` (Day.js's third argument).
-     */
     /**
      * The unit of `diff` and of an interval's `length`: a unit written as one that spells the date
      * (`"date"`, `"D"`), which they measure in milliseconds as Day.js does, is refused. A value of
      * type `yuga.Unit` isn't.
      */
-    export type DiffUnit<U extends yuga.Unit> = [U] extends [
-      "D" | "date" | "dates" | Capitalize<"date" | "dates"> | Uppercase<"date" | "dates">,
-    ]
-      ? never
+    export type DiffUnit<U extends yuga.Unit> = [U] extends [DateSpelling]
+      ? Exclude<yuga.Unit, DateSpelling>
       : U;
 
+    /**
+     * The options of `diff`, a boolean is the same as `{ float }` (Day.js's third argument).
+     */
     export interface DiffOptions {
       /**
        * Keep the fraction instead of truncating toward zero.
