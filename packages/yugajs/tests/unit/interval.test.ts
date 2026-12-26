@@ -65,7 +65,7 @@ diffProto["diff"] = function (
   this: yugaType.Yuga,
   that: yugaType.Yuga,
   unit: string,
-  ...rest: unknown[]
+  ...rest: boolean[]
 ) {
   return unit === "decade"
     ? decade(this) - decade(yuga(that))
@@ -1040,7 +1040,7 @@ describe("Changing", () => {
   it("should be frozen", () => {
     expect(Object.isFrozen(value)).toBe(true);
     expect(() => {
-      (<{ start: unknown }>value).start = null;
+      Object.assign(value, { start: null });
     }).toThrow(TypeError);
   });
 
@@ -2301,7 +2301,8 @@ describe("Output", () => {
       expect(range({ dateStyle: "full" })).toBe(expected({ timeZone: zone, dateStyle: "full" }));
       expect(
         range({
-          hour: <"numeric">(<unknown>{ toString: () => "numeric" }),
+          // @ts-expect-error an object that prints as "numeric"
+          hour: { toString: () => "numeric" },
         })
       ).toBe(inOther);
     }
@@ -2424,7 +2425,7 @@ describe("Bad input", () => {
   /**
    * Values no method may throw for.
    */
-  const exotic: unknown[] = [
+  const exotic = [
     undefined,
     null,
     0,
@@ -2483,8 +2484,13 @@ describe("Bad input", () => {
       -8.64e15,
     ];
     const sizes = [...numbers, yuga.duration(1, "day"), yuga.duration(Number.NaN), { days: 1 }, {}];
-    const kinds = new Map<string, [unknown[], unknown[]]>(
-      Object.entries<[unknown[], unknown[]]>({
+    type Value =
+      | (typeof exotic)[number]
+      | (typeof strings)[number]
+      | (typeof sizes)[number]
+      | boolean;
+    const kinds = new Map<string, [Value[], Value[]]>(
+      Object.entries<[Value[], Value[]]>({
         length: [strings, [undefined, true, false]],
         count: [strings, [undefined]],
         format: [strings, strings],
@@ -2509,13 +2515,16 @@ describe("Bad input", () => {
         for (const first of firsts)
           for (const second of seconds) {
             expect(() => {
-              const result = (<(...args: unknown[]) => unknown>receiver[name])(first, second);
+              const result = (<(...args: Value[]) => Value | Iterable<Value>>receiver[name])(
+                first,
+                second
+              );
 
               // NOTE: A generator runs on its first steps.
               if (result && typeof result === "object" && Symbol.iterator in result) {
                 let count = 0;
 
-                for (const _ of <Iterable<unknown>>result) if (++count > 3) break;
+                for (const _ of <Iterable<Value>>result) if (++count > 3) break;
               }
             }).not.toThrow();
           }
@@ -2701,7 +2710,9 @@ describe.runIf(inspect)("inspect", () => {
   it("should inspect without core's hook", () => {
     useSystemZone("America/New_York");
 
-    const prototype = <Record<symbol, unknown>>(<unknown>Yuga.prototype);
+    const prototype = <typeof Yuga.prototype & Record<symbol, (() => string) | undefined>>(
+      Yuga.prototype
+    );
     const key = Symbol.for("nodejs.util.inspect.custom");
     const hook = prototype[key];
 

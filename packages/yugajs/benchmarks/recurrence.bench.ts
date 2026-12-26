@@ -76,7 +76,7 @@ describe("Recurrence", () => {
 // both ways (`$x.force` is the hook of the tests that makes it generate): calculated, the time is
 // about the same whatever the distance or the `COUNT`.
 describe("Recurrence conflicts", () => {
-  const hooks = (<{ $x: { force: boolean } }>(<unknown>yuga.recurrence)).$x;
+  const hooks = (<typeof yuga.recurrence & { $x: { force: boolean } }>yuga.recurrence).$x;
   const utcLine = "DTSTART:20240101T000000Z\nRRULE:";
   const pairs: Record<string, [string, string]> = {
     "hourly against daily, 100 years": [

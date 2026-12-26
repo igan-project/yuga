@@ -492,7 +492,17 @@ describe.runIf(stats)("durationInput edge cases (FC_STATS=1)", () => {
 });
 
 // NOTE: Arguments of every invalid kind of the declared types.
-const badArguments: unknown[] = [
+type BadArgument =
+  | bigint
+  | number
+  | string
+  | null
+  | undefined
+  | Record<string, never>
+  | []
+  | yugaType.Duration<"durationFormat" | "duration">;
+
+const badArguments: BadArgument[] = [
   0n,
   10n ** 30n,
   null,
@@ -514,7 +524,7 @@ const badArguments: unknown[] = [
  */
 const callsOf = (
   subject: yugaType.Duration<"durationFormat" | "duration">
-): ((value: unknown) => unknown)[] => [
+): ((value: BadArgument) => string)[] => [
   (value) => subject.format(<never>value),
   (value) => subject.format("h", <never>value),
   (value) =>

@@ -22,8 +22,8 @@ describe("Calendar systems", () => {
   const persian = yuga(date).chronology("persian");
   const persianZoned = yuga.tz(date, zone).chronology("persian");
   const hebrew = yuga(date).chronology("hebrew");
-  const jalali = (<{ calendar(id: string): ReturnType<typeof dayjs> }>(
-    (<unknown>dayjs(date))
+  const jalali = (<ReturnType<typeof dayjs> & { calendar(id: string): ReturnType<typeof dayjs> }>(
+    dayjs(date)
   )).calendar("jalali");
   const temporal = persian.toTemporal()!.withCalendar("persian");
   const temporalZoned = persianZoned.toTemporal()!.withCalendar("persian");
@@ -36,7 +36,7 @@ describe("Calendar systems", () => {
     compare({
       yugajs: () => yuga(date).chronology("persian").year(),
       dayjs: () =>
-        (<{ calendar(id: string): ReturnType<typeof dayjs> }>(<unknown>dayjs(date)))
+        (<ReturnType<typeof dayjs> & { calendar(id: string): ReturnType<typeof dayjs> }>dayjs(date))
           .calendar("jalali")
           .year(),
       temporal: () =>

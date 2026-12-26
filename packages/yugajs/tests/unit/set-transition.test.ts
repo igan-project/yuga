@@ -202,9 +202,9 @@ const nearTransition = fc
 const mockTransitions = (zone: string) => {
   const step = 432e5;
   const { prototype } = Temporal.ZonedDateTime;
-  const getTimeZoneTransition = <(this: Temporal.ZonedDateTime, direction: string) => unknown>(
-    prototype.getTimeZoneTransition
-  );
+  const getTimeZoneTransition = <
+    (this: Temporal.ZonedDateTime, direction: string) => Temporal.ZonedDateTime | null
+  >prototype.getTimeZoneTransition;
 
   return vi.spyOn(prototype, "getTimeZoneTransition").mockImplementation(<
     typeof prototype.getTimeZoneTransition
@@ -279,9 +279,9 @@ describe("set across a change of offset", () => {
     const step = 432e5;
     const { prototype } = Temporal.ZonedDateTime;
     // NOTE: The core only passes a direction, not the options object of the last overload.
-    const getTimeZoneTransition = <(this: Temporal.ZonedDateTime, direction: string) => unknown>(
-      prototype.getTimeZoneTransition
-    );
+    const getTimeZoneTransition = <
+      (this: Temporal.ZonedDateTime, direction: string) => Temporal.ZonedDateTime | null
+    >prototype.getTimeZoneTransition;
     const spy = vi.spyOn(prototype, "getTimeZoneTransition").mockImplementation(<
       typeof prototype.getTimeZoneTransition
     >function (this: Temporal.ZonedDateTime, direction: string) {

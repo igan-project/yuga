@@ -18,14 +18,14 @@ interface TimeInterval {
 // Day.js (`dayjs` is CommonJS), and the types it adds are declared here.
 // NOTE: `module.createRequire` is typed here, the project doesn't load Node.js's types.
 const { createRequire } = (<
-  {
+  typeof globalThis & {
     process: {
       getBuiltinModule(id: "node:module"): {
         createRequire(from: string): (id: string) => { default: PluginFunc };
       };
     };
   }
->(<unknown>globalThis)).process.getBuiltinModule("node:module");
+>globalThis).process.getBuiltinModule("node:module");
 const require = createRequire(import.meta.url);
 const timeInterval = require("dayjs-plugin-time-interval").default;
 const { yuga: base } = libraries;

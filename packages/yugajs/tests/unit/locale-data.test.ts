@@ -352,7 +352,9 @@ describe("Bad input", () => {
   it("should update a locale after a partial object was merged into it", () => {
     yuga.define({ locales: { en: <never>{ custom: 1 } } });
     expect(yuga.updateLocale("en", { weekStart: 1 })?.weekStart).toBe(1);
-    expect((<{ custom?: unknown }>yuga.locales["en"]).custom).toBe(1);
+    expect((<(typeof yuga.locales)[string] & { custom?: number }>yuga.locales["en"]).custom).toBe(
+      1
+    );
     expect(yuga.locales["en"]!.months[0]).toBe("January");
     yuga.updateLocale("en", { weekStart: 0 });
   });
@@ -376,16 +378,16 @@ describe("Bad input", () => {
       locales: { "xx-merge": <never>{ ...yuga.en, own: { a: 1 }, fn: () => "x", nul: null } },
     });
     const value = { b: 2 };
-    const updated = <Record<string, unknown>>(
-      (<unknown>(
-        yuga.updateLocale("xx-merge", <never>{ own: "text", fn: value, nul: value, fresh: value })
-      ))
+    type Merged = (typeof yuga.locales)[string] &
+      Record<"own" | "fn" | "nul" | "fresh", string | typeof value>;
+    const updated = <Merged>(
+      yuga.updateLocale("xx-merge", <never>{ own: "text", fn: value, nul: value, fresh: value })
     );
 
-    expect(updated["own"]).toBe("text");
-    expect(updated["fn"]).toBe(value);
-    expect(updated["nul"]).toBe(value);
-    expect(updated["fresh"]).toBe(value);
+    expect(updated.own).toBe("text");
+    expect(updated.fn).toBe(value);
+    expect(updated.nul).toBe(value);
+    expect(updated.fresh).toBe(value);
   });
 
   it("should define updated properties as plain, writable ones", () => {

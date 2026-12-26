@@ -331,11 +331,19 @@ describe("Manipulate", () => {
     it("should coerce numeric strings", () => {
       const instance = yuga("2024-05-15");
 
-      expect(+instance.add("2" as unknown as number, "d")).toBe(
-        +dayjs("2024-05-15").add("2" as unknown as number, "d")
+      expect(
+        // @ts-expect-error a numeric string
+        +instance.add("2", "d")
+      ).toBe(
+        // @ts-expect-error a numeric string
+        +dayjs("2024-05-15").add("2", "d")
       );
-      expect(+instance.subtract("2" as unknown as number, "M")).toBe(
-        +dayjs("2024-05-15").subtract("2" as unknown as number, "M")
+      expect(
+        // @ts-expect-error a numeric string
+        +instance.subtract("2", "M")
+      ).toBe(
+        // @ts-expect-error a numeric string
+        +dayjs("2024-05-15").subtract("2", "M")
       );
     });
 
@@ -1173,9 +1181,9 @@ describe("Manipulate", () => {
       for (const [name, unit] of Object.entries(units)) {
         for (const value of [0, 1, 5, 11, 31, 59, 61, 100, 2020, -1, 1.5, NaN]) {
           const instance = yuga(at);
-          const accessor = (<Record<string, (value: number) => base.Yuga<"bounds">>>(
-            (<unknown>instance)
-          ))[name]!;
+          const accessor = (<
+            typeof instance & Record<string, (value: number) => base.Yuga<"bounds">>
+          >instance)[name]!;
 
           expect(accessor.call(instance, value).valueOf()).toBe(
             instance.set(unit, value).valueOf()
@@ -1199,9 +1207,9 @@ describe("Manipulate", () => {
       ] as const;
       for (const [name, unit] of calls) {
         const instance = yuga("2024-05-15T10:20:30.040Z");
-        const accessor = (<Record<string, (value?: number) => { valueOf(): number }>>(
-          (<unknown>instance)
-        ))[name]!;
+        const accessor = (<
+          typeof instance & Record<typeof name, (value?: number) => { valueOf(): number }>
+        >instance)[name];
 
         expect(accessor.call(instance, 3).valueOf()).toBe(instance.set(unit, 3).valueOf());
       }

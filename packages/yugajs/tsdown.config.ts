@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineConfig, type UserConfig } from "tsdown";
+import { defineConfig, type Rolldown } from "tsdown";
 
 // NOTE: These augment the `yuga` namespace that core's types use (`Locale`, `Fields`, `Utils`,
 // `Extension`, `Plugin`…). Core doesn't import them, so `dist/index.d.ts` references them for apps to
@@ -52,7 +52,7 @@ const letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const importOfIndex = /(^|[;}\n])import\{([^}]*)\}from"((?:\.\.?\/)+index\.js)"/g;
 const specifier = /(["'`])(\.\.?\/[^"'`]*)\1/g;
 
-const coreInIndex: Extract<NonNullable<UserConfig["plugins"]>, unknown[]>[number] = {
+const coreInIndex: Rolldown.Plugin = {
   name: "core-in-index",
   async resolveId(source, importer, options) {
     if (!importer || !source.startsWith(".") || coreFiles.has(importer) || importer === sourceIndex)

@@ -25,7 +25,8 @@ const read = (instance: yugaType.Yuga<"format">) => [
 
 // NOTE: Typed with the addon, it is what this block calls without: the types only take a format
 // with it, and the runtime is core's.
-const base = <yugaType.Factory<"format" | "customParseFormat">>(<unknown>plain.with(formatAddon));
+const formatted = plain.with(formatAddon);
+const base = <yugaType.Factory<"format" | "customParseFormat"> & typeof formatted>formatted;
 
 describe("core without custom-parse-format", () => {
   // NOTE: Each instance is read in full while the file is collected, before any test runs.

@@ -14,9 +14,9 @@ const near = { roundingMode: "halfExpand" } as const;
 
 const format = (
   ms: number,
-  template?: unknown,
-  precision?: unknown,
-  settings?: unknown,
+  template?: number | string | string[] | typeof bySize | yugaType.DurationFormatSettings | null,
+  precision?: number | string | yugaType.DurationFormatSettings,
+  settings?: yugaType.DurationFormatSettings,
   locale = "en"
 ) =>
   yuga
@@ -185,7 +185,8 @@ describe("duration format", () => {
   it("Should trim", () => {
     const template = "d [d] h [h] m [m] s [s]";
     const duration = 2 * day + 5 * 6e4;
-    const trim = (value: unknown) => format(duration, template, undefined, { trim: value });
+    const trim = (value: yugaType.DurationFormatSettings["trim"]) =>
+      format(duration, template, undefined, { trim: value });
 
     expect(trim(undefined)).toBe("2 d 0 h 5 m 0 s");
     expect(trim("large")).toBe("2 d 0 h 5 m 0 s");
@@ -329,9 +330,9 @@ describe("duration format", () => {
   it("Should use English for a well-formed locale Intl has no data for", () => {
     // NOTE: Not the host's, the formatter is made for "en" (`Intl` takes the host's for "custom").
     const original = Intl.NumberFormat;
-    const tags: unknown[] = [];
+    const tags: (string | string[] | undefined)[] = [];
     const spy = vi.spyOn(Intl, "NumberFormat").mockImplementation(function (
-      this: unknown,
+      this: Intl.NumberFormat,
       locales?: string | string[],
       options?: Intl.NumberFormatOptions
     ) {
@@ -532,10 +533,15 @@ describe("duration format", () => {
       ],
     };
 
-    it.each(Object.entries(modes))("Should round with %s", (roundingMode, [up, down]) => {
-      expect(seconds.map((ms) => format(ms, "s", 0, { roundingMode }))).toEqual(up!.map(String));
-      expect(seconds.map((ms) => format(-ms, "s", 0, { roundingMode }))).toEqual(down!.map(String));
-    });
+    it.each(<[yugaType.DurationFormatSettings["roundingMode"], number[][]][]>Object.entries(modes))(
+      "Should round with %s",
+      (roundingMode, [up, down]) => {
+        expect(seconds.map((ms) => format(ms, "s", 0, { roundingMode }))).toEqual(up!.map(String));
+        expect(seconds.map((ms) => format(-ms, "s", 0, { roundingMode }))).toEqual(
+          down!.map(String)
+        );
+      }
+    );
 
     it("Should round the decimals with the mode", () => {
       expect(format(1250, "s", 1, { roundingMode: "halfEven" })).toBe("1.2");
@@ -560,7 +566,7 @@ describe("duration format", () => {
     });
 
     it("Should carry a rounding into the higher units", () => {
-      for (const roundingMode of ["halfExpand", "ceil", "expand", "halfEven", "halfCeil"]) {
+      for (const roundingMode of <const>["halfExpand", "ceil", "expand", "halfEven", "halfCeil"]) {
         expect(format(59_600, "m:ss", undefined, { trim: false, roundingMode })).toBe("1:00");
         expect(format(3_599_600, "h:mm:ss", undefined, { trim: false, roundingMode })).toBe(
           "1:00:00"
@@ -594,6 +600,7 @@ describe("duration format", () => {
       const expected = format(1500, "s");
 
       for (const precision of [-1, 10, 1.5, Number.NaN, Infinity, -Infinity, 100, 1e21, null])
+        // @ts-expect-error null is not a precision
         expect(format(1500, "s", precision)).toBe(expected);
 
       for (const precision of [-1, 10, 1.5, Number.NaN, Infinity])
@@ -608,6 +615,7 @@ describe("duration format", () => {
       expect(expected).toBe("0:59");
 
       for (const roundingMode of ["", "round", "HALFEXPAND", "half-expand", 1, null, {}, []])
+        // @ts-expect-error not rounding modes
         expect(format(59_600, "m:ss", undefined, { trim: false, roundingMode })).toBe(expected);
     });
   });

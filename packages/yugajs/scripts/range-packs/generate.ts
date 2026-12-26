@@ -136,7 +136,7 @@ const patternsOf = (
   const byWidth = (
     format: Intl.DateTimeFormat,
     items: Item[],
-    parts: [string, string, ...unknown[]][],
+    parts: Probe["ranges"][string][1],
     depth: number,
     style: string,
     option: Intl.DateTimeFormatOptions | undefined,
@@ -427,7 +427,7 @@ const packsOf = (
   console.log("probe keys without a pattern, by locale:", unrepresented);
 
   const FP = { node: probes.node.fields, mac: probes.mac.fields, linux: probes.linux.fields };
-  const conflicts: unknown[][] = [];
+  const conflicts: [string, string, string, string, string][] = [];
 
   /**
    * The maps of a locale: the field texts where an engine writes another (`3` to `7`, `W`, `X` as
@@ -640,7 +640,7 @@ const thinDates: [number, number][][] = [
  */
 const thinShapes = (): Intl.DateTimeFormatOptions[] => {
   const shapes: Intl.DateTimeFormatOptions[] = [];
-  const add = (shape: { [option: string]: unknown }) =>
+  const add = (shape: { [option: string]: string | number | undefined }) =>
     shapes.push(
       Object.fromEntries(
         Object.entries(shape).filter(([, value]) => value)

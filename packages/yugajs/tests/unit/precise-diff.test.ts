@@ -27,12 +27,10 @@ dayjs.extend(dayjsPreciseRange);
 
 const yuga = core.with(preciseDiff, diff, locales);
 
-const moments = <(a: unknown, b: unknown, object?: boolean) => unknown>(
-  (<{ preciseDiff: unknown }>(<unknown>moment)).preciseDiff
-);
-const dayjsPrecise = <(a: unknown, b: unknown, object?: boolean) => unknown>(
-  (<{ preciseDiff: unknown }>(<unknown>dayjs)).preciseDiff
-);
+type Precise<Input> = (a: Input, b: Input, object?: boolean) => string | yugaType.PreciseDiffObject;
+
+const moments = (<typeof moment & { preciseDiff: Precise<moment.Moment> }>moment).preciseDiff;
+const dayjsPrecise = (<typeof dayjs & { preciseDiff: Precise<dayjs.Dayjs> }>dayjs).preciseDiff;
 
 const unitNames = [
   "year",
@@ -164,13 +162,13 @@ const hasFold = (a: yugaType.Yuga, b: yugaType.Yuga): boolean => {
  * count.
  */
 const foldFallback = (
-  error: unknown,
+  error: Error | null,
   a: yugaType.Yuga,
   b: yugaType.Yuga,
   largest: string,
   mode: string
 ): number[] | null => {
-  if (!(error instanceof Error) || error.name !== "AssertionError" || !hasFold(a, b)) return null;
+  if (!error || error.name !== "AssertionError" || !hasFold(a, b)) return null;
 
   try {
     return temporalParts(temporal(a, b, largest, "millisecond", mode, true));
@@ -181,14 +179,14 @@ const foldFallback = (
   }
 };
 
-const objectOf = (plugin: Record<string, unknown>) => ({
-  years: plugin["years"],
-  months: plugin["months"],
-  days: plugin["days"],
-  hours: plugin["hours"],
-  minutes: plugin["minutes"],
-  seconds: plugin["seconds"],
-  firstDateWasLater: plugin["firstDateWasLater"],
+const objectOf = (plugin: yugaType.PreciseDiffObject) => ({
+  years: plugin.years,
+  months: plugin.months,
+  days: plugin.days,
+  hours: plugin.hours,
+  minutes: plugin.minutes,
+  seconds: plugin.seconds,
+  firstDateWasLater: plugin.firstDateWasLater,
 });
 
 /**
@@ -499,7 +497,9 @@ describe("preciseDiff", () => {
             // NOTE: Dates have whole milliseconds, there is nothing to round to the millisecond,
             // but on a fold day (see `foldFallback`) the plain `until` is the oracle.
             const plain =
-              smallest === "millisecond" ? foldFallback(error, a, b, largest, mode) : null;
+              smallest === "millisecond"
+                ? foldFallback(error instanceof Error ? error : null, a, b, largest, mode)
+                : null;
 
             if (!plain) throw error;
 
@@ -575,7 +575,7 @@ describe("preciseDiff", () => {
             // (the second one, in New York) the rounding path has "54 years 9 months 5 days 59
             // minutes 59.999 seconds", `until` (and yuga) "4 days 24 hours 59 minutes 59.999
             // seconds".
-            const plain = foldFallback(error, a, b, largest, mode);
+            const plain = foldFallback(error instanceof Error ? error : null, a, b, largest, mode);
 
             if (!plain || plain.join() === expected.join()) throw error;
 
@@ -766,11 +766,11 @@ describe("preciseDiff", () => {
       "should be the plugins' object unless a month end is passed",
       (first, second) => {
         const ours = yuga.utc(first).preciseDiff(yuga.utc(second), true);
-        const momentObject = <Record<string, unknown>>(
+        const momentObject = <yugaType.PreciseDiffObject>(
           moments(moment.utc(first), moment.utc(second), true)
         );
-        const days = <Record<string, unknown>>(
-          dayjsPrecise((<typeof dayjs>(<unknown>dayjs)).utc(first), dayjs.utc(second), true)
+        const days = <yugaType.PreciseDiffObject>(
+          dayjsPrecise(dayjs.utc(first), dayjs.utc(second), true)
         );
 
         // NOTE: The two addons are the same algorithm.

@@ -130,7 +130,7 @@ describe.each(
   it("should read Temporal's date every day from 1800 to 2200", () => {
     const from = Date.UTC(1800, 0, 1) / 864e5;
     const to = Date.UTC(2200, 0, 1) / 864e5;
-    const mismatches: unknown[] = [];
+    const mismatches: [string, ReturnType<typeof read>, ReturnType<typeof expected>][] = [];
     let plain = plainOf(from, calendar);
 
     const factory = yuga.chronology(calendar);
@@ -151,7 +151,7 @@ describe.each(
   });
 
   it("should read Temporal's date across the range of dates", () => {
-    const mismatches: unknown[] = [];
+    const mismatches: [string, ReturnType<typeof read>, ReturnType<typeof expected>][] = [];
     const factory = yuga.chronology(calendar);
 
     for (let day = -1e8; day <= 1e8; day += 2477) {
@@ -345,7 +345,7 @@ const dateIn = (day: number, calendar: base.Chronology) =>
 
 describe("islamic-umalqura", () => {
   it("should have civil years outside its table (1300 to 1600)", () => {
-    const mismatches: unknown[] = [];
+    const mismatches: [number, string, string][] = [];
     // NOTE: Every day of the years next to the table, and a day every 997 across the range.
     const days = [
       ...Array.from({ length: 1500 }, (_, i) => Date.UTC(1881, 0, 1) / 864e5 + i),
@@ -539,7 +539,7 @@ describe("Month names", () => {
   // NOTE: In every engine, WebKit's too (see `webkit`): the middle of a month is the same month
   // where its calendar is a day off (its Hebrew years on Linux, 5805 has 354 days there).
   it("should name the middle of every Hebrew month of 5780 to 5810 as Intl does", () => {
-    const mismatches: unknown[] = [];
+    const mismatches: [string, number, number, string, string][] = [];
     let count = 0;
 
     for (const locale of ["en", "he"]) {

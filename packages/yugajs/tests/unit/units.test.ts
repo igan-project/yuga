@@ -115,7 +115,7 @@ const unitsOf = (instance: Types.Yuga) => ({
   date: instance.date(),
   month: instance.month(),
   year: instance.year(),
-  week: (<Types.Yuga<"weeks">>(<unknown>instance)).week(),
+  week: (<typeof instance & Types.Yuga<"weeks">>instance).week(),
   quarter: instance.quarter(),
 });
 
@@ -837,7 +837,9 @@ describe("Invalid instances", () => {
           );
         }
       }
-      expect((<Types.Yuga<"weeks">>(<unknown>instance)).week(Number.NaN).isValid()).toBe(false);
+      expect((<typeof instance & Types.Yuga<"weeks">>instance).week(Number.NaN).isValid()).toBe(
+        false
+      );
       expect(instance.quarter(Number.NaN).isValid()).toBe(false);
     }
   });

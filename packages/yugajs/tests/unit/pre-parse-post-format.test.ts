@@ -27,7 +27,8 @@ const dayjsLocale = {
 
 beforeAll(() => {
   yuga.define({ locales: { xx: { ...dayjsLocale, ordinal: (n: number) => n } } });
-  dayjs.locale(<Parameters<typeof dayjs.locale>[0]>(<unknown>dayjsLocale), undefined, true);
+  // @ts-expect-error Day.js's types want a complete locale
+  dayjs.locale(dayjsLocale, undefined, true);
 });
 
 describe("preParsePostFormat", () => {

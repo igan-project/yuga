@@ -52,11 +52,7 @@ dayjs.extend(jalaliday);
  * own `calendar` addon).
  */
 const jalali = (value: dayjs.ConfigType, options?: object): dayjs.Dayjs =>
-  <dayjs.Dayjs>(
-    (<unknown>(
-      (<{ calendar(id: string): unknown }>(<unknown>dayjs(value, options))).calendar("jalali")
-    ))
-  );
+  (<dayjs.Dayjs & { calendar(id: "jalali"): dayjs.Dayjs }>dayjs(value, options)).calendar("jalali");
 
 /**
  * A fresh `yuga` with the chronology addon, its caches empty (modules loaded again).
@@ -598,7 +594,7 @@ describe("Persian calendar against jalali-plugin-dayjs", () => {
 });
 
 describe("Islamic calendar against moment-hijri", () => {
-  const hijri = <(...args: unknown[]) => Hijri>momentHijri;
+  const hijri = <(...args: Parameters<typeof momentHijri>) => Hijri>momentHijri;
 
   // NOTE: moment-hijri has an Umm al-Qura table of its own: its date is one day later than
   // `Intl`'s `islamic-umalqura` in a bit over half of the days (1410/8/28 is 1990/3/25 there, and
@@ -1692,7 +1688,7 @@ describe("Locale data", () => {
   it("should use the week of the locale and keep the weekdays", () => {
     const date = yuga.utc("2024-03-20T10:20:30").locale("fa").chronology("persian");
     const first =
-      (<{ getWeekInfo(): { firstDay: number } }>(<unknown>new Intl.Locale("fa"))).getWeekInfo()
+      (<Intl.Locale & { getWeekInfo(): { firstDay: number } }>new Intl.Locale("fa")).getWeekInfo()
         .firstDay % 7;
 
     expect(date.startOf("week").day()).toBe(first);
@@ -1731,10 +1727,24 @@ const until = (a: string, b: string) =>
     { largestUnit: "month" }
   ).months;
 
+type SpanArgument =
+  | Parameters<Temporal.PlainDate["add"]>[0]
+  | Parameters<Temporal.PlainDate["until"]>[0];
+
+/**
+ * The methods of a Temporal type whose time can grow with the span.
+ */
+type Spanning = {
+  until(...args: SpanArgument[]): void;
+  since(...args: SpanArgument[]): void;
+  add(...args: SpanArgument[]): void;
+  subtract(...args: SpanArgument[]): void;
+};
+
 /**
  * Whether a Temporal call takes time that grows with the span (see `spansInCalendars`).
  */
-const isLong = (name: string, duration: unknown): boolean => {
+const isLong = (name: string, duration: SpanArgument): boolean => {
   if (name === "until" || name === "since") return true;
 
   const { months, years } = Temporal.Duration.from(<Temporal.DurationLike>duration);
@@ -1749,7 +1759,7 @@ const isLong = (name: string, duration: unknown): boolean => {
  * for 6.77 million Chinese months). The addon counts and moves long spans itself, a few months or
  * years (a correction) are Temporal's.
  */
-const spansInCalendars = (call: () => unknown): string[] => {
+const spansInCalendars = (call: () => void): string[] => {
   const outside: string[] = [];
   const restore: (() => void)[] = [];
 
@@ -1759,15 +1769,13 @@ const spansInCalendars = (call: () => unknown): string[] => {
     Temporal.PlainYearMonth,
     Temporal.ZonedDateTime,
   ]) {
-    const prototype = <
-      Record<"until" | "since" | "add" | "subtract", (...args: unknown[]) => unknown>
-    >(<unknown>type.prototype);
+    const prototype = <Spanning>type.prototype;
 
     for (const name of <const>["until", "since", "add", "subtract"]) {
       const original = prototype[name];
 
-      prototype[name] = function (this: { calendarId: string }, ...args: unknown[]) {
-        if (this.calendarId !== "iso8601" && isLong(name, args[0])) outside.push(this.calendarId);
+      prototype[name] = function (this: { calendarId: string }, ...args: SpanArgument[]) {
+        if (this.calendarId !== "iso8601" && isLong(name, args[0]!)) outside.push(this.calendarId);
 
         return original.apply(this, args);
       };
@@ -1790,14 +1798,14 @@ describe("Never throws", () => {
     expect(yuga("nope", { chronology: "chinese" }).dayOfYear()).toBeNaN();
   });
 
-  it.each(<[string, unknown][]>[
+  it.each(<[string, string][]>[
     ["an empty string", ""],
     ["year", "year"],
     ["bogus", "bogus"],
     ["a recurrence rule", "DTSTART:garbage\nRRULE:FREQ=DAILY"],
     ["a string of a million characters", "x".repeat(1e6)],
   ])("should ignore the unknown calendar %s", (_name, id) => {
-    const calendar = <base.Chronology>(<unknown>id);
+    const calendar = <base.Chronology>id;
     const instance = yuga("2024-05-15T10:00:00").tz("Asia/Tokyo").locale("fr").chronology("hebrew");
 
     expect(instance.chronology(calendar).valueOf()).toBe(instance.valueOf());
@@ -1805,7 +1813,7 @@ describe("Never throws", () => {
     expect(instance.chronology(calendar).tz()).toBe("Asia/Tokyo");
     expect(instance.chronology(calendar).locale()).toBe("fr");
     // NOTE: No locale is the getter.
-    expect(instance.locale(<string>(<unknown>id) || "de").chronology()).toBe("hebrew");
+    expect(instance.locale(id || "de").chronology()).toBe("hebrew");
     expect(yuga.chronology(calendar)).toBe(yuga);
 
     const persian = yuga.chronology("persian");
@@ -2124,7 +2132,9 @@ describe("Never throws", () => {
   // check of the engine's months are kept).
   describe("with an engine that fails where Node's doesn't", () => {
     const { PlainDate } = Temporal;
-    const fake = (construct: (args: ConstructorParameters<typeof PlainDate>) => unknown) => {
+    const fake = (
+      construct: (args: ConstructorParameters<typeof PlainDate>) => Temporal.PlainDate | undefined
+    ) => {
       Temporal.PlainDate = new Proxy(PlainDate, {
         construct: (target, args: ConstructorParameters<typeof PlainDate>) =>
           construct(args) ?? new target(...args),
@@ -2327,7 +2337,7 @@ describe("Never throws", () => {
             "function"
       )
     );
-    const argumentSets: unknown[][] = [
+    const argumentSets = [
       [],
       [1],
       [-1],
@@ -2367,7 +2377,7 @@ describe("Never throws", () => {
         if (stringFirst.has(String(method)) && args.length && typeof args[0] !== "string") continue;
 
         try {
-          (<(...args: unknown[]) => unknown>instance[method])(...args);
+          (<(...args: (typeof argumentSets)[number]) => void>instance[method])(...args);
         } catch (error) {
           thrown.add(`${id} ${at} ${zoneId} ${String(method)}(${args.map(String)}): ${error}`);
         }
@@ -2625,7 +2635,7 @@ describe("a pack's parent in an older ICU", () => {
 /**
  * A date in `id` with fresh modules on a polyfill's `Temporal`.
  */
-const inPolyfill = async (polyfill: { Temporal: unknown }, ids: string[]) => {
+const inPolyfill = async <T>(polyfill: { Temporal: T }, ids: string[]) => {
   vi.stubGlobal("Temporal", polyfill.Temporal);
   vi.resetModules();
   const { yuga: fresh } = await import("@/index.js");

@@ -130,6 +130,8 @@ export const resolveExport = (
  * the way an app resolves it) and returns what it printed. The script prints one JSON line. It's an
  * ES module, or a CommonJS one (which has `require`) with `type`.
  */
+type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+
 export const run = (
   script: string,
   flags: string[] = [],
@@ -144,5 +146,5 @@ export const run = (
 
   if (result.status !== 0) throw new Error(`node exited with ${result.status}:\n${result.stderr}`);
 
-  return <unknown>JSON.parse(result.stdout);
+  return <Json>JSON.parse(result.stdout);
 };

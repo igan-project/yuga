@@ -130,7 +130,9 @@ const fiscal: CustomChronology = {
 /**
  * The fiscal calendar with some functions replaced, a broken calendar.
  */
-const broken = (changes: Partial<Record<keyof CustomChronology, unknown>>): CustomChronology => ({
+const broken = (changes: {
+  [K in keyof CustomChronology]?: CustomChronology[K] | undefined;
+}): CustomChronology => ({
   ...fiscal,
   ...(<Partial<CustomChronology>>changes),
 });
@@ -186,6 +188,7 @@ beforeAll(() => {
       isoOf: () => ({ year: NaN, month: NaN, day: NaN }),
     }),
     "fiscal-names": broken({
+      // @ts-expect-error -- names of no shape.
       names: () => ({}),
       fieldsOf: (iso: CustomChronologyDate) => ({
         ...fiscal.fieldsOf(iso),
@@ -213,7 +216,8 @@ beforeAll(() => {
     GREGORY: fiscal,
     iso8601: fiscal,
     // NOTE: Missing `monthsInYear`, not registered.
-    "fiscal-incomplete": <CustomChronology>(<unknown>{ ...fiscal, monthsInYear: undefined }),
+    // @ts-expect-error -- a required function is missing.
+    "fiscal-incomplete": { ...fiscal, monthsInYear: undefined },
   });
 });
 
@@ -1050,6 +1054,7 @@ describe("customChronology hardening", () => {
     lib = await isolated(<Record<string, CustomChronology>>{
       "Case-Id": fiscal,
       "huge-year": broken({ monthsInYear: () => 1e12 }),
+      // @ts-expect-error -- the fields of a year alone.
       "far-year": broken({ fieldsOf: (iso: { year: number }) => ({ ...iso, year: 2e9 }) }),
       "wide-year": {
         ...fiscal,

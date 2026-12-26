@@ -209,14 +209,18 @@ describe("One copy of core", () => {
   });
 
   it("should give a factory its own instances on the core the app imports", () => {
-    expect((yuga() as unknown as Record<string, unknown>)["isLeapYear"]).toBeUndefined();
+    expect(
+      (<ReturnType<typeof yuga> & { isLeapYear?(): boolean }>yuga()).isLeapYear
+    ).toBeUndefined();
 
     const extended = yuga.with(isLeapYear);
 
     expect(extended("2024-05-15").isLeapYear()).toBe(true);
     expect(Object.getPrototypeOf(extended().constructor.prototype)).toBe(Yuga.prototype);
     expect(extended(0).isLeapYear()).toBe(false);
-    expect((yuga() as unknown as Record<string, unknown>)["isLeapYear"]).toBeUndefined();
+    expect(
+      (<ReturnType<typeof yuga> & { isLeapYear?(): boolean }>yuga()).isLeapYear
+    ).toBeUndefined();
   });
 
   it("should resolve every import to the one module, in Node.js", () => {

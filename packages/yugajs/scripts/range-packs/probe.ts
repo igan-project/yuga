@@ -59,7 +59,7 @@ type Question = {
  * Runs in the engine (it is sent to a browser's page as its source: nothing from outside in it).
  */
 const ask = (question: Question): Probe | RawProbe => {
-  const ranges: { [key: string]: unknown } = {};
+  const ranges: { [key: string]: Probe["ranges"][string] | RawProbe["ranges"][string] } = {};
 
   for (const [locale, tag] of Object.entries(question.tags))
     for (const [name, option] of Object.entries(question.options)) {

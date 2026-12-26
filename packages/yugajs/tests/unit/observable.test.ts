@@ -42,7 +42,7 @@ const collect = (source: base.Source<base.Yuga<"format" | "locales">>) => {
  */
 const load = (...order: ("observable" | "recurrence")[]) =>
   <yugaType.Factory<"recurrence" | "observable">>(
-    (<unknown>order.reduce((factory, name) => factory.with(addons[name]), base))
+    order.reduce((factory, name) => factory.with(addons[name]), base)
   );
 
 const addons = { observable, recurrence };
@@ -317,7 +317,7 @@ describe("observable", () => {
     });
 
     it("should call every subscriber on every emission, and report a throwing one with reportError", () => {
-      const report = vi.fn<(error: unknown) => void>();
+      const report = vi.fn<typeof reportError>();
       const failure = new Error("failure");
 
       vi.stubGlobal("reportError", report);
@@ -346,7 +346,7 @@ describe("observable", () => {
     it.skipIf(browser)(
       "should not use reportError without a window and a document (Deno ends the process)",
       () => {
-        const report = vi.fn<(error: unknown) => void>();
+        const report = vi.fn<typeof reportError>();
         const error = vi.spyOn(console, "error").mockImplementation(() => {});
         const failure = new Error("failure");
 
@@ -686,9 +686,7 @@ describe("observable", () => {
   describe("the observable key", () => {
     it("should answer to @@observable with the source itself", () => {
       const clock = yuga.every("second");
-      const key = <(this: unknown) => unknown>(
-        (<Record<string, unknown>>(<unknown>clock))["@@observable"]
-      );
+      const key = (<typeof clock & { "@@observable"(): typeof clock }>clock)["@@observable"];
 
       expect(key.call(clock)).toBe(clock);
     });
@@ -697,7 +695,7 @@ describe("observable", () => {
       const clock = yuga.every("second");
       const received: number[] = [];
       const source = <{ subscribe(observer: { next(value: base.Yuga): void }): () => void }>(
-        (<Record<string, () => unknown>>(<unknown>clock))["@@observable"]!()
+        (<typeof clock & { "@@observable"(): typeof clock }>clock)["@@observable"]()
       );
 
       const stop = source.subscribe({
@@ -712,12 +710,13 @@ describe("observable", () => {
     });
 
     it("should answer to @@observable only when Symbol.observable is absent", async () => {
-      expect((Symbol as unknown as { observable?: unknown }).observable).toBeUndefined();
+      expect(Symbol.observable).toBeUndefined();
 
       const fresh = await load("observable");
-      const clock = <Record<string, () => unknown>>(<unknown>fresh.every("second"));
+      const clock = fresh.every("second");
+      const keyed = <typeof clock & { "@@observable"(): typeof clock }>clock;
 
-      expect(clock["@@observable"]!()).toBe(clock);
+      expect(keyed["@@observable"]()).toBe(clock);
       expect(Object.getOwnPropertySymbols(clock)).toEqual([Symbol.asyncIterator]);
     });
 
@@ -730,9 +729,11 @@ describe("observable", () => {
       try {
         const clock = fresh.every("second");
 
-        expect((<Record<symbol, () => unknown>>(<unknown>clock))[symbol]!()).toBe(clock);
+        expect((<typeof clock & Record<typeof symbol, () => typeof clock>>clock)[symbol]()).toBe(
+          clock
+        );
       } finally {
-        delete (Symbol as unknown as { observable?: unknown }).observable;
+        Reflect.deleteProperty(Symbol, "observable");
       }
     });
 
@@ -751,12 +752,14 @@ describe("observable", () => {
         try {
           const fresh = await load("observable");
           const clock = fresh.every("second");
-          const keyed = <Record<string | symbol, () => unknown>>(<unknown>clock);
+          const keyed = <typeof clock & Record<typeof symbol | "@@observable", () => typeof clock>>(
+            clock
+          );
 
-          expect(keyed[symbol]!()).toBe(clock);
-          expect(keyed["@@observable"]!()).toBe(clock);
+          expect(keyed[symbol]()).toBe(clock);
+          expect(keyed["@@observable"]()).toBe(clock);
         } finally {
-          delete (Symbol as unknown as { observable?: unknown }).observable;
+          Reflect.deleteProperty(Symbol, "observable");
         }
       }
     );
@@ -939,7 +942,7 @@ describe("observable", () => {
       const next = vi.fn<() => void>();
       const complete = vi.fn<() => void>();
       const stop = clock.subscribe({ next, complete });
-      const seen: unknown[] = [];
+      const seen = [];
 
       for await (const now of clock) seen.push(now);
 
@@ -1199,7 +1202,7 @@ describe("subscribe", () => {
 
         expect(child.add(1, "day").toISOString()).toBe("2024-05-16T10:00:00.000Z");
         expect(
-          (day.add as (this: typeof day, ...args: unknown[]) => typeof day)
+          (day.add as (this: typeof day, value: number, unit: yugaType.Unit) => typeof day)
             .call(other, 2, "day")
             .toISOString()
         ).toBe("2024-05-17T10:00:00.000Z");
@@ -1388,9 +1391,9 @@ describe("subscribe", () => {
 
       it("should accept an observer object and ignore everything but next", () => {
         const day = utcDay();
-        const next = vi.fn<(...args: unknown[]) => void>();
-        const complete = vi.fn<(...args: unknown[]) => void>();
-        const error = vi.fn<(...args: unknown[]) => void>();
+        const next = vi.fn<(...args: yugaType.Yuga<"observable">[]) => void>();
+        const complete = vi.fn<() => void>();
+        const error = vi.fn<(error: Error) => void>();
 
         day.subscribe({ next, complete, error } as never);
         day.subscribe({} as never);
@@ -1445,7 +1448,7 @@ describe("subscribe", () => {
         const day = utcDay(factory);
         const { calls } = watch(day);
 
-        (day as unknown as { nextWeekLater(): yugaType.Yuga }).nextWeekLater();
+        (<typeof day & { nextWeekLater(): yugaType.Yuga }>day).nextWeekLater();
 
         expect(calls).toEqual([["2024-05-22T10:00:00.000Z", "2024-05-15T10:00:00.000Z"]]);
       });
@@ -1453,7 +1456,7 @@ describe("subscribe", () => {
 
     describe("a subscriber that throws", () => {
       it("should let the method return, call the others, and report the error with reportError", () => {
-        const report = vi.fn<(error: unknown) => void>();
+        const report = vi.fn<typeof reportError>();
         const failure = new Error("failure");
 
         vi.stubGlobal("reportError", report);
@@ -1465,7 +1468,7 @@ describe("subscribe", () => {
         }
 
         const day = utcDay();
-        const second = vi.fn<(...args: unknown[]) => void>();
+        const second = vi.fn<(...args: yugaType.Yuga<"observable">[]) => void>();
 
         day.subscribe(() => {
           throw failure;
@@ -1502,7 +1505,7 @@ describe("subscribe", () => {
 
     describe("a subscriber that throws outside a page", () => {
       it.skipIf(browser)("should log with console.error even when reportError exists", () => {
-        const report = vi.fn<(error: unknown) => void>();
+        const report = vi.fn<typeof reportError>();
         const error = vi.spyOn(console, "error").mockImplementation(() => {});
         const failure = new Error("failure");
 
@@ -1527,7 +1530,7 @@ describe("subscribe", () => {
         ["document", true, {}, undefined],
         ["reportError", false, {}, {}],
       ])("should log with console.error when only the %s is missing", (_name, has, win, doc) => {
-        const report = vi.fn<(error: unknown) => void>();
+        const report = vi.fn<typeof reportError>();
         const error = vi.spyOn(console, "error").mockImplementation(() => {});
         const failure = new Error("failure");
 
@@ -1550,7 +1553,7 @@ describe("subscribe", () => {
     describe("an observer without a function next", () => {
       it("should be ignored, without reporting an error", () => {
         const error = vi.spyOn(console, "error").mockImplementation(() => {});
-        const report = vi.fn<(error: unknown) => void>();
+        const report = vi.fn<typeof reportError>();
 
         vi.stubGlobal("reportError", report);
 
@@ -1569,7 +1572,7 @@ describe("subscribe", () => {
     describe("a subscriber stopped during a notification", () => {
       it("should not call a later subscriber the one before it stopped", () => {
         const day = utcDay();
-        const later = vi.fn<(...args: unknown[]) => void>();
+        const later = vi.fn<(...args: yugaType.Yuga<"observable">[]) => void>();
         const stops: (() => void)[] = [];
 
         day.subscribe(() => stops.forEach((stop) => stop()));
@@ -1581,7 +1584,7 @@ describe("subscribe", () => {
 
       it("should not follow a stopped deep subscriber onto the result", () => {
         const day = utcDay();
-        const later = vi.fn<(...args: unknown[]) => void>();
+        const later = vi.fn<(...args: yugaType.Yuga<"observable">[]) => void>();
         const stops: (() => void)[] = [];
 
         day.subscribe(() => stops.forEach((stop) => stop()));
@@ -1598,7 +1601,7 @@ describe("subscribe", () => {
     describe("subscribing during a notification", () => {
       it("should not give the notification in flight to a subscriber added by a subscriber", () => {
         const day = utcDay();
-        const added = vi.fn<(...args: unknown[]) => void>();
+        const added = vi.fn<(...args: yugaType.Yuga<"observable">[]) => void>();
         let once = true;
 
         day.subscribe(() => {
@@ -1635,7 +1638,7 @@ describe("subscribe", () => {
 
       it("should not follow a subscriber added during the notification with a deep one", () => {
         const day = utcDay();
-        const added = vi.fn<(...args: unknown[]) => void>();
+        const added = vi.fn<(...args: yugaType.Yuga<"observable">[]) => void>();
         let once = true;
 
         day.subscribe(
@@ -1657,24 +1660,24 @@ describe("subscribe", () => {
       it("should not throw for a frozen result with a deep subscription", () => {
         const factory = withMax();
         const day = utcDay(factory);
-        const fn = vi.fn<(...args: unknown[]) => void>();
+        const fn = vi.fn<(...args: yugaType.Yuga<"observable">[]) => void>();
 
         day.subscribe(fn, { deep: true });
 
         const upper = Object.freeze(utcDay().add(1, "day"));
 
-        expect(() => (day as unknown as Clamp).clamp(day, upper)).not.toThrow();
+        expect(() => (<typeof day & Clamp>day).clamp(day, upper)).not.toThrow();
         expect(fn).toHaveBeenCalledTimes(1);
       });
 
       it("should notify once per call on a result that already has the subscription", () => {
         const day = utcDay(withMax());
         const upper = utcDay().add(1, "day");
-        const fn = vi.fn<(...args: unknown[]) => void>();
+        const fn = vi.fn<(...args: yugaType.Yuga<"observable">[]) => void>();
 
         day.subscribe(fn, { deep: true });
 
-        for (let i = 0; i < 3; i++) (day as unknown as Clamp).clamp(day, upper);
+        for (let i = 0; i < 3; i++) (<typeof day & Clamp>day).clamp(day, upper);
 
         expect(fn).toHaveBeenCalledTimes(3);
 
@@ -1751,7 +1754,7 @@ describe("subscribe", () => {
         const start = utcDay();
         const end = utcDay().add(1, "day").add(1, "hour");
         const proto = Object.create(Object.getPrototypeOf(end));
-        const endOf = vi.fn<(...args: unknown[]) => unknown>(proto.endOf);
+        const endOf = vi.fn<typeof end.endOf>(proto.endOf);
 
         proto.endOf = endOf;
         Object.setPrototypeOf(end, proto);
@@ -1805,7 +1808,7 @@ describe("subscribe", () => {
 
       it("should unsubscribe at the end of a using block", () => {
         const day = utcDay();
-        const calls: unknown[] = [];
+        const calls: yugaType.Yuga[] = [];
 
         {
           using subscription = day.subscribe((next) => calls.push(next)) as Disposable;
@@ -1843,7 +1846,7 @@ describe("subscribe", () => {
 
     describe("the observable key", () => {
       it("should answer to @@observable when Symbol.observable is absent", async () => {
-        expect((Symbol as unknown as { observable?: unknown }).observable).toBeUndefined();
+        expect(Symbol.observable).toBeUndefined();
 
         const fresh = await loadFresh();
         const day = fresh.utc("2024-05-15");
@@ -1851,7 +1854,7 @@ describe("subscribe", () => {
 
         expect(prototype["@@observable"]).toBeTypeOf("function");
         expect(day["@@observable" as keyof typeof day]).toBeTypeOf("function");
-        expect((<{ "@@observable"(): unknown }>(<unknown>day))["@@observable"]()).toBe(day);
+        expect((<typeof day & { "@@observable"(): typeof day }>day)["@@observable"]()).toBe(day);
       });
 
       // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), so it
@@ -1876,7 +1879,7 @@ describe("subscribe", () => {
             expect(prototype[symbol].call(day)).toBe(day);
             expect(prototype["@@observable"].call(day)).toBe(day);
           } finally {
-            delete (Symbol as unknown as { observable?: unknown }).observable;
+            Reflect.deleteProperty(Symbol, "observable");
           }
         }
       );
@@ -1899,12 +1902,12 @@ describe("subscribe", () => {
 
           try {
             const day = fresh.with(fresher).utc("2024-05-15");
-            const key = symbol as unknown as "@@observable";
+            const keyed = <typeof day & Record<typeof symbol, () => typeof day>>day;
 
-            expect(day[key]()).toBe(day);
+            expect(keyed[symbol]()).toBe(day);
             expect(Object.getPrototypeOf(day)["@@observable"]).toBeTypeOf("function");
           } finally {
-            delete (Symbol as unknown as { observable?: unknown }).observable;
+            Reflect.deleteProperty(Symbol, "observable");
           }
         }
       );
@@ -1915,7 +1918,7 @@ describe("subscribe", () => {
         const received: string[] = [];
         // NOTE: What RxJS's `from` does: call the method under the key, then `subscribe` it with an
         // observer.
-        const source = (<{ "@@observable"(): yugaType.Yuga<"observable"> }>(<unknown>day))[
+        const source = (<typeof day & { "@@observable"(): yugaType.Yuga<"observable"> }>day)[
           "@@observable"
         ]();
         const stop = source.subscribe({
@@ -1946,7 +1949,7 @@ describe("subscribe", () => {
         );
 
         const day = utcDay(factory);
-        const received: unknown[] = [];
+        const received: yugaType.Yuga[] = [];
 
         day.subscribe((next) => received.push(next));
 
@@ -1999,12 +2002,12 @@ describe("subscribe", () => {
         day.subscribe(() => {});
 
         const proto = Object.getPrototypeOf(day);
-        (<{ add: unknown }>(<unknown>day)).add = replacement;
+        Object.assign(day, { add: replacement });
 
         expect(day.add).toBe(replacement);
-        expect(<unknown>day.add(1, "day")).toBe("replaced");
+        expect(day.add(1, "day")).toBe("replaced");
 
-        delete (<{ add?: unknown }>(<unknown>day)).add;
+        delete (<{ add?: typeof day.add }>day).add;
 
         expect(day.add(1, "day").valueOf()).toBe(proto.add.call(day, 1, "day").valueOf());
 

@@ -82,7 +82,7 @@ const ruleText = fc
       [...new Set(freq > 1 || byWeekNo ? rule.byDay.map((day) => day.slice(-2)) : rule.byDay)].join(
         ","
       );
-    const parts: [string, unknown][] = [
+    const parts: [string, (typeof rule)[keyof typeof rule] | false | null][] = [
       ["INTERVAL", rule.interval > 1 && rule.interval],
       ["BYMONTH", rule.byMonth],
       ["BYWEEKNO", byWeekNo],

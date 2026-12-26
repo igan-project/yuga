@@ -1061,7 +1061,7 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
 });
 
 // NOTE: Duration inputs of every invalid kind of the declared types.
-const badInputs: unknown[] = [
+const badInputs = [
   0n,
   10n ** 30n,
   undefined,
@@ -1080,14 +1080,14 @@ const badInputs: unknown[] = [
 ];
 
 // NOTE: Strings (a unit, a locale, a template) of every invalid kind.
-const badStrings: unknown[] = ["", "x", "bogus", "x".repeat(1e6), "P".repeat(1e5), "en-", "\0"];
+const badStrings = ["", "x", "bogus", "x".repeat(1e6), "P".repeat(1e5), "en-", "\0"];
+
+type BadInput = (typeof badInputs)[number];
 
 /**
  * Every way a duration input reaches a method of a duration (or `yuga.duration`).
  */
-const inputCallsOf = (
-  subject: ReturnType<typeof yuga.duration>
-): ((value: unknown) => unknown)[] => [
+const inputCallsOf = (subject: ReturnType<typeof yuga.duration>): ((value: BadInput) => void)[] => [
   (value) => yuga.duration(<never>value),
   (value) => yuga.duration(<never>value, "day"),
   (value) => subject.add(<never>value),
@@ -1100,7 +1100,7 @@ const inputCallsOf = (
  */
 const stringCallsOf = (
   subject: ReturnType<typeof yuga.duration>
-): ((value: unknown) => unknown)[] => [
+): ((value: BadInput) => void)[] => [
   (value) => yuga.duration(1, <never>value),
   (value) => yuga.duration("2020-01-01", <never>value),
   (value) => subject.add(1, <never>value),
@@ -1110,7 +1110,7 @@ const stringCallsOf = (
   (value) => subject.format(<never>value),
 ];
 
-const callsOf = (subject: ReturnType<typeof yuga.duration>): ((value: unknown) => unknown)[] => [
+const callsOf = (subject: ReturnType<typeof yuga.duration>): ((value: BadInput) => void)[] => [
   ...inputCallsOf(subject),
   ...stringCallsOf(subject),
 ];
@@ -1118,7 +1118,7 @@ const callsOf = (subject: ReturnType<typeof yuga.duration>): ((value: unknown) =
 /**
  * The methods of a duration that take no argument, and `add` of it to a date.
  */
-const readsOf = (subject: ReturnType<typeof yuga.duration>): (() => unknown)[] => [
+const readsOf = (subject: ReturnType<typeof yuga.duration>): (() => void)[] => [
   () => subject.toTemporal(),
   () => subject.toISOString(),
   () => subject.toJSON(),
@@ -1411,7 +1411,7 @@ describe("duration isolation between factories", () => {
     const first = core.with(duration, chronology);
     const second = core.with(duration, relativeTime);
 
-    (<Record<string, unknown>>(<object>first.duration(1)).constructor.prototype)["extra"] = () =>
+    (<Record<string, () => string>>first.duration(1).constructor.prototype)["extra"] = () =>
       "first";
 
     expect("extra" in first.duration(1).add(1)).toBe(true);
@@ -1467,8 +1467,8 @@ describe("durations as data", () => {
     const value = first.duration({ months: 1, hours: 2 });
 
     expect(() => structuredClone(value)).not.toThrow();
-    expect((<{ $ms: number }>(<unknown>structuredClone(value))).$ms).toBe(
-      (<{ $ms: number }>(<unknown>value)).$ms
+    expect((<typeof value & { $ms: number }>structuredClone(value)).$ms).toBe(
+      (<typeof value & { $ms: number }>value).$ms
     );
   });
 
@@ -1652,7 +1652,7 @@ describe("Duration addon without setters", () => {
 
     expect("set" in alone).toBe(false);
     // NOTE: Core's `month` only reads, a value is ignored.
-    expect((alone as unknown as { month(value: number): number }).month(5)).toBe(0);
+    expect((alone as typeof alone & { month(value: number): number }).month(5)).toBe(0);
   });
 
   it("should set fields when setters is added with duration", () => {
@@ -1726,6 +1726,7 @@ describe("duration toString", () => {
     expect(value.toString()).toBe("P1DT2H");
     expect(String(factory.duration("garbage"))).toBe("Invalid Duration");
     expect(+value).toBe(936e5);
-    expect(<number>(<unknown>value) + 1).toBe(936e5 + 1);
+    // @ts-expect-error -- arithmetic on a duration, by `valueOf`.
+    expect(value + 1).toBe(936e5 + 1);
   });
 });

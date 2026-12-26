@@ -1,14 +1,13 @@
 import { resetAncestors } from "@/addons/locales/ancestor.js";
 import { expect, onTestFinished, vi } from "vitest";
 import { yuga, type yuga as Types } from "@/index.js";
-import { forgetSystemZone } from "@/internal.js";
+import { forgetSystemZone, type Writable } from "@/internal.js";
 import { chainOf } from "@/shared/locale-chain.js";
 
 /**
  * The `Temporal` cache of an instance, `undefined` until it's built.
  */
-export const temporalCache = (instance: yuga.Yuga): unknown =>
-  (instance as unknown as { $d: unknown }).$d;
+export const temporalCache = (instance: yuga.Yuga): Writable["$d"] => (<Writable>instance).$d;
 
 /**
  * The clock of `checkRatio`, the one in the tests (compared only to itself), read before a test
@@ -40,8 +39,8 @@ const since = (start: number): number => Math.round((now() - start) * 1e6) / 1e6
  * quadratic 64.
  */
 export const checkRatio = (
-  slow: ((index: number) => unknown) | ((index: number) => unknown)[],
-  fast: (index: number) => unknown,
+  slow: ((index: number) => void) | ((index: number) => void)[],
+  fast: (index: number) => void,
   ratio: number
 ): void => {
   // NOTE: Not under mutation testing (`MUTATION`, see `vitest.mutation.config.ts`), the same as the
@@ -93,17 +92,17 @@ export const checkRatio = (
   ).toBeLessThanOrEqual(ratio);
 };
 
-type Inspect = (value: unknown) => string;
+type Inspect = <T>(value: T) => string;
 
 const { process } = <
-  {
+  typeof globalThis & {
     process?: {
       env?: Record<string, string | undefined>;
       versions?: { node?: string };
       getBuiltinModule?(id: "node:util"): { inspect: Inspect };
     };
   }
->(<unknown>globalThis);
+>globalThis;
 
 /**
  * Whether the tests run in Node.js (a browser has no `process`).
@@ -219,7 +218,7 @@ export const inOlder = <T>(known: string[], run: () => T): T => {
   const original = Intl.DateTimeFormat;
 
   class Older extends original {
-    static override supportedLocalesOf = (tag: unknown): string[] => [<string>tag];
+    static override supportedLocalesOf = (tag: Intl.LocalesArgument): string[] => [<string>tag];
     private readonly tag: string;
 
     constructor(tag: string, options?: Intl.DateTimeFormatOptions) {

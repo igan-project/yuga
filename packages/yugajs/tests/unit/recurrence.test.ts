@@ -177,9 +177,9 @@ const local = (list: readonly core.Yuga<"format">[]) =>
  * (`yuga.$`). Past `budget`, the next one throws, so a query past its caps ends there rather than
  * at the end of the range of dates.
  */
-const workOf = (rule: Rule, query: (rule: Rule) => unknown, budget = Infinity): number => {
+const workOf = (rule: Rule, query: (rule: Rule) => void, budget = Infinity): number => {
   const { daysInMonth, fromWall } = yuga.$;
-  const compiled = (<{ $r?: Record<string, unknown> }>(<unknown>rule)).$r;
+  const compiled = (<Rule & { $r?: Record<"until" | "maximumIterations", number> }>rule).$r;
   const over = new Error("over budget");
   let work = 0;
   const count = () => {
@@ -565,7 +565,9 @@ const listOptions = (parts: string) =>
 const byDays = (byDay: string, frequency = "MONTHLY") =>
   yuga.recurrence(`FREQ=${frequency};BYDAY=${byDay}`, "2024-01-01");
 
-const dayOptions = (byDay: unknown) =>
+type Weekday = number | string | { weekday: number | string; nth?: number; n?: number };
+
+const dayOptions = (byDay: Weekday | Weekday[]) =>
   yuga.recurrence({
     frequency: "monthly",
     start: "2024-01-01",
@@ -2924,10 +2926,10 @@ describe("Never throwing", () => {
   // Stryker's instrumentation makes a run to the caps slower than the timeout. Its own timeout still
   // catches a mutant that hangs.
   const starts = [undefined, "2024-01-01", 8.64e15 - 5000, -8.64e15, "9999-12-31"];
-  const args: unknown[][] = [[], ["+200000-01-01"], ["2024-01-01", "9999-01-01"]];
+  const args: string[][] = [[], ["+200000-01-01"], ["2024-01-01", "9999-01-01"]];
 
   it.skipIf(import.meta.env["MUTATION"]).each(<
-    [string, { starts: unknown[]; args: unknown[][] }][]
+    [string, { starts: typeof starts; args: typeof args }][]
   >[
     ["FREQ=MINUTELY;BYDAY=MO", { starts, args }],
     ["FREQ=SECONDLY", { starts, args }],
@@ -2960,7 +2962,7 @@ describe("Never throwing", () => {
 
       for (const list of sweep.args) {
         for (const query of queries) {
-          const run = (of: Rule) => (<(...args: unknown[]) => unknown>of[query]).apply(of, list);
+          const run = (of: Rule) => (<(...args: string[]) => void>of[query]).apply(of, list);
 
           if (workOf(rule, run, budget) > budget) {
             over.push(`${String(start)}: ${query}(${list.map(String).join(", ")})`);
@@ -3099,7 +3101,7 @@ describe("The cached system time zone", () => {
 });
 
 // NOTE: The days and milliseconds the interval addon reads.
-const units = (rule: Rule) => (<{ $u: [number, number] | null }>(<unknown>rule)).$u;
+const units = (rule: Rule) => (<Rule & { $u: [number, number] | null }>rule).$u;
 // NOTE: Text is any string, these tests also pass the ones the types don't take.
 const make = (duration: Parameters<typeof yuga.recurrence>[0]["duration"] | string) =>
   yuga.recurrence(
@@ -3566,7 +3568,7 @@ describe("Durations (#302)", () => {
     it("should read the same inputs as the same ISO text", () => {
       const fresh = core.with(recurrence);
 
-      const text = (duration: unknown) =>
+      const text = (duration: Record<string, number>) =>
         fresh.recurrence({ ...weekly, duration: <never>duration }, start).options.duration;
 
       expect(text({ hours: 1, minutes: 30 })).toBe("PT1H30M");
@@ -6160,7 +6162,7 @@ const readRule = (text: string, start?: core.Yuga) => {
 
   return rule.isValid() ? rule.all().map((date) => date.format("MM-DD HH:mm Z")) : null;
 };
-const withDuration = (duration: unknown) =>
+const withDuration = (duration: Record<string, number | string> | number[] | Date | boolean) =>
   yuga.recurrence(
     <core.RecurrenceOptions>{ frequency: "daily", count: 2, duration },
     yuga.utc("2024-01-01T09:00:00")
@@ -6365,7 +6367,7 @@ describe("isRecurrence across factories", () => {
 
 // NOTE: `contains` reads a rule by its `count`, not by the occurrences `all()` lists (at most
 // `maximumOccurrences`): recurrence alone calculates the last one, without `recurrenceConflicts`.
-const hooks = (<{ $x: { cap: number } }>(<unknown>yuga.recurrence)).$x;
+const hooks = (<typeof yuga.recurrence & { $x: { cap: number } }>yuga.recurrence).$x;
 const utcRule = (options: core.RecurrenceOptions, start: string) =>
   yuga.recurrence(options, yuga.tz(start, "UTC"));
 const zoneRule = (zone: string, options: core.RecurrenceOptions, start: string) =>

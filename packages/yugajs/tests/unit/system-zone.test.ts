@@ -20,7 +20,7 @@ const yuga = base.with(parseZone, periods, recurrence, isDST, lenientParse, prec
  * changes the system's time zone of `Date`, `Intl` and `Temporal.Now` at runtime.
  */
 const { env } = (
-  globalThis as unknown as {
+  globalThis as typeof globalThis & {
     process: { env: Record<string, string | undefined> };
   }
 ).process;

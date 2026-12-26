@@ -506,7 +506,7 @@ describe("What is custom", () => {
 });
 
 describe("Never throwing", () => {
-  const bad: [string, unknown][] = [
+  const bad: [string, Record<string, number | string | boolean>][] = [
     ["a day of the year", { year: "02-30" }],
     ["a month of the year", { year: "13-01" }],
     ["a year in other words", { year: "August 1" }],
@@ -759,12 +759,10 @@ const addons = { chronology, weeks, periods };
  */
 const fresh = (order: ("chronology" | "weeks" | "periods")[]): typeof yuga =>
   <typeof yuga>(
-    (<unknown>(
-      order.reduce(
-        (factory, name) => factory.with(addons[name]),
-        base.with(bounds, setters, zoneNames)
-      )
-    ))
+    order.reduce(
+      (factory, name) => factory.with(addons[name]),
+      base.with(bounds, setters, zoneNames)
+    )
   );
 
 describe("Installing", () => {
@@ -819,7 +817,9 @@ describe("Installing", () => {
     expect(lib("2024-08-12").week()).toBe(33);
     expect(lib("2024-08-12").week(34).format("YYYY-MM-DD")).toBe("2024-08-19");
     expect(lib(null).week()).toBeNaN();
-    expect((<Record<string, unknown>>(<unknown>lib("2024-08-12")))["isoWeek"]).toBeUndefined();
+    expect(
+      (<ReturnType<typeof lib> & { isoWeek?: number }>lib("2024-08-12")).isoWeek
+    ).toBeUndefined();
   });
 
   it.each([["periods", "weeks"] as const, ["weeks", "periods"] as const])(
@@ -936,9 +936,9 @@ describe("Fallbacks", () => {
 
   it("should be invalid when the calendar's hooks were replaced", () => {
     const hooks = <Record<string, PropertyDescriptor>>(
-      Object.getOwnPropertyDescriptors((<{ $: { calendar: object } }>(<unknown>yuga)).$.calendar)
+      Object.getOwnPropertyDescriptors((<typeof yuga & { $: { calendar: object } }>yuga).$.calendar)
     );
-    const calendar = (<{ $: { calendar: object } }>(<unknown>yuga)).$.calendar;
+    const calendar = (<typeof yuga & { $: { calendar: object } }>yuga).$.calendar;
 
     try {
       Object.defineProperty(calendar, "fields", { configurable: true, value: undefined });

@@ -1,5 +1,6 @@
 // cspell:ignore hrs
 import type { Duration as MomentDuration } from "moment";
+import type { yuga as yugaType } from "yugajs";
 import { durationFormat } from "yugajs/addons/duration-format";
 import { describe, test } from "vitest";
 import { compare, libraries } from "./libraries.js";
@@ -11,11 +12,11 @@ const { createRequire } = (<
   {
     process: {
       getBuiltinModule(id: "node:module"): {
-        createRequire(from: string): (id: string) => unknown;
+        createRequire(from: string): (id: string) => void;
       };
     };
   }
->(<unknown>globalThis)).process.getBuiltinModule("node:module");
+>globalThis).process.getBuiltinModule("node:module");
 
 createRequire(import.meta.url)("moment-duration-format");
 
@@ -26,7 +27,9 @@ const yuga = base.with(durationFormat);
 /**
  * The method moment-duration-format adds to Moment.js's durations.
  */
-type Formatted = MomentDuration & { format(...args: unknown[]): string };
+type Formatted = MomentDuration & {
+  format(...args: (string | number | yugaType.DurationFormatSettings)[]): string;
+};
 
 // NOTE: Each is a template formatted again and again, a duration of a few hours or days.
 describe("Duration format (templates)", () => {
