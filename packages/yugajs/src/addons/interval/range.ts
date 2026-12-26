@@ -29,8 +29,8 @@ const numbers: {
  * `8` the long one alone (`cccc`, the nominative of a weekday), `9` and `0` the short and long
  * names of a month alone (`LLL`, `LLLL`). An era (`G`), a day period (`P`, `at night` or `pm`), a
  * time zone name (`Z`) and fractional seconds (`F`) are the format's own: the ones of its options,
- * as is `M`, a month no name above writes (Greek's short one with an era and a year, `Ιούν`).
- * `B` is the day period by the hour (`in the morning`) where the format's own is another one.
+ * as is `M`, a month no name above writes (Greek's short one with an era and a year, `Ιούν`). `B`
+ * is the day period by the hour (`in the morning`) where the format's own is another one.
  */
 const names: {
   [token: string]: [Intl.DateTimeFormatPartTypes, Intl.DateTimeFormatOptions?];
