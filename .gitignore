@@ -56,8 +56,9 @@ site/
 # JUnit (CI, nightly)
 test-results/
 
-# CI: blob reports and benchmark shards
+# CI: blob reports, the test jobs' markers and benchmark shards
 .vitest-reports/
+.job-passed/
 .benchmarks/
 .benchmarks-cache/
 .benchmarks-key
