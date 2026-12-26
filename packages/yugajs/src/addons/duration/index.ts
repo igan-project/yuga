@@ -326,14 +326,14 @@ const isoPart = (value: number, suffix: string, flip: boolean): string =>
 // NOTE: Parts by short unit (`y M w d h m s ms`).
 type Parts = Partial<Record<string, number>>;
 
-// NOTE: The length of any spelling of a unit, normalized the same as the methods' (`"Days"`).
-// NOTE: A duration's days are what `"date"` spells.
+// NOTE: The short unit of any spelling (`"Days"`). A duration's days are what `"date"` spells.
 const unitOf = (unit: string, factory: yugaType.Factory): string | null => {
   const short = factory.$.unit(unit);
 
   return short === "D" ? "d" : short;
 };
 
+// NOTE: The length of any spelling of a unit, normalized the same as the methods'.
 const lengthOf = (unit: string, factory: yugaType.Factory): number => {
   const short = unitOf(unit, factory);
 
