@@ -251,10 +251,12 @@ jobs:
           when: always
           command: .circleci/codecov.sh upload test_results browser packages/yugajs/test-results/browser-webkit.xml
 
+  # NOTE: `large`: the checks of `tests/bundle/published/` compile the packed package many times, in
+  # parallel.
   test-bundle:
     executor:
       name: node
-      size: medium
+      size: large
     steps:
       - pre
       - attach_workspace:
