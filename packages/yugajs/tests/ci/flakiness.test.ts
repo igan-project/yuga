@@ -61,10 +61,6 @@ const jobs = (workflow: string) =>
     })
   ) as Record<string, Record<string, unknown>>;
 /**
- * What `ci-fork` has apart from `ci`: the approval, and the jobs that wait for it.
- */
-const APPROVAL = "approve-fork";
-/**
  * The names of the jobs a job requires.
  */
 const required = (job: Record<string, unknown> | undefined) =>
@@ -102,88 +98,41 @@ describe("CI wiring", () => {
     );
   });
 
-  it("should give the jobs that report the flakiness context in both workflows", () => {
-    for (const workflow of ["ci", "ci-fork"]) {
-      const withContext = Object.entries(jobs(workflow))
-        .filter(([, job]) => job["context"] === "flakiness")
-        .map(([name]) => name);
+  it("should give the jobs that report the flakiness context", () => {
+    const withContext = Object.entries(jobs("ci"))
+      .filter(([, job]) => job["context"] === "flakiness")
+      .map(([name]) => name);
 
-      expect(withContext).toEqual(["test", "test-browser-<< matrix.browser >>"]);
-    }
-
+    expect(withContext).toEqual(["test", "test-browser-<< matrix.browser >>"]);
     expect(read(".circleci/nightly.yml").match(/context: flakiness/g)).toHaveLength(3);
   });
 
-  it("should run ci-fork for exactly the branches ci doesn't run on", () => {
-    const { ci, "ci-fork": fork } = config(".circleci/ci.yml").workflows;
-    const pattern = { pattern: "^pull/[0-9]+$", value: "<< pipeline.git.branch >>" };
-
+  it("should not run ci on the release's temporary branch", () => {
     const temp = { pattern: "^changesets-ghcommit-temp/.*", value: "<< pipeline.git.branch >>" };
 
-    expect(ci?.when).toEqual({ and: [{ not: { matches: pattern } }, { not: { matches: temp } }] });
-    expect(fork?.when).toEqual({ matches: pattern });
+    expect(config(".circleci/ci.yml").workflows["ci"]?.when).toEqual({ not: { matches: temp } });
   });
 
   it("should run the benchmarks on main, and on a pull request after an approval", () => {
     const main = ["benchmarks", "benchmarks-report", "deploy-benchmarks"];
 
-    for (const workflow of ["ci", "ci-fork"]) {
-      const all = jobs(workflow);
+    const all = jobs("ci");
 
-      expect(all["run-benchmarks"]).toMatchObject({ type: "approval" });
+    expect(all["run-benchmarks"]).toMatchObject({ type: "approval" });
 
-      for (const name of main) {
-        expect(all[name]?.["filters"]).toEqual({ branches: { only: "main" } });
-        expect(all[`${name}-on-demand`]?.["filters"]).toEqual({ branches: { ignore: "main" } });
-      }
-
-      // NOTE: Only the benchmark jobs wait for the approval, and no other job for them: the checks
-      // that gate a release (and the reports) report while it's pending.
-      const benchmarks = new Set(Object.keys(all).filter((name) => name.includes("benchmarks")));
-      const others = Object.entries(all).filter(([name]) => !benchmarks.has(name));
-
-      expect(
-        others.flatMap(([, job]) => required(job)).filter((parent) => benchmarks.has(parent))
-      ).toEqual([]);
-      expect(required(all["benchmarks-on-demand"])).toContain("run-benchmarks");
+    for (const name of main) {
+      expect(all[name]?.["filters"]).toEqual({ branches: { only: "main" } });
+      expect(all[`${name}-on-demand`]?.["filters"]).toEqual({ branches: { ignore: "main" } });
     }
-  });
 
-  it("should hold every job with a context of a forked pull request for the approval", () => {
-    const fork = jobs("ci-fork");
-    const approval = fork[APPROVAL];
+    // NOTE: Only the benchmark jobs wait for the approval, and no other job for them: the checks
+    // that gate a release (and the reports) report while it's pending.
+    const benchmarks = new Set(Object.keys(all).filter((name) => name.includes("benchmarks")));
+    const others = Object.entries(all).filter(([name]) => !benchmarks.has(name));
 
-    expect(approval).toMatchObject({ type: "approval" });
-    expect(approval).not.toHaveProperty("filters");
-
-    // NOTE: Directly or through the jobs it requires.
-    const waits = (name: string, seen = new Set<string>()): boolean =>
-      required(fork[name]).some(
-        (parent) => parent === APPROVAL || (!seen.has(parent) && waits(parent, seen.add(parent)))
-      );
-
-    const withContext = Object.entries(fork).filter(([, job]) => job["context"]);
-
-    expect(withContext.length).toBeGreaterThan(0);
-    expect(withContext.filter(([name]) => !waits(name)).map(([name]) => name)).toEqual([]);
-  });
-
-  it("should give ci-fork the same jobs as ci, except the approval", () => {
-    const { [APPROVAL]: _, ...fork } = jobs("ci-fork");
-    const strip = (job: Record<string, unknown>) => {
-      const { requires = [], ...rest } = job;
-
-      // NOTE: The approval is the only requirement a job has in `ci-fork` alone.
-      return {
-        ...rest,
-        requires: (requires as unknown[]).filter((entry) => entry !== APPROVAL),
-      };
-    };
-    const ci = jobs("ci");
-
-    expect(Object.keys(fork).toSorted()).toEqual(Object.keys(ci).toSorted());
     expect(
-      Object.fromEntries(Object.entries(fork).map(([name, job]) => [name, strip(job)]))
-    ).toEqual(Object.fromEntries(Object.entries(ci).map(([name, job]) => [name, strip(job)])));
+      others.flatMap(([, job]) => required(job)).filter((parent) => benchmarks.has(parent))
+    ).toEqual([]);
+    expect(required(all["benchmarks-on-demand"])).toContain("run-benchmarks");
   });
 });
