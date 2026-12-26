@@ -733,3 +733,35 @@ describe("diff options", () => {
     expect(a.diff(b, "day", Object.create({ float: true }))).toBe(a.diff(b, "day", true));
   });
 });
+
+// NOTE: A start in the second pass of a repeated hour is a whole month, quarter or year before the
+// same wall time, as for Temporal.
+describe("calendar units from a repeated hour", () => {
+  const cases = [
+    ["America/New_York", "2026-11-01T01:30:00"],
+    ["Europe/London", "2026-10-25T01:30:00"],
+    ["Asia/Jerusalem", "2026-10-25T01:30:00"],
+  ] as const;
+
+  it.each(cases)("should count them in %s", (zone, wall) => {
+    for (const disambiguation of ["earlier", "later"] as const) {
+      const repeated = Temporal.PlainDateTime.from(wall).toZonedDateTime(zone, { disambiguation });
+      const others = [{ months: 1 }, { months: 3 }, { years: 1 }, { months: -1 }, { years: -1 }];
+
+      for (const duration of others) {
+        const other = repeated.add(duration);
+
+        for (const unit of ["month", "quarter", "year"] as const) {
+          // NOTE: Temporal counts from the repeated time, the other direction is its negative.
+          const months = repeated.until(other, { largestUnit: "month" }).months;
+          const expected = Math.trunc(months / { month: 1, quarter: 3, year: 12 }[unit]) + 0;
+          const name = `${repeated} ${other} ${unit}`;
+          const forward = yuga(other).diff(yuga(repeated), unit);
+          const back = yuga(repeated).diff(yuga(other), unit);
+
+          expect([name, forward, back]).toEqual([name, expected, 0 - expected]);
+        }
+      }
+    }
+  });
+});

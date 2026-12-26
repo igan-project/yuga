@@ -76,7 +76,18 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
 
       const whole = calendar.months?.(a, b) ?? (b.y - a.y) * 12 + (b.M - a.M);
       const anchorOf = (months: number) => valueOfAdd(a, months, "M");
-      const anchor = anchorOf(whole);
+      let anchor = anchorOf(whole);
+      const gap = b.$e - anchor;
+
+      // NOTE: `b` in the second pass of a repeated hour at the anchor's wall time is the anchor, the
+      // gap between them is the change of offset. perf, only an instant within 2 hours after it.
+      if (
+        gap > 0 &&
+        gap <= 72e5 &&
+        gap === (Class.create(anchor, b.$z).utcOffset() - b.utcOffset()) * 6e4
+      )
+        anchor = b.$e;
+
       const behind = b.$e < anchor;
       const anchor2 = anchorOf(whole + (behind ? -1 : 1));
       const result =
