@@ -1,0 +1,136 @@
+/**
+ * The TypeScript examples of Markdown files and JSDoc comments, compiled in strict mode against the
+ * installed package and run. An example that doesn't import `yuga` gets one with every addon, and
+ * the addons it names without importing them.
+ *
+ * On a folder of Markdown (a documentation site), after `pnpm build`:
+ * `YUGA_EXAMPLES_DIR=../site/docs pnpm vitest run --project=bundle tests/bundle/published/examples`
+ */
+import { execFile } from "node:child_process";
+import { globSync, readFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
+import { join } from "node:path";
+import ts from "typescript-6.0";
+import { errorsOf, program, strict, type Addon, type App } from "./app.js";
+
+export interface Example {
+  /** Where it is, `README.md:12`. */
+  at: string;
+  code: string;
+}
+
+const fence = /^([ \t]*)(`{3,})(?:ts|typescript|tsx|js|javascript)\b[^\n]*\n([\s\S]*?)^\1\2[ \t]*$/gm;
+const lineOf = (text: string, index: number) => text.slice(0, index).split("\n").length;
+
+export const markdownExamples = (folder: string, pattern = "**/*.{md,mdx}"): Example[] =>
+  globSync(pattern, { cwd: folder })
+    .toSorted()
+    .flatMap((file) => {
+      const text = readFileSync(join(folder, file), "utf8");
+
+      return [...text.matchAll(fence)].map((match) => ({
+        at: `${file}:${lineOf(text, match.index)}`,
+        code: match[3]!,
+      }));
+    });
+
+/** Fenced blocks of the doc comments, and the code after an `@example` that has no fence. */
+export const commentExamples = (folder: string): Example[] =>
+  globSync("**/*.d.ts", { cwd: folder })
+    .toSorted()
+    .flatMap((file) => {
+      const text = readFileSync(join(folder, file), "utf8");
+      const name = file.replace(/-[0-9a-f]{8}(?=\.d\.ts)/, "");
+
+      return [...text.matchAll(/\/\*\*[\s\S]*?\*\//g)].flatMap((comment) => {
+        const body = comment[0].slice(3, -2).replaceAll(/^[ \t]*\* ?/gm, "");
+        const fenced = [...body.matchAll(fence)].map((match) => match[3]!);
+        const tagged = [...body.matchAll(/@example\b([\s\S]*?)(?=^[ \t]*@[a-z]|(?![\s\S]))/gm)]
+          .map((match) => match[1]!)
+          .filter((code) => !code.includes("```") && code.trim());
+
+        return [...fenced, ...tagged].map((code) => ({
+          at: `${name}:${lineOf(text, comment.index)}`,
+          code,
+        }));
+      });
+    });
+
+const completed = (code: string, addons: Addon[]) => {
+  // NOTE: An example that makes or imports its own `yuga` is a module as it stands.
+  if (/\b(?:const|import\b[^;]*?[{\s])\s*yuga\b(?!\s+as)/.test(code) || /\byuga as \w+/.test(code))
+    return `${code}\nexport {};\n`;
+
+  const named = (name: string) => new RegExp(String.raw`(?<![\w$.])${name}(?![\w$])`).test(code);
+  const imported = (name: string) =>
+    new RegExp(String.raw`(?:import|const|function)\b[^;=]*\b${name}\b`).test(code);
+
+  return [
+    `import { yuga as core__${named("defineAddon") && !imported("defineAddon") ? ", defineAddon" : ""} } from "yugajs";`,
+    ...addons.map(
+      ({ specifier, name }) => `import { ${name} as ${name}__ } from "${specifier}";`
+    ),
+    ...addons
+      .filter(({ name }) => named(name) && !imported(name))
+      .map(({ name }) => `const ${name} = ${name}__;`),
+    // `base` is the examples' name for core's factory.
+    ...(named("base") && !imported("base") ? ["const base = core__;"] : []),
+    `const yuga = core__.with(${addons.map(({ name }) => `${name}__`).join(", ")});`,
+    code,
+    "export {};",
+  ].join("\n");
+};
+
+/** The examples that don't compile or that throw, one line each. */
+export const failuresOf = async (app: App, examples: Example[], addons: Addon[]) => {
+  const failed: string[] = [];
+  const runnable: { example: Example; script: string }[] = [];
+
+  for (const [i, example] of examples.entries()) {
+    const code = completed(example.code, addons);
+    const file = app.write(`examples/${i}.ts`, code);
+    const [error] = errorsOf(
+      // NOTE: As an app's bundler resolves: the README's Day.js imports don't type under `nodenext`.
+      program([file], {
+        ...strict,
+        lib: ["lib.es2022.d.ts", "lib.esnext.d.ts", "lib.dom.d.ts"],
+        module: ts.ModuleKind.ESNext,
+        moduleResolution: ts.ModuleResolutionKind.Bundler,
+      }),
+      app
+    );
+
+    if (error) failed.push(`${example.at} ${error.slice(error.indexOf("TS"))}`);
+    else {
+      const { outputText } = ts.transpileModule(code, {
+        compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
+      });
+
+      // NOTE: An example may leave a timer or a subscription running.
+      runnable.push({
+        example,
+        script: app.write(`examples/${i}.mjs`, `${outputText}\nprocess.exit(0);\n`),
+      });
+    }
+  }
+
+  let next = 0;
+  const worker = async () => {
+    while (next < runnable.length) {
+      const { example, script } = runnable[next++]!;
+
+      await new Promise<void>((resolve) => {
+        execFile(process.execPath, [script], { cwd: app.folder }, (error, _, stderr) => {
+          if (error)
+            failed.push(`${example.at} ${/^\w*Error.*$/m.exec(stderr)?.[0] ?? stderr.slice(0, 200)}`);
+
+          resolve();
+        });
+      });
+    }
+  };
+
+  await Promise.all(Array.from({ length: availableParallelism() }, worker));
+
+  return failed.toSorted();
+};

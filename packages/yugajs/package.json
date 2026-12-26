@@ -97,6 +97,7 @@
     "test:engines": "vitest run --config vitest.engines.config.ts",
     "parent-locales:update": "node scripts/parent-locales.ts",
     "locale-packs:update": "node scripts/locale-packs.ts",
+    "types:snapshot": "node scripts/types-snapshot.ts",
     "word-packs:update": "node scripts/word-packs.ts",
     "range-packs:update": "node scripts/range-packs.ts update",
     "range-packs:probe": "node scripts/range-packs.ts probe",
@@ -151,6 +152,9 @@
     "tinybench": "6.2.5",
     "tsdown": "0.23.11",
     "typescript": "7.1.2",
+    "typescript-5.0": "npm:typescript@5.0.4",
+    "typescript-5.9": "npm:typescript@5.9.3",
+    "typescript-6.0": "npm:typescript@6.0.2",
     "vitest": "5.1.2",
     "yaml": "2.9.1"
   }
