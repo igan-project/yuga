@@ -35,8 +35,8 @@ jobs:
           - javascript-typescript
 
     steps:
-      # NOTE: A forked pull request gets no secrets, so no token is minted for it and its results
-      # aren't uploaded.
+      # NOTE: A forked pull request gets no secrets, so no token is minted for it and the action
+      # uploads its results (see `upload` below).
       - name: Igaide token 🔑
         id: app
         if: env.HAS_IGAIDE == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -64,6 +64,9 @@ jobs:
       # NOTE: The action uploads with `PUT /code-scanning/analysis`, an internal endpoint that only
       # accepts the Actions `GITHUB_TOKEN` (an app token gets a 404, github/codeql-action#2386), so
       # `upload: never` and the CodeQL CLI posts the SARIF to the public `POST /code-scanning/sarifs`.
+      # A forked pull request has no app token, so there the action uploads with its `GITHUB_TOKEN`,
+      # which GitHub accepts for a public repository's forks: without results, the ruleset's code
+      # scanning rule blocks the merge.
       # `post-processed-sarif-path` writes the SARIF the action would upload (PR diff filtered,
       # fingerprinted, with the category as `automationDetails`) as `upload.sarif`.
       - name: Analyze 🔍
@@ -71,7 +74,7 @@ jobs:
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}
-          upload: never
+          upload: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'always' || 'never' }}
           post-processed-sarif-path: ${{ runner.temp }}/codeql-sarif
 
       - name: Upload results as Igaide 📤

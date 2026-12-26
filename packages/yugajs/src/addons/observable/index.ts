@@ -552,8 +552,10 @@ const attach = (
         Object.defineProperty(that, key, {
           configurable: true,
           writable: true,
-          // oxlint-disable-next-line typescript/no-restricted-types -- forwards any method's own arguments
-          value(this: yugaType.Yuga, ...args: unknown[]) {
+          value(
+            this: yugaType.Yuga,
+            ...args: Parameters<yugaType.Yuga[yugaType.MethodName<yugaType.Yuga>]>
+          ) {
             // NOTE: Looked up when called, so a method an addon replaced after subscribing is
             // the one that runs. From the instance, not the receiver: an object made from this one
             // (`Object.create(day)`) would find this wrapper again and never stop.
