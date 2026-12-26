@@ -838,6 +838,9 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
     };
 
     factory.periods = (parsable, starts, options) => {
+      // NOTE: A number is no period starts: `Array#map` passes the index, and the array as options.
+      if (typeof starts === "number") starts = options = undefined;
+
       const p = starts === undefined ? read({}) : read(starts);
       const base = factory(<yugaType.Parsable>parsable, <yugaType.Options>options);
       // NOTE: an instance with periods (or a normal one in the ISO calendar) is at its epoch, in the

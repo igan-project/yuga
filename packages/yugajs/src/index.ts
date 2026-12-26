@@ -663,6 +663,8 @@ const make = (
     strict: boolean | undefined,
     utc?: boolean
   ): yuga.Yuga | yuga.Factory => {
+    // NOTE: A number is no format: `Array#map` passes the index, and the array where a locale goes.
+    if (typeof template === "number") template = preset = undefined;
     // NOTE: A factory given to a factory combines them, see `with`. Only here, a number and a
     // `Date` never get this far (perf).
     // NOTE: `utc` casts the result, its type has no factory (a factory given to it is a type error).

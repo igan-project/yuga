@@ -808,3 +808,8 @@ test("core types, the internals", () => {
   // @ts-expect-error -- A boolean isn't either.
   yuga.$.number(true);
 });
+
+test("a factory is a callback of an array of values", () => {
+  expectTypeOf(["2024-01-01"].map(yuga)).toEqualTypeOf<ReturnType<typeof yuga>[]>();
+  expectTypeOf(Array.from([1e12], yuga)).toEqualTypeOf<ReturnType<typeof yuga>[]>();
+});
