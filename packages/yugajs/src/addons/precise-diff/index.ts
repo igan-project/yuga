@@ -83,6 +83,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       preciseDiff: {
+        Requires: Id;
         Factory: {
           /**
            * The difference between two parsables in words, "1 year 2 months 3 days" (the English
@@ -222,6 +223,8 @@ const temporalUnits: Partial<Record<yuga.Unit.Short, Temporal.DateUnit>> = {
 const timeOf = (wall: number[]): number =>
   ((wall[3]! * 60 + wall[4]!) * 60 + wall[5]!) * 1e3 + wall[6]!;
 
+type Id = "preciseDiff" | "diff" | "duration" | "locales";
+
 /**
  * Adds `preciseDiff()` and `yuga.preciseDiff()`. `yugajs/addons/precise-diff`.
  *
@@ -229,7 +232,7 @@ const timeOf = (wall: number[]): number =>
  * addon, whose `exact` option it adds.
  */
 export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" | "locales"> =
-  defineAddon<undefined, "preciseDiff" | "diff" | "duration" | "locales">(
+  defineAddon<undefined, Id>(
     (_, Class, factory) => {
       const { prototype } = Class;
       const { fromWall, isoWallOf, daysInMonth, previous, unit: shortUnit, calendar } = factory.$;

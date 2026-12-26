@@ -22,6 +22,9 @@ import { toObject } from "yugajs/addons/to-object";
 import { weeks } from "yugajs/addons/weeks";
 import { augment } from "yugajs/addons/augment";
 import { recurrence } from "yugajs/addons/recurrence";
+import { isBetween } from "yugajs/addons/is-between";
+import { duration } from "yugajs/addons/duration";
+import { calendar } from "yugajs/addons/calendar";
 
 // Exported types.
 type Assert<T extends true> = T;
@@ -558,7 +561,8 @@ if (day.isValid()) {
 }
 
 // An addon that installs others (`dependencies`) names their ids in its own, so the factory's type
-// has what they add. The ids must include the dependencies' (the list is checked against them).
+// has what they add. The ids must include the dependencies' (the list is checked against them), not
+// the ids of what those install in turn.
 const bundle = defineAddon<
   undefined,
   "recurrence" | "inputs" | "zoneNames" | "bounds" | "format" | "locales" | "setters"
@@ -566,6 +570,29 @@ const bundle = defineAddon<
 export const bundled: Yuga = yuga.with(bundle).recurrence("FREQ=DAILY").all()[0]!.add({ days: 1 });
 // @ts-expect-error the ids of the dependencies are missing from the addon's
 defineAddon<undefined, "recurrence">(() => {}, [recurrence, inputs]);
+// Every dependency with dependencies of its own, named by its id alone.
+const ofFormat = defineAddon<undefined, "ofFormat" | "format">(() => {}, [formatAddon]);
+void yuga.with(ofFormat)().locale("fr").format();
+void yuga
+  .with(defineAddon<undefined, "ofCalendar" | "calendar">(() => {}, [calendar]))()
+  .format();
+void yuga
+  .with(defineAddon<undefined, "ofDuration" | "duration">(() => {}, [duration]))
+  .locale("fr");
+void defineAddon<undefined, "ofInterval" | "interval">(() => {}, [interval]);
+void defineAddon<undefined, "ofRelativeTime" | "relativeTime">(() => {}, [relativeTime]);
+void defineAddon<undefined, "ofIsBetween" | "isBetween">(() => {}, [isBetween]);
+// @ts-expect-error -- `duration` isn't declared, though `locales` of its ids is (by `format`).
+defineAddon<undefined, "ofWrong" | "format">(() => {}, [duration]);
+// With only a config type the dependencies are taken as they are, and the type gets none of them.
+const configured = defineAddon<{ n: number } | undefined>(() => {}, [formatAddon]);
+void yuga.with([configured, { n: 1 }]);
+// @ts-expect-error -- no ids, so no `format`.
+void yuga.with(configured)().format;
+// The ids inferred from the dependencies, as before.
+void yuga
+  .with(defineAddon((none: undefined) => void none, [formatAddon]))()
+  .format();
 // @ts-expect-error without the dependencies' ids the factory has nothing of them
 void yuga.with(defineAddon<undefined>(() => {})).recurrence;
 
@@ -616,6 +643,22 @@ yuga.with(inputs).patchedAnswer() satisfies number;
 yuga.with(inputs)([2024]).isPatchedWeekend() satisfies boolean;
 // @ts-expect-error -- Only what is declared.
 yuga("2024-05-15").isPatchedNever();
+
+// A generic factory or instance that requires an addon whose members are gated on another has the
+// members that aren't.
+declare module "yugajs" {
+  namespace yuga {
+    interface AddonKinds<Ids extends string> {
+      gatedKind: {
+        Yuga: { always(): number } & ("format" extends Ids ? { gated(): string } : {});
+      };
+    }
+  }
+}
+export const fromGatedFactory = <Ids extends string>(given: yuga.Factory<Ids | "gatedKind">) =>
+  given().always() satisfies number;
+export const fromGatedInstance = <Ids extends string>(given: yuga.Yuga<Ids | "gatedKind">) =>
+  given.always() satisfies number;
 
 test("core types", () => {});
 

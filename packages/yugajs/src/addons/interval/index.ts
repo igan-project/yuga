@@ -218,6 +218,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       interval: {
+        Requires: Id;
         Locale: {
           /**
            * The patterns of `interval.formatRange()` in CLDR's words, from a pack

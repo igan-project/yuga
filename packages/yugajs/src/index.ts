@@ -1688,6 +1688,8 @@ declare namespace yuga {
    * `Ids` to name the factory's own types), and `Input` (a union member of what `yuga()` parses). A
    * member that needs another addon is gated on its id: `"recurrence" extends Ids ? { ... } : {}`.
    * `Units` is a union of the units only that addon lets `get` and `set` take (`Unit.Of`).
+   * `Requires` is the ids of the addon and its dependencies, so an addon that depends on it names
+   * only its id (`defineAddon<undefined, "mine" | "calendar">`).
    */
   // oxlint-disable-next-line typescript/no-empty-object-type
   export interface AddonKinds<Ids extends string> {}
@@ -1740,10 +1742,8 @@ declare namespace yuga {
   type MemberOf<Ids extends string, Key> = UnionToIntersection<
     Key extends `${infer I}\n${infer Name}`
       ? I extends keyof AddonKinds<Ids>
-        ? AddonKinds<Ids>[I] extends Record<"Yuga", infer Members>
-          ? Name extends keyof Members
-            ? Members[Name]
-            : never
+        ? AddonKinds<Ids>[I] extends { Yuga: { [K in Name]: infer Member } }
+          ? Member
           : never
         : never
       : never
@@ -1778,6 +1778,31 @@ declare namespace yuga {
 }
 
 /**
+ * The calls of `defineAddon`.
+ */
+interface DefineAddon {
+  <TConfig, Ids extends string = never>(
+    addon: (config: TConfig, Class: yuga.YugaClass<Ids>, factory: yuga.Factory<Ids>) => void,
+    dependencies?: readonly Addon<never, Ids>[]
+  ): Addon<TConfig, Ids>;
+  // Only a config type given: TypeScript infers no ids from the dependencies then, so any are
+  // taken and the factory's type gets none of them.
+  <TConfig>(
+    addon: (config: TConfig, Class: yuga.YugaClass, factory: yuga.Factory) => void,
+    dependencies: readonly Addon<never, string>[]
+  ): Addon<TConfig>;
+}
+
+const addAddon = <TConfig, Ids extends string>(
+  addon: (config: TConfig, Class: yuga.YugaClass<Ids>, factory: yuga.Factory<Ids>) => void,
+  dependencies?: readonly Addon<never, string>[]
+): Addon<TConfig, Ids> => {
+  defined.add(addon);
+
+  return <Addon<TConfig, Ids>>(dependencies ? Object.assign(addon, { dependencies }) : addon);
+};
+
+/**
  * Makes an addon (installed with `yuga.with`). It returns the addon as it is, the call types its
  * arguments and lists the addons it needs (the brand of the `Addon` type exists in types only).
  *
@@ -1804,19 +1829,12 @@ declare namespace yuga {
  *   const previous = $.previous("toString");
  *
  *   prototype.toString = function (this: yuga.Yuga): string {
- *     return this.isValid() ? this.toISOString() : previous.f.call(this);
+ *     return this.isValid() ? this.toISOString() : previous.f!.call(this);
  *   };
  * });
  * ```
  */
-export const defineAddon = <TConfig, Ids extends string = never>(
-  addon: (config: TConfig, Class: yuga.YugaClass<Ids>, factory: yuga.Factory<Ids>) => void,
-  dependencies?: readonly Addon<never, Ids>[]
-): Addon<TConfig, Ids> => {
-  defined.add(addon);
-
-  return <Addon<TConfig, Ids>>(dependencies ? Object.assign(addon, { dependencies }) : addon);
-};
+export const defineAddon: DefineAddon = <DefineAddon>addAddon;
 
 export type Addon<TConfig, Ids extends string = never> = yuga.Addon<TConfig, Ids>;
 

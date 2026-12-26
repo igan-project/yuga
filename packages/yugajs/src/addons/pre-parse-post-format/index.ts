@@ -8,6 +8,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       preParsePostFormat: {
+        Requires: Id;
         Locale: {
           /**
            * Rewrites a string before it's parsed (`"٢٠٢٤-٠٥-١٥"` to `"2024-05-15"`), Day.js's

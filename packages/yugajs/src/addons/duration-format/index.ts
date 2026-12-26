@@ -161,6 +161,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       durationFormat: {
+        Requires: Id;
         Locale: {
           /**
            * The text of `duration.toLocaleString()` in CLDR's words, from a pack
