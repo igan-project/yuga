@@ -44,6 +44,14 @@ options["era"] = { era: "short", year: "numeric", month: "short" };
 options["period"] = { hour: "numeric", dayPeriod: "short" };
 options["fraction"] = { minute: "numeric", second: "numeric", fractionalSecondDigits: 2 };
 options["cycle"] = { timeStyle: "short", hourCycle: "h23" };
+options["h12"] = { hour: "numeric", minute: "2-digit", hour12: true };
+options["ts12"] = { timeStyle: "short", hour12: true };
+// NOTE: Fields apps ask for alone: minutes, seconds, two-digit hours, a month with or without a day.
+options["m2"] = { minute: "2-digit" };
+options["ms2"] = { minute: "2-digit", second: "2-digit" };
+options["hm2"] = { hour: "2-digit", minute: "2-digit" };
+options["mo"] = { month: "long" };
+options["md"] = { month: "long", day: "numeric" };
 options["numbering"] = { dateStyle: "medium", numberingSystem: "arab" };
 options["hebrew"] = { dateStyle: "medium", calendar: "hebrew" };
 
@@ -67,6 +75,9 @@ export const periodOptions: string[] = [
   "zone",
   "period",
   "cycle",
+  "h12",
+  "ts12",
+  "hm2",
 ];
 
 /**
@@ -87,7 +98,30 @@ export const pairs: { [name: string]: [string, string] } = {
   gMonths: ["2024-05-15T09:00:00Z", "2024-06-02T21:30:00Z"],
   gYears: ["2024-12-30T09:00:00Z", "2025-01-02T21:30:00Z"],
   gAmPm: ["2024-05-15T10:15:00Z", "2024-05-15T13:45:00Z"],
+  // NOTE: Minutes alone apart, the hours of the night and months whose names engines write apart
+  // (`Sept`, `июн.`): an engine that differs there alone needs the pattern too.
+  sameHour: ["2024-05-15T23:05:00Z", "2024-05-15T23:30:00Z"],
+  night: ["2024-05-15T00:05:00Z", "2024-05-15T01:07:00Z"],
+  dawn: ["2024-05-15T03:05:00Z", "2024-05-15T05:09:00Z"],
+  january: ["2024-01-05T10:00:00Z", "2024-01-07T12:00:00Z"],
+  summer: ["2024-06-15T10:00:00Z", "2024-09-20T12:00:00Z"],
+  october: ["2024-10-15T10:00:00Z", "2024-10-17T12:00:00Z"],
+  // NOTE: One moment: patterns of dates alone, a range of seconds within a minute has the same key.
+  moment: ["2024-05-15T09:05:00Z", "2024-05-15T09:05:00Z"],
 };
+
+/**
+ * The pairs of `pairs` added for what engines write apart, not for a grid entry.
+ */
+export const latePairs: Set<string> = new Set([
+  "sameHour",
+  "night",
+  "dawn",
+  "january",
+  "summer",
+  "october",
+  "moment",
+]);
 
 /**
  * The dates the generator chooses the width of a field with, asked of Node.js alone: the pairs

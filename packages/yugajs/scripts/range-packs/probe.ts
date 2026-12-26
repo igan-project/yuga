@@ -220,6 +220,9 @@ export const probe = async (engine: Engine): Promise<void> => {
       [
         "run",
         "--rm",
+        // NOTE: The answer (every range and its parts) is more than Node.js's default heap.
+        "-e",
+        "NODE_OPTIONS=--max-old-space-size=6000",
         "-v",
         `${root}:/work`,
         "-w",
