@@ -1,5 +1,25 @@
 # yugajs
 
+## 0.5.1
+
+### Patch Changes
+
+<details>
+<summary>10 changes</summary>
+
+- c0e5c22: `durationFormat` installs under SES `lockdown()`, and `String(duration)` prints the ISO 8601 text of `toISOString()` instead of `[object Object]`.
+- 0b34718: The ISO 8601 text of a duration with parts of different signs keeps each part's sign (`{ months: 1, days: -1 }` is `P1M-1D`, not `-P1M1D`), so it reads back as the same duration.
+- a533574: Range packs print CLDR's text for two-digit hours in `gu` and `kn`, for the parts of the day in `zh` and `ar`, and for the month's digits in `ar` with `numberingSystem: "arab"`.
+- 831295b: Durations, intervals and recurrence rules made by another copy of yugajs (0.5.1 or later) are recognized, so `isDuration`, `isInterval`, `isRecurrence` and the methods that take one work with them.
+- 7607626: In production, Node's `console.log` and `util.inspect` print instances of factories made by `with` as `Yuga {...}`, not under a minified name such as `i`.
+- 9fc583b: With a language's packs, `from`, `to` and a duration's `humanize` print CLDR's text on Safari for Linux (WebKit), also with `numeric: "auto"` and `"never"`.
+- 61a3570: In types, a generic function that requires an addon (`Factory<Ids | "format">` or `Yuga<Ids | "format">`) can call the methods the addon adds to an instance.
+- 293d7c9: A tag with non-Latin digits keeps its month names (`fi-u-nu-arab` no longer prints them as bare numbers), and the names given to `yuga.define` for a tag also apply to it with a Unicode extension (`he-u-nu-latn`).
+- 532c478: A factory shared by a package compiled to declarations keeps its addons' types in the apps that use it, with no extra import in the package. A key that an addon's config doesn't have, as in `yuga.with([businessDays, { weekend: [6, 7] }])`, is now reported by its name.
+- 963948c: With a range pack, more ranges print CLDR's text in every engine: minutes apart within an hour, a day or a moment of a date style, minutes, seconds, two-digit hours and months asked for alone, month names such as `Sept` or `июн.`, night hours, 12-hour times with `hour12: true`, Greek months with an era and the no-break space in `ar-IQ`'s month names.
+
+</details>
+
 ## 0.5.0
 
 0.5.0 makes core only the engine. Everything else is an addon that you install, so an app that only reads and moves dates ships about a third less. It is a breaking release with no deprecated aliases: the [upgrade guide](https://yuga.igan.dev/start/upgrade/) lists every change.
