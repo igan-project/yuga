@@ -798,7 +798,7 @@ export const wallOfMatch = (
       ~~match[6]! - +(match[6] === "60"),
       // NOTE: A fraction of a second with or without an offset ("5" is 500ms), past 3 digits
       // truncated. Day.js reads "5" without an offset as 5ms.
-      +(match[7] ?? "").padEnd(3, "0").slice(0, 3),
+      match[7] ? +(match[7] + "00").slice(0, 3) : 0,
     ],
     match[8] ? "UTC" : timeZone
   );
