@@ -17,7 +17,7 @@ moment.updateLocale("en", { holidays, holidayFormat: "YYYY-MM-DD" });
 
 // NOTE: The second argument, a signed result, isn't in its types.
 const diff = <(this: moment.Moment, that: moment.Moment, relative: boolean) => number>(
-  (<unknown>moment.fn.businessDiff)
+  moment.fn.businessDiff
 );
 
 describe("Business days", () => {

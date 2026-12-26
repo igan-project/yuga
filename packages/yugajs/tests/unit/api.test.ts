@@ -46,8 +46,10 @@ moment.locale("en");
 /**
  * What Node.js's `util.inspect` (and `console.log`) prints for a value with a custom inspect.
  */
-const inspect = (value: unknown): string =>
-  (value as Record<symbol, () => string>)[Symbol.for("nodejs.util.inspect.custom")]?.() ?? "";
+const inspect = (value: yugaType.Yuga): string =>
+  (<yugaType.Yuga & Record<symbol, () => string>>value)[
+    Symbol.for("nodejs.util.inspect.custom")
+  ]?.() ?? "";
 
 /**
  * Compares the public API against Day.js (core, `customParseFormat`, `utc`), Moment.js and
@@ -58,7 +60,7 @@ describe("Factory", () => {
     const date = base("2024-05-15 10:20");
 
     expect(date.quarter()).toBe(2);
-    expect((<{ week?: unknown }>(<unknown>date)).week).toBeUndefined();
+    expect((<typeof date & { week?: yugaType.Yuga<"weeks">["week"] }>date).week).toBeUndefined();
   });
 
   describe("Options", () => {
@@ -126,7 +128,7 @@ describe("Factory", () => {
     it("should expose the locales the same as Day.js", () => {
       expect(yuga.Ls).toBe(yuga.locales);
       // NOTE: Day.js's types don't declare its `en` static.
-      const dayjsEn = (dayjs as unknown as { en: { name: string; months: string[] } }).en;
+      const dayjsEn = (<typeof dayjs & { en: (typeof dayjs.Ls)[string] }>dayjs).en;
 
       expect(dayjsEn).toBe(dayjs.Ls["en"]);
       expect(yuga.en.name).toBe(dayjsEn.name);
@@ -241,33 +243,34 @@ describe("augment", () => {
     const { isDST: dst } = await import("@/addons/is-dst/index.js");
     const before = root.with(leap);
     const after = before.with(dst);
-    let received: unknown[] = [];
+    let received: (yugaType.YugaClass<never> | yugaType.Factory<never>)[] = [];
 
     // NOTE: Called on a child factory, it still changes the root one.
     after.augment(
       {
         "fn-1": (Class, factory) => {
           received = received.length ? received : [Class, factory];
-          (<Record<string, unknown>>(<unknown>Class.prototype))["answer"] = () => 42;
-          (<Record<string, unknown>>(<unknown>factory))["answered"] = () => 43;
+          Object.assign(Class.prototype, { answer: () => 42 });
+          Object.assign(factory, { answered: () => 43 });
           // NOTE: A member the others have of their own (every factory has `with`) is theirs.
-          (<Record<string, unknown>>(<unknown>factory))["isYuga"] = () => "root";
+          Object.assign(factory, { isYuga: () => "root" });
         },
       },
       { quiet: true }
     );
 
     for (const factory of [root, before, after, root.with(dst), after.with(leap)]) {
-      const instance = <Record<string, () => number>>(<unknown>factory("2024-05-15"));
+      const date = factory("2024-05-15");
+      const instance = <typeof date & { answer(): number }>date;
 
-      expect(instance["answer"]!()).toBe(42);
+      expect(instance.answer()).toBe(42);
     }
     // NOTE: A member the root gets is reachable from every factory, before and after, and a
     // factory's own members win.
     for (const factory of [root, before, after, root.with(dst), after.with(leap)]) {
-      expect((<Record<string, () => number>>(<unknown>factory))["answered"]!()).toBe(43);
+      expect((<typeof factory & { answered(): number }>factory).answered()).toBe(43);
     }
-    expect((<Record<string, () => string>>(<unknown>core))["isYuga"]!()).toBe("root");
+    expect((<typeof core & { isYuga(): string }>core).isYuga()).toBe("root");
     expect(before.isYuga(before("2024-05-15"))).toBe(true);
     expect(after.isYuga(after("2024-05-15"))).toBe(true);
     expect(received[1]).toBe(core);
@@ -312,10 +315,8 @@ describe("augment", () => {
       root.augment(
         {
           "fn-5": (Class) => {
-            const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
-
             for (const name of ["add", "subtract", "daysInMonth", "toString"])
-              prototype[name] = () => `core ${name}`;
+              Object.assign(Class.prototype, { [name]: () => `core ${name}` });
           },
         },
         { quiet: true }
@@ -324,15 +325,13 @@ describe("augment", () => {
       const after = root.with(durations, periods).with(chronology);
 
       for (const factory of [before, after]) {
-        const date = <Record<string, (...args: unknown[]) => unknown>>(
-          (<unknown>factory("2024-05-15"))
-        );
+        const date = factory("2024-05-15");
 
-        expect(date["add"]!(1, "day")).toBe("core add");
-        expect(date["add"]!(factory.duration(1, "day"))).toBe("core add");
-        expect(date["subtract"]!(1, "day")).toBe("core subtract");
-        expect(date["daysInMonth"]!()).toBe("core daysInMonth");
-        expect(date["toString"]!()).toBe("core toString");
+        expect(date.add(1, "day")).toBe("core add");
+        expect(date.add(factory.duration(1, "day"))).toBe("core add");
+        expect(date.subtract(1, "day")).toBe("core subtract");
+        expect(date.daysInMonth()).toBe("core daysInMonth");
+        expect(date.toString()).toBe("core toString");
       }
     }
   );
@@ -345,9 +344,7 @@ describe("augment", () => {
     root.augment(
       {
         "fn-6": (Class) => {
-          const prototype = <Record<string, unknown>>(<unknown>Class.prototype);
-
-          prototype["daysInMonth"] = () => "core daysInMonth";
+          Object.assign(Class.prototype, { daysInMonth: () => "core daysInMonth" });
         },
       },
       { quiet: true }
@@ -356,11 +353,7 @@ describe("augment", () => {
     const after = root.with(customChronology);
 
     for (const factory of [before, after]) {
-      const date = <Record<string, (...args: unknown[]) => unknown>>(
-        (<unknown>factory("2024-05-15"))
-      );
-
-      expect(date["daysInMonth"]!()).toBe("core daysInMonth");
+      expect(factory("2024-05-15").daysInMonth()).toBe("core daysInMonth");
     }
   });
 
@@ -394,7 +387,7 @@ describe("augment", () => {
   it.runIf(isNode)("does nothing for an addon, or for what isn't a function", async () => {
     const { yuga: root, defineAddon: define } = await freshAugment();
     const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
-    const ran: unknown[] = [];
+    const ran: Parameters<yugaType.Addon<undefined>>[] = [];
     const own = define<undefined>((...args) => ran.push(args));
 
     // @ts-expect-error An addon is not a function of `augment`.
@@ -500,7 +493,7 @@ describe("with", () => {
   });
 
   it("takes a config only as a tuple, tuples and bare addons mix", () => {
-    const seen: unknown[] = [];
+    const seen: ({ option: number } | undefined)[] = [];
     const first = defineAddon<{ option: number }>((config) => seen.push(config));
     const second = defineAddon<undefined>((config) => seen.push(config));
     const options = { option: 1 };
@@ -519,7 +512,7 @@ describe("with", () => {
   });
 
   it("installs the dependencies first with their default config, and keeps one that is installed", () => {
-    const configs: unknown[] = [];
+    const configs: ({ option: number } | "dependent" | undefined)[] = [];
     const dependency = defineAddon<{ option: number } | undefined>((config) => {
       configs.push(config);
     });
@@ -541,7 +534,7 @@ describe("with", () => {
   });
 
   it("an explicit config in the call wins over a dependency and a bare mention, whatever the order", () => {
-    const seen: unknown[] = [];
+    const seen: ({ option: number } | undefined)[] = [];
     const cfgAddon = defineAddon<{ option: number } | undefined>((config) => {
       seen.push(config);
     });
@@ -549,20 +542,23 @@ describe("with", () => {
     const c = { option: 1 };
     const d = { option: 2 };
     const last = () => seen.at(-1);
+    type Installed = ReturnType<typeof base>["constructor"] & {
+      a: readonly (readonly [typeof cfgAddon, { option: number } | undefined])[];
+    };
     const configOf = (factory: typeof base) =>
-      (<{ a: readonly (readonly [unknown, unknown])[] }>(
-        (<unknown>factory("2024-01-01").constructor)
-      )).a.find(([addon]) => addon === cfgAddon)?.[1];
+      (<Installed>factory("2024-01-01").constructor).a.find(([addon]) => addon === cfgAddon)?.[1];
 
-    for (const entries of [
+    const tables: (typeof dependent | typeof cfgAddon | [typeof cfgAddon, typeof c])[][] = [
       [dependent, [cfgAddon, c]],
       [[cfgAddon, c], dependent],
       [cfgAddon, [cfgAddon, c]],
       [[cfgAddon, c], cfgAddon],
       [[cfgAddon, c], dependent, cfgAddon],
-    ] as const) {
+    ];
+
+    for (const entries of tables) {
       seen.length = 0;
-      base.with(...(<never[]>(<unknown>entries)));
+      base.with(...entries);
       expect(last()).toBe(c);
       expect(seen.every((config) => config === c)).toBe(true);
     }
@@ -589,7 +585,7 @@ describe("with", () => {
         calls.push("add");
 
         return add.apply(this, args);
-      } as typeof add;
+      };
     });
     const once = base.with(counting, inputs, duration);
     const chained = base.with(counting).with(isLeapYear).with(inputs).with(duration).with(isDST);
@@ -619,7 +615,7 @@ describe("with", () => {
     const first = defineAddon<undefined>(() => {}, loop);
     const second = defineAddon<undefined>(() => {}, [first]);
 
-    (<{ dependencies?: unknown }>itself).dependencies = [itself];
+    Object.assign(itself, { dependencies: [itself] });
     loop.push(second);
 
     expect(base.with(itself)).not.toBe(base);
@@ -639,12 +635,11 @@ describe("with", () => {
   });
 
   it("has no format or locale in core, and ignores the locale option without locales", () => {
-    expect(typeof (base() as any).format).toBe("undefined");
-    expect(typeof (base() as any).locale).toBe("undefined");
-    expect(typeof (base as any).locale).toBe("undefined");
-    expect((base as any)("2024-05-15", { locale: "fr" }).valueOf()).toBe(
-      base("2024-05-15").valueOf()
-    );
+    expect(typeof (<yugaType.Yuga<"format">>base()).format).toBe("undefined");
+    expect(typeof (<yugaType.Yuga<"locales">>base()).locale).toBe("undefined");
+    expect(typeof (<yugaType.Factory<"locales">>base).locale).toBe("undefined");
+    // @ts-expect-error core has no locale option
+    expect(base("2024-05-15", { locale: "fr" }).valueOf()).toBe(base("2024-05-15").valueOf());
   });
 
   it("makes the instances of a factory method belong to its factory", () => {
@@ -1387,22 +1382,20 @@ describe("Methods", () => {
 const floor = { rounding: Math.floor };
 const ceil = { rounding: Math.ceil };
 type Probe = {
-  (parsable?: unknown): { option(): number | null; mark?(): string };
+  (parsable?: yugaType.Parsable): { option(): number | null; mark?(): string };
 };
 // NOTE: What a config does, through the factory: `from` rounds as the config says.
-const from = (factory: unknown) =>
-  (<{ (p: string): { from(o: string): string } }>factory)("2024-05-15T10:00:00Z").from(
-    "2024-05-15T11:40:00Z"
-  );
+const from = (factory: yugaType.Factory<"relativeTime">) =>
+  factory("2024-05-15T10:00:00Z").from("2024-05-15T11:40:00Z");
 const optionAddon = defineAddon<{ option: number } | undefined>((config, Class) => {
-  (<{ option(): number | null }>(<unknown>Class.prototype)).option = () => config?.option ?? null;
+  Object.assign(Class.prototype, { option: () => config?.option ?? null });
 });
 const dependent = defineAddon<undefined>(() => {}, [optionAddon]);
-const option = (factory: unknown) => (<Probe>(<unknown>factory))("2024-05-15").option();
-const markOf = (factory: unknown) => (<Probe>(<unknown>factory))("2024-05-15").mark?.();
+const option = (factory: typeof base) => (<Probe & typeof factory>factory)("2024-05-15").option();
+const markOf = (factory: typeof base) => (<Probe & typeof factory>factory)("2024-05-15").mark?.();
 const marking = (mark: string) =>
   defineAddon<undefined>((_, Class) => {
-    (<{ mark(): string }>(<unknown>Class.prototype)).mark = () => mark;
+    Object.assign(Class.prototype, { mark: () => mark });
   });
 
 describe("combining factories", () => {
@@ -1570,7 +1563,7 @@ describe("Mistakes a factory reports", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     vi.stubEnv("NODE_ENV", "production");
-    base.define(<yugaType.Definitions>{ locales: {} });
+    base.define({ locales: {} });
     expect(warn).not.toHaveBeenCalled();
     expect(() => base.with(formatAddon, <never>{})).toThrow(TypeError);
 
@@ -1580,6 +1573,7 @@ describe("Mistakes a factory reports", () => {
 
   it("should say how an addon takes its config", () => {
     for (const entries of [[formatAddon, {}], [{}], [[{}, 1]], [undefined, formatAddon]])
-      expect(() => base.with(...(<[]>(<unknown>entries)))).toThrow("with([addon, config])");
+      // @ts-expect-error entries the types refuse
+      expect(() => base.with(...entries)).toThrow("with([addon, config])");
   });
 });

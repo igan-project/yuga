@@ -1,5 +1,5 @@
 // cspell:ignore hrs mins msec msecs secs dys wks
-import { yuga as core } from "@/index.js";
+import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
@@ -14,8 +14,8 @@ const yuga = core.with(durationFormat);
 // NOTE: moment-duration-format is a script that `require`s Moment.js (and sets up a global when it
 // can't). It's run here with the Moment.js the tests import, as `round.test.ts` does with
 // moment-round (in a browser the `moment` Vite serves is the ESM build).
-const setup = <{ momentDurationFormatSetup?: (instance: typeof moment) => void }>(
-  (<unknown>globalThis)
+const setup = <typeof globalThis & { momentDurationFormatSetup?(instance: typeof moment): void }>(
+  globalThis
 );
 
 new Function("require", <string>momentDurationFormat)(() => moment);
@@ -23,10 +23,11 @@ setup.momentDurationFormatSetup!(moment);
 delete setup.momentDurationFormatSetup;
 
 type Value = number | string | Record<string, number>;
-type Args = unknown[];
+type Settings = yugaType.DurationFormatSettings & { trunc?: boolean };
+type Args = (string | number | Settings | undefined)[];
 
 interface Formattable {
-  format(...args: unknown[]): string;
+  format(...args: Args): string;
 }
 
 /**
@@ -38,19 +39,21 @@ const both = (
   args: Args
 ): { expected: string; actual: string } => {
   // NOTE: Plain objects (the arbitraries' have no prototype, the oracle calls `hasOwnProperty`).
-  const plain = (): unknown[] =>
+  const plain = (): Args =>
     args.map((argument) => (argument && typeof argument === "object" ? { ...argument } : argument));
-  const oracle = <Formattable>(<unknown>moment.duration(<never>value, <never>unit));
+  const oracle = <Formattable & ReturnType<typeof moment.duration>>(
+    moment.duration(value, <never>unit)
+  );
   // NOTE: moment-duration-format rounds half away from zero (`Math.round` of the size) or, with its
   // `trunc`, cuts toward zero: yuga's `"halfExpand"` and `"trunc"` (its default is to cut).
   const own = plain().map((argument) => {
     if (!argument || typeof argument !== "object") return argument;
 
-    const settings = <Record<string, unknown>>argument;
+    const settings = argument;
 
-    settings["roundingMode"] ??= "halfExpand";
-    if (settings["trunc"]) settings["roundingMode"] = "trunc";
-    delete settings["trunc"];
+    settings.roundingMode ??= "halfExpand";
+    if (settings.trunc) settings.roundingMode = "trunc";
+    delete settings.trunc;
 
     return settings;
   });
@@ -61,7 +64,9 @@ const both = (
 
   return {
     expected: oracle.format(...plain()),
-    actual: (<Formattable>(<unknown>yuga.duration(<never>value, <never>unit))).format(...own),
+    actual: (<Formattable & ReturnType<typeof yuga.duration>>(
+      yuga.duration(<never>value, <never>unit)
+    )).format(...own),
   };
 };
 
@@ -125,15 +130,13 @@ const keepsLast = new Set([undefined, null, false, true, "large", "mid", "large 
 /**
  * The settings with a trim that keeps the last unit (`largest` and `maxValue` trim all by default).
  */
-const keeping = (options: Record<string, unknown>): Record<string, unknown> => {
+const keeping = (options: yugaType.DurationFormatSettings): yugaType.DurationFormatSettings => {
   const result = { ...options };
 
-  if (
-    !keepsLast.has(<string>(Array.isArray(result["trim"]) ? result["trim"].join() : result["trim"]))
-  )
-    delete result["trim"];
+  if (!keepsLast.has(<string>(Array.isArray(result.trim) ? result.trim.join() : result.trim)))
+    delete result.trim;
 
-  if (result["trim"] == null && (result["largest"] || result["maxValue"])) result["trim"] = "large";
+  if (result.trim == null && (result.largest || result.maxValue)) result.trim = "large";
 
   return result;
 };
@@ -153,7 +156,7 @@ describe("duration format (moment-duration-format's templates)", () => {
     // NOTE: The README's own output is not compared, a few examples in it are old (a missing comma, a
     // stray bracket, a separator of another locale), moment-duration-format is the oracle.
     it.each(examples)("Should format %j with %j", (duration, args) => {
-      const { expected, actual } = both(<Value>duration[0], duration[1], args);
+      const { expected, actual } = both(duration[0], duration[1], args);
 
       expect(actual).toBe(differences.get(JSON.stringify([duration, args])) ?? expected);
     });

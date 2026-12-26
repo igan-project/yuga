@@ -11,6 +11,20 @@
     "suspicious": "error",
     "perf": "error"
   },
+  "rules": {
+    // NOTE: `unknown` and `any` switch off the checking the types are for, and a cast through either
+    // hides a declaration that is wrong. Name the real type; only a function that takes any value
+    // (a type guard) disables the rule, with its reason.
+    "typescript/no-explicit-any": "error",
+    "typescript/no-restricted-types": [
+      "error",
+      {
+        "types": {
+          "unknown": "Name the real type (see the note in .oxlintrc.json)."
+        }
+      }
+    ]
+  },
   "overrides": [
     {
       "files": ["packages/yugajs/src/**"],

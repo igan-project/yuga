@@ -17,7 +17,7 @@ const include = ["tests/browser/engine-text/engine-text.test.ts"];
 // (`known-differences.ts`). The browser can't tell it, its user agent's is frozen.
 const macos =
   process.platform === "darwin"
-    ? execFileSync("sw_vers", ["-productVersion"], { encoding: "utf8" }).split(".")[0]!
+    ? execFileSync("sw_vers", ["-productVersion"], { encoding: "utf8" }).split(".")[0]
     : "";
 
 export default defineConfig({

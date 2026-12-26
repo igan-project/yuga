@@ -73,7 +73,7 @@ const keys = [
   "ordinal",
 ] as const;
 
-type Loose = Record<string, unknown>;
+type Loose = Required<NonNullable<(typeof locales)[string]>>;
 
 /**
  * A locale built out of `Intl` that nothing has read yet.
@@ -83,7 +83,7 @@ const fresh = (name: string): Loose => {
 
   expect(locale(intl.$.resolveLocale, name)).toBe(name);
 
-  return <Loose>(<unknown>locales[name]);
+  return <Loose>locales[name];
 };
 
 /**
@@ -101,12 +101,12 @@ const shapeOf = (value: Loose) =>
  * A value a getter gave, `ordinal` as what it gives for a few numbers (`String` for every language
  * but English).
  */
-const valueOf = (value: unknown) =>
+const valueOf = (value: Loose[keyof Loose]) =>
   typeof value === "function"
     ? {
         isString: value === String,
         ordinals: [1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111].map((number) =>
-          (<(number: number) => unknown>value)(number)
+          (<(number: number) => string | number>value)(number)
         ),
       }
     : Array.isArray(value)
@@ -164,7 +164,7 @@ describe("The lazy getters of Intl locales", () => {
       weekdays: valueOf(en.weekdays),
       months: valueOf(en.months),
       ordinal: valueOf(en.ordinal),
-      shape: shapeOf(<Loose>(<unknown>en)),
+      shape: shapeOf(<Loose>en),
     }).toMatchSnapshot();
   });
 });

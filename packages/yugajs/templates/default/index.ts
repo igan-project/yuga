@@ -34,7 +34,8 @@ const yuga = base
   .with(recurrence, periods)
   .with([businessDays, { holidays: ["2024-12-25"] }]);
 
-const show = (label: string, value: unknown) => console.log(label.padEnd(48), value);
+const show = (label: string, value: string | string[] | number | boolean | undefined) =>
+  console.log(label.padEnd(48), value);
 
 console.log(`yugajs on Node.js ${process.version}, ${native ? "native" : "polyfilled"} Temporal\n`);
 

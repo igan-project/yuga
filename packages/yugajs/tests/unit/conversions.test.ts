@@ -69,10 +69,16 @@ describe("Conversions addon", () => {
   });
 
   it("should not add its methods to a factory without it", () => {
-    const instance = <Record<string, unknown>>(<unknown>base("2024-05-15"));
+    const instance = <
+      ReturnType<typeof base> & {
+        unix?(): number;
+        toInstant?(): Temporal.Instant;
+        toPlainDate?(): Temporal.PlainDate;
+      }
+    >base("2024-05-15");
 
-    expect(instance["unix"]).toBeUndefined();
-    expect(instance["toInstant"]).toBeUndefined();
-    expect(instance["toPlainDate"]).toBeUndefined();
+    expect(instance.unix).toBeUndefined();
+    expect(instance.toInstant).toBeUndefined();
+    expect(instance.toPlainDate).toBeUndefined();
   });
 });

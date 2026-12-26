@@ -15,7 +15,7 @@ type Output = {
   imported: string[];
   failed: Record<string, string>;
   throws: Record<string, string>;
-  works: Record<string, unknown>;
+  works: Record<string, string | number | boolean>;
 };
 
 const execute = (): Output => <Output>run(`

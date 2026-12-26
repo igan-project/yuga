@@ -109,7 +109,9 @@ const byCategory = (tag: string, format: (count: number) => string): Text => {
     : other;
 };
 
-const unitWords = (tag: string, unit: Unit, parts: Parts): Record<string, unknown> => {
+type Words = Record<string, ReturnType<typeof byCategory> | string[] | (typeof plurals)[string]>;
+
+const unitWords = (tag: string, unit: Unit, parts: Parts): Words => {
   const always = new Intl.RelativeTimeFormat(tag);
   const auto = new Intl.RelativeTimeFormat(tag, { numeric: "auto" });
   const number = new Intl.NumberFormat(tag, { style: "unit", unit, unitDisplay: "long" });
@@ -118,7 +120,7 @@ const unitWords = (tag: string, unit: Unit, parts: Parts): Record<string, unknow
     future: (count) => pattern(always.formatToParts(count, unit)),
     plain: (count) => pattern(number.formatToParts(count)),
   };
-  const words: Record<string, unknown> = {};
+  const words: Words = {};
 
   for (const part of parts.split(" ")) {
     if (part === "auto") words[part] = [-1, 0, 1].map((count) => auto.format(count, unit));

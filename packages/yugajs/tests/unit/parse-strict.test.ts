@@ -19,11 +19,18 @@ dayjs.extend(weekOfYear);
 // NOTE: Loading a Moment.js locale makes it the global one.
 moment.locale("en");
 
+type DayArgs = [
+  date: dayjs.ConfigType,
+  format?: dayjs.OptionType,
+  localeOrStrict?: string | boolean,
+  strict?: boolean,
+];
+
 /**
  * Whether Day.js reads an input as valid, and when so, its moment.
  */
-const day = (...args: unknown[]) => {
-  const value = (<(...args: unknown[]) => dayjs.Dayjs>dayjs)(...args);
+const day = (...args: DayArgs) => {
+  const value = (<(...args: DayArgs) => dayjs.Dayjs>dayjs)(...args);
 
   return value.isValid() ? value.valueOf() : NaN;
 };

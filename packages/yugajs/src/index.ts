@@ -16,7 +16,7 @@ import {
   type Writable,
 } from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
-import { coreMethods, defined, methodsOf, onFactory } from "./methods.js";
+import { coreMethods, defined, onFactory } from "./methods.js";
 import { dateYear, dayName, monthName } from "./date-text.js";
 import { isoYear, offsetString, pad } from "./text.js";
 import { createUtils, defaultZone, type Settings } from "./utils.js";
@@ -62,7 +62,7 @@ const utcString = (epoch: number, offset = "Z"): string => {
       if (year! !== year!) return "Invalid Date";
 
       isoDay = day;
-      isoDate = `${isoYear(year!)}-${pad(month! + 1)}-${pad(date!)}`;
+      isoDate = `${isoYear(year)}-${pad(month! + 1)}-${pad(date!)}`;
     }
 
     // NOTE: Below a day in milliseconds, a 32-bit integer: the divisions of integers are cheaper.
@@ -103,14 +103,18 @@ const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga =>
  * The config of a call with options: the options and the parsable, `undefined` for a list (the
  * template).
  */
-const configOf = (options: object | null, parsable?: yuga.Parsable): yuga.Config | undefined => {
+const configOf = (
+  options: yuga.Options | readonly string[] | null,
+  parsable?: yuga.Parsable
+): yuga.Config | undefined => {
   if (Array.isArray(options)) return;
 
   // NOTE: `for...in` and not a spread, so options inherited from a prototype are read too, as
   // Day.js reads them.
-  const config: Record<string, unknown> = {};
+  type Fields = Record<string, yuga.Config[keyof yuga.Config]>;
+  const config: Fields = {};
 
-  for (const key in options) config[key] = (<Record<string, unknown>>options)[key];
+  for (const key in options) config[key] = (<Fields>options)[key];
 
   config["parsable"] = parsable;
 
@@ -223,7 +227,7 @@ export class Yuga {
   /**
    * @internal
    */
-  declare static a: readonly (readonly [Addon<never>, unknown])[];
+  declare static a: readonly Install[];
 
   /**
    * @internal
@@ -533,9 +537,9 @@ try {
     // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
     process.env.NODE_ENV !== "production"
   )
-    (<Record<symbol, unknown>>prototype)[Symbol.for("nodejs.util.inspect.custom")] = function (
-      this: yuga.Yuga
-    ) {
+    (<typeof prototype & Record<symbol, () => string>>prototype)[
+      Symbol.for("nodejs.util.inspect.custom")
+    ] = function (this: yuga.Yuga) {
       const [y, M, D, h, m, s, ms] = fieldsOf(this);
 
       return `Yuga<${this.$v ? `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}.${pad(ms!, 3)}${offsetString(this.utcOffset(), ":")}` : "Invalid Date"} ${this.tz()}>`;
@@ -565,13 +569,13 @@ prototype.month = function (this: yuga.Yuga) {
 } as typeof prototype.month;
 prototype.quarter = function (this: yuga.Yuga) {
   return this.q;
-} as typeof prototype.quarter;
+};
 prototype.year = function (this: yuga.Yuga) {
   return fieldsOf(this)[0];
 } as typeof prototype.year;
 
 // NOTE: Read outside the check, without `Temporal` it throws: an instance needs it, not a value.
-const isZoned = (value: unknown): value is Temporal.ZonedDateTime => {
+const isZoned = (value: yuga.Parsable | undefined): value is Temporal.ZonedDateTime => {
   const { ZonedDateTime } = Temporal;
 
   return value instanceof ZonedDateTime;
@@ -583,6 +587,13 @@ const dateTime = (value: yuga.Parsable): number | undefined =>
 
 // NOTE: The class of each factory, so `with` can read the addons of a factory it's given.
 const classes = new WeakMap<object, typeof Yuga>();
+
+/**
+ * An addon installed with its config. The config has the type its own addon takes, which is any
+ * type: it is only stored, compared and handed back.
+ */
+// oxlint-disable-next-line typescript/no-restricted-types -- any value an addon declares as config
+type Install = readonly [addon: Addon<never>, config: unknown];
 
 /**
  * Makes a factory on its own class (a subclass of core's, or core's own for the root), with its own
@@ -697,14 +708,13 @@ const make = (
   // method: `augment` changes the outermost method of each class once, so a wrapper that calls
   // its `previous` isn't augmented twice (`augment` fills the holders before it changes core's).
   // The one another addon set before is this class's own.
-  $.previous = <yuga.Utils["previous"]>(
-    (<unknown>(
-      ((name: string) =>
-        Object.hasOwn(Class.prototype, name)
-          ? { f: methodsOf(Class)[name]! }
-          : (coreMethods[name] ??= { f: methodsOf(Yuga)[name]! }))
-    ))
-  );
+  $.previous = <Name extends yuga.MethodName<yuga.Yuga>>(name: Name) =>
+    // NOTE: A holder is kept under the name of the method it holds.
+    <{ f: yuga.Yuga[Name] }>(
+      (Object.hasOwn(Class.prototype, name)
+        ? { f: Class.prototype[name] }
+        : (coreMethods[name] ??= { f: Yuga.prototype[name] }))
+    );
 
   // NOTE: The same for addons (`yuga.$.epoch`), core calls its own.
   $.epoch = (that: yuga.Parsable): number =>
@@ -744,7 +754,7 @@ const make = (
    * it.
    */
   const fork = (
-    installs: (readonly [Addon<never>, unknown])[],
+    installs: Install[],
     patch?: Settings & { k: string },
     group?: Map<string, yuga.Factory>
   ): yuga.Factory => {
@@ -753,12 +763,12 @@ const make = (
     // that throws is the caller's own code, its throw reaches them.
     //
     // NOTE: The class of the factory, a function the same as `class extends Yuga {}` (the
-    // constructor and the statics are inherited), see `initialize`. The cast through `unknown` is the
-    // one TypeScript can't check: a function has no construct signature, it is made one here.
+    // constructor and the statics are inherited), see `initialize`. A function has no construct
+    // signature, it is made a class below.
     //
     // NOTE: The key names it `Yuga`, as core's class: the minifier renames a function's own name (it
     // keeps classes'), and `util.inspect` and `console.log` print that name.
-    const Child = <typeof Yuga>(<unknown>{
+    const { Yuga: made } = {
       Yuga: function (
         this: Yuga,
         config: yuga.Config | number,
@@ -769,7 +779,8 @@ const make = (
       ) {
         initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology, temporal);
       },
-    }.Yuga);
+    };
+    const Child = <typeof made & typeof Yuga>made;
 
     Object.setPrototypeOf(Child, Yuga);
     Object.setPrototypeOf(Child.prototype, Yuga.prototype);
@@ -834,10 +845,10 @@ const make = (
         if (installed === args[0] && isUndefined(config)) return yuga;
 
     // NOTE: Any number of addons, or `[addon, config]`.
-    const pairs: [Addon<never>, unknown, boolean?][] = [];
+    const pairs: [...Install, isDependency?: boolean][] = [];
     // NOTE: The `[addon, config]` of the call win over a bare mention and over a dependency's
     // default, whatever the order, the last of one addon wins.
-    const explicit = new Map<Addon<never>, unknown>();
+    const explicit = new Map<Addon<never>, Install[1]>();
 
     for (const entry of args) {
       // NOTE: A factory is its addons with their configs, in order, as if given as tuples.
@@ -882,7 +893,7 @@ const make = (
     // NOTE: A dependency first, one that's installed already (with any config) stays as it is,
     // unless the call has a config for it. An addon met twice (a cycle) is skipped. An addon's own
     // throw reaches the caller.
-    const add = (addon: Addon<never>, config?: unknown, isDependency?: boolean) => {
+    const add = (addon: Addon<never>, config?: Install[1], isDependency?: boolean) => {
       if (visited.has(addon)) return;
 
       visited.add(addon);
@@ -1329,6 +1340,7 @@ declare namespace yuga {
     /**
      * Check if a value is an `Yuga` class.
      */
+    // oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
     isYuga(that: unknown): that is Yuga;
 
     /**
@@ -1443,7 +1455,7 @@ declare namespace yuga {
      * @example
      *   const yuga = base.with(format, [relativeTime, { rounding: Math.floor }]);
      */
-    with<const Entries extends readonly AnyWithEntry[], const Configs extends readonly unknown[]>(
+    with<const Entries extends readonly AnyWithEntry[], const Configs>(
       ...entries: Entries & {
         [K in keyof Configs]: WithEntry<Configs[K], string>;
       } & {
@@ -1488,16 +1500,19 @@ declare namespace yuga {
 
   /**
    * What `with` takes before each entry is checked: any addon, or a tuple of one with a config.
+   *
+   * NOTE: The tuple with a config names only its addon and its length: a type for the config here
+   * would be what TypeScript reads a callback's parameters from, before the addon's own.
    */
   type AnyWithEntry =
     | Factory<string>
     | AnyAddon
     | readonly [addon: AnyAddon]
-    | readonly [addon: AnyAddon, config: unknown];
+    | { readonly 0: AnyAddon; readonly length: 2 };
 
   type ConfigOf<A> = A extends (config: infer C, ...rest: never[]) => void ? C : never;
 
-  type KeysOf<T> = T extends unknown ? keyof T : never;
+  type KeysOf<T> = T extends T ? keyof T : never;
 
   /**
    * The type a key that isn't in an addon's config has to be, so the error names the key. Not
@@ -1514,13 +1529,13 @@ declare namespace yuga {
    */
   type NoExtraKeys<Entry> = Entry extends readonly [infer A, infer Given]
     ? readonly [
-        addon: unknown,
+        addon: A,
         // NOTE: `undefined` is `WithEntry`'s to refuse, for the addons whose config doesn't take it.
         config:
           | { [Key in Exclude<keyof Given, KeysOf<ConfigOf<A>>>]: NotAConfigKey<Key> }
           | undefined,
       ]
-    : unknown;
+    : Entry;
 
   /**
    * The ids of a factory.
@@ -1532,10 +1547,10 @@ declare namespace yuga {
   /**
    * The ids an entry of `with` adds, of any number of entries.
    */
-  type WithIds<Entry> = Entry extends unknown
+  type WithIds<Entry> = Entry extends Entry
     ? Entry extends Factory<string>
       ? FactoryIds<Entry>
-      : (Entry extends readonly [infer A, ...unknown[]] ? A : Entry) extends {
+      : (Entry extends readonly [infer A, ...infer _Config] ? A : Entry) extends {
             readonly $ids?: readonly (infer Id extends string)[];
           }
         ? Id
@@ -1676,7 +1691,7 @@ declare namespace yuga {
   // oxlint-disable-next-line typescript/no-empty-object-type
   export interface AddonKinds<Ids extends string> {}
 
-  type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (
+  type UnionToIntersection<U> = (U extends U ? (value: U) => void : never) extends (
     value: infer I
   ) => void
     ? I

@@ -279,13 +279,13 @@ const weekOf = (weekStart: number, yearStart: number): string => {
 };
 
 // NOTE: `%j` prints `NaN`, `Infinity` and `null` the same.
-const named = (values: unknown[]) =>
+const named = <Value>(values: Value[]) =>
   values.map((value) => [typeof value === "number" ? String(value) : JSON.stringify(value), value]);
 
 describe("out-of-range weekStart and yearStart", () => {
   // NOTE: A week that starts on day 9, or needs 9 days of the year, doesn't exist: the default is
   // Sunday weeks that need 1 day (`en`'s), the same as no value.
-  const invalid: unknown[] = [9, -1, 7, 1.5, Number.NaN, "1", null, Infinity, [1]];
+  const invalid = [9, -1, 7, 1.5, Number.NaN, "1", null, Infinity, [1]];
 
   it.each(named(invalid))(
     "should read the weeks of weekStart %s as Sunday's",

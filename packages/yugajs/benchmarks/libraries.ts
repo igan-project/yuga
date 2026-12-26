@@ -75,10 +75,12 @@ type Instances<Y = Yuga> = [Y, Dayjs, DateTime, Moment];
  * Each library's instance of a date, in the system's time zone, built once by a benchmark file
  * outside of its benchmarked functions.
  */
-export const instances = <Y = Yuga>(
-  value: Date,
-  factory: (value: Date) => Y = yuga as unknown as (value: Date) => Y
-): Instances<Y> => [factory(value), dayjs(value), DateTime.fromJSDate(value), moment(value)];
+export const instances = <Y = Yuga>(value: Date, factory?: (value: Date) => Y): Instances<Y> => [
+  factory ? factory(value) : <Y>yuga(value),
+  dayjs(value),
+  DateTime.fromJSDate(value),
+  moment(value),
+];
 
 /**
  * Each library's instance in UTC, from `instances` (Day.js needs its `utc` plugin).
@@ -118,19 +120,19 @@ export const inFrench = <Y>(
 // NOTE: Bound once, `settle` runs in every benchmarked function (see `libraries`).
 const LuxonDateTime = DateTime;
 
-const settle = (result: unknown): unknown => {
+const settle = <T>(result: T): T | number => {
   if (typeof result !== "object" || result === null) return result;
   // NOTE: date-fns's native `Date`s and `@date-fns/tz`'s `TZDate`s.
   if (result instanceof Date) return result.getDate();
   // NOTE: yugajs, Day.js and Moment.js.
-  if (typeof (<{ date?: unknown }>result).date === "function") {
-    return (<{ date: () => number }>result).date();
+  if (typeof (<{ date?: () => number }>result).date === "function") {
+    return (<T & { date(): number }>result).date();
   }
   // NOTE: luxon's `DateTime`.
   if (result instanceof LuxonDateTime) return result.day;
   // NOTE: js-joda's `ZonedDateTime`, `LocalDateTime` and `LocalDate` (an `Instant` has no fields).
-  if (typeof (<{ dayOfMonth?: unknown }>result).dayOfMonth === "function") {
-    return (<{ dayOfMonth: () => number }>result).dayOfMonth();
+  if (typeof (<{ dayOfMonth?: () => number }>result).dayOfMonth === "function") {
+    return (<T & { dayOfMonth(): number }>result).dayOfMonth();
   }
 
   return result;
@@ -157,9 +159,9 @@ const collect = (): void => (<{ gc?: () => void }>globalThis).gc?.();
  * test's 60 s limit on a slow machine, so such a benchmark gives fewer.
  */
 export const compare = (
-  fns: Record<string, () => unknown>,
+  fns: Record<string, () => void>,
   time = 50,
-  floor?: () => unknown,
+  floor?: () => void,
   iterations?: number
 ): ((context: TestContext) => Promise<void>) => {
   const floored =
@@ -193,7 +195,7 @@ export const compare = (
  * loop away (~0.4 ns per call, against ~4 ns through the shared site).
  */
 const task =
-  (fn: () => unknown): (() => unknown) =>
+  <T>(fn: () => T): (() => T | number) =>
   () =>
     settle(fn());
 
@@ -235,7 +237,7 @@ const rounds = 3;
  * failed), the middle of what is left would be the slower of two, so there is no floor: the group
  * runs without the baseline task and the report subtracts nothing.
  */
-const measure = async (fn: () => unknown, time: number, signal: AbortSignal) => {
+const measure = async (fn: () => void, time: number, signal: AbortSignal) => {
   const results: Completed[] = [];
 
   for (let round = 0; round < rounds; round++) {
@@ -270,9 +272,9 @@ const calls = 100;
  * the loop and run once. The call costs the same for every library.
  */
 const repeat =
-  (fn: () => unknown): (() => unknown) =>
+  <T>(fn: () => T): (() => T | number | undefined) =>
   () => {
-    let result: unknown;
+    let result: T | number | undefined;
 
     for (let index = 0; index < calls; index++) result = settle(fn());
 
@@ -315,7 +317,7 @@ const idle = (): undefined => undefined;
  * ~0.03 ns per call.)
  */
 export const batch = (
-  fns: Record<string, () => unknown>,
+  fns: Record<string, () => void>,
   time?: number
 ): ((context: TestContext) => Promise<void>) => {
   const tasks = Object.fromEntries(Object.entries(fns).map(([name, fn]) => [name, repeat(fn)]));
@@ -337,7 +339,5 @@ export const batch = (
  */
 let compiled = 0;
 
-export const compile = (source: string, value: unknown): (() => unknown) =>
-  (<($: unknown) => () => unknown>new Function("$", `return () => ${source}; // ${compiled++}`))(
-    value
-  );
+export const compile = <T>(source: string, value: T): (() => void) =>
+  (<($: T) => () => void>new Function("$", `return () => ${source}; // ${compiled++}`))(value);

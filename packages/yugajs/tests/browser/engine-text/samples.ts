@@ -135,9 +135,11 @@ export const load = async (...tags: string[]): Promise<void> => {
   yuga = loaded.locale(first);
 };
 
+type Sample = string | number | boolean | null;
+
 // NOTE: A text that throws is a text too (the no-throw policy makes it a bug), kept in the grid
 // so the comparison names it.
-const text = (run: () => unknown): string => {
+const text = (run: () => Sample): string => {
   try {
     return String(run());
   } catch (error) {
@@ -145,7 +147,7 @@ const text = (run: () => unknown): string => {
   }
 };
 
-const entries = (grid: [label: string, run: () => unknown][]): Entry[] =>
+const entries = (grid: [label: string, run: () => Sample][]): Entry[] =>
   grid.map(([label, run]) => [label, text(run)]);
 
 const instants = {
@@ -184,12 +186,12 @@ const names = ["MMMM", "MMM", "D MMMM", "D MMM", "dddd", "ddd", "dd"];
 const formats = (tag: string): Entry[] =>
   entries([
     ...Object.entries(instants).flatMap(([name, at]) =>
-      formatTokens.map((token): [string, () => unknown] => [
+      formatTokens.map((token): [string, () => Sample] => [
         `${name} ${token}`,
         () => yuga.utc(at).locale(tag).format(token),
       ])
     ),
-    ...names.map((token): [string, () => unknown] => [
+    ...names.map((token): [string, () => Sample] => [
       `every ${token}`,
       () =>
         Array.from({ length: token.includes("d") && !token.includes("D") ? 7 : 12 }, (_, at) =>
@@ -225,7 +227,7 @@ const relatives = (tag: string): Entry[] => {
   const day = yuga.utc(instants.night).locale(tag);
 
   return entries(
-    spans.flatMap(([count, unit]): [string, () => unknown][] => [
+    spans.flatMap(([count, unit]): [string, () => Sample][] => [
       [`from ${count} ${unit}`, () => day.from(day.add(count, unit))],
       [`to ${count} ${unit}`, () => day.to(day.add(count, unit))],
       [`from plain ${count} ${unit}`, () => day.from(day.add(count, unit), true)],
@@ -245,7 +247,7 @@ const calendars = (tag: string): Entry[] => {
   const day = yuga.utc(instants.noon).locale(tag);
 
   return entries(
-    [-8, -1, 0, 1, 3, 9].flatMap((days): [string, () => unknown][] => [
+    [-8, -1, 0, 1, 3, 9].flatMap((days): [string, () => Sample][] => [
       [`day ${days}`, () => day.add(days, "day").calendar(day)],
       [`day ${days} at night`, () => day.add(days, "day").hour(23).minute(5).calendar(day)],
     ])
@@ -256,7 +258,7 @@ const durations = ["PT90S", "PT2H", "P3D", "P2M", "P1Y", "PT5M", "P45D", "P1M2DT
 
 const durationTexts = (tag: string): Entry[] =>
   entries(
-    durations.flatMap((iso): [string, () => unknown][] => [
+    durations.flatMap((iso): [string, () => Sample][] => [
       [`${iso} humanize`, () => yuga.duration(iso).locale(tag).humanize()],
       [`${iso} humanize suffix`, () => yuga.duration(iso).locale(tag).humanize(true)],
       [`${iso} humanize auto`, () => yuga.duration(iso).locale(tag).humanize({ numeric: "auto" })],
@@ -280,7 +282,7 @@ const longSpans = [
 
 const durationFormats = (tag: string): Entry[] =>
   entries(
-    longSpans.flatMap((span): [string, () => unknown][] =>
+    longSpans.flatMap((span): [string, () => Sample][] =>
       durationStyles.map((style) => [
         `${JSON.stringify(span)} ${style}`,
         () => yuga.duration(span).locale(tag).toLocaleString({ style }),
@@ -335,7 +337,7 @@ const intervalsOf =
   (tag: string): Entry[] =>
     entries(
       ranges.flatMap(([name, start, end]) =>
-        Object.entries(group).map(([label, options]): [string, () => unknown] => [
+        Object.entries(group).map(([label, options]): [string, () => Sample] => [
           `${name} ${label}`,
           () => yuga.interval(yuga.utc(start), yuga.utc(end)).locale(tag).formatRange(options),
         ])
@@ -356,7 +358,7 @@ const rules: [string, string][] = [
 
 const recurrences = (tag: string): Entry[] =>
   entries(
-    rules.flatMap(([name, rule]): [string, () => unknown][] => {
+    rules.flatMap(([name, rule]): [string, () => Sample][] => {
       const one = yuga.recurrence(rule).locale(tag);
 
       return [

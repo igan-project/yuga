@@ -651,7 +651,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const { calendar: hooks, formatToken, isoWallOf, previous } = factory.$;
 
     const calendars = hooks;
-    const guess = <(epoch?: number) => string>factory.tz.guess;
+    const guess: (epoch?: number) => string = factory.tz.guess;
 
     /**
      * `yuga.$.calendar`, set when the addon is installed (`known` and `names` are read from it).
@@ -665,13 +665,9 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       try {
         // NOTE: perf, nothing (most configs) isn't looked up, Temporal throws for it.
         return id
-          ? calendars.known?.(<string>id)
+          ? calendars.known?.(id)
             ? id.toLowerCase()
-            : cached(
-                canonicals,
-                <string>id,
-                () => new Temporal.PlainDate(1970, 1, 1, <string>id).calendarId
-              )
+            : cached(canonicals, id, () => new Temporal.PlainDate(1970, 1, 1, id).calendarId)
           : "";
       } catch {
         // NOTE: `temporal-polyfill/global` has ISO and Gregorian only, a calendar it can't make
@@ -873,9 +869,8 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     };
 
     const daysInMonth = previous("daysInMonth");
-    const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>(
-      factory.$.fromWall
-    );
+    const fromWall: (wall: number[], zone?: string, prefer?: Instance) => number =
+      factory.$.fromWall;
 
     /**
      * The ISO date of an instance as days since 1970-01-01.
@@ -908,7 +903,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
         input: string | yuga.LocalePack | { readonly default: yuga.LocalePack },
         packs?: readonly yuga.Pack[]
       ) => yuga.Factory<Id>
-    >(<unknown>factory.locale);
+    >factory.locale;
     /**
      * The calendar of a locale tag core resolves, `""` for the others (an unknown locale keeps the
      * locale, and the chronology too).
@@ -1037,12 +1032,12 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       if (!id) return undefined;
 
       const calendar = arithmetic[id];
-      const from = calendar && dateOf(calendar, isoDayOf(<Instance>a));
-      const to = calendar && dateOf(calendar, isoDayOf(<Instance>b));
+      const from = calendar && dateOf(calendar, isoDayOf(a));
+      const to = calendar && dateOf(calendar, isoDayOf(b));
 
       if (from && to)
         return (
-          monthsBefore(calendar!, to[0]!) + to[1]! - monthsBefore(calendar!, from[0]!) - from[1]!
+          monthsBefore(calendar, to[0]!) + to[1]! - monthsBefore(calendar, from[0]!) - from[1]!
         );
 
       if (!lunar(id)) return (b.y - a.y) * 12 + b.M - a.M;
@@ -1081,11 +1076,11 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (!isLunar(id)) {
         // NOTE: Where the engine can't add months, `hooks.add` moves by the mean month.
-        if (cantAdd(id, isoDayOf(<Instance>a)) || cantAdd(id, isoDayOf(<Instance>b))) return moon();
+        if (cantAdd(id, isoDayOf(a)) || cantAdd(id, isoDayOf(b))) return moon();
 
         try {
-          const start = zonedOf(<Instance>a, id).toPlainDate();
-          const end = zonedOf(<Instance>b, id).toPlainDate();
+          const start = zonedOf(a, id).toPlainDate();
+          const end = zonedOf(b, id).toPlainDate();
           let count = 0;
 
           for (let tries = 0; tries < 99; tries++) {
@@ -1322,28 +1317,26 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     } as yuga.Yuga<Id>["locale"];
 
     factory.locale = <yuga.Factory<Id>["locale"]>(
-      (<unknown>(
-        ((
-          input?: string | yuga.LocalePack | { readonly default: yuga.LocalePack },
-          packs?: readonly yuga.Pack[]
-        ) => {
-          if (input === undefined) return resolve();
+      ((
+        input?: string | yuga.LocalePack | { readonly default: yuga.LocalePack },
+        packs?: readonly yuga.Pack[]
+      ) => {
+        if (input === undefined) return resolve();
 
-          // NOTE: A factory has the chronology of the tag too: one factory for the locale and the calendar.
-          // An unknown calendar is ignored, the same as an unknown language.
-          const pack = typeof input === "object" && input !== null ? input : undefined;
-          const tag =
-            typeof input === "string"
-              ? input
-              : pack && "default" in pack
-                ? pack.default?.tag
-                : pack?.tag;
-          const k = typeof tag === "string" ? resolvedTag(tag) : "";
-          const loaded = setLocale(input, packs);
+        // NOTE: A factory has the chronology of the tag too: one factory for the locale and the calendar.
+        // An unknown calendar is ignored, the same as an unknown language.
+        const pack = typeof input === "object" && input !== null ? input : undefined;
+        const tag =
+          typeof input === "string"
+            ? input
+            : pack && "default" in pack
+              ? pack.default?.tag
+              : pack?.tag;
+        const k = typeof tag === "string" ? resolvedTag(tag) : "";
+        const loaded = setLocale(input, packs);
 
-          return k ? loaded.chronology(<yuga.Chronology>k) : loaded;
-        })
-      ))
+        return k ? loaded.chronology(<yuga.Chronology>k) : loaded;
+      })
     );
 
     prototype.monthCode = function (this: Instance) {

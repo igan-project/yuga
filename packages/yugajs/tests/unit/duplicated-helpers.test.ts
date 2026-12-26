@@ -106,7 +106,7 @@ describe("the year of a week", () => {
 
         expect([instance.toISOString(), instance.format("GGGG")]).toEqual([
           instance.toISOString(),
-          String((<Types.Yuga<"conversions">>(<unknown>instance)).toPlainDate()!.yearOfWeek),
+          String((<typeof instance & Types.Yuga<"conversions">>instance).toPlainDate()!.yearOfWeek),
         ]);
       }
     }

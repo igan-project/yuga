@@ -6,6 +6,16 @@
   "categories": { "correctness": "off" },
   "rules": {
     // NOTE: An unawaited promise can't fail its test (`fc.assert` returns one since fast-check 5).
-    "typescript/no-floating-promises": "error"
-  }
+    "typescript/no-floating-promises": "error",
+    // NOTE: A cast that changes nothing hides the next change of the type it repeats.
+    "typescript/no-unnecessary-type-assertion": "error"
+  },
+  // NOTE: No `tsconfig.json` next to them covers these folders, so the linter would read them without
+  // `noUncheckedIndexedAccess` and call a `!` unnecessary that `pnpm typescript` needs.
+  "overrides": [
+    {
+      "files": [".circleci/**", ".github/**", "packages/yugajs/tests/{bundle,ci,types}/**"],
+      "rules": { "typescript/no-unnecessary-type-assertion": "off" }
+    }
+  ]
 }

@@ -32,7 +32,7 @@ export const run = (
       report: (message: string) => reports.push(message),
     },
     options
-  ) as string | undefined;
+  );
   // NOTE: Every TODO the transform reports is a comment in the output, none is lost with a node.
   if (output !== undefined) {
     expect(count(output) - count(source)).toBe(reports.length);

@@ -358,7 +358,7 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
 
         const largestUnit = names[factory.$.unit(largest)!]!;
         const smallestUnit = names[factory.$.unit(smallest)!]!;
-        const mode = modes.test(roundingMode!) ? roundingMode : "";
+        const mode = modes.test(roundingMode) ? roundingMode : "";
         const options = {
           largestUnit: <"year">largestUnit,
           smallestUnit: <"year">smallestUnit,

@@ -250,9 +250,8 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
   (_, Yuga, factory) => {
     const { prototype } = Yuga;
     const { calendar: hooks, formatToken, isoWallOf, previous } = factory.$;
-    const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>(
-      factory.$.fromWall
-    );
+    const fromWall: (wall: number[], zone?: string, prefer?: Instance) => number =
+      factory.$.fromWall;
 
     factory.$.definers.calendars = (data) => {
       for (const id in data) {
@@ -390,10 +389,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
      * The epoch of the start of an ISO date's day.
      */
     const startOfDay = (date: CustomChronologyDate, zone: string | undefined, days = 0): number =>
-      (<(wall: number[], zone?: string) => number>fromWall)(
-        [date.year, date.month - 1, date.day + days, 0, 0, 0, 0],
-        zone
-      );
+      fromWall([date.year, date.month - 1, date.day + days, 0, 0, 0, 0], zone);
 
     hooks.add = (instance, value, unit, prefer) => {
       const calendar = pick(instance.$k);
@@ -440,7 +436,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         }));
       }
 
-      const moved = date && months ? read(() => calendar.addMonths(date!, months)) : date;
+      const moved = date && months ? read(() => calendar.addMonths(date, months)) : date;
       const iso = moved && read(() => calendar.isoOf(moved), true);
 
       return iso
@@ -495,11 +491,11 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         if (!from || !to) return [NaN, NaN];
       }
 
-      const start = which === 2 ? NaN : startOfDay(from!, instance.$z);
+      const start = which === 2 ? NaN : startOfDay(from, instance.$z);
       const end =
         which === 1
           ? NaN
-          : (to ? startOfDay(to, instance.$z) : startOfDay(from!, instance.$z, days)) - 1;
+          : (to ? startOfDay(to, instance.$z) : startOfDay(from, instance.$z, days)) - 1;
 
       return [start, end];
     };

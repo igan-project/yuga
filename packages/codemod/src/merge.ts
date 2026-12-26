@@ -8,6 +8,9 @@ type Node = {
   [key: string]: any; // oxlint-disable-line typescript/no-explicit-any
 };
 
+// What a node or one of its fields holds.
+type Ast = Node | readonly Ast[] | string | number | boolean | null | undefined;
+
 const parse = (source: string): Node[] => {
   const jscodeshift = createRequire(import.meta.url)("jscodeshift") as typeof import("jscodeshift");
   return (jscodeshift.withParser("tsx")(source).get().node as Node)["program"]["body"] as Node[];
@@ -136,7 +139,7 @@ const boundBy = (body: Node[]): Set<string> => {
   return names;
 };
 
-const withCalls = (node: unknown, found: Node[] = []): Node[] => {
+const withCalls = (node: Ast, found: Node[] = []): Node[] => {
   if (Array.isArray(node)) {
     node.forEach((one) => withCalls(one, found));
   } else if (node !== null && typeof node === "object") {

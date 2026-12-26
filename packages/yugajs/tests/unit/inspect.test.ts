@@ -12,8 +12,8 @@ import { useSystemZone } from "./helpers.js";
  * Node.js's types.
  */
 const { inspect } = (
-  globalThis as unknown as {
-    process: { getBuiltinModule(id: "node:util"): { inspect(value: unknown): string } };
+  globalThis as typeof globalThis & {
+    process: { getBuiltinModule(id: "node:util"): { inspect<Value>(value: Value): string } };
   }
 ).process.getBuiltinModule("node:util");
 

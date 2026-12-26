@@ -23,7 +23,7 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
   };
   const tags = Array.from({ length: 600 }, (_, index) => `en-x-u${index}`);
   let before: Types.Yuga<"format" | "locales">;
-  let logged: unknown[] = [];
+  let logged: ReturnType<typeof limitWarnings> = [];
   // NOTE: The refusal that logs is the first one of the file's first tests.
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   // NOTE: Only the warning of the limit: the development probe of a tag with packs may still be running.
@@ -161,13 +161,13 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     const { fr } = yuga.locales;
 
     expect(() => {
-      delete (<Record<string, unknown>>yuga.locales)["fr"];
+      delete (<Record<string, Partial<typeof fr>>>yuga.locales)["fr"];
     }).toThrow(TypeError);
     expect(() => {
-      (<Record<string, unknown>>yuga.locales)["fr"] = {};
+      (<Record<string, Partial<typeof fr>>>yuga.locales)["fr"] = {};
     }).toThrow(TypeError);
     expect(() => {
-      (<Record<string, unknown>>yuga.Ls)["xx-limit-view"] = {};
+      (<Record<string, Partial<typeof fr>>>yuga.Ls)["xx-limit-view"] = {};
     }).toThrow(TypeError);
     expect(yuga.locales["fr"]).toBe(fr);
     expect(yuga.locales["xx-limit-view"]).toBeUndefined();

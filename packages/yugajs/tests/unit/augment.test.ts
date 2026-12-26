@@ -1,9 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isNode } from "./helpers.js";
+import type { yuga as yugaType } from "@/index.js";
 
-type Proto = Record<string, (this: unknown, ...args: unknown[]) => unknown>;
+type Method = (
+  this: yugaType.Yuga,
+  ...args: Parameters<yugaType.Yuga["add"]> | []
+) => number | string | yugaType.Yuga;
 
-const protoOf = (Class: { prototype: unknown }): Proto => <Proto>Class.prototype;
+type Proto = Record<string, Method>;
+
+const protoOf = (Class: { prototype: yugaType.Yuga }): Proto =>
+  <yugaType.Yuga & Proto>Class.prototype;
 
 /**
  * A fresh library with the addons the tests use: augmenters stay for the life of the module, so
@@ -23,8 +30,8 @@ const load = async () => {
   return { yuga, augment, chronology, duration, format, setters, zoneNames };
 };
 
-const classOf = (instance: object): { prototype: unknown } =>
-  <{ prototype: unknown }>Object.getPrototypeOf(instance).constructor;
+const classOf = (instance: object): { prototype: yugaType.Yuga } =>
+  <{ prototype: yugaType.Yuga }>Object.getPrototypeOf(instance).constructor;
 
 const noop = () => {};
 
@@ -43,7 +50,7 @@ describe("Augment addon", () => {
     const { yuga, augment, setters } = await load();
     const factory = yuga.with(augment);
     const early = factory.with(setters);
-    const calls: unknown[] = [];
+    const calls: yugaType.Factory[] = [];
 
     factory.augment(
       {
@@ -55,8 +62,12 @@ describe("Augment addon", () => {
       { quiet: true }
     );
 
-    expect(protoOf(classOf(early("2024-05-15")))["augmentedAnswer"]!()).toBe(42);
-    expect(protoOf(classOf(yuga("2024-05-15")))["augmentedAnswer"]!()).toBe(42);
+    expect(
+      protoOf(classOf(early("2024-05-15")))["augmentedAnswer"]!.call(early("2024-05-15"))
+    ).toBe(42);
+    expect(protoOf(classOf(yuga("2024-05-15")))["augmentedAnswer"]!.call(yuga("2024-05-15"))).toBe(
+      42
+    );
     expect(calls[0]).toBe(yuga);
     // NOTE: Core's once, a factory's own copy of a new name is dropped (core has it).
     expect(Object.hasOwn(<object>classOf(early("2024-05-15")).prototype, "augmentedAnswer")).toBe(
@@ -77,7 +88,7 @@ describe("Augment addon", () => {
         "fn-2": (Class) => {
           const original = protoOf(Class)["daysInMonth"]!;
 
-          protoOf(Class)["daysInMonth"] = function (this: unknown) {
+          protoOf(Class)["daysInMonth"] = function (this: yugaType.Yuga) {
             return <number>original.call(this) + 100;
           };
         },
@@ -109,7 +120,7 @@ describe("Augment addon", () => {
 
             if (!original) continue;
 
-            protoOf(Class)[name] = function (this: unknown, ...args: unknown[]) {
+            protoOf(Class)[name] = function (this: yugaType.Yuga, ...args: Parameters<Method>) {
               counts[name] = (counts[name] ?? 0) + 1;
 
               return original.apply(this, args);
@@ -120,7 +131,7 @@ describe("Augment addon", () => {
       { quiet: true }
     );
 
-    const calls = (run: () => unknown, name: string) => {
+    const calls = (run: () => void, name: string) => {
       counts[name] = 0;
       run();
 
@@ -150,7 +161,7 @@ describe("Augment addon", () => {
         "fn-4": (Class) => {
           const original = protoOf(Class)["daysInMonth"]!;
 
-          protoOf(Class)["daysInMonth"] = function (this: unknown) {
+          protoOf(Class)["daysInMonth"] = function (this: yugaType.Yuga) {
             return <number>original.call(this) + 1;
           };
         },
@@ -206,7 +217,7 @@ describe("Augment addon", () => {
       {
         "fn-6": (Class) => {
           type Constructor = new (epoch: number, zone?: string) => { valueOf(): number };
-          const Real = <Constructor>(<unknown>Class);
+          const Real = <Constructor>Class;
           const made = new Real(0);
           const Sub = class extends Real {};
 
@@ -232,7 +243,7 @@ describe("Augment addon", () => {
         "fn-7": (Class) => {
           const original = protoOf(Class)["toISOString"]!;
 
-          protoOf(Class)["toISOString"] = function (this: unknown) {
+          protoOf(Class)["toISOString"] = function (this: yugaType.Yuga) {
             calls++;
 
             return original.call(this);
@@ -264,12 +275,8 @@ describe("Augment addon", () => {
 
     const later = yuga.with(format);
 
-    expect(() => (<{ format(): string }>(<unknown>withFormat("2024-05-15"))).format()).toThrow(
-      TypeError
-    );
-    expect(() => (<{ format(): string }>(<unknown>later("2024-05-15"))).format()).toThrow(
-      TypeError
-    );
+    expect(() => (<yugaType.Yuga<"format">>withFormat("2024-05-15")).format()).toThrow(TypeError);
+    expect(() => (<yugaType.Yuga<"format">>later("2024-05-15")).format()).toThrow(TypeError);
     expect(withNames("2024-05-15T10:00:00Z").toString()).toBe(
       yuga("2024-05-15T10:00:00Z").toString()
     );
@@ -502,7 +509,7 @@ describe("Augment addon", () => {
         "fn-16": (Class) => {
           const original = protoOf(Class)["daysInMonth"]!;
 
-          protoOf(Class)["daysInMonth"] = function (this: unknown) {
+          protoOf(Class)["daysInMonth"] = function (this: yugaType.Yuga) {
             return <number>original.call(this) + 1;
           };
         },

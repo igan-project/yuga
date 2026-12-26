@@ -208,6 +208,45 @@ void yuga.with([optionalConfig, { suffix: "!" }]);
 // @ts-expect-error -- a required config is only accepted with its config.
 void yuga.with([extension]);
 
+// NOTE: A callback of a required config takes its parameters' types from the addon, in one entry.
+const callbackConfig = defineAddon<{ f: (n: number) => string }, "callbackConfig">(() => {});
+void yuga.with([
+  callbackConfig,
+  {
+    f: (n) => {
+      expectTypeOf(n).toEqualTypeOf<number>();
+      return n.toFixed();
+    },
+  },
+]);
+
+const nestedConfig = defineAddon<{ deep: { n: number; f: (n: number) => string } }, "nestedConfig">(
+  () => {}
+);
+void yuga.with([
+  nestedConfig,
+  {
+    deep: {
+      n: 1,
+      f: (n) => {
+        expectTypeOf(n).toEqualTypeOf<number>();
+        return n.toFixed();
+      },
+    },
+  },
+]);
+
+// NOTE: The same on a factory made by `with`.
+void yuga.with(optionalConfig).with([
+  callbackConfig,
+  {
+    f: (n) => {
+      expectTypeOf(n).toEqualTypeOf<number>();
+      return n.toFixed();
+    },
+  },
+]);
+
 // An instance.
 day.clone();
 // @ts-expect-error -- yugajs/addons/get.
@@ -605,10 +644,12 @@ export function generic<T extends Date | string>(value: T) {
   return fromGeneric;
 }
 // @ts-expect-error -- unknown is no parsable.
+// oxlint-disable-next-line typescript/no-restricted-types -- the type test of an unknown value.
 export const unknownDay = yuga(<unknown>1);
 export const factoryOfFactory: yuga.Factory<"format"> = yuga(yuga.with(formatAddon));
 
 // `any` and `never` are parsed (an instance), a JSON date used with a factory that has addons too.
+// oxlint-disable-next-line typescript/no-explicit-any -- the type test of an `any` value (`JSON.parse`).
 const json: { date: any } = { date: "2024-05-15" };
 export const anyDay: Yuga = yuga(json.date);
 export const neverDay: Yuga = yuga(<never>json.date);

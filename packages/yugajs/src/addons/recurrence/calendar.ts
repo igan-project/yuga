@@ -189,10 +189,8 @@ export const calendarOf = (
         let built: CalendarYear | null = null;
         // NOTE: A day of the year, then its first day (the instances don't throw, an invalid one is
         // `NaN`).
-        const first = <yugaType.Yuga<"chronology" | "bounds" | "setters">>(
-          at(1e4).year(year).startOf("year")
-        );
-        const end = <yugaType.Yuga<"chronology" | "bounds" | "setters">>first.endOf("year");
+        const first = at(1e4).year(year).startOf("year");
+        const end = first.endOf("year");
         const from = dayOf(first);
         const to = dayOf(end) + 1;
         const months: CalendarMonth[] = [];

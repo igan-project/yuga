@@ -91,6 +91,7 @@ export const strings: string[] = [
 ];
 export const json: string | null = value.toJSON();
 
+// oxlint-disable-next-line typescript/no-restricted-types -- isInterval takes any value, this checks its narrowing
 const unknown: unknown = value;
 
 if (yuga.isInterval(unknown)) {

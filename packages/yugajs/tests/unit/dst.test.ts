@@ -285,9 +285,9 @@ describe("yuga.$.offsetWindow", () => {
   });
 
   it("should give a copy, core's offsets stay the same", () => {
-    const window = <number[]>(<unknown>yuga.$.offsetWindow(Date.UTC(2024, 5, 1), "Europe/Paris"));
+    const window = yuga.$.offsetWindow(Date.UTC(2024, 5, 1), "Europe/Paris");
 
-    window[2] = 0;
+    Object.assign(window, { 2: 0 });
     expect(yuga.tz("2024-06-01 12:00", "Europe/Paris").utcOffset()).toBe(120);
     expect(yuga.$.offsetWindow(Date.UTC(2024, 5, 1), "Europe/Paris")[2]).toBe(2 * 36e5);
   });

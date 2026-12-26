@@ -33,6 +33,7 @@ export const is: boolean[] = [
   factory.isDuration(undefined),
 ];
 
+// oxlint-disable-next-line typescript/no-restricted-types -- isDuration takes any value, this checks its narrowing
 const value: unknown = other;
 
 if (factory.isDuration(value)) {

@@ -192,7 +192,7 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
     run: (
       transform: string,
       paths: string[],
-      options: Record<string, unknown>
+      options: Record<string, string | string[] | boolean | number | undefined>
     ) => Promise<{ ok: number; nochange: number; skip: number; error: number }>;
   };
   const folder = mkdtempSync(`${tmpdir()}/yugajs-migrate-`);

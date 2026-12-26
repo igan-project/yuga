@@ -154,7 +154,7 @@ describe("parseZone", () => {
       .with(chronology)
       .parseZone("2024-01-01T10:00:00+05:00", undefined, "not a locale");
 
-    expect((<{ $l: unknown }>(<unknown>unknown)).$l).toBe("en");
+    expect((<typeof unknown & { $l: string }>unknown).$l).toBe("en");
     // NOTE: The calendar's locale is named after it (`null` threw a `TypeError`).
     expect(unknown.chronology("persian").format("YYYY-MM-DD")).toBe("1402-10-11");
   });

@@ -20,7 +20,7 @@ const yuga = base.with(parseZone, periods, recurrence, isDST, lenientParse, prec
  * changes the system's time zone of `Date`, `Intl` and `Temporal.Now` at runtime.
  */
 const { env } = (
-  globalThis as unknown as {
+  globalThis as typeof globalThis & {
     process: { env: Record<string, string | undefined> };
   }
 ).process;
@@ -502,8 +502,8 @@ describe("A Date-backed system time zone follows Date's offset at every epoch", 
       const b = Date.UTC(2024, 6, 1, 7, 15);
       const named = [yuga(a).tz("America/New_York"), yuga(b).tz("America/New_York")];
       const expected = [
-        named[1]!.diff(named[0]!, unit, { exact: true, float: true }),
-        named[0]!.diff(named[1]!, unit, { exact: true, float: true }),
+        named[1]!.diff(named[0], unit, { exact: true, float: true }),
+        named[0]!.diff(named[1], unit, { exact: true, float: true }),
       ];
 
       useDateBackedZone("America/New_York");

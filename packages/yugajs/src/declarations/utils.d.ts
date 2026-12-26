@@ -15,7 +15,7 @@ declare module "yugajs" {
      * The names of the methods of a type.
      */
     type MethodName<Type> = {
-      [Key in keyof Type]-?: Type[Key] extends (...args: never[]) => unknown ? Key : never;
+      [Key in keyof Type]-?: Type[Key] extends (...args: never[]) => void ? Key : never;
     }[keyof Type];
 
     /**

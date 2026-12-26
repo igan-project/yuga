@@ -396,7 +396,7 @@ const makeSource = <T>(
 
     return stop;
   };
-  const source = <{ current: T | null } & Record<string | symbol, unknown>>{
+  const source = <{ current: T | null }>{
     current,
     subscribe,
     once: () =>
@@ -465,7 +465,7 @@ const makeSource = <T>(
   const symbol = (<{ observable?: symbol }>Symbol).observable;
 
   for (const key of symbol ? ["@@observable", symbol] : ["@@observable"])
-    source[key] = () => source;
+    (<typeof source & Record<string | symbol, () => typeof source>>source)[key] = () => source;
 
   return <typeof source & yugaType.Source<T, T>>source;
 };
@@ -552,7 +552,10 @@ const attach = (
         Object.defineProperty(that, key, {
           configurable: true,
           writable: true,
-          value(this: yugaType.Yuga, ...args: unknown[]) {
+          value(
+            this: yugaType.Yuga,
+            ...args: Parameters<yugaType.Yuga[yugaType.MethodName<yugaType.Yuga>]>
+          ) {
             // NOTE: Looked up when called, so a method an addon replaced after subscribing is
             // the one that runs. From the instance, not the receiver: an object made from this one
             // (`Object.create(day)`) would find this wrapper again and never stop.

@@ -138,8 +138,9 @@ const wall = (time: string) =>
 const makeRule = (options: core.RecurrenceOptions, start: core.Parsable) =>
   yuga.recurrence(options, start);
 
-const hooks = (<{ $x: { force: boolean; work: number; cap: number } }>(<unknown>yuga.recurrence))
-  .$x;
+const hooks = (<typeof yuga.recurrence & { $x: { force: boolean; work: number; cap: number } }>(
+  yuga.recurrence
+)).$x;
 
 // NOTE: A failed expect before a test's own reset must not leak the hooks into the next tests.
 afterEach(() => {
@@ -736,25 +737,25 @@ const listOfRules = () => [
 // NOTE: The pairs a list should have: every pair of the single form, less the ones decided not
 // to conflict.
 // NOTE: Rules are compared by a number, not deeply (a rule holds its caches).
-const ids = new Map<unknown, number>();
-const idOf = (value: unknown): number => {
+const ids = new Map<Rule, number>();
+const idOf = (value: Rule): number => {
   if (!ids.has(value)) ids.set(value, ids.size);
 
   return ids.get(value)!;
 };
-const expected = (list: unknown[]) => {
-  const pairs: unknown[] = [];
+const expected = (list: Rule[]) => {
+  const pairs: ({ a: number; b: number } & ReturnType<typeof plain>)[] = [];
 
   for (let i = 0; i < list.length; i++) {
     for (let j = i + 1; j < list.length; j++) {
-      const a = list[i];
+      const a = list[i]!;
       const result =
         a instanceof Object && "conflicts" in a
-          ? (<Rule>a).conflicts(<never>list[j])
+          ? a.conflicts(<never>list[j])
           : { conflict: false, decided: false, at: null, method: "generated" as const };
 
       if (result.conflict || !result.decided)
-        pairs.push({ a: idOf(a), b: idOf(list[j]), ...plain(result) });
+        pairs.push({ a: idOf(a), b: idOf(list[j]!), ...plain(result) });
     }
   }
 
@@ -999,18 +1000,18 @@ const calendarParts = (input: {
 }): Partial<core.RecurrenceOptions> => {
   const { frequency, shape, byMonth, byMonthDay, ordinals, byYearDay, byWeekNumber, setPos } =
     input;
-  const options: Record<string, unknown> =
+  const options: Partial<core.RecurrenceOptions> =
     frequency === "monthly"
       ? shape < 2
         ? { byMonthDay: byMonthDay ?? [1] }
         : { byDay: ordinals ?? [{ weekday: "monday", nth: 2 }], byMonth }
       : frequency === "yearly"
-        ? [
+        ? (<Partial<core.RecurrenceOptions>[]>[
             { byMonth: byMonth ?? [3], byMonthDay: byMonthDay ?? [1] },
             { byMonth: byMonth ?? [2], byDay: ordinals ?? [{ weekday: "sunday", nth: 1 }] },
             { byYearDay: byYearDay ?? [100] },
             { byWeekNumber: byWeekNumber ?? [10], byDay: ["monday", "thursday"] },
-          ][shape]!
+          ])[shape]!
         : frequency === "daily" || frequency === "weekly"
           ? { byMonth, ...(frequency === "daily" ? { byMonthDay } : {}) }
           : {};
@@ -1019,7 +1020,7 @@ const calendarParts = (input: {
     options["byPosition"] = [setPos];
   }
 
-  return <never>options;
+  return options;
 };
 
 const bothWays = (a: Rule, b: Rule) => {
@@ -1194,7 +1195,7 @@ describe("conflicts by calculation", () => {
         input.zone
       );
       const options: core.RecurrenceOptions = {
-        frequency: <never>input.frequency,
+        frequency: input.frequency,
         interval: input.interval,
         maximumOccurrences: 3000,
         ...(input.frequency === "daily" || input.frequency === "weekly"
@@ -2738,7 +2739,7 @@ const countedRule = fc
   .map(
     ({ zone, start, frequency, pick, near, dense, interval, calendar, includeStart, ...parts }) => {
       const sizes = counts[frequency]!;
-      const filters: Record<string, unknown> = {
+      const filters = (<Record<string, Partial<core.RecurrenceOptions>>>{
         yearly: calendar
           ? { byMonth: parts.byMonth, byDay: parts.ordinals }
           : { byMonth: parts.byMonth, byMonthDay: parts.byMonthDay },
@@ -2750,11 +2751,11 @@ const countedRule = fc
         hourly: { byDay: parts.byDay, byHour: parts.byHour, byMinute: parts.byMinute },
         minutely: { byDay: parts.byDay, byHour: parts.byHour, byMinute: parts.byMinute },
         secondly: { byHour: parts.byHour, byMinute: parts.byMinute, bySecond: parts.bySecond },
-      }[frequency]!;
+      })[frequency]!;
 
       return {
-        options: <core.RecurrenceOptions>{
-          frequency: <never>frequency,
+        options: {
+          frequency: frequency,
           interval,
           count:
             dense && ["hourly", "minutely", "daily"].includes(frequency)

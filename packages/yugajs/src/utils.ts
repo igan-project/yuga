@@ -171,7 +171,7 @@ export const createUtils = (settings: Settings): yuga.Utils => {
     },
     // NOTE: A `Map` typed per constructor (`yuga.Handlers`), the cast goes through `unknown`: a `Map` has
     // one value type for every key.
-    handlers: <yuga.Handlers>(<unknown>new Map()),
+    handlers: <yuga.Handlers>new Map(),
     // NOTE: The hooks stay plain properties (core reads `this.preparse`…), this only assigns one. The
     // previous one is bound, a hook can call `this.parse` and `this.zone`.
     hook(name, wrap) {

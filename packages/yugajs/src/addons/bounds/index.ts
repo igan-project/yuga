@@ -115,7 +115,7 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
           );
 
     const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga<"bounds"> =>
-      <yuga.Yuga<"bounds">>create(epoch, instance.$z, instance.$l, instance.$k);
+      create(epoch, instance.$z, instance.$l, instance.$k);
 
     prototype.startOf = function (
       this: yuga.Yuga,

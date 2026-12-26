@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
+import type FlakinessReporter from "@flakiness/vitest";
 import Reporter from "../../../../.circleci/flakiness.ts";
 
 const read = (file: string) =>
@@ -10,7 +11,9 @@ const read = (file: string) =>
  * The options `@flakiness/vitest` was given (it keeps them in a private field).
  */
 const options = () => {
-  const reporter = <Record<string, Record<string, unknown>>>(<unknown>new Reporter());
+  const reporter = <Reporter & Record<string, ConstructorParameters<typeof FlakinessReporter>[0]>>(
+    new Reporter()
+  );
   const key = Object.keys(reporter).find((name) => name.endsWith("options"));
 
   // NOTE: Not found when the reporter renames its field, a check on it would pass without a look.
@@ -29,13 +32,14 @@ describe("flakiness reporter", () => {
   });
 });
 
-type Job = Record<
-  string,
-  { requires?: Record<string, unknown>[] | string[]; [key: string]: unknown }
->;
+/**
+ * A value of a YAML file.
+ */
+type Value = undefined | boolean | number | string | Value[] | { [key: string]: Value };
+type Job = Record<string, { [key: string]: Value }>;
 type Config = {
   jobs: Record<string, { steps: { run?: { command?: string } }[] }>;
-  workflows: Record<string, { when: unknown; jobs: (string | Job)[] }>;
+  workflows: Record<string, { when: Value; jobs: (string | Job)[] }>;
 };
 
 const config = (file: string) => <Config>parse(read(file));
@@ -55,16 +59,16 @@ const jobs = (workflow: string) =>
     (config(".circleci/ci.yml").workflows[workflow]?.jobs ?? []).map((job) => {
       const [name = "", settings = {}] =
         typeof job === "string" ? [job] : (Object.entries(job)[0] ?? []);
-      const params = <Record<string, unknown>>settings;
+      const params = <Record<string, Value>>settings;
 
       return [typeof params["name"] === "string" ? params["name"] : name, { name, ...params }];
     })
-  ) as Record<string, Record<string, unknown>>;
+  ) as Record<string, Record<string, Value>>;
 /**
  * The names of the jobs a job requires.
  */
-const required = (job: Record<string, unknown> | undefined) =>
-  ((job?.["requires"] ?? []) as (string | Record<string, unknown>)[]).flatMap((entry) =>
+const required = (job: Record<string, Value> | undefined) =>
+  ((job?.["requires"] ?? []) as (string | Job)[]).flatMap((entry) =>
     typeof entry === "string" ? [entry] : Object.keys(entry)
   );
 

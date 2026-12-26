@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineConfig, type UserConfig } from "tsdown";
+import { defineConfig, type Rolldown } from "tsdown";
 
 // NOTE: These augment the `yuga` namespace that core's types use (`Locale`, `Fields`, `Utils`,
 // `Extension`, `Plugin`…). Core doesn't import them, so `dist/index.d.ts` references them for apps to
@@ -52,7 +52,7 @@ const letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const importOfIndex = /(^|[;}\n])import\{([^}]*)\}from"((?:\.\.?\/)+index\.js)"/g;
 const specifier = /(["'`])(\.\.?\/[^"'`]*)\1/g;
 
-const coreInIndex: Extract<NonNullable<UserConfig["plugins"]>, unknown[]>[number] = {
+const coreInIndex: Rolldown.Plugin = {
   name: "core-in-index",
   async resolveId(source, importer, options) {
     if (!importer || !source.startsWith(".") || coreFiles.has(importer) || importer === sourceIndex)
@@ -68,7 +68,7 @@ const coreInIndex: Extract<NonNullable<UserConfig["plugins"]>, unknown[]>[number
       if (id !== sourceIndex) {
         // NOTE: A namespace of a core module has no names to rename, `index.js` can't export it.
         for (const match of coreFiles.has(id) ? [] : code.matchAll(namespaceImport))
-          if (coreFiles.has(posix.resolve(posix.dirname(id), match[1]!.replace(/\.js$/, ".ts"))))
+          if (coreFiles.has(posix.resolve(posix.dirname(id), match[1].replace(/\.js$/, ".ts"))))
             throw new Error(`${id} imports a namespace of ${match[1]}, import its names`);
 
         return null;
@@ -84,7 +84,7 @@ const coreInIndex: Extract<NonNullable<UserConfig["plugins"]>, unknown[]>[number
           );
 
         // NOTE: Types aren't in `index.js`, and an `export {` is read below.
-        if (declared) names.add(declared[1]!);
+        if (declared) names.add(declared[1]);
         else if (
           !/^export\s+(?:declare\s+)?(?:type|interface)\s|^export\s*(?:type\s*)?\{/.test(statement)
         )
@@ -92,7 +92,7 @@ const coreInIndex: Extract<NonNullable<UserConfig["plugins"]>, unknown[]>[number
       }
 
       for (const [, list] of source.matchAll(/^export\s*\{([^}]*)\}/gm))
-        for (const part of list!.split(",").map((item) => item.trim()))
+        for (const part of list.split(",").map((item) => item.trim()))
           if (part && !/^type\s/.test(part)) names.add(part.split(/\s+as\s+/).at(-1)!);
 
       publicNames.clear();
@@ -137,11 +137,11 @@ const coreInIndex: Extract<NonNullable<UserConfig["plugins"]>, unknown[]>[number
     };
     const available = new Set<string>();
 
-    entry.code = `${entry.code.slice(0, exported.index)}export{${exported[1]!
+    entry.code = `${entry.code.slice(0, exported.index)}export{${exported[1]
       .split(",")
       .map((part) => {
         const [local, name = local] = part.trim().split(/\s+as\s+/);
-        const renamed = rename(name!);
+        const renamed = rename(name);
 
         available.add(renamed);
 
@@ -155,7 +155,7 @@ const coreInIndex: Extract<NonNullable<UserConfig["plugins"]>, unknown[]>[number
       // NOTE: Every path in the chunk that is `index.js` has to be in an import the rename reads.
       const directory = posix.dirname(chunk.fileName);
       const mentions = [...chunk.code.matchAll(specifier)].filter(
-        (match) => posix.join(directory, match[2]!) === "index.js"
+        (match) => posix.join(directory, match[2]) === "index.js"
       ).length;
       let rewritten = 0;
 
@@ -171,13 +171,13 @@ const coreInIndex: Extract<NonNullable<UserConfig["plugins"]>, unknown[]>[number
             .map((part) => {
               const [name, local = name] = part.trim().split(/\s+as\s+/);
 
-              if (!/^[\w$]+$/.test(name!) || !/^[\w$]+$/.test(local!))
+              if (!/^[\w$]+$/.test(name) || !/^[\w$]+$/.test(local))
                 throw new Error(`${chunk.fileName}: can't read the import "${part}" of index.js`);
 
-              if (!publicNames.has(name!) && !available.has(rename(name!)))
+              if (!publicNames.has(name) && !available.has(rename(name)))
                 throw new Error(`${chunk.fileName} imports ${name} that index.js doesn't export`);
 
-              return `${rename(name!)} as ${local}`;
+              return `${rename(name)} as ${local}`;
             })
             .join(",")}}from"${from}"`;
         }

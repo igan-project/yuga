@@ -13,14 +13,6 @@ export const defined: WeakSet<object> = new WeakSet();
 export const coreMethods: Record<string, { f: Function }> = Object.create(null);
 
 /**
- * The methods of a class by name.
- *
- * NOTE: The cast goes through `unknown`, a class has no index signature to compare with.
- */
-export const methodsOf = (Class: typeof Yuga): Record<string, Function> =>
-  <Record<string, Function>>(<unknown>Class.prototype);
-
-/**
  * Called with the class of every factory `with` makes, once its addons are installed. Only the
  * `augment` addon sets it, so a program without it keeps no registry of factories and pays one
  * read.

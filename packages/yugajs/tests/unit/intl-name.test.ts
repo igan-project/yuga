@@ -44,15 +44,15 @@ const constructors = ["DateTimeFormat", "RelativeTimeFormat", "NumberFormat", "D
  * The locales given to `Intl`'s constructors while `run` runs (its formatters are built then, each
  * test has locales of its own so none is cached yet).
  */
-const tagsOf = (run: () => void): unknown[] => {
-  const tags: unknown[] = [];
+const tagsOf = (run: () => void): Intl.LocalesArgument[] => {
+  const tags: Intl.LocalesArgument[] = [];
 
   for (const name of constructors) {
-    const original = (<Record<string, new (...args: unknown[]) => unknown>>(<unknown>Intl))[name]!;
+    const original = (<typeof Intl & Record<string, typeof Intl.DateTimeFormat>>Intl)[name]!;
 
-    vi.spyOn(<Record<string, () => unknown>>(<unknown>Intl), name).mockImplementation(function (
-      locales: unknown,
-      options: unknown
+    vi.spyOn(<typeof Intl & Record<string, () => void>>Intl, name).mockImplementation(function (
+      locales: Intl.LocalesArgument,
+      options: Intl.DateTimeFormatOptions
     ) {
       tags.push(locales);
 
@@ -292,9 +292,10 @@ describe("a custom locale in every addon", () => {
   for (const prefix of <const>["custom", "x_"]) {
     it(`should give Intl en, not ${prefix}`, () => {
       const date = yuga.utc("2024-05-15T10:20");
-      const outputs: Record<string, unknown> = {};
-      const english: Record<string, unknown> = {};
-      const run = (target: Record<string, unknown>, name: string) => {
+      type Outputs = Record<string, string | ReturnType<typeof yuga.parseFormat>>;
+      const outputs: Outputs = {};
+      const english: Outputs = {};
+      const run = (target: Outputs, name: string) => {
         const local = date.locale(name);
 
         target["interval"] = yuga.interval(local, local.add(2, "day")).formatRange();
@@ -337,7 +338,7 @@ describe("a custom locale in every addon", () => {
     });
     for (const constructor of ["DurationFormat", "NumberFormat", "RelativeTimeFormat"] as const) {
       vi.spyOn(
-        <{ supportedLocalesOf: (locales: unknown) => string[] }>Intl[constructor],
+        <{ supportedLocalesOf: (locales: Intl.LocalesArgument) => string[] }>Intl[constructor],
         "supportedLocalesOf"
       ).mockImplementation((locales) =>
         [locales].flat().filter((tag): tag is string => tag === "en")
@@ -355,7 +356,7 @@ describe("a custom locale in every addon", () => {
   });
 
   it("should read the weekend of a custom locale as en's", () => {
-    const tags: unknown[] = [];
+    const tags: (string | Intl.Locale)[] = [];
     const original = Intl.Locale;
     const name = custom("x_");
 
@@ -363,11 +364,11 @@ describe("a custom locale in every addon", () => {
     // the tag with `Intl.Locale` too): it is made before the spy, the weekend is what is read below.
     yuga.utc("2024-05-18").locale(name);
 
-    vi.spyOn(Intl, "Locale").mockImplementation(function (tag: unknown) {
+    vi.spyOn(Intl, "Locale").mockImplementation(function (tag: string | Intl.Locale) {
       tags.push(tag);
 
-      return new original(<string>tag);
-    } as never);
+      return new original(tag);
+    });
 
     expect(yuga.utc("2024-05-18").locale(name).isBusinessDay()).toBe(false);
     expect(yuga.utc("2024-05-17").locale(name).isBusinessDay()).toBe(true);
