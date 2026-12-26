@@ -1057,8 +1057,9 @@ const resolvedOf = new WeakMap<
 /**
  * The text of a range: the one a range pack's pattern writes for the format and the dates, CLDR's
  * in every engine, else the engine's own with CLDR's thin spaces around the dash (the pack's `t`,
- * so without a pack there are none). Arabic's no-break spaces (Apple's, CLDR's are plain) are plain
- * with or without a pack.
+ * so without a pack there are none). The no-break space Apple writes before Arabic's day periods
+ * (`ص`, `م`; CLDR's is plain) is plain with or without a pack, the one CLDR has inside a month's
+ * name (`ar-IQ`) stays.
  */
 const write = (
   format: Intl.DateTimeFormat,
@@ -1098,7 +1099,7 @@ const write = (
       text = text.replaceAll(" – ", "\u2009–\u2009");
   }
 
-  return /^ar(-|$)/.test(locale) ? text.replaceAll("\u00A0", " ") : text;
+  return /^ar(-|$)/.test(locale) ? text.replace(/\u00A0(?=[صم](?!\p{L}))/gu, " ") : text;
 };
 
 /**

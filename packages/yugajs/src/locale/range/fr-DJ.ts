@@ -8,6 +8,7 @@ export default <yuga.RangePack>{
     ".Mm": "D 5 1, H:N:S P – D 5 1, H:N:S P|~|~",
     ".Ms": "D 5 1, H:N P – D 5 1, H:N P|~|~",
     Bj1: "E/4/1 H P – E/4/1 H P|~|~|H P – H P|H – H P",
+    M4: "6 – 6|~",
     y1M3d1j1m2: "D 5 1, H:N P – D 5 1, H:N P|~|~",
     "P.sH": ">",
     PBj1: "matin>matin|mat.>matin|midi>midi|ap.m.>après-midi|soir>soir|après-midi>après-midi",

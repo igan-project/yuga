@@ -18,6 +18,7 @@ const numbers: {
   J: ["hour", 1, 24],
   K: ["hour", 2, 24],
   N: ["minute", 2],
+  O: ["minute", 1],
   S: ["second", 2],
 };
 
@@ -27,8 +28,9 @@ const numbers: {
  * standing with a year (`LLLL`, Russian's `май` and not `мая`), `X` the long name of a weekday and
  * `8` the long one alone (`cccc`, the nominative of a weekday), `9` and `0` the short and long
  * names of a month alone (`LLL`, `LLLL`). An era (`G`), a day period (`P`, `at night` or `pm`), a
- * time zone name (`Z`) and fractional seconds (`F`) are the format's own: the ones of its options.
- * `B` is the day period by the hour (`in the morning`) where the format's own is another one.
+ * time zone name (`Z`) and fractional seconds (`F`) are the format's own: the ones of its options,
+ * as is `M`, a month no name above writes (Greek's short one with an era and a year). `B` is the
+ * day period by the hour (`in the morning`) where the format's own is another one.
  */
 const names: {
   [token: string]: [Intl.DateTimeFormatPartTypes, Intl.DateTimeFormatOptions?];
@@ -45,6 +47,7 @@ const names: {
   P: ["dayPeriod"],
   B: ["dayPeriod"],
   Q: ["dayPeriod"],
+  M: ["month"],
   Z: ["timeZoneName"],
   F: ["fractionalSecond"],
 };
