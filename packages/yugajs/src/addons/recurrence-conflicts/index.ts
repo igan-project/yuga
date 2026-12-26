@@ -58,6 +58,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       recurrenceConflicts: {
+        Requires: Id;
         Factory: {
           recurrence: {
             /**

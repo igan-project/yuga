@@ -11,6 +11,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       calendar: {
+        Requires: Id;
         Locale: {
           /**
            * The formats of `calendar()`, the same as Day.js's locales' `calendar`. They win over

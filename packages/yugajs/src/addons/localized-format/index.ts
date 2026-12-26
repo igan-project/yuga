@@ -26,6 +26,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       localizedFormat: {
+        Requires: Id;
         Locale: {
           /**
            * The templates of the localized formats (`LT`, `LTS`, `L`, `LL`, `LLL`, `LLLL`), the

@@ -7,6 +7,14 @@ import { format } from "yugajs/addons/format";
  */
 type Id = "buddhistEra" | "format" | "locales";
 
+declare module "yugajs" {
+  export namespace yuga {
+    export interface AddonKinds<Ids extends string> {
+      buddhistEra: { Requires: Id };
+    }
+  }
+}
+
 const year = ({ $ }: yuga.Factory<Id>, instance: yuga.Yuga): string =>
   String($.isoWallOf(instance)[0]! + 543);
 

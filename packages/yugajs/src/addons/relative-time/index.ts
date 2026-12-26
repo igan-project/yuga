@@ -26,6 +26,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       relativeTime: {
+        Requires: Id;
         Locale: {
           /**
            * The strings of relative time (`fromNow`, `from`, `toNow`, `to`), the same shape as
@@ -101,6 +102,8 @@ const wordsOf = (
   );
 };
 
+type Id = "relativeTime" | "diff";
+
 /**
  * Relative time, Day.js's `relativeTime` plugin: `fromNow`, `from`, `toNow` and `to`.
  *
@@ -115,7 +118,7 @@ const wordsOf = (
  * every locale (`"a minute ago"`, `"1 minute ago"` or `"minutes ago"`).
  */
 export const relativeTime: Addon<RelativeTimeConfig | undefined, "relativeTime" | "diff"> =
-  defineAddon<RelativeTimeConfig | undefined, "relativeTime" | "diff">(
+  defineAddon<RelativeTimeConfig | undefined, Id>(
     (config, Class, factory) => {
       configureWords(factory, config);
 

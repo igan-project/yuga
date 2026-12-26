@@ -14,6 +14,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       round: {
+        Requires: Id;
         Yuga: {
           /**
            * Rounds to the nearest unit, or to the nearest increment of a unit (`round(15,
