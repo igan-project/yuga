@@ -12,8 +12,9 @@ declare module "yugajs" {
         Yuga: {
           /**
            * Checks if the instance is between two parsables, given in either order. Exclusive by
-           * default (`"()"`), `"["` and `"]"` include the lower and upper bound (`"[]"`, `"[)"`,
-           * `"(]"`). With a unit the comparison is by unit (see `isBefore` and `isAfter`).
+           * default (`"()"`), `"["` and `"]"` include `a` and `b`, the first and the second
+           * argument, the same as Day.js (`"[]"`, `"[)"`, `"(]"`). With a unit the comparison is by
+           * unit (see `isBefore` and `isAfter`).
            */
           isBetween(
             a: yugaType.Parsable<Ids>,
@@ -35,10 +36,13 @@ type Id = "isBetween" | "bounds";
  */
 export const isBetween: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, Class, { $ }) => {
-    // NOTE: The same as Day.js's `isBetween`: `(` is "after / before" the bound, `[` is "not before /
-    // not after" (so the bound itself counts, and `NaN` passes as in Day.js). The bounds are parsed
-    // once (as epochs, the way `isBefore` reads them: strings in the default time zone) and tried in
-    // both orders, the result doesn't depend on which one is lower.
+    // NOTE: The same as Day.js's `isBetween`: `(` is "after / before" the bound, `[` is "same or
+    // after / same or before" (so the bound itself counts). The bounds are parsed once (as epochs,
+    // the way `isBefore` reads them: strings in the default time zone) and tried in both orders, the
+    // result doesn't depend on which one is lower.
+    //
+    // NOTE: Every comparison is false with an invalid side or an unknown unit, so this is too. Day.js
+    // reads `[` as `!isBefore` / `!isAfter`, true for some invalid dates.
     Class.prototype.isBetween = function (
       this: yugaType.Yuga<Id>,
       a: yugaType.Parsable<Id>,
@@ -47,21 +51,16 @@ export const isBetween: Addon<undefined, Id> = defineAddon<undefined, Id>(
       inclusivity: string = "()"
     ) {
       const above = (x: yugaType.Parsable<Id>, open: boolean) =>
-        open ? this.isAfter(x, unit) : !this.isBefore(x, unit);
+        open ? this.isAfter(x, unit) : this.isSameOrAfter(x, unit);
       const below = (x: yugaType.Parsable<Id>, open: boolean) =>
-        open ? this.isBefore(x, unit) : !this.isAfter(x, unit);
+        open ? this.isBefore(x, unit) : this.isSameOrBefore(x, unit);
       const from = $.epoch(a);
       const to = $.epoch(b);
       const openFrom = inclusivity[0] === "(";
       const openTo = inclusivity[1] === ")";
 
-      // NOTE: An unknown unit is false (`!isBefore` would be true): one the core doesn't know is
-      // known when an addon compares by it (a `"decade"`, an instance is the same as
-      // itself). An invalid instance passes a closed bound, the same as Day.js.
       return (
-        (unit == null || $.unit(unit) != null || this.isSame(this, unit)) &&
-        ((above(from, openFrom) && below(to, openTo)) ||
-          (below(from, openFrom) && above(to, openTo)))
+        (above(from, openFrom) && below(to, openTo)) || (below(from, openFrom) && above(to, openTo))
       );
     };
   },

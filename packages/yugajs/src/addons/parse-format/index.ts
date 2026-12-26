@@ -28,8 +28,9 @@ declare module "yugajs" {
           /**
            * Guess the format of a date string (moment-parseformat's `parseFormat`): the tokens of
            * core's `format`, which `yugajs/addons/custom-parse-format` reads, so that `yuga(text,
-           * format).format(format)` gives `text` back. `null` when nothing in the string is
-           * date-like (and for text that isn't a string or a number).
+           * format).format(format)` gives `text` back for a string with a date and no offset
+           * (`yuga.parseZone` of `yugajs/addons/parse-zone` keeps an offset). `null` when nothing
+           * in the string is date-like (and for text that isn't a string or a number).
            *
            * - Month, weekday and meridiem names are read in the locale (`options.locale`, the
            *   factory's one by default), ordinals too (`6th`).

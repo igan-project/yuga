@@ -294,7 +294,7 @@ describe.each(
                   unit === "y"
                     ? 1
                     : unit === "q"
-                      ? plain.month - ((plain.month - 1) % 3)
+                      ? Math.min(10, plain.month - ((plain.month - 1) % 3))
                       : plain.month,
                 day: 1,
               });
@@ -307,9 +307,15 @@ describe.each(
               ? { years: 1 }
               : { months: unit === "q" ? 3 : 1 };
 
+      // NOTE: Months 10 and later are the fourth quarter, which ends with the year.
+      const next = () =>
+        unit === "q" && plain.month >= 10
+          ? plain.with({ month: 1, day: 1 }).add({ years: 1 })
+          : first().add(step);
+
       expect([+date.startOf(unit), +date.endOf(unit)]).toEqual([
         attempt(() => at(first())),
-        attempt(() => at(first().add(step)) - 1),
+        attempt(() => at(next()) - 1),
       ]);
     }
   );

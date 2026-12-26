@@ -1215,6 +1215,11 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const calendar = rulesOf(id, y);
       let start: number | undefined;
       let end: number | undefined;
+      // NOTE: The fourth quarter has every month from the 10th (some years have 13), it ends with the
+      // year.
+      const toYearEnd = unit === "y" || (unit === "q" && instance.q === 4);
+      // NOTE: The position of the first month of the unit in the year.
+      const month = unit === "y" ? 0 : unit === "q" ? 3 * instance.q - 3 : M;
 
       if (unit === "w" || unit === "d" || unit === "D") {
         // NOTE: A day is the same in every calendar, the ISO date's.
@@ -1224,26 +1229,23 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
         end = start + days;
       } else if (calendar) {
         // NOTE: Quarters are 3 months from the first of the year, by position.
-        const first =
-          monthsBefore(calendar, y) + (unit === "y" ? 0 : M - (unit === "q" ? M % 3 : 0));
+        const first = monthsBefore(calendar, y) + month;
         const [day, length] = monthAt(calendar, first)!;
 
         start = day;
         end =
           unit === "M"
             ? day! + length!
-            : monthAt(calendar, unit === "y" ? monthsBefore(calendar, y + 1) : first + 3)?.[0];
+            : monthAt(calendar, toYearEnd ? monthsBefore(calendar, y + 1) : first + 3)?.[0];
       } else if (lunar(id)) {
         // NOTE: perf, Temporal's Chinese and Dangi months are slow in WebKit (see `lunarYears`).
-        const first = unit === "y" ? 0 : M - (unit === "q" ? M % 3 : 0);
-
-        start = lunarMonthAt(id, y, first);
+        start = lunarMonthAt(id, y, month);
         end =
           start === undefined
             ? undefined
-            : unit === "y"
+            : toYearEnd
               ? lunarMonthAt(id, y + 1, 0)
-              : lunarMonthAt(id, y, first + (unit === "M" ? 1 : 3));
+              : lunarMonthAt(id, y, month + (unit === "M" ? 1 : 3));
       }
 
       // NOTE: Temporal's dates are within its range (the first day, then the next first day when
@@ -1261,23 +1263,22 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       try {
         const zoned = zonedOf(instance, id);
         const date = zoned.toPlainDate();
-        let first = date;
-        let step: Temporal.DurationLike = { years: 1 };
-
-        if (unit === "M" || unit === "q") {
-          first = date.with({
-            month: unit === "q" ? date.month - ((date.month - 1) % 3) : date.month,
-            day: 1,
-          });
-          step = { months: unit === "q" ? 3 : 1 };
-        } else {
-          first = date.with({ month: 1, day: 1 });
-        }
+        const newYear = () => date.with({ month: 1, day: 1 });
+        const first =
+          unit === "y"
+            ? newYear()
+            : date.with({
+                month: unit === "q" ? month + 1 : date.month,
+                day: 1,
+              });
+        // NOTE: Read for the end only, it can be past the range of dates (`Temporal` throws).
+        const next = () =>
+          toYearEnd ? newYear().add({ years: 1 }) : first.add({ months: unit === "q" ? 3 : 1 });
 
         const at = (day: Temporal.PlainDate) =>
           day.toZonedDateTime(zoned.timeZoneId).epochMilliseconds;
 
-        return [which === 2 ? NaN : at(first), which === 1 ? NaN : at(first.add(step)) - 1];
+        return [which === 2 ? NaN : at(first), which === 1 ? NaN : at(next()) - 1];
       } catch {
         return [NaN, NaN];
       }

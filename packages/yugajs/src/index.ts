@@ -355,7 +355,8 @@ export class Yuga {
   declare readonly year: yuga.Yuga["year"];
 
   /**
-   * NOTE: The quarter is computed on access since it is rarely used.
+   * NOTE: The quarter is computed on access since it is rarely used. A year of another calendar can
+   * have more than 12 months, the 10th and later are the fourth quarter.
    *
    * @internal
    */
@@ -363,7 +364,7 @@ export class Yuga {
     // NOTE: perf, no `%`: once it has seen the `NaN` of an invalid instance, V8 computes it on
     // doubles, a call into C (~2 ns). A division and a floor stay a couple of instructions.
     // `NaN` stays `NaN` when invalid.
-    return Math.floor(fieldsOf(this)[1]! / 3) + 1;
+    return Math.min(4, Math.floor(fieldsOf(this)[1]! / 3) + 1);
   }
 
   // NOTE: perf, `create` builds instances with this constructor too (an epoch instead of a config):
@@ -982,7 +983,13 @@ const make = (
     template?: string | readonly string[],
     preset?: string | boolean,
     strict?: boolean
-  ) => <yuga.Yuga>build(parsable, template, preset, strict, true);
+  ) => {
+    const instance = <yuga.Yuga>build(parsable, template, preset, strict, true);
+
+    // NOTE: An instance and a zoned date time keep their time zone as a parsable (`config.utc`
+    // doesn't move them, `yuga(instance, { utc: true })` keeps it, as in Day.js).
+    return instance.$z === "UTC" ? instance : instance.utc();
+  };
 
   return yuga;
 };
@@ -1156,8 +1163,10 @@ declare namespace yuga {
      *
      * NOTE: Equivalent to `yuga().toDate().toISOString()`, `"Invalid Date"` when invalid (`Date`
      * and Day.js throw a `RangeError`). For the time zone too, RFC 9557's
-     * `"2024-05-15T12:00:00+02:00[Europe/Paris]"`, use `toTemporal().toString()`: `yuga()` parses
-     * it back to the same instance.
+     * `"2024-05-15T12:00:00+02:00[Europe/Paris]"`, use `toTemporal().toString()`: `yuga()` of a
+     * factory with `yugajs/addons/iso` parses it back to the same moment and time zone, for the
+     * years 0000 to 9999. The calendar of `yugajs/addons/chronology` and the locale aren't in the
+     * string.
      */
     toISOString(keepOffset?: boolean): string;
 
@@ -1401,9 +1410,10 @@ declare namespace yuga {
     };
 
     /**
-     * Create an instance with `utc: true` (Day.js's `dayjs.utc`): in the `"UTC"` time zone, except
-     * a parsable that has a time zone of its own (a Yuga instance, `Temporal.ZonedDateTime`), which
-     * keeps it. A format, or a list of formats, needs `yugajs/addons/custom-parse-format`.
+     * Create an instance in the `"UTC"` time zone (Day.js's `dayjs.utc`): wall-clock values are
+     * read in UTC, a parsable with a time zone of its own (a Yuga instance,
+     * `Temporal.ZonedDateTime`) is the same moment in UTC. A format, or a list of formats, needs
+     * `yugajs/addons/custom-parse-format`.
      */
     utc(parsable?: Parsable<Ids>): Yuga<Ids>;
 
