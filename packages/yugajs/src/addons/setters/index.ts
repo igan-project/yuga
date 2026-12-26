@@ -128,12 +128,20 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       // as Day.js's `add` (and Moment.js's above 0), months and years are truncated the same as
       // `Date#setMonth` and `Date#setFullYear` and clamp the date to the end of the month
       // (Jan 31 -> Feb 29). A quarter keeps the month within it, the same as Day.js's
-      // `quarterOfYear` and Moment.js.
+      // `quarterOfYear` and Moment.js, except a 13th month (another calendar's): the fourth quarter
+      // has four months, another one is given its third.
       //
       // The wall clock keeps the instance's offset when it is still valid (Temporal's `with`), see
       // `fromWall`.
       if (unit === "w" || unit === "M" || unit === "y" || unit === "q") {
-        return derive(this, valueOfAdd(this, value - this[unit]!, unit, true));
+        const by = value - this[unit]!;
+
+        return derive(
+          this,
+          unit === "q" && by && this.M > 11
+            ? valueOfAdd(this, 3 * by + 11 - this.M, "M", true)
+            : valueOfAdd(this, by, unit, true)
+        );
       }
 
       // NOTE: perf, whole numbers of a unit shorter than a month inside one offset window move the

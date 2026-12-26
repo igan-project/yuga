@@ -503,15 +503,17 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         }
       } else {
         // NOTE: Quarters are 3 months from the first of the year, by position.
-        const first = unit === "y" ? 1 : own.month - (unit === "q" ? (own.month - 1) % 3 : 0);
-        const length = unit === "q" ? 3 : 1;
-        const next = first + length;
+        // The fourth quarter has every month from the 10th, it ends with the year.
+        const first = unit === "y" ? 1 : unit === "q" ? 3 * instance.q - 2 : own.month;
+        const next = first + (unit === "q" ? 3 : 1);
 
         from = read(() => calendar.isoOf({ year: own.year, month: first, day: 1 }), true);
         to = read(
           () =>
             calendar.isoOf(
-              unit === "y" || next > calendar.monthsInYear(own.year)
+              unit === "y" ||
+                (unit === "q" && instance.q === 4) ||
+                next > calendar.monthsInYear(own.year)
                 ? { year: own.year + 1, month: 1, day: 1 }
                 : { year: own.year, month: next, day: 1 }
             ),
