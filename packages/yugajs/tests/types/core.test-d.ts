@@ -783,3 +783,8 @@ test("with types a callback of a config in one entry as in several", () => {
   yuga.with([nested, { deep: { f: (n) => n.toFixed() } }]);
   yuga.with([maybe, { f: (n) => n.toFixed() }]);
 });
+
+test("a factory is a callback of an array of values", () => {
+  expectTypeOf(["2024-01-01"].map(yuga)).toEqualTypeOf<ReturnType<typeof yuga>[]>();
+  expectTypeOf(Array.from([1e12], yuga)).toEqualTypeOf<ReturnType<typeof yuga>[]>();
+});

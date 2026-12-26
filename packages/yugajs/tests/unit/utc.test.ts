@@ -259,3 +259,14 @@ describe("UTC and time zones", () => {
     });
   });
 });
+
+describe("utc() passed to map", () => {
+  it("should ignore the index and the array", () => {
+    const values = ["2024-01-01", "2024-02-02", "2024-03-03"];
+
+    expect(values.map(yuga.utc).map((instance) => instance.toISOString())).toEqual(
+      values.map((value) => `${value}T00:00:00.000Z`)
+    );
+    expect(values.map(yuga.utc).map((instance) => instance.locale())).toEqual(["en", "en", "en"]);
+  });
+});

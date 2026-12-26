@@ -1274,3 +1274,12 @@ describe("Periods mutation gaps", () => {
     });
   });
 });
+
+describe("periods passed to map", () => {
+  it("should ignore the index and the array", () => {
+    const values = ["2024-01-01", "2024-02-02", "2024-03-03"];
+    const create: (value: string) => ReturnType<typeof yuga.periods> = yuga.periods;
+
+    expect(values.map(create).map(Number)).toEqual(values.map((value) => Number(yuga(value))));
+  });
+});

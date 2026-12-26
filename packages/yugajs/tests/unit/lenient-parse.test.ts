@@ -67,4 +67,10 @@ describe("The lenientParse addon", () => {
     expect(base.with(lenientParse, iso)(value).valueOf()).toBe(expected);
     expect(base.with(iso, lenientParse)(value).valueOf()).toBe(expected);
   });
+
+  it("should read the loose forms passed to map", () => {
+    const values = ["20240101", "2024-2-2", "2024/03/03"];
+
+    expect(values.map(yuga).map(Number)).toEqual(values.map((value) => dayjs(value).valueOf()));
+  });
 });

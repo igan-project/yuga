@@ -1218,3 +1218,44 @@ describe("Bad input", () => {
     expect(yuga("2024-05-15").tz("Mars/Olympus").isValid()).toBe(false);
   });
 });
+
+describe("A factory passed to an array method", () => {
+  const values = ["2024-01-01", "2024-02-02", "2024-03-03"];
+  const expected = values.map((value) => dayjs(value).valueOf());
+
+  it("should read strings, the index is no format and the array no locale", () => {
+    for (const mapped of [values.map(yuga), values.map(base), Array.from(values, yuga)]) {
+      expect(mapped.map((instance) => instance.valueOf())).toEqual(expected);
+    }
+    expect(values.map(yuga).map((instance) => instance.locale())).toEqual(["en", "en", "en"]);
+    expect(values.flatMap(yuga).map((instance) => instance.valueOf())).toEqual(expected);
+  });
+
+  it("should read what forEach gives it", () => {
+    const read: number[] = [];
+
+    const call = <(value: string, index: number, array: string[]) => Types.Yuga>yuga;
+
+    values.forEach((...args) => read.push(call(...args).valueOf()));
+
+    expect(read).toEqual(expected);
+  });
+
+  it("should read numbers, dates and instances", () => {
+    const numbers = [1e12, 2e12];
+
+    expect(numbers.map(yuga).map((instance) => instance.valueOf())).toEqual(numbers);
+    expect(
+      numbers
+        .map((value) => new Date(value))
+        .map(yuga)
+        .map(Number)
+    ).toEqual(numbers);
+    expect(
+      numbers
+        .map((value) => yuga(value))
+        .map(yuga)
+        .map(Number)
+    ).toEqual(numbers);
+  });
+});
