@@ -53,7 +53,8 @@ import timezone from "dayjs/plugin/timezone.js";
 import { yuga as base } from "yugajs";
 import { bounds, format } from "yugajs/addons";
 
-dayjs.extend(utc).extend(timezone); // yuga has time zones in core
+dayjs.extend(utc);
+dayjs.extend(timezone); // yuga has time zones in core
 const yuga = base.with(bounds, format);
 
 const f = "YYYY-MM-DD HH:mm Z";

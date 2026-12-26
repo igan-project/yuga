@@ -25,7 +25,14 @@ export const typesSnapshot = (folder: string) => {
       const text = readFileSync(join(folder, file), "utf8");
       const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
       const references = text.split("\n").filter((line) => line.startsWith("/// <reference"));
-      const printed = [...references, printer.printFile(source)].join("\n");
+      // NOTE: The build orders the imports for their side effects as its files finish, sorted here.
+      const lines = printer.printFile(source).split("\n");
+      const imports = lines.filter((line) => line.startsWith("import "));
+      const printed = [
+        ...new Set(references),
+        ...new Set(imports.toSorted()),
+        ...lines.filter((line) => !/^(import |\/\/\/ <reference)/.test(line)),
+      ].join("\n");
 
       return `// ${file}\n${printed}`.replaceAll(hash, "").trimEnd();
     });

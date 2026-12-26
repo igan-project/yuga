@@ -13,6 +13,15 @@ const addons = addonsOf(app);
 
 afterAll(app.remove);
 
+/**
+ * A statement per member of `type`, read on `of`.
+ */
+const members = (checker: ts.TypeChecker, type: ts.Type, of: string) =>
+  checker
+    .getPropertiesOfType(type)
+    .filter((property) => /^[$\w]+$/.test(property.name))
+    .map((property) => `${of}.${property.name};`);
+
 describe("The declarations a library emits", () => {
   it("should give an app every member of every addon's factory", () => {
     const libraries = addons.map(({ specifier, name }) => ({
@@ -50,17 +59,12 @@ export const day = () => factory();
         .map((statement) =>
           checker.getTypeAtLocation(statement.declarationList.declarations[0]!.name)
         );
-      const members = (type: ts.Type, of: string) =>
-        checker
-          .getPropertiesOfType(type)
-          .filter((property) => /^[$\w]+$/.test(property.name))
-          .map((property) => `${of}.${property.name};`);
       const consumer = app.write(
         `app/${name}.use.ts`,
         [
           `import { day, factory } from "./${name}.js";`,
-          ...members(factory!, "factory"),
-          ...members(day!.getCallSignatures()[0]!.getReturnType(), "day()"),
+          ...members(checker, factory!, "factory"),
+          ...members(checker, day!.getCallSignatures()[0]!.getReturnType(), "day()"),
         ].join("\n")
       );
       const errors = errorsOf(program([consumer]), app);

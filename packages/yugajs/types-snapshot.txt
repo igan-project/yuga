@@ -1,6 +1,6 @@
 // dist/addons/advanced-format/index.d.ts
-import "yugajs/addons/zone-names";
 import "yugajs/addons/format";
+import "yugajs/addons/zone-names";
 import { Addon } from "yugajs";
 type Id = "advancedFormat" | "zoneNames" | "format" | "locales";
 export declare const advancedFormat: Addon<undefined, Id>;
@@ -121,8 +121,8 @@ export declare const calendar: Addon<undefined, Id>;
 export {};
 
 // dist/addons/chronology/index.d.ts
-import "yugajs/addons/locales";
 import "yugajs/addons/format";
+import "yugajs/addons/locales";
 import { Addon } from "yugajs";
 declare module "yugajs" {
     namespace yuga {
@@ -500,20 +500,20 @@ declare module "yugajs" {
 export declare const get: Addon<undefined, "get">;
 
 // dist/addons/index.d.ts
+import { BusinessDaysConfig, businessDays } from "./business-days/index.js";
+import { CalendarFormat, CalendarFormats, calendar } from "./calendar/index.js";
+import { CustomChronology, CustomChronologyDate, CustomChronologyFields, CustomChronologyNames, customChronology } from "./custom-chronology/index.js";
+import { RelativeTimeConfig, RelativeTimeFormatter, RelativeTimeNumeric, RelativeTimeOptions, RelativeTimeStrings, RelativeTimeThreshold, RelativeTimeWrapper } from "../relative-words.js";
 import { advancedFormat } from "./advanced-format/index.js";
 import { augment } from "./augment/index.js";
 import { bounds } from "./bounds/index.js";
 import { buddhistEra } from "./buddhist-era/index.js";
-import { BusinessDaysConfig, businessDays } from "./business-days/index.js";
-import { CalendarFormat, CalendarFormats, calendar } from "./calendar/index.js";
 import { chronology } from "./chronology/index.js";
-import { CustomChronology, CustomChronologyDate, CustomChronologyFields, CustomChronologyNames, customChronology } from "./custom-chronology/index.js";
 import { conversions } from "./conversions/index.js";
 import { customParseFormat } from "./custom-parse-format/index.js";
 import { dayOfYear } from "./day-of-year/index.js";
 import { diff } from "./diff/index.js";
 import { duration } from "./duration/index.js";
-import { RelativeTimeConfig, RelativeTimeFormatter, RelativeTimeNumeric, RelativeTimeOptions, RelativeTimeStrings, RelativeTimeThreshold, RelativeTimeWrapper } from "../relative-words.js";
 import { durationFormat } from "./duration-format/index.js";
 import { format } from "./format/index.js";
 import { get } from "./get/index.js";
@@ -524,14 +524,15 @@ import { isDST } from "./is-dst/index.js";
 import { isLeapYear } from "./is-leap-year/index.js";
 import { isToday } from "./is-today/index.js";
 import { iso } from "./iso/index.js";
-import { localeData } from "./locale-data/index.js";
 import { lenientParse } from "./lenient-parse/index.js";
+import { localeData } from "./locale-data/index.js";
 import { locales } from "./locales/index.js";
 import { localizedFormat } from "./localized-format/index.js";
 import { minMax } from "./min-max/index.js";
 import { observable } from "../index.js";
 import { parseFormat } from "./parse-format/index.js";
 import { parseZone } from "./parse-zone/index.js";
+import { periods } from "./periods/index.js";
 import { preParsePostFormat } from "./pre-parse-post-format/index.js";
 import { preciseDiff } from "./precise-diff/index.js";
 import { recurrence as addon } from "./recurrence/index.js";
@@ -540,7 +541,6 @@ import { relativeTime } from "./relative-time/index.js";
 import { rfc2822 } from "./rfc2822/index.js";
 import { round } from "./round/index.js";
 import { setters } from "./setters/index.js";
-import { periods } from "./periods/index.js";
 import { toArray } from "./to-array/index.js";
 import { toObject } from "./to-object/index.js";
 import { weeks } from "./weeks/index.js";
@@ -569,9 +569,9 @@ declare module "yugajs" {
 export declare const inputs: Addon<undefined, "inputs" | "setters">;
 
 // dist/addons/interval/index.d.ts
-import "yugajs/addons/duration";
-import "yugajs/addons/diff";
 import "yugajs/addons/bounds";
+import "yugajs/addons/diff";
+import "yugajs/addons/duration";
 import "yugajs/addons/format";
 import "yugajs/addons/setters";
 import { Addon, yuga } from "yugajs";
@@ -1045,10 +1045,10 @@ import { recurrenceConflicts } from "../../index.js";
 export { recurrenceConflicts };
 
 // dist/addons/recurrence/index.d.ts
-import "yugajs/addons/zone-names";
 import "yugajs/addons/bounds";
 import "yugajs/addons/format";
 import "yugajs/addons/setters";
+import "yugajs/addons/zone-names";
 import { Addon, yuga as yuga$1 } from "yugajs";
 declare module "yugajs" {
     namespace yuga {
@@ -1878,13 +1878,6 @@ export {};
 /// <reference path="./declarations/mutable.d.ts" />
 /// <reference path="./declarations/utils.d.ts" />
 /// <reference path="./declarations/addons.d.ts" />
-/// <reference path="./declarations/fields.d.ts" />
-/// <reference path="./declarations/locale.d.ts" />
-/// <reference path="./declarations/mutable.d.ts" />
-/// <reference path="./declarations/utils.d.ts" />
-/// <reference path="./declarations/addons.d.ts" />
-/// <reference lib="esnext.temporal" />
-/// <reference lib="esnext.disposable" />
 import "./addons/index.js";
 export interface Yuga extends yuga.Yuga {
 }

@@ -125,6 +125,7 @@ export const failuresOf = async (app: App, examples: Example[], addons: Addon[])
     while (next < runnable.length) {
       const { example, script } = runnable[next++]!;
 
+      // oxlint-disable-next-line no-await-in-loop -- a worker runs one script at a time.
       await new Promise<void>((resolve) => {
         execFile(process.execPath, [script], { cwd: app.folder }, (error, _, stderr) => {
           if (error)

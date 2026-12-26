@@ -106,6 +106,7 @@ describe("Every entry compiles alone", () => {
               files: [join(app.folder, `entries/${i}.ts`)],
             })
           );
+          // oxlint-disable-next-line no-await-in-loop -- a worker runs one compiler at a time.
           const error = await newest(config);
 
           if (error) failed.push(`${specifiers[i]!}: ${error}`);
