@@ -1456,10 +1456,7 @@ declare namespace yuga {
      * @example
      *   const yuga = base.with(format, [relativeTime, { rounding: Math.floor }]);
      */
-    with<
-      const Entries extends readonly AnyWithEntry<Configs[number]>[],
-      const Configs extends readonly Configs[number][],
-    >(
+    with<const Entries extends readonly AnyWithEntry[], const Configs>(
       ...entries: Entries & {
         [K in keyof Configs]: WithEntry<Configs[K], string>;
       } & {
@@ -1504,12 +1501,15 @@ declare namespace yuga {
 
   /**
    * What `with` takes before each entry is checked: any addon, or a tuple of one with a config.
+   *
+   * NOTE: The tuple with a config names only its addon and its length: a type for the config here
+   * would be what TypeScript reads a callback's parameters from, before the addon's own.
    */
-  type AnyWithEntry<Given> =
+  type AnyWithEntry =
     | Factory<string>
     | AnyAddon
     | readonly [addon: AnyAddon]
-    | readonly [addon: AnyAddon, config: Given];
+    | { readonly 0: AnyAddon; readonly length: 2 };
 
   type ConfigOf<A> = A extends (config: infer C, ...rest: never[]) => void ? C : never;
 
