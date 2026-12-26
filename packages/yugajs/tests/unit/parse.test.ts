@@ -11,7 +11,7 @@ import utc from "dayjs/plugin/utc.js";
 import moment from "moment";
 import "moment/locale/es.js";
 import "moment/locale/fr.js";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkRatio, useSystemZone } from "./helpers.js";
 
 const yuga = base.with(locales, customParseFormat, inputs, lenientParse);
@@ -1242,12 +1242,14 @@ describe("Dates of another realm", () => {
     const before = new Original(5);
 
     vi.stubGlobal("Date", class extends Original {});
-    onTestFinished(() => {
-      vi.unstubAllGlobals();
-    });
 
-    expect(base(before).valueOf()).toBe(5);
-    expect(base(new Date(7)).valueOf()).toBe(7);
+    const mocked = [base(before).valueOf(), base(new Date(7)).valueOf()];
+
+    // NOTE: Before the hooks: the nightly run's `afterEach` puts the real `Date` back, unstubbing
+    // after it would bring its fake one back for the tests that follow.
+    vi.unstubAllGlobals();
+
+    expect(mocked).toEqual([5, 7]);
   });
 
   it("should be invalid, not throw, for what only looks like a Date", () => {
