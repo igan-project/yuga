@@ -517,17 +517,9 @@ describe("Strings", () => {
     "2024-11-03 01:30",
     "2024-11-03 02:00",
   ];
-  const fractions = [
-    "5",
-    "04",
-    "040",
-    "0405",
-    "12345",
-    "123456",
-    "1234567",
-    "12345678",
-    "123456789",
-  ];
+  // NOTE: Not 1 or 2 digits: without an offset Day.js reads them as milliseconds ("5" is 5 ms),
+  // here they are fractions of a second (`should read a fraction of a second as a fraction`).
+  const fractions = ["040", "0405", "12345", "123456", "1234567", "12345678", "123456789"];
   const utcAndOffsets = [
     "2024-05-15T10:20:30Z",
     // NOTE: Lowercase `t` and `z` are read the same in every engine (Firefox's and WebKit's `Date`,
@@ -596,12 +588,27 @@ describe("Strings", () => {
     }
   });
 
-  it("should read the first 3 digits of a fraction as milliseconds", () => {
-    // NOTE: Same as Day.js, "5" is 5 ms rather than 500 ms without an offset.
-    expect(yuga("2024-05-15T10:20:30.5").millisecond()).toBe(5);
-    expect(yuga("2024-05-15T10:20:30.5Z").millisecond()).toBe(500);
-    expect(yuga("2024-05-15T10:20:30.123456789").millisecond()).toBe(123);
-    expect(yuga("2024-05-15T10:20:30.123456789Z").millisecond()).toBe(123);
+  it.each([
+    ["5", 500],
+    ["04", 40],
+    ["12", 120],
+    ["040", 40],
+    ["123456789", 123],
+    ["9999999999", 999],
+  ])("should read a fraction of a second as a fraction: %j", (fraction, millisecond) => {
+    const values = ["T10:20:30", " 10:20:30"].flatMap((time) => {
+      const text = `2024-05-15${time}.${fraction}`;
+
+      return [text, `${text}Z`, `${text}+02:00`, `+002024-05-15${time}.${fraction}`];
+    });
+
+    expect(
+      values.flatMap((value) => [
+        yuga(value).millisecond(),
+        yuga(value, { utc: true }).millisecond(),
+        yuga.tz(value, "Europe/Berlin").millisecond(),
+      ])
+    ).toEqual(values.flatMap(() => [millisecond, millisecond, millisecond]));
   });
 
   // NOTE: Every one of them has a `Z` or an offset, so it's a moment whichever the system's time zone

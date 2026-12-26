@@ -95,7 +95,7 @@ describe("core without custom-parse-format", () => {
   it("should keep format-less parsing in core", () => {
     expect(formatLess).toEqual([
       new Date(2024, 4, 15).getTime(),
-      new Date(2024, 4, 15, 10, 20, 30, 5).getTime(),
+      new Date(2024, 4, 15, 10, 20, 30, 500).getTime(),
       Date.UTC(2024, 4, 15, 10, 20, 30),
       Date.UTC(2024, 4, 15, 8, 20, 30),
       NaN, // RFC 2822 parses only with the rfc2822 addon

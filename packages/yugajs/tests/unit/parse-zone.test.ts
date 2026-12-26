@@ -84,6 +84,14 @@ describe("parseZone", () => {
     );
   });
 
+  it("should read a fraction of a second without an offset as a fraction", () => {
+    expect(
+      ["2024-01-01T10:00:00.5", "2024-01-01 10:00:00.12"].map((value) =>
+        yuga.parseZone(value).format("ss.SSS")
+      )
+    ).toEqual(["00.500", "00.120"]);
+  });
+
   it("should keep the offset of a string that starts with T and ends with one", () => {
     expect(yuga.parseZone("Tue Jan 01 2024 10:00:00 +01:00").utcOffset()).toBe(60);
   });
