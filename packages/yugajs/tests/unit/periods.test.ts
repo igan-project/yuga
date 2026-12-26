@@ -506,7 +506,7 @@ describe("What is custom", () => {
 });
 
 describe("Never throwing", () => {
-  const bad: [string, unknown][] = [
+  const bad: [string, Record<string, number | string | boolean>][] = [
     ["a day of the year", { year: "02-30" }],
     ["a month of the year", { year: "13-01" }],
     ["a year in other words", { year: "August 1" }],
@@ -525,7 +525,7 @@ describe("Never throwing", () => {
   ];
 
   it.each(bad)("should be an invalid instance for %s", (_, periodStarts) => {
-    const value = yuga.periods("2024-08-12", <Periods>periodStarts);
+    const value = yuga.periods("2024-08-12", periodStarts);
 
     expect(value.isValid()).toBe(false);
     expect(value.year()).toBeNaN();
@@ -759,12 +759,10 @@ const addons = { chronology, weeks, periods };
  */
 const fresh = (order: ("chronology" | "weeks" | "periods")[]): typeof yuga =>
   <typeof yuga>(
-    (<unknown>(
-      order.reduce(
-        (factory, name) => factory.with(addons[name]),
-        base.with(bounds, setters, zoneNames)
-      )
-    ))
+    order.reduce(
+      (factory, name) => factory.with(addons[name]),
+      base.with(bounds, setters, zoneNames)
+    )
   );
 
 describe("Installing", () => {
@@ -819,7 +817,9 @@ describe("Installing", () => {
     expect(lib("2024-08-12").week()).toBe(33);
     expect(lib("2024-08-12").week(34).format("YYYY-MM-DD")).toBe("2024-08-19");
     expect(lib(null).week()).toBeNaN();
-    expect((<Record<string, unknown>>(<unknown>lib("2024-08-12")))["isoWeek"]).toBeUndefined();
+    expect(
+      (<ReturnType<typeof lib> & { isoWeek?: number }>lib("2024-08-12")).isoWeek
+    ).toBeUndefined();
   });
 
   it.each([["periods", "weeks"] as const, ["weeks", "periods"] as const])(
@@ -936,9 +936,9 @@ describe("Fallbacks", () => {
 
   it("should be invalid when the calendar's hooks were replaced", () => {
     const hooks = <Record<string, PropertyDescriptor>>(
-      Object.getOwnPropertyDescriptors((<{ $: { calendar: object } }>(<unknown>yuga)).$.calendar)
+      Object.getOwnPropertyDescriptors((<typeof yuga & { $: { calendar: object } }>yuga).$.calendar)
     );
-    const calendar = (<{ $: { calendar: object } }>(<unknown>yuga)).$.calendar;
+    const calendar = (<typeof yuga & { $: { calendar: object } }>yuga).$.calendar;
 
     try {
       Object.defineProperty(calendar, "fields", { configurable: true, value: undefined });
@@ -998,9 +998,9 @@ describe("Periods mutation gaps", () => {
   describe("The periodStarts it accepts", () => {
     it("should refuse a year that doesn't start on a date of the calendar", () => {
       for (const year of ["00-01", "13-01", "01-00", "02-30", "04-31", "06-31", "12-32"])
-        expect(at("2024-08-12", { year: <never>year }).isValid()).toBe(false);
+        expect(at("2024-08-12", { year: year }).isValid()).toBe(false);
       for (const year of ["02-29", "12-31", "01-01", "04-30"])
-        expect(at("2024-08-12", { year: <never>year }).isValid()).toBe(true);
+        expect(at("2024-08-12", { year: year }).isValid()).toBe(true);
     });
 
     it("should take the last minute and second of an hour", () => {
@@ -1013,7 +1013,7 @@ describe("Periods mutation gaps", () => {
 
     it("should refuse a minute or a second of 60", () => {
       for (const day of ["06:60", "06:00:60", "00:00:60", "24:00", "06:99:00"])
-        expect(at("2024-08-12", { day: <never>day }).isValid()).toBe(false);
+        expect(at("2024-08-12", { day: day }).isValid()).toBe(false);
     });
   });
 

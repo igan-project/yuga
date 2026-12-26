@@ -5,8 +5,9 @@ import { defineDstSuite } from "./dst-checks.js";
 // NOTE: Node.js only, excluded from the browser project (see `vitest.config.ts`): browsers can't
 // change their time zone at runtime. The same checks as `dst.test.ts`, through `Date`.
 
-const { env } = (globalThis as unknown as { process: { env: Record<string, string | undefined> } })
-  .process;
+const { env } = (
+  globalThis as typeof globalThis & { process: { env: Record<string, string | undefined> } }
+).process;
 const zone = env["TZ"];
 
 /**

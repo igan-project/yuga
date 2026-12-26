@@ -585,7 +585,10 @@ describe("round", () => {
       method: "round" | "ceil" | "floor",
       ...args: Parameters<Rounding>
     ) =>
-      +(<Record<string, Rounding>>(<unknown>moment(epoch)))[method]!.call(moment(epoch), ...args);
+      +(<moment.Moment & Record<typeof method, Rounding>>moment(epoch))[method].call(
+        moment(epoch),
+        ...args
+      );
 
     // NOTE: Its units shorter than a day, with the increments Temporal allows (it takes any). It
     // sets the wall clock with `Date`'s setters, which don't keep the offset of a repeated hour: the

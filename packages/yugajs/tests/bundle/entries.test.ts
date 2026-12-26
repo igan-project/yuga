@@ -10,7 +10,7 @@ import { addons } from "./helpers.js";
 // NOTE: They install on one factory, in this order (a test file has its own copy of the modules), none
 // of them depends on another being installed first.
 
-type Module = Record<string, unknown>;
+type Module = Record<string, Addon<undefined>>;
 
 let yuga = base;
 
@@ -21,7 +21,7 @@ const load = async (name: string, install: string) => {
 
   expect(module[install], `${name} exports ${install}`).toBeTypeOf("function");
   tested.add(name);
-  yuga = yuga.with(<Addon<undefined>>module[install]);
+  yuga = yuga.with(module[install]!);
 
   return module;
 };
@@ -53,7 +53,7 @@ describe("Addons", () => {
 
   it("setters: set and the setter forms of the units", async () => {
     expect(() =>
-      (<{ hour(value: number): unknown }>(<unknown>utc("2024-05-15"))).hour(5)
+      (<ReturnType<typeof utc> & { hour(value: number): void }>utc("2024-05-15")).hour(5)
     ).not.toThrow();
     expect(utc("2024-05-15T10:20").hour()).toBe(10);
 
@@ -80,14 +80,18 @@ describe("Addons", () => {
     yuga.augment(
       {
         "fn-1": (Class) => {
-          (<Record<string, unknown>>(<unknown>Class.prototype))["augmented"] = () => 42;
+          Object.assign(Class.prototype, { augmented: () => 42 });
         },
       },
       { quiet: true }
     );
 
-    expect((<{ augmented(): number }>(<unknown>utc("2024-05-15"))).augmented()).toBe(42);
-    expect((<{ augmented(): number }>(<unknown>base("2024-05-15"))).augmented()).toBe(42);
+    expect((<ReturnType<typeof utc> & { augmented(): number }>utc("2024-05-15")).augmented()).toBe(
+      42
+    );
+    expect(
+      (<ReturnType<typeof base> & { augmented(): number }>base("2024-05-15")).augmented()
+    ).toBe(42);
   });
 
   it("bounds: startOf, endOf and the comparisons by unit", async () => {
@@ -282,7 +286,7 @@ describe("Addons", () => {
       names: () => ({ months: Array.from({ length: 10 }, (_, at) => `Decade ${at + 1}`) }),
     };
 
-    yuga = yuga.with(<Addon<undefined>>module["customChronology"]);
+    yuga = yuga.with(module["customChronology"]!);
     yuga.define({ calendars: { decimal: calendar } });
 
     const date = yuga.utc("2000-01-25").chronology(<never>"decimal");

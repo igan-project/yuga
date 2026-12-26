@@ -19,7 +19,7 @@ const entries = [...addons.map((name) => `yugajs/addons/${name}`), "yugajs/addon
 
 describe("Importing has no side effects", () => {
   const result = <
-    { changedBy: string[]; detects: boolean; before: unknown; after: unknown; formats: string[][] }
+    { changedBy: string[]; detects: boolean; before: string; after: string; formats: string[][] }
   >run(`
     import { yuga as core, Yuga } from "yugajs";
     import { format } from "yugajs/addons/format";

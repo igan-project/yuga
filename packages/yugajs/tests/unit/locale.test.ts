@@ -220,9 +220,7 @@ describe("locale", () => {
   });
 
   it("should ignore every argument but the tag and the options, nothing registers or merges with them", async () => {
-    const factory = <(name: string, ...rest: never[]) => ReturnType<typeof yuga.locale>>(
-      (<unknown>yuga.locale)
-    );
+    const factory = <(name: string, ...rest: never[]) => ReturnType<typeof yuga.locale>>yuga.locale;
 
     expect(
       (await factory("fr-x-ignored-arg", <never>{ ...en, weekStart: 3 }, <never>true)).locale()
@@ -362,7 +360,7 @@ describe("locale", () => {
     const merged = locales["en"]!;
 
     expect(Object.getPrototypeOf(merged)).toBe(Object.getPrototypeOf(yuga.en));
-    expect((<{ custom?: unknown }>merged).custom).toEqual({ a: 1 });
+    expect((<typeof merged & { custom?: { a: number } }>merged).custom).toEqual({ a: 1 });
     expect(merged.months[0]).toBe("January");
     expect(Object.keys({ ...merged })).toContain("months");
     expect(locale("x-alias", { ...merged, name: "x-alias" })).toBe("x-alias");
@@ -461,7 +459,7 @@ describe("locale", () => {
   });
 
   it("should make the view of the locales read-only", () => {
-    const view = <Record<string, unknown>>(<unknown>yuga.locales);
+    const view = <Record<string, Partial<(typeof yuga.locales)[string]>>>yuga.locales;
     const english = yuga.locales["en"];
 
     expect(() => {
@@ -471,7 +469,7 @@ describe("locale", () => {
       delete view["en"];
     }).toThrow(TypeError);
     expect(() => {
-      (<Record<string, unknown>>(<unknown>yuga.Ls))["en"] = {};
+      (<typeof view>yuga.Ls)["en"] = {};
     }).toThrow(TypeError);
     expect(() => Object.defineProperty(view, "xx-view", { value: {} })).toThrow(TypeError);
     expect(() => Object.setPrototypeOf(view, null)).toThrow(TypeError);
@@ -898,7 +896,7 @@ describe("month names in a date", () => {
         ]) {
           const expected = `2024-${pad(month + 1)}-15`;
 
-          expect(yuga(value!, format!, name).format("YYYY-MM-DD")).toBe(expected);
+          expect(yuga(value, format!, name).format("YYYY-MM-DD")).toBe(expected);
           expect(moment(value, format, name).format("YYYY-MM-DD")).toBe(expected);
           // NOTE: Day.js's `customParseFormat` reads December in a date (the 24th name of
           // `months.s.concat(months.f)`) as month 24, December of the next year.
@@ -1104,23 +1102,26 @@ describe("core without the locales addon", () => {
   // no other one builds (a rare language) so what an earlier test built doesn't answer for it.
 
   it("should have no locale members", () => {
-    expect((<any>base).locale).toBeUndefined();
-    expect((<any>base).locales).toBeUndefined();
-    expect((<any>base).en).toBeUndefined();
+    expect((<Types.Factory<"locales">>base).locale).toBeUndefined();
+    expect((<Types.Factory<"locales">>base).locales).toBeUndefined();
+    expect((<Types.Factory<"locales">>base).en).toBeUndefined();
   });
 
   it("should read an instance with a locale option, without a locale method", () => {
-    const instance = base("2024-05-15", <any>{ locale: "fr" });
+    // @ts-expect-error core has no locale option
+    const instance = base("2024-05-15", { locale: "fr" });
 
     expect(instance.isValid()).toBe(true);
-    expect((<any>instance).locale).toBeUndefined();
-    expect((<any>base("2024-05-15")).locale).toBeUndefined();
+    expect((<Types.Yuga<"locales">>instance).locale).toBeUndefined();
+    expect((<Types.Yuga<"locales">>base("2024-05-15")).locale).toBeUndefined();
   });
 
   it("should never throw for what an instance can't resolve", () => {
     for (const value of ["", " ", "x-y-z-", "en_US", "\u0000", <never>null, <never>1, <never>{}]) {
-      expect(() => base("2024-05-15", <any>{ locale: value })).not.toThrow();
-      expect(base("2024-05-15", <any>{ locale: value }).isValid()).toBe(true);
+      // @ts-expect-error core has no locale option
+      expect(() => base("2024-05-15", { locale: value })).not.toThrow();
+      // @ts-expect-error core has no locale option
+      expect(base("2024-05-15", { locale: value }).isValid()).toBe(true);
     }
   });
 
@@ -1629,7 +1630,7 @@ describe("yuga.locale, a tag, a pack or packs", () => {
       expect(() => {
         (<string[]>yuga.locales["frozen-test"]!.months)[0] = "X";
       }).toThrow(TypeError);
-      expect(yuga.locales["en"]!.months![0]).toBe("January");
+      expect(yuga.locales["en"]!.months[0]).toBe("January");
     } finally {
       delete locales["frozen-test"];
     }
@@ -2001,7 +2002,7 @@ describe("packs of another tag of the same locale (#598)", () => {
       const instants = [Date.UTC(2027, 0, 2, 3, 5), Date.UTC(2024, 4, 15, 15, 30)];
       const sample = (tag: string) => {
         const parsed = <Intl.Locale & { getWeekInfo(): { firstDay: number } }>new Intl.Locale(tag);
-        const texts: unknown[] = [parsed.getWeekInfo().firstDay];
+        const texts: (number | string)[] = [parsed.getWeekInfo().firstDay];
 
         for (const style of <const>["full", "long", "medium", "short"])
           for (const options of [{ dateStyle: style }, { timeStyle: style }]) {
@@ -2165,12 +2166,8 @@ describe("packs of another tag of the same locale (#598)", () => {
     } as const;
 
     for (const given of [
-      make()
-        .locale("he", [<never>short])
-        .locale("iw", [<never>other]),
-      make()
-        .locale("iw", [<never>other])
-        .locale("he", [<never>short]),
+      make().locale("he", [short]).locale("iw", [other]),
+      make().locale("iw", [other]).locale("he", [short]),
     ]) {
       expect(aliasText(given, "he")).toBe("F");
       expect(aliasText(given, "iw")).toBe("f");
@@ -2696,7 +2693,7 @@ describe("what a pack leaves to the engine (#601, #612)", () => {
         .interval("2024-05-15T09:00:00", "2024-05-18T11:00:00")
         .locale("fr-u-hc-h12")
         .formatRange({ dateStyle: "long", timeStyle });
-    const loaded = makeRanges().locale("fr", [rangePack as never]);
+    const loaded = makeRanges().locale("fr", [rangePack]);
 
     expect(rangeUnder(loaded)).toBe("X");
     expect(rangeUnder(loaded, "short")).toBe(rangeUnder(makeRanges(), "short"));

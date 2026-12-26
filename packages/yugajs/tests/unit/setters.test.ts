@@ -69,7 +69,7 @@ describe("Setters addon", () => {
     expect("set" in plain).toBe(false);
     expect(plain.hour()).toBe(10);
     // NOTE: Core's `hour` only reads, a value is ignored.
-    expect((plain as unknown as { hour(value: number): number }).hour(5)).toBe(10);
+    expect((<typeof plain & { hour(value: number): number }>plain).hour(5)).toBe(10);
   });
 
   it("should be installed by the addons that need it", () => {
@@ -244,7 +244,7 @@ describe("utcOffset(offset, keepLocalTime?)", () => {
   });
 
   it("should not have the setter on a factory without the addon", () => {
-    const plain = <{ utcOffset(offset?: number): number }>(<unknown>base.utc("2024-05-15T10:20"));
+    const plain = <{ utcOffset(offset?: number): number }>base.utc("2024-05-15T10:20");
 
     expect(plain.utcOffset(-240)).toBe(0);
   });

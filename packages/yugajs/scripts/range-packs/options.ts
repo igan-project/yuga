@@ -133,8 +133,8 @@ export const widthPairs: [start: number, end: number][] = (() => {
   const all: [number, number][] = [];
   const add = (first: number[], last: number[]) =>
     all.push([
-      Date.UTC(first[0]!, first[1]!, first[2], first[3] ?? 10, first[4] ?? 0),
-      Date.UTC(last[0]!, last[1]!, last[2], last[3] ?? 12, last[4] ?? 0),
+      Date.UTC(first[0]!, first[1], first[2], first[3] ?? 10, first[4] ?? 0),
+      Date.UTC(last[0]!, last[1], last[2], last[3] ?? 12, last[4] ?? 0),
     ]);
 
   for (let month = 0; month < 12; month++) {

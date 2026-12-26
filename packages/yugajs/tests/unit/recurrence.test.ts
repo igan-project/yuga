@@ -177,9 +177,9 @@ const local = (list: readonly core.Yuga<"format">[]) =>
  * (`yuga.$`). Past `budget`, the next one throws, so a query past its caps ends there rather than
  * at the end of the range of dates.
  */
-const workOf = (rule: Rule, query: (rule: Rule) => unknown, budget = Infinity): number => {
+const workOf = (rule: Rule, query: (rule: Rule) => void, budget = Infinity): number => {
   const { daysInMonth, fromWall } = yuga.$;
-  const compiled = (<{ $r?: Record<string, unknown> }>(<unknown>rule)).$r;
+  const compiled = (<Rule & { $r?: Record<"until" | "maximumIterations", number> }>rule).$r;
   const over = new Error("over budget");
   let work = 0;
   const count = () => {
@@ -565,7 +565,9 @@ const listOptions = (parts: string) =>
 const byDays = (byDay: string, frequency = "MONTHLY") =>
   yuga.recurrence(`FREQ=${frequency};BYDAY=${byDay}`, "2024-01-01");
 
-const dayOptions = (byDay: unknown) =>
+type Weekday = number | string | { weekday: number | string; nth?: number; n?: number };
+
+const dayOptions = (byDay: Weekday | Weekday[]) =>
   yuga.recurrence({
     frequency: "monthly",
     start: "2024-01-01",
@@ -1775,7 +1777,7 @@ describe("Skipping ahead", () => {
 
       expect(open.next(before)!.valueOf()).toBe(counted[at]!.valueOf());
       expect(open.next(before.add(1, "minute"))!.valueOf()).toBe(counted[at]!.valueOf());
-      expect(open.next(counted[at]!, true)!.valueOf()).toBe(counted[at]!.valueOf());
+      expect(open.next(counted[at], true)!.valueOf()).toBe(counted[at]!.valueOf());
       expect(open.previous(counted[at])!.valueOf()).toBe(before.valueOf());
     }
   });
@@ -2886,12 +2888,10 @@ describe.runIf(stats)("byPosition edge cases (FC_STATS=1)", () => {
 
 describe("Never throwing", () => {
   it("should read a frequency the same as a unit, an unknown one is invalid", () => {
-    expect(yuga.recurrence({ frequency: <never>"isoWeek" }, "2024-01-01").options.frequency).toBe(
+    expect(yuga.recurrence({ frequency: "isoWeek" }, "2024-01-01").options.frequency).toBe(
       "weekly"
     );
-    expect(yuga.recurrence({ frequency: <never>"day" }, "2024-01-01").options.frequency).toBe(
-      "daily"
-    );
+    expect(yuga.recurrence({ frequency: "day" }, "2024-01-01").options.frequency).toBe("daily");
 
     for (const frequency of ["fortnightly", ""]) {
       expectInvalid(yuga.recurrence({ frequency: <never>frequency }, "2024-01-01"));
@@ -2924,10 +2924,10 @@ describe("Never throwing", () => {
   // Stryker's instrumentation makes a run to the caps slower than the timeout. Its own timeout still
   // catches a mutant that hangs.
   const starts = [undefined, "2024-01-01", 8.64e15 - 5000, -8.64e15, "9999-12-31"];
-  const args: unknown[][] = [[], ["+200000-01-01"], ["2024-01-01", "9999-01-01"]];
+  const args: string[][] = [[], ["+200000-01-01"], ["2024-01-01", "9999-01-01"]];
 
   it.skipIf(import.meta.env["MUTATION"]).each(<
-    [string, { starts: unknown[]; args: unknown[][] }][]
+    [string, { starts: typeof starts; args: typeof args }][]
   >[
     ["FREQ=MINUTELY;BYDAY=MO", { starts, args }],
     ["FREQ=SECONDLY", { starts, args }],
@@ -2956,17 +2956,17 @@ describe("Never throwing", () => {
     expect(base).toBeGreaterThanOrEqual(4e4);
 
     for (const start of sweep.starts) {
-      let rule = yuga.recurrence(text, <never>start);
+      let rule = yuga.recurrence(text, start);
 
       for (const list of sweep.args) {
         for (const query of queries) {
-          const run = (of: Rule) => (<(...args: unknown[]) => unknown>of[query]).apply(of, list);
+          const run = (of: Rule) => (<(...args: string[]) => void>of[query]).apply(of, list);
 
           if (workOf(rule, run, budget) > budget) {
             over.push(`${String(start)}: ${query}(${list.map(String).join(", ")})`);
             // NOTE: A query stopped over budget leaves the rule's expansion half done, the next
             // ones get a new rule.
-            rule = yuga.recurrence(text, <never>start);
+            rule = yuga.recurrence(text, start);
           }
         }
       }
@@ -3099,7 +3099,7 @@ describe("The cached system time zone", () => {
 });
 
 // NOTE: The days and milliseconds the interval addon reads.
-const units = (rule: Rule) => (<{ $u: [number, number] | null }>(<unknown>rule)).$u;
+const units = (rule: Rule) => (<Rule & { $u: [number, number] | null }>rule).$u;
 // NOTE: Text is any string, these tests also pass the ones the types don't take.
 const make = (duration: Parameters<typeof yuga.recurrence>[0]["duration"] | string) =>
   yuga.recurrence(
@@ -3360,7 +3360,7 @@ describe("Durations (#302)", () => {
       { days: 1, months: 1 },
       { years: 1 },
     ]) {
-      const rule = make(<never>duration);
+      const rule = make(duration);
 
       expect(rule.isValid()).toBe(false);
       expect(rule.duration()).toBeNull();
@@ -3566,8 +3566,8 @@ describe("Durations (#302)", () => {
     it("should read the same inputs as the same ISO text", () => {
       const fresh = core.with(recurrence);
 
-      const text = (duration: unknown) =>
-        fresh.recurrence({ ...weekly, duration: <never>duration }, start).options.duration;
+      const text = (duration: Record<string, number>) =>
+        fresh.recurrence({ ...weekly, duration: duration }, start).options.duration;
 
       expect(text({ hours: 1, minutes: 30 })).toBe("PT1H30M");
       expect(text({ hours: 0.1 })).toBe("PT6M");
@@ -3740,7 +3740,7 @@ describe("humanize (#388)", () => {
     for (const rule of [
       yuga.recurrence("nonsense"),
       yuga.recurrence({ frequency: "weekly", interval: 2, count: 1, until: "2030-01-01" }),
-      yuga.recurrence({ frequency: "weekly", byHour: <number>25 }),
+      yuga.recurrence({ frequency: "weekly", byHour: 23 + 2 }),
     ]) {
       expect(rule.isValid()).toBe(false);
       expect(rule.humanize()).toBe("Invalid Recurrence");
@@ -5772,7 +5772,7 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
 
       expect(list.length).toBe(14);
       // NOTE: Every 30 days from the start's day of the month.
-      expect(new Set(list.slice(1).map((date, at) => date.diff(list[at]!, "day"))).size).toBe(1);
+      expect(new Set(list.slice(1).map((date, at) => date.diff(list[at], "day"))).size).toBe(1);
     });
 
     it("should be invalid when a month length is 0, negative, NaN or huge", () => {
@@ -5906,7 +5906,7 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
 
     expect(list.length).toBe(1100);
     expect(list.at(-1)!.y).toBeGreaterThan(3100);
-    expect(rule.contains(list.at(-1)!)).toBe(true);
+    expect(rule.contains(list.at(-1))).toBe(true);
   });
 
   it("should number the months by month code, as the calendar has them", () => {
@@ -6160,7 +6160,7 @@ const readRule = (text: string, start?: core.Yuga) => {
 
   return rule.isValid() ? rule.all().map((date) => date.format("MM-DD HH:mm Z")) : null;
 };
-const withDuration = (duration: unknown) =>
+const withDuration = (duration: Record<string, number | string> | number[] | Date | boolean) =>
   yuga.recurrence(
     <core.RecurrenceOptions>{ frequency: "daily", count: 2, duration },
     yuga.utc("2024-01-01T09:00:00")
@@ -6365,7 +6365,7 @@ describe("isRecurrence across factories", () => {
 
 // NOTE: `contains` reads a rule by its `count`, not by the occurrences `all()` lists (at most
 // `maximumOccurrences`): recurrence alone calculates the last one, without `recurrenceConflicts`.
-const hooks = (<{ $x: { cap: number } }>(<unknown>yuga.recurrence)).$x;
+const hooks = (<typeof yuga.recurrence & { $x: { cap: number } }>yuga.recurrence).$x;
 const utcRule = (options: core.RecurrenceOptions, start: string) =>
   yuga.recurrence(options, yuga.tz(start, "UTC"));
 const zoneRule = (zone: string, options: core.RecurrenceOptions, start: string) =>
@@ -6545,8 +6545,8 @@ describe("contains on a long counted rule, in any time zone", () => {
       const all = listed.all().map(Number);
 
       expect(all).toHaveLength(150000);
-      expect(rule.contains(all.at(-1)!)).toBe(true);
-      expect(rule.contains(all[120000]!)).toBe(true);
+      expect(rule.contains(all.at(-1))).toBe(true);
+      expect(rule.contains(all[120000])).toBe(true);
       expect(rule.contains(all.at(-1)! + 36e5)).toBe(false);
     }
   });

@@ -41,20 +41,20 @@ type Ids =
   | "setters"
   // NOTE: Typed as there, the tests below are about the order it is installed in.
   | "customParseFormat";
-let yuga = <yugaType.Factory<Ids>>(<unknown>root);
+let yuga = <yugaType.Factory<Ids>>root;
 
 /**
  * An addon installed on the current factory itself, after what is set on it.
  */
 const direct = (addon: Addon<undefined, string>): void =>
-  addon(undefined, <yugaType.YugaClass>yuga().constructor, yuga);
+  addon(undefined, yuga().constructor, yuga);
 
 /**
  * A factory with the addons installed in `order`, whatever the order the hooks compose the same.
  */
 const install = (order: readonly Name[]): void => {
   // NOTE: Always a new factory, so the hooks a test sets are its own.
-  yuga = <yugaType.Factory<Ids>>(<unknown>root.with(
+  yuga = <yugaType.Factory<Ids>>root.with(
     defineAddon<undefined>(() => {}),
     bounds,
     formatAddon,
@@ -62,7 +62,7 @@ const install = (order: readonly Name[]): void => {
     lenientParse,
     setters,
     ...order.map((name) => addons[name])
-  ));
+  );
 };
 
 /**
@@ -349,7 +349,7 @@ const short = (): void =>
   );
 
 describe("yuga.$.hook", () => {
-  const seen: unknown[] = [];
+  const seen: yugaType.Utils<never>[] = [];
 
   // NOTE: Each test starts on a new factory with the default addons, in any order of the tests.
   beforeEach(() => install([]));
@@ -439,7 +439,7 @@ describe("yuga.$.hook", () => {
   });
 
   it("should compose preparse, the newest reads the output of the previous one", () => {
-    const given: unknown[] = [];
+    const given: (yugaType.Utils["preparse"] | yugaType.Config["parsable"])[] = [];
 
     yuga.$.hook("preparse", (previous) => (input, config) => {
       given.push(previous, config.parsable);

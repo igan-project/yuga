@@ -562,7 +562,10 @@ function github(token: string | undefined) {
 
   return {
     get: <T>(path: string) => get<T>(`${api}${path}`, headers),
-    async post(path: string, body: unknown) {
+    async post(
+      path: string,
+      body: Record<string, string | number | readonly string[] | undefined>
+    ) {
       const response = await fetch(`${api}${path}`, {
         method: "POST",
         headers,

@@ -63,5 +63,5 @@ export const weekYear = (instance: yuga.Yuga, weekStart: number, yearStart: numb
   // NOTE: The ISO year and month, the weeks are the same in every calendar.
   const [y, M] = isoWallOf(instance);
 
-  return M === 11 && week === 1 ? y! + 1 : M === 0 && week > 51 ? y! - 1 : y!;
+  return M === 11 && week === 1 ? y + 1 : M === 0 && week > 51 ? y - 1 : y;
 };

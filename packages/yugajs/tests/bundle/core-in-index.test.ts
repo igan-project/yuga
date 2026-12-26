@@ -12,7 +12,7 @@ type Plugin = {
   generateBundle: (options: object, bundle: Record<string, Chunk>) => void;
 };
 
-const plugin = <Plugin>(<unknown[]>config.plugins)[0];
+const plugin = <Plugin>(<Plugin[]>config.plugins)[0];
 const index = fromRoot("src/index.ts");
 
 const chunk = (fileName: string, code: string): Chunk => ({ type: "chunk", fileName, code });

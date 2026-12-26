@@ -67,9 +67,23 @@ export const describeSanity = (
     | "PlainDate";
 
   /**
+   * What a call returns, see `Kind`.
+   */
+  type Result =
+    | yuga.Yuga
+    | number
+    | string
+    | boolean
+    | Date
+    | Temporal.ZonedDateTime
+    | Temporal.Instant
+    | Temporal.PlainDate
+    | null;
+
+  /**
    * The kind of a value, see `Kind`.
    */
-  const kindOf = (value: unknown): string => {
+  const kindOf = (value: Result): string => {
     if (yuga.isYuga(value)) return "yuga";
     if (value instanceof Date) return "Date";
     if (value instanceof Temporal.ZonedDateTime) return "ZonedDateTime";
@@ -97,7 +111,7 @@ export const describeSanity = (
   /**
    * What a call answered for an invalid instance, see `invalidAnswers`.
    */
-  const invalidAnswerOf = (call: () => unknown): string => {
+  const invalidAnswerOf = (call: () => Result): string => {
     try {
       const result = call();
 
@@ -121,7 +135,7 @@ export const describeSanity = (
       instance: yuga.Yuga<
         "bounds" | "diff" | "format" | "get" | "locales" | "setters" | "zoneNames"
       >
-    ) => unknown,
+    ) => Result,
     kind: Kind,
   ][] = [
     ["clone()", (instance) => instance.clone(), "yuga"],
@@ -150,13 +164,17 @@ export const describeSanity = (
           instance: yuga.Yuga<
             "bounds" | "diff" | "format" | "get" | "locales" | "setters" | "zoneNames"
           >
-        ) => unknown,
+        ) => Result,
         Kind,
       ][] => [
-        [`${unit}()`, (instance) => (<yuga.Yuga<"weeks">>(<unknown>instance))[unit](), "number"],
+        [
+          `${unit}()`,
+          (instance) => (<typeof instance & yuga.Yuga<"weeks">>instance)[unit](),
+          "number",
+        ],
         [
           `${unit}(value)`,
-          (instance) => (<yuga.Yuga<"weeks">>(<unknown>instance))[unit](2),
+          (instance) => (<typeof instance & yuga.Yuga<"weeks">>instance)[unit](2),
           "yuga",
         ],
       ]
@@ -215,17 +233,21 @@ export const describeSanity = (
     ["local()", (instance) => instance.local(), "yuga"],
     ["daysInMonth()", (instance) => instance.daysInMonth(), "number"],
     ["utcOffset()", (instance) => instance.utcOffset(), "number"],
-    ["unix()", (instance) => (<yuga.Yuga<"conversions">>(<unknown>instance)).unix(), "number"],
+    [
+      "unix()",
+      (instance) => (<typeof instance & yuga.Yuga<"conversions">>instance).unix(),
+      "number",
+    ],
     ["toDate()", (instance) => instance.toDate(), "Date"],
     ["toTemporal()", (instance) => instance.toTemporal(), "ZonedDateTime"],
     [
       "toInstant()",
-      (instance) => (<yuga.Yuga<"conversions">>(<unknown>instance)).toInstant(),
+      (instance) => (<typeof instance & yuga.Yuga<"conversions">>instance).toInstant(),
       "Instant",
     ],
     [
       "toPlainDate()",
-      (instance) => (<yuga.Yuga<"conversions">>(<unknown>instance)).toPlainDate(),
+      (instance) => (<typeof instance & yuga.Yuga<"conversions">>instance).toPlainDate(),
       "PlainDate",
     ],
     ["toJSON()", (instance) => instance.toJSON(), "string"],
@@ -474,10 +496,14 @@ export const describeSanity = (
       // NOTE: Without `Symbol.toPrimitive`, `+` with a string reads `valueOf` (`Date` reads `toString`).
       expect(`${instance + ""}`).toBe(`${expected + ""}`);
       expect(instance + "").toBe(String(Date.parse(value)));
-      expect((instance as unknown as number) + 1).toBe(Date.parse(value) + 1);
-      expect((instance as unknown as number) - (yuga(0) as unknown as number)).toBe(
-        Date.parse(value)
-      );
+      // @ts-expect-error -- arithmetic on an instance, by `valueOf`.
+      expect(instance + 1).toBe(Date.parse(value) + 1);
+      expect(
+        // @ts-expect-error -- arithmetic on an instance, by `valueOf`.
+        instance -
+          // @ts-expect-error -- the same for the other operand.
+          yuga(0)
+      ).toBe(Date.parse(value));
       expect(yuga(0) < instance).toBe(true);
       expect(yuga(0) > instance).toBe(false);
       expect(Number(yuga(null))).toBeNaN();
@@ -514,7 +540,7 @@ export const describeSanity = (
         expect(instance.toUTCString()).toBe(date.toUTCString());
         // NOTE: Intentional, the local string the same as `Date` (in the system's time zone).
         expect(instance.toString()).toBe(date.toString());
-        expect((<yuga.Yuga<"conversions">>(<unknown>instance)).unix()).toBe(expected.unix());
+        expect((<typeof instance & yuga.Yuga<"conversions">>instance).unix()).toBe(expected.unix());
         expect(instance.toDate()).toEqual(expected.toDate());
       }
     });
@@ -580,7 +606,7 @@ export const describeSanity = (
 
       for (const invalid of invalids()) {
         expect(invalid.valueOf()).toBe(expected.valueOf());
-        expect((<yuga.Yuga<"conversions">>(<unknown>invalid)).unix()).toBe(expected.unix());
+        expect((<yuga.Yuga<"conversions">>invalid).unix()).toBe(expected.unix());
         expect(invalid.daysInMonth()).toBe(expected.daysInMonth());
         expect(invalid.utcOffset()).toBe(expected.utcOffset());
         expect(invalid.isValid()).toBe(expected.isValid());
@@ -608,8 +634,7 @@ export const describeSanity = (
     });
 
     it("should install an addon with its config, its class and its factory", () => {
-      const install =
-        vi.fn<(config: { option: number }, Class: unknown, factory: unknown) => void>();
+      const install = vi.fn<Parameters<typeof module.defineAddon<{ option: number }>>[0]>();
       const addon = module.defineAddon<{ option: number }>(install);
       const child = yuga.with([addon, { option: 1 }]);
 
@@ -621,17 +646,17 @@ export const describeSanity = (
     it("should let an addon add methods to every instance of its factory only", () => {
       const child = yuga.with(
         module.defineAddon<undefined>((_, Class) => {
-          (Class.prototype as unknown as Record<string, unknown>)["tomorrow"] = function (
-            this: yuga.Yuga
-          ) {
+          (<typeof Class.prototype & { tomorrow?: (this: yuga.Yuga) => yuga.Yuga }>(
+            Class.prototype
+          )).tomorrow = function (this: yuga.Yuga) {
             return this.add(1, "day");
           };
         })
       );
 
-      const tomorrow = (
-        child("2024-05-15", { utc: true }) as unknown as { tomorrow(): yuga.Yuga }
-      ).tomorrow();
+      const tomorrow = (<ReturnType<typeof child> & { tomorrow(): yuga.Yuga }>(
+        child("2024-05-15", { utc: true })
+      )).tomorrow();
 
       expect((<yuga.Yuga<"format">>tomorrow).format("YYYY-MM-DD")).toBe("2024-05-16");
       expect("tomorrow" in yuga("2024-05-15")).toBe(false);

@@ -54,19 +54,19 @@ describe("min / max against Day.js minMax", () => {
       it("should return the same object, the first one on ties", () => {
         const [a, b, c, d] = toYuga(values);
 
-        expect(yuga[method](a!, b!, c!, d!)).toBe(method === "min" ? b : c);
-        expect(yuga[method](a!, d!)).toBe(a);
+        expect(yuga[method](a, b, c, d)).toBe(method === "min" ? b : c);
+        expect(yuga[method](a, d)).toBe(a);
         expect(yuga[method]([d!, a!])).toBe(d);
-        expect(yuga[method](a!)).toBe(a);
+        expect(yuga[method](a)).toBe(a);
       });
 
       it("should return an invalid instance when any input is invalid", () => {
         const bad = yuga(invalid);
         const [a, b] = toYuga(values);
 
-        expect(yuga[method](a!, bad, b!)).toBe(bad);
-        expect(yuga[method](bad, a!, b!)).toBe(bad);
-        expect(yuga[method](a!, b!, bad)).toBe(bad);
+        expect(yuga[method](a, bad, b)).toBe(bad);
+        expect(yuga[method](bad, a, b)).toBe(bad);
+        expect(yuga[method](a, b, bad)).toBe(bad);
         expect(yuga[method]([a!, bad, b!])!.isValid()).toBe(false);
         expect(yuga[method](null)!.isValid()).toBe(false);
       });
@@ -120,21 +120,21 @@ describe("median", () => {
 
     expect(yuga.median(...list)).toBe(list[3]);
     expect(yuga.median(list)).toBe(list[3]);
-    expect(yuga.median(list[0]!)).toBe(list[0]);
+    expect(yuga.median(list[0])).toBe(list[0]);
   });
 
   it("should return the earlier middle one of an even count", () => {
     const list = toYuga([sorted[3]!, sorted[0]!, sorted[2]!, sorted[1]!]);
 
     expect(yuga.median(...list)).toBe(list[3]);
-    expect(yuga.median(list[0]!, list[1]!)).toBe(list[1]);
+    expect(yuga.median(list[0], list[1])).toBe(list[1]);
   });
 
   it("should keep the first one on ties", () => {
     const [a, b, c] = toYuga(["2020-01-01", "2020-01-01", "2020-01-01"]);
 
-    expect(yuga.median(a!, b!, c!)).toBe(b);
-    expect(yuga.median(a!, b!)).toBe(a);
+    expect(yuga.median(a, b, c)).toBe(b);
+    expect(yuga.median(a, b)).toBe(a);
   });
 
   it("should handle no input and invalid input", () => {

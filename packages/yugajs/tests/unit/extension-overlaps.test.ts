@@ -216,7 +216,7 @@ describe("other addons in another calendar", () => {
       ["1403 52", "2024-12-25"],
       ["1402 30", "2023-07-25"],
     ]) {
-      const date = yuga(text!, { format: "YYYY w", chronology: "persian", zone: "UTC" });
+      const date = yuga(text, { format: "YYYY w", chronology: "persian", zone: "UTC" });
 
       expect([text, date.format("w"), date.toISOString().slice(0, 10)]).toEqual([
         text,

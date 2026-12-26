@@ -393,10 +393,10 @@ const checkSet = (
       expected = zoned.with({ [unit]: value });
   }
 
-  expect((<yuga.Yuga<"weeks" | "setters">>(<unknown>instance)).set(unit, value).valueOf()).toBe(
-    expected.epochMilliseconds
-  );
-  expect((<yuga.Yuga<"weeks">>(<unknown>instance))[unit](value).valueOf()).toBe(
+  expect(
+    (<typeof instance & yuga.Yuga<"weeks" | "setters">>instance).set(unit, value).valueOf()
+  ).toBe(expected.epochMilliseconds);
+  expect((<typeof instance & yuga.Yuga<"weeks">>instance)[unit](value).valueOf()).toBe(
     expected.epochMilliseconds
   );
 };
@@ -457,7 +457,7 @@ const checkDiff = (
     }
 
     expect(
-      (<yuga.Yuga<"preciseDiff" | "diff">>(<unknown>instance)).diff(that, unit, {
+      (<typeof instance & yuga.Yuga<"preciseDiff" | "diff">>instance).diff(that, unit, {
         exact: true,
         float: true,
       })

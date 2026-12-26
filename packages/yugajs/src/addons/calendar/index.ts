@@ -94,59 +94,61 @@ export const calendar: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, Class, factory) => {
     const { $ } = factory;
 
-    (<yuga.Mutable<Id>>Class.prototype).calendar = <yuga.Yuga<Id>["calendar"]>(
-      function (this: yuga.Yuga<Id>, referenceTime?: yuga.Parsable, formats?: CalendarFormats) {
-        // NOTE: perf, the day difference is wall-clock math (the ISO wall clocks as UTC, the same in
-        // every calendar, years 0-99 as written) against the start of the reference's day in the
-        // instance's zone, not `startOf` and `diff`. A falsy reference is now, the same as Day.js's
-        // `referenceTime || undefined`.
-        const { fromWall, isoWallOf } = $;
-        const reference = Class.create($.epoch(referenceTime || undefined), this.$z);
-        const diff =
-          (fromWall(isoWallOf(this), "UTC") - fromWall(isoWallOf(reference).fill(0, 3), "UTC")) /
-          864e5;
-        const bucket: Bucket =
-          diff < -6
-            ? "sameElse"
-            : diff < -1
-              ? "lastWeek"
-              : diff < 0
-                ? "lastDay"
-                : diff < 1
-                  ? "sameDay"
-                  : diff < 2
-                    ? "nextDay"
-                    : diff < 7
-                      ? "nextWeek"
-                      : "sameElse";
-        const locale = <yuga.Locale<Id>>$.localeOf(this);
-        const set = formats ?? locale.calendar;
-        // NOTE: Like Day.js, an empty format (`""`) is English's.
-        const own = set ? set[bucket] || english[bucket] : undefined;
+    (<yuga.Mutable<Id>>Class.prototype).calendar = function (
+      this: yuga.Yuga<Id>,
+      referenceTime?: yuga.Parsable,
+      formats?: CalendarFormats
+    ) {
+      // NOTE: perf, the day difference is wall-clock math (the ISO wall clocks as UTC, the same in
+      // every calendar, years 0-99 as written) against the start of the reference's day in the
+      // instance's zone, not `startOf` and `diff`. A falsy reference is now, the same as Day.js's
+      // `referenceTime || undefined`.
+      const { fromWall, isoWallOf } = $;
+      const reference = Class.create($.epoch(referenceTime || undefined), this.$z);
+      const diff =
+        (fromWall(isoWallOf(this), "UTC") - fromWall(isoWallOf(reference).fill(0, 3), "UTC")) /
+        864e5;
+      const bucket: Bucket =
+        diff < -6
+          ? "sameElse"
+          : diff < -1
+            ? "lastWeek"
+            : diff < 0
+              ? "lastDay"
+              : diff < 1
+                ? "sameDay"
+                : diff < 2
+                  ? "nextDay"
+                  : diff < 7
+                    ? "nextWeek"
+                    : "sameElse";
+      const locale = <yuga.Locale<Id>>$.localeOf(this);
+      const set = formats ?? locale.calendar;
+      // NOTE: Like Day.js, an empty format (`""`) is English's.
+      const own = set ? set[bucket] || english[bucket] : undefined;
 
-        if (typeof own === "function") return own.call(this, factory());
-        if (own !== undefined) return this.format(own);
+      if (typeof own === "function") return own.call(this, factory());
+      if (own !== undefined) return this.format(own);
 
-        // NOTE: A locale `Intl` has no data for (a custom locale's "x_y") uses English, the same as Day.js,
-        // and so does `en` in any chronology (see `intlNameOf`).
-        const name = intlNameOf(intlTag(locale));
+      // NOTE: A locale `Intl` has no data for (a custom locale's "x_y") uses English, the same as Day.js,
+      // and so does `en` in any chronology (see `intlNameOf`).
+      const name = intlNameOf(intlTag(locale));
 
-        if (name === "en") return this.format(english[bucket]);
-        if (bucket === "sameElse") return this.format(templateFor(locale, "L"));
+      if (name === "en") return this.format(english[bucket]);
+      if (bucket === "sameElse") return this.format(templateFor(locale, "L"));
 
-        const time = templateFor(locale, "LT");
+      const time = templateFor(locale, "LT");
 
-        if (bucket === "nextWeek" || bucket === "lastWeek") return this.format(`dddd ${time}`);
+      if (bucket === "nextWeek" || bucket === "lastWeek") return this.format(`dddd ${time}`);
 
-        // NOTE: The day buckets' offsets are their floors, -1, 0 and 1.
-        const word =
-          (<yuga.Locale & { relativeWords?: yuga.RelativeWords }>locale).relativeWords?.day?.auto?.[
-            Math.floor(diff) + 1
-          ] ?? dayWord(rtfOf(name, true).format(Math.floor(diff), "day"), name, diff < 0);
+      // NOTE: The day buckets' offsets are their floors, -1, 0 and 1.
+      const word =
+        (<yuga.Locale & { relativeWords?: yuga.RelativeWords }>locale).relativeWords?.day?.auto?.[
+          Math.floor(diff) + 1
+        ] ?? dayWord(rtfOf(name, true).format(Math.floor(diff), "day"), name, diff < 0);
 
-        return `${word.charAt(0).toLocaleUpperCase(name)}${word.slice(1)} ${this.format(time)}`;
-      }
-    );
+      return `${word.charAt(0).toLocaleUpperCase(name)}${word.slice(1)} ${this.format(time)}`;
+    };
   },
   [format]
 );

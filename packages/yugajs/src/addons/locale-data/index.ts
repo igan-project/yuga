@@ -181,10 +181,9 @@ class Data implements yuga.LocaleData<"localeData"> {
 }
 
 Object.entries(accessors).forEach(([name, [own, long, length, token]]) => {
-  (<Data & Record<string, unknown>>Data.prototype)[name] = function (
-    this: Data,
-    instance?: yuga.Yuga<Id>
-  ) {
+  (<Data & Record<string, (this: Data, instance?: yuga.Yuga<Id>) => string | string[]>>(
+    Data.prototype
+  ))[name] = function (this: Data, instance?: yuga.Yuga<Id>) {
     // NOTE: Day.js's global `months(instance)` ignores the instance, the same as `yuga.months`.
     // Anything but an instance is no instance.
     if (this.$factory.isYuga(instance) && !this.$global) return instance.format(token);
@@ -257,7 +256,7 @@ export const localeData: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: A required field set to `undefined` keeps its value, an optional one is unset.
         if (value === undefined && /^(name|months|weekdays|ordinal)$/.test(property)) continue;
 
-        const own = (<typeof locale & Record<string, unknown>>locale)[property];
+        const own = locale[<keyof typeof locale>property];
 
         Object.defineProperty(updated, property, {
           value:

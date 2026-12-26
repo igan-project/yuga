@@ -65,7 +65,7 @@ diffProto["diff"] = function (
   this: yugaType.Yuga,
   that: yugaType.Yuga,
   unit: string,
-  ...rest: unknown[]
+  ...rest: boolean[]
 ) {
   return unit === "decade"
     ? decade(this) - decade(yuga(that))
@@ -411,7 +411,7 @@ describe("Reading", () => {
     expect(yuga.interval("2019-12-31/2020-01-02").count(<never>"decade")).toBe(2);
     expect(yuga.interval("2020-01-31/2024-07-01").count(<never>"decade")).toBe(1);
     expect(yuga.interval("2024-01-31/2024-07-01").count(<never>"bogus")).toBeNaN();
-    expect(yuga.interval("2024-05-13", "2024-05-20").count(<never>"isoWeeks")).toBe(1);
+    expect(yuga.interval("2024-05-13", "2024-05-20").count("isoWeeks")).toBe(1);
     expect(yuga.interval("2024-01-31", "2024-02-01T00:00:00.001").count("month")).toBe(2);
     expect(yuga.interval("2024-01-31T10:00", "2024-02-02T10:00").count("day")).toBe(3);
     // NOTE: DST started on 2024-03-10 in New York.
@@ -1040,7 +1040,7 @@ describe("Changing", () => {
   it("should be frozen", () => {
     expect(Object.isFrozen(value)).toBe(true);
     expect(() => {
-      (<{ start: unknown }>value).start = null;
+      Object.assign(value, { start: null });
     }).toThrow(TypeError);
   });
 
@@ -1729,7 +1729,7 @@ describe("Range packs", () => {
     expect(tags).toHaveLength(286);
 
     const packs = await Promise.all(
-      tags.map(async (tag) => [tag, (<yugaType.RangePack>(await loaders[tag]!()).default).range])
+      tags.map(async (tag) => [tag, (await loaders[tag]!()).default.range])
     );
 
     const wrong = (packs as [string, Record<string, string>][]).flatMap(([tag, range]) =>
@@ -2301,7 +2301,8 @@ describe("Output", () => {
       expect(range({ dateStyle: "full" })).toBe(expected({ timeZone: zone, dateStyle: "full" }));
       expect(
         range({
-          hour: <"numeric">(<unknown>{ toString: () => "numeric" }),
+          // @ts-expect-error an object that prints as "numeric"
+          hour: { toString: () => "numeric" },
         })
       ).toBe(inOther);
     }
@@ -2366,7 +2367,7 @@ describe("Output", () => {
 
     // NOTE: A name `Intl` doesn't read is still a formatter of its own.
     for (let index = 0; index < 1100; index += 1) {
-      range.formatRange(<Intl.DateTimeFormatOptions>{
+      range.formatRange({
         dateStyle: "long",
         [`x${index}`]: index,
       });
@@ -2424,7 +2425,7 @@ describe("Bad input", () => {
   /**
    * Values no method may throw for.
    */
-  const exotic: unknown[] = [
+  const exotic = [
     undefined,
     null,
     0,
@@ -2483,8 +2484,13 @@ describe("Bad input", () => {
       -8.64e15,
     ];
     const sizes = [...numbers, yuga.duration(1, "day"), yuga.duration(Number.NaN), { days: 1 }, {}];
-    const kinds = new Map<string, [unknown[], unknown[]]>(
-      Object.entries<[unknown[], unknown[]]>({
+    type Value =
+      | (typeof exotic)[number]
+      | (typeof strings)[number]
+      | (typeof sizes)[number]
+      | boolean;
+    const kinds = new Map<string, [Value[], Value[]]>(
+      Object.entries<[Value[], Value[]]>({
         length: [strings, [undefined, true, false]],
         count: [strings, [undefined]],
         format: [strings, strings],
@@ -2509,13 +2515,16 @@ describe("Bad input", () => {
         for (const first of firsts)
           for (const second of seconds) {
             expect(() => {
-              const result = (<(...args: unknown[]) => unknown>receiver[name])(first, second);
+              const result = (<(...args: Value[]) => Value | Iterable<Value>>receiver[name])(
+                first,
+                second
+              );
 
               // NOTE: A generator runs on its first steps.
               if (result && typeof result === "object" && Symbol.iterator in result) {
                 let count = 0;
 
-                for (const _ of <Iterable<unknown>>result) if (++count > 3) break;
+                for (const _ of <Iterable<Value>>result) if (++count > 3) break;
               }
             }).not.toThrow();
           }
@@ -2589,7 +2598,7 @@ describe("Bad input", () => {
 
     it("should be invalid in an unknown time zone", () => {
       for (const zone of ["Mars/Phobos", "", "+25:00"])
-        expect(value.tz(<string>zone).isValid()).toBe(false);
+        expect(value.tz(zone).isValid()).toBe(false);
     });
 
     it("should write Invalid Date for an invalid end, and fall back from bad Intl options", () => {
@@ -2701,7 +2710,9 @@ describe.runIf(inspect)("inspect", () => {
   it("should inspect without core's hook", () => {
     useSystemZone("America/New_York");
 
-    const prototype = <Record<symbol, unknown>>(<unknown>Yuga.prototype);
+    const prototype = <typeof Yuga.prototype & Record<symbol, (() => string) | undefined>>(
+      Yuga.prototype
+    );
     const key = Symbol.for("nodejs.util.inspect.custom");
     const hook = prototype[key];
 
@@ -3597,7 +3608,7 @@ describe("interval with instances of another factory", () => {
     const theirs = second.interval(second("2024-05-02T10:00Z"), second("2024-05-05T10:00Z"));
     const results = [
       mine.intersection(theirs)!,
-      mine.union(theirs)!,
+      mine.union(theirs),
       ...first.interval.merge([mine, theirs]),
     ];
 

@@ -11,7 +11,7 @@ import { fc, test } from "@fast-check/vitest";
 import moment from "moment";
 // @ts-expect-error -- Vite's `?raw` text import has no types here.
 import momentBusinessDays from "moment-business-days/index.js?raw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import * as arb from "./arbitraries.js";
 import { isNode, useSystemZone } from "./helpers.js";
 
@@ -113,11 +113,9 @@ const week = (tag: string, date: string) =>
  * Moment.js's `businessDiff`, its second argument (a signed result) isn't in its types.
  */
 const momentDiff = (from: moment.Moment, to: moment.Moment, relative: boolean): number =>
-  (<(that: moment.Moment, relative: boolean) => number>(<unknown>from.businessDiff)).call(
-    from,
-    to,
-    relative
-  );
+  (<(that: moment.Moment, relative: boolean) => number>from.businessDiff).call(from, to, relative);
+
+type WeekInfo = { firstDay: number; weekend: number[] };
 
 describe("moment-business-days", () => {
   test.prop([days, hours, holidays], { numRuns: 200 })(
@@ -192,7 +190,7 @@ describe("moment-business-days", () => {
         theirs
           .clone()
           .monthBusinessWeeks()
-          .filter((group: unknown[]) => group.length)
+          .filter((group: moment.Moment[]) => group.length)
           .map((group: moment.Moment[]) => group.map((value) => value.format("YYYY-MM-DD")))
       );
     }
@@ -494,7 +492,7 @@ describe("The weekend of the locale", () => {
 
 describe("Mutation gaps of the caps and the fallbacks", () => {
   it("should fall back to a Saturday and Sunday weekend without getWeekInfo", () => {
-    const proto = <{ getWeekInfo?: unknown }>Intl.Locale.prototype;
+    const proto = <Intl.Locale & { getWeekInfo?: () => WeekInfo }>Intl.Locale.prototype;
     const saved = proto.getWeekInfo;
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     delete proto.getWeekInfo;
@@ -872,7 +870,7 @@ describe("never throws", () => {
     const sample = chronologic.utc("2024-05-15");
 
     expect(sample.businessAdd(1, <never>"fortnight").isValid()).toBe(false);
-    expect(sample.businessAdd(1, <never>"isoWeek").valueOf()).toBe(
+    expect(sample.businessAdd(1, "isoWeek").valueOf()).toBe(
       sample.businessAdd(1, "week").valueOf()
     );
   });
@@ -982,7 +980,8 @@ describe("a pack's parent in an older ICU", () => {
       });
     } finally {
       if (original) Object.defineProperty(Intl.Locale.prototype, "getWeekInfo", original);
-      else delete (<{ getWeekInfo?: unknown }>(<unknown>Intl.Locale.prototype)).getWeekInfo;
+      else
+        delete (<Intl.Locale & { getWeekInfo?: () => WeekInfo }>Intl.Locale.prototype).getWeekInfo;
     }
   });
 });
@@ -991,8 +990,11 @@ describe("a pack's parent in an older ICU", () => {
  * Runs `read` with fresh modules on an engine whose only week info is `weekInfo` (if given).
  */
 const onOlderEngine = async (
-  weekInfo: { firstDay: number; weekend: number[] } | undefined,
-  read: (factory: (input: string) => { isBusinessDay(): boolean }, warn: unknown) => void
+  weekInfo: WeekInfo | undefined,
+  read: (
+    factory: (input: string) => { isBusinessDay(): boolean },
+    warn: MockInstance<typeof console.warn>
+  ) => void
 ) => {
   const proto = Intl.Locale.prototype;
   const saved = ["getWeekInfo", "weekInfo"].map(

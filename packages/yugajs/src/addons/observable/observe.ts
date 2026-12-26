@@ -56,13 +56,15 @@ export const stopper = (fn: () => void): Stop => {
 /**
  * A subscriber: a function, or an observer object of which only `next` is ever used.
  */
-export type Subscriber<T extends unknown[]> = ((...args: T) => void) | { next?(...args: T): void };
+export type Subscriber<T extends T[number][]> =
+  | ((...args: T) => void)
+  | { next?(...args: T): void };
 
 /**
  * Turns a function or an observer object (`{ next }`) into a function. An observer without a `next`
  * (or anything else) becomes a function that does nothing.
  */
-export const toCallback = <T extends unknown[]>(
+export const toCallback = <T extends T[number][]>(
   fnOrObserver: Subscriber<T> | null | undefined
 ): ((...args: T) => void) => {
   if (typeof fnOrObserver === "function") return fnOrObserver;
@@ -78,7 +80,7 @@ export const toCallback = <T extends unknown[]>(
  * `console.error`, so it still reaches the console and error trackers without ending a Node process
  * the way an uncaught exception does.
  */
-export const notify = <T extends unknown[]>(
+export const notify = <T extends T[number][]>(
   subscribers: readonly ((...args: T) => void)[],
   ...args: T
 ): void => {
@@ -89,7 +91,7 @@ export const notify = <T extends unknown[]>(
       // NOTE: `reportError` only where there is a page: on Deno an unhandled reported error ends
       // the process, and Node has none.
       const { reportError: report } = globalThis as {
-        reportError?: (error: unknown) => void;
+        reportError?: typeof globalThis.reportError;
       };
 
       if (
