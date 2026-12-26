@@ -889,22 +889,24 @@ describe("customChronology registrations and years", () => {
     expect(date.add(1, "year").diff(date, "month")).toBe(10);
   });
 
-  it("should end the last, partial quarter of a year at the year's end", () => {
-    for (const [id, months, start] of [
-      ["decimal", 10, "2024-10-01"],
-      ["thirteen", 13, "2024-13-01"],
+  it("should end the fourth quarter at the year's end, whatever its months", () => {
+    for (const [id, months] of [
+      ["decimal", 10],
+      ["thirteen", 13],
     ] as const) {
       const date = utc("2024-01-01")
         .chronology(<never>id)
         .month(months - 1);
       const end = date.endOf("quarter");
 
-      expect(date.format("YYYY-MM-DD")).toBe(`2024-${months}-01`);
-      expect(date.startOf("quarter").format("YYYY-MM-DD")).toBe(start);
+      expect(date.format("YYYY-MM-DD Q")).toBe(`2024-${months}-01 4`);
+      expect(date.quarter()).toBe(4);
+      expect(date.startOf("quarter").format("YYYY-MM-DD")).toBe("2024-10-01");
       expect(end.year()).toBe(2024);
       expect(end.month()).toBe(months - 1);
       expect(end.toISOString()).toBe(date.endOf("year").toISOString());
       expect(end.startOf("quarter").toISOString()).toBe(date.startOf("quarter").toISOString());
+      expect(end.add(1).startOf("quarter").format("YYYY-MM-DD Q")).toBe("2025-01-01 1");
     }
   });
 

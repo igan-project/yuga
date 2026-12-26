@@ -355,7 +355,8 @@ export class Yuga {
   declare readonly year: yuga.Yuga["year"];
 
   /**
-   * NOTE: The quarter is computed on access since it is rarely used.
+   * NOTE: The quarter is computed on access since it is rarely used. A year of another calendar can
+   * have more than 12 months, the 10th and later are the fourth quarter.
    *
    * @internal
    */
@@ -363,7 +364,7 @@ export class Yuga {
     // NOTE: perf, no `%`: once it has seen the `NaN` of an invalid instance, V8 computes it on
     // doubles, a call into C (~2 ns). A division and a floor stay a couple of instructions.
     // `NaN` stays `NaN` when invalid.
-    return Math.floor(fieldsOf(this)[1]! / 3) + 1;
+    return Math.min(4, Math.floor(fieldsOf(this)[1]! / 3) + 1);
   }
 
   // NOTE: perf, `create` builds instances with this constructor too (an epoch instead of a config):
@@ -982,7 +983,13 @@ const make = (
     template?: string | readonly string[],
     preset?: string | boolean,
     strict?: boolean
-  ) => <yuga.Yuga>build(parsable, template, preset, strict, true);
+  ) => {
+    const instance = <yuga.Yuga>build(parsable, template, preset, strict, true);
+
+    // NOTE: An instance and a zoned date time keep their time zone as a parsable (`config.utc`
+    // doesn't move them, `yuga(instance, { utc: true })` keeps it, as in Day.js).
+    return instance.$z === "UTC" ? instance : instance.utc();
+  };
 
   return yuga;
 };
@@ -1403,9 +1410,10 @@ declare namespace yuga {
     };
 
     /**
-     * Create an instance with `utc: true` (Day.js's `dayjs.utc`): in the `"UTC"` time zone, except
-     * a parsable that has a time zone of its own (a Yuga instance, `Temporal.ZonedDateTime`), which
-     * keeps it. A format, or a list of formats, needs `yugajs/addons/custom-parse-format`.
+     * Create an instance in the `"UTC"` time zone (Day.js's `dayjs.utc`): wall-clock values are
+     * read in UTC, a parsable with a time zone of its own (a Yuga instance,
+     * `Temporal.ZonedDateTime`) is the same moment in UTC. A format, or a list of formats, needs
+     * `yugajs/addons/custom-parse-format`.
      */
     utc(parsable?: Parsable<Ids>): Yuga<Ids>;
 
@@ -1602,15 +1610,7 @@ declare namespace yuga {
    * instance returns an invalid one, a number is `NaN`, a comparison is `false` and a list is
    * empty. A missing unit is the method's default (milliseconds for most).
    */
-  export type Unit =
-    | Unit.Short
-    | Unit.Long
-    | Unit.Plural
-    | Unit.Loose
-    | "isoWeek"
-    | "isoWeeks"
-    | "ISOWEEK"
-    | "ISOWEEKS";
+  export type Unit = Unit.Short | Unit.Long | Unit.Plural | Unit.Loose | Unit.Week;
 
   export namespace Unit {
     export interface Map {
@@ -1647,8 +1647,9 @@ declare namespace yuga {
       | Uppercase<"w" | "week" | "weeks">
       | "isoWeek"
       | "isoWeeks"
-      | "ISOWEEK"
-      | "ISOWEEKS";
+      | Lowercase<"isoWeek" | "isoWeeks">
+      | Capitalize<"isoWeek" | "isoWeeks">
+      | Uppercase<"isoWeek" | "isoWeeks">;
 
     /**
      * The units `get` and `set` take in a factory with the addons `Ids`: every unit, except the
@@ -1692,6 +1693,8 @@ declare namespace yuga {
    * `Ids` to name the factory's own types), and `Input` (a union member of what `yuga()` parses). A
    * member that needs another addon is gated on its id: `"recurrence" extends Ids ? { ... } : {}`.
    * `Units` is a union of the units only that addon lets `get` and `set` take (`Unit.Of`).
+   * `Requires` is the ids of the addon and its dependencies, so an addon that depends on it names
+   * only its id (`defineAddon<undefined, "mine" | "calendar">`).
    */
   // oxlint-disable-next-line typescript/no-empty-object-type
   export interface AddonKinds<Ids extends string> {}
@@ -1744,10 +1747,8 @@ declare namespace yuga {
   type MemberOf<Ids extends string, Key> = UnionToIntersection<
     Key extends `${infer I}\n${infer Name}`
       ? I extends keyof AddonKinds<Ids>
-        ? AddonKinds<Ids>[I] extends Record<"Yuga", infer Members>
-          ? Name extends keyof Members
-            ? Members[Name]
-            : never
+        ? AddonKinds<Ids>[I] extends { Yuga: { [K in Name]: infer Member } }
+          ? Member
           : never
         : never
       : never
@@ -1782,6 +1783,31 @@ declare namespace yuga {
 }
 
 /**
+ * The calls of `defineAddon`.
+ */
+interface DefineAddon {
+  <TConfig, Ids extends string = never>(
+    addon: (config: TConfig, Class: yuga.YugaClass<Ids>, factory: yuga.Factory<Ids>) => void,
+    dependencies?: readonly Addon<never, Ids>[]
+  ): Addon<TConfig, Ids>;
+  // Only a config type given: TypeScript infers no ids from the dependencies then, so any are
+  // taken and the factory's type gets none of them.
+  <TConfig>(
+    addon: (config: TConfig, Class: yuga.YugaClass, factory: yuga.Factory) => void,
+    dependencies: readonly Addon<never, string>[]
+  ): Addon<TConfig>;
+}
+
+const addAddon = <TConfig, Ids extends string>(
+  addon: (config: TConfig, Class: yuga.YugaClass<Ids>, factory: yuga.Factory<Ids>) => void,
+  dependencies?: readonly Addon<never, string>[]
+): Addon<TConfig, Ids> => {
+  defined.add(addon);
+
+  return <Addon<TConfig, Ids>>(dependencies ? Object.assign(addon, { dependencies }) : addon);
+};
+
+/**
  * Makes an addon (installed with `yuga.with`). It returns the addon as it is, the call types its
  * arguments and lists the addons it needs (the brand of the `Addon` type exists in types only).
  *
@@ -1808,19 +1834,12 @@ declare namespace yuga {
  *   const previous = $.previous("toString");
  *
  *   prototype.toString = function (this: yuga.Yuga): string {
- *     return this.isValid() ? this.toISOString() : previous.f.call(this);
+ *     return this.isValid() ? this.toISOString() : previous.f!.call(this);
  *   };
  * });
  * ```
  */
-export const defineAddon = <TConfig, Ids extends string = never>(
-  addon: (config: TConfig, Class: yuga.YugaClass<Ids>, factory: yuga.Factory<Ids>) => void,
-  dependencies?: readonly Addon<never, Ids>[]
-): Addon<TConfig, Ids> => {
-  defined.add(addon);
-
-  return <Addon<TConfig, Ids>>(dependencies ? Object.assign(addon, { dependencies }) : addon);
-};
+export const defineAddon: DefineAddon = <DefineAddon>addAddon;
 
 export type Addon<TConfig, Ids extends string = never> = yuga.Addon<TConfig, Ids>;
 

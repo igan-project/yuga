@@ -8,5 +8,5 @@
     "paths": {}
   },
   "include": ["src", "test", "tsdown.config.ts"],
-  "exclude": ["test/.e2e"]
+  "exclude": ["test/.e2e", "test/.e2e-project"]
 }

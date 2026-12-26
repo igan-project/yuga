@@ -10,6 +10,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       format: {
+        Requires: Id;
         Yuga: {
           /**
            * Formats with a template, Day.js's `format` and the `Do` and `Q` tokens of its

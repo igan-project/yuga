@@ -23,6 +23,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       parseFormat: {
+        Requires: Id;
         Factory: {
           /**
            * Guess the format of a date string (moment-parseformat's `parseFormat`): the tokens of

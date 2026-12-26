@@ -1,3 +1,5 @@
+import { bounds } from "@/addons/bounds/index.js";
+import { chronology } from "@/addons/chronology/index.js";
 import { format } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { weeks } from "@/addons/weeks/index.js";
@@ -113,6 +115,25 @@ const moments = [
   "2024-11-03T05:59:59Z",
   "2024-11-03T06:00:00Z",
 ];
+
+describe("quarter(value) from a 13th month", () => {
+  const date = base.with(setters, bounds, chronology).utc("2026-09-08").chronology("ethiopic");
+
+  // NOTE: The 13th month is past the third month of its quarter, the other quarters have three.
+  it("should set the third month of an earlier quarter, the same as set", () => {
+    const last = date.month(12);
+
+    expect([1, 2, 3].map((quarter) => [last.quarter(quarter).month(), quarter])).toEqual([
+      [2, 1],
+      [5, 2],
+      [8, 3],
+    ]);
+    expect(last.set("quarter", 2).month()).toBe(5);
+    expect(last.quarter(2).year()).toBe(last.year());
+    expect(last.quarter(4).month()).toBe(12);
+    expect(last.quarter(5).format("YYYY-M Q")).toBe(`${last.year() + 1}-2 1`);
+  });
+});
 
 describe("set of the week", () => {
   it("should be an invalid date without the weeks addon", () => {

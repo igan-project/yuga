@@ -8,6 +8,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       parseZone: {
+        Requires: Id;
         Factory: {
           /**
            * Create an instance at the offset written in a string (Moment.js's `moment.parseZone`),

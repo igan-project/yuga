@@ -12,6 +12,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       weeks: {
+        Requires: Id;
         /**
          * `get` and `set` take the week (`"week"`, `"isoWeek"`) with this addon only.
          */

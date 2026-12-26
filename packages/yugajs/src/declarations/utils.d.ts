@@ -91,11 +91,13 @@ declare module "yugajs" {
        * Public, for addons made with `defineAddon`:
        *
        * ```ts
+       * import { defineAddon, type yuga } from "yugajs";
+       *
        * defineAddon<undefined>((_, { prototype }, { $ }) => {
        *   const add = $.previous("add");
        *
        *   prototype.add = function (this: yuga.Yuga, value: number, unit?: yuga.Unit) {
-       *     return add.f.call(this, value, unit);
+       *     return add.f!.call(this, value, unit);
        *   };
        * });
        * ```

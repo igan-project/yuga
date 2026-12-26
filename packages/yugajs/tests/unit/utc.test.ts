@@ -2,6 +2,8 @@ import { setters } from "@/addons/setters/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { locales } from "@/addons/locales/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { periods } from "@/addons/periods/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
@@ -76,6 +78,63 @@ describe("UTC and time zones", () => {
         "2024-05-15T10:20:00Z"
       );
       expect(yuga.utc("15 mai 2024", "D MMMM YYYY", "fr").format("dddd")).toBe("mercredi");
+    });
+
+    it.each([
+      ["a local", yuga("2024-03-09T17:30:00Z")],
+      ["a Tokyo", yuga("2024-03-09T17:30:00Z").tz("Asia/Tokyo")],
+      ["another factory's", base.tz("2024-03-09T17:30:00Z", "Asia/Tokyo")],
+    ])("should give %s instance in UTC", (_name, instance) => {
+      const mine = yuga.utc(instance);
+
+      expect([mine.tz(), mine.hour(), mine.format()]).toEqual(["UTC", 17, "2024-03-09T17:30:00Z"]);
+      expect(mine.constructor.f).toBe(yuga);
+      expect(yuga.utc(instance, "YYYY", "de", true).format()).toBe(mine.format());
+    });
+
+    it("should give a local instance in UTC, the same as Day.js", () => {
+      const value = "2024-03-09T17:30:00Z";
+
+      expect(yuga.utc(yuga(value)).format()).toBe(dayjs.utc(dayjs(value)).format());
+    });
+
+    it("should keep the locale, chronology and periods of an instance, as utc() does", () => {
+      const factory = yuga.with(chronology, periods);
+      const instance = factory("2024-03-09T17:30:00Z")
+        .tz("Asia/Tokyo")
+        .locale("fr")
+        .chronology("persian");
+      const fiscal = factory.periods("2024-03-09T17:30:00Z", { year: "04-06" }).tz("Asia/Tokyo");
+
+      for (const value of [instance, fiscal]) {
+        const mine = factory.utc(value);
+
+        expect([mine.tz(), mine.locale(), mine.chronology(), mine.year(), mine.hour()]).toEqual([
+          "UTC",
+          value.locale(),
+          value.chronology(),
+          value.utc().year(),
+          17,
+        ]);
+        expect(mine.format("LLLL")).toBe(value.utc().format("LLLL"));
+      }
+    });
+
+    it("should give a zoned date time in UTC", () => {
+      const zoned = Temporal.Instant.from("2024-03-09T17:30:00Z").toZonedDateTimeISO("Asia/Tokyo");
+      const mine = yuga.utc(zoned);
+
+      expect([mine.tz(), mine.hour(), mine.valueOf()]).toEqual([
+        "UTC",
+        17,
+        zoned.epochMilliseconds,
+      ]);
+    });
+
+    it("should be invalid and in UTC for an invalid instance", () => {
+      const mine = yuga.utc(yuga.tz(null, "Asia/Tokyo"));
+
+      expect([mine.isValid(), mine.tz()]).toEqual([false, "UTC"]);
     });
 
     it("should forward strict", () => {

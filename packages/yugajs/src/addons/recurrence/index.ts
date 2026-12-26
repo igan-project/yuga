@@ -886,6 +886,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       recurrence: {
+        Requires: Id;
         Factory: {
           recurrence: RecurrenceFactory<Ids>;
           /**
