@@ -254,8 +254,7 @@ declare module "yugajs" {
 
             /**
              * The valid intervals sorted by start, the ones that overlap or abut joined into one.
-             * Invalid intervals are left out, other values are read with `yuga.interval(value)`,
-             * and anything but a list is none.
+             * Invalid intervals are left out, other values are read with `yuga.interval(value)`.
              */
             merge(intervals: readonly Interval[]): Interval<Ids>[];
 

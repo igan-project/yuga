@@ -12,8 +12,9 @@ declare module "yugajs" {
         Yuga: {
           /**
            * Checks if the instance is between two parsables, given in either order. Exclusive by
-           * default (`"()"`), `"["` and `"]"` include the lower and upper bound (`"[]"`, `"[)"`,
-           * `"(]"`). With a unit the comparison is by unit (see `isBefore` and `isAfter`).
+           * default (`"()"`), `"["` and `"]"` include `a` and `b`, the first and the second
+           * argument, the same as Day.js (`"[]"`, `"[)"`, `"(]"`). With a unit the comparison is by
+           * unit (see `isBefore` and `isAfter`).
            */
           isBetween(
             a: yugaType.Parsable<Ids>,
