@@ -6,6 +6,8 @@ import {
   isoWallOf,
   stringObjectValue,
   isYuga,
+  isDate,
+  timeOf,
   shortUnit,
   isUndefined,
   offsetWindowOf,
@@ -287,11 +289,14 @@ export const createUtils = (settings: Settings): yuga.Utils => {
         // ordinal dates as years). Anything it doesn't read is invalid.
         return this.parseString?.(parsable, config, timeZone) ?? NaN;
       }
-      if (parsable instanceof Date) return parsable.getTime();
+      if (parsable instanceof Date) return timeOf(parsable);
       if (isYuga(parsable)) return parsable.$e;
       if (parsable instanceof Temporal.ZonedDateTime || parsable instanceof Temporal.Instant) {
         return parsable.epochMilliseconds;
       }
+
+      // NOTE: A `Date` `instanceof` misses, after the checks the common inputs take.
+      if (isDate(parsable)) return timeOf(parsable);
 
       // NOTE: The addons' parsables (arrays, plain objects, bigints…) by constructor, so the order
       // they're installed in doesn't matter (the inputs above never get here, they pay nothing).

@@ -11,7 +11,7 @@ import utc from "dayjs/plugin/utc.js";
 import moment from "moment";
 import "moment/locale/es.js";
 import "moment/locale/fr.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { checkRatio, useSystemZone } from "./helpers.js";
 
 const yuga = base.with(locales, customParseFormat, inputs, lenientParse);
@@ -1216,5 +1216,50 @@ describe("Bad input", () => {
     expect(yuga("2024-05-15", { zone: "Mars/Olympus" }).isValid()).toBe(false);
     expect(yuga.tz("2024-05-15", "Mars/Olympus").isValid()).toBe(false);
     expect(yuga("2024-05-15").tz("Mars/Olympus").isValid()).toBe(false);
+  });
+});
+
+describe("Dates of another realm", () => {
+  // NOTE: A `Date` of another realm (`vm`, an iframe, jsdom) has another prototype, in a browser and
+  // Node alike.
+  const foreign = (time: number): Date => {
+    const date = new Date(time);
+
+    Object.setPrototypeOf(date, { getTime: Date.prototype.getTime.bind(date) });
+
+    return date;
+  };
+
+  it("should read a Date that isn't an instance of this realm's Date", () => {
+    expect(foreign(5)).not.toBeInstanceOf(Date);
+    expect(base(foreign(5)).valueOf()).toBe(5);
+    expect(base.utc(foreign(5)).valueOf()).toBe(5);
+    expect(base(5).add(1, "ms").valueOf()).toBe(base(foreign(5)).add(1, "ms").valueOf());
+  });
+
+  it("should read a Date made before a mock replaced Date", () => {
+    const Original = Date;
+    const before = new Original(5);
+
+    vi.stubGlobal("Date", class extends Original {});
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+
+    expect(base(before).valueOf()).toBe(5);
+    expect(base(new Date(7)).valueOf()).toBe(7);
+  });
+
+  it("should be invalid, not throw, for what only looks like a Date", () => {
+    const throwing = {
+      [Symbol.toStringTag]: "Date",
+      getTime() {
+        throw new Error("no time");
+      },
+    };
+
+    expect(base(<Date>(<object>throwing)).isValid()).toBe(false);
+    expect(base(<Date>Object.create(Date.prototype)).isValid()).toBe(false);
+    expect(base(<Date>(<object>{ [Symbol.toStringTag]: "Date" })).isValid()).toBe(false);
   });
 });

@@ -4,6 +4,8 @@ import {
   fieldsAt,
   Cache,
   fieldsOf,
+  isDate,
+  timeOf,
   isYuga,
   stringObjectValue,
   isUndefined,
@@ -587,7 +589,7 @@ const isZoned = (value: yuga.Parsable | undefined): value is Temporal.ZonedDateT
 
 // NOTE: The time of a `Date`, `undefined` for anything else.
 const dateTime = (value: yuga.Parsable): number | undefined =>
-  value instanceof Date ? value.getTime() : undefined;
+  isDate(value) ? timeOf(value) : undefined;
 
 // NOTE: The class of each factory, so `with` can read the addons of a factory it's given.
 const classes = new WeakMap<object, typeof Yuga>();

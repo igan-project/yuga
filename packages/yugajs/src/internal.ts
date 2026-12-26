@@ -65,6 +65,27 @@ export const isYuga = (that: unknown): that is yuga.Yuga => {
 };
 
 /**
+ * A `Date` of this realm or another (`vm`, an iframe, jsdom), or one made before a mock replaced
+ * the global `Date`.
+ */
+export const isDate = (value: yuga.Parsable): value is Date =>
+  typeof value === "object" &&
+  value !== null &&
+  (value instanceof Date || Object.prototype.toString.call(value) === "[object Date]");
+
+/**
+ * The time of a `Date`, `NaN` when its `getTime` can't give one (an object that only looks like a
+ * `Date`).
+ */
+export const timeOf = (date: Date): number => {
+  try {
+    return +date.getTime();
+  } catch {
+    return NaN;
+  }
+};
+
+/**
  * Every short unit and its long name, used to generate `shortUnits`.
  */
 const longUnits: yuga.Unit.Map = {
