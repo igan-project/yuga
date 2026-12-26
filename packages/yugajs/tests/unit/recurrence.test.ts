@@ -717,6 +717,48 @@ describe("Parsing", () => {
     expect(withParams(';TZID="Asia:Tokyo"').isValid()).toBe(false);
   });
 
+  it.each(["+03:00", "-03:30", "+05:45", "-00:01", "-12:00", "+14:00"])(
+    "should read back the text of a rule in the fixed offset %s",
+    (offset) => {
+      const start = yuga.tz("2024-01-05T10:00:00", offset);
+      const rules = [
+        yuga.recurrence({
+          frequency: "daily",
+          start,
+          count: 4,
+          dates: ["2024-02-01T12:00:00"],
+          exclude: ["2024-01-06T10:00:00"],
+          duration: "PT1H",
+        }),
+        yuga.recurrence({ frequency: "weekly", start, until: "2024-02-05T10:00:00" }),
+        yuga.recurrence({ frequency: "daily", start, count: 2, allDay: true }),
+      ];
+      const state = (rule: (typeof rules)[number]) => [
+        rule.isValid(),
+        rule.isValid() && rule.options.start.tz(),
+        rule.all().map(String),
+        rule.toString(),
+      ];
+      const read = rules.flatMap((rule) => [
+        yuga.recurrence(rule.toString()),
+        yuga.recurrence(rule.toJSON()!),
+        yuga.recurrence(rule.toString(), undefined, true),
+      ]);
+
+      expect(read.map(state)).toEqual(rules.flatMap((rule) => [1, 2, 3].map(() => state(rule))));
+      expect(rules.map((rule) => rule.options.start.tz())).toEqual([offset, offset, offset]);
+    }
+  );
+
+  it("should read an offset time zone quoted, and without its colon", () => {
+    expect(
+      [';TZID="+03:00"', ";TZID=+0300", ";X-A=b;tzid=+03:00;VALUE=DATE-TIME"].map((params) =>
+        withParams(params).options.start.tz()
+      )
+    ).toEqual(["+03:00", "+03:00", "+03:00"]);
+    expect(withParams(";TZID=+03:00x").isValid()).toBe(false);
+  });
+
   it("should read a bare RRULE value, even with a ':' or a line break in it", () => {
     expect(yuga.recurrence("FREQ=DAILY;COUNT=1", "2024-01-01").isValid()).toBe(true);
     expect(yuga.recurrence("freq=daily;count=1", "2024-01-01").isValid()).toBe(true);
