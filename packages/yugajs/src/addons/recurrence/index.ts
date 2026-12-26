@@ -1055,11 +1055,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       let total = entries.length ? 0 : NaN;
 
       for (const [key, value] of entries) {
-        const unit = <string>factory.$.unit(key);
+        const unit = factory.$.unit(key);
 
         if (typeof value !== "number") return [NaN, NaN];
 
-        total += value * (partLengths[unit] ?? NaN);
+        total += value * (partLengths[unit!] ?? NaN);
         if (unit === "w") days += value * 7;
         else if (unit === "d") days += value;
       }

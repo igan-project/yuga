@@ -12,7 +12,7 @@ type Node = {
 type Ast = Node | readonly Ast[] | string | number | boolean | null | undefined;
 
 const parse = (source: string): Node[] => {
-  const jscodeshift = createRequire(import.meta.url)("jscodeshift") as typeof import("jscodeshift");
+  const jscodeshift: typeof import("jscodeshift") = createRequire(import.meta.url)("jscodeshift");
   return (jscodeshift.withParser("tsx")(source).get().node as Node)["program"]["body"] as Node[];
 };
 
