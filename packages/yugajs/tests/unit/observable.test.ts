@@ -47,29 +47,40 @@ const load = (...order: ("observable" | "recurrence")[]) =>
 
 const addons = { observable, recurrence };
 
-describe("observable", () => {
-  describe("yuga.every and rule.observe across transitions", () => {
-    /**
-     * Runs a source for `span` milliseconds and returns what it emitted, with the delays of the
-     * timers it set.
-     */
-    const run = (source: () => base.Source<base.Yuga<"format" | "locales">>, span: number) => {
-      const timers = vi.spyOn(globalThis, "setTimeout");
-      const emitted: number[] = [];
-      // NOTE: A timer that spins would run out of memory, so it stops after a thousand.
-      const stop = source().subscribe((now) => {
-        if (emitted.push(now.valueOf()) === 1000) stop();
-      });
+/**
+ * Runs a source for `span` milliseconds and returns what it emitted, with the delays of the timers
+ * it set.
+ */
+const run = (source: () => base.Source<base.Yuga<"format" | "locales">>, span: number) => {
+  const timers = vi.spyOn(globalThis, "setTimeout");
+  const emitted: number[] = [];
+  // NOTE: A timer that spins would run out of memory, so it stops after a thousand.
+  const stop = source().subscribe((now) => {
+    if (emitted.push(now.valueOf()) === 1000) stop();
+  });
 
-      vi.advanceTimersByTime(span);
-      stop();
+  vi.advanceTimersByTime(span);
+  stop();
 
-      const delays = timers.mock.calls.map(([, delay]) => delay ?? 0);
+  const delays = timers.mock.calls.map(([, delay]) => delay ?? 0);
 
-      timers.mockRestore();
+  timers.mockRestore();
 
-      return { emitted, delays };
-    };
+  return { emitted, delays };
+};
+
+describe("yuga.every and rule.observe across transitions", () => {
+  describe("observable", () => {
+    it("should end a source whose next boundary is past the range of dates", () => {
+      vi.setSystemTime(8.64e15 - 1000);
+
+      const complete = vi.fn<() => void>();
+
+      yuga.every("year", { zone: "UTC" }).subscribe({ complete });
+
+      expect(complete).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+    });
 
     it("should not repeat the hour of Lord Howe's 30 minutes fall back", () => {
       at("2025-04-05T14:00:00.000Z");
@@ -99,9 +110,7 @@ describe("observable", () => {
           40 * 86_400_000
         );
 
-        expect(emitted[0]).toBe(
-          yuga.tz(next[unit], "America/Goose_Bay").valueOf()
-        );
+        expect(emitted[0]).toBe(yuga.tz(next[unit], "America/Goose_Bay").valueOf());
         expect(delays.filter((delay) => delay <= 0)).toEqual([]);
       }
     );
@@ -175,7 +184,7 @@ describe("observable", () => {
       at(from);
 
       const rules = (["minutely", "hourly", "daily"] as const).map((frequency) =>
-        yuga.recurrence({ frequency, count: 60 }, yuga.tz(Date.now() + 1000, zone))
+        yuga.recurrence({ frequency, count: 60 }, yuga.tz(Date.parse(from) + 1000, zone))
       );
       const found = rules.map((rule) => {
         vi.setSystemTime(new Date(from));

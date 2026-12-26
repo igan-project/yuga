@@ -519,15 +519,7 @@ describe("Strings", () => {
   ];
   // NOTE: Not 1 or 2 digits: without an offset Day.js reads them as milliseconds ("5" is 5 ms),
   // here they are fractions of a second (`should read a fraction of a second as a fraction`).
-  const fractions = [
-    "040",
-    "0405",
-    "12345",
-    "123456",
-    "1234567",
-    "12345678",
-    "123456789",
-  ];
+  const fractions = ["040", "0405", "12345", "123456", "1234567", "12345678", "123456789"];
   const utcAndOffsets = [
     "2024-05-15T10:20:30Z",
     // NOTE: Lowercase `t` and `z` are read the same in every engine (Firefox's and WebKit's `Date`,

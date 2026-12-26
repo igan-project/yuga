@@ -806,8 +806,8 @@ declare module "yugajs" {
        * The iCalendar lines (`DTSTART`, `RRULE`, `RDATE`, `EXDATE` and `DURATION`, as `PT1H30M`,
        * and `X-YUGA-INCLUDE-START:TRUE` with `includeStart`), which `yuga.recurrence` reads back. A
        * time zone is a `TZID` (none for the system's, `Z` for UTC, but `TZID=UTC` for all-day
-       * dates, which have no `Z`). A fixed offset is `TZID=+03:00`, which RFC 5545 has no zone
-       * for: `yuga.recurrence` reads it back, other readers may not. `"Invalid Recurrence"` for an
+       * dates, which have no `Z`). A fixed offset is `TZID=+03:00`, which RFC 5545 has no zone for:
+       * `yuga.recurrence` reads it back, other readers may not. `"Invalid Recurrence"` for an
        * invalid rule.
        */
       toString(): string;

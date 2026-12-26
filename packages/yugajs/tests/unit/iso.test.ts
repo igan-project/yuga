@@ -1,5 +1,5 @@
 import { format } from "@/addons/format/index.js";
-import { iso } from "@/addons/iso/index.js";
+import { iso as isoAddon } from "@/addons/iso/index.js";
 import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { yuga as base } from "@/index.js";
 import { test } from "@fast-check/vitest";
@@ -51,7 +51,7 @@ describe("ISO 8601 in core", () => {
     "2024-136T10:20:30.5",
     "2024-05-15T10:20:30.5[Europe/Paris]",
   ])("should read the fraction of %s as half a second", (value) => {
-    expect(base.with(iso)(value).millisecond()).toBe(500);
+    expect(base.with(isoAddon)(value).millisecond()).toBe(500);
   });
 
   it.each([
