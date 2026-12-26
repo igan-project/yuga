@@ -66,17 +66,14 @@ declare module "yugajs" {
       | "y"
       | "Y"
       | "M"
-      | "w"
-      | "W"
       | "d"
       | "h"
       | "H"
       | "m"
       | "s"
       | "S"
-      | "isoWeek"
-      | "isoWeeks"
-      | RecurrenceUnitName<"year" | "month" | "week" | "day" | "hour" | "minute" | "second">;
+      | yuga.Unit.Week
+      | RecurrenceUnitName<"year" | "month" | "day" | "hour" | "minute" | "second">;
 
     /**
      * What a rule's `frequency` takes: a frequency (`"weekly"`) or a unit (`"week"`), any case.
@@ -115,9 +112,8 @@ declare module "yugajs" {
           | "s"
           | "S"
           | "ms"
-          | "isoWeek"
-          | "isoWeeks"
-          | RecurrenceUnitName<"week" | "day" | "hour" | "minute" | "second" | "millisecond">
+          | yuga.Unit.Week
+          | RecurrenceUnitName<"day" | "hour" | "minute" | "second" | "millisecond">
       ]?: number;
     };
 

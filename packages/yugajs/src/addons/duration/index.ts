@@ -11,24 +11,24 @@ import {
 declare module "yugajs" {
   export namespace yuga {
     /**
-     * Every spelling of the units a duration has: `Unit` without the quarter and the date (the day
-     * of the month), in any of its forms (`"h"`, `"hour"`, `"hours"`, `"Hours"`, `"HOURS"`).
-     *
-     * NOTE: A duration has no length for a quarter or a date, `yuga.duration(1, "quarter")` and
-     * `yuga.duration({ quarters: 1 })` are `NaN` milliseconds (the same as Day.js), so the types
-     * leave them out. Days are `d`, `day` or `days`.
+     * The units of a duration's parts, what `get` takes: every unit `yuga.Unit` spells but the
+     * quarter, which a duration has no part for (`"date"` is a day). The constructor, `add`,
+     * `subtract` and `as` take any `yuga.Unit`, a quarter is three months there.
      */
-    export type DurationUnit =
-      | DurationUnit.Short
-      | DurationUnit.Long
-      | DurationUnit.Plural
-      | Capitalize<DurationUnit.Long | DurationUnit.Plural>
-      | Uppercase<DurationUnit.Long | DurationUnit.Plural>;
+    export type DurationUnit = Exclude<
+      yuga.Unit,
+      | "q"
+      | "Q"
+      | "quarter"
+      | "quarters"
+      | Capitalize<"quarter" | "quarters">
+      | Uppercase<"quarter" | "quarters">
+    >;
 
     export namespace DurationUnit {
-      export type Short = Exclude<yugaType.Unit.Short, "q" | "D">;
+      export type Short = Exclude<yuga.Unit.Short, "q">;
 
-      export type Long = yugaType.Unit.Map[Short];
+      export type Long = yuga.Unit.Map[Short];
 
       export type Plural = `${Long}s`;
     }
@@ -62,7 +62,7 @@ declare module "yugajs" {
      * with one is `NaN` milliseconds at runtime, the same as Day.js (see `DurationUnit`).
      */
     export type DurationObject = {
-      [K in DurationUnit]?: number;
+      [K in yuga.Unit]?: number;
     };
 
     /**
@@ -106,7 +106,7 @@ declare module "yugajs" {
        * The whole duration in a unit (`duration(90, "minutes").as("hours")` is 1.5), `NaN` for an
        * unknown unit and when invalid.
        */
-      as(unit: DurationUnit): number;
+      as(unit: yuga.Unit): number;
       asMilliseconds(): number;
       asSeconds(): number;
       asMinutes(): number;
@@ -124,8 +124,8 @@ declare module "yugajs" {
        * A new duration with a value added (a number of the unit, an object, a string or a
        * duration), balanced like a number. An unknown unit is an invalid duration.
        */
-      add(value: DurationInput<Ids>, unit?: DurationUnit): Duration<Ids>;
-      subtract(value: DurationInput<Ids>, unit?: DurationUnit): Duration<Ids>;
+      add(value: DurationInput<Ids>, unit?: yuga.Unit): Duration<Ids>;
+      subtract(value: DurationInput<Ids>, unit?: yuga.Unit): Duration<Ids>;
 
       /**
        * The duration with tokens `Y YY YYYY M MM D DD H HH m mm s ss SSS` and `[escaped text]`,
@@ -235,7 +235,7 @@ declare module "yugajs" {
            * @example
            *   yuga.duration({ hours: 1, minutes: 30 }).asMinutes(); // 90
            */
-          duration(value?: DurationInput<Ids>, unit?: DurationUnit): Duration<Ids>;
+          duration(value?: DurationInput<Ids>, unit?: yuga.Unit): Duration<Ids>;
 
           /**
            * Whether a value is a duration.
@@ -293,6 +293,9 @@ for (const [key, , length] of units) {
   lengths[key] = length;
 }
 
+// NOTE: Three months, which has no part of its own: `get` gives `NaN`, `as` and the input count it.
+lengths["q"] = 3 * <number>lengths["M"];
+
 for (const [key, letter] of <const>[
   ["y", "Y"],
   ["M", "M"],
@@ -324,8 +327,15 @@ const isoPart = (value: number, suffix: string, flip: boolean): string =>
 type Parts = Partial<Record<string, number>>;
 
 // NOTE: The length of any spelling of a unit, normalized the same as the methods' (`"Days"`).
-const lengthOf = (unit: string, factory: yugaType.Factory): number => {
+// NOTE: A duration's days are what `"date"` spells.
+const unitOf = (unit: string, factory: yugaType.Factory): string | null => {
   const short = factory.$.unit(unit);
+
+  return short === "D" ? "d" : short;
+};
+
+const lengthOf = (unit: string, factory: yugaType.Factory): number => {
+  const short = unitOf(unit, factory);
 
   return short ? lengths[short]! : NaN;
 };
@@ -387,7 +397,7 @@ class Duration {
     // NOTE: A number of a unit is a number of milliseconds (`NaN` for an unknown unit), so is a
     // bigint.
     if (unit != null) {
-      const key = factory.$.unit(unit);
+      const key = unitOf(unit, factory);
 
       input = scaled(input, unit, factory);
       nominal = nominalOf(key, input);
@@ -414,12 +424,12 @@ class Duration {
   }
 
   get(unit: yugaType.DurationUnit): number {
-    const key = this.$f.$.unit(unit);
+    const key = unitOf(unit, this.$f);
 
-    return key ? part(this, key) : NaN;
+    return key && key !== "q" ? part(this, key) : NaN;
   }
 
-  as(unit: yugaType.DurationUnit): number {
+  as(unit: yugaType.Unit): number {
     return this.$ms / lengthOf(unit, this.$f);
   }
 
@@ -427,7 +437,7 @@ class Duration {
     return this.$ms;
   }
 
-  add(input: yugaType.DurationInput, unit?: yugaType.DurationUnit, isSubtract?: boolean): Duration {
+  add(input: yugaType.DurationInput, unit?: yugaType.Unit, isSubtract?: boolean): Duration {
     const Own = <typeof Duration>this.constructor;
     const sign = isSubtract ? -1 : 1;
     let ms: number;
@@ -438,7 +448,7 @@ class Duration {
       const scale = scaled(input, unit, this.$f);
 
       ms = scale - scale === 0 ? scale : NaN;
-      nominal = nominalOf(this.$f.$.unit(unit), scale);
+      nominal = nominalOf(unitOf(unit, this.$f), scale);
     } else {
       const other = new Own(input, unit, this.$locale, this.$f);
 
@@ -453,7 +463,7 @@ class Duration {
     return result;
   }
 
-  subtract(input: yugaType.DurationInput, unit?: yugaType.DurationUnit): Duration {
+  subtract(input: yugaType.DurationInput, unit?: yugaType.Unit): Duration {
     return this.add(input, unit, true);
   }
 
@@ -785,13 +795,21 @@ const partsOf = (
 
   if (typeof input === "object" && input) {
     const parts: Parts = {};
+    let quarters: number | undefined;
 
     // NOTE: Each value as a number (a bigint is its number), a missing one stays.
     for (const key of Object.keys(input)) {
       const value = (<Parts>input)[key];
 
-      parts[factory.$.unit(key) ?? key] = value === undefined ? value : factory.$.number(value);
+      const short = unitOf(key, factory);
+      const number = value === undefined ? value : factory.$.number(value);
+
+      if (short !== "q") parts[short ?? key] = number;
+      else if (number !== undefined) quarters = (quarters ?? 0) + number;
     }
+
+    // NOTE: Added last, in whatever order the object names the months and the quarters.
+    if (quarters !== undefined) parts["M"] = (parts["M"] ?? 0) + 3 * quarters;
 
     return parts;
   }
@@ -966,7 +984,7 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
       Class.prototype[name] = function (
         this: yugaType.Yuga,
         value: yugaType.DurationInput | undefined,
-        unit?: yugaType.DurationUnit
+        unit?: yugaType.Unit
       ) {
         return Reflect.apply(method.f!, this, [own(value), unit]);
       };

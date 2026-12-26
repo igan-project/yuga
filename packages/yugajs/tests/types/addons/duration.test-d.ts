@@ -127,7 +127,8 @@ export const inUnit: number[] = spellings
   .flat()
   .flatMap((unit) => [other.as(unit), other.get(unit)]);
 
-// NOTE: A duration unit is a unit, and only the quarter and the date spellings are left out.
+// NOTE: A duration unit is a unit, and only the quarter spellings are left out: `get` has no quarter
+// part to give. The constructor, `add`, `subtract` and `as` take them.
 export const unit: yuga.Unit = <yuga.DurationUnit>"hours";
 export const leftOut: Exclude<yuga.Unit, yuga.DurationUnit>[] = [
   "q",
@@ -138,35 +139,15 @@ export const leftOut: Exclude<yuga.Unit, yuga.DurationUnit>[] = [
   "Quarters",
   "QUARTER",
   "QUARTERS",
-  "D",
-  "date",
-  "dates",
-  "Date",
-  "Dates",
-  "DATE",
-  "DATES",
 ];
+export const taken = [
+  factory.duration({ quarters: 1, D: 1 }),
+  factory.duration(1, "q").add(1, "date").subtract(1, "quarter"),
+];
+export const counted: number = other.as("quarter") + other.get("date");
 
-// @ts-expect-error a duration has no quarters (`NaN` at runtime, the same as Day.js)
-factory.duration({ quarters: 1 });
-// @ts-expect-error nor the short quarter
-factory.duration({ q: 1 });
-// @ts-expect-error `D` is the date, days are `d`
-factory.duration({ D: 1 });
-// @ts-expect-error a duration has no date
-factory.duration({ date: 1 });
-// @ts-expect-error a quarter has no length
-factory.duration(1, "quarter");
-// @ts-expect-error a date has no length
-factory.duration(1, "date");
-// @ts-expect-error the same for `add`
-other.add(1, "quarter");
-// @ts-expect-error and `subtract`
-other.subtract(1, "Q");
-// @ts-expect-error and `as`
-other.as("quarters");
-// @ts-expect-error and `get`
-other.get("D");
+// @ts-expect-error a duration has no quarter part (`NaN` at runtime)
+other.get("quarter");
 // @ts-expect-error `toLocaleString` with options is `yugajs/addons/duration-format`'s
 other.toLocaleString({ style: "long" });
 

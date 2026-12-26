@@ -382,13 +382,13 @@ export {};
 // dist/addons/duration/index.d.ts
 import "yugajs/addons/locales";
 import "yugajs/addons/setters";
-import { Addon, yuga } from "yugajs";
+import { Addon, yuga as yuga$1 } from "yugajs";
 import { RelativeTimeNumeric } from "../../relative-words.js";
 declare module "yugajs" {
     namespace yuga {
-        export type DurationUnit = DurationUnit.Short | DurationUnit.Long | DurationUnit.Plural | Capitalize<DurationUnit.Long | DurationUnit.Plural> | Uppercase<DurationUnit.Long | DurationUnit.Plural>;
+        export type DurationUnit = Exclude<yuga.Unit, "q" | "Q" | "quarter" | "quarters" | Capitalize<"quarter" | "quarters"> | Uppercase<"quarter" | "quarters">>;
         export namespace DurationUnit {
-            export type Short = Exclude<yuga.Unit.Short, "q" | "D">;
+            export type Short = Exclude<yuga.Unit.Short, "q">;
             export type Long = yuga.Unit.Map[Short];
             export type Plural = `${Long}s`;
         }
@@ -398,7 +398,7 @@ declare module "yugajs" {
             round?: boolean;
         }
         export type DurationObject = {
-            [K in DurationUnit]?: number;
+            [K in yuga.Unit]?: number;
         };
         export type DurationInput<Ids extends string = never> = number | string | DurationObject | Temporal.Duration | Duration;
         export interface DurationMembers<Ids extends string = never> {
@@ -414,7 +414,7 @@ declare module "yugajs" {
             weeks(): number;
             months(): number;
             years(): number;
-            as(unit: DurationUnit): number;
+            as(unit: yuga.Unit): number;
             asMilliseconds(): number;
             asSeconds(): number;
             asMinutes(): number;
@@ -424,8 +424,8 @@ declare module "yugajs" {
             asMonths(): number;
             asYears(): number;
             valueOf(): number;
-            add(value: DurationInput<Ids>, unit?: DurationUnit): Duration<Ids>;
-            subtract(value: DurationInput<Ids>, unit?: DurationUnit): Duration<Ids>;
+            add(value: DurationInput<Ids>, unit?: yuga.Unit): Duration<Ids>;
+            subtract(value: DurationInput<Ids>, unit?: yuga.Unit): Duration<Ids>;
             format(template?: string): string;
             toISOString(): string;
             toString(): string;
@@ -433,11 +433,11 @@ declare module "yugajs" {
             isValid(): this is Duration.Valid<Ids>;
             humanize(withSuffix?: boolean | HumanizeOptions): string;
             locale(): string;
-            locale(preset: string | yuga.Locale<Ids>): Duration<Ids>;
+            locale(preset: string | yuga$1.Locale<Ids>): Duration<Ids>;
             clone(): Duration<Ids>;
             toTemporal(): Temporal.Duration | null;
         }
-        export type Duration<Ids extends string = never> = DurationMembers<Ids> & yuga.Kinds<Ids, "Duration">;
+        export type Duration<Ids extends string = never> = DurationMembers<Ids> & yuga$1.Kinds<Ids, "Duration">;
         export namespace Duration {
             export type Valid<Ids extends string = never> = {
                 toJSON(): string;
@@ -448,19 +448,19 @@ declare module "yugajs" {
                 Requires: Id;
                 Value: Duration<Ids>;
                 Factory: {
-                    duration(value?: DurationInput<Ids>, unit?: DurationUnit): Duration<Ids>;
+                    duration(value?: DurationInput<Ids>, unit?: yuga.Unit): Duration<Ids>;
                     isDuration(value: unknown): value is Duration<Ids>;
                 };
                 Yuga: {
-                    add(duration: number | Duration): yuga.Yuga<Ids>;
-                    subtract(duration: number | Duration): yuga.Yuga<Ids>;
+                    add(duration: number | Duration): yuga$1.Yuga<Ids>;
+                    subtract(duration: number | Duration): yuga$1.Yuga<Ids>;
                 };
             };
         }
     }
 }
 type Parts = Partial<Record<string, number>>;
-interface Duration extends yuga.DurationMembers<"duration"> {
+interface Duration extends yuga$1.DurationMembers<"duration"> {
 }
 declare class Duration {
     $ms: number;
@@ -468,19 +468,19 @@ declare class Duration {
     $n: number;
     $isDurationClass: true;
     $locale: string;
-    $f: yuga.Factory<"locales">;
-    constructor(input: yuga.DurationInput | undefined, unit: string | undefined, locale: string, factory: yuga.Factory);
-    get(unit: yuga.DurationUnit): number;
-    as(unit: yuga.DurationUnit): number;
+    $f: yuga$1.Factory<"locales">;
+    constructor(input: yuga$1.DurationInput | undefined, unit: string | undefined, locale: string, factory: yuga$1.Factory);
+    get(unit: yuga$1.DurationUnit): number;
+    as(unit: yuga$1.Unit): number;
     valueOf(): number;
-    add(input: yuga.DurationInput, unit?: yuga.DurationUnit, isSubtract?: boolean): Duration;
-    subtract(input: yuga.DurationInput, unit?: yuga.DurationUnit): Duration;
-    isValid(): this is yuga.Duration.Valid<"duration">;
+    add(input: yuga$1.DurationInput, unit?: yuga$1.Unit, isSubtract?: boolean): Duration;
+    subtract(input: yuga$1.DurationInput, unit?: yuga$1.Unit): Duration;
+    isValid(): this is yuga$1.Duration.Valid<"duration">;
     format(template?: string): string;
     toISOString(): string;
     toString(): string;
     toJSON(): string | null;
-    humanize(withSuffix?: boolean | yuga.HumanizeOptions): string;
+    humanize(withSuffix?: boolean | yuga$1.HumanizeOptions): string;
     locale(): string;
     locale(preset: string): Duration;
     clone(): Duration;
@@ -1102,12 +1102,12 @@ declare module "yugajs" {
         }
         export type RecurrenceFrequency = "yearly" | "monthly" | "weekly" | "daily" | "hourly" | "minutely" | "secondly";
         export type RecurrenceFrequencyWord = RecurrenceFrequency | Capitalize<RecurrenceFrequency> | Uppercase<RecurrenceFrequency>;
-        export type RecurrenceFrequencyUnit = "y" | "Y" | "M" | "w" | "W" | "d" | "h" | "H" | "m" | "s" | "S" | "isoWeek" | "isoWeeks" | RecurrenceUnitName<"year" | "month" | "week" | "day" | "hour" | "minute" | "second">;
+        export type RecurrenceFrequencyUnit = "y" | "Y" | "M" | "d" | "h" | "H" | "m" | "s" | "S" | yuga.Unit.Week | RecurrenceUnitName<"year" | "month" | "day" | "hour" | "minute" | "second">;
         export type RecurrenceFrequencyInput = RecurrenceFrequencyWord | RecurrenceFrequencyUnit;
         export type RecurrenceUnitName<Name extends string> = Name | `${Name}s` | Capitalize<Name | `${Name}s`> | Uppercase<Name | `${Name}s`>;
         export type RecurrenceIsoDuration = `${"+" | ""}${"P" | "p"}${string}`;
         export type RecurrenceDurationParts = {
-            readonly [K in "w" | "W" | "d" | "h" | "H" | "m" | "s" | "S" | "ms" | "isoWeek" | "isoWeeks" | RecurrenceUnitName<"week" | "day" | "hour" | "minute" | "second" | "millisecond">]?: number;
+            readonly [K in "w" | "W" | "d" | "h" | "H" | "m" | "s" | "S" | "ms" | yuga.Unit.Week | RecurrenceUnitName<"day" | "hour" | "minute" | "second" | "millisecond">]?: number;
         };
         export type RecurrenceDurationInput<Ids extends string = never> = number | RecurrenceIsoDuration | RecurrenceDurationParts | RecurrenceDurationLike<Ids>;
         export type RecurrenceDurationLike<Ids extends string> = "duration" extends Ids ? {
@@ -2124,7 +2124,7 @@ declare namespace yuga {
         export type Long = Map[keyof Map];
         export type Plural = `${Long}s`;
         export type Loose = Capitalize<Long | Plural> | Uppercase<Long | Plural | Short>;
-        export type Week = "w" | "week" | "weeks" | Capitalize<"week" | "weeks"> | Uppercase<"w" | "week" | "weeks"> | "isoWeek" | "isoWeeks" | Lowercase<"isoWeek" | "isoWeeks"> | Capitalize<"isoWeek" | "isoWeeks"> | Uppercase<"isoWeek" | "isoWeeks">;
+        export type Week = "w" | "week" | "weeks" | Capitalize<"week" | "weeks"> | Uppercase<"w" | "week" | "weeks"> | "isoWeek" | "isoWeeks" | Lowercase<"isoWeek" | "isoWeeks"> | Capitalize<"isoWeek" | "isoWeeks"> | Capitalize<Lowercase<"isoWeek" | "isoWeeks">> | Uppercase<"isoWeek" | "isoWeeks">;
         export type Of<Ids extends string> = Exclude<Unit, Week> | {
             [I in Ids]: I extends keyof AddonKinds<Ids> ? AddonKinds<Ids>[I] extends Record<"Units", infer Units extends string> ? Units : never : never;
         }[Ids];

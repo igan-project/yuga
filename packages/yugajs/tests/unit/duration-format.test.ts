@@ -241,7 +241,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
 
   it("Should be the locale's invalidDate for an invalid duration", () => {
     expect(yuga.duration("nonsense").toLocaleString()).toBe("Invalid Date");
-    expect(yuga.duration(1, <never>"quarter").toLocaleString()).toBe("Invalid Date");
+    expect(yuga.duration(1, <never>"fortnight").toLocaleString()).toBe("Invalid Date");
     yuga.define({ locales: { nope: { ...yuga.en, name: "nope", invalidDate: "Nope" } } });
     expect(yuga.duration("nonsense").locale("nope").toLocaleString()).toBe("Nope");
   });
@@ -945,7 +945,7 @@ describe("duration-format mutation gaps", () => {
         yuga.duration("nonsense"),
         yuga.duration({ hours: NaN }),
         yuga.duration(Infinity),
-        yuga.duration(1, <never>"quarter"),
+        yuga.duration(1, <never>"fortnight"),
       ]) {
         expect(invalid.format()).toBe("Invalid Duration");
         expect(invalid.format("h [hrs], m [min]")).toBe("Invalid Duration");

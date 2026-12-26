@@ -190,22 +190,17 @@ describe("duration constructors, getters and totals (against Day.js)", () => {
     }
   });
 
-  it("Should be NaN for the quarter and the date, which have no length (the same as Day.js)", () => {
-    // NOTE: The types leave these units out (`base.DurationUnit`), the runtime stays Day.js's.
-    for (const unit of ["quarter", "quarters", "q", "Q", "date", "dates", "D"] as never[]) {
-      expect(yuga.duration(1, unit).asMilliseconds()).toBeNaN();
-      expect(dayjs.duration(1, unit).asMilliseconds()).toBeNaN();
-      expect(yuga.duration({ [<string>unit]: 1 }).asMilliseconds()).toBeNaN();
-      expect(dayjs.duration({ [<string>unit]: 1 }).asMilliseconds()).toBeNaN();
-      expect(yuga.duration(1, "hour").as(unit)).toBeNaN();
-      expect(dayjs.duration(1, "hour").as(unit)).toBeNaN();
-      expect(yuga.duration(1, "hour").add(1, unit).asMilliseconds()).toBeNaN();
-      expect(dayjs.duration(1, "hour").add(1, unit).asMilliseconds()).toBeNaN();
-      expect(yuga.duration(1, "hour").subtract(1, unit).asMilliseconds()).toBeNaN();
-      expect(dayjs.duration(1, "hour").subtract(1, unit).asMilliseconds()).toBeNaN();
-      // NOTE: `get` isn't `NaN`: a duration has no such part.
-      expect(yuga.duration(1, "day").get(unit)).toBe(0);
-      expect(dayjs.duration(1, "day").get(unit)).toBe(0);
+  it("Should count the quarter and the date, which Day.js gives NaN for", () => {
+    // NOTE: A difference from Day.js: the date spells days (as in `add` and `diff`) and a quarter
+    // is three months.
+    for (const [unit, same] of [
+      ["quarter", { months: 3 }],
+      ["q", { months: 3 }],
+      ["date", { days: 1 }],
+      ["D", { days: 1 }],
+    ] as const) {
+      expect(dayjs.duration(1, <never>unit).asMilliseconds()).toBeNaN();
+      expect(yuga.duration(1, unit).toISOString()).toBe(yuga.duration(same).toISOString());
     }
   });
 
@@ -1199,8 +1194,8 @@ describe("duration never throws", () => {
     expect(one.add(1, <never>"bogus").valueOf()).toBeNaN();
     expect(one.subtract(1, <never>"bogus").valueOf()).toBeNaN();
     // NOTE: An ISO week is a week.
-    expect(yuga.duration(1, <never>"isoWeek").as("days")).toBe(7);
-    expect(one.add(1, <never>"isoWeeks").as("hours")).toBe(169);
+    expect(yuga.duration(1, "isoWeek").as("days")).toBe(7);
+    expect(one.add(1, "isoWeeks").as("hours")).toBe(169);
   });
 
   it("Should humanize an invalid or a huge duration", () => {
@@ -1502,7 +1497,7 @@ describe("invalid durations (#495)", () => {
     ["a NaN number", () => yuga.duration(NaN)],
     ["an infinite number", () => yuga.duration(Infinity)],
     ["a number of an unknown unit", () => yuga.duration(1, <never>"bogus")],
-    ["a number of a quarter", () => yuga.duration(1, "quarter" as never)],
+    ["a number of a fortnight", () => yuga.duration(1, "fortnight" as never)],
     ["null", () => yuga.duration(<never>null)],
     ["a boolean", () => yuga.duration(<never>true)],
     ["null with a unit", () => yuga.duration(<never>null, "days")],
@@ -1736,5 +1731,46 @@ describe("duration passed to map", () => {
       1000, 2000, 3000,
     ]);
     expect(["P1D", "P2D"].map(create).map((item) => item.asDays())).toEqual([1, 2]);
+  });
+});
+
+// NOTE: Every unit `yuga.Unit` spells that is a length, `"date"` is a day and a quarter three months.
+describe("duration units that spell a day, a quarter or a week", () => {
+  const dates = ["D", "date", "dates", "Date", "Dates", "DATE", "DATES"] as const;
+  const quarters = ["q", "Q", "quarter", "quarters", "Quarter", "QUARTER", "QUARTERS"] as const;
+  const made = yuga.duration(2, "day");
+
+  it.each(dates)("should read %s as days", (unit) => {
+    expect(yuga.duration(2, unit).toISOString()).toBe("P2D");
+    expect(yuga.duration({ [unit]: 2 }).toISOString()).toBe("P2D");
+    expect(made.add(1, unit).toISOString()).toBe("P3D");
+    expect(made.subtract(1, unit).toISOString()).toBe("P1D");
+    expect(made.as(unit)).toBe(2);
+    expect(made.get(unit)).toBe(2);
+  });
+
+  it.each(quarters)("should read %s as three months", (unit) => {
+    expect(yuga.duration(2, unit).toISOString()).toBe("P6M");
+    expect(yuga.duration({ [unit]: 2, month: 1 }).toISOString()).toBe("P7M");
+    expect(yuga.duration({ month: 1, [unit]: 2 }).toISOString()).toBe("P7M");
+    expect(made.add(1, unit).toISOString()).toBe("P3M2D");
+    expect(yuga.duration(6, "months").as(unit)).toBe(2);
+    // NOTE: A duration has no quarter part.
+    expect(yuga.duration(7, "months").get(<never>unit)).toBeNaN();
+  });
+
+  it.each(["MS", "S", "H", "W", "Y", "isoWeek", "isoweeks", "IsoWeek"] as const)(
+    "should type and read %s",
+    (unit) => {
+      expect(yuga.duration(1, unit).isValid()).toBe(true);
+      expect(made.add(1, unit).subtract(1, unit).as(unit)).toBeGreaterThan(0);
+    }
+  );
+});
+
+describe("a duration object of quarters", () => {
+  it("should count them alone, and none when the value is undefined", () => {
+    expect(yuga.duration({ quarter: 1 }).toISOString()).toBe("P3M");
+    expect(yuga.duration({ quarter: undefined, day: 1 }).toISOString()).toBe("P1D");
   });
 });
