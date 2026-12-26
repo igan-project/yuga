@@ -141,6 +141,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       observable: {
+        Requires: Id;
         Factory: {
           /**
            * A source that emits the time at each wall-clock boundary of a unit: every new second,

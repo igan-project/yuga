@@ -114,6 +114,10 @@ export interface CustomChronology {
 
 declare module "yugajs" {
   export namespace yuga {
+    export interface AddonKinds<Ids extends string> {
+      customChronology: { Requires: Id };
+    }
+
     export interface Definitions<
       Ids extends string = never,
       // oxlint-disable-next-line no-unused-vars

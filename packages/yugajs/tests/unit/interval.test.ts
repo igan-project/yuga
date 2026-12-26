@@ -3698,3 +3698,13 @@ describe.runIf(isNode)("intervals of another copy of yugajs", () => {
       expect(here.isInterval(value)).toBe(false);
   });
 });
+
+describe("interval length in the date's spellings", () => {
+  // NOTE: `length` is `diff`, which counts days for them (Day.js's `diff` gives milliseconds).
+  it.each(["D", "date", "dates", "DATE"] as const)("should count days for %s", (unit) => {
+    const span = core.with(interval).interval("2024-03-09T12:00", "2024-03-12T00:00");
+
+    expect(span.length(unit)).toBe(span.length("day"));
+    expect(span.length(unit, true)).toBe(span.length("day", true));
+  });
+});

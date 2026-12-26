@@ -11,6 +11,14 @@ const localeWeek = ({ $ }: yuga.Factory, instance: yuga.Yuga, locale: yuga.Local
 
 type Id = "advancedFormat" | "zoneNames" | "format" | "locales";
 
+declare module "yugajs" {
+  export namespace yuga {
+    export interface AddonKinds<Ids extends string> {
+      advancedFormat: { Requires: Id };
+    }
+  }
+}
+
 /**
  * Day.js's `advancedFormat` tokens that the core doesn't format (`Q` and `Do` are in the core, `w`,
  * `ww`, `W` and `WW` in `yugajs/addons/weeks`):

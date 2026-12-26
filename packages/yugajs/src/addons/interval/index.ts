@@ -41,7 +41,8 @@ declare module "yugajs" {
       readonly end: yugaType.Yuga<Ids>;
 
       /**
-       * The length in a unit, `end.diff(start, unit, float)`. `NaN` when invalid.
+       * The length in a unit, `end.diff(start, unit, float)`. `NaN` when invalid. The date's
+       * spellings (`"date"`, `"D"`) count days.
        */
       length(unit?: yugaType.Unit, float?: boolean): number;
       /**
@@ -218,6 +219,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       interval: {
+        Requires: Id;
         Locale: {
           /**
            * The patterns of `interval.formatRange()` in CLDR's words, from a pack
