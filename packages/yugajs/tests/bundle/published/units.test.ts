@@ -26,7 +26,7 @@ const approved = [
     reason: "open: a duration's units lack spellings that work",
   },
   {
-    call: /^span\.get\("([Dd](ate|ATE)[sS]?|[Qq](uarter|UARTER)[sS]?|D|q|Q)"\)$/,
+    call: /^span\.get\("([Dd](ate|ATE)[sS]?|(quarter|Quarter|QUARTER)[sS]?|D|q|Q)"\)$/,
     reason: "open: `get` gives 0 for these, `NaN` for a unit it doesn't know",
   },
   {
