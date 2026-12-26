@@ -71,6 +71,8 @@ export const strict: ts.CompilerOptions = {
   target: ts.ScriptTarget.ES2022,
   strict: true,
   noEmit: true,
+  // NOTE: TypeScript's own libraries aren't ours to check, and every program would check them.
+  skipDefaultLibCheck: true,
 };
 
 const hosts = new Map<string, ts.CompilerHost>();

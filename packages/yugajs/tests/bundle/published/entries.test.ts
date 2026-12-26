@@ -34,7 +34,7 @@ const specifiers = Object.entries(packageJson.exports).flatMap(([subpath, target
     .toSorted();
 
   return (full || !subpath.startsWith("./locale/") ? names : names.slice(0, 1)).map(
-    (name) => `yugajs${subpath.slice(1).replace("*", name)}`
+    (name) => `yugajs${subpath.slice(1).replaceAll("*", name)}`
   );
 });
 const files = specifiers.map((specifier, i) =>
@@ -102,6 +102,7 @@ describe("Every entry compiles alone", () => {
                 target: "es2022",
                 strict: true,
                 noEmit: true,
+                skipDefaultLibCheck: true,
               },
               files: [join(app.folder, `entries/${i}.ts`)],
             })
