@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 
 /**
  * The extensions an import may leave out, and the files a folder stands for.
@@ -106,13 +106,210 @@ export const foldersUp = (folder: string): string[] => {
 };
 
 /**
- * The file an import in `from` reads, when it is one of the project: a relative specifier, or an
- * alias of the nearest `tsconfig.json` or `jsconfig.json`.
+ * A `package.json`, the fields the codemod reads.
  */
-export const resolveImport = (from: string, specifier: string): string | undefined => {
-  if (/^\.{1,2}(\/|$)/.test(specifier)) {
-    return fileOf(resolve(dirname(from), specifier));
+interface Manifest {
+  name?: string;
+  workspaces?: string[] | { packages?: string[] };
+  exports?: Exported;
+  source?: string;
+  types?: string;
+  typings?: string;
+  module?: string;
+  main?: string;
+}
+type Exported = string | null | readonly Exported[] | { [key: string]: Exported };
+
+const manifestOf = (folder: string): Manifest | undefined => {
+  try {
+    return JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
+  } catch {
+    return undefined;
   }
+};
+
+const foldersIn = (folder: string): string[] =>
+  existsSync(folder)
+    ? readdirSync(folder, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && !/^(node_modules|\..*)$/.test(entry.name))
+        .map((entry) => join(folder, entry.name))
+    : [];
+
+/**
+ * The folders a workspace pattern (`packages/*`, `apps/**`) names.
+ */
+const expand = (folder: string, [part, ...rest]: string[]): string[] => {
+  if (part === undefined) {
+    return [folder];
+  }
+  if (part === "**") {
+    return [
+      ...expand(folder, rest),
+      ...foldersIn(folder).flatMap((child) => expand(child, [part, ...rest])),
+    ];
+  }
+  if (part.includes("*")) {
+    const name = new RegExp(`[\\\\/]${part.replaceAll("*", "[^\\\\/]*")}$`);
+    return foldersIn(folder)
+      .filter((child) => name.test(child))
+      .flatMap((child) => expand(child, rest));
+  }
+  return expand(join(folder, part), rest);
+};
+
+export interface Workspace {
+  root: string;
+  /**
+   * The folder of each package, by name.
+   */
+  packages: Map<string, string>;
+}
+
+/**
+ * The patterns of the workspace rooted at `folder`: `pnpm-workspace.yaml` or `package.json`.
+ */
+const patternsOf = (folder: string): string[] | undefined => {
+  const yaml = join(folder, "pnpm-workspace.yaml");
+  if (isFile(yaml)) {
+    const list = /^packages:[^\n]*\n((?:[ \t]+-[^\n]*\n?|[ \t]*(?:#[^\n]*)?\n)*)/m.exec(
+      readFileSync(yaml, "utf8")
+    )?.[1];
+    return [...(list ?? "").matchAll(/^[ \t]+-[ \t]*["']?([^"'\s#]+)/gm)].map((match) => match[1]!);
+  }
+  const workspaces = manifestOf(folder)?.workspaces;
+  return Array.isArray(workspaces) ? workspaces : workspaces?.packages;
+};
+
+/**
+ * The workspace `from` is in.
+ */
+export const workspaceOf = (from: string): Workspace | undefined => {
+  for (const root of foldersUp(dirname(resolve(from)))) {
+    const patterns = patternsOf(root);
+    if (patterns === undefined) {
+      continue;
+    }
+    const folders = (negated: boolean): string[] =>
+      patterns
+        .filter((pattern) => pattern.startsWith("!") === negated)
+        .flatMap((pattern) =>
+          expand(
+            root,
+            pattern
+              .replace(/^!?(\.\/)?/, "")
+              .replace(/\/$/, "")
+              .split("/")
+          )
+        );
+    const excluded = new Set(folders(true));
+    const packages = new Map<string, string>();
+    for (const folder of folders(false)) {
+      const name = manifestOf(folder)?.name;
+      if (name !== undefined && !excluded.has(folder)) {
+        packages.set(name, folder);
+      }
+    }
+    return { root, packages };
+  }
+  return undefined;
+};
+
+const targetsOf = (exported: Exported): string[] => {
+  if (typeof exported === "string") {
+    return [exported];
+  }
+  if (exported === null) {
+    return [];
+  }
+  if (Array.isArray(exported)) {
+    return exported.flatMap(targetsOf);
+  }
+  const conditions = exported as { [key: string]: Exported };
+  return Object.keys(conditions)
+    .toSorted((a, b) => Number(b === "source") - Number(a === "source"))
+    .flatMap((key) => targetsOf(conditions[key]!));
+};
+
+/**
+ * What `exports` gives for `subpath` (`.` or `./name`).
+ */
+const exportedAt = (exported: Exported, subpath: string): string[] => {
+  const map: { [key: string]: Exported } =
+    typeof exported === "object" &&
+    exported !== null &&
+    !Array.isArray(exported) &&
+    Object.keys(exported).every((key) => key.startsWith("."))
+      ? (exported as { [key: string]: Exported })
+      : { ".": exported };
+  const direct = map[subpath];
+  if (direct !== undefined) {
+    return targetsOf(direct);
+  }
+  for (const [key, value] of Object.entries(map)) {
+    const [prefix = "", suffix] = key.split("*");
+    if (suffix !== undefined && subpath.startsWith(prefix) && subpath.endsWith(suffix)) {
+      const part = subpath.slice(prefix.length, subpath.length - suffix.length);
+      return targetsOf(value).map((target) => target.replaceAll("*", part));
+    }
+  }
+  return [];
+};
+
+const built = /^(\.\/)?(dist|build|lib|out)\//;
+
+/**
+ * The source file a workspace package's entry is written in: an entry in a build folder is looked
+ * up in `src`.
+ */
+const entryOf = (folder: string, subpath: string): string | undefined => {
+  const manifest = manifestOf(folder) ?? {};
+  const targets =
+    manifest.exports !== undefined
+      ? exportedAt(manifest.exports, subpath)
+      : subpath === "."
+        ? [
+            manifest.source,
+            manifest.types,
+            manifest.typings,
+            manifest.module,
+            manifest.main,
+            "index",
+          ].filter((target) => target !== undefined)
+        : [subpath];
+  for (const target of targets) {
+    const inSource = built.test(target)
+      ? target.replace(built, "src/").replace(/(\.d)?\.[cm]?[jt]sx?$/, "")
+      : target;
+    const file = fileOf(resolve(folder, inSource));
+    if (file !== undefined && !built.test(relative(folder, file)) && !file.endsWith(".d.ts")) {
+      return file;
+    }
+  }
+  return undefined;
+};
+
+/**
+ * The workspace package a specifier names, and the path inside it.
+ */
+export const packageImport = (
+  from: string,
+  specifier: string
+): { folder: string; subpath: string } | undefined => {
+  if (/^[./#]/.test(specifier)) {
+    return undefined;
+  }
+  const parts = specifier.split("/");
+  const length = specifier.startsWith("@") ? 2 : 1;
+  const folder = workspaceOf(from)?.packages.get(parts.slice(0, length).join("/"));
+  return folder === undefined
+    ? undefined
+    : { folder, subpath: [".", ...parts.slice(length)].join("/") };
+};
+
+/**
+ * The file an alias of the nearest `tsconfig.json` or `jsconfig.json` names.
+ */
+const aliasImport = (from: string, specifier: string): string | undefined => {
   for (const folder of foldersUp(dirname(resolve(from)))) {
     const config = ["tsconfig.json", "jsconfig.json"]
       .map((name) => join(folder, name))
@@ -150,4 +347,20 @@ export const resolveImport = (from: string, specifier: string): string | undefin
     return undefined;
   }
   return undefined;
+};
+
+/**
+ * The file an import in `from` reads, when it is one of the project: a relative specifier, an alias
+ * of the nearest config, or a package of the workspace.
+ */
+export const resolveImport = (from: string, specifier: string): string | undefined => {
+  if (/^\.{1,2}(\/|$)/.test(specifier)) {
+    return fileOf(resolve(dirname(from), specifier));
+  }
+  const alias = aliasImport(from, specifier);
+  if (alias !== undefined) {
+    return alias;
+  }
+  const found = packageImport(from, specifier);
+  return found && entryOf(found.folder, found.subpath);
 };

@@ -89,6 +89,7 @@ const t = <div dayjs={1}>{dayjs().format()}</div>;
       )
     ).toBe(code`
 import { yuga } from "yugajs";
+// TODO(yuga): yuga is passed on here in a way the codemod can't follow: check where it goes, Day.js's methods and \`instanceof\` differ. https://yuga.igan.dev/about/dayjs-parity/#intentional-differences
 const o = { dayjs: yuga, x: yuga.unix(1) };
 export { yuga as dayjs };
 export { yuga as default };
@@ -1816,7 +1817,7 @@ describe("a spread before a locale object", () => {
 describe("transform, the factory as a class", () => {
   test.each([
     ["x instanceof dayjs", "yuga.isYuga(x)"],
-    ["!(x instanceof dayjs)", "!(yuga.isYuga(x))"],
+    ["!(x instanceof dayjs)", "!yuga.isYuga(x)"],
     ["x instanceof dayjs.Dayjs", "yuga.isYuga(x)"],
     ["x instanceof (dayjs as any).Dayjs", "yuga.isYuga(x)"],
     ["x instanceof dayjs().constructor", "yuga.isYuga(x)"],
@@ -1873,5 +1874,74 @@ describe("transform, a jscodeshift run without what the CLI reads first", () => 
     expect(
       run(`import a from "./missing";\nimport b from "some-package";\n`).output
     ).toBeUndefined();
+  });
+});
+
+const withDayjs = (body: string): string => `import dayjs from "dayjs";\n${body}\n`;
+
+describe("transform, aliases of the factory", () => {
+  test("follows aliases, and aliases of aliases", () => {
+    const { output, reports } = run(
+      withDayjs(
+        `const d = dayjs;\nlet e = d;\nvar f = e as typeof d;\nexport const s = (x: unknown) => d.isDayjs(x) || x instanceof e || !(x instanceof f);\nexport const t = f().tz();\nexport type T = typeof d;`
+      )
+    );
+    expect(output).toContain("d.isYuga(x) || e.isYuga(x) || !f.isYuga(x)");
+    expect(reports).toEqual([expect.stringContaining("tz() without a zone")]);
+  });
+
+  test("follows an alias declared in a function, only there", () => {
+    const output = migrate(
+      withDayjs(
+        `export const a = (x: unknown) => {\n  const d = dayjs;\n  return d.isDayjs(x);\n};\nexport const b = (d: Date) => d.toString();`
+      )
+    );
+    expect(output).toContain("return d.isYuga(x);");
+    expect(output).not.toContain("TODO");
+  });
+
+  test("follows what a destructuring takes", () => {
+    const { output, reports } = run(
+      withDayjs(
+        `const { utc, isDayjs, unix: at } = dayjs;\nexport const s = [utc().toString(), isDayjs(1), at(1)];`
+      )
+    );
+    expect(output).toContain("const { utc, isYuga: isDayjs, unix: at } = yuga;");
+    expect(reports).toEqual([expect.stringContaining("toString()")]);
+  });
+
+  test.each([
+    "let d = dayjs;\nd = other;",
+    "let d;\nd = dayjs;",
+    "f(dayjs);",
+    "new Picker(dayjs);",
+    "export const o = { dayjs };",
+    "export default { lib: dayjs };",
+    "export const list = [dayjs];",
+    "export class A {\n  lib = dayjs;\n}",
+    "window.dayjs = dayjs;",
+    "export const get = () => dayjs;",
+    "export function get() {\n  return dayjs;\n}",
+    "export const f = (d = dayjs) => d;",
+    "export const d = options.lib || dayjs;",
+    "const { tz } = dayjs;",
+    "const { ...rest } = dayjs;",
+    "const [a] = dayjs;",
+  ])("flags where it escapes: %s", (body) => {
+    const { reports } = run(withDayjs(body));
+    expect(reports).toEqual([expect.stringContaining("can't follow")]);
+  });
+
+  test.each([
+    "module.exports = dayjs;",
+    "module.exports = { dayjs };",
+    "exports.lib = dayjs;",
+    "export default dayjs;",
+    "export { dayjs };",
+    "export const lib = dayjs;",
+    "export const f = (dayjs: number) => [dayjs];",
+    "if (dayjs) {\n  dayjs();\n}",
+  ])("doesn't flag: %s", (body) => {
+    expect(run(withDayjs(body)).reports).toEqual([]);
   });
 });

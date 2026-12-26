@@ -122,6 +122,8 @@ import dayjs from "dayjs";
 const day: Dayjs = d.utc("2024-05-15T10:20:30Z");
 const other: Date = new Date(0);
 const values: (Dayjs | Date)[] = [day, other];
+const alias = dayjs;
+const { utc, isDayjs } = dayjs;
 
 console.log(
   JSON.stringify([
@@ -130,6 +132,9 @@ console.log(
     values.map((value) => !(value instanceof d)),
     day.tz("Asia/Tokyo").format("YYYY-MM-DD HH:mm Z"),
     date.utc("2024-05-15T10:20:30Z").add(1, "day").toISOString(),
+    values.map((value) => alias.isDayjs(value) || value instanceof alias),
+    values.map((value) => isDayjs(value)),
+    utc("2024-05-15T10:20:30Z").toISOString(),
   ])
 );
 `,

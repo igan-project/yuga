@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, sep } from "node:path";
 import type { Expression, JSCodeshift, Node, Program } from "jscodeshift";
-import { foldersUp, resolveImport } from "./resolve.ts";
+import { header } from "./module.ts";
+import { foldersUp, packageImport, resolveImport } from "./resolve.ts";
 
 /**
  * What a local module passes on of Day.js, by export name. `default` is the default export, `=` is
@@ -16,6 +17,10 @@ export interface Exports {
    * The exports that hold the factory in a way that can't be followed (an object, a function).
    */
   opaque: string[];
+  /**
+   * The factory comes from the configured module: an earlier run converted the module.
+   */
+  converted?: boolean;
 }
 
 /**
@@ -71,11 +76,31 @@ const required = (node: Loose): string | undefined =>
     : undefined;
 
 /**
+ * Whether `file` is the configured module: the one the run names, or one the codemod wrote.
+ */
+export const isModule = (file: string, module?: string): boolean => {
+  if (file === module) {
+    return true;
+  }
+  try {
+    return readFileSync(file, "utf8").startsWith(header);
+  } catch {
+    return false;
+  }
+};
+
+/**
  * What `file` passes on of Day.js, following its own local imports. `cache` holds the answers, a
  * cycle of modules answers with nothing. `yuga` counts yugajs's factory as Day.js's too: a
  * jscodeshift run converts the wrapper itself at any point.
  */
-export const exportsOf = (j: JSCodeshift, file: string, cache: Wrappers, yuga = false): Exports => {
+export const exportsOf = (
+  j: JSCodeshift,
+  file: string,
+  cache: Wrappers,
+  yuga = false,
+  module?: string
+): Exports => {
   const known = cache[file];
   if (known) {
     return known;
@@ -112,7 +137,17 @@ export const exportsOf = (j: JSCodeshift, file: string, cache: Wrappers, yuga = 
       return { factory: ["yuga"], opaque: [] };
     }
     const target = resolveImport(file, specifier);
-    return target === undefined ? undefined : exportsOf(j, target, cache, yuga);
+    if (target === undefined) {
+      return undefined;
+    }
+    const converted = isModule(target, module);
+    const exports = converted
+      ? { factory: ["yuga"], opaque: [] }
+      : exportsOf(j, target, cache, yuga, module);
+    if (converted || exports.converted) {
+      result.converted = true;
+    }
+    return exports;
   };
 
   const bind = (local: string, imported: string, exports: Exports): void => {
@@ -208,9 +243,9 @@ export const exportsOf = (j: JSCodeshift, file: string, cache: Wrappers, yuga = 
         if (!isNode(init)) {
           continue;
         }
-        const module = required(loose(unwrap(init as object as Node)));
+        const moduleName = required(loose(unwrap(init as object as Node)));
         if (id.type === "ObjectPattern") {
-          const exports = module === undefined ? undefined : from(module);
+          const exports = moduleName === undefined ? undefined : from(moduleName);
           for (const property of id["properties"] as Loose[]) {
             const local = nameOf(property["value"]);
             const key = nameOf(property["key"]);
@@ -231,7 +266,7 @@ export const exportsOf = (j: JSCodeshift, file: string, cache: Wrappers, yuga = 
         if (exports) {
           namespaces.set(name, exports);
         }
-        const what = kind(init);
+        const what = kind(init) === "factory" && reassigned.has(name) ? "opaque" : kind(init);
         if (what !== undefined) {
           (what === "factory" ? factories : opaque).add(name);
           if (exported) {
@@ -249,13 +284,37 @@ export const exportsOf = (j: JSCodeshift, file: string, cache: Wrappers, yuga = 
       }
     } else if (statement.type === "TSImportEqualsDeclaration") {
       const reference = statement["moduleReference"] as Loose;
-      const module = nameOf(reference["expression"]);
+      const moduleName = nameOf(reference["expression"]);
       const name = nameOf(statement["id"]);
-      if (module !== undefined && name !== undefined && from(module)?.factory.includes("=")) {
+      if (
+        moduleName !== undefined &&
+        name !== undefined &&
+        from(moduleName)?.factory.includes("=")
+      ) {
         factories.add(name);
       }
     }
   };
+
+  /**
+   * The names assigned again after they are declared.
+   */
+  const reassigned = new Set<string>();
+  const assignments = (value: Value): void => {
+    if (isList(value)) {
+      value.forEach(assignments);
+    } else if (isNode(value)) {
+      if (value.type === "AssignmentExpression") {
+        reassigned.add(nameOf(value["left"]) ?? "");
+      }
+      for (const [field, child] of Object.entries(value)) {
+        if (field !== "comments" && field !== "loc") {
+          assignments(child);
+        }
+      }
+    }
+  };
+  assignments(statements);
 
   // The bindings first: imports are hoisted, and an export may name what is declared after it.
   for (const statement of statements) {
@@ -359,8 +418,8 @@ export const exportsOf = (j: JSCodeshift, file: string, cache: Wrappers, yuga = 
         nameOf(object["property"]) === "exports";
       if (nameOf(object) === "module" && name === "exports") {
         const value = loose(unwrap(right as object as Node));
-        const module = required(value);
-        const exports = module === undefined ? undefined : from(module);
+        const moduleName = required(value);
+        const exports = moduleName === undefined ? undefined : from(moduleName);
         if (exports) {
           exports.factory.forEach((each) => factory.add(each));
           exports.opaque.forEach((each) => hidden.add(each));
@@ -397,7 +456,7 @@ const stem = (file: string): string =>
 
 /**
  * The wrapper an import that couldn't be resolved may be of: a specifier that isn't an installed
- * package and ends with the wrapper's name.
+ * package and ends with the wrapper's name, or a workspace package with a wrapper in it.
  */
 export const suspectedWrapper = (
   from: string,
@@ -407,14 +466,20 @@ export const suspectedWrapper = (
   if (specifier.startsWith(".") || specifier.startsWith("node:")) {
     return undefined;
   }
-  const parts = specifier.split("/");
-  const name = parts.length > 1 ? parts.at(-1)!.replace(/\.[cm]?[jt]sx?$/, "") : undefined;
-  if (name === undefined) {
-    return undefined;
+  const passes = (file: string): boolean => wrappers[file]!.factory.length > 0;
+  // NOTE: A workspace package whose entry has no source to read: any wrapper in it may be it.
+  const inPackage = packageImport(from, specifier);
+  if (inPackage) {
+    return Object.keys(wrappers).find(
+      (file) => file.startsWith(`${inPackage.folder}${sep}`) && passes(file)
+    );
   }
-  const found = Object.keys(wrappers).find(
-    (file) => stem(file) === name && wrappers[file]!.factory.length > 0
-  );
+  const parts = specifier.split("/");
+  const name = parts.at(-1)!.replace(/\.[cm]?[jt]sx?$/, "");
+  const found =
+    parts.length > 1
+      ? Object.keys(wrappers).find((file) => stem(file) === name && passes(file))
+      : undefined;
   if (found === undefined) {
     return undefined;
   }

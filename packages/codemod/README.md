@@ -108,7 +108,16 @@ imported `dayjs`. This covers default, named and renamed exports, `export *`,
 `export { default } from`, CommonJS, index files, chains of such modules and the `paths` of
 `tsconfig.json` or `jsconfig.json`. Where it can't be followed (the module exports an object or a
 function that holds `dayjs`, an import that doesn't resolve, a namespace or dynamic import, a module
-outside the paths of the run), the file that imports it gets a TODO.
+outside the paths of the run), the file that imports it gets a TODO, and the summary names it.
+
+Aliases in a file (`const d = dayjs`, `const { utc, isDayjs } = dayjs`) are followed too. Where
+`dayjs` goes somewhere else (an argument, an object or class field, a reassigned variable) there is a
+TODO.
+
+A workspace package is followed by its name, through its `exports`, `types` or `main` to the source
+file. The summary also names the files of the same workspace (else package) that import a converted
+module but are outside the paths, with the command that converts them. A later run over them follows
+the converted module.
 
 ## Plugins
 
@@ -139,10 +148,7 @@ format, adding a duration, `duration.format()`, negative or non-ISO durations, `
 - With `advancedFormat`, `buddhistEra` or `localizedFormat`, Day.js's `format()` without a template
   ends a UTC date with `+00:00`; yuga prints `Z`. The module has a TODO for it.
 - `import dayjs = require("dayjs")` is flagged, not rewritten. Other re-exports from `dayjs` and a
-  `declare module` of it are flagged. In one file, code that passes `dayjs` around
-  (`const d = dayjs`) isn't followed.
-- A workspace package of a monorepo that passes `dayjs` on isn't followed to the packages that
-  import it by name.
+  `declare module` of it are flagged.
 - The module is ESM, also in a CommonJS project: `require` of it needs Node.js 22.12 or later.
 
 ## With jscodeshift

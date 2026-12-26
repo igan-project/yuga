@@ -36,7 +36,7 @@ import type {
 import { links, plugins, types } from "./mapping.ts";
 import { isAbsoluteSpecifier, specifierOf, type Install } from "./module.ts";
 import { resolveImport } from "./resolve.ts";
-import { exportsOf, suspectedWrapper, unwrap, type Wrappers } from "./wrappers.ts";
+import { exportsOf, isModule, suspectedWrapper, unwrap, type Wrappers } from "./wrappers.ts";
 
 /**
  * The jscodeshift transform: Day.js to yugajs.
@@ -199,7 +199,7 @@ const chainHas = (node: AstNode, ...names: string[]): boolean => {
 /**
  * The specifiers a source imports, re-exports or requires, without parsing it.
  */
-const specifiersOf = (source: string): string[] =>
+export const specifiersOf = (source: string): string[] =>
   [...source.matchAll(/(?:\bfrom|\brequire\s*\(|\bimport\s*\(?)\s*["']([^"'\n]+)["']/g)].map(
     (match) => match[1]!
   );
@@ -241,12 +241,20 @@ export default function transform(
     let target = resolveImport(file.path, specifier);
     const suspected = target === undefined;
     target ??= suspectedWrapper(file.path, specifier, cache);
-    if (target === undefined) {
+    // NOTE: An import of the configured module itself is converted code.
+    if (target === undefined || isModule(target, options.module)) {
       continue;
     }
-    const exports = exportsOf(api.jscodeshift, target, cache, options.wrappers === undefined);
+    const exports = exportsOf(
+      api.jscodeshift,
+      target,
+      cache,
+      options.wrappers === undefined,
+      options.module
+    );
     if (exports.factory.length + exports.opaque.length > 0) {
-      const outside = options.files !== undefined && !options.files.includes(target);
+      const outside =
+        !exports.converted && options.files !== undefined && !options.files.includes(target);
       locals.set(specifier, { target, ...exports, suspected, outside });
     }
   }
@@ -811,9 +819,6 @@ export default function transform(
     ns = dayjsLocal;
   }
 
-  const programScopeOf = (path: ASTPath<Node>, name: string): boolean =>
-    path.scope.lookup(name) === programScope;
-
   // --- The factory imported from a local module ------------------------------------------------
 
   // The names bound to the factory through a local module: the import stays, the module passes
@@ -921,6 +926,22 @@ export default function transform(
    * The names that are the factory: Day.js's binding, and those of local modules.
    */
   const factories = new Set(wrapped);
+  /**
+   * The scopes that bind each name of `factories` to the factory.
+   */
+  type Scope = typeof programScope;
+  const bindings = new Map<string, Set<Scope>>();
+  const bindIn = (name: string, scope: Scope): void => {
+    factories.add(name);
+    bindings.set(name, (bindings.get(name) ?? new Set<Scope>()).add(scope));
+  };
+  for (const name of wrapped) {
+    bindIn(name, programScope);
+    // NOTE: A `require` in a function binds there.
+    root.find(j.VariableDeclarator, { id: { type: "Identifier", name } }).forEach((path) => {
+      bindIn(name, path.scope.lookup(name));
+    });
+  }
   if (root$ !== undefined) {
     factories.add(root$);
   }
@@ -929,10 +950,72 @@ export default function transform(
    */
   const isFactory = (path: ASTPath<Node>, name: string): boolean =>
     factories.has(name) &&
-    (name === root$ ||
-      programScopeOf(path, name) ||
-      // NOTE: A `require` in a function binds there.
-      root.find(j.VariableDeclarator, { id: { type: "Identifier", name } }).size() === 1);
+    (name === root$ || (bindings.get(name)?.has(path.scope.lookup(name)) ?? false));
+
+  // --- Aliases: `const d = dayjs`, `const { utc, isDayjs } = dayjs` ----------------------------
+
+  const reassignments = root
+    .find(j.AssignmentExpression)
+    .paths()
+    .flatMap((path) => {
+      const name = idName(path.node.left);
+      return name === undefined ? [] : [{ name, scope: path.scope.lookup(name) }];
+    });
+  // What a destructuring takes out of the factory, called without it.
+  const methods = new Set<string>();
+  const notFollowed =
+    "yuga is passed on here in a way the codemod can't follow: check where it goes, Day.js's methods and `instanceof` differ.";
+  const aliased = new Set<Node>();
+  for (let grew = true; grew;) {
+    grew = false;
+    root.find(j.VariableDeclarator).forEach((path) => {
+      const { id, init } = path.node;
+      if (aliased.has(path.node) || !init) {
+        return;
+      }
+      const value = unwrap(init) as AstNode;
+      if (value.type !== "Identifier" || !isFactory(path, value.name)) {
+        return;
+      }
+      aliased.add(path.node);
+      grew = true;
+      if (id.type === "Identifier") {
+        const scope: Scope = path.scope.lookup(id.name);
+        if (reassignments.some((each) => each.name === id.name && each.scope === scope)) {
+          flag(path, "escape", notFollowed, diffs);
+        } else {
+          bindIn(id.name, scope);
+        }
+        return;
+      }
+      if (id.type !== "ObjectPattern") {
+        flag(path, "escape", notFollowed, diffs);
+        return;
+      }
+      for (const property of id.properties) {
+        const key =
+          (property.type === "ObjectProperty" || property.type === "Property") && !property.computed
+            ? idName(property.key)
+            : undefined;
+        if (
+          key === undefined ||
+          /^(tz|locale|updateLocale|extend|Dayjs|prototype|Ls)$/.test(key) ||
+          !("value" in property)
+        ) {
+          flag(path, "escape", notFollowed, diffs);
+          continue;
+        }
+        const local = idName(property.value);
+        if (key === "isDayjs") {
+          property.key = j.identifier("isYuga");
+          property.shorthand = false;
+          changed = true;
+        } else if (local !== undefined) {
+          methods.add(local);
+        }
+      }
+    });
+  }
 
   // --- `instanceof` ---------------------------------------------------------------------------
 
@@ -978,7 +1061,15 @@ export default function transform(
           [left]
         );
         call.loc = path.node.loc;
-        path.replace(call);
+        const parent: AstNode = path.parent.node;
+        // NOTE: The whole `!(…)` is printed anew, without the parentheses the call doesn't need.
+        if (parent.type === "UnaryExpression" && parent.operator === "!") {
+          const negation = j.unaryExpression("!", call);
+          negation.comments = parent.comments;
+          path.parent.replace(negation);
+        } else {
+          path.replace(call);
+        }
         changed = true;
       }
       return;
@@ -1802,7 +1893,9 @@ export default function transform(
    */
   const fromYuga = (path: ASTPath<Node>, node: AstNode): boolean => {
     let current: AstNode = node;
+    let called = false;
     for (;;) {
+      called ||= current.type === "CallExpression";
       if (current.type === "CallExpression") {
         current = current.callee;
       } else if (
@@ -1816,7 +1909,10 @@ export default function transform(
       ) {
         current = current.expression;
       } else {
-        return current.type === "Identifier" && isFactory(path, current.name);
+        return (
+          current.type === "Identifier" &&
+          (isFactory(path, current.name) || (called && methods.has(current.name)))
+        );
       }
     }
   };
@@ -2071,6 +2167,86 @@ export default function transform(
         );
       }
     });
+  }
+
+  // --- Where the factory escapes ---------------------------------------------------------------
+
+  /**
+   * `module.exports`, `module.exports.name` and `exports.name`.
+   */
+  const isCommonjsExport = (node: AstNode): boolean =>
+    node.type === "MemberExpression" &&
+    (idName(node.object) === "module"
+      ? idName(node.property) === "exports"
+      : idName(node.object) === "exports" || isCommonjsExport(node.object));
+  /**
+   * Whether the codemod follows the factory, or nothing is kept of it, where `path` reads it.
+   */
+  const isFollowed = (path: ASTPath<Node>): boolean => {
+    let current = path;
+    while (
+      /^(TSAsExpression|TSSatisfiesExpression|TSNonNullExpression|TSTypeAssertion|ParenthesizedExpression)$/.test(
+        current.parent.node.type
+      )
+    ) {
+      current = current.parent;
+    }
+    const node: Node = current.node;
+    const parent: AstNode = current.parent.node;
+    switch (parent.type) {
+      case "MemberExpression":
+      case "OptionalMemberExpression":
+      case "VariableDeclarator":
+      case "BinaryExpression":
+      case "UnaryExpression":
+      case "ExpressionStatement":
+      case "IfStatement":
+        return true;
+      case "CallExpression":
+      case "OptionalCallExpression":
+      case "NewExpression":
+        return parent.callee === node;
+      case "AssignmentExpression":
+        return parent.left === node || isCommonjsExport(parent.left);
+      case "ObjectProperty":
+      case "Property": {
+        const object = current.parent.parent;
+        const holder: AstNode | undefined = object.parent?.node;
+        return (
+          object.node.type === "ObjectPattern" ||
+          (holder?.type === "AssignmentExpression" && isCommonjsExport(holder.left))
+        );
+      }
+      case "FunctionDeclaration":
+      case "FunctionExpression":
+      case "ArrowFunctionExpression":
+        // NOTE: `() => dayjs` passes it on, a parameter of the name doesn't.
+        return "body" in parent && parent.body !== node;
+      case "AssignmentPattern":
+        return parent.left === node;
+      default:
+        // NOTE: Exports are followed where they are imported, types keep nothing.
+        return /^(Export|TS|Import|Class(Declaration|Expression)|RestElement)/.test(parent.type);
+    }
+  };
+  for (const name of factories) {
+    root
+      .find(j.Identifier, { name })
+      .filter((path) => {
+        if (own.has(path.node) || !isReference(path)) {
+          return false;
+        }
+        const scope = path.scope.lookup(name);
+        // NOTE: The factory's new name isn't declared yet, a shadowing binding is.
+        return name === root$
+          ? !scope || scope === programScope
+          : (bindings.get(name)?.has(scope) ?? false);
+      })
+      .forEach((path) => {
+        if (!isFollowed(path)) {
+          flag(path, "escape", notFollowed, diffs);
+        }
+      });
   }
 
   // --- 8. The yugajs imports ------------------------------------------------------------------
