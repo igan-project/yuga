@@ -35,10 +35,11 @@ interface Config {
  * A `tsconfig.json`: JSON with comments and trailing commas.
  */
 const parseJsonc = (text: string): Config => {
-  const plain = text.replaceAll(
-    /("(?:\\.|[^"\\])*")|\/\/.*|\/\*[\s\S]*?\*\/|,(?=(?:\s|\/\/.*\n|\/\*[\s\S]*?\*\/)*[}\]])/g,
-    (_, string: string | undefined) => string ?? ""
-  );
+  // NOTE: Comments first, then the commas before a closing bracket, strings kept as they are.
+  const keep = (_: string, string: string | undefined): string => string ?? "";
+  const plain = text
+    .replaceAll(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, keep)
+    .replaceAll(/("(?:\\.|[^"\\])*")|,(?=\s*[\]}])/g, keep);
   return JSON.parse(plain);
 };
 
@@ -328,8 +329,7 @@ const aliasImport = (from: string, specifier: string): string | undefined => {
               {
                 length: prefix.length,
                 targets: targets.map((target) =>
-                  target.replace(
-                    "*",
+                  target.replaceAll("*", () =>
                     specifier.slice(prefix.length, specifier.length - suffix.length)
                   )
                 ),
