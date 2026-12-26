@@ -118,6 +118,9 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
 
       const unit = shortUnit(uglyUnit);
 
+      // NOTE: An unknown unit.
+      if (!unit) return derive(this, NaN);
+
       // NOTE: A bigint is its number.
       value = toNumber(value);
 
@@ -149,12 +152,9 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       if (unit === "d") {
         // NOTE: Moves within the current Sunday to Saturday week.
         wall[2] += value - this.d;
-      } else if (unit in index) {
-        // NOTE: Out of range values overflow the same as `Date`'s setters (`date(32)`, `hour(25)`).
-        wall[index[<keyof yuga.Utils["wall"]>unit]] = value!;
       } else {
-        // NOTE: An unknown unit.
-        return derive(this, NaN);
+        // NOTE: Out of range values overflow the same as `Date`'s setters (`date(32)`, `hour(25)`).
+        wall[index[unit]] = value!;
       }
 
       return derive(this, wallEpoch(this, wall, this.$z, this));

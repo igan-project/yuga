@@ -75,7 +75,7 @@ const firstInstall = (installs: readonly Install[]): Install | undefined =>
 const noop = (): void => {};
 
 const installsOf = (files: string[]): { installs: Install[]; users: Install[] } => {
-  const jscodeshift = createRequire(import.meta.url)("jscodeshift") as typeof import("jscodeshift");
+  const jscodeshift: typeof import("jscodeshift") = createRequire(import.meta.url)("jscodeshift");
   const api = {
     jscodeshift,
     j: jscodeshift,
@@ -106,7 +106,7 @@ const installsOf = (files: string[]): { installs: Install[]; users: Install[] } 
 const summarize = (log: string): string[] => {
   const counts = new Map<string, number>();
   for (const line of log.split("\n").filter(Boolean)) {
-    const { code } = JSON.parse(line) as { code: string };
+    const { code }: { code: string } = JSON.parse(line);
     counts.set(code, (counts.get(code) ?? 0) + 1);
   }
   const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
@@ -188,13 +188,15 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
   }
 
   // NOTE: jscodeshift is CommonJS, its Runner is not part of the package's main export.
-  const { run: runJscodeshift } = createRequire(import.meta.url)("jscodeshift/src/Runner.js") as {
+  const {
+    run: runJscodeshift,
+  }: {
     run: (
       transform: string,
       paths: string[],
       options: Record<string, string | string[] | boolean | number | undefined>
     ) => Promise<{ ok: number; nochange: number; skip: number; error: number }>;
-  };
+  } = createRequire(import.meta.url)("jscodeshift/src/Runner.js");
   const folder = mkdtempSync(`${tmpdir()}/yugajs-migrate-`);
   const log = `${folder}/findings.jsonl`;
   appendFileSync(log, "");

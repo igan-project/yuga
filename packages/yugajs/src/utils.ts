@@ -126,7 +126,7 @@ const scan = (text: string, end = text.length): Wall | undefined => {
 // factory has its own hooks.
 export const createUtils = (settings: Settings): yuga.Utils => {
   const utils = <yuga.Utils>{
-    unit: <yuga.Utils["unit"]>shortUnit,
+    unit: shortUnit,
     number: toNumber,
     wall: wallIndex,
     weekStart: weekStartOf,

@@ -3,7 +3,7 @@ import { diff } from "yugajs/addons/diff";
 import { format as formatAddon } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
 import { weekOfYear } from "../../shared/week-year.js";
-import type { Writable } from "../../internal.js";
+import { hasCalendar, type Writable } from "../../internal.js";
 import { dayOf, isoOf } from "./days.js";
 
 type Instance = yugaType.Yuga;
@@ -753,7 +753,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
         unit?: yugaType.Unit
       ) {
         const p = valid(this);
-        const short = typeof value === "object" ? null : factory.$.unit(<string>unit);
+        const short = typeof value === "object" ? null : factory.$.unit(unit ?? "");
 
         // NOTE: Days and weeks are the same wall-clock time of another custom day, core adds them to
         // the ISO wall clock, whose time isn't that of the periods.
@@ -813,8 +813,10 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
         if (!paramsOf(this.$k)) return Reflect.apply(chronology.f!, this, [id]);
         if (id === undefined) return "iso8601";
 
-        const result = <Instance>(
-          Reflect.apply(chronology.f!, (<WithPeriods>this).withoutPeriods(), [id])
+        const result: Instance = Reflect.apply(
+          chronology.f!,
+          (<WithPeriods>this).withoutPeriods(),
+          [id]
         );
 
         return result.$k === "iso8601" || result.$k === "gregory" ? this : invalid(this);
@@ -844,7 +846,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: Without the hooks installed (a calendar hook of another addon replaced them) the
       // fields would be the real ones, which isn't an instance with periods.
-      return !p || !iso || !result.$v || <number>(<Writable>(<yugaType.Yuga>result)).$c?.length > 10
+      return !p || !iso || !result.$v || hasCalendar(result)
         ? result
         : <WithPeriods>invalid(result);
     };

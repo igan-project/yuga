@@ -35,13 +35,13 @@ export const valueOfAdd = (
   prefer?: boolean
 ): number => {
   const number = toNumber(value);
-  const unit = shortUnit(<yuga.Unit>uglyUnit);
+  const unit = shortUnit(uglyUnit);
   // NOTE: Hours, minutes, seconds and milliseconds (or a missing unit) are absolute time, the same
   // as Day.js. perf, comparing the unit is faster than looking it up in `lengths`.
   const isDays = unit === "w" || unit === "d" || unit === "D";
 
   if (!isDays && unit !== "y" && unit !== "q" && unit !== "M")
-    return timeClip(instance.$e + number * (lengths[unit] ?? (uglyUnit == null ? 1 : NaN)));
+    return timeClip(instance.$e + number * (lengths[unit!] ?? (uglyUnit == null ? 1 : NaN)));
 
   const days = Math.round(number * (unit === "w" ? 7 : 1));
 

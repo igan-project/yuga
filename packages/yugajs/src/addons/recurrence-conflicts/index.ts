@@ -1259,7 +1259,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       if (Array.isArray(other)) {
         if (other.length > listCap) return [];
 
-        return Array.from(<yugaType.AnyRecurrence[]>other).map((rule) => this.conflicts(rule));
+        return Array.from<yugaType.AnyRecurrence>(other).map((rule) => this.conflicts(rule));
       }
 
       const result: Conflict = { conflict: false, decided: false, at: null, method: "generated" };

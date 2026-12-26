@@ -172,7 +172,7 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
   (_, Class, factory) => {
     // NOTE: A factory made by `with` is a subclass of core's own class, whichever factory it is
     // installed on, and core's class holds the root factory.
-    const core = <Class>Object.getPrototypeOf(Class);
+    const core: Class = Object.getPrototypeOf(Class);
 
     onFactory.f = register;
 

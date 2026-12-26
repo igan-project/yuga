@@ -120,11 +120,12 @@ let cached = 0;
  * NOTE: perf, small enough to inline: the spellings read before (any casing) are one load, the
  * others go through `slowUnit`.
  */
-export const shortUnit = (uglyUnit: string): yuga.Unit.Short => {
-  // NOTE: perf, statements: as one expression it is 10% slower where it is inlined.
-  const unit = shortUnits[uglyUnit] ?? spellings[uglyUnit];
+export const shortUnit = (uglyUnit: string | undefined): yuga.Unit.Short | null => {
+  // NOTE: perf, statements: as one expression it is 10% slower where it is inlined. A missing
+  // unit is in neither table, `slowUnit` gives it `null`.
+  const unit = shortUnits[uglyUnit!] ?? spellings[uglyUnit!];
 
-  return unit !== undefined ? unit : <yuga.Unit.Short>slowUnit(uglyUnit);
+  return unit !== undefined ? unit : slowUnit(uglyUnit);
 };
 
 /**
@@ -135,9 +136,7 @@ export const shortUnit = (uglyUnit: string): yuga.Unit.Short => {
  * in `spellings` once. Units can be user input, so unknown ones are never cached and the memo is
  * capped.
  */
-const slowUnit = (uglyUnit: string): yuga.Unit.Short | null => {
-  // NOTE: Typed as a unit though it is `null` for none: the callers index tables of units with it,
-  // where `null` is a miss, and the public `unit` util is typed with the `null`.
+const slowUnit = (uglyUnit: string | undefined): yuga.Unit.Short | null => {
   if (!uglyUnit) return null;
 
   const lower = uglyUnit.toLowerCase();
@@ -797,7 +796,7 @@ export const wallOfMatch = (
       ~~match[5]! - (match[8] ? offsetMinutes((utils.offset = match[8])) : 0),
       // NOTE: A leap second (`:60`) is `:59`, the same as Temporal.
       ~~match[6]! - +(match[6] === "60"),
-      ~~(<string>match[7]?.padEnd(match[8] ? 3 : 0, "0").slice(0, 3)),
+      ~~(match[7] ?? "").padEnd(match[8] ? 3 : 0, "0").slice(0, 3),
     ],
     match[8] ? "UTC" : timeZone
   );

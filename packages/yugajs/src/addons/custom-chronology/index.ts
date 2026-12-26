@@ -611,7 +611,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       );
       // NOTE: The milliseconds from the other instance, `NaN` for an invalid pair.
       const gap =
-        !!pick(this.$k) && !exact && factory.$.unit(<string>unit) === "y"
+        !!pick(this.$k) && !exact && factory.$.unit(unit ?? "") === "y"
           ? inheritedDiff.f!.call(this, that, "millisecond")
           : NaN;
 

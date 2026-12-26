@@ -648,7 +648,8 @@ function format(
   const places = wanted >= 0 && wanted <= 9 && Number.isInteger(wanted) ? wanted : 0;
   // NOTE: The rounding of the size, Temporal's by sign (a negative duration's floor is the size's
   // ceil), the default (trunc) for an unknown one.
-  const named = roundingModes.has(<string>o.roundingMode) ? <string>o.roundingMode : "trunc";
+  const asked: string = o.roundingMode ?? "";
+  const named = roundingModes.has(asked) ? asked : "trunc";
   const rounding = negative ? (opposite[named] ?? named) : named;
   // NOTE: Before trim, a template function may set it. A template that isn't a string is the
   // default one.
@@ -911,7 +912,7 @@ export const durationFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
     takePacks(factory, "duration");
     // NOTE: The prototype of the factory's own duration class (`duration` makes one per factory), the
     // addon doesn't export its class. Nothing is shared with another factory.
-    const prototype = <yugaType.Duration<"durationFormat">>Object.getPrototypeOf(create());
+    const prototype: yugaType.Duration<"durationFormat"> = Object.getPrototypeOf(create());
 
     // NOTE: Defined, not assigned: under SES's `lockdown()` the inherited
     // `Object.prototype.toLocaleString` is read-only, and an assignment over it throws.
