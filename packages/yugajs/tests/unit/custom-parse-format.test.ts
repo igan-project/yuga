@@ -6,9 +6,13 @@ import { localizedFormat } from "@/addons/localized-format/index.js";
 import { format as formatAddon } from "@/addons/format/index.js";
 import { yuga as plain, type yuga as yugaType } from "@/index.js";
 import { test } from "@fast-check/vitest";
+import dayjs from "dayjs";
+import dayjsCustomParseFormat from "dayjs/plugin/customParseFormat.js";
 import * as fc from "fast-check";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { stubSystemZone } from "./helpers.js";
+
+dayjs.extend(dayjsCustomParseFormat);
 
 // NOTE: Every other test file that parses formats installs the addon. This one starts with
 // core only, the later blocks use a factory with the addon ("Names that don't match" a second
@@ -588,5 +592,51 @@ describe("The cached system time zone", () => {
 
     // NOTE: It is already June 16th at +14:00.
     expect(yuga("10:00", "HH:mm").format("YYYY-MM-DD HH:mm")).toBe("2024-06-16 10:00");
+  });
+});
+
+describe("A factory of formats passed to map", () => {
+  it("should not read the index as a format", () => {
+    const values = ["2024-01-01", "2024-02-02", "2024-03-03"];
+
+    expect(values.map(yuga).map((instance) => instance.format("YYYY-MM-DD"))).toEqual(values);
+    expect(values.map(yuga.utc).map((instance) => instance.format("YYYY-MM-DD"))).toEqual(values);
+  });
+});
+
+describe("A zero month or day read by a format", () => {
+  const zeros = plain.with(customParseFormat, formatAddon);
+
+  it.each([
+    ["2024-00-10", "YYYY-MM-DD"],
+    ["2024-05-00", "YYYY-MM-DD"],
+    ["1970-00-00", "YYYY-MM-DD"],
+    ["2024-0-0", "YYYY-M-D"],
+    ["24-00-10", "YY-MM-DD"],
+    ["2024 00", "YYYY DD"],
+    ["00/10/2024", "MM/DD/YYYY"],
+    ["00-10", "MM-DD"],
+    ["05-00", "MM-DD"],
+    ["00-00", "MM-DD"],
+    ["00", "MM"],
+    ["00", "DD"],
+  ])("should be the first, or today's without a year, for %s as %s, as Day.js", (text, format) => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 14, 12) });
+    onTestFinished(() => void vi.useRealTimers());
+
+    expect(zeros(text, format).format("YYYY-MM-DD")).toBe(dayjs(text, format).format("YYYY-MM-DD"));
+    expect(zeros(text, format, true).isValid()).toBe(false);
+  });
+
+  it("should be the first for an ordinal day too", () => {
+    expect(zeros("2024 0th", "YYYY Do").format("YYYY-MM-DD")).toBe("2024-01-01");
+    expect(zeros("2024 0th", "YYYY Do", true).isValid()).toBe(false);
+  });
+
+  it("should read MySQL's empty date as the first day of the year 0", () => {
+    const instance = zeros("0000-00-00", "YYYY-MM-DD");
+
+    expect([instance.year(), instance.month(), instance.date()]).toEqual([0, 0, 1]);
+    expect(zeros("0000-00-00", "YYYY-MM-DD", true).isValid()).toBe(false);
   });
 });

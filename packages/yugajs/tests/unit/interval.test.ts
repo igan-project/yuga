@@ -1026,6 +1026,18 @@ describe("Splitting", () => {
   });
 });
 
+describe("count of quarters in years of 13 months", () => {
+  // NOTE: Four a year, the fourth has four months (13 months are not 4 quarters and a third).
+  it("should count four in each year", () => {
+    const start = yuga.utc("2026-09-12").chronology("ethiopic").startOf("year");
+
+    expect(yuga.interval(start, start.add(1, "year")).count("quarter")).toBe(4);
+    expect(yuga.interval(start, start.add(3, "year")).count("quarter")).toBe(12);
+    expect(yuga.interval(start.month(12), start.add(1, "year")).count("quarter")).toBe(1);
+    expect(yuga.interval(start.month(12), start.add(1, "year").add(1)).count("quarter")).toBe(2);
+  });
+});
+
 describe("Changing", () => {
   const value = yuga.interval("2024-05-15T10:00", "2024-05-15T12:00");
 
@@ -3684,5 +3696,15 @@ describe.runIf(isNode)("intervals of another copy of yugajs", () => {
       "2024-01-01/2024-01-10",
     ])
       expect(here.isInterval(value)).toBe(false);
+  });
+});
+
+describe("interval length in the date's spellings", () => {
+  // NOTE: `length` is `diff`, which counts days for them (Day.js's `diff` gives milliseconds).
+  it.each(["D", "date", "dates", "DATE"] as const)("should count days for %s", (unit) => {
+    const span = core.with(interval).interval("2024-03-09T12:00", "2024-03-12T00:00");
+
+    expect(span.length(unit)).toBe(span.length("day"));
+    expect(span.length(unit, true)).toBe(span.length("day", true));
   });
 });

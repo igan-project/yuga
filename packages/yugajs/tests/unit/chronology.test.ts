@@ -182,7 +182,7 @@ describe("chronology", () => {
           zoned.minute,
           zoned.dayOfWeek % 7,
         ]);
-        expect(date.quarter()).toBe(Math.floor((zoned.month - 1) / 3) + 1);
+        expect(date.quarter()).toBe(Math.min(4, Math.floor((zoned.month - 1) / 3) + 1));
         expect(date.dayOfYear()).toBe(zoned.dayOfYear);
         expect(date.isLeapYear()).toBe(zoned.inLeapYear);
         expect(+date).toBe(instant);
@@ -215,12 +215,13 @@ describe("chronology", () => {
         const date = instance(instant, id);
         const zoned = zonedOf(instant, id, calendar);
         const first = (month: number) => zoned.with({ month, day: 1 }).startOfDay();
-        const quarter = zoned.month - ((zoned.month - 1) % 3);
+        // NOTE: Months 10 and later are the fourth quarter, which ends with the year.
+        const quarter = Math.min(10, zoned.month - ((zoned.month - 1) % 3));
         const starts = {
           d: [zoned.startOfDay(), { days: 1 }],
           w: [zoned.subtract({ days: zoned.dayOfWeek % 7 }).startOfDay(), { weeks: 1 }],
           M: [first(zoned.month), { months: 1 }],
-          q: [first(quarter), { months: 3 }],
+          q: [first(quarter), quarter < 10 ? { months: 3 } : { months: zoned.monthsInYear - 9 }],
           y: [first(1), { years: 1 }],
         } as const;
 
@@ -264,6 +265,35 @@ describe("chronology", () => {
         expect(date.chronology("iso8601").year()).toBe(yuga(instant, { zone: id }).year());
       }
     );
+  });
+});
+
+describe("Quarters of years of 13 months", () => {
+  // NOTE: An instance of each in a year of 13 months, the Hebrew, Chinese and Dangi ones leap years.
+  it.each([
+    ["ethiopic", "2026-09-08"],
+    ["ethioaa", "2026-09-08"],
+    ["coptic", "2026-09-08"],
+    ["hebrew", "2024-06-01"],
+    ["chinese", "2023-06-01"],
+    ["dangi", "2023-06-01"],
+  ] as const)("should have four in the %s calendar", (calendar, iso) => {
+    const date = yuga.utc(iso).chronology(calendar);
+    const last = date.month(12);
+    const next = date.month(9).startOf("quarter");
+
+    expect(date.endOf("year").month()).toBe(12);
+    expect(Array.from({ length: 13 }, (_, month) => date.month(month).quarter())).toEqual([
+      1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 4,
+    ]);
+    expect(last.format("Q")).toBe("4");
+    expect(last.startOf("quarter").toISOString()).toBe(next.toISOString());
+    expect(last.endOf("quarter").toISOString()).toBe(date.endOf("year").toISOString());
+    expect(last.endOf("quarter").add(1).toISOString()).toBe(
+      date.endOf("year").add(1).startOf("quarter").toISOString()
+    );
+    expect(last.isSame(next, "quarter")).toBe(true);
+    expect(last.isSame(date.endOf("year").add(1), "quarter")).toBe(false);
   });
 });
 
@@ -424,10 +454,20 @@ describe("Leap months", () => {
         zoned.day,
         zoned.daysInMonth,
         ...ends(() => date.subtract({ days: date.day - 1 }), { months: 1 }),
-        ...ends(
-          () => date.subtract({ days: date.day - 1 }).subtract({ months: (date.month - 1) % 3 }),
-          { months: 3 }
-        ),
+        // NOTE: Months 10 and later are the fourth quarter, which ends with the year.
+        ...(date.month < 10
+          ? ends(
+              () =>
+                date.subtract({ days: date.day - 1 }).subtract({ months: (date.month - 1) % 3 }),
+              { months: 3 }
+            )
+          : [
+              ends(
+                () => date.subtract({ days: date.day - 1 }).subtract({ months: date.month - 10 }),
+                {}
+              )[0],
+              ends(() => date.subtract({ days: date.dayOfYear - 1 }), { years: 1 })[1],
+            ]),
         ...ends(() => date.subtract({ days: date.dayOfYear - 1 }), {
           years: 1,
         }),

@@ -20,8 +20,9 @@ declare module "yugajs" {
         Yuga: {
           /**
            * The difference from a parsable (now when omitted) to the instance in a unit,
-           * milliseconds by default. `NaN` when either is invalid (for every unit, Day.js gives `0`
-           * for months) and for an unknown unit (Day.js gives milliseconds).
+           * milliseconds by default, days for the date's spellings (`"date"`, `"D"`, where Day.js
+           * gives milliseconds). `NaN` when either is invalid (for every unit, Day.js gives `0` for
+           * months) and for an unknown unit (Day.js gives milliseconds).
            *
            * By default it matches Day.js: months, quarters and years use Moment.js's month
            * difference (`2024-05-15` to `2024-01-31` is 3.48 months), days and weeks discount the
@@ -75,7 +76,18 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
 
       const whole = calendar.months?.(a, b) ?? (b.y - a.y) * 12 + (b.M - a.M);
       const anchorOf = (months: number) => valueOfAdd(a, months, "M");
-      const anchor = anchorOf(whole);
+      let anchor = anchorOf(whole);
+      const gap = b.$e - anchor;
+
+      // NOTE: `b` in the second pass of a repeated hour at the anchor's wall time is the anchor, the
+      // gap between them is the change of offset. perf, only an instant within 2 hours after it.
+      if (
+        gap > 0 &&
+        gap <= 72e5 &&
+        gap === (Class.create(anchor, b.$z).utcOffset() - b.utcOffset()) * 6e4
+      )
+        anchor = b.$e;
+
       const behind = b.$e < anchor;
       const anchor2 = anchorOf(whole + (behind ? -1 : 1));
       const result =
@@ -111,7 +123,9 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
 
       ({ float } = options && typeof options === "object" ? options : { float: options });
       // NOTE: perf, a missing unit isn't looked up.
-      const unit = uglyUnit == null ? undefined : shortUnit(uglyUnit);
+      const short = uglyUnit == null ? undefined : shortUnit(uglyUnit);
+      // NOTE: The date's spellings (`"date"`, `"D"`) count days, as `add` moves by them.
+      const unit = short === "D" ? "d" : short;
       let result: number;
 
       // NOTE: An unknown unit is `NaN`, a missing one milliseconds.

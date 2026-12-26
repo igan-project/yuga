@@ -744,7 +744,7 @@ describe("Manipulate", () => {
       expect(+instance.locale(weekStarting(0)).endOf("isoWeek")).toBe(
         +new Date(2024, 4, 19, 23, 59, 59, 999)
       );
-      expect(+instance.endOf("IsoWeeks" as "isoWeek")).toBe(+moment(instance.$e).endOf("isoWeek"));
+      expect(+instance.endOf("IsoWeeks")).toBe(+moment(instance.$e).endOf("isoWeek"));
     });
 
     it("should return the instance for milliseconds, an unknown unit is invalid", () => {

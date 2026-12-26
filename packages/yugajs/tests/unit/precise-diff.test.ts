@@ -1237,12 +1237,15 @@ describe("diff with the exact option", () => {
     });
 
     it("should diff dates in milliseconds, unknown units are NaN", () => {
-      // NOTE: "D" (date) isn't a Temporal unit, it falls back to milliseconds the same as the
-      // default mode. An unknown unit is `NaN` in both.
-      expect(exact("2024-05-15", "2024-05-14", "D")).toBe(864e5);
+      // NOTE: "D" (date) counts days in both modes (Day.js's `diff` gives milliseconds). An unknown
+      // unit is `NaN` in both.
+      expect(exact("2024-05-15", "2024-05-14", "D")).toBe(1);
       expect(exact("2024-05-15", "2024-05-14", "foo" as yugaType.Unit)).toBeNaN();
       expect(yuga("2024-05-15").diff("2024-05-14", "foo" as yugaType.Unit)).toBeNaN();
-      expect(exactInNewYork("2024-03-11", "2024-03-10", "D")).toBe(23 * 36e5);
+      expect(exactInNewYork("2024-03-11", "2024-03-10", "D")).toBe(1);
+      expect(exactInNewYork("2024-03-11", "2024-03-10", "D", true)).toBe(
+        exactInNewYork("2024-03-11", "2024-03-10", "day", true)
+      );
       expect(exact("2024-05-15", "2024-05-14", undefined, true)).toBe(864e5);
     });
 

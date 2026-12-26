@@ -374,9 +374,38 @@ describe("diff", () => {
       const [a, b] = ["2024-05-15 10:20", "2024-05-14 09:10:05"];
 
       expect(yuga(a).diff(b)).toBe(dayjs(a).diff(b));
-      // NOTE: "D" (date) is not a diff unit in Day.js (nor Moment), it is milliseconds.
-      expect(yuga(a).diff(b, "D")).toBe(dayjs(a).diff(b, "D"));
     });
+
+    // NOTE: Day.js (and Moment) give milliseconds for the date's spellings, yuga counts days, as
+    // `add(1, "date")` adds one.
+    it.each(["D", "date", "dates", "Date", "Dates", "DATE", "DATES"] as const)(
+      "should count days for the %s unit",
+      (unit) => {
+        const dates = [
+          [yuga("2024-05-15 10:20"), yuga("2024-05-01 23:00")],
+          // NOTE: Across both changes of the offset, where elapsed days and the wall clock's differ.
+          [
+            zoned("2024-03-11T00:00", "America/New_York"),
+            zoned("2024-03-10T00:00", "America/New_York"),
+          ],
+          [
+            zoned("2024-11-03T00:00", "America/New_York"),
+            zoned("2024-11-04T00:00", "America/New_York"),
+          ],
+          [zoned("2024-01-01T00:00", "Asia/Tokyo"), yuga("2023-01-01T00:00:00Z")],
+        ] as const;
+
+        for (const [a, b] of dates) {
+          expect(a.diff(b, unit)).toBe(a.diff(b, "day"));
+          expect(a.diff(b, unit, true)).toBe(a.diff(b, "day", true));
+          expect(b.diff(a, unit, { float: true })).toBe(b.diff(a, "day", true));
+        }
+
+        expect(yuga("2024-03-11").diff("2024-03-01", unit)).toBe(10);
+        expect(yuga("x").diff("2024-03-01", unit)).toBeNaN();
+        expect(yuga("2024-03-01").diff("x", unit)).toBeNaN();
+      }
+    );
 
     it.each(["Year", "MONTHS", "quarters", "Q", "q", "Days", "WEEK", "hours", "Minute", "seconds"])(
       "should accept the %s unit",
@@ -702,5 +731,37 @@ describe("diff options", () => {
     const b = yuga("2024-01-01T00:00:00Z");
 
     expect(a.diff(b, "day", Object.create({ float: true }))).toBe(a.diff(b, "day", true));
+  });
+});
+
+// NOTE: A start in the second pass of a repeated hour is a whole month, quarter or year before the
+// same wall time, as for Temporal.
+describe("calendar units from a repeated hour", () => {
+  const cases = [
+    ["America/New_York", "2026-11-01T01:30:00"],
+    ["Europe/London", "2026-10-25T01:30:00"],
+    ["Asia/Jerusalem", "2026-10-25T01:30:00"],
+  ] as const;
+
+  it.each(cases)("should count them in %s", (zone, wall) => {
+    for (const disambiguation of ["earlier", "later"] as const) {
+      const repeated = Temporal.PlainDateTime.from(wall).toZonedDateTime(zone, { disambiguation });
+      const others = [{ months: 1 }, { months: 3 }, { years: 1 }, { months: -1 }, { years: -1 }];
+
+      for (const duration of others) {
+        const other = repeated.add(duration);
+
+        for (const unit of ["month", "quarter", "year"] as const) {
+          // NOTE: Temporal counts from the repeated time, the other direction is its negative.
+          const months = repeated.until(other, { largestUnit: "month" }).months;
+          const expected = Math.trunc(months / { month: 1, quarter: 3, year: 12 }[unit]) + 0;
+          const name = `${repeated} ${other} ${unit}`;
+          const forward = yuga(other).diff(yuga(repeated), unit);
+          const back = yuga(repeated).diff(yuga(other), unit);
+
+          expect([name, forward, back]).toEqual([name, expected, 0 - expected]);
+        }
+      }
+    }
   });
 });

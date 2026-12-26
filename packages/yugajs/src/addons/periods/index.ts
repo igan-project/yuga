@@ -93,6 +93,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       periods: {
+        Requires: Id;
         Factory: {
           /**
            * Create an instance whose year, month, day and week start somewhere other than the
@@ -837,6 +838,9 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
     };
 
     factory.periods = (parsable, starts, options) => {
+      // NOTE: A number is no period starts: `Array#map` passes the index, and the array as options.
+      if (typeof starts === "number") starts = options = undefined;
+
       const p = starts === undefined ? read({}) : read(starts);
       const base = factory(<yugaType.Parsable>parsable, <yugaType.Options>options);
       // NOTE: an instance with periods (or a normal one in the ISO calendar) is at its epoch, in the
