@@ -97,7 +97,7 @@ const functionsOf = (setup: string, name: string) => {
   return found.filter(
     ({ path }) =>
       !/\.(apply|call|bind|toString)$/.test(path) &&
-      !byDesign.some((name) => path === `yuga.${name}`)
+      !byDesign.some((method) => path === `yuga.${method}`)
   );
 };
 
