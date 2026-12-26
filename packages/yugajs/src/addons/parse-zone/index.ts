@@ -73,6 +73,9 @@ export const parseZone: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const { $ } = yuga;
 
     yuga.parseZone = (parsable, format, preset, strict) => {
+      // NOTE: A number is no format, the same as `yuga()`: `Array#map` passes the index and the array.
+      if (typeof format === "number") format = preset = undefined;
+
       if (typeof parsable !== "string")
         return (<yugaType.Factory<Id | "customParseFormat">>yuga)(
           parsable,

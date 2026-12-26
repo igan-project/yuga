@@ -1727,3 +1727,14 @@ describe("duration toString", () => {
     expect(value + 1).toBe(936e5 + 1);
   });
 });
+
+describe("duration passed to map", () => {
+  it("should ignore the index, it is no unit", () => {
+    const create = <(input: number | string) => yugaType.Duration<"duration">>yuga.duration;
+
+    expect([1000, 2000, 3000].map(create).map((item) => item.asMilliseconds())).toEqual([
+      1000, 2000, 3000,
+    ]);
+    expect(["P1D", "P2D"].map(create).map((item) => item.asDays())).toEqual([1, 2]);
+  });
+});

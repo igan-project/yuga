@@ -590,3 +590,12 @@ describe("The cached system time zone", () => {
     expect(yuga("10:00", "HH:mm").format("YYYY-MM-DD HH:mm")).toBe("2024-06-16 10:00");
   });
 });
+
+describe("A factory of formats passed to map", () => {
+  it("should not read the index as a format", () => {
+    const values = ["2024-01-01", "2024-02-02", "2024-03-03"];
+
+    expect(values.map(yuga).map((instance) => instance.format("YYYY-MM-DD"))).toEqual(values);
+    expect(values.map(yuga.utc).map((instance) => instance.format("YYYY-MM-DD"))).toEqual(values);
+  });
+});
