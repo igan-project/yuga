@@ -48,10 +48,11 @@ jobs:
             exit 1
           fi
 
-          # NOTE: A forked pull request's commit can be published from `reports/pr-<number>` (see
-          # `fork-reports.yaml`), any other commit through the open pull requests it is the newest of. An
-          # older commit's reports that are ready late don't replace the newest's.
-          numbers="$(jq -r '.[] | capture("^reports/pr-(?<number>[0-9]+)$").number' <<< "${BRANCHES}")"
+          # NOTE: A forked pull request's approved commit is built on `fork/pr-<number>` (see
+          # `fork-ci.yaml`; `reports/pr-<number>` before), any other commit is found through the open
+          # pull requests it is the newest of. An older commit's reports that are ready late don't
+          # replace the newest's.
+          numbers="$(jq -r '.[] | capture("^(fork|reports)/pr-(?<number>[0-9]+)$").number' <<< "${BRANCHES}")"
           if [ -z "${numbers}" ]; then
             numbers="$(gh api "repos/${REPOSITORY}/commits/${SHA}/pulls" \
               --jq ".[] | select(.state == \"open\" and .head.sha == \"${SHA}\") | .number")"
