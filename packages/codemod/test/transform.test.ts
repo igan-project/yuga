@@ -1779,3 +1779,36 @@ const x = dayjs().locale("pirate", { months: [] });
     expect(output).toContain(`const x = yuga().locale("pirate");`);
   });
 });
+
+describe("names that are not identifiers", () => {
+  test("a re-export of the default under a string name stays, with a TODO", () => {
+    const output = migrate(`export { default as "my dayjs" } from "dayjs";\n`);
+
+    expect(output).toContain(`export { default as "my dayjs" } from "dayjs";`);
+    expect(todos(output)).toHaveLength(1);
+  });
+
+  test("an export of the binding under a string name exports yuga under it", () => {
+    expect(migrate(`import dayjs from "dayjs";\nexport { dayjs as "my dayjs" };\n`)).toBe(
+      `import { yuga } from "yugajs";\nexport { yuga as "my dayjs" };\n`
+    );
+  });
+
+  test("an export of a type under a string name is left for the reader", () => {
+    const source = `import { Dayjs } from "dayjs";\nexport { Dayjs as "my type" };\n`;
+
+    expect(() => migrate(source)).not.toThrow();
+    expect(migrate(source)).toContain(`as "my type"`);
+  });
+});
+
+describe("a spread before a locale object", () => {
+  test("date.locale(...a, object) keeps the call, with a TODO", () => {
+    const output = migrate(`import dayjs from "dayjs";\ndayjs().locale(...a, { name: "x" });\n`);
+
+    expect(output).toContain(`yuga().locale(...a, { name: "x" });`);
+    expect(todos(output)).toEqual([
+      "date.locale(name, object) is gone: register the locale with yuga.define({ locales: { name: object } }), then use date.locale(name).",
+    ]);
+  });
+});

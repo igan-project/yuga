@@ -516,7 +516,8 @@ export default function transform(
         parent.type === "ExportSpecifier" &&
         parent.local === path.node &&
         type.top &&
-        !path.parent.parent.node.source
+        !path.parent.parent.node.source &&
+        idName(parent.exported) !== undefined
       ) {
         path.parent.replace(
           j.exportSpecifier.from({
@@ -729,8 +730,10 @@ export default function transform(
       const parent: AstNode = path.parent.node;
       if ((parent.type === "ObjectProperty" || parent.type === "Property") && parent.shorthand) {
         parent.shorthand = false;
-      } else if (parent.type === "ExportSpecifier") {
-        // NOTE: `export { dayjs }` keeps exporting `dayjs`: `export { yuga as dayjs }`.
+      } else if (parent.type === "ExportSpecifier" && idName(parent.exported) !== undefined) {
+        // NOTE: `export { dayjs }` keeps exporting `dayjs`: `export { yuga as dayjs }`. A name
+        // written as a string (`export { dayjs as "my dayjs" }`) stays as it is, only the local
+        // is renamed.
         path.parent.replace(
           j.exportSpecifier.from({
             local: j.identifier(ns),
@@ -1071,7 +1074,7 @@ export default function transform(
       const specifier = node.type === "ImportDeclaration" ? node.specifiers?.[0] : undefined;
       const local = idName(node.type === "ImportDeclaration" ? specifier?.local : node.id);
       const except = node.type === "ImportDeclaration" ? specifier : node;
-      if (local && references(local, except!) > 0) {
+      if (local && except && references(local, except) > 0) {
         flag(
           path,
           "locale-object",
@@ -1262,12 +1265,11 @@ export default function transform(
       }
       return current.type === "Identifier" && current.name === root$;
     };
-    const member = (...parts: string[]): Identifier | MemberExpression =>
-      parts.reduce<Identifier | MemberExpression | undefined>(
-        (object, name) =>
-          object ? j.memberExpression(object, j.identifier(name)) : j.identifier(name),
-        undefined
-      )!;
+    const member = (first: string, ...rest: string[]): Identifier | MemberExpression =>
+      rest.reduce<Identifier | MemberExpression>(
+        (object, name) => j.memberExpression(object, j.identifier(name)),
+        j.identifier(first)
+      );
     const define = (key: Expression, value: Expression, computed: boolean): Statement =>
       j.expressionStatement(
         j.callExpression(member(root$, "define"), [
@@ -1318,7 +1320,7 @@ export default function transform(
           const id = packId(tag);
           call.callee = member(root$, "locale");
           call.arguments = [j.identifier(id)];
-          const following: Statement | undefined = at >= 0 ? list![at + 1] : undefined;
+          const following: Statement | undefined = list && at >= 0 ? list[at + 1] : undefined;
           const setter: AstNode | undefined =
             following?.type === "ExpressionStatement" ? following.expression : undefined;
           if (held?.type === "ExpressionStatement" && at >= 0) {
@@ -1440,7 +1442,7 @@ export default function transform(
         dayjsSource.test(source) &&
         specifiers.length > 0 &&
         specifiers.every((s): s is ExportSpecifier => s.type === "ExportSpecifier") &&
-        specifiers.every((s) => idName(s.local) === "default")
+        specifiers.every((s) => idName(s.local) === "default" && idName(s.exported) !== undefined)
       ) {
         path.node.source = j.stringLiteral(yugaSource);
         path.node.specifiers = specifiers.map((s) =>
