@@ -39,7 +39,7 @@ const cachedUnits: yuga.Unit.Short[] = ["y", "M", "D", "h", "m", "s", "ms", "d"]
 /**
  * The index of a cached unit in the fields of an instance, -1 for the others.
  */
-const fieldIndex = (unit: yuga.Unit.Short): number => cachedUnits.indexOf(unit);
+const fieldIndex = (unit: yuga.Unit.Short | null): number => cachedUnits.indexOf(unit!);
 
 /**
  * The index of every known unit spelling (see `fieldIndex`), -1 for the units that aren't cached
@@ -64,8 +64,8 @@ export const get: Addon<undefined, "get"> = defineAddon<undefined, "get">((_, { 
     function (this: yuga.Yuga, uglyUnit?: yuga.Unit): string | number {
       if (isUndefined(uglyUnit)) return this.toString();
 
-      // NOTE: A spelling that isn't in the table is `undefined`, which is not `>= 0`.
-      const cached = <number>fieldIndexes[uglyUnit];
+      // NOTE: -1 for a spelling that isn't in the table.
+      const cached = fieldIndexes[uglyUnit] ?? -1;
 
       if (cached >= 0) return fieldsOf(this)[cached]!;
 

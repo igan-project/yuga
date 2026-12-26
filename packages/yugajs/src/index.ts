@@ -724,11 +724,12 @@ const make = (
 
   yuga.isYuga = isYuga;
   // NOTE: Each addon that defines something globally adds a handler for its key (`$.definers`).
-  const definers = ($.definers = Object.create(null));
+  const definers: Record<string, ((data: object) => void) | undefined> = ($.definers =
+    Object.create(null));
 
   yuga.define = (definitions) => {
     for (const key in definitions) {
-      const definer = (<Record<string, ((data: object) => void) | undefined>>definers)[key];
+      const definer = definers[key];
 
       if (definer) definer((<Record<string, object>>definitions)[key]!);
       else

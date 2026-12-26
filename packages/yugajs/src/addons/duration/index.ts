@@ -1,5 +1,5 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
-import type { Writable } from "../../internal.js";
+import { hasCalendar } from "../../internal.js";
 import { locales } from "yugajs/addons/locales";
 import {
   relativeWords,
@@ -324,7 +324,7 @@ type Parts = Partial<Record<string, number>>;
 
 // NOTE: The length of any spelling of a unit, normalized the same as the methods' (`"Days"`).
 const lengthOf = (unit: string, factory: yugaType.Factory): number =>
-  lengths[<string>factory.$.unit(unit)]!;
+  lengths[factory.$.unit(unit)!]!;
 
 /**
  * The milliseconds of a number of a unit (`NaN` for an unknown unit, `null` and a boolean, a bigint
@@ -410,7 +410,7 @@ class Duration {
   }
 
   get(unit: yugaType.DurationUnit): number {
-    const key = <string>this.$f.$.unit(unit);
+    const key = this.$f.$.unit(unit);
 
     return key ? part(this, key) : NaN;
   }
@@ -460,8 +460,8 @@ class Duration {
   format(template?: string): string {
     if (!this.isValid()) return invalid;
 
-    return (template || "YYYY-MM-DDTHH:mm:ss").replace(formatPattern, (match, escaped) => {
-      if (escaped) return <string>escaped;
+    return (template || "YYYY-MM-DDTHH:mm:ss").replace(formatPattern, (match, escaped?: string) => {
+      if (escaped) return escaped;
 
       const [key, width] = tokens[match]!;
 
@@ -879,7 +879,7 @@ const moveDate = (
     if (!days && !years !== !months)
       return years ? instance.add(years, "y") : instance.add(months, "M");
 
-    if (<number>(<Writable>instance).$c?.length > 10) {
+    if (hasCalendar(instance)) {
       const wall = instance.utc(true);
       let moved = wall.add(years, "y").add(months, "M");
 

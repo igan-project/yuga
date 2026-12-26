@@ -48,6 +48,10 @@ const parts = (value: base.Yuga) => [value.year(), value.month(), value.date(), 
 const iso = (value: base.Yuga) => value.toISOString();
 
 describe("Year", () => {
+  it("should add milliseconds to a number without a unit", () => {
+    expect(iso(at("2024-08-12", { year: "08-01" }).add(1000))).toBe("2024-08-12T00:00:01.000Z");
+  });
+
   it("should name a year after the calendar year it ends in", () => {
     const value = at("2024-08-12", { year: "08-01" });
 

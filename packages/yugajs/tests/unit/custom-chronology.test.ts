@@ -241,6 +241,10 @@ describe("customChronology", () => {
       expect(at("2024-08-12").chronology()).toBe("fiscal-445");
     });
 
+    it("should diff in milliseconds without a unit", () => {
+      expect(at("2024-08-12T10:20:30").diff(at("2024-08-12T10:20:29"))).toBe(1000);
+    });
+
     it("should keep the time, the day of the week and the ISO views", () => {
       const date = at("2024-08-12T10:20:30");
 
