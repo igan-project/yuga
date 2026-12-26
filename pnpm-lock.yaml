@@ -229,6 +229,9 @@ importers:
         specifier: 17.4.1
         version: 17.4.1(supports-color@7.2.0)
     devDependencies:
+      '@babel/types':
+        specifier: 7.29.18
+        version: 7.29.18
       '@igan/vitest-report':
         specifier: 0.5.0
         version: 0.5.0(vitest@5.1.2)
