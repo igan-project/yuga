@@ -130,7 +130,7 @@ export const boundsOf = (
 ): [number, number] => {
   const unit = shortUnit(uglyUnit);
   const epoch = instance.$e;
-  const size = lengths[unit!]!;
+  const size = unit ? lengths[unit]! : NaN;
 
   // NOTE: Units shorter than a day are absolute time while the offset doesn't change.
   if (size < 864e5) {

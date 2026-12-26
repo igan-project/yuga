@@ -323,8 +323,11 @@ const isoPart = (value: number, suffix: string, flip: boolean): string =>
 type Parts = Partial<Record<string, number>>;
 
 // NOTE: The length of any spelling of a unit, normalized the same as the methods' (`"Days"`).
-const lengthOf = (unit: string, factory: yugaType.Factory): number =>
-  lengths[factory.$.unit(unit)!]!;
+const lengthOf = (unit: string, factory: yugaType.Factory): number => {
+  const short = factory.$.unit(unit);
+
+  return short ? lengths[short]! : NaN;
+};
 
 /**
  * The milliseconds of a number of a unit (`NaN` for an unknown unit, `null` and a boolean, a bigint

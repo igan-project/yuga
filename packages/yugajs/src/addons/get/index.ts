@@ -39,7 +39,8 @@ const cachedUnits: yuga.Unit.Short[] = ["y", "M", "D", "h", "m", "s", "ms", "d"]
 /**
  * The index of a cached unit in the fields of an instance, -1 for the others.
  */
-const fieldIndex = (unit: yuga.Unit.Short | null): number => cachedUnits.indexOf(unit!);
+const fieldIndex = (unit: yuga.Unit.Short | null): number =>
+  unit ? cachedUnits.indexOf(unit) : -1;
 
 /**
  * The index of every known unit spelling (see `fieldIndex`), -1 for the units that aren't cached
