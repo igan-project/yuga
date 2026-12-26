@@ -198,13 +198,13 @@ const patternsOf = (
 
         if (!answer) continue;
 
-        // NOTE: A time of day has a range within a minute (seconds), one moment's pattern would
-        // write its start alone.
+        const { timeStyle, second, fractionalSecondDigits } = options[name]!;
+
+        // NOTE: Seconds are a range within a minute, one moment's pattern would write its start
+        // alone.
         if (
           pair === "moment" &&
-          Object.keys(options[name]!).some((key) =>
-            /^(timeStyle|hour|minute|second|dayPeriod|fractionalSecondDigits)$/.test(key)
-          )
+          (second || fractionalSecondDigits || (timeStyle && timeStyle !== "short"))
         )
           continue;
 
@@ -409,6 +409,21 @@ const packsOf = (
   for (const locale in out)
     for (const key in out[locale]) for (const probe of out[locale][key]!.ks) packKeyOf[probe] = key;
 
+  // NOTE: The places an engine writes apart in a month the pairs don't have.
+  const months = {
+    mac: probes.mac.months,
+    linux: probes.linux.months,
+    firefox: probes.firefox.months,
+    chromium: probes.chromium.months,
+  };
+  const styleOf: { [own: string]: string } = {};
+
+  for (const probe in packKeyOf) {
+    const [locale, name] = probe.split("|");
+
+    styleOf[`${locale}|${name}`] = packKeyOf[probe]!.split(":")[0]!;
+  }
+
   const unrepresented: { [locale: string]: number } = {};
   const needKeys: { [locale: string]: Set<string> } = {};
 
@@ -420,6 +435,19 @@ const packsOf = (
 
       if (key) needKeys[locale].add(key);
       else unrepresented[locale] = (unrepresented[locale] ?? 0) + 1;
+    }
+  }
+
+  for (const [own, hash] of Object.entries(probes.node.months)) {
+    const [locale, name, place] = own.split("|") as [string, string, string];
+    const key = `${styleOf[`${locale}|${name}`]}:${place}`;
+
+    if (!out[locale]?.[key]) continue;
+
+    for (const engine of ["mac", "linux", "firefox", "chromium"] as const) {
+      if (engine === "chromium" && chromiumBad.has(locale)) continue;
+
+      if (months[engine][own] !== hash) (needKeys[locale] ??= new Set()).add(key);
     }
   }
 

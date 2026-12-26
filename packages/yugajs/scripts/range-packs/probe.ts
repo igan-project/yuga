@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium, firefox, webkit } from "playwright";
-import { options, pairs, periodOptions, tagOf, tags } from "./options.ts";
+import { monthDates, monthOptions, options, pairs, periodOptions, tagOf, tags } from "./options.ts";
 
 /**
  * A part of a range: its type, its text and which of the dates it is from.
@@ -30,11 +30,16 @@ type Fields = {
 };
 
 /**
+ * A hash of the ranges an engine writes for all twelve months, by `locale|options|place`.
+ */
+type Months = { [key: string]: number };
+
+/**
  * An engine's answer: the ranges (as text alone for the engines whose parts aren't asked) and the
  * fields of every locale.
  */
-export type Probe = { ranges: Ranges; fields: { [locale: string]: Fields } };
-export type RawProbe = { ranges: { [key: string]: string } };
+export type Probe = { ranges: Ranges; months: Months; fields: { [locale: string]: Fields } };
+export type RawProbe = { ranges: { [key: string]: string }; months: Months };
 
 /**
  * The engines, by the name of their cache file: Node.js, WebKit on macOS and in Linux (a Docker
@@ -52,6 +57,8 @@ type Question = {
   options: { [name: string]: Intl.DateTimeFormatOptions };
   pairs: { [name: string]: [string, string] };
   periodOptions: string[];
+  monthOptions: string[];
+  monthDates: [place: string, start: number, end: number][];
   parts: boolean;
 };
 
@@ -60,6 +67,7 @@ type Question = {
  */
 const ask = (question: Question): Probe | RawProbe => {
   const ranges: { [key: string]: Probe["ranges"][string] | RawProbe["ranges"][string] } = {};
+  const hashes: Months = {};
 
   for (const [locale, tag] of Object.entries(question.tags))
     for (const [name, option] of Object.entries(question.options)) {
@@ -92,7 +100,28 @@ const ask = (question: Question): Probe | RawProbe => {
       }
     }
 
-  if (!question.parts) return { ranges } as RawProbe;
+  for (const [locale, tag] of Object.entries(question.tags))
+    for (const name of question.monthOptions) {
+      const format = new Intl.DateTimeFormat(tag, {
+        ...question.options[name],
+        timeZone: "UTC",
+      });
+
+      for (const [place, start, end] of question.monthDates) {
+        const key = `${locale}|${name}|${place}`;
+        // NOTE: The dash between thin spaces is the pack's `t`, not a pattern: the same here. A
+        // hash (FNV-1a) of the texts of a place, the texts themselves are too much to keep.
+        const text = format.formatRange(start, end).replaceAll("\u2009\u2013\u2009", " \u2013 ");
+        let hash = hashes[key] ?? 2_166_136_261;
+
+        for (let at = 0; at < text.length; at++)
+          hash = Math.imul(hash ^ text.charCodeAt(at), 16_777_619) >>> 0;
+
+        hashes[key] = hash;
+      }
+    }
+
+  if (!question.parts) return { ranges, months: hashes } as RawProbe;
 
   const fields: { [locale: string]: Fields } = {};
   const months = Array.from({ length: 12 }, (_, month) => Date.UTC(2024, month, 15, 12));
@@ -169,7 +198,7 @@ const ask = (question: Question): Probe | RawProbe => {
     };
   }
 
-  return { ranges, fields } as Probe;
+  return { ranges, months: hashes, fields } as Probe;
 };
 
 /**
@@ -244,6 +273,8 @@ export const probe = async (engine: Engine): Promise<void> => {
     options,
     pairs,
     periodOptions,
+    monthOptions,
+    monthDates,
     parts: engine === "node" || engine.startsWith("webkit"),
   };
   let answer: Probe | RawProbe;
