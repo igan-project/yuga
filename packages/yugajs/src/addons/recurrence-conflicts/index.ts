@@ -75,9 +75,13 @@ declare module "yugajs" {
              * (a sweep of the times of the day finds the ones that meet).
              *
              * @example
+             *   ```ts
+             *   const rule = (time: string) => yuga.recurrence("FREQ=DAILY;COUNT=3", `2024-01-01 ${time}`);
+             *   const [standup, review, lunch] = [rule("09:00"), rule("09:00"), rule("12:00")];
              *   yuga.recurrence
-             *     .conflicts([standup, review, lunch])
-             *     .map(({ a, b, at }) => [a, b, at]);
+             *   .conflicts([standup, review, lunch])
+             *   .map(({ a, b, at }) => [a, b, at]);
+             *   ```
              */
             conflicts(rules: readonly AnyRecurrence[]): RecurrencePair<Ids>[];
           };

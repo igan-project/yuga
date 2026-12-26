@@ -1084,7 +1084,9 @@ declare namespace yuga {
      * The same moment in another time zone (an IANA name, or an offset such as `"+05:30"`).
      *
      * @example
+     *   ```ts
      *   yuga("2024-05-15T10:00:00Z").tz("Asia/Tokyo").hour(); // 19
+     *   ```
      *
      *   NOTE: An unknown time zone is an invalid instance (Day.js and Temporal throw a `RangeError`).
      *
@@ -1355,8 +1357,10 @@ declare namespace yuga {
      * with an offset) keep their moment.
      *
      * @example
+     *   ```ts
      *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").hour(); // 10
      *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").utc().hour(); // 1
+     *   ```
      *
      *   NOTE: An unknown time zone is an invalid instance (Day.js throws a `RangeError`), the same
      *   as the `zone` option.
@@ -1454,6 +1458,8 @@ declare namespace yuga {
      *   error. The other way, more to fewer, is fine.
      *
      * @example
+     *   import { yuga as base } from "yugajs";
+     *   import { format, relativeTime } from "yugajs/addons";
      *   const yuga = base.with(format, [relativeTime, { rounding: Math.floor }]);
      */
     with<const Entries extends readonly AnyWithEntry[], const Configs>(
@@ -1671,9 +1677,8 @@ declare namespace yuga {
    * declare module "yugajs" {
    *   namespace yuga {
    *     interface AddonKinds<Ids extends string> {
-   *       recurrence: {
-   *         Factory: { recurrence: RecurrenceFactory<Ids> };
-   *         Recurrence: { humanize(): string };
+   *       shifts: {
+   *         Factory: { shiftIds(): Ids[] };
    *       };
    *     }
    *   }

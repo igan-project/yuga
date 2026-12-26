@@ -833,7 +833,9 @@ declare module "yugajs" {
        * default time zone, the same as strings without an offset.
        *
        * @example
+       *   ```ts
        *   yuga.recurrence("FREQ=MONTHLY;BYDAY=-1FR;COUNT=3", "2024-01-01 09:00").all();
+       *   ```
        *
        *   An invalid rule (`isValid()` is `false`) when the text or an option isn't valid: an
        *   unknown line or part, a `RSCALE` (RFC 7529) the chronology addon doesn't have, a `PERIOD`, a
@@ -858,7 +860,9 @@ declare module "yugajs" {
        * A recurrence rule from options.
        *
        * @example
+       *   ```ts
        *   yuga.recurrence({ frequency: "weekly", byDay: ["monday", "wednesday"] }, "2024-01-01 09:00").next();
+       *   ```
        *
        *   An invalid rule (`isValid()` is `false`) when an option isn't valid.
        *

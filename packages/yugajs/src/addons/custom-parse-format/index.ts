@@ -591,6 +591,7 @@ type Id = "customParseFormat" | "format" | "locales";
  *   (`yugajs/addons/localized-format`'s `L`, `LT`…).
  *
  * ```ts
+ * import { yuga as base } from "yugajs";
  * import { customParseFormat } from "yugajs/addons/custom-parse-format";
  *
  * const yuga = base.with(customParseFormat);

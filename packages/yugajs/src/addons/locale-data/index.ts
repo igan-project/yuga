@@ -117,7 +117,22 @@ declare module "yugajs" {
            * replaced too, with plain properties.
            *
            * ```ts
-           * yuga.updateLocale("en", { months: ["Jan.", "Feb.", …] });
+           * yuga.updateLocale("en", {
+           *   months: [
+           *     "Jan.",
+           *     "Feb.",
+           *     "Mar.",
+           *     "Apr.",
+           *     "May",
+           *     "June",
+           *     "July",
+           *     "Aug.",
+           *     "Sep.",
+           *     "Oct.",
+           *     "Nov.",
+           *     "Dec.",
+           *   ],
+           * });
            * ```
            */
           updateLocale(name: string, partial: Partial<Locale<Ids>>): Locale<Ids> | null;

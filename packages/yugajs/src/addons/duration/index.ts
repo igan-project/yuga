@@ -912,6 +912,7 @@ type Id = "duration" | "locales";
  * `instance.add(duration)` / `instance.subtract(duration)`.
  *
  * ```ts
+ * import { yuga as base } from "yugajs";
  * import { duration } from "yugajs/addons/duration";
  * const yuga = base.with(duration);
  * ```

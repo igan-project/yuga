@@ -155,6 +155,7 @@ declare module "yugajs" {
            *   boundary.
            *
            * ```ts
+           * const render = (text: string) => console.log(text);
            * const stop = yuga.every("minute").subscribe((now) => render(now.format("HH:mm")));
            * ```
            *

@@ -84,6 +84,7 @@ type Id = "calendar" | "format" | "locales";
  *   `L` templates are the ones of `yugajs/addons/localized-format`, which needn't be installed.
  *
  * ```ts
+ * import { yuga as base } from "yugajs";
  * import { calendar } from "yugajs/addons/calendar";
  *
  * const yuga = base.with(calendar);

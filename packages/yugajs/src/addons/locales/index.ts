@@ -27,6 +27,7 @@ declare module "yugajs" {
        * up from then on. `yugajs/addons/locales`.
        *
        * @example
+       *   const pirate = { months: Array<string>(12).fill("Mayo, matey") };
        *   yuga.define({ locales: { pirate } });
        *   yuga.locale("pirate")("2024-05-15").format("MMMM"); // "Mayo, matey"
        */

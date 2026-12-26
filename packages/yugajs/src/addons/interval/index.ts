@@ -1383,6 +1383,7 @@ const wire = (rule: object): void => {
  * Luxon's set operations and `Intl` ranges.
  *
  * ```ts
+ * import { yuga as base } from "yugajs";
  * import { interval } from "yugajs/addons/interval";
  * const yuga = base.with(interval);
  * ```

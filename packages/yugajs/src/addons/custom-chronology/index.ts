@@ -132,7 +132,16 @@ declare module "yugajs" {
        *
        * @example
        *   yuga.define({
-       *     calendars: { "fiscal-445": { fieldsOf, isoOf, addMonths, daysInMonth, monthsInYear } },
+       *     calendars: {
+       *       // NOTE: Stand-ins, a real 4-4-5 calendar computes these.
+       *       "fiscal-445": {
+       *         fieldsOf: (iso) => iso,
+       *         isoOf: (date) => date,
+       *         addMonths: (date) => date,
+       *         daysInMonth: () => 30,
+       *         monthsInYear: () => 12,
+       *       },
+       *     },
        *   });
        */
       calendars?: Record<string, CustomChronology>;
@@ -218,10 +227,27 @@ const firstOf = (calendar: CustomChronology, year: number) =>
  * `yugajs/addons/custom-chronology`.
  *
  * ```ts
+ * declare module "yugajs" {
+ *   export namespace yuga {
+ *     interface Chronologies {
+ *       "fiscal-445": true;
+ *     }
+ *   }
+ * }
+ *
  * const fiscal = yuga.with(customChronology);
  *
  * yuga.define({
- *   calendars: { "fiscal-445": { fieldsOf, isoOf, addMonths, daysInMonth, monthsInYear } },
+ *   calendars: {
+ *     // NOTE: Stand-ins, a real 4-4-5 calendar computes these.
+ *     "fiscal-445": {
+ *       fieldsOf: (iso) => iso,
+ *       isoOf: (date) => date,
+ *       addMonths: (date) => date,
+ *       daysInMonth: () => 30,
+ *       monthsInYear: () => 12,
+ *     },
+ *   },
  * });
  * fiscal("2024-08-12").chronology("fiscal-445").format("YYYY-MM-DD");
  * ```

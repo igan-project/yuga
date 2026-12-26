@@ -66,6 +66,7 @@ type Id = "localizedFormat" | "format" | "locales";
  *   weekday names of `LLLL` are checked by its weekday tokens (unknown names are invalid).
  *
  * ```ts
+ * import { yuga as base } from "yugajs";
  * import { localizedFormat } from "yugajs/addons/localized-format";
  *
  * const yuga = base.with(localizedFormat);

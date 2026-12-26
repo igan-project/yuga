@@ -76,9 +76,11 @@ declare module "yugajs" {
            *   yuga.augment(
            *     {
            *       "is-weekend": (Class) => {
-           *         Class.prototype.isWeekend = function () {
-           *           return this.day() % 6 === 0;
-           *         };
+           *         Object.assign(Class.prototype, {
+           *           isWeekend(this: import("yugajs").yuga.Yuga) {
+           *             return this.day() % 6 === 0;
+           *           },
+           *         });
            *       },
            *     },
            *     { quiet: true }

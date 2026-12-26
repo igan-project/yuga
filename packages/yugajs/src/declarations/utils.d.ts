@@ -205,6 +205,7 @@ declare module "yugajs" {
        *
        * ```ts
        * // NOTE: The week of the year (`weekOf` stands for the addon's code).
+       * const weekOf = (wall: unknown, locale: unknown) => 1;
        * (yuga.$.parseTokens ??= {}).w = [
        *   "(\\d{1,2})",
        *   (wall, raw, locale) => (wall[2] += (+raw - weekOf(wall, locale)) * 7),
@@ -394,10 +395,13 @@ declare module "yugajs" {
        *
        * ```ts
        * yuga.$.handlers.set(Array, {
-       *   parse: (config, timeZone) => yuga.$.parse({ ...config, parsable: … }, timeZone),
+       *   parse: (config, timeZone) =>
+       *     yuga.$.parse({ ...config, parsable: "2024-05-15" }, timeZone),
        * });
+       * const Duration = yuga.duration(0).constructor;
        * yuga.$.handlers.set(Duration, {
-       *   add: (instance, duration: Duration, sign) => instance.add(duration.asMilliseconds() * sign),
+       *   add: (instance, duration: { asMilliseconds(): number }, sign) =>
+       *     instance.add(duration.asMilliseconds() * sign),
        * });
        * ```
        */

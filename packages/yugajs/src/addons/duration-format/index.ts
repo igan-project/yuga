@@ -198,9 +198,11 @@ declare module "yugajs" {
            * grouped, `undefined` settings are not set, and every `__` and `_` of a text is a name.
            *
            * @example
+           *   ```ts
            *   yuga.duration(3661, "seconds").format("h [hrs], m [min]"); // "1 hr, 1 min"
            *   yuga.duration(123, "minutes").format("h [hrs]", 2); // "2.05 hrs"
            *   yuga.duration(2, "hours").format("m"); // "120"
+           *   ```
            *
            *   NOTE: Arguments that aren't what they should be are the defaults (a template that isn't a
            *   string or a function, a setting of the wrong type), and the numbers are clamped to what
@@ -895,6 +897,7 @@ type Id = "durationFormat" | "duration" | "locales";
  * addon.
  *
  * ```ts
+ * import { yuga as base } from "yugajs";
  * import { durationFormat } from "yugajs/addons/duration-format";
  * const yuga = base.with(durationFormat);
  * ```
