@@ -32,6 +32,8 @@ Filter tests with `pnpm test:raw -t "name"`, or pass a file path.
 
 CircleCI doesn't build pull requests from forks on its own: a maintainer reads the diff and approves the workflows on the pull request to run CI on that commit (again after every push).
 
+`packages/yugajs/tests/bundle/published/` checks the packed package the way an app uses it, after `pnpm build`: every entry alone, a library's emitted declarations, every unit spelling against the runtime, no `any` or `unknown`, the examples of the README and the doc comments, functions as callbacks, and TypeScript 5. `YUGA_PACKAGE=<tarball>` runs them on a published version. A change to the public types also changes `packages/yugajs/types-snapshot.txt`: run `pnpm --filter yugajs types:snapshot` and commit it.
+
 ## Changesets
 
 Every change that affects users needs a changeset:

@@ -1,7 +1,7 @@
 /**
  * An app with the packed package installed, and the compilers the checks in this folder run on it.
- * `YUGA_PACKAGE=<tarball>` checks a published version instead of this build, which is how each check
- * is seen to fail on a version that had its mistake.
+ * `YUGA_PACKAGE=<tarball>` checks a published version instead of this build, which is how each
+ * check is seen to fail on a version that had its mistake.
  */
 import { execFileSync } from "node:child_process";
 import {
@@ -46,7 +46,9 @@ export const installApp = () => {
 
   return {
     folder,
-    /** The installed package. */
+    /**
+     * The installed package.
+     */
     installed,
     write: (file: string, code: string) => {
       const path = join(folder, file);
@@ -97,7 +99,9 @@ export const program = (files: string[], options: ts.CompilerOptions = strict) =
   return ts.createProgram(files, options, host);
 };
 
-/** What a program's compiler says, one line each. */
+/**
+ * What a program's compiler says, one line each.
+ */
 export const errorsOf = (compiled: ts.Program, app: App) =>
   ts.getPreEmitDiagnostics(compiled).map((diagnostic) => {
     const file = diagnostic.file?.fileName.replace(`${app.folder}/`, "") ?? "";
@@ -107,9 +111,13 @@ export const errorsOf = (compiled: ts.Program, app: App) =>
   });
 
 export interface Addon {
-  /** The entry, `yugajs/addons/day-of-year`. */
+  /**
+   * The entry, `yugajs/addons/day-of-year`.
+   */
   specifier: string;
-  /** The exported name, `dayOfYear`. */
+  /**
+   * The exported name, `dayOfYear`.
+   */
   name: string;
 }
 
@@ -151,7 +159,9 @@ export const addonsOf = (app: App): Addon[] => {
   });
 };
 
-/** A module that imports every addon and makes `yuga`, a factory with all of them. */
+/**
+ * A module that imports every addon and makes `yuga`, a factory with all of them.
+ */
 export const allAddons = (addons: Addon[]) =>
   [
     `import { yuga as core } from "yugajs";`,

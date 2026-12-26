@@ -756,3 +756,30 @@ test("core types, the internals", () => {
   // @ts-expect-error -- A boolean isn't either.
   yuga.$.number(true);
 });
+
+// NOTE: `with` infers an entry differently when it is the only one: every shape of config that needs
+// its callback's parameter inferred, alone and among others.
+test("with types a callback of a config in one entry as in several", () => {
+  const lambda = defineAddon<{ f: (n: number) => string }, "lambda">(() => {});
+  const method = defineAddon<{ f(n: number): string }, "method">(() => {});
+  const optional = defineAddon<{ f?: (n: number) => string; o?: number }, "optional">(() => {});
+  const nested = defineAddon<{ deep: { f: (n: number) => string } }, "nested">(() => {});
+  const maybe = defineAddon<{ f: (n: number) => string } | undefined, "maybe">(() => {});
+
+  yuga.with([lambda, { f: (n) => n.toFixed() }]);
+  yuga.with([lambda, { f: (n) => n.toFixed() }], formatAddon);
+  yuga.with(formatAddon, [lambda, { f: (n) => n.toFixed() }]);
+  yuga.with(formatAddon).with([lambda, { f: (n) => n.toFixed() }]);
+  yuga.with([lambda, { f: (n) => n.toFixed() }], [method, { f: (n) => n.toFixed() }]);
+  yuga.with([
+    method,
+    {
+      f(n) {
+        return n.toFixed();
+      },
+    },
+  ]);
+  yuga.with([optional, { f: (n) => n.toFixed() }]);
+  yuga.with([nested, { deep: { f: (n) => n.toFixed() } }]);
+  yuga.with([maybe, { f: (n) => n.toFixed() }]);
+});

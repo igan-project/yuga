@@ -15,8 +15,7 @@ const addons = addonsOf(app);
 afterAll(app.remove);
 
 // NOTE: Mismatches that are meant, each with its reason.
-const approved = [
-];
+const approved = [];
 
 const receivers = [
   { name: "factory", code: "yuga" },
@@ -39,11 +38,15 @@ const numbers = ["2", "3"];
 
 interface Call {
   method: string;
-  /** The call, `$U` where the unit goes. */
+  /**
+   * The call, `$U` where the unit goes.
+   */
   variants: string[];
 }
 
-/** The methods of the factory's values that take a unit, with calls of them. */
+/**
+ * The methods of the factory's values that take a unit, with calls of them.
+ */
 const callsOf = (factory: string, setup: string): { units: string[]; calls: Call[] } => {
   const probe = app.write(
     `units/${factory}.probe.ts`,
@@ -69,11 +72,7 @@ ${receivers.map(({ name, code }) => `  ${name}: () => ${code},`).join("\n")}
   const declared = (name: string) =>
     declarations.find((declaration) => declaration.name.getText() === name)!;
   const literals = (type: ts.Type): string[] =>
-    type.isUnion()
-      ? type.types.flatMap(literals)
-      : type.isStringLiteral()
-        ? [type.value]
-        : [];
+    type.isUnion() ? type.types.flatMap(literals) : type.isStringLiteral() ? [type.value] : [];
   const spelled = literals(checker.getTypeAtLocation(declared("unit").name));
   const units = [
     ...new Set(
@@ -97,7 +96,9 @@ ${receivers.map(({ name, code }) => `  ${name}: () => ${code},`).join("\n")}
     !checker.isTypeAssignableTo(checker.getStringType(), type);
   // NOTE: A parameter that takes a date and a number is tried with both, one call list each.
   const fill = (type: ts.Type, n: number, prefer: "instant" | "number") => {
-    const instant = checker.isTypeAssignableTo(make, type) ? instants[n % instants.length] : undefined;
+    const instant = checker.isTypeAssignableTo(make, type)
+      ? instants[n % instants.length]
+      : undefined;
     const number = checker.isTypeAssignableTo(checker.getNumberType(), type)
       ? numbers[n % numbers.length]
       : undefined;
@@ -116,23 +117,33 @@ ${receivers.map(({ name, code }) => `  ${name}: () => ${code},`).join("\n")}
     for (const property of checker.getPropertiesOfType(type)) {
       if (property.name.startsWith("$") || !/^\w+$/.test(property.name)) continue;
 
-      for (const signature of checker.getTypeOfSymbolAtLocation(property, source).getCallSignatures()) {
+      for (const signature of checker
+        .getTypeOfSymbolAtLocation(property, source)
+        .getCallSignatures()) {
         const parameters = signature.getParameters().map((parameter) => ({
           type: checker.getTypeOfSymbolAtLocation(parameter, source),
-          optional: checker.isOptionalParameter(<ts.ParameterDeclaration>parameter.valueDeclaration),
+          optional: checker.isOptionalParameter(
+            <ts.ParameterDeclaration>parameter.valueDeclaration
+          ),
         }));
-        const at = parameters.findIndex((parameter) => takesUnit(checker.getNonNullableType(parameter.type)));
+        const at = parameters.findIndex((parameter) =>
+          takesUnit(checker.getNonNullableType(parameter.type))
+        );
 
         if (at === -1) {
           // NOTE: A unit that is an option of the first argument, a recurrence rule's `frequency`.
           const options = parameters[0] ? checker.getPropertiesOfType(parameters[0].type) : [];
           const option = options.find((candidate) =>
-            takesUnit(checker.getNonNullableType(checker.getTypeOfSymbolAtLocation(candidate, source)))
+            takesUnit(
+              checker.getNonNullableType(checker.getTypeOfSymbolAtLocation(candidate, source))
+            )
           );
 
           if (!option) continue;
 
-          const start = options.some(({ name }) => name === "start") ? `start: ${instants[0]!}, ` : "";
+          const start = options.some(({ name }) => name === "start")
+            ? `start: ${instants[0]!}, `
+            : "";
 
           calls.push({
             method: `${receiver}.${property.name}`,
@@ -144,7 +155,9 @@ ${receivers.map(({ name, code }) => `  ${name}: () => ${code},`).join("\n")}
         const variants = (<const>["instant", "number"]).flatMap((prefer) =>
           instants.flatMap((_, n) => {
             const others = parameters.flatMap((parameter, i) =>
-              i === at || (i > at && parameter.optional) ? [] : [fill(parameter.type, n + i, prefer)]
+              i === at || (i > at && parameter.optional)
+                ? []
+                : [fill(parameter.type, n + i, prefer)]
             );
 
             if (others.includes(undefined)) return [];
@@ -166,7 +179,9 @@ ${receivers.map(({ name, code }) => `  ${name}: () => ${code},`).join("\n")}
   return { units, calls };
 };
 
-/** What the built package returns for every call, in a process of its own. */
+/**
+ * What the built package returns for every call, in a process of its own.
+ */
 const resultsOf = (factory: string, setup: string, calls: string[]) => {
   const script = app.write(
     `units/${factory}.mjs`,
@@ -198,18 +213,18 @@ console.log(JSON.stringify(results));
 `
   );
 
-  return <string[]>(
-    JSON.parse(
-      execFileSync(process.execPath, [script], {
-        encoding: "utf8",
-        env: { ...process.env, TZ: "UTC", NODE_ENV: "production" },
-        maxBuffer: 1 << 26,
-      })
-    )
+  return <string[]>JSON.parse(
+    execFileSync(process.execPath, [script], {
+      encoding: "utf8",
+      env: { ...process.env, TZ: "UTC", NODE_ENV: "production" },
+      maxBuffer: 1 << 26,
+    })
   );
 };
 
-/** The mismatches of a factory's methods that no factory before it has had. */
+/**
+ * The mismatches of a factory's methods that no factory before it has had.
+ */
 const mismatches = (factory: string, setup: string, done: Set<string>) => {
   const { units, calls } = callsOf(factory, setup);
   const rows = calls
@@ -259,7 +274,11 @@ const mismatches = (factory: string, setup: string, done: Set<string>) => {
       rows.flatMap(({ codes }) => codes)
     );
   } catch (error) {
-    return [`${factory}: ${String(error).split("\n").find((line) => line.includes("Error:"))}`];
+    return [
+      `${factory}: ${String(error)
+        .split("\n")
+        .find((line) => line.includes("Error:"))}`,
+    ];
   }
   let next = 0;
   const byCall = new Map(
@@ -280,7 +299,9 @@ const mismatches = (factory: string, setup: string, done: Set<string>) => {
 
     if (works !== rejected.has(i)) return [];
 
-    return [`${factory}: ${call} ${works ? "works but is a type error" : "compiles but doesn't work"}`];
+    return [
+      `${factory}: ${call} ${works ? "works but is a type error" : "compiles but doesn't work"}`,
+    ];
   });
 };
 

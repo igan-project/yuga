@@ -15,7 +15,9 @@ afterAll(app.remove);
 // NOTE: `file: the code`, each with the reason it can't name a type.
 const approved: string[] = [];
 
-/** The parameter of a type predicate, `value` of `(value: unknown): value is Duration`. */
+/**
+ * The parameter of a type predicate, `value` of `(value: unknown): value is Duration`.
+ */
 const isGuarded = (node: ts.Node): boolean => {
   const parameter = ts.findAncestor(node, ts.isParameter);
   const predicate = parameter?.parent.type;

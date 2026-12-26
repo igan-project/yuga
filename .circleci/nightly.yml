@@ -107,6 +107,12 @@ jobs:
           name: Edge Cases of the Generators 🎯
           when: always
           command: pnpm test:edge-cases
+      # NOTE: The full setups of the check of every entry (`tests/bundle/published/`), a pull request
+      # runs one of them.
+      - run:
+          name: Published Types, Every Setup 📦
+          when: always
+          command: pnpm build && YUGA_FULL_MATRIX=1 pnpm --filter yugajs exec vitest run --project=bundle tests/bundle/published/entries
       - store_test_results:
           path: packages/yugajs/test-results
       - store_artifacts:

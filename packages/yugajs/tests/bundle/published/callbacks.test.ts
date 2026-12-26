@@ -1,8 +1,8 @@
 /**
  * A public function that takes a value first can be a callback: `dates.map(yuga)` gives what
- * `yuga(date)` gives for each, although `map` also passes the index and the array. The functions are
- * read from the factory's types. One whose second parameter takes a number, so the index is a real
- * argument, is left out.
+ * `yuga(date)` gives for each, although `map` also passes the index and the array. The functions
+ * are read from the factory's types. One whose second parameter takes a number, so the index is a
+ * real argument, is left out.
  */
 import { execFileSync } from "node:child_process";
 import { afterAll, describe, expect, it } from "vitest";
@@ -20,9 +20,14 @@ const values = {
   number: `[1700000000000, 86400000, 2]`,
 };
 
-/** `yuga`, `yuga.utc`, `yuga.tz.guess`…, with the kinds of value each takes as the only argument. */
+/**
+ * `yuga`, `yuga.utc`, `yuga.tz.guess`…, with the kinds of value each takes as the only argument.
+ */
 const functionsOf = (setup: string, name: string) => {
-  const probe = app.write(`callbacks/${name}.ts`, `${setup}\nexport const probe = [yuga, new Date()] as const;\n`);
+  const probe = app.write(
+    `callbacks/${name}.ts`,
+    `${setup}\nexport const probe = [yuga, new Date()] as const;\n`
+  );
   const compiled = program([probe], { ...strict, lib: ["lib.es2022.d.ts"] });
   const checker = compiled.getTypeChecker();
   const source = compiled.getSourceFile(probe)!;
@@ -41,13 +46,17 @@ const functionsOf = (setup: string, name: string) => {
       const taking = type.getCallSignatures().filter((signature) => {
         const [first, ...rest] = signature.getParameters();
         const required = rest.filter(
-          (parameter) => !checker.isOptionalParameter(<ts.ParameterDeclaration>parameter.valueDeclaration)
+          (parameter) =>
+            !checker.isOptionalParameter(<ts.ParameterDeclaration>parameter.valueDeclaration)
         );
 
         return (
           !!first &&
           !required.length &&
-          checker.isTypeAssignableTo(samples[kind], checker.getTypeOfSymbolAtLocation(first, source))
+          checker.isTypeAssignableTo(
+            samples[kind],
+            checker.getTypeOfSymbolAtLocation(first, source)
+          )
         );
       });
       const indexed = type.getCallSignatures().some((signature) => {
@@ -55,7 +64,10 @@ const functionsOf = (setup: string, name: string) => {
 
         return (
           !!second &&
-          checker.isTypeAssignableTo(samples.number, checker.getTypeOfSymbolAtLocation(second, source))
+          checker.isTypeAssignableTo(
+            samples.number,
+            checker.getTypeOfSymbolAtLocation(second, source)
+          )
         );
       });
 
@@ -64,7 +76,10 @@ const functionsOf = (setup: string, name: string) => {
 
     if (depth)
       for (const property of checker.getPropertiesOfType(type))
-        if (/^[a-z]\w*$/i.test(property.name) && !["prototype", "constructor"].includes(property.name))
+        if (
+          /^[a-z]\w*$/i.test(property.name) &&
+          !["prototype", "constructor"].includes(property.name)
+        )
           visit(
             checker.getTypeOfSymbolAtLocation(property, source),
             `${path}.${property.name}`,

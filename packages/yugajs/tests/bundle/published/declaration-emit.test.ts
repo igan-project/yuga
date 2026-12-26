@@ -47,7 +47,9 @@ export const day = () => factory();
       const source = compiled.getSourceFile(file)!;
       const [factory, day] = source.statements
         .filter((statement) => ts.isVariableStatement(statement))
-        .map((statement) => checker.getTypeAtLocation(statement.declarationList.declarations[0]!.name));
+        .map((statement) =>
+          checker.getTypeAtLocation(statement.declarationList.declarations[0]!.name)
+        );
       const members = (type: ts.Type, of: string) =>
         checker
           .getPropertiesOfType(type)

@@ -4,7 +4,8 @@
  * the addons it names without importing them.
  *
  * On a folder of Markdown (a documentation site), after `pnpm build`:
- * `YUGA_EXAMPLES_DIR=../site/docs pnpm vitest run --project=bundle tests/bundle/published/examples`
+ * `YUGA_EXAMPLES_DIR=../site/docs pnpm vitest run --project=bundle
+ * tests/bundle/published/examples`
  */
 import { execFile } from "node:child_process";
 import { globSync, readFileSync } from "node:fs";
@@ -14,12 +15,15 @@ import ts from "typescript-6.0";
 import { errorsOf, program, strict, type Addon, type App } from "./app.js";
 
 export interface Example {
-  /** Where it is, `README.md:12`. */
+  /**
+   * Where it is, `README.md:12`.
+   */
   at: string;
   code: string;
 }
 
-const fence = /^([ \t]*)(`{3,})(?:ts|typescript|tsx|js|javascript)\b[^\n]*\n([\s\S]*?)^\1\2[ \t]*$/gm;
+const fence =
+  /^([ \t]*)(`{3,})(?:ts|typescript|tsx|js|javascript)\b[^\n]*\n([\s\S]*?)^\1\2[ \t]*$/gm;
 const lineOf = (text: string, index: number) => text.slice(0, index).split("\n").length;
 
 export const markdownExamples = (folder: string, pattern = "**/*.{md,mdx}"): Example[] =>
@@ -34,7 +38,9 @@ export const markdownExamples = (folder: string, pattern = "**/*.{md,mdx}"): Exa
       }));
     });
 
-/** Fenced blocks of the doc comments, and the code after an `@example` that has no fence. */
+/**
+ * Fenced blocks of the doc comments, and the code after an `@example` that has no fence.
+ */
 export const commentExamples = (folder: string): Example[] =>
   globSync("**/*.d.ts", { cwd: folder })
     .toSorted()
@@ -67,9 +73,7 @@ const completed = (code: string, addons: Addon[]) => {
 
   return [
     `import { yuga as core__${named("defineAddon") && !imported("defineAddon") ? ", defineAddon" : ""} } from "yugajs";`,
-    ...addons.map(
-      ({ specifier, name }) => `import { ${name} as ${name}__ } from "${specifier}";`
-    ),
+    ...addons.map(({ specifier, name }) => `import { ${name} as ${name}__ } from "${specifier}";`),
     ...addons
       .filter(({ name }) => named(name) && !imported(name))
       .map(({ name }) => `const ${name} = ${name}__;`),
@@ -81,7 +85,9 @@ const completed = (code: string, addons: Addon[]) => {
   ].join("\n");
 };
 
-/** The examples that don't compile or that throw, one line each. */
+/**
+ * The examples that don't compile or that throw, one line each.
+ */
 export const failuresOf = async (app: App, examples: Example[], addons: Addon[]) => {
   const failed: string[] = [];
   const runnable: { example: Example; script: string }[] = [];
@@ -122,7 +128,9 @@ export const failuresOf = async (app: App, examples: Example[], addons: Addon[])
       await new Promise<void>((resolve) => {
         execFile(process.execPath, [script], { cwd: app.folder }, (error, _, stderr) => {
           if (error)
-            failed.push(`${example.at} ${/^\w*Error.*$/m.exec(stderr)?.[0] ?? stderr.slice(0, 200)}`);
+            failed.push(
+              `${example.at} ${/^\w*Error.*$/m.exec(stderr)?.[0] ?? stderr.slice(0, 200)}`
+            );
 
           resolve();
         });

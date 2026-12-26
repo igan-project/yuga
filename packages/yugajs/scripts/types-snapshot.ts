@@ -10,7 +10,9 @@ import ts from "typescript-6.0";
 // NOTE: The locale packs are generated data of one type each, listed by name only.
 const isPack = (file: string) => file.startsWith("dist/locale/");
 
-/** The declarations of the package in `folder`, without comments and the hashes of the chunks. */
+/**
+ * The declarations of the package in `folder`, without comments and the hashes of the chunks.
+ */
 export const typesSnapshot = (folder: string) => {
   const printer = ts.createPrinter({ removeComments: true, newLine: ts.NewLineKind.LineFeed });
   const hash = /-[0-9a-f]{8}(?=\.(?:d\.ts|js))/g;

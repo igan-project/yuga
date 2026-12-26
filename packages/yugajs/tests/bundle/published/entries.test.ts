@@ -38,7 +38,10 @@ const specifiers = Object.entries(packageJson.exports).flatMap(([subpath, target
   );
 });
 const files = specifiers.map((specifier, i) =>
-  app.write(`entries/${i}.ts`, `import type * as entry from "${specifier}";\nexport type { entry };\n`)
+  app.write(
+    `entries/${i}.ts`,
+    `import type * as entry from "${specifier}";\nexport type { entry };\n`
+  )
 );
 const setups = [
   { setup: "no DOM and no types", lib: ["es2022"], types: <string[]>[] },
@@ -51,7 +54,9 @@ const setups = [
 ];
 const typeRoots = [fromRoot("node_modules/@types")];
 
-/** The newest TypeScript is the repository's `tsc`, which has no API to load. */
+/**
+ * The newest TypeScript is the repository's `tsc`, which has no API to load.
+ */
 const newest = (config: string) =>
   new Promise<string>((resolve) => {
     execFile(
