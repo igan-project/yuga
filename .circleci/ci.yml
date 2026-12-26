@@ -79,6 +79,22 @@ commands:
             - packages/yugajs/node_modules/.vite/vitest
           when: always
 
+  # NOTE: After a job's last step that can fail, so only a job that passed leaves its marker: the
+  # `reports` job fails a test for every job without one (`tests/report/jobs.ts`), so a job that
+  # crashed or timed out before writing its blob report doesn't read as passed.
+  passed:
+    parameters:
+      job:
+        type: string
+    steps:
+      - run:
+          name: Passed ✅
+          command: mkdir -p packages/yugajs/.job-passed && touch packages/yugajs/.job-passed/<< parameters.job >>
+      - persist_to_workspace:
+          root: .
+          paths:
+            - packages/yugajs/.job-passed
+
   post:
     description: "Save Turbo cache"
     steps:
@@ -149,6 +165,8 @@ jobs:
                 root: .
                 paths:
                   - packages/yugajs/.vitest-reports/unit.json
+      - passed:
+          job: test
       - store_test_results:
           path: packages/yugajs/test-results
       - save-vitest-results
@@ -285,13 +303,20 @@ jobs:
       - run:
           name: Test Browser (<< parameters.browser >>) 🧭
           working_directory: packages/yugajs
-          command: FLAKINESS_TITLE="browser (<< parameters.browser >>)" pnpm vitest run --project="browser (<< parameters.browser >>)" --reporter=default --reporter=../../.circleci/junit.ts --outputFile.junit=test-results/browser-<< parameters.browser >>.xml --reporter=./tests/shared/unique-names.ts --reporter=../../.circleci/flakiness.ts
-          # NOTE: The JUnit report moves on to the `coverage` job (Codecov) even when a test fails.
+          command: FLAKINESS_TITLE="browser (<< parameters.browser >>)" pnpm vitest run --project="browser (<< parameters.browser >>)" --reporter=default --reporter=../../.circleci/junit.ts --outputFile.junit=test-results/browser-<< parameters.browser >>.xml --reporter=blob --outputFile.blob=.vitest-reports/browser-<< parameters.browser >>.json --reporter=./tests/shared/unique-names.ts --reporter=../../.circleci/flakiness.ts
+          # NOTE: The JUnit report moves on to the `coverage` job (Codecov), the blob report to the
+          # `reports` job, even when a test fails.
           teardown:
             - persist_to_workspace:
                 root: .
                 paths:
                   - packages/yugajs/test-results/browser-<< parameters.browser >>.xml
+            - persist_to_workspace:
+                root: .
+                paths:
+                  - packages/yugajs/.vitest-reports/browser-<< parameters.browser >>.json
+      - passed:
+          job: test-browser-<< parameters.browser >>
       - store_test_results:
           path: packages/yugajs/test-results
       - save-vitest-results
@@ -319,7 +344,16 @@ jobs:
       - run:
           name: Test Browser (webkit, macOS) 🧭
           working_directory: packages/yugajs
-          command: pnpm vitest run --project="browser (webkit)"
+          # NOTE: `WEBKIT_MACOS` adds the project `browser (webkit, macOS)` (see `vitest.config.ts`),
+          # so the report keeps these results apart from the Linux WebKit's.
+          command: WEBKIT_MACOS=1 pnpm vitest run --project="browser (webkit, macOS)" --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/browser-webkit-macos.json --reporter=./tests/shared/unique-names.ts
+          teardown:
+            - persist_to_workspace:
+                root: .
+                paths:
+                  - packages/yugajs/.vitest-reports/browser-webkit-macos.json
+      - passed:
+          job: test-browser-webkit-macos
 
   # NOTE: The tests' report and the size map, published by `deploy-reports` as soon as they're ready.
   # The benchmarks join the page later (`benchmarks`, `benchmarks-report`, `deploy-benchmarks`), the
@@ -341,14 +375,17 @@ jobs:
           command: pnpm tsdown --sourcemap -d .size && pnpm vitest-report size .size/index.js --out site --fold tokens,tokenIndexes
       - run:
           name: Test Report 🧾
-          # NOTE: `|| true` so failing tests are still published, the `test` and `build` jobs gate the
-          # build. The unit tests aren't run again: `test` left their blob report in the workspace
-          # (none when it failed before writing it). The type tests (`types:*`, one project per file)
-          # check the built `dist` from the workspace. `REPORT=1` adds `@igan/vitest-report` (see
+          # NOTE: `|| true` so failing tests are still published, the test and `build` jobs gate the
+          # build. The unit and browser tests aren't run again: `test` and `test-browser-*` left their
+          # blob reports in the workspace, `report-blobs.ts` moves their paths to this checkout. A job
+          # without its `.job-passed` marker is a failed test of the `jobs` project (`REPORT_JOBS`).
+          # The type tests (`types:*`, one project per file) check the built `dist` from the
+          # workspace. `REPORT=1` adds `@igan/vitest-report` (see
           # `packages/yugajs/vitest.config.ts`), which writes `site/` from every blob.
           working_directory: packages/yugajs
           command: |
-            pnpm vitest run --project=bundle --project="types:*" --reporter=blob --outputFile.blob=.vitest-reports/rest.json || true
+            REPORT_JOBS=1 pnpm vitest run --project=bundle --project="types:*" --project=jobs --reporter=blob --outputFile.blob=.vitest-reports/rest.json || true
+            node ../../.circleci/report-blobs.ts .vitest-reports
             REPORT=1 pnpm vitest run --merge-reports=.vitest-reports || true
       - run:
           name: Codemod Test Report 🔁
@@ -490,11 +527,23 @@ workflows:
               browser: [chromium, firefox, webkit]
       - test-browser-webkit-macos
       # NOTE: Every commit (pull requests too) publishes its reports, see `deploy-reports.sh`. After a
-      # failed `test` too, its failing tests are on the page.
+      # failed test job too, its failing tests are on the page.
       - reports:
           requires:
             - build
             - test:
+                - success
+                - failed
+            - test-browser-chromium:
+                - success
+                - failed
+            - test-browser-firefox:
+                - success
+                - failed
+            - test-browser-webkit:
+                - success
+                - failed
+            - test-browser-webkit-macos:
                 - success
                 - failed
       # NOTE: Benchmarks run on main, and on a pull request only on demand (about half of the credits
