@@ -181,7 +181,7 @@ class Data implements yuga.LocaleData<"localeData"> {
 }
 
 Object.entries(accessors).forEach(([name, [own, long, length, token]]) => {
-  (<Data & Record<string, unknown>>Data.prototype)[name] = function (
+  (<Data & Record<string, Function>>Data.prototype)[name] = function (
     this: Data,
     instance?: yuga.Yuga<Id>
   ) {
@@ -257,7 +257,7 @@ export const localeData: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: A required field set to `undefined` keeps its value, an optional one is unset.
         if (value === undefined && /^(name|months|weekdays|ordinal)$/.test(property)) continue;
 
-        const own = (<typeof locale & Record<string, unknown>>locale)[property];
+        const own = locale[<keyof typeof locale>property];
 
         Object.defineProperty(updated, property, {
           value:

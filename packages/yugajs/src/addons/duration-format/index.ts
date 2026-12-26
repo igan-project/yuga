@@ -294,7 +294,7 @@ const formatterOf = (
     // NOTE: A value has its `=`, a missing option isn't the string "undefined".
     if (options) {
       for (const option of optionNames) {
-        const value = (<Record<string, unknown>>options)[option];
+        const value = (<typeof options & Record<string, string | number>>options)[option];
 
         key += `\0${value === undefined ? "" : `=${<string>value}`}`;
       }
@@ -622,7 +622,7 @@ function format(
     else if (typeof argument === "object") {
       // NOTE: A setting that is `undefined` is not set (it doesn't replace the default).
       for (const [key, value] of Object.entries(argument ?? {})) {
-        if (value !== undefined) (<Record<string, unknown>>o)[key] = value;
+        if (value !== undefined) (<Settings & Record<string, Settings[keyof Settings]>>o)[key] = value;
       }
     } else if (typeof argument === "string" || typeof argument === "function") {
       o.template = argument;
@@ -910,7 +910,7 @@ export const durationFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
     takePacks(factory, "duration");
     // NOTE: The prototype of the factory's own duration class (`duration` makes one per factory), the
     // addon doesn't export its class. Nothing is shared with another factory.
-    const prototype = <Record<string, unknown>>Object.getPrototypeOf(create());
+    const prototype = <yugaType.Duration<"durationFormat">>Object.getPrototypeOf(create());
 
     // NOTE: Defined, not assigned: under SES's `lockdown()` the inherited
     // `Object.prototype.toLocaleString` is read-only, and an assignment over it throws.
@@ -920,7 +920,7 @@ export const durationFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
       writable: true,
       value: toLocaleString,
     });
-    prototype["format"] = format;
+    prototype.format = <typeof prototype.format>format;
   },
   [duration, locales]
 );

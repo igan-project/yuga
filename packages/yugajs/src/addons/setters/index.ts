@@ -169,7 +169,11 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
     //
     // NOTE: One row per accessor: its name, its unit, and the index of its field in `fieldsOf` (none:
     // a quarter is read from the instance).
-    const accessors: [string, yuga.Unit, number?][] = [
+    const accessors: [
+      name: "millisecond" | "second" | "minute" | "hour" | "day" | "date" | "month" | "quarter" | "year",
+      unit: yuga.Unit,
+      field?: number,
+    ][] = [
       ["millisecond", "ms", 6],
       ["second", "s", 5],
       ["minute", "m", 4],
@@ -186,7 +190,7 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
         return set.call(this, unit, value);
       };
 
-      (<Record<string, unknown>>(<unknown>prototype))[name] = function (
+      prototype[name] = <yuga.Yuga<"setters">["year"]>function (
         this: yuga.Yuga,
         value?: number
       ) {

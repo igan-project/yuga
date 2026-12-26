@@ -120,10 +120,12 @@ export const humanize = (
   // NOTE: Each phrase the locale has falls back to English's on its own.
   // NOTE: A locale that isn't English and has no `every` has no phrases: the ones of `Intl` only.
   const terse = !/^en\b/i.test(locale.name) && !locale.recurrence?.every;
-  const w = <yugaType.RecurrenceWords>{ ...(terse ? intlWords : words) };
+  const w = <yugaType.RecurrenceWords & Record<string, yugaType.RecurrenceWords[keyof yugaType.RecurrenceWords]>>{
+    ...(terse ? intlWords : words),
+  };
 
   for (const [name, value] of Object.entries(locale.recurrence ?? {}))
-    if (value != null) (<Record<string, unknown>>(<unknown>w))[name] = value;
+    if (value != null) w[name] = value;
 
   // NOTE: A locale's name is any text it was registered with, English's rules for one `Intl` rejects.
   const intl = <T>(make: (tag: string) => T): T => {

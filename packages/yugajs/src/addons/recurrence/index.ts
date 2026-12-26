@@ -891,6 +891,7 @@ declare module "yugajs" {
           /**
            * Whether a value is a recurrence rule.
            */
+          // oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
           isRecurrence(value: unknown): value is Recurrence<Ids>;
         };
         Locale: {
@@ -971,7 +972,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     takePacks(factory, "recurrence");
     // NOTE: The duration addon's part of the factory, when it is installed (in either order).
     const durations = (): Partial<yugaType.Factory<"duration">> =>
-      <Partial<yugaType.Factory<"duration">>>(<unknown>factory);
+      <typeof factory & Partial<yugaType.Factory<"duration">>>factory;
     const frequencies = <const>[
       "yearly",
       "monthly",
@@ -1049,7 +1050,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (prototype !== Object.prototype && prototype !== null) return [NaN, NaN];
 
-      const entries = Object.entries(<Record<string, unknown>>input);
+      const entries = Object.entries(<typeof input & Record<string, number>>input);
       let days = 0;
       let total = entries.length ? 0 : NaN;
 
@@ -2917,7 +2918,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
         process.env.NODE_ENV !== "production"
       )
-        (<Recurrence & Record<symbol, unknown>>Recurrence.prototype)[
+        (<Recurrence & Record<symbol, () => string>>Recurrence.prototype)[
           Symbol.for("nodejs.util.inspect.custom")
         ] = function (this: Recurrence) {
           return `Recurrence<${this.toString()}>`;
@@ -4412,7 +4413,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       start?: yugaType.Parsable<Id>,
       strict?: boolean
     ): yugaType.RecurrenceOptions => {
-      const options: Record<string, unknown> = {};
+      type Option =
+        | yugaType.RecurrenceOptions[keyof yugaType.RecurrenceOptions]
+        | (number | { month: number; leap: true })[]
+        | yugaType.RecurrenceDay[];
+      const options: Record<string, Option> = {};
       // NOTE: The dates of `DTSTART`, `RDATE` and `EXDATE` with the `TZID` of their line.
       const lines: [name: string, value: string, zone: string | undefined][] = [];
       let until: string | undefined;
@@ -4660,8 +4665,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: The engine's functions take the class, while `Engine` types the rule as the members it
         // shares with `recurrenceConflicts`: a function of the class is no function of that, because
         // the parameters differ.
-        $e: <Engine>(
-          (<unknown>[
+        $e: <Engine<Recurrence>>(
+          ([
             Recurrence,
             stream,
             endless,

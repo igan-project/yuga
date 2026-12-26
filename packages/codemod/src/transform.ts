@@ -1056,7 +1056,7 @@ export default function transform(
     // The text of a tag written as a string, `undefined` for anything else (or a text that is not
     // a tag, it can't be a module path).
     const literalTag = (node: Node | undefined): string | undefined => {
-      const text: unknown =
+      const text =
         node?.type === "StringLiteral"
           ? node.value
           : node?.type === "TemplateLiteral" && node.expressions.length === 0

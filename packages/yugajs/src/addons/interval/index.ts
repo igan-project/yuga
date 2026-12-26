@@ -267,6 +267,7 @@ declare module "yugajs" {
           /**
            * Whether a value is an interval.
            */
+          // oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
           isInterval(value: unknown): value is Interval<Ids>;
         };
         // oxlint-disable-next-line typescript/no-empty-object-type
@@ -451,6 +452,7 @@ const maxParts = 1e5;
 /**
  * Whether a value is an interval.
  */
+// oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
 const isInterval = (value: unknown): value is Interval => {
   // NOTE: The same as `isDuration`, an interval of another copy of yugajs is one.
   try {
@@ -1123,7 +1125,7 @@ try {
     // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
     process.env.NODE_ENV !== "production"
   )
-    (<Interval & Record<symbol, unknown>>Interval.prototype)[
+    (<Interval & Record<symbol, () => string>>Interval.prototype)[
       Symbol.for("nodejs.util.inspect.custom")
     ] = function (this: Interval) {
       const { start, end } = this;

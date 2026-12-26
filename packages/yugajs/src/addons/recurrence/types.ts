@@ -137,30 +137,30 @@ export type Profile = {
  * class, `stream`, `endless`, `dateIn`, the cap flag (read it, clear it), and the calculation
  * (`lastOf` and what it reads) that `contains` and `recurrenceConflicts` share.
  */
-export type Engine = [
+export type Engine<R extends Rule = Rule> = [
   rule: new (
     input: string | yugaType.RecurrenceOptions,
     start?: yugaType.Parsable<Id>,
     strict?: boolean
-  ) => Rule,
-  stream: (rule: Rule, from: number) => Generator<yugaType.Yuga<Id>, void>,
-  endless: (rule: Rule) => boolean,
+  ) => R,
+  stream: (rule: R, from: number) => Generator<yugaType.Yuga<Id>, void>,
+  endless: (rule: R) => boolean,
   dateIn: (rule: Compiled, epoch: number) => yugaType.Yuga<Id>,
   readCut: () => boolean,
   clearCut: () => void,
-  calculation: Calculation,
+  calculation: Calculation<R>,
 ];
 
 /**
  * What the calculation shares (see `Engine`): its work counter and test hooks, and the functions
  * `recurrenceConflicts` reads on top of `contains`.
  */
-type Calculation = [
+type Calculation<R extends Rule> = [
   hooks: { force: boolean; work: number; cap: number; effort: number },
-  endOf: (rule: Rule, profile: Profile) => number | false,
-  profileOf: (rule: Rule) => Profile,
+  endOf: (rule: R, profile: Profile) => number | false,
+  profileOf: (rule: R) => Profile,
   dayOk: (rule: Compiled, day: number) => boolean,
-  patternIn: (rule: Rule, shape: Shape, from: number, to: number) => number[],
+  patternIn: (rule: R, shape: Shape, from: number, to: number) => number[],
   nextOk: (list: Progressions, offset: number, low: number, high: number) => number,
   calendarIn: (shape: Shape, rule: Compiled, offset: number, from: number, to: number) => number[],
   calcOf: (rule: Compiled) => Calc,

@@ -24,7 +24,9 @@ const cldrText = (
   formatter: Intl.DurationFormat,
   total: Temporal.Duration
 ): string => {
-  const options = <Record<string, string>>(<unknown>formatter.resolvedOptions());
+  const options = <Intl.ResolvedDurationFormatOptions & Record<string, string>>(
+    formatter.resolvedOptions()
+  );
   const style = options["style"]!;
   const listStyle = style === "digital" ? "s" : style[0]!;
   const parts = formatter.formatToParts(total);
@@ -63,14 +65,14 @@ const cldrText = (
   });
 
   const entries = <Record<string, Record<string, string | string[] | Record<string, string>>>>(
-    (<unknown>entry)
+    (entry)
   );
   const joiners = <string[] | undefined>entries[listStyle]?.["L"];
   const texts = groups.map(({ unit, text, number }) => {
     const word = numeric(unit)
       ? undefined
       : entries[options[`${unit}s`]![0]!]?.[letters[durationUnits.indexOf(unit)]!];
-    const count = Math.abs(<number>(<Record<string, unknown>>(<unknown>total))[`${unit}s`]);
+    const count = Math.abs((<Temporal.Duration & Record<string, number>>total)[`${unit}s`]!);
 
     return word
       ? (typeof word === "string"

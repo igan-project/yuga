@@ -239,6 +239,7 @@ declare module "yugajs" {
           /**
            * Whether a value is a duration.
            */
+          // oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
           isDuration(value: unknown): value is Duration<Ids>;
         };
         Yuga: {
@@ -668,7 +669,7 @@ try {
     // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
     process.env.NODE_ENV !== "production"
   )
-    (<Duration & Record<symbol, unknown>>Duration.prototype)[
+    (<Duration & Record<symbol, () => string>>Duration.prototype)[
       Symbol.for("nodejs.util.inspect.custom")
     ] = function (this: Duration) {
       return `Duration<${this.toISOString()}>`;
@@ -739,6 +740,7 @@ const balance = (duration: Duration, ms: number): void => {
 /**
  * Checks if a value is a duration of any factory.
  */
+// oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
 const isDuration = (value: unknown): value is Duration => {
   // NOTE: By the marker on the prototype, so a duration of another copy of yugajs is one. Read in a
   // `try`, so hostile input (a proxy, a getter that throws) is none.
@@ -752,6 +754,7 @@ const isDuration = (value: unknown): value is Duration => {
 /**
  * Checks if a value is a `Temporal.Duration`.
  */
+// oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
 const isTemporal = (value: unknown): value is Temporal.Duration =>
   value instanceof Temporal.Duration;
 
@@ -827,7 +830,7 @@ const part = (duration: Duration, key: string): number =>
 
 // NOTE: The getters (`hours()`) and totals (`asHours()`) come from the list of units.
 for (const [key, plural] of units) {
-  const prototype = <Duration & Record<string, unknown>>Duration.prototype;
+  const prototype = <Duration & Record<string, () => number | Duration>>Duration.prototype;
 
   prototype[plural] = function (this: Duration) {
     return part(this, key);

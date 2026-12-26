@@ -1155,6 +1155,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
     /**
      * Checks if a value is a rule of this factory.
      */
+    // oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
     const isOwn = (value: unknown): value is Recurrence => value instanceof Recurrence;
 
     /**

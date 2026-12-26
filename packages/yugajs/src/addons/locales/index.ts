@@ -323,7 +323,7 @@ const inherit = (name: string, current?: yuga.Locale): yuga.Locale => {
       ? merge(
           current!,
           Object.fromEntries(
-            keys.map((key) => [key, (<Record<string, unknown>>(<unknown>from))[key]])
+            keys.map((key) => [key, from[<keyof typeof from>key]])
           )
         )
       : Object.defineProperties(Object.create(Object.getPrototypeOf(from)), {
@@ -571,13 +571,15 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       // the templates and range patterns with an hour: the engine writes those.
       const hasDigits = /-u.*-nu-/i.test(name);
       const hasCycle = /-hc-/i.test(name);
-      const digits = (words: unknown): boolean =>
+      type Piece = yuga.Locale[keyof yuga.Locale] | Record<string, string>;
+      type Pieces = Record<string, Piece>;
+      const digits = (words: Piece): boolean =>
         hasDigits && Array.isArray(words) && /\p{Nd}/u.test(words.join());
-      const pieces: Record<string, unknown> = Object.assign({}, ...list.map(([, pack]) => pack));
+      const pieces: Pieces = Object.assign({}, ...list.map(([, pack]) => pack));
       // NOTE: The app's templates are added to the pack's, one by one.
       const formats = <Record<string, string> | undefined>(
         (keys?.includes("formats")
-          ? (<Record<string, unknown>>(<unknown>current))["formats"]
+          ? (<typeof current & Pieces>current)["formats"]
           : undefined)
       );
 
@@ -606,7 +608,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
             )
           );
 
-      const missing: Record<string, unknown> = Object.fromEntries(
+      const missing: Pieces = Object.fromEntries(
         Object.entries(pieces).filter(
           ([part, value]) =>
             part !== "kind" &&
@@ -620,7 +622,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       );
 
       if (parent) missing["intl"] = parent + name.slice(tag.length);
-      if (formats) missing["formats"] = { ...(<object>pieces["formats"]), ...formats };
+      if (formats) missing["formats"] = { ...(<Record<string, string>>pieces["formats"]), ...formats };
 
       if (Object.keys(missing).length) {
         const packed = (own[name] = merge(current, missing));

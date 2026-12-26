@@ -908,7 +908,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
         input: string | yuga.LocalePack | { readonly default: yuga.LocalePack },
         packs?: readonly yuga.Pack[]
       ) => yuga.Factory<Id>
-    >(<unknown>factory.locale);
+    >(factory.locale);
     /**
      * The calendar of a locale tag core resolves, `""` for the others (an unknown locale keeps the
      * locale, and the chronology too).
@@ -1322,7 +1322,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     } as yuga.Yuga<Id>["locale"];
 
     factory.locale = <yuga.Factory<Id>["locale"]>(
-      (<unknown>(
+      ((
         ((
           input?: string | yuga.LocalePack | { readonly default: yuga.LocalePack },
           packs?: readonly yuga.Pack[]

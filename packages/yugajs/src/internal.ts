@@ -21,6 +21,7 @@ export const calendarOf = (instance: yuga.Yuga): yuga.Utils["calendar"] =>
 /**
  * Checks if the provided value is undefined.
  */
+// oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
 export const isUndefined = (value: unknown): value is undefined => value === undefined;
 
 /**
@@ -56,6 +57,7 @@ export type Writable = yuga.Mutable & {
 /**
  * Checks if a value is an instance, by the marker on the prototype (see `yuga.isYuga`).
  */
+// oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
 export const isYuga = (that: unknown): that is yuga.Yuga => {
   return (
     !!that && typeof that === "object" && ("$isYugaClass" satisfies yuga.Fields.Marker) in that
@@ -122,7 +124,7 @@ export const shortUnit = (uglyUnit: string): yuga.Unit.Short => {
   // NOTE: perf, statements: as one expression it is 10% slower where it is inlined.
   const unit = shortUnits[uglyUnit] ?? spellings[uglyUnit];
 
-  return unit !== undefined ? unit : slowUnit(uglyUnit);
+  return unit !== undefined ? unit : <yuga.Unit.Short>slowUnit(uglyUnit);
 };
 
 /**
@@ -133,10 +135,10 @@ export const shortUnit = (uglyUnit: string): yuga.Unit.Short => {
  * in `spellings` once. Units can be user input, so unknown ones are never cached and the memo is
  * capped.
  */
-const slowUnit = (uglyUnit: string): yuga.Unit.Short => {
+const slowUnit = (uglyUnit: string): yuga.Unit.Short | null => {
   // NOTE: Typed as a unit though it is `null` for none: the callers index tables of units with it,
   // where `null` is a miss, and the public `unit` util is typed with the `null`.
-  if (!uglyUnit) return <yuga.Unit.Short>(<unknown>null);
+  if (!uglyUnit) return null;
 
   const lower = uglyUnit.toLowerCase();
   // NOTE: An ISO week is a week: the same length, its bounds start on Monday (see `isoWeek`).
@@ -148,7 +150,7 @@ const slowUnit = (uglyUnit: string): yuga.Unit.Short => {
     cached++;
   }
 
-  return <yuga.Unit.Short>(unit ?? null);
+  return unit ?? null;
 };
 
 /**
@@ -690,7 +692,8 @@ export const weekStartOf = ({ weekStart }: yuga.Locale): number => inRange(weekS
  * that slot is only ever read as a number (a falsy one) or replaced, and a type with the boolean
  * would need a cast at each of the readers.
  */
-const invalidFields = <number[]>(<unknown>[NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, false]);
+const mixedFields: (number | false)[] = [NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, false];
+const invalidFields = <number[]>mixedFields;
 
 /**
  * The unit fields of epoch milliseconds in a time zone (`undefined` is the system's), in the order
@@ -806,6 +809,7 @@ export const wallOfMatch = (
  * The string of a `String` object (`new String("2024-05-15")`), `null` for anything else. A brand
  * check that no override of `valueOf`, `toString` or `Symbol.toStringTag` can fool or make throw.
  */
+// oxlint-disable-next-line typescript/no-restricted-types -- a brand check takes any value
 export const stringObjectValue = (value: unknown): string | null => {
   if (typeof value !== "object" || value === null) return null;
   try {

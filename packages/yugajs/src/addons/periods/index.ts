@@ -377,7 +377,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
         "add" | "subtract" | "daysInMonth" | "locale" | "toString" | "week" | "format",
         Function
       > & { chronology?: Function }
-    >(<unknown>prototype);
+    >(prototype);
 
     daysIn = factory.$.daysInMonth;
 
@@ -385,12 +385,17 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * Wraps a hook of the calendar: the one it had stays (it takes the others), and one installed
      * later (`yugajs/addons/chronology`) takes its place.
      */
-    const hook = <K extends keyof Hooks>(
+    const hook = <K extends Exclude<keyof Hooks, "id">>(
       name: K,
       make: (previous: NonNullable<Hooks[K]>) => NonNullable<Hooks[K]>
     ) => {
       let previous = <Function | undefined>hooks[name];
-      const mine = make(<NonNullable<Hooks[K]>>((...args: unknown[]) => previous?.(...args)));
+      const mine = make(
+        <NonNullable<Hooks[K]>>function () {
+          // NOTE: Whatever the hook was called with, handed on as it is.
+          return previous?.apply(undefined, arguments);
+        }
+      );
 
       Object.defineProperty(hooks, name, {
         configurable: true,
@@ -804,7 +809,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     // NOTE: The calendars are for the ISO calendar: an instance with periods in another one is invalid.
     // NOTE: `chronology` isn't an id of this addon, whether it has the method is checked below.
-    const chronology = (<yugaType.Utils<Id | "chronology">>(<unknown>factory.$)).previous(
+    const chronology = (<yugaType.Utils<Id | "chronology">>(factory.$)).previous(
       "chronology"
     );
 

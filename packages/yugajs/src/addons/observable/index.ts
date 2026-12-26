@@ -396,7 +396,7 @@ const makeSource = <T>(
 
     return stop;
   };
-  const source = <{ current: T | null } & Record<string | symbol, unknown>>{
+  const source = <{ current: T | null }>{
     current,
     subscribe,
     once: () =>
@@ -465,7 +465,7 @@ const makeSource = <T>(
   const symbol = (<{ observable?: symbol }>Symbol).observable;
 
   for (const key of symbol ? ["@@observable", symbol] : ["@@observable"])
-    source[key] = () => source;
+    (<typeof source & Record<string | symbol, () => typeof source>>source)[key] = () => source;
 
   return <typeof source & yugaType.Source<T, T>>source;
 };
@@ -552,6 +552,7 @@ const attach = (
         Object.defineProperty(that, key, {
           configurable: true,
           writable: true,
+          // oxlint-disable-next-line typescript/no-restricted-types -- forwards any method's own arguments
           value(this: yugaType.Yuga, ...args: unknown[]) {
             // NOTE: Looked up when called, so a method an addon replaced after subscribing is
             // the one that runs. From the instance, not the receiver: an object made from this one

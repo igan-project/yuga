@@ -17,6 +17,7 @@ export const hasIntlData = (name: string): boolean => {
  * Whether an object has what `format` reads of a locale: its `months` and `weekdays`, and its
  * `ordinal`. Anything else (a number, a partial object) is an unknown locale.
  */
+// oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
 const isLocale = (object: unknown): object is yuga.Locale =>
   Array.isArray((<yuga.Locale>object)?.months) &&
   Array.isArray((<yuga.Locale>object).weekdays) &&
