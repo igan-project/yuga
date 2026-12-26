@@ -53,7 +53,6 @@ const subjects = [
   "2023-12-31 23:59:59.999",
   "2025-01-01",
   "2024-03-10 03:30",
-  "garbage",
 ];
 
 const bounds: [string, string][] = [
@@ -63,13 +62,12 @@ const bounds: [string, string][] = [
   ["2024-05-10 08:00", "2024-05-20 12:00"],
   ["2024-01-01", "2024-12-31"],
   ["2024-03-10", "2024-03-11"],
-  ["2024-05-15", "garbage"],
-  ["garbage", "2024-05-15"],
-  ["garbage", "garbage"],
 ];
 
 describe("isBetween", () => {
-  it("should match Day.js for every inclusivity, unit, bound order and invalid dates", () => {
+  // NOTE: Invalid dates are left out: Day.js is true for some of them (`"[]"`, `!isBefore` of an
+  // invalid one), a comparison with something invalid is false (see "Bad input").
+  it("should match Day.js for every inclusivity, unit and bound order", () => {
     let checked = 0;
 
     for (const subject of subjects)
@@ -85,7 +83,7 @@ describe("isBetween", () => {
             checked++;
           }
 
-    expect(checked).toBeGreaterThan(4000);
+    expect(checked).toBeGreaterThan(2400);
   });
 
   it("should accept any parsable, instances included", () => {
@@ -112,11 +110,6 @@ describe("isBetween", () => {
     expect(date.isBetween("2024-04-30", "2024-09-01", "quarter")).toBe(false);
     expect(date.isBetween("2024-04-30", "2024-09-01", "quarter", "[]")).toBe(true);
     expect(date.isBetween("2024-01-01", "2024-09-01", "quarter")).toBe(true);
-  });
-
-  it("should be false for an invalid instance unless inclusive on both sides (as Day.js)", () => {
-    expect(yuga("garbage").isBetween("2024-01-01", "2024-12-31")).toBe(false);
-    expect(yuga("garbage").isBetween("2024-01-01", "2024-12-31", undefined, "[)")).toBe(false);
   });
 });
 
@@ -169,6 +162,24 @@ describe("Bad input", () => {
   it("should be false for an unknown unit, with any inclusivity", () => {
     expect(date.isBetween("2024-01-01", "2024-12-31", <never>"foo")).toBe(false);
     expect(date.isBetween("2024-01-01", "2024-12-31", <never>"foo", "[]")).toBe(false);
+  });
+
+  it.each([
+    ["an invalid instance", "garbage", "2024-01-01", "2024-12-31"],
+    ["an invalid instance between equal bounds", "garbage", "2024-05-15", "2024-05-15"],
+    ["an invalid start", "2024-05-15", "garbage", "2024-12-31"],
+    ["an invalid end", "2024-05-15", "2024-01-01", "garbage"],
+    ["invalid bounds", "2024-05-15", "garbage", "garbage"],
+    ["all of them invalid", "garbage", "garbage", "garbage"],
+  ])("should be false for %s, with any unit, inclusivity and bound order", (_, value, a, b) => {
+    const results = units.flatMap((unit) =>
+      inclusivities.flatMap((inclusivity) => [
+        yuga(value).isBetween(a, b, unit, inclusivity),
+        yuga(value).isBetween(b, a, unit, inclusivity),
+      ])
+    );
+
+    expect(results).toEqual(results.map(() => false));
   });
 
   it("should take the units an addon compares by", () => {
