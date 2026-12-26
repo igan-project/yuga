@@ -1,19 +1,23 @@
 import { createRequire } from "node:module";
+import type {
+  CallExpression,
+  Expression,
+  File,
+  ImportDeclaration,
+  Node,
+  Statement,
+  V8IntrinsicIdentifier,
+} from "@babel/types";
 import { header } from "./module.ts";
-
-type Node = {
-  type: string;
-  start: number;
-  end: number;
-  [key: string]: any; // oxlint-disable-line typescript/no-explicit-any
-};
 
 // What a node or one of its fields holds.
 type Ast = Node | readonly Ast[] | string | number | boolean | null | undefined;
 
-const parse = (source: string): Node[] => {
-  const jscodeshift = createRequire(import.meta.url)("jscodeshift") as typeof import("jscodeshift");
-  return (jscodeshift.withParser("tsx")(source).get().node as Node)["program"]["body"] as Node[];
+const parse = (source: string): Statement[] => {
+  const jscodeshift: typeof import("jscodeshift") = createRequire(import.meta.url)("jscodeshift");
+  // NOTE: The tsx parser is Babel's, so the tree is `@babel/types`'.
+  const file: File = jscodeshift.withParser("tsx")(source).get().node;
+  return file.program.body;
 };
 
 /**
@@ -21,24 +25,27 @@ const parse = (source: string): Node[] => {
  * the namespace imports (`import * as A`), `values` maps an addon to its local name when it is a
  * value import (`import type` and `{ type x }` don't count).
  */
-const importsOf = (body: Node[]) => {
+const importsOf = (body: Statement[]) => {
   const locals = new Map<string, string>();
   const spaces = new Set<string>();
   const values = new Map<string, string>();
-  let target: Node | undefined;
+  let target: ImportDeclaration | undefined;
   for (const statement of body) {
-    if (statement.type !== "ImportDeclaration" || statement["source"].value !== "yugajs/addons") {
+    if (statement.type !== "ImportDeclaration" || statement.source.value !== "yugajs/addons") {
       continue;
     }
-    const typed = statement["importKind"] === "type";
-    for (const specifier of statement["specifiers"] as Node[]) {
-      const local = specifier["local"].name as string;
+    const typed = statement.importKind === "type";
+    for (const specifier of statement.specifiers) {
+      const local = specifier.local.name;
       if (specifier.type === "ImportNamespaceSpecifier") {
         spaces.add(local);
       } else if (specifier.type === "ImportSpecifier") {
-        const imported = (specifier["imported"].name ?? specifier["imported"].value) as string;
+        const imported =
+          specifier.imported.type === "Identifier"
+            ? specifier.imported.name
+            : specifier.imported.value;
         locals.set(local, imported);
-        if (!typed && specifier["importKind"] !== "type") {
+        if (!typed && specifier.importKind !== "type") {
           values.set(imported, local);
         }
       }
@@ -46,7 +53,7 @@ const importsOf = (body: Node[]) => {
     if (
       !typed &&
       target === undefined &&
-      (statement["specifiers"] as Node[]).some((one) => one.type === "ImportSpecifier")
+      statement.specifiers.some((one) => one.type === "ImportSpecifier")
     ) {
       target = statement;
     }
@@ -61,27 +68,27 @@ const importsOf = (body: Node[]) => {
  * (a spread, a computed member); `undefined` when it names no addon.
  */
 const nameOf = (
-  entry: Node,
+  entry: CallExpression["arguments"][number],
   { locals, spaces, values }: ReturnType<typeof importsOf>
 ): string | null | undefined => {
-  const item = entry.type === "ArrayExpression" ? (entry["elements"][0] as Node | null) : entry;
+  const item = entry.type === "ArrayExpression" ? entry.elements[0] : entry;
   if (entry.type === "SpreadElement" || item?.type === "SpreadElement") {
     return null;
   }
   if (item?.type === "Identifier") {
-    const imported = locals.get(item["name"] as string);
-    return imported !== undefined && values.get(imported) === item["name"] ? imported : undefined;
+    const imported = locals.get(item.name);
+    return imported !== undefined && values.get(imported) === item.name ? imported : undefined;
   }
   if (item?.type === "MemberExpression") {
-    if (item["computed"]) {
+    if (item.computed) {
       return null;
     }
     if (
-      item["object"]?.type === "Identifier" &&
-      spaces.has(item["object"].name as string) &&
-      item["property"]?.type === "Identifier"
+      item.object.type === "Identifier" &&
+      spaces.has(item.object.name) &&
+      item.property.type === "Identifier"
     ) {
-      return item["property"].name as string;
+      return item.property.name;
     }
   }
   return undefined;
@@ -90,24 +97,24 @@ const nameOf = (
 /**
  * Every name a module binds at its top level.
  */
-const boundBy = (body: Node[]): Set<string> => {
+const boundBy = (body: Statement[]): Set<string> => {
   const names = new Set<string>();
   const pattern = (node: Node | null | undefined): void => {
     if (node === null || node === undefined) {
       return;
     }
     if (node.type === "Identifier") {
-      names.add(node["name"] as string);
+      names.add(node.name);
     } else if (node.type === "ObjectPattern") {
-      for (const one of node["properties"] as Node[]) {
-        pattern(one.type === "RestElement" ? one["argument"] : one["value"]);
+      for (const one of node.properties) {
+        pattern(one.type === "RestElement" ? one.argument : one.value);
       }
     } else if (node.type === "ArrayPattern") {
-      (node["elements"] as (Node | null)[]).forEach(pattern);
+      node.elements.forEach(pattern);
     } else if (node.type === "AssignmentPattern") {
-      pattern(node["left"]);
+      pattern(node.left);
     } else if (node.type === "RestElement") {
-      pattern(node["argument"]);
+      pattern(node.argument);
     }
   };
   const declaration = (node: Node | null | undefined): void => {
@@ -115,23 +122,23 @@ const boundBy = (body: Node[]): Set<string> => {
       return;
     }
     if (node.type === "VariableDeclaration") {
-      for (const one of node["declarations"] as Node[]) {
-        pattern(one["id"]);
+      for (const one of node.declarations) {
+        pattern(one.id);
       }
-    } else if (node["id"]) {
-      pattern(node["id"]);
+    } else if ("id" in node) {
+      pattern(node.id);
     }
   };
   for (const statement of body) {
     if (statement.type === "ImportDeclaration") {
-      for (const specifier of statement["specifiers"] as Node[]) {
-        names.add(specifier["local"].name as string);
+      for (const specifier of statement.specifiers) {
+        names.add(specifier.local.name);
       }
     } else if (
       statement.type === "ExportNamedDeclaration" ||
       statement.type === "ExportDefaultDeclaration"
     ) {
-      declaration(statement["declaration"]);
+      declaration(statement.declaration);
     } else {
       declaration(statement);
     }
@@ -139,19 +146,19 @@ const boundBy = (body: Node[]): Set<string> => {
   return names;
 };
 
-const withCalls = (node: Ast, found: Node[] = []): Node[] => {
+const withCalls = (node: Ast, found: CallExpression[] = []): CallExpression[] => {
   if (Array.isArray(node)) {
     node.forEach((one) => withCalls(one, found));
-  } else if (node !== null && typeof node === "object") {
-    const one = node as Node;
+  } else if (node !== null && typeof node === "object" && "type" in node) {
     if (
-      one.type === "CallExpression" &&
-      one["callee"]?.type === "MemberExpression" &&
-      one["callee"]["property"]?.name === "with"
+      node.type === "CallExpression" &&
+      node.callee.type === "MemberExpression" &&
+      node.callee.property.type === "Identifier" &&
+      node.callee.property.name === "with"
     ) {
-      found.push(one);
+      found.push(node);
     }
-    for (const [key, value] of Object.entries(one)) {
+    for (const [key, value] of Object.entries(node)) {
       if (key !== "loc" && key !== "comments" && key !== "tokens") {
         withCalls(value, found);
       }
@@ -171,7 +178,7 @@ export const addonsOf = (source: string): Set<string> | undefined => {
     const imports = importsOf(body);
     const names = new Set<string>();
     for (const call of withCalls(body)) {
-      for (const entry of call["arguments"] as Node[]) {
+      for (const entry of call.arguments) {
         const name = nameOf(entry, imports);
         if (name === null) {
           return undefined;
@@ -213,32 +220,38 @@ export const mergeModule = (
   }
   try {
     const body = parse(text);
-    let declaration: Node | undefined;
+    let init: Expression | null | undefined;
     for (const statement of body) {
-      const found =
-        statement.type === "ExportNamedDeclaration"
-          ? (statement["declaration"] as Node | null)?.["declarations"]?.find(
-              (entry: Node) => entry["id"]?.name === "yuga"
-            )
-          : undefined;
-      declaration ??= found;
+      if (
+        statement.type === "ExportNamedDeclaration" &&
+        statement.declaration?.type === "VariableDeclaration"
+      ) {
+        const found = statement.declaration.declarations.find(
+          (entry) => entry.id.type === "Identifier" && entry.id.name === "yuga"
+        );
+        init ??= found?.init;
+      }
     }
-    const calls: Node[] = [];
-    let call = declaration?.["init"] as Node | undefined;
+    const calls: CallExpression[] = [];
+    let call: Expression | V8IntrinsicIdentifier | null | undefined = init;
     while (call?.type === "CallExpression") {
-      const callee = call["callee"] as Node;
-      if (callee.type !== "MemberExpression" || callee["property"]?.name !== "with") {
+      const callee: CallExpression["callee"] = call.callee;
+      if (
+        callee.type !== "MemberExpression" ||
+        callee.property.type !== "Identifier" ||
+        callee.property.name !== "with"
+      ) {
         return undefined;
       }
       calls.unshift(call);
-      call = callee["object"];
+      call = callee.object;
     }
     if (call?.type !== "Identifier" || calls.length === 0) {
       return undefined;
     }
     const imports = importsOf(body);
     const present = new Set<string>();
-    for (const entry of calls.flatMap((one) => one["arguments"] as Node[])) {
+    for (const entry of calls.flatMap((one) => one.arguments)) {
       const name = nameOf(entry, imports);
       if (name === null) {
         return undefined;
@@ -258,25 +271,26 @@ export const mergeModule = (
     }
     const unimported = missing.map(([name]) => name).filter((name) => !imports.values.has(name));
     const edits: [at: number, text: string][] = [];
-    const target = calls.find((one) => one["arguments"].length > 0) ?? calls[0]!;
+    const target = calls.find((one) => one.arguments.length > 0) ?? calls[0]!;
     const items = missing.map(([name, config]) => {
       const local = imports.values.get(name) ?? name;
       return config === undefined ? local : `[${local}, ${config}]`;
     });
-    const args = target["arguments"] as Node[];
+    // NOTE: Babel gives every node it parses its `end`.
+    const args = target.arguments;
     edits.push(
       args.length > 0
-        ? [args.at(-1)!.end, `, ${items.join(", ")}`]
-        : [target.end - 1, items.join(", ")]
+        ? [args.at(-1)!.end!, `, ${items.join(", ")}`]
+        : [target.end! - 1, items.join(", ")]
     );
     if (unimported.length > 0) {
-      const specifiers = (imports.target?.["specifiers"] ?? []) as Node[];
+      const specifiers = imports.target?.specifiers ?? [];
       if (imports.target !== undefined && specifiers.length > 0) {
-        edits.push([specifiers.at(-1)!.end, `, ${unimported.join(", ")}`]);
+        edits.push([specifiers.at(-1)!.end!, `, ${unimported.join(", ")}`]);
       } else {
         const base = body.find(
           (statement) =>
-            statement.type === "ImportDeclaration" && statement["source"].value === "yugajs"
+            statement.type === "ImportDeclaration" && statement.source.value === "yugajs"
         );
         edits.push([
           base?.end ?? header.length,

@@ -1,5 +1,38 @@
 import { appendFileSync } from "node:fs";
-import type { API, Collection, ASTPath, FileInfo, JSCodeshift } from "jscodeshift";
+import type {
+  API,
+  ASTPath,
+  BlockStatement,
+  CallExpression,
+  ExportAllDeclaration,
+  ExportNamedDeclaration,
+  ExportSpecifier,
+  FileInfo,
+  Identifier,
+  ImportDeclaration,
+  ImportExpression,
+  ImportSpecifier,
+  JSCodeshift,
+  JSXAttribute,
+  MemberExpression,
+  Node,
+  ObjectMethod,
+  ObjectProperty,
+  Program,
+  Property,
+  SpreadElement,
+  StaticBlock,
+  SwitchCase,
+  TSExpressionWithTypeArguments,
+  TSImportType,
+  TSLiteralType,
+  TSModuleBlock,
+  TSModuleDeclaration,
+  TSQualifiedName,
+  TSTypeReference,
+  VariableDeclaration,
+  VariableDeclarator,
+} from "jscodeshift";
 import { links, plugins, types } from "./mapping.ts";
 import { isAbsoluteSpecifier, specifierOf, type Install } from "./module.ts";
 
@@ -12,11 +45,57 @@ import { isAbsoluteSpecifier, specifierOf, type Install } from "./module.ts";
  */
 export const parser = "tsx";
 
-// NOTE: Babel's AST through jscodeshift's builders is loosely typed (the nodes of the tsx parser are
-// not the ones `ast-types` declares), so nodes are `any` in this file.
-/* oxlint-disable typescript/no-explicit-any */
-type Node = any;
-type Path = ASTPath<any>;
+// NOTE: The tree is Babel's, described by the types of `ast-types` (jscodeshift's builders): a node is
+// told apart by its `type`.
+type Expression = CallExpression["callee"];
+type Statement = Program["body"][number];
+type Argument = CallExpression["arguments"][number];
+type Specifier = NonNullable<ImportDeclaration["specifiers"]>[number];
+type Comments = NonNullable<Node["comments"]>;
+type Container = Program | BlockStatement | StaticBlock | TSModuleBlock | SwitchCase;
+// The nodes the file reads a field of.
+type AstNode =
+  | Container
+  | Statement
+  | Expression
+  | Specifier
+  | SpreadElement
+  | VariableDeclarator
+  | VariableDeclarator["id"]
+  | ExportSpecifier
+  | ObjectProperty
+  | ObjectMethod
+  | Property
+  | JSXAttribute
+  | TSQualifiedName
+  | TSLiteralType
+  | TSTypeReference
+  | TSExpressionWithTypeArguments;
+
+/**
+ * The name of an identifier, `undefined` for any other node.
+ */
+const idName = (node: AstNode | null | undefined): string | undefined =>
+  node?.type === "Identifier" ? node.name : undefined;
+/**
+ * The text of a string literal, `undefined` for any other node.
+ */
+const stringOf = (node: AstNode | undefined): string | undefined => {
+  if (node?.type === "StringLiteral") {
+    return node.value;
+  }
+  return node?.type === "Literal" && typeof node.value === "string" ? node.value : undefined;
+};
+const isImportExpression = (node: Node): node is ImportExpression =>
+  node.type === "ImportExpression";
+const isCall = (node: Node): node is CallExpression => node.type === "CallExpression";
+const isVariableDeclaration = (node: Node): node is VariableDeclaration =>
+  node.type === "VariableDeclaration";
+/**
+ * What `import("…")` types import: a string, in a literal type with some parsers.
+ */
+const importArgument = (node: TSImportType): TSImportType["argument"] | TSLiteralType =>
+  node.argument;
 
 const TODO = "TODO(yuga):";
 const dayjsSource = /^dayjs(\/esm)?$/;
@@ -58,10 +137,66 @@ const replaceWith = (source: string): string => {
   return plugin ? replacedBy(plugin) : 'use `import { yuga } from "yugajs"`, the API is the same';
 };
 
+const requireCall = (node: AstNode | null | undefined): string | undefined => {
+  if (
+    node?.type !== "CallExpression" ||
+    idName(node.callee) !== "require" ||
+    node.arguments.length !== 1
+  ) {
+    return undefined;
+  }
+  return stringOf(node.arguments[0]);
+};
+/**
+ * `require("x")`, or `require("x").default`: the module's name.
+ */
+const isRequire = (expression: AstNode | null | undefined): string | undefined => {
+  const node =
+    expression?.type === "MemberExpression" &&
+    !expression.computed &&
+    idName(expression.property) === "default"
+      ? expression.object
+      : expression;
+  return requireCall(node);
+};
+const isDayjsExport = (path: ASTPath<ExportNamedDeclaration | ExportAllDeclaration>): boolean =>
+  path.node.source != null && isDayjsSource(String(path.node.source.value));
+const dynamicSource = (node: Node): string | undefined => {
+  if (isImportExpression(node)) {
+    return stringOf(node.source);
+  }
+  return isCall(node) && node.callee.type === "Import" ? stringOf(node.arguments[0]) : undefined;
+};
+const isDayjsImportType = (path: ASTPath<TSImportType>): boolean => {
+  const argument = importArgument(path.node);
+  const literal = argument?.type === "TSLiteralType" ? argument.literal : argument;
+  const value = literal && "value" in literal ? literal.value : undefined;
+  return typeof value === "string" && dayjsSource.test(value);
+};
+const isDayjsModule = (path: ASTPath<TSModuleDeclaration>): boolean => {
+  const { id } = path.node;
+  return id.type !== "Identifier" && "value" in id && dayjsSource.test(id.value);
+};
+const lineOf = (path: ASTPath<Node>): number => path.node.loc?.start.line ?? 0;
+/**
+ * Whether `.name` is somewhere in the chain.
+ */
+const chainHas = (node: AstNode, ...names: string[]): boolean => {
+  let current: AstNode | undefined = node;
+  while (current) {
+    if (current.type === "MemberExpression" && names.includes(idName(current.property) ?? "")) {
+      return true;
+    }
+    current =
+      "callee" in current ? current.callee : "object" in current ? current.object : undefined;
+  }
+  return false;
+};
+
 interface Wanted {
   module: string;
   name: string;
-  nodes: Node[];
+  nodes: Identifier[];
 }
 
 export default function transform(
@@ -96,7 +231,7 @@ export default function transform(
   /**
    * The statement (a child of a statement list) a node is in, an export with its declaration.
    */
-  const statementOf = (path: Path): Path => {
+  const statementOf = (path: ASTPath<Node>): ASTPath<Node> => {
     let current = path;
     while (current.parent && !bodies.has(current.parent.node.type)) {
       current = current.parent;
@@ -115,7 +250,7 @@ export default function transform(
     link?: string
   ): void => {
     const text = ` ${TODO} ${message}${link ? ` ${link}` : ""}`;
-    const comments: Node[] = target.comments ?? (target.comments = []);
+    const comments: Comments = target.comments ?? (target.comments = []);
     if (!comments.some((comment) => comment.value === text)) {
       comments.push(j.commentLine(text, true, false));
       changed = true;
@@ -128,7 +263,7 @@ export default function transform(
     }
   };
 
-  const flag = (path: Path, code: string, message: string, link?: string): void => {
+  const flag = (path: ASTPath<Node>, code: string, message: string, link?: string): void => {
     const statement = statementOf(path).node;
     flagAt(statement, path.node.loc?.start.line ?? statement.loc?.start.line, code, message, link);
   };
@@ -136,7 +271,7 @@ export default function transform(
   /**
    * Removes a statement, its comments move to the next one (a license header stays).
    */
-  const removeStatement = (path: Path): void => {
+  const removeStatement = (path: ASTPath<Node>): void => {
     const siblings: Node[] = path.parentPath.value;
     const next = siblings[path.name + 1];
     if (path.node.comments?.length && next) {
@@ -146,49 +281,11 @@ export default function transform(
     changed = true;
   };
 
-  /**
-   * `require("x")`, or `require("x").default`: the module's name.
-   */
-  const isRequire = (expression: Node): string | undefined => {
-    const node =
-      expression?.type === "MemberExpression" &&
-      !expression.computed &&
-      expression.property.name === "default"
-        ? expression.object
-        : expression;
-    return requireCall(node);
-  };
-  const requireCall = (node: Node): string | undefined =>
-    node?.type === "CallExpression" &&
-    node.callee.type === "Identifier" &&
-    node.callee.name === "require" &&
-    node.arguments.length === 1 &&
-    (node.arguments[0].type === "StringLiteral" || node.arguments[0].type === "Literal") &&
-    typeof node.arguments[0].value === "string"
-      ? node.arguments[0].value
-      : undefined;
-
-  const isDayjsExport = (path: Path): boolean =>
-    path.node.source != null && isDayjsSource(String(path.node.source.value));
-  const dynamicImports = (): Collection<Node> =>
-    root
-      .find(j.Node)
-      .filter(
-        (path) =>
-          ((path.node as Node).type === "ImportExpression" ||
-            ((path.node as Node).type === "CallExpression" &&
-              (path.node as Node).callee.type === "Import")) &&
-          typeof ((path.node as Node).source ?? (path.node as Node).arguments?.[0])?.value ===
-            "string" &&
-          isDayjsSource(((path.node as Node).source ?? (path.node as Node).arguments[0]).value)
-      ) as Collection<Node>;
-  const isDayjsImportType = (path: Path): boolean => {
-    const argument = path.node.argument;
-    const value = argument?.value ?? argument?.literal?.value;
-    return typeof value === "string" && dayjsSource.test(value);
-  };
-  const isDayjsModule = (path: Path): boolean =>
-    path.node.id.type !== "Identifier" && dayjsSource.test(String(path.node.id.value));
+  const dynamicImports = () =>
+    root.find(j.Node).filter((path) => {
+      const source = dynamicSource(path.node);
+      return source !== undefined && isDayjsSource(source);
+    });
 
   // --- 1. What the file imports from Day.js ---------------------------------------------------
 
@@ -201,18 +298,20 @@ export default function transform(
   /**
    * The place of the first Day.js import: the yugajs import goes there.
    */
-  let anchor: { path: Path; commonjs: boolean } | undefined;
+  let anchor:
+    | { path: ASTPath<ImportDeclaration | VariableDeclarator>; commonjs: boolean }
+    | undefined;
   const pluginBindings = new Map<string, string>(); // local name -> plugin
   const namedTypes = new Map<string, string>(); // local name -> Day.js type name
-  let dayjsImports: Path[] = [];
-  let dayjsRequires: Path[] = [];
-  let pluginImports: Path[] = [];
-  let localeImports: Path[] = [];
+  let dayjsImports: ASTPath<ImportDeclaration>[] = [];
+  let dayjsRequires: ASTPath<VariableDeclarator>[] = [];
+  let pluginImports: ASTPath<ImportDeclaration | VariableDeclarator>[] = [];
+  let localeImports: ASTPath<ImportDeclaration>[] = [];
   /**
    * `const dayjs = require("dayjs")` inside a function, rewritten where it is.
    */
-  let nestedRequires: Path[] = [];
-  const inFunction = (path: Path): boolean => {
+  let nestedRequires: ASTPath<VariableDeclarator>[] = [];
+  const inFunction = (path: ASTPath<Node>): boolean => {
     for (let current = path.parent; current; current = current.parent) {
       if (j.Function.check(current.node)) {
         return true;
@@ -269,27 +368,35 @@ export default function transform(
     return undefined;
   }
 
-  const lineOf = (path: Path): number => path.node.loc?.start.line ?? 0;
   for (const path of dayjsImports) {
     for (const specifier of path.node.specifiers ?? []) {
+      const local = idName(specifier.local);
+      if (local === undefined) {
+        continue;
+      }
       if (
         specifier.type === "ImportDefaultSpecifier" ||
         specifier.type === "ImportNamespaceSpecifier"
       ) {
-        dayjsLocal ??= specifier.local.name;
-        dayjsLocals.add(specifier.local.name);
+        dayjsLocal ??= local;
+        dayjsLocals.add(local);
       } else if (specifier.type === "ImportSpecifier") {
-        namedTypes.set(specifier.local.name, specifier.imported.name);
+        namedTypes.set(local, idName(specifier.imported) ?? "");
       }
     }
   }
   for (const path of dayjsRequires) {
-    dayjsLocal ??= path.node.id.name;
-    dayjsLocals.add(path.node.id.name);
+    const local = idName(path.node.id)!;
+    dayjsLocal ??= local;
+    dayjsLocals.add(local);
   }
-  const findAnchor = (): { path: Path; commonjs: boolean } | undefined => {
-    const first = [...dayjsImports, ...dayjsRequires].toSorted((a, b) => lineOf(a) - lineOf(b))[0];
-    return first && { path: first, commonjs: dayjsRequires.includes(first) };
+  const findAnchor = (): typeof anchor => {
+    const paths: ASTPath<ImportDeclaration | VariableDeclarator>[] = [
+      ...dayjsImports,
+      ...dayjsRequires,
+    ];
+    const first = paths.toSorted((a, b) => lineOf(a) - lineOf(b))[0];
+    return first && { path: first, commonjs: first.node.type === "VariableDeclarator" };
   };
 
   // --- 2. Names -------------------------------------------------------------------------------
@@ -297,13 +404,13 @@ export default function transform(
   const existingYuga = root
     .find(j.ImportDeclaration, { source: { value: "yugajs" } })
     .find(j.ImportSpecifier)
-    .filter((path) => path.node.imported.name === "yuga");
+    .filter((path) => idName(path.node.imported) === "yuga");
   const yugaTaken = root.find(j.Identifier, { name: "yuga" }).size() > 0;
   // `ns` is the local name of yuga in this file, `alias` is set when the import needs `yuga as ns`.
   let ns = "yuga";
   let alias = false;
   if (existingYuga.size() > 0) {
-    ns = (existingYuga.paths()[0]!.node as Node).local.name;
+    ns = idName(existingYuga.paths()[0]!.node.local)!;
   } else if (dayjsLocal !== undefined && yugaTaken && dayjsLocal !== "yuga") {
     ns = dayjsLocal;
     alias = true;
@@ -316,7 +423,7 @@ export default function transform(
   let needYuga = false;
   const wanted = new Map<string, Wanted>();
   const own = new Set<Node>();
-  const want = (module: string, name: string): Node => {
+  const want = (module: string, name: string): Identifier => {
     const key = `${module}#${name}`;
     const entry = wanted.get(key) ?? { module, name, nodes: [] };
     wanted.set(key, entry);
@@ -325,18 +432,19 @@ export default function transform(
     own.add(node);
     return node;
   };
-  const yugaId = (): Node => {
+  const yugaId = (): Identifier => {
     needYuga = true;
     return j.identifier(ns);
   };
 
   // NOTE: The namespace of the types (`yuga.Parsable`): the factory with no module, where it is also
   // the type namespace, else yugajs's, a configured module's `yuga` is a value only.
-  const namespaceId = (): Node => (yugaSource === "yugajs" ? yugaId() : want("yugajs", "yuga"));
+  const namespaceId = (): Identifier =>
+    yugaSource === "yugajs" ? yugaId() : want("yugajs", "yuga");
 
   // --- 3. Types -------------------------------------------------------------------------------
 
-  const typeNode = (name: string): Node | undefined => {
+  const typeNode = (name: string): Identifier | TSQualifiedName | undefined => {
     const type = types[name];
     if (!type) {
       return undefined;
@@ -353,8 +461,13 @@ export default function transform(
       continue;
     }
     for (const specifier of path.node.specifiers ?? []) {
-      if (specifier.type === "ImportSpecifier" && types[specifier.imported.name]) {
-        typeImports.set(specifier.local.name, specifier.imported.name);
+      if (specifier.type !== "ImportSpecifier") {
+        continue;
+      }
+      const local = idName(specifier.local);
+      const imported = idName(specifier.imported);
+      if (local !== undefined && imported !== undefined && types[imported]) {
+        typeImports.set(local, imported);
       }
     }
   }
@@ -380,7 +493,7 @@ export default function transform(
         typeImports.has(path.node.name) && path.scope.lookup(path.node.name) === programScope
     )
     .forEach((path) => {
-      const parent = path.parent.node;
+      const parent: AstNode = path.parent.node;
       const type = types[typeImports.get(path.node.name)!];
       if (!type) {
         return;
@@ -389,11 +502,16 @@ export default function transform(
         ["TSExpressionWithTypeArguments", "TSInterfaceHeritage", "TSClassImplements"].includes(
           parent.type
         ) &&
+        "expression" in parent &&
         parent.expression === path.node
       ) {
-        parent.expression = type.top
-          ? want("yugajs", type.name)
-          : j.memberExpression(namespaceId(), j.identifier(type.name));
+        path.parent
+          .get("expression")
+          .replace(
+            type.top
+              ? want("yugajs", type.name)
+              : j.memberExpression(namespaceId(), j.identifier(type.name))
+          );
       } else if (
         parent.type === "ExportSpecifier" &&
         parent.local === path.node &&
@@ -403,7 +521,7 @@ export default function transform(
         path.parent.replace(
           j.exportSpecifier.from({
             local: want("yugajs", type.name),
-            exported: j.identifier(parent.exported.name),
+            exported: j.identifier(idName(parent.exported)!),
           })
         );
       } else {
@@ -413,12 +531,13 @@ export default function transform(
       changed = true;
     });
   if (dayjsLocal !== undefined) {
-    const qualified = (path: Path): void => {
+    const qualified = (path: ASTPath<TSQualifiedName>): void => {
       const { left, right } = path.node;
       if (left.type !== "Identifier" || !dayjsLocals.has(left.name)) {
         return;
       }
-      const replacement = typeNode(right.name);
+      const name = idName(right);
+      const replacement = typeNode(name ?? "");
       if (replacement) {
         // NOTE: `typeNode` gives `yuga.Parsable` or `Yuga`, put in place of `dayjs.ConfigType`.
         if (replacement.type === "TSQualifiedName") {
@@ -432,7 +551,7 @@ export default function transform(
         flag(
           path,
           "type",
-          `no yuga type for ${dayjsLocal}.${right.name}, see yuga.Yuga.`,
+          `no yuga type for ${dayjsLocal}.${name}, see yuga.Yuga.`,
           links.differences
         );
       }
@@ -444,13 +563,13 @@ export default function transform(
 
   const esmOnly = "yugajs is ESM only: require() needs Node 22.12+, or use import.";
   const esmOnlyLink = "https://yuga.igan.dev/start/install/#requirements";
-  const isReference = (path: Path): boolean => {
-    const parent = path.parent.node;
+  const isReference = (path: ASTPath<Node>): boolean => {
+    const parent: AstNode = path.parent.node;
     const node = path.node;
     switch (parent.type) {
       case "MemberExpression":
       case "OptionalMemberExpression":
-        return parent.object === node || parent.computed;
+        return parent.object === node || parent.computed === true;
       case "ObjectProperty":
       case "Property":
       case "ObjectMethod":
@@ -459,7 +578,10 @@ export default function transform(
       case "ClassPrivateProperty":
       case "TSPropertySignature":
       case "TSMethodSignature":
-        return parent.value === node || (parent.key === node && parent.computed === true);
+        return (
+          ("value" in parent && parent.value === node) ||
+          (parent.key === node && "computed" in parent && parent.computed === true)
+        );
       case "ImportSpecifier":
       case "ImportDefaultSpecifier":
       case "ImportNamespaceSpecifier":
@@ -496,10 +618,9 @@ export default function transform(
       .find(j.MemberExpression, {
         object: { type: "Identifier", name },
         computed: false,
-      } as Node)
+      })
       .filter(
-        (path) =>
-          (path.node as Node).property.name === "default" && path.scope.lookup(name) === declaring
+        (path) => idName(path.node.property) === "default" && path.scope.lookup(name) === declaring
       )
       .forEach((path) => {
         path.replace(j.identifier(name));
@@ -514,14 +635,14 @@ export default function transform(
 
   // A `require("dayjs")` in a function is rewritten where it is, its uses are renamed in its scope.
   for (const path of nestedRequires) {
-    const local: string = path.node.id.name;
+    const local = idName(path.node.id)!;
     const declaring = path.scope.lookup(local);
     const inner = yugaTaken ? local : "yuga";
     unwrapDefault(local, declaring);
     if (inner !== local) {
       root.find(j.Identifier, { name: local }).forEach((reference) => {
         if (isReference(reference) && reference.scope.lookup(local) === declaring) {
-          const parent = reference.parent.node;
+          const parent: AstNode = reference.parent.node;
           if (
             (parent.type === "ObjectProperty" || parent.type === "Property") &&
             parent.shorthand
@@ -545,7 +666,8 @@ export default function transform(
     .find(j.TSImportType)
     .filter(isDayjsImportType)
     .forEach((path) => {
-      const { qualifier, argument } = path.node as Node;
+      const { qualifier } = path.node;
+      const argument = importArgument(path.node);
       const type = qualifier?.type === "Identifier" ? types[qualifier.name] : undefined;
       if (!type) {
         flag(path, "type", `no yuga type for this import("dayjs") type, see yuga.Yuga.`, diffs);
@@ -555,20 +677,20 @@ export default function transform(
       if (argument.type === "TSLiteralType") {
         argument.literal = j.stringLiteral(source);
       } else {
-        (path.node as Node).argument = j.stringLiteral(source);
+        path.node.argument = j.stringLiteral(source);
       }
-      (path.node as Node).qualifier = type.top
+      path.node.qualifier = type.top
         ? j.identifier(type.name)
         : j.tsQualifiedName(j.identifier("yuga"), j.identifier(type.name));
       changed = true;
     });
   // NOTE: Recast reprints a comment only when it is a new one.
   root.find(j.Node).forEach((path) => {
-    const node = path.node as Node;
-    if (!node.comments?.some((c: Node) => jsdocImport.test(c.value))) {
+    const { node } = path;
+    if (!node.comments?.some((c) => jsdocImport.test(c.value))) {
       return;
     }
-    node.comments = node.comments.map((comment: Node) => {
+    node.comments = node.comments.map((comment) => {
       const value: string = comment.value.replaceAll(
         new RegExp(jsdocImport.source, "g"),
         (match: string) => importType(/\.(\w+)$/.exec(match)![1]!, yugaSource) ?? match
@@ -604,7 +726,7 @@ export default function transform(
       if (!isReference(path) || path.scope.lookup(local) !== programScope) {
         return;
       }
-      const parent = path.parent.node;
+      const parent: AstNode = path.parent.node;
       if ((parent.type === "ObjectProperty" || parent.type === "Property") && parent.shorthand) {
         parent.shorthand = false;
       } else if (parent.type === "ExportSpecifier") {
@@ -612,7 +734,7 @@ export default function transform(
         path.parent.replace(
           j.exportSpecifier.from({
             local: j.identifier(ns),
-            exported: j.identifier(parent.exported.name),
+            exported: j.identifier(idName(parent.exported)!),
           })
         );
         needYuga = true;
@@ -662,18 +784,19 @@ export default function transform(
 
   // --- 5. Plugins -----------------------------------------------------------------------------
 
-  const importName = (path: Path): string => String(path.node.source.value);
-  for (const path of pluginImports) {
-    if (path.node.type === "ImportDeclaration") {
-      const plugin = pluginSource.exec(importName(path))?.[1];
-      const local = path.node.specifiers?.find((s: Node) => s.type === "ImportDefaultSpecifier");
-      if (plugin && local) {
-        pluginBindings.set(local.local.name, plugin);
+  for (const { node } of pluginImports) {
+    if (node.type === "ImportDeclaration") {
+      const plugin = pluginSource.exec(String(node.source.value))?.[1];
+      const local = node.specifiers?.find((s) => s.type === "ImportDefaultSpecifier");
+      const name = idName(local?.local);
+      if (plugin && name !== undefined) {
+        pluginBindings.set(name, plugin);
       }
-    } else if (path.node.type === "VariableDeclarator") {
-      const plugin = pluginSource.exec(isRequire(path.node.init)!)?.[1];
-      if (plugin && path.node.id.type === "Identifier") {
-        pluginBindings.set(path.node.id.name, plugin);
+    } else {
+      const plugin = pluginSource.exec(isRequire(node.init)!)?.[1];
+      const name = idName(node.id);
+      if (plugin && name !== undefined) {
+        pluginBindings.set(name, plugin);
       }
     }
   }
@@ -681,19 +804,19 @@ export default function transform(
   /**
    * `dayjs.extend(a).extend(b, options)` as `[[a], [b, options]]`, or `undefined` if it isn't one.
    */
-  const extendChain = (expression: Node): Node[][] | undefined => {
-    const calls: Node[][] = [];
-    let current = expression;
+  const extendChain = (expression: AstNode): Argument[][] | undefined => {
+    const calls: Argument[][] = [];
+    let current: AstNode = expression;
     while (
-      current?.type === "CallExpression" &&
+      current.type === "CallExpression" &&
       current.callee.type === "MemberExpression" &&
       !current.callee.computed &&
-      current.callee.property.name === "extend"
+      idName(current.callee.property) === "extend"
     ) {
       calls.unshift(current.arguments);
       current = current.callee.object;
     }
-    return current?.type === "Identifier" && current.name === root$ && calls.length > 0
+    return current.type === "Identifier" && current.name === root$ && calls.length > 0
       ? calls
       : undefined;
   };
@@ -703,8 +826,8 @@ export default function transform(
    */
   type Note = [number | undefined, string, string, string];
   const deferred: Note[] = [];
-  const printed = (node: Node): string => j(node).toSource({ quote: "double" });
-  const squeezed = (node: Node): string => printed(node).replaceAll(/\s+/g, " ");
+  const printed = (node: Argument): string => j(node).toSource({ quote: "double" });
+  const squeezed = (node: Argument): string => printed(node).replaceAll(/\s+/g, " ");
   const start = options.collect?.length ?? 0;
 
   /**
@@ -725,7 +848,12 @@ export default function transform(
    * Moves what an `extend` chain installs to the module (`options.collect`), the notes about it are
    * pushed to `notes`.
    */
-  const consume = (calls: Node[][], line: number, conditional: boolean, notes: Note[]): void => {
+  const consume = (
+    calls: Argument[][],
+    line: number,
+    conditional: boolean,
+    notes: Note[]
+  ): void => {
     const install = (rest: Partial<Install>): void => {
       options.collect?.push({
         file: file.path,
@@ -807,11 +935,11 @@ export default function transform(
     }
   };
 
-  const handleBody = (path: Path): void => {
-    const key = path.node.type === "SwitchCase" ? "consequent" : "body";
-    const body: Node[] = path.node[key];
-    const out: Node[] = [];
-    const conditional = path.node.type !== "Program";
+  const handleBody = (path: ASTPath<Container>): void => {
+    const { node } = path;
+    const body = node.type === "SwitchCase" ? node.consequent : node.body;
+    const out: Statement[] = [];
+    const conditional = node.type !== "Program";
     // NOTE: What a removed `extend` leaves for the statement after it: the notes about it.
     let orphans: Note[] = [];
     const pending: { index: number; orphans: Note[] }[] = [];
@@ -830,13 +958,13 @@ export default function transform(
         continue;
       }
       changed = true;
-      consume(calls, statement.loc.start.line, conditional, orphans);
+      consume(calls, statement.loc!.start.line, conditional, orphans);
     }
     settle();
     for (const { index, orphans: dropped } of pending) {
       // NOTE: In the program the statement before is likely an import that is removed too.
-      const target: Node | undefined =
-        out[index] ?? (path.node.type === "Program" ? undefined : out[index - 1]);
+      const target: Statement | undefined =
+        out[index] ?? (node.type === "Program" ? undefined : out[index - 1]);
       for (const [line, code, message, link] of dropped) {
         if (target) {
           flagAt(target, line, code, message, link);
@@ -845,22 +973,26 @@ export default function transform(
         }
       }
     }
-    path.node[key] = out;
+    if (node.type === "SwitchCase") {
+      node.consequent = out;
+    } else {
+      node.body = out;
+    }
   };
 
   if (root$ !== undefined) {
-    const containers: Path[] = [];
-    for (const type of [
-      j.Program,
-      j.BlockStatement,
-      j.StaticBlock,
-      j.TSModuleBlock,
-      j.SwitchCase,
-    ]) {
-      root.find(type as typeof j.BlockStatement).forEach((path) => containers.push(path));
-    }
+    const containers: ASTPath<Container>[] = [];
+    const add = (path: ASTPath<Container>): void => {
+      containers.push(path);
+    };
+    root.find(j.Program).forEach(add);
+    root.find(j.BlockStatement).forEach(add);
+    root.find(j.StaticBlock).forEach(add);
+    root.find(j.TSModuleBlock).forEach(add);
+    root.find(j.SwitchCase).forEach(add);
     for (const path of containers) {
-      const list: Node[] = path.node.type === "SwitchCase" ? path.node.consequent : path.node.body;
+      const { node } = path;
+      const list = node.type === "SwitchCase" ? node.consequent : node.body;
       if (list.some((s) => s.type === "ExpressionStatement" && extendChain(s.expression))) {
         handleBody(path);
       }
@@ -870,9 +1002,9 @@ export default function transform(
       .find(j.ExpressionStatement)
       .filter((path) => !bodies.has(path.parent.node.type) && !!extendChain(path.node.expression))
       .forEach((path) => {
-        const statement = path.node as Node;
+        const statement = path.node;
         const notes: Note[] = [];
-        consume(extendChain(statement.expression)!, statement.loc.start.line, true, notes);
+        consume(extendChain(statement.expression)!, statement.loc!.start.line, true, notes);
         const block = j.blockStatement([]);
         block.comments = statement.comments;
         path.replace(block);
@@ -906,18 +1038,21 @@ export default function transform(
   collect();
   anchor = findAnchor();
 
-  const references = (local: string, except: Node): number =>
+  const references = (local: string, except: Specifier | VariableDeclarator): number =>
     root
       .find(j.Identifier, { name: local })
       .filter((path) => {
         const parent = path.parent.node;
         return (
-          !own.has(path.node) && parent !== except && path.node !== except.id && isReference(path)
+          !own.has(path.node) &&
+          parent !== except &&
+          path.node !== ("id" in except ? except.id : undefined) &&
+          isReference(path)
         );
       })
       .size();
 
-  const dropDeclarator = (path: Path): void => {
+  const dropDeclarator = (path: ASTPath<Node>): void => {
     const declaration = path.parent;
     if (declaration.node.declarations.length === 1) {
       removeStatement(declaration);
@@ -928,21 +1063,22 @@ export default function transform(
   };
 
   for (const path of pluginImports) {
-    const isImport = path.node.type === "ImportDeclaration";
-    const source = isImport ? importName(path) : isRequire(path.node.init)!;
+    const { node } = path;
+    const source =
+      node.type === "ImportDeclaration" ? String(node.source.value) : isRequire(node.init)!;
     if (localeSource.test(source)) {
-      need("locales", path.node.loc?.start.line ?? 0);
-      const local: string | undefined = isImport
-        ? path.node.specifiers?.[0]?.local.name
-        : path.node.id.name;
-      if (local && references(local, isImport ? path.node.specifiers[0] : path.node) > 0) {
+      need("locales", node.loc?.start.line ?? 0);
+      const specifier = node.type === "ImportDeclaration" ? node.specifiers?.[0] : undefined;
+      const local = idName(node.type === "ImportDeclaration" ? specifier?.local : node.id);
+      const except = node.type === "ImportDeclaration" ? specifier : node;
+      if (local && references(local, except!) > 0) {
         flag(
           path,
           "locale-object",
           "a locale object: register it with yuga.define({ locales: { name: object } }), locales from Intl need no file.",
           links.locale
         );
-      } else if (isImport) {
+      } else if (node.type === "ImportDeclaration") {
         removeStatement(path);
       } else {
         dropDeclarator(path);
@@ -962,15 +1098,19 @@ export default function transform(
       );
       continue;
     }
-    if (isImport) {
-      const specifiers: Node[] = path.node.specifiers ?? [];
-      const removable = specifiers.every((specifier) =>
-        specifier.type === "ImportDefaultSpecifier"
-          ? references(specifier.local.name, specifier) === 0
-          : specifier.type === "ImportSpecifier" &&
-            types[specifier.imported.name] !== undefined &&
-            typeRefsLeft(specifier.local.name, specifier) === 0
-      );
+    if (node.type === "ImportDeclaration") {
+      const specifiers = node.specifiers ?? [];
+      const removable = specifiers.every((specifier) => {
+        const local = idName(specifier.local)!;
+        if (specifier.type === "ImportDefaultSpecifier") {
+          return references(local, specifier) === 0;
+        }
+        return (
+          specifier.type === "ImportSpecifier" &&
+          types[idName(specifier.imported) ?? ""] !== undefined &&
+          typeRefsLeft(local, specifier) === 0
+        );
+      });
       if (removable && (specifiers.length > 0 ? true : mapping.kind === "core")) {
         removeStatement(path);
       } else if (removable) {
@@ -988,24 +1128,27 @@ export default function transform(
           links.plugins
         );
       }
-    } else if (references(path.node.id.name, path.node) === 0) {
-      dropDeclarator(path);
     } else {
-      flag(
-        path,
-        "plugin-used",
-        `dayjs/plugin/${plugin} is used outside dayjs.extend(), ${replacedBy(plugin)}.`,
-        links.plugins
-      );
+      const local = idName(node.id);
+      if (local === undefined || references(local, node) === 0) {
+        dropDeclarator(path);
+      } else {
+        flag(
+          path,
+          "plugin-used",
+          `dayjs/plugin/${plugin} is used outside dayjs.extend(), ${replacedBy(plugin)}.`,
+          links.plugins
+        );
+      }
     }
   }
 
   for (const path of localeImports) {
     need("locales", path.node.loc?.start.line ?? 0);
-    const specifiers: Node[] = path.node.specifiers ?? [];
-    if (specifiers.length === 0) {
+    const specifier = path.node.specifiers?.[0];
+    if (specifier === undefined) {
       removeStatement(path);
-    } else if (references(specifiers[0].local.name, specifiers[0]) === 0) {
+    } else if (references(idName(specifier.local)!, specifier) === 0) {
       removeStatement(path);
     } else {
       flag(
@@ -1021,9 +1164,10 @@ export default function transform(
   // single argument is a locale name (`dayjs.locale(lang)`, `dayjs.locale(navigator.language)`).
   const localeObjects = new Set<string>();
   for (const path of localeImports) {
-    const first: Node | undefined = (path.node.specifiers ?? [])[0];
-    if (first?.type === "ImportDefaultSpecifier" && first.local?.name) {
-      localeObjects.add(first.local.name);
+    const first = path.node.specifiers?.[0];
+    const local = idName(first?.local);
+    if (first?.type === "ImportDefaultSpecifier" && local) {
+      localeObjects.add(local);
     }
   }
   root.find(j.VariableDeclarator).forEach((path) => {
@@ -1032,7 +1176,7 @@ export default function transform(
       localeObjects.add(path.node.id.name);
     }
   });
-  const isObject = (node: Node): boolean =>
+  const isObject = (node: Argument): boolean =>
     node.type === "ObjectExpression" ||
     (node.type === "Identifier" && localeObjects.has(node.name));
 
@@ -1044,7 +1188,7 @@ export default function transform(
       root
         .find(j.Identifier)
         .nodes()
-        .map((node: Node) => node.name)
+        .map((node) => node.name)
     );
     const fresh = (base: string): string => {
       let name = base;
@@ -1052,10 +1196,10 @@ export default function transform(
       names.add(name);
       return name;
     };
-    const isStr = (node: Node): boolean => node.type === "StringLiteral";
+    const isStr = (node: Argument): boolean => node.type === "StringLiteral";
     // The text of a tag written as a string, `undefined` for anything else (or a text that is not
     // a tag, it can't be a module path).
-    const literalTag = (node: Node | undefined): string | undefined => {
+    const literalTag = (node: Argument | undefined): string | undefined => {
       const text =
         node?.type === "StringLiteral"
           ? node.value
@@ -1089,7 +1233,7 @@ export default function transform(
         !/^(?:do|if|in)$/.test(base) ? base : `locale${base[0]!.toUpperCase()}${base.slice(1)}`
       );
       packs.set(tag, id);
-      const body: Node[] = root.find(j.Program).paths()[0]!.node.body;
+      const body = root.find(j.Program).paths()[0]!.node.body;
       let last = -1;
       body.forEach((statement, at) => {
         if (statement.type === "ImportDeclaration") last = at;
@@ -1104,13 +1248,13 @@ export default function transform(
       );
       return id;
     };
-    const rootCall = (callee: Node, ...path: string[]): boolean => {
-      let current = callee;
+    const rootCall = (callee: Expression, ...path: string[]): boolean => {
+      let current: AstNode = callee;
       for (let at = path.length - 1; at >= 0; at--) {
         if (
           current.type !== "MemberExpression" ||
           current.computed ||
-          current.property.name !== path[at]
+          idName(current.property) !== path[at]
         ) {
           return false;
         }
@@ -1118,13 +1262,13 @@ export default function transform(
       }
       return current.type === "Identifier" && current.name === root$;
     };
-    const member = (...parts: string[]): Node =>
-      parts.reduce<Node>(
+    const member = (...parts: string[]): Identifier | MemberExpression =>
+      parts.reduce<Identifier | MemberExpression | undefined>(
         (object, name) =>
           object ? j.memberExpression(object, j.identifier(name)) : j.identifier(name),
         undefined
-      );
-    const define = (key: Node, value: Node, computed: boolean): Node =>
+      )!;
+    const define = (key: Expression, value: Expression, computed: boolean): Statement =>
       j.expressionStatement(
         j.callExpression(member(root$, "define"), [
           j.objectExpression([
@@ -1142,17 +1286,17 @@ export default function transform(
       "tz.default(zone) returns a new factory (factories are immutable) with that default zone, the global default is gone: use the factory it returns.";
 
     root.find(j.CallExpression).forEach((path) => {
-      const call: Node = path.node;
-      const args: Node[] = call.arguments;
-      const stmt: Node | undefined = path.parent?.node;
+      const call = path.node;
+      const args = call.arguments;
+      const stmt: AstNode | undefined = path.parent?.node;
       const statement =
         stmt?.type === "ExpressionStatement" &&
         stmt.expression === call &&
         Array.isArray(path.parent.parentPath?.value);
       const line = call.loc?.start.line;
       const spread = args.some((arg) => arg.type === "SpreadElement");
-      let next: Node | undefined;
-      let replaced: Path | undefined;
+      let next: Statement | undefined;
+      let replaced: ASTPath<Node> | undefined;
       let code = "";
       let message = "";
       if (done.has(call)) return;
@@ -1168,14 +1312,14 @@ export default function transform(
         if (args.length === 1 && tag !== undefined) {
           const awaited = path.parent?.node.type === "AwaitExpression";
           const holder = awaited ? path.parent.parent : path.parent;
-          const list: Node[] | undefined = holder?.parentPath?.value;
-          const held: Node | undefined = holder?.node;
+          const list: Statement[] | undefined = holder?.parentPath?.value;
+          const held: Statement | undefined = holder?.node;
           const at = Array.isArray(list) && held ? list.indexOf(held) : -1;
           const id = packId(tag);
           call.callee = member(root$, "locale");
           call.arguments = [j.identifier(id)];
-          const following: Node | undefined = at >= 0 ? list![at + 1] : undefined;
-          const setter: Node | undefined =
+          const following: Statement | undefined = at >= 0 ? list![at + 1] : undefined;
+          const setter: AstNode | undefined =
             following?.type === "ExpressionStatement" ? following.expression : undefined;
           if (held?.type === "ExpressionStatement" && at >= 0) {
             if (
@@ -1210,12 +1354,14 @@ export default function transform(
             "yuga.locale(name) takes a name, a locale object is registered with yuga.define({ locales: { name: object } }): rewrite this call.",
             diffs
           );
-        } else if (args.length === 2 || isObject(args[0])) {
-          const [name, object] = args.length === 2 ? args : [undefined, args[0]];
+        } else if (args.length === 2 || isObject(args[0]!)) {
+          const name = args.length === 2 ? args[0]! : undefined;
+          const object = args.at(-1)!;
           code = "locale-define";
           message =
             "locale registration is yuga.define({ locales }), it doesn't set a locale: use the factory yuga.locale(name) returns.";
-          if (statement) {
+          // NOTE: No spread gets here (`spread`), the checks tell the types.
+          if (statement && object.type !== "SpreadElement" && name?.type !== "SpreadElement") {
             next = name
               ? define(name, object, !isStr(name))
               : define(j.memberExpression(object, j.identifier("name")), object, true);
@@ -1234,12 +1380,12 @@ export default function transform(
             flag(path, code, message, diffs);
           }
         }
-      } else if (rootCall(call.callee, "tz", "setDefault")) {
+      } else if (
+        call.callee.type === "MemberExpression" &&
+        rootCall(call.callee, "tz", "setDefault")
+      ) {
         call.callee.property = j.identifier("default");
-        if (
-          args.length === 0 ||
-          (args.length === 1 && args[0].type === "Identifier" && args[0].name === "undefined")
-        ) {
+        if (args.length === 0 || (args.length === 1 && idName(args[0]) === "undefined")) {
           args.splice(0, args.length, j.nullLiteral());
         }
         code = "tz-default";
@@ -1289,17 +1435,18 @@ export default function transform(
     .filter(isDayjsExport)
     .forEach((path) => {
       const source = String(path.node.source!.value);
-      const specifiers: Node[] = path.node.specifiers ?? [];
+      const specifiers = path.node.specifiers ?? [];
       if (
         dayjsSource.test(source) &&
         specifiers.length > 0 &&
-        specifiers.every((s) => s.type === "ExportSpecifier" && s.local.name === "default")
+        specifiers.every((s): s is ExportSpecifier => s.type === "ExportSpecifier") &&
+        specifiers.every((s) => idName(s.local) === "default")
       ) {
         path.node.source = j.stringLiteral(yugaSource);
         path.node.specifiers = specifiers.map((s) =>
           j.exportSpecifier.from({
             local: j.identifier("yuga"),
-            exported: j.identifier(s.exported.name),
+            exported: j.identifier(idName(s.exported)!),
           })
         );
         changed = true;
@@ -1315,8 +1462,7 @@ export default function transform(
       flag(path, "reexport", `${source} is re-exported, ${replaceWith(source)}.`, links.plugins);
     });
   dynamicImports().forEach((path) => {
-    const node = path.node;
-    const source: string = (node.source ?? node.arguments[0]).value;
+    const source = dynamicSource(path.node)!;
     flag(
       path,
       "dynamic-import",
@@ -1344,8 +1490,8 @@ export default function transform(
   /**
    * Whether `node` is a chain that starts at the factory: `yuga(…)`, `yuga.utc(…).add(…)`.
    */
-  const fromYuga = (node: Node): boolean => {
-    let current = node;
+  const fromYuga = (node: AstNode): boolean => {
+    let current: AstNode = node;
     for (;;) {
       if (current.type === "CallExpression") {
         current = current.callee;
@@ -1364,28 +1510,14 @@ export default function transform(
       }
     }
   };
-  /**
-   * Whether `.name` is somewhere in the chain.
-   */
-  const chainHas = (node: Node, ...names: string[]): boolean => {
-    let current = node;
-    while (current) {
-      if (current.type === "MemberExpression" && names.includes(current.property.name)) {
-        return true;
-      }
-      current = current.callee ?? current.object;
-    }
-    return false;
-  };
-  const isString = (node: Node | undefined): boolean =>
-    node?.type === "StringLiteral" || (node?.type === "Literal" && typeof node.value === "string");
 
   if (root$ !== undefined) {
     root.find(j.CallExpression).forEach((path) => {
-      const { callee, arguments: args } = path.node as Node;
-      const isMember = callee.type === "MemberExpression" && !callee.computed;
-      const method: string | undefined = isMember ? callee.property.name : undefined;
-      const rooted = isMember && fromYuga(callee.object);
+      const { callee, arguments: args } = path.node;
+      const member = callee.type === "MemberExpression" && !callee.computed ? callee : undefined;
+      const method = idName(member?.property);
+      const rooted = member !== undefined && fromYuga(member.object);
+      const onFactory = member?.object.type === "Identifier" && member.object.name === root$;
       const on = (code: string, message: string, link = diffs): void =>
         flag(path, code, message, link);
 
@@ -1395,14 +1527,17 @@ export default function transform(
       // NOTE: A locale switched by a tag (a string, or a template) needs the locales built from Intl.
       if (
         method === "locale" &&
-        (rooted || (callee.object.type === "Identifier" && callee.object.name === root$)) &&
-        (isString(args[0]) || args[0]?.type === "TemplateLiteral")
+        (rooted || onFactory) &&
+        (stringOf(args[0]) !== undefined || args[0]?.type === "TemplateLiteral")
       ) {
         need("locales", path.node.loc?.start.line ?? 0);
       }
 
       if (callee.type === "Identifier" && callee.name === root$) {
-        if (args.length > 1 && (isString(args[1]) || args[1].type === "ArrayExpression")) {
+        if (
+          args.length > 1 &&
+          (stringOf(args[1]) !== undefined || args[1]!.type === "ArrayExpression")
+        ) {
           on(
             "parse-format",
             "a parsing format's literal text must match the input, Day.js skips separators."
@@ -1415,11 +1550,12 @@ export default function transform(
           );
         }
       }
-      if (isMember && callee.object.type === "Identifier" && callee.object.name === root$) {
-        if (method === "duration" && isString(args[0]) && String(args[0].value).startsWith("-")) {
+      if (onFactory) {
+        const text = method === "duration" ? stringOf(args[0]) : undefined;
+        if (text?.startsWith("-")) {
           on("duration-sign", 'duration("-P1D") is negative in yuga, Day.js ignores the sign.');
         }
-        if (method === "duration" && isString(args[0]) && !/^[-+]?P/i.test(String(args[0].value))) {
+        if (text !== undefined && !/^[-+]?P/i.test(text)) {
           on(
             "duration-invalid",
             'duration("text") that is not ISO 8601 is an invalid duration in yuga (isValid() is false, NaN), a zero duration in Day.js.'
@@ -1437,49 +1573,57 @@ export default function transform(
       // definition goes before its statement), any other receiver may not be a date: it stays with a
       // TODO. The name of a single object is its `name`: a string in an inline object, `object.name`
       // for a `dayjs/locale/*` import (read as the runtime did), anything else can't be known.
-      const sole = args.length === 1 && isObject(args[0]);
+      const sole = args.length === 1 && isObject(args[0]!);
       if (
         method === "locale" &&
-        (sole || (args.length === 2 && !args[1].type.endsWith("Literal"))) &&
-        !(callee.object.type === "Identifier" && callee.object.name === root$)
+        (sole || (args.length === 2 && !args[1]!.type.endsWith("Literal"))) &&
+        !onFactory
       ) {
         const holder = statementOf(path);
         const list: Node[] | undefined = holder.parentPath?.value;
-        const object: Node = sole ? args[0] : args[1];
+        const object = sole ? args[0]! : args[1]!;
         const message = sole
           ? "date.locale(object) is gone: register the locale with yuga.define({ locales: { name: object } }), then use date.locale(name)."
           : "date.locale(name, object) is gone: register the locale with yuga.define({ locales: { name: object } }), then use date.locale(name).";
         // NOTE: The name an object is registered under, a string literal of the inline object.
-        const named: Node | undefined =
-          object.type === "ObjectExpression"
-            ? object.properties.find(
-                (property: Node) =>
-                  property.type !== "SpreadElement" &&
-                  property.type !== "SpreadProperty" &&
-                  property.type !== "ObjectMethod" &&
-                  !property.computed &&
-                  (property.key?.name ?? property.key?.value) === "name" &&
-                  isString(property.value)
-              )?.value
-            : undefined;
+        let named: string | undefined;
+        if (object.type === "ObjectExpression") {
+          for (const property of object.properties) {
+            if (
+              (property.type === "Property" || property.type === "ObjectProperty") &&
+              !property.computed &&
+              (idName(property.key) ?? stringOf(property.key)) === "name"
+            ) {
+              named = stringOf(property.value);
+              if (named !== undefined) {
+                break;
+              }
+            }
+          }
+        }
         // NOTE: The definition goes before the statement, at the module level: it may not read what
         // the statement declares or a function around the call binds.
         const used = new Set<string>(
-          j(j.arrayExpression(args as Node[]))
+          j(j.arrayExpression(args))
             .find(j.Identifier)
             .nodes()
-            .map((node: Node) => node.name)
+            .map((node) => node.name)
         );
-        const declared: string[] = (holder.node.declarations ?? []).flatMap((d: Node) =>
-          j(j.variableDeclarator(d.id, null))
-            .find(j.Identifier)
-            .nodes()
-            .map((node: Node) => node.name)
-        );
+        const declared = isVariableDeclaration(holder.node)
+          ? holder.node.declarations.flatMap((d) =>
+              d.type === "VariableDeclarator"
+                ? j(j.variableDeclarator(d.id, null))
+                    .find(j.Identifier)
+                    .nodes()
+                    .map((node) => node.name)
+                : []
+            )
+          : [];
         let nested = false;
-        for (let up: Path | null = path.parent; up && up !== holder; up = up.parent) {
+        for (let up: ASTPath<Node> | null = path.parent; up && up !== holder; up = up.parent) {
           if (/Function|Method/.test(up.node?.type ?? "")) nested = true;
         }
+        const first = args[0]!;
         if (
           rooted &&
           !nested &&
@@ -1488,14 +1632,15 @@ export default function transform(
           Array.isArray(list) &&
           (object.type === "ObjectExpression" || object.type === "Identifier") &&
           (!sole || object.type === "Identifier" || named !== undefined) &&
+          first.type !== "SpreadElement" &&
           /^(ExpressionStatement|VariableDeclaration|ReturnStatement)$/.test(holder.node.type)
         ) {
           // NOTE: The key is the given name, the literal of the object's, or `object.name`.
-          const key: Node = sole
-            ? named
-              ? j.stringLiteral(named.value)
-              : j.memberExpression(j.identifier(object.name), j.identifier("name"))
-            : args[0];
+          const nameOfObject = (): Expression =>
+            named === undefined
+              ? j.memberExpression(j.identifier(idName(object)!), j.identifier("name"))
+              : j.stringLiteral(named);
+          const key = sole ? nameOfObject() : first;
           const definition = j.expressionStatement(
             j.callExpression(j.memberExpression(j.identifier(root$), j.identifier("define")), [
               j.objectExpression([
@@ -1504,21 +1649,19 @@ export default function transform(
                   j.identifier("locales"),
                   j.objectExpression([
                     Object.assign(j.property("init", key, object), {
-                      computed: !isString(key),
+                      computed: stringOf(key) === undefined,
                     }),
                   ])
                 ),
               ]),
             ])
           );
-          const held: Node[] = holder.node.comments ?? [];
+          const held = holder.node.comments ?? [];
           definition.comments = held.filter((comment) => comment.leading);
           holder.node.comments = held.filter((comment) => !comment.leading);
           list.splice(list.indexOf(holder.node), 0, definition);
           if (sole) {
-            args[0] = named
-              ? j.stringLiteral(named.value)
-              : j.memberExpression(j.identifier(object.name), j.identifier("name"));
+            args[0] = nameOfObject();
           } else {
             args.splice(1, 1);
           }
@@ -1554,7 +1697,7 @@ export default function transform(
       if ((method === "add" || method === "subtract") && args[0]?.type === "CallExpression") {
         const inner = args[0].callee;
         if (
-          (inner.type === "MemberExpression" && inner.property.name === "duration") ||
+          (inner.type === "MemberExpression" && idName(inner.property) === "duration") ||
           (inner.type === "Identifier" && inner.name === "duration")
         ) {
           on(
@@ -1563,7 +1706,7 @@ export default function transform(
           );
         }
       }
-      if (method === "tz" && args.length === 0 && callee.object.type === "CallExpression") {
+      if (method === "tz" && args.length === 0 && member.object.type === "CallExpression") {
         on(
           "tz-name",
           "tz() without a zone reads the zone's name, Day.js converts to the default zone: pass the zone."
@@ -1582,21 +1725,18 @@ export default function transform(
         );
       }
       if (method === "format" && args.length > 0) {
-        if (chainHas(callee.object, "duration")) {
+        if (chainHas(member.object, "duration")) {
           on(
             "duration-format",
             "duration.format() prints 0 for a missing part, Day.js prints undefined."
           );
-        } else if (
-          isString(args[0]) &&
-          /q/.test(String(args[0].value).replaceAll(/\[[^\]]*\]/g, ""))
-        ) {
+        } else if (/q/.test(stringOf(args[0])?.replaceAll(/\[[^\]]*\]/g, "") ?? "")) {
           on("format-q", "lowercase q in a format is the quarter, in Day.js it's milliseconds.");
         }
       }
       if (
         (method === "isToday" || method === "isTomorrow" || method === "isYesterday") &&
-        chainHas(callee.object, "tz", "utc", "utcOffset")
+        chainHas(member.object, "tz", "utc", "utcOffset")
       ) {
         on(
           "is-today-zone",
@@ -1606,12 +1746,13 @@ export default function transform(
     });
 
     root.find(j.MemberExpression).forEach((path) => {
-      const { property, computed } = path.node as Node;
-      if (!computed && /^\$(?:[A-Za-z]|utils|set|g)$/.test(property.name)) {
+      const { property, computed } = path.node;
+      const name = idName(property);
+      if (!computed && name !== undefined && /^\$(?:[A-Za-z]|utils|set|g)$/.test(name)) {
         flag(
           path,
           "internals",
-          `${property.name} is a Day.js internal, yuga's fields are $e, $z, $l and $T.`,
+          `${name} is a Day.js internal, yuga's fields are $e, $z, $l and $T.`,
           links.internals
         );
       }
@@ -1635,7 +1776,7 @@ export default function transform(
       .find(j.Identifier)
       .filter((path) => !own.has(path.node) && isReference(path))
       .nodes()
-      .map((node: Node) => node.name)
+      .map((node) => node.name)
   );
   const aliases = new Map<string, string>();
   for (const [key, entry] of wanted) {
@@ -1650,14 +1791,11 @@ export default function transform(
     }
   }
 
-  const specifier = (imported: string, local: string, type = false): Node => {
-    const node: Node = j.importSpecifier(j.identifier(imported), j.identifier(local));
-    if (type) {
-      node.importKind = "type";
-    }
-    return node;
+  const specifier = (imported: string, local: string, type = false): ImportSpecifier => {
+    const node = j.importSpecifier(j.identifier(imported), j.identifier(local));
+    return type ? Object.assign(node, { importKind: "type" }) : node;
   };
-  const created: Node[] = [];
+  const created: (ImportDeclaration | VariableDeclaration)[] = [];
   const topTypes = [...wanted.values()].filter((entry) => entry.module === "yugajs");
   // NOTE: A file that only keeps the type (the removed `dayjs.extend(…)` was its use of the factory)
   // imports the type only, an unused `yuga` trips `noUnusedLocals`.
@@ -1669,11 +1807,11 @@ export default function transform(
         .find(j.Identifier, { name: ns })
         .filter((path) => isReference(path))
         .size() > 0);
-  const imported = (entries: { name: string }[], inline: boolean): Node[] =>
+  const imported = (entries: { name: string }[], inline: boolean): ImportSpecifier[] =>
     entries.map((entry) => specifier(entry.name, aliases.get(`yugajs#${entry.name}`)!, inline));
   const addEsm = (): void => {
     const fromYugajs = topTypes.filter((entry) => !isModuleType(entry));
-    const specifiers: Node[] = [];
+    const specifiers: ImportSpecifier[] = [];
     if (value) {
       specifiers.push(specifier("yuga", ns));
     }
@@ -1694,8 +1832,13 @@ export default function transform(
       created.push(declaration);
     }
   };
-  const requireOf = (module: string, name: string, local: string, kind: string): Node =>
-    j.variableDeclaration(kind as "const", [
+  const requireOf = (
+    module: string,
+    name: string,
+    local: string,
+    kind: "var" | "let" | "const"
+  ): VariableDeclaration =>
+    j.variableDeclaration(kind, [
       j.variableDeclarator(
         j.identifier(local),
         j.memberExpression(
@@ -1734,28 +1877,31 @@ export default function transform(
     addEsm();
   }
   // The Day.js imports: the type names with no yuga equivalent stay.
-  const dayjsDeclarations: Path[] = [];
+  const dayjsDeclarations: ASTPath<ImportDeclaration>[] = [];
   for (const path of dayjsImports) {
-    const residual = (path.node.specifiers ?? []).filter(
-      (s: Node) =>
-        s.type === "ImportSpecifier" &&
-        (types[s.imported.name]
-          ? typeRefsLeft(s.local.name, s) > 0
-          : !replacedTypes.has(s.local.name))
-    );
+    const residual = (path.node.specifiers ?? []).filter((s) => {
+      if (s.type !== "ImportSpecifier") {
+        return false;
+      }
+      const local = idName(s.local)!;
+      return types[idName(s.imported) ?? ""]
+        ? typeRefsLeft(local, s) > 0
+        : !replacedTypes.has(local);
+    });
     // NOTE: A binding that is still referenced (a use that wasn't renamed) is never dropped.
     for (const spec of path.node.specifiers ?? []) {
+      const local = idName(spec.local)!;
       if (
         (spec.type === "ImportDefaultSpecifier" || spec.type === "ImportNamespaceSpecifier") &&
-        spec.local.name !== ns &&
+        local !== ns &&
         root
-          .find(j.Identifier, { name: spec.local.name })
+          .find(j.Identifier, { name: local })
           .filter(
             (id) =>
               !own.has(id.node) &&
               id.parent.node !== spec &&
               isReference(id) &&
-              id.scope.lookup(spec.local.name) === programScope
+              id.scope.lookup(local) === programScope
           )
           .size() > 0
       ) {
@@ -1763,7 +1909,7 @@ export default function transform(
         flag(
           path,
           "unresolved",
-          `${spec.local.name} is still used and was not migrated, check it by hand.`,
+          `${local} is still used and was not migrated, check it by hand.`,
           diffs
         );
       }
@@ -1771,15 +1917,20 @@ export default function transform(
     if (residual.length > 0) {
       path.node.specifiers = residual;
       for (const s of residual) {
-        if (types[s.imported.name]) {
+        // NOTE: A default or namespace binding was flagged above.
+        if (s.type !== "ImportSpecifier") {
+          continue;
+        }
+        const name = idName(s.imported);
+        if (types[name ?? ""]) {
           flag(
             path,
             "unresolved",
-            `${s.local.name} is still used and was not migrated, check it by hand.`,
+            `${idName(s.local)} is still used and was not migrated, check it by hand.`,
             diffs
           );
         } else {
-          flag(path, "type", `no yuga type for ${s.imported.name}, see yuga.Yuga.`, diffs);
+          flag(path, "type", `no yuga type for ${name}, see yuga.Yuga.`, diffs);
         }
       }
     } else {
@@ -1795,7 +1946,7 @@ export default function transform(
       `${yugaSource} is the module's absolute path, there is no relative one across drives: check it by hand.`
     );
   }
-  const places: Path[] = [...dayjsDeclarations, ...dayjsRequires];
+  const places: ASTPath<Node>[] = [...dayjsDeclarations, ...dayjsRequires];
   if (created.length > 0 || places.length > 0) {
     changed = true;
     const first = anchor?.path;
@@ -1803,13 +1954,13 @@ export default function transform(
       const statement = first.node.type === "VariableDeclarator" ? first.parent : first;
       const comments = statement.node.comments;
       if (created.length > 0) {
-        created[0].comments = [...(comments ?? []), ...(created[0].comments ?? [])];
+        created[0]!.comments = [...(comments ?? []), ...(created[0]!.comments ?? [])];
         statement.node.comments = undefined;
         statement.insertBefore(...created);
       }
     } else if (created.length > 0) {
       const program = root.find(j.Program).paths()[0]!;
-      const body: Node[] = program.node.body;
+      const body = program.node.body;
       const lastImport = body.findLastIndex((node) => node.type === "ImportDeclaration");
       body.splice(lastImport + 1, 0, ...created);
     }
@@ -1822,7 +1973,7 @@ export default function transform(
   }
 
   if (deferred.length > 0) {
-    const program = root.find(j.Program).paths()[0]!.node as Node;
+    const program = root.find(j.Program).paths()[0]!.node;
     const target: Node | undefined = created[0] ?? program.body[0];
     for (const [line, code, message, link] of deferred) {
       if (target) {
