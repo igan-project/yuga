@@ -13,13 +13,12 @@
 # latest.
 set -euo pipefail
 
-# NOTE: The credentials come from the `igan-reports` context. A forked pull request's workflow waits
-# for a maintainer's approval (`approve-fork`, see `ci.yml`) and the job then has the approver's
-# permissions, so it has them too. Without them (the approval's permissions missed the context) the
-# reports aren't published, off main.
+# NOTE: The credentials come from the `igan-reports` context. CircleCI doesn't build forked pull
+# requests, only their approved commits, on a branch of this repository (see `fork-ci.yaml`). Without
+# the credentials the reports aren't published, off main.
 if [ -z "${R2_ACCESS_KEY_ID:-}" ]; then
   if [ "${CIRCLE_BRANCH:-}" != "main" ]; then
-    echo "No R2 credentials (a forked pull request?), the reports aren't published."
+    echo "No R2 credentials, the reports aren't published."
     exit 0
   fi
   echo "The igan-reports context isn't on the deploy-reports job." >&2

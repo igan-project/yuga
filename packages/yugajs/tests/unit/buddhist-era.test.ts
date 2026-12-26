@@ -1,6 +1,8 @@
 import { buddhistEra } from "@/addons/buddhist-era/index.js";
 import { yuga as base } from "@/index.js";
+import thPack from "@/locale/th.js";
 import dayjs from "dayjs";
+import "dayjs/locale/th.js";
 import buddhistEraPlugin from "dayjs/plugin/buddhistEra.js";
 import { describe, expect, it } from "vitest";
 
@@ -29,6 +31,23 @@ describe("buddhistEra", () => {
       expect(yuga(date).format(template)).toBe(dayjs(date).format(template));
     }
   );
+
+  describe("Thai locale", () => {
+    const thai = yuga.locale(thPack);
+    const thaiTemplates = ["D MMMM BBBB", "dddd D MMMM BBBB", "BBBB-MM-DD"];
+
+    it.each(dates.flatMap((date) => thaiTemplates.map((template) => [date, template] as const)))(
+      "should format %s with %j in Thai",
+      (date, template) => {
+        const expected = dayjs(date).locale("th").format(template);
+
+        // NOTE: Intl's full Thai weekday names start with "วัน" (day). Day.js omits it.
+        expect(thai(date).format(template)).toBe(
+          template.startsWith("dddd") ? `วัน${expected}` : expected
+        );
+      }
+    );
+  });
 
   it("should format years before the Buddhist Era's start", () => {
     for (const date of ["0100-06-01", "0543-06-01", "0542-06-01"]) {

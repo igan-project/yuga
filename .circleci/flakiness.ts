@@ -4,7 +4,7 @@
 // `nightly (<zone>)`), set by each job's command. A test that fails and then passes on a retry (the
 // nightly run) is a flaky one there.
 //
-// Without the token (a run of a forked pull request, a job without the context) the upload is
+// Without the token (a job without the context, a local run) the upload is
 // skipped, the report stays in `flakiness-report/`, and the run is unaffected: the reporter never
 // fails it. Only CI passes this reporter, `pnpm test` doesn't upload or write anything.
 import FlakinessReporter from "@flakiness/vitest";

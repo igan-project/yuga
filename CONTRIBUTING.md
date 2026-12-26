@@ -30,6 +30,8 @@ The repo is a pnpm workspace: `packages/yugajs` is the library (published as `yu
 
 Filter tests with `pnpm test:raw -t "name"`, or pass a file path.
 
+CircleCI doesn't build pull requests from forks on its own: a maintainer reads the diff and adds the `ci-approved` label to run CI on that commit (again after every push).
+
 ## Changesets
 
 Every change that affects users needs a changeset:

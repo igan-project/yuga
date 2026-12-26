@@ -8,10 +8,6 @@
 #
 # Each upload is a step of its own with `when: always`, so one that fails doesn't skip the others.
 # Without a report (a job that failed before writing it) it's skipped, that job fails on its own.
-#
-# NOTE: A forked pull request's `coverage` has the `codecov` context too: the workflow waits for a
-# maintainer's approval and the job then runs with the approver's permissions (see `ci.yml`), so every
-# run has the token.
 set -uo pipefail
 
 case "${1-}" in

@@ -1,8 +1,13 @@
-name: Fork Reports 🧾
-# NOTE: CircleCI builds of forked pull requests get no secrets, so they can't publish their reports
-# (see `.circleci/deploy-reports.sh`). A maintainer approves a commit by adding the `publish-reports`
-# label: its exact commit is pushed to `reports/pr-<number>`, a branch of this repository, which
-# CircleCI builds and publishes at https://vitest.igan.dev/yuga/<sha>/.
+name: Fork CI 🍴
+# NOTE: CircleCI runs through its GitHub App, which never builds pull requests from forks
+# (https://circleci.com/docs/guides/orchestrate/github-trigger-event-options/), whatever the
+# project's fork setting says. A maintainer approves a commit by adding the `ci-approved` label: its
+# exact commit is pushed to `fork/pr-<number>`, a branch of this repository, which CircleCI builds.
+# The statuses land on the commit, so on the pull request too, and its reports are published at
+# https://vitest.igan.dev/yuga/<sha>/.
+#
+# Approving runs the fork's code in CI with this repository's secrets (CircleCI's contexts): read the
+# diff first.
 #
 # `pull_request_target` runs this file from `main`, with the secrets and a write token (the Igaide
 # GitHub App's: `IGAIDE_CLIENT_ID`, `IGAIDE_PRIVATE_KEY`). Nothing from the fork is checked out or
@@ -17,9 +22,9 @@ on:
 permissions: {}
 
 jobs:
-  publish:
+  approve:
     if: >-
-      github.event.action == 'labeled' && github.event.label.name == 'publish-reports' &&
+      github.event.action == 'labeled' && github.event.label.name == 'ci-approved' &&
       github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     # NOTE: The app's token does the writing, `GITHUB_TOKEN` gets nothing.
@@ -53,14 +58,15 @@ jobs:
           git rev-parse -q --verify "origin/main:.github" > /dev/null
           for folder in .circleci .github; do
             if [ "$(git rev-parse -q --verify "${SHA}:${folder}")" != "$(git rev-parse -q --verify "origin/main:${folder}")" ]; then
-              echo "::error::The commit's ${folder}/ isn't main's (changed, or behind main: merge main), its reports aren't published."
+              echo "::error::The commit's ${folder}/ isn't main's (changed, or behind main: merge main), it isn't built."
               exit 1
             fi
           done
-          git push -q --force "${remote}" "${SHA}:refs/heads/reports/pr-${NUMBER}"
-          echo "Publishing at https://vitest.igan.dev/yuga/${SHA}/ once CircleCI finishes." >> "${GITHUB_STEP_SUMMARY}"
+          git push -q --force "${remote}" "${SHA}:refs/heads/fork/pr-${NUMBER}"
+          echo "CircleCI builds ${SHA}, its reports will be at https://vitest.igan.dev/yuga/${SHA}/." >> "${GITHUB_STEP_SUMMARY}"
 
-  # NOTE: Every new commit needs its own approval, a closed pull request's branch is removed.
+  # NOTE: Every new commit needs its own approval, a closed pull request's branch is removed
+  # (`reports/pr-<number>` too, the name it had before).
   reset:
     if: >-
       github.event.action != 'labeled' &&
@@ -86,6 +92,8 @@ jobs:
           ACTION: ${{ github.event.action }}
         run: |
           if [ "${ACTION}" = "closed" ]; then
-            gh api -X DELETE "repos/${REPOSITORY}/git/refs/heads/reports/pr-${NUMBER}" 2> /dev/null || true
+            for prefix in fork reports; do
+              gh api -X DELETE "repos/${REPOSITORY}/git/refs/heads/${prefix}/pr-${NUMBER}" 2> /dev/null || true
+            done
           fi
-          gh pr edit "${NUMBER}" -R "${REPOSITORY}" --remove-label publish-reports 2> /dev/null || true
+          gh pr edit "${NUMBER}" -R "${REPOSITORY}" --remove-label ci-approved 2> /dev/null || true

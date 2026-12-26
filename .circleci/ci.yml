@@ -79,6 +79,22 @@ commands:
             - packages/yugajs/node_modules/.vite/vitest
           when: always
 
+  # NOTE: After a job's last step that can fail, so only a job that passed leaves its marker: the
+  # `reports` job fails a test for every job without one (`tests/report/jobs.ts`), so a job that
+  # crashed or timed out before writing its blob report doesn't read as passed.
+  passed:
+    parameters:
+      job:
+        type: string
+    steps:
+      - run:
+          name: Passed ✅
+          command: mkdir -p packages/yugajs/.job-passed && touch packages/yugajs/.job-passed/<< parameters.job >>
+      - persist_to_workspace:
+          root: .
+          paths:
+            - packages/yugajs/.job-passed
+
   post:
     description: "Save Turbo cache"
     steps:
@@ -149,6 +165,8 @@ jobs:
                 root: .
                 paths:
                   - packages/yugajs/.vitest-reports/unit.json
+      - passed:
+          job: test
       - store_test_results:
           path: packages/yugajs/test-results
       - save-vitest-results
@@ -160,8 +178,7 @@ jobs:
   # two of the nightly's harshest zones, each on a random night with its own seeds and a shuffled
   # order. No retries: a test that only passes on a retry fails the job. Pull requests only (`main`
   # and a branch without one stop before installing). It reports nowhere (no `flakiness` context, so
-  # no Flakiness.io upload, and `issues.ts` is the nightly's), which also lets a forked pull request
-  # run it without the approval.
+  # no Flakiness.io upload, and `issues.ts` is the nightly's).
   nightly-preview:
     executor:
       name: node
@@ -286,13 +303,20 @@ jobs:
       - run:
           name: Test Browser (<< parameters.browser >>) 🧭
           working_directory: packages/yugajs
-          command: FLAKINESS_TITLE="browser (<< parameters.browser >>)" pnpm vitest run --project="browser (<< parameters.browser >>)" --reporter=default --reporter=../../.circleci/junit.ts --outputFile.junit=test-results/browser-<< parameters.browser >>.xml --reporter=./tests/shared/unique-names.ts --reporter=../../.circleci/flakiness.ts
-          # NOTE: The JUnit report moves on to the `coverage` job (Codecov) even when a test fails.
+          command: FLAKINESS_TITLE="browser (<< parameters.browser >>)" pnpm vitest run --project="browser (<< parameters.browser >>)" --reporter=default --reporter=../../.circleci/junit.ts --outputFile.junit=test-results/browser-<< parameters.browser >>.xml --reporter=blob --outputFile.blob=.vitest-reports/browser-<< parameters.browser >>.json --reporter=./tests/shared/unique-names.ts --reporter=../../.circleci/flakiness.ts
+          # NOTE: The JUnit report moves on to the `coverage` job (Codecov), the blob report to the
+          # `reports` job, even when a test fails.
           teardown:
             - persist_to_workspace:
                 root: .
                 paths:
                   - packages/yugajs/test-results/browser-<< parameters.browser >>.xml
+            - persist_to_workspace:
+                root: .
+                paths:
+                  - packages/yugajs/.vitest-reports/browser-<< parameters.browser >>.json
+      - passed:
+          job: test-browser-<< parameters.browser >>
       - store_test_results:
           path: packages/yugajs/test-results
       - save-vitest-results
@@ -320,7 +344,16 @@ jobs:
       - run:
           name: Test Browser (webkit, macOS) 🧭
           working_directory: packages/yugajs
-          command: pnpm vitest run --project="browser (webkit)"
+          # NOTE: `WEBKIT_MACOS` adds the project `browser (webkit, macOS)` (see `vitest.config.ts`),
+          # so the report keeps these results apart from the Linux WebKit's.
+          command: WEBKIT_MACOS=1 pnpm vitest run --project="browser (webkit, macOS)" --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/browser-webkit-macos.json --reporter=./tests/shared/unique-names.ts
+          teardown:
+            - persist_to_workspace:
+                root: .
+                paths:
+                  - packages/yugajs/.vitest-reports/browser-webkit-macos.json
+      - passed:
+          job: test-browser-webkit-macos
 
   # NOTE: The tests' report and the size map, published by `deploy-reports` as soon as they're ready.
   # The benchmarks join the page later (`benchmarks`, `benchmarks-report`, `deploy-benchmarks`), the
@@ -342,14 +375,17 @@ jobs:
           command: pnpm tsdown --sourcemap -d .size && pnpm vitest-report size .size/index.js --out site --fold tokens,tokenIndexes
       - run:
           name: Test Report 🧾
-          # NOTE: `|| true` so failing tests are still published, the `test` and `build` jobs gate the
-          # build. The unit tests aren't run again: `test` left their blob report in the workspace
-          # (none when it failed before writing it). The type tests (`types:*`, one project per file)
-          # check the built `dist` from the workspace. `REPORT=1` adds `@igan/vitest-report` (see
+          # NOTE: `|| true` so failing tests are still published, the test and `build` jobs gate the
+          # build. The unit and browser tests aren't run again: `test` and `test-browser-*` left their
+          # blob reports in the workspace, `report-blobs.ts` moves their paths to this checkout. A job
+          # without its `.job-passed` marker is a failed test of the `jobs` project (`REPORT_JOBS`).
+          # The type tests (`types:*`, one project per file) check the built `dist` from the
+          # workspace. `REPORT=1` adds `@igan/vitest-report` (see
           # `packages/yugajs/vitest.config.ts`), which writes `site/` from every blob.
           working_directory: packages/yugajs
           command: |
-            pnpm vitest run --project=bundle --project="types:*" --reporter=blob --outputFile.blob=.vitest-reports/rest.json || true
+            REPORT_JOBS=1 pnpm vitest run --project=bundle --project="types:*" --project=jobs --reporter=blob --outputFile.blob=.vitest-reports/rest.json || true
+            node ../../.circleci/report-blobs.ts .vitest-reports
             REPORT=1 pnpm vitest run --merge-reports=.vitest-reports || true
       - run:
           name: Codemod Test Report 🔁
@@ -446,30 +482,20 @@ jobs:
 
 workflows:
   # NOTE: `test` and `test-browser-*` upload to Flakiness.io (`flakiness.ts`), the `flakiness` context
-  # holds its token. A forked pull request (its branch is `pull/<number>`) gets no secrets and CircleCI
-  # fails a job with a context as unauthorized, unless a user with access to the contexts approves the
-  # workflow: the jobs after the approval run with the approver's permissions
-  # (https://support.circleci.com/hc/en-us/articles/15090809). So the forks' copy of the workflow,
-  # `ci-fork`, has the `approve-fork` job, every job with a context requires it, and its jobs and names
-  # are the same (`test` is a required check). Why not one workflow with `approve-fork` filtered to
-  # `pull/<number>`: on any other branch the filtered job doesn't exist, and a job that requires it is
-  # skipped, not run. Keep the two lists in sync (`tests/ci/flakiness.test.ts` compares them).
+  # holds its token. CircleCI's GitHub App never builds pull requests from forks: a maintainer
+  # approves a fork's commit, which is then built on a branch of this repository (see
+  # `.github/workflows/fork-ci.yaml`).
   # NOTE: Nothing runs on the branch `changesets-ghcommit-temp/...` the release workflow pushes its
   # versions to (no pull request, it repeats the pipeline of the release branch).
   ci:
     when:
-      and:
-        - not:
-            matches:
-              pattern: "^pull/[0-9]+$"
-              value: << pipeline.git.branch >>
-        - not:
-            matches:
-              pattern: "^changesets-ghcommit-temp/.*"
-              value: << pipeline.git.branch >>
+      not:
+        matches:
+          pattern: "^changesets-ghcommit-temp/.*"
+          value: << pipeline.git.branch >>
     jobs:
-      - &analyze analyze
-      - &build build
+      - analyze
+      - build
       - test:
           context: flakiness
       # NOTE: After a failed `test` or `test-browser-*` too, a run that fails the thresholds or a test
@@ -489,9 +515,8 @@ workflows:
             - test-browser-webkit:
                 - success
                 - failed
-      - &nightly-preview nightly-preview
-      - &test-bundle
-        test-bundle:
+      - nightly-preview
+      - test-bundle:
           requires:
             - build
       - test-browser:
@@ -502,11 +527,23 @@ workflows:
               browser: [chromium, firefox, webkit]
       - test-browser-webkit-macos
       # NOTE: Every commit (pull requests too) publishes its reports, see `deploy-reports.sh`. After a
-      # failed `test` too, its failing tests are on the page.
+      # failed test job too, its failing tests are on the page.
       - reports:
           requires:
             - build
             - test:
+                - success
+                - failed
+            - test-browser-chromium:
+                - success
+                - failed
+            - test-browser-firefox:
+                - success
+                - failed
+            - test-browser-webkit:
+                - success
+                - failed
+            - test-browser-webkit-macos:
                 - success
                 - failed
       # NOTE: Benchmarks run on main, and on a pull request only on demand (about half of the credits
@@ -514,21 +551,18 @@ workflows:
       # has two invocations, the pull request's has its own name (a name is unique in a workflow) and
       # requires the approval. A workflow waiting for the approval stays "on hold", no job (and no
       # required check) waits for the benchmarks.
-      - &run-benchmarks
-        run-benchmarks:
+      - run-benchmarks:
           type: approval
           filters:
             branches:
               ignore: main
-      - &benchmarks
-        benchmarks:
+      - benchmarks:
           filters:
             branches:
               only: main
           requires:
             - build
-      - &benchmarks-on-demand
-        benchmarks:
+      - benchmarks:
           name: benchmarks-on-demand
           filters:
             branches:
@@ -536,16 +570,14 @@ workflows:
           requires:
             - build
             - run-benchmarks
-      - &benchmarks-report
-        benchmarks-report:
+      - benchmarks-report:
           filters:
             branches:
               only: main
           requires:
             - reports
             - benchmarks
-      - &benchmarks-report-on-demand
-        benchmarks-report:
+      - benchmarks-report:
           name: benchmarks-report-on-demand
           filters:
             branches:
@@ -559,8 +591,7 @@ workflows:
           context: igan-reports
           requires:
             - reports
-      - &deploy-benchmarks
-        deploy-reports:
+      - deploy-reports:
           name: deploy-benchmarks
           filters:
             branches:
@@ -571,8 +602,7 @@ workflows:
             - benchmarks-report
             # NOTE: So the tests' page never lands over the whole one.
             - deploy-reports
-      - &deploy-benchmarks-on-demand
-        deploy-reports:
+      - deploy-reports:
           name: deploy-benchmarks-on-demand
           filters:
             branches:
@@ -582,69 +612,3 @@ workflows:
           requires:
             - benchmarks-report-on-demand
             - deploy-reports
-  # NOTE: The forked pull requests' copy of `ci`, see the note on `workflows`. A maintainer approves
-  # `approve-fork` in CircleCI (a member with access to the contexts: `flakiness`, `codecov` and
-  # `igan-reports`), after reading the fork's changes: the jobs after it run the fork's code with the
-  # contexts' secrets. The jobs without a context run right away. The aliases are the jobs the same in
-  # both workflows.
-  ci-fork:
-    when:
-      matches:
-        pattern: "^pull/[0-9]+$"
-        value: << pipeline.git.branch >>
-    jobs:
-      - approve-fork:
-          type: approval
-      - *analyze
-      - *build
-      - test:
-          context: flakiness
-          requires:
-            - approve-fork
-      - coverage:
-          context: codecov
-          requires:
-            - approve-fork
-            - test:
-                - success
-                - failed
-            - test-browser-chromium:
-                - success
-                - failed
-            - test-browser-firefox:
-                - success
-                - failed
-            - test-browser-webkit:
-                - success
-                - failed
-      - *nightly-preview
-      - *test-bundle
-      - test-browser:
-          name: test-browser-<< matrix.browser >>
-          context: flakiness
-          requires:
-            - approve-fork
-          matrix:
-            parameters:
-              browser: [chromium, firefox, webkit]
-      - test-browser-webkit-macos:
-          requires:
-            - approve-fork
-      - reports:
-          requires:
-            - build
-            - test:
-                - success
-                - failed
-      - *run-benchmarks
-      - *benchmarks
-      - *benchmarks-on-demand
-      - *benchmarks-report
-      - *benchmarks-report-on-demand
-      - deploy-reports:
-          context: igan-reports
-          requires:
-            - approve-fork
-            - reports
-      - *deploy-benchmarks
-      - *deploy-benchmarks-on-demand
