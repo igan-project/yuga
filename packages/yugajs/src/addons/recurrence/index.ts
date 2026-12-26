@@ -806,7 +806,9 @@ declare module "yugajs" {
        * The iCalendar lines (`DTSTART`, `RRULE`, `RDATE`, `EXDATE` and `DURATION`, as `PT1H30M`,
        * and `X-YUGA-INCLUDE-START:TRUE` with `includeStart`), which `yuga.recurrence` reads back. A
        * time zone is a `TZID` (none for the system's, `Z` for UTC, but `TZID=UTC` for all-day
-       * dates, which have no `Z`). `"Invalid Recurrence"` for an invalid rule.
+       * dates, which have no `Z`). A fixed offset is `TZID=+03:00`, which RFC 5545 has no zone for:
+       * `yuga.recurrence` reads it back, other readers may not. `"Invalid Recurrence"` for an
+       * invalid rule.
        */
       toString(): string;
       /**
@@ -4355,7 +4357,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         at++;
       }
 
-      const colon = trimmed.indexOf(":", at);
+      let colon = trimmed.indexOf(":", at);
+
+      // NOTE: The colon of an offset time zone, as `toString` writes it (`TZID=+03:00:…`). RFC 5545
+      // has no such zone, its `TZID` has no colon.
+      if (/;TZID="?[+-]\d\d$/i.test(trimmed.slice(at, colon)))
+        colon = trimmed.indexOf(":", colon + 1);
+
       const params = trimmed.slice(at, colon);
       const value = trimmed.slice(colon + 1);
 

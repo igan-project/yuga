@@ -687,14 +687,17 @@ export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>(
           if (!origin.isValid() || !units.has(unit)) return null;
 
           const time = now();
+          const epoch = time.valueOf();
+          // NOTE: The first instant after the unit of the time, not a unit later floored: in the 30
+          // minutes repeated on Lord Howe, an hour later is still in the same hour.
+          let at = time.endOf(unit).valueOf() + 1;
 
-          return {
-            // NOTE: Added first, then floored: a day that has no midnight (a DST gap) starts later,
-            // and adding to that start would land an hour late on the next day. Always after now, a boundary that isn't (a unit the date can't add) would make
-            // the timer fire again at once, forever.
-            at: Math.max(time.add(1, unit).startOf(unit).valueOf(), time.valueOf() + 1),
-            make: now,
-          };
+          // NOTE: A fall back over midnight (Goose Bay, 00:01 to 23:01) repeats the date before,
+          // whose end already passed: the next boundary starts a later unit. Bounded: a unit the
+          // date can't add ends the source, a time that isn't after now would fire forever.
+          for (let n = 1; at <= epoch && n < 4; n++) at = time.add(n, unit).startOf(unit).valueOf();
+
+          return at > epoch ? { at, make: now } : null;
         },
         now(),
         immediate ? now : undefined,

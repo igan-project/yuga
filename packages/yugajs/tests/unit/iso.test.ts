@@ -1,4 +1,5 @@
 import { format } from "@/addons/format/index.js";
+import { iso as isoAddon } from "@/addons/iso/index.js";
 import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { yuga as base } from "@/index.js";
 import { test } from "@fast-check/vitest";
@@ -40,6 +41,17 @@ describe("ISO 8601 in core", () => {
     ["2024-05-15t10:20:30+02:00", "2024-05-15T08:20:30.000Z"],
   ])("should read %s", (input, iso) => {
     expect(yuga(input).toISOString()).toBe(iso);
+  });
+
+  it.each([
+    "2024-05-15T10:20:30.5",
+    "2024-05-15T10:20:30,5",
+    "20240515T102030.5",
+    "2024-W20-3T10:20:30.5",
+    "2024-136T10:20:30.5",
+    "2024-05-15T10:20:30.5[Europe/Paris]",
+  ])("should read the fraction of %s as half a second", (value) => {
+    expect(base.with(isoAddon)(value).millisecond()).toBe(500);
   });
 
   it.each([
@@ -116,7 +128,7 @@ describe("ISO 8601 in core", () => {
 describe("toISOString(keepOffset)", () => {
   it("should keep the offset", () => {
     expect(yuga.tz("2024-05-15T10:20:30.04", "Europe/Paris").toISOString(true)).toBe(
-      "2024-05-15T10:20:30.004+02:00"
+      "2024-05-15T10:20:30.040+02:00"
     );
     expect(yuga("2024-05-15T10:20:30").toISOString(true)).toBe(
       `2024-05-15T10:20:30.000${local("2024-05-15T10:20:30").offset}`
