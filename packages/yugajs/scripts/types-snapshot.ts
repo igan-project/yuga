@@ -1,6 +1,7 @@
 /**
  * The public types as one file, `types-snapshot.txt`, so a pull request shows what it changes in
- * them: `pnpm build && pnpm --filter yugajs types:snapshot`. A test fails while it's out of date.
+ * them: `pnpm --filter yugajs types:snapshot` builds and writes it. A test fails while it's out of
+ * date.
  */
 import { globSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

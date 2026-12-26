@@ -92,32 +92,51 @@ export const failuresOf = async (app: App, examples: Example[], addons: Addon[])
   const failed: string[] = [];
   const runnable: { example: Example; script: string }[] = [];
 
-  for (const [i, example] of examples.entries()) {
+  // NOTE: As an app's bundler resolves: the README's Day.js imports don't type under `nodenext`.
+  const options: ts.CompilerOptions = {
+    ...strict,
+    lib: ["lib.es2022.d.ts", "lib.esnext.d.ts", "lib.dom.d.ts"],
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+  };
+  const sources = examples.map((example, i) => {
     const code = completed(example.code, addons);
-    const file = app.write(`examples/${i}.ts`, code);
-    const [error] = errorsOf(
-      // NOTE: As an app's bundler resolves: the README's Day.js imports don't type under `nodenext`.
-      program([file], {
-        ...strict,
-        lib: ["lib.es2022.d.ts", "lib.esnext.d.ts", "lib.dom.d.ts"],
-        module: ts.ModuleKind.ESNext,
-        moduleResolution: ts.ModuleResolutionKind.Bundler,
-      }),
+
+    return { example, code, name: `examples/${i}.ts`, file: app.write(`examples/${i}.ts`, code) };
+  });
+  // NOTE: One program for all, each a module of its own. An example that augments yugajs would
+  // change the others' types, so each of those has its own.
+  const augments = sources.filter(({ code }) => code.includes("declare module"));
+  const shared = sources.filter((source) => !augments.includes(source));
+
+  for (const group of [shared, ...augments.map((source) => [source])]) {
+    const errors = errorsOf(
+      program(
+        group.map(({ file }) => file),
+        options
+      ),
       app
     );
 
-    if (error) failed.push(`${example.at} ${error.slice(error.indexOf("TS"))}`);
-    else {
-      const { outputText } = ts.transpileModule(code, {
-        compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
-      });
+    for (const { example, code, name } of group) {
+      const error = errors.find((line) => line.startsWith(`${name} `));
 
-      // NOTE: An example may leave a timer or a subscription running.
-      runnable.push({
-        example,
-        script: app.write(`examples/${i}.mjs`, `${outputText}\nprocess.exit(0);\n`),
-      });
+      if (error) failed.push(`${example.at} ${error.slice(error.indexOf("TS"))}`);
+      else {
+        const { outputText } = ts.transpileModule(code, {
+          compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
+        });
+
+        // NOTE: An example may leave a timer or a subscription running.
+        runnable.push({
+          example,
+          script: app.write(name.replace(/ts$/, "mjs"), `${outputText}\nprocess.exit(0);\n`),
+        });
+      }
     }
+
+    // NOTE: An error outside the examples, in the package's declarations or the options.
+    failed.push(...errors.filter((line) => !line.startsWith("examples/")));
   }
 
   let next = 0;

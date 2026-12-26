@@ -14,6 +14,10 @@ const addons = addonsOf(app);
 
 afterAll(app.remove);
 
+// NOTE: Their second argument is real though no number is one (a zone, a second date, options), so
+// by design they aren't callbacks.
+const byDesign = ["parseZone", "tz", "interval", "recurrence", "preciseDiff", "min", "max"];
+
 const values = {
   string: `["2024-01-01", "2024-02-02", "2024-03-03"]`,
   Date: `[new Date("2024-01-01T00:00Z"), new Date("2024-02-02T00:00Z"), new Date("2024-03-03T00:00Z")]`,
@@ -90,7 +94,11 @@ const functionsOf = (setup: string, name: string) => {
   visit(factory!, "yuga", 2);
 
   // NOTE: What every function has from `Function` isn't yuga's.
-  return found.filter(({ path }) => !/\.(apply|call|bind|toString)$/.test(path));
+  return found.filter(
+    ({ path }) =>
+      !/\.(apply|call|bind|toString)$/.test(path) &&
+      !byDesign.some((name) => path === `yuga.${name}`)
+  );
 };
 
 const differences = (setup: string, name: string) => {

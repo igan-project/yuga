@@ -8,7 +8,7 @@ const app = installApp();
 afterAll(app.remove);
 
 describe("The snapshot of the public types", () => {
-  it("should be current: run `pnpm --filter yugajs types:snapshot` after `pnpm build`", () => {
+  it("should be current: run `pnpm --filter yugajs types:snapshot`", () => {
     expect(typesSnapshot(app.installed)).toBe(read("types-snapshot.txt"));
   });
 });
