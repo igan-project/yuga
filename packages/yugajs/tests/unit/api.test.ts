@@ -1371,6 +1371,22 @@ describe("Frozen and compared instances", () => {
     expect(factory("2024-03-01").year()).toBe(2024);
   });
 
+  it("should read an instance of another copy, one without this copy's caches", () => {
+    const older = <ReturnType<typeof yuga>>Object.assign(
+      Object.create(Object.getPrototypeOf(yuga(0))),
+      {
+        $e: 0,
+        $z: "UTC",
+        $l: "en",
+        $k: "iso8601",
+      }
+    );
+
+    expect(yuga(older).year()).toBe(1970);
+    expect(older.month()).toBe(0);
+    expect(older.clone().date()).toBe(1);
+  });
+
   it("should keep equal instances equal whichever was read", () => {
     const read = yuga("2024-03-01");
     const unread = yuga("2024-03-01");

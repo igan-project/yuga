@@ -786,12 +786,12 @@ export class Cache {
     this.#d = temporal;
   }
 
-  // NOTE: A `Proxy` of the caches (Vue) has no private fields, it gets new ones, thrown away after
-  // the read.
+  // NOTE: A `Proxy` of the caches (Vue) has no private fields, and an instance of an older copy of
+  // the library no caches: they get new ones, thrown away after the read.
   static of(instance: yuga.Yuga): Cache {
     const cache = (<Writable>instance).$h;
 
-    return #c in cache ? cache : new Cache();
+    return cache && #c in cache ? cache : new Cache();
   }
 
   static fields(instance: yuga.Yuga): number[] {
