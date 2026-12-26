@@ -85,6 +85,9 @@ const completed = (code: string, addons: Addon[]) => {
   ].join("\n");
 };
 
+// NOTE: Each call writes a folder of its own: a program keeps the files it has read.
+let calls = 0;
+
 /**
  * The examples that don't compile or that throw, one line each.
  */
@@ -99,10 +102,14 @@ export const failuresOf = async (app: App, examples: Example[], addons: Addon[])
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
   };
+  calls++;
+
   const sources = examples.map((example, i) => {
     const code = completed(example.code, addons);
 
-    return { example, code, name: `examples/${i}.ts`, file: app.write(`examples/${i}.ts`, code) };
+    const name = `examples/${calls}/${i}.ts`;
+
+    return { example, code, name, file: app.write(name, code) };
   });
   // NOTE: One program for all, each a module of its own. An example that augments yugajs would
   // change the others' types, so each of those has its own.
