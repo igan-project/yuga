@@ -237,8 +237,7 @@ export const createUtils = (settings: Settings): yuga.Utils => {
         if (local) {
           const match = REGEX_ISO.exec(parsable);
 
-          // NOTE: Same as Day.js, local time, "00" is a valid (overflowing) date and only the first
-          // 3 digits of the fraction are read as is ("5" is 5ms), with an offset as ISO 8601 (500ms).
+          // NOTE: Same as Day.js, local time, and "00" is a valid (overflowing) date.
           if (match && (!match[8] || parsable.charCodeAt(0) < 48)) {
             return wallOfMatch(match, timeZone, this);
           }
