@@ -8,6 +8,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       customParseFormat: {
+        Requires: Id;
         /**
          * Strings with a format, and the strictness of reading them, are invalid and ignored
          * without the addon (see `yuga.$.parseFormatted`).

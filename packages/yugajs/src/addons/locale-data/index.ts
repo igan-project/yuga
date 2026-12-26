@@ -65,6 +65,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       localeData: {
+        Requires: Id;
         Yuga: {
           /**
            * The data of the instance's locale: names, first day of the week, formats, meridiem and

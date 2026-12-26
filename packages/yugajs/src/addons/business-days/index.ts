@@ -56,6 +56,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       businessDays: {
+        Requires: Id;
         Locale: {
           /**
            * The working days and holidays of the locale, over the config of the addon (the same as

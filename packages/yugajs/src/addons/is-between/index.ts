@@ -8,6 +8,7 @@ declare module "yugajs" {
      */
     export interface AddonKinds<Ids extends string> {
       isBetween: {
+        Requires: Id;
         Yuga: {
           /**
            * Checks if the instance is between two parsables, given in either order. Exclusive by
