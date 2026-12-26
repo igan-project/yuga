@@ -120,7 +120,10 @@ export const humanize = (
   // NOTE: Each phrase the locale has falls back to English's on its own.
   // NOTE: A locale that isn't English and has no `every` has no phrases: the ones of `Intl` only.
   const terse = !/^en\b/i.test(locale.name) && !locale.recurrence?.every;
-  const w = <yugaType.RecurrenceWords & Record<string, yugaType.RecurrenceWords[keyof yugaType.RecurrenceWords]>>{
+  const w = <
+    yugaType.RecurrenceWords &
+      Record<string, yugaType.RecurrenceWords[keyof yugaType.RecurrenceWords]>
+  >{
     ...(terse ? intlWords : words),
   };
 
@@ -277,12 +280,7 @@ export const humanize = (
 
           if (found) {
             return (<yugaType.Yuga<"format" | "locales">>(
-              (<yugaType.YugaClass>start.constructor).create(
-                found.first * 864e5 + 432e5,
-                "UTC",
-                locale.name,
-                cal.id
-              )
+              start.constructor.create(found.first * 864e5 + 432e5, "UTC", locale.name, cal.id)
             )).format("MMMM");
           }
         }

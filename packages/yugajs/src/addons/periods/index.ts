@@ -251,7 +251,7 @@ const read = <M extends number, W extends number>(
   let weekDay = -1;
 
   if (year != null) {
-    const match = YEAR.exec(<string>year);
+    const match = YEAR.exec(year);
 
     yearMonth = match ? +match[1]! - 1 : -1;
     yearDate = match ? +match[2]! : 0;
@@ -263,7 +263,7 @@ const read = <M extends number, W extends number>(
 
   if (month != null) {
     if (!Number.isInteger(month) || <number>month < 1 || <number>month > 31) return undefined;
-    monthDate = <number>month;
+    monthDate = month;
   } else {
     // NOTE: Months start on the day the year does (the UK tax year's months run from the 6th), so
     // a year is always whole months.
@@ -279,7 +279,7 @@ const read = <M extends number, W extends number>(
 
   if (week != null) {
     if (!Number.isInteger(week) || <number>week < 0 || <number>week > 6) return undefined;
-    weekDay = <number>week;
+    weekDay = week;
   }
 
   const p: Params = {
@@ -369,15 +369,14 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, yugaClass, factory) => {
     const { prototype } = yugaClass;
     const { calendar: hooks, formatToken, localeOf, previous: inherited } = factory.$;
-    const fromWall = <(wall: number[], zone?: string, prefer?: Instance) => number>(
-      factory.$.fromWall
-    );
+    const fromWall: (wall: number[], zone?: string, prefer?: Instance) => number =
+      factory.$.fromWall;
     const proto = <
       Record<
         "add" | "subtract" | "daysInMonth" | "locale" | "toString" | "week" | "format",
         Function
       > & { chronology?: Function }
-    >(prototype);
+    >prototype;
 
     daysIn = factory.$.daysInMonth;
 
@@ -390,12 +389,10 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       make: (previous: NonNullable<Hooks[K]>) => NonNullable<Hooks[K]>
     ) => {
       let previous = <Function | undefined>hooks[name];
-      const mine = make(
-        <NonNullable<Hooks[K]>>function () {
-          // NOTE: Whatever the hook was called with, handed on as it is.
-          return previous?.apply(undefined, arguments);
-        }
-      );
+      const mine = make(<NonNullable<Hooks[K]>>function () {
+        // NOTE: Whatever the hook was called with, handed on as it is.
+        return previous?.apply(undefined, arguments);
+      });
 
       Object.defineProperty(hooks, name, {
         configurable: true,
@@ -809,9 +806,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     // NOTE: The calendars are for the ISO calendar: an instance with periods in another one is invalid.
     // NOTE: `chronology` isn't an id of this addon, whether it has the method is checked below.
-    const chronology = (<yugaType.Utils<Id | "chronology">>(factory.$)).previous(
-      "chronology"
-    );
+    const chronology = (<yugaType.Utils<Id | "chronology">>factory.$).previous("chronology");
 
     if ("chronology" in proto)
       proto.chronology = function (this: Instance, id?: string) {

@@ -380,7 +380,7 @@ export default function transform(
         typeImports.has(path.node.name) && path.scope.lookup(path.node.name) === programScope
     )
     .forEach((path) => {
-      const parent = path.parent.node as Node;
+      const parent = path.parent.node;
       const type = types[typeImports.get(path.node.name)!];
       if (!type) {
         return;
@@ -639,7 +639,7 @@ export default function transform(
     .find(j.MemberExpression, {
       property: { name: "prevBusinessDay" },
       computed: false,
-    } as Node)
+    })
     .forEach((path) => {
       path.node.property = j.identifier("previousBusinessDay");
       changed = true;
@@ -651,7 +651,7 @@ export default function transform(
       .find(j.MemberExpression, {
         property: { name: "isDayjs" },
         computed: false,
-      } as Node)
+      })
       .forEach((path) => {
         if (path.node.object.type === "Identifier" && path.node.object.name === root$) {
           path.node.property = j.identifier("isYuga");
@@ -1315,7 +1315,7 @@ export default function transform(
       flag(path, "reexport", `${source} is re-exported, ${replaceWith(source)}.`, links.plugins);
     });
   dynamicImports().forEach((path) => {
-    const node = path.node as Node;
+    const node = path.node;
     const source: string = (node.source ?? node.arguments[0]).value;
     flag(
       path,
@@ -1711,7 +1711,7 @@ export default function transform(
         "yuga",
         ns,
         // NOTE: A CommonJS style is a `require` declarator, its parent declaration has a kind.
-        (style!.path.parent.node as Node).kind
+        style!.path.parent.node.kind
       );
       created.push(declaration);
       flagAt(declaration, anchor?.path.node.loc?.start.line, "esm-only", esmOnly, esmOnlyLink);

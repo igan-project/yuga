@@ -27,7 +27,7 @@ const cldrText = (
   const options = <Intl.ResolvedDurationFormatOptions & Record<string, string>>(
     formatter.resolvedOptions()
   );
-  const style = options["style"]!;
+  const style = options["style"];
   const listStyle = style === "digital" ? "s" : style[0]!;
   const parts = formatter.formatToParts(total);
   const groups: { unit: string; text: string; number: string }[] = [];
@@ -64,9 +64,7 @@ const cldrText = (
     }
   });
 
-  const entries = <Record<string, Record<string, string | string[] | Record<string, string>>>>(
-    (entry)
-  );
+  const entries = <Record<string, Record<string, string | string[] | Record<string, string>>>>entry;
   const joiners = <string[] | undefined>entries[listStyle]?.["L"];
   const texts = groups.map(({ unit, text, number }) => {
     const word = numeric(unit)

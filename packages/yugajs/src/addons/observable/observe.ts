@@ -56,7 +56,9 @@ export const stopper = (fn: () => void): Stop => {
 /**
  * A subscriber: a function, or an observer object of which only `next` is ever used.
  */
-export type Subscriber<T extends T[number][]> = ((...args: T) => void) | { next?(...args: T): void };
+export type Subscriber<T extends T[number][]> =
+  | ((...args: T) => void)
+  | { next?(...args: T): void };
 
 /**
  * Turns a function or an observer object (`{ next }`) into a function. An observer without a `next`

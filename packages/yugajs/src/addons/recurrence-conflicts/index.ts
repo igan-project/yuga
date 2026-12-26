@@ -375,11 +375,11 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       for (
         let window = factory.$.offsetWindow(from, zone);
         ;
-        window = factory.$.offsetWindow(window[1]!, zone)
+        window = factory.$.offsetWindow(window[1], zone)
       ) {
-        offsets.push(window[2]!);
+        offsets.push(window[2]);
 
-        if (!(window[1]! < to)) return offsets;
+        if (!(window[1] < to)) return offsets;
       }
     };
 
@@ -780,7 +780,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       // NOTE: An offset that isn't a number (unknown) gives no arcs.
       if (times && window && window[1] === Infinity && !Number.isNaN(window[2])) {
         for (const time of times) {
-          const start = mod(time - window[2]!, 864e5);
+          const start = mod(time - window[2], 864e5);
           const end = start + mathMax(length, 1);
 
           if (length >= 864e5) arcs.push([0, 864e5]);
@@ -834,10 +834,10 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
 
         let window = factory.$.offsetWindow(-8.64e15, zone);
 
-        while (window[1]! < 4.1e12) {
-          const next = factory.$.offsetWindow(window[1]!, zone);
+        while (window[1] < 4.1e12) {
+          const next = factory.$.offsetWindow(window[1], zone);
 
-          list.push([window[1]!, window[2]! - next[2]!]);
+          list.push([window[1], window[2] - next[2]]);
           window = next;
         }
       }
@@ -953,7 +953,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         // NOTE: A window of an occurrence from before `lo` reaches it, so the transitions of `reach`
         // before count too (the occurrence's wall clock is of the offset it had).
         const moving = zones.some(
-          (zone) => factory.$.offsetWindow(lo - reach, zone)[1]! < lo + horizon
+          (zone) => factory.$.offsetWindow(lo - reach, zone)[1] < lo + horizon
         );
 
         // NOTE: A rule without an end is searched for one cycle of both (`cycleOf`: at a calendar rule,
@@ -1073,7 +1073,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
           } else {
             // NOTE: Outside the windows of the transitions the offsets are constant, so the start has them
             // (a midpoint of a range to the end of time is one of another era).
-            const offsets = zones.map((zone) => factory.$.offsetWindow(start, zone)[2]!) as [
+            const offsets = zones.map((zone) => factory.$.offsetWindow(start, zone)[2]) as [
               number,
               number,
             ];
@@ -1164,11 +1164,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
      */
     const ownRule = (rule: yugaType.AnyRecurrence): Recurrence | yugaType.AnyRecurrence => {
       return typeof rule === "object" && rule && !isOwn(rule) && "$s" in rule
-        ? new Recurrence(
-            <yugaType.RecurrenceOptions>(<Recurrence>rule).options,
-            undefined,
-            (<Recurrence>rule).$s
-          )
+        ? new Recurrence((<Recurrence>rule).options, undefined, (<Recurrence>rule).$s)
         : rule;
     };
 

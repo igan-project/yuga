@@ -320,12 +320,7 @@ const inherit = (name: string, current?: yuga.Locale): yuga.Locale => {
   const keys = definedKeys.get(from);
   const made = merge(
     keys
-      ? merge(
-          current!,
-          Object.fromEntries(
-            keys.map((key) => [key, from[<keyof typeof from>key]])
-          )
-        )
+      ? merge(current!, Object.fromEntries(keys.map((key) => [key, from[<keyof typeof from>key]])))
       : Object.defineProperties(Object.create(Object.getPrototypeOf(from)), {
           ...Object.getOwnPropertyDescriptors(from),
           name: { value: name, enumerable: true },
@@ -578,9 +573,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       const pieces: Pieces = Object.assign({}, ...list.map(([, pack]) => pack));
       // NOTE: The app's templates are added to the pack's, one by one.
       const formats = <Record<string, string> | undefined>(
-        (keys?.includes("formats")
-          ? (<typeof current & Pieces>current)["formats"]
-          : undefined)
+        (keys?.includes("formats") ? (<typeof current & Pieces>current)["formats"] : undefined)
       );
 
       // cspell:ignore HIJK
@@ -622,7 +615,8 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       );
 
       if (parent) missing["intl"] = parent + name.slice(tag.length);
-      if (formats) missing["formats"] = { ...(<Record<string, string>>pieces["formats"]), ...formats };
+      if (formats)
+        missing["formats"] = { ...(<Record<string, string>>pieces["formats"]), ...formats };
 
       if (Object.keys(missing).length) {
         const packed = (own[name] = merge(current, missing));
@@ -637,7 +631,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         }
       }
 
-      merged.set(own[name]!, registry[name] ?? null);
+      merged.set(own[name], registry[name] ?? null);
     };
 
     $.intlOf = (name) => {
@@ -670,7 +664,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
         if (typeof preset == "string") warn(preset);
 
-        return <yuga.Yuga>instance;
+        return instance;
       }
     );
 

@@ -622,7 +622,8 @@ function format(
     else if (typeof argument === "object") {
       // NOTE: A setting that is `undefined` is not set (it doesn't replace the default).
       for (const [key, value] of Object.entries(argument ?? {})) {
-        if (value !== undefined) (<Settings & Record<string, Settings[keyof Settings]>>o)[key] = value;
+        if (value !== undefined)
+          (<Settings & Record<string, Settings[keyof Settings]>>o)[key] = value;
       }
     } else if (typeof argument === "string" || typeof argument === "function") {
       o.template = argument;
@@ -659,7 +660,7 @@ function format(
   if (typeof text !== "string") text = defaultTemplate.call(o);
 
   const tokens = parse(
-    (<string>text).replace(/_(HMS|HM|MS)_/g, (_, name: string) => <string>timeTemplates[name]),
+    text.replace(/_(HMS|HM|MS)_/g, (_, name: string) => <string>timeTemplates[name]),
     left
   );
   const stop: boolean[] = [];
@@ -722,12 +723,12 @@ function format(
     let minimum = 1;
 
     if (isMax && !bubbled) {
-      item.w = item.f ? maxValue! : 0;
+      item.w = item.f ? maxValue : 0;
       item.d = 0;
     }
 
     if (isMin && !bubbled) {
-      item.w = item.l ? minValue! : 0;
+      item.w = item.l ? minValue : 0;
       item.d = 0;
     }
 

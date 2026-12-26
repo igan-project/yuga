@@ -1436,7 +1436,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       const { f, interval } = rule;
       const { y, M, D } = dateIn(rule, epoch);
-      const offset = (at: number) => windowOf(rule, at)[2]!;
+      const offset = (at: number) => windowOf(rule, at)[2];
       // NOTE: How the offset changed in the last day and a bit, when the epoch is less than that after it.
       const shift = f > 3 ? offset(epoch) - offset(epoch - 936e5) : 0;
       const lift = forward ? mathMax(shift, 0) : mathMin(shift, 0);
@@ -1892,8 +1892,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             return;
           }
 
-          const [days, set] = imageOf(rule, at![0]!, f ? at![1] : undefined);
-          const month = calendarYear.months[at![1]!]!;
+          const [days, set] = imageOf(rule, at[0]!, f ? at[1] : undefined);
+          const month = calendarYear.months[at[1]!]!;
 
           image = set;
           first = f ? month.first : calendarYear.first;
@@ -2104,7 +2104,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * @throws { RangeError } When it is invalid.
      */
     const epochIn = (parsable: yugaType.Parsable<Id> | undefined, zone: string | undefined) =>
-      factory.$.epoch(factory.tz(<yugaType.Parsable<Id>>parsable, zone));
+      factory.$.epoch(factory.tz(parsable, zone));
 
     const readable = (epoch: number): number => (epoch === epoch ? epoch : fail());
     const epochOf = (parsable: yugaType.Parsable<Id>) => readable(factory.$.epoch(parsable));
@@ -2197,7 +2197,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         fail();
       }
 
-      return nth === undefined ? name! : { weekday: name!, nth };
+      return nth === undefined ? name : { weekday: name, nth };
     };
 
     // NOTE: perf, the codes of the weekdays (`MO`) in the order of `weekdays`.
@@ -2342,7 +2342,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const name = typeof frequency === "string" ? frequency.toLowerCase() : "";
       let f = frequencies.indexOf(<(typeof frequencies)[number]>name);
 
-      if (f < 0) f = frequencyUnits.indexOf(<string>factory.$.unit(<string>frequency));
+      if (f < 0) f = frequencyUnits.indexOf(<string>factory.$.unit(frequency));
       if (f < 0) fail();
 
       const base = factory.isYuga(input.start) ? input.start : factory(input.start);
@@ -2416,7 +2416,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             : key === "byMonth"
               ? months(input.byMonth!, calendar, start)
               : numbers(
-                  <number[]>input[key],
+                  input[key],
                   min,
                   // NOTE: A day of the year counts in the calendar's year, 13 months of 30 days at most.
                   key === "byYearDay" && calendar && !calendar.gregorian ? 390 : max,
@@ -2811,13 +2811,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       with(options: Partial<yugaType.RecurrenceOptions>): Recurrence {
         // NOTE: An invalid rule stays invalid, the same as an invalid date.
-        return this.$r
-          ? new Recurrence(
-              <yugaType.RecurrenceOptions>{ ...this.options, ...options },
-              undefined,
-              this.$s
-            )
-          : this;
+        return this.$r ? new Recurrence({ ...this.options, ...options }, undefined, this.$s) : this;
       }
 
       tz(zone: string, keepLocalTime?: boolean): Recurrence {
@@ -2880,13 +2874,15 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         for (const [key, part] of lists) {
           if (options[key]) {
-            rule += `;${part}=${options[key]!.map((item) =>
-              key === "byDay"
-                ? dayCode(<yugaType.RecurrenceNormalDay>item)
-                : typeof item === "object"
-                  ? `${(<yugaType.RecurrenceLeapMonth>item).month}L`
-                  : item
-            ).join(",")}`;
+            rule += `;${part}=${options[key]
+              .map((item) =>
+                key === "byDay"
+                  ? dayCode(<yugaType.RecurrenceNormalDay>item)
+                  : typeof item === "object"
+                    ? `${(<yugaType.RecurrenceLeapMonth>item).month}L`
+                    : item
+              )
+              .join(",")}`;
           }
         }
 
@@ -3309,7 +3305,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       )
         return null;
 
-      const naive = rule.start + windowOf(rule, rule.start)[2]!;
+      const naive = rule.start + windowOf(rule, rule.start)[2];
       const unit = [0, 0, 6048e5, 864e5, 36e5, 6e4, 1e3][f]!;
       const step = interval * unit;
       const list: Progressions = [];
@@ -3376,11 +3372,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       for (const zone of zones) {
         let window = factory.$.offsetWindow(from - margin, zone);
 
-        while (window[1]! <= to + margin) {
-          const next = factory.$.offsetWindow(window[1]!, zone);
-          const near = mathAbs(next[2]! - window[2]!) + 3e5 + reach;
+        while (window[1] <= to + margin) {
+          const next = factory.$.offsetWindow(window[1], zone);
+          const near = mathAbs(next[2] - window[2]) + 3e5 + reach;
 
-          if (found.push([window[1]! - near, window[1]! + near]) > 20000) {
+          if (found.push([window[1] - near, window[1] + near]) > 20000) {
             covered = mathMin(covered, from + reach + 8 * 146097 * 864e5);
             break;
           }
@@ -3778,12 +3774,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       for (
         let window = factory.$.offsetWindow(from - 1.728e8, zone);
         ;
-        window = factory.$.offsetWindow(window[1]!, zone)
+        window = factory.$.offsetWindow(window[1], zone)
       ) {
-        low = mathMin(low, window[2]!);
-        high = mathMax(high, window[2]!);
+        low = mathMin(low, window[2]);
+        high = mathMax(high, window[2]);
 
-        if (!(window[1]! < to + 1.728e8)) break;
+        if (!(window[1] < to + 1.728e8)) break;
       }
 
       const [lowWall, highWall] = [from + low - 1, to + high + 1];
@@ -3897,11 +3893,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       for (
         let window = factory.$.offsetWindow(from - 1.728e8, zone);
         ;
-        window = factory.$.offsetWindow(window[1]!, zone)
+        window = factory.$.offsetWindow(window[1], zone)
       ) {
-        parts.push(window[1]! - from, window[2]!);
+        parts.push(window[1] - from, window[2]);
 
-        if (!(window[1]! < to + 1.728e8)) break;
+        if (!(window[1] < to + 1.728e8)) break;
       }
 
       for (const [base, step] of shape) parts.push(mod(from - base, step), step);
@@ -3977,7 +3973,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
               left -= found.length;
             } else {
-              const offset = factory.$.offsetWindow((start + end) / 2, zone)[2]!;
+              const offset = factory.$.offsetWindow((start + end) / 2, zone)[2];
 
               if (!isList(shape)) {
                 const found = calendarIn(shape, rule, offset, start, end);
@@ -4288,7 +4284,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const [first, second] = [list.next().value, list.next().value];
 
         if (first?.$e !== result.$e || (second && second.$e < to)) {
-          const start = windowOf(rule, result.$e)[0]!;
+          const start = windowOf(rule, result.$e)[0];
 
           result = undefined;
 
@@ -4665,30 +4661,28 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: The engine's functions take the class, while `Engine` types the rule as the members it
         // shares with `recurrenceConflicts`: a function of the class is no function of that, because
         // the parameters differ.
-        $e: <Engine<Recurrence>>(
-          ([
-            Recurrence,
-            stream,
-            endless,
-            dateIn,
-            () => cut,
-            () => (cut = false),
-            [
-              hooks,
-              endOf,
-              profileOf,
-              dayOk,
-              patternIn,
-              nextOk,
-              calendarIn,
-              calcOf,
-              windowsOf,
-              piecesOf,
-              wallsOf,
-              cycleOf,
-            ],
-          ])
-        ),
+        $e: <Engine<Recurrence>>[
+          Recurrence,
+          stream,
+          endless,
+          dateIn,
+          () => cut,
+          () => (cut = false),
+          [
+            hooks,
+            endOf,
+            profileOf,
+            dayOk,
+            patternIn,
+            nextOk,
+            calendarIn,
+            calcOf,
+            windowsOf,
+            piecesOf,
+            wallsOf,
+            cycleOf,
+          ],
+        ],
       }
     );
     // NOTE: A rule of any factory, the same as `isDuration` and `isInterval`.

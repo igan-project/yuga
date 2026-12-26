@@ -386,7 +386,7 @@ class Duration {
       const key = factory.$.unit(unit);
 
       input = scaled(input, unit, factory);
-      nominal = nominalOf(key, <number>input);
+      nominal = nominalOf(key, input);
     }
     // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
     else if (isDuration(input)) {
@@ -397,7 +397,7 @@ class Duration {
     // NOTE: perf, the other inputs are parsed outside, a small constructor is inlined (and its
     // object optimized away when unused).
     if (input === undefined || typeof input === "number")
-      balance(this, input === undefined ? 0 : <number>input);
+      balance(this, input === undefined ? 0 : input);
     else {
       const parts = partsOf(input, factory);
 

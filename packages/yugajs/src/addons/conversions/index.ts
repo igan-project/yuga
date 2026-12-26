@@ -53,7 +53,7 @@ export const conversions: Addon<undefined, "conversions"> = defineAddon<undefine
 
     prototype.toInstant = function (this: yuga.Yuga) {
       return this.$v ? Temporal.Instant.fromEpochMilliseconds(this.$e) : null;
-    } as yuga.Yuga<"conversions">["toInstant"];
+    };
 
     prototype.toPlainDate = function (this: yuga.Yuga) {
       // NOTE: The date of the real moment: in another calendar (`yugajs/addons/chronology`) the
@@ -64,7 +64,7 @@ export const conversions: Addon<undefined, "conversions"> = defineAddon<undefine
         (<yuga.Yuga & { withoutPeriods?(): yuga.Yuga }>this).withoutPeriods?.() ?? this;
       const [y, M, D] = isoWallOf(real);
 
-      return this.$v ? new Temporal.PlainDate(y!, M! + 1, D!) : null;
-    } as yuga.Yuga<"conversions">["toPlainDate"];
+      return this.$v ? new Temporal.PlainDate(y, M + 1, D) : null;
+    };
   }
 );

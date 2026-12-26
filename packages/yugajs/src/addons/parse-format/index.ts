@@ -118,7 +118,7 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
     yuga.parseFormat = (input, options) => {
       const { preferredOrder, locale } = options ?? {};
       const text = `${input}`;
-      const data = yuga.$.localeOf(<yugaType.Config>{ locale });
+      const data = yuga.$.localeOf({ locale });
       const regex = new RegExp(PARTS);
       // NOTE: The parts of the format and the text between them. The numbers that can't be placed
       // yet (by their index in `parts`) are placed when all the text is read.

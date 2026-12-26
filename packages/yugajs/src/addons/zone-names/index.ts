@@ -109,7 +109,7 @@ export const zoneNames: Addon<undefined, "zoneNames"> = defineAddon<undefined, "
 
       if (y! !== y!) return "Invalid Date";
 
-      return `${dayName(d!)}, ${pad(D!)} ${monthName(M!)} ${dateYear(y!)} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT`;
+      return `${dayName(d!)}, ${pad(D!)} ${monthName(M!)} ${dateYear(y)} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT`;
     };
   }
 );

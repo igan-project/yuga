@@ -62,7 +62,7 @@ const utcString = (epoch: number, offset = "Z"): string => {
       if (year! !== year!) return "Invalid Date";
 
       isoDay = day;
-      isoDate = `${isoYear(year!)}-${pad(month! + 1)}-${pad(date!)}`;
+      isoDate = `${isoYear(year)}-${pad(month! + 1)}-${pad(date!)}`;
     }
 
     // NOTE: Below a day in milliseconds, a 32-bit integer: the divisions of integers are cheaper.
@@ -118,7 +118,7 @@ const configOf = (
 
   config["parsable"] = parsable;
 
-  return <yuga.Config>config;
+  return config;
 };
 
 /**
@@ -537,9 +537,9 @@ try {
     // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
     process.env.NODE_ENV !== "production"
   )
-    (<typeof prototype & Record<symbol, () => string>>prototype)[Symbol.for("nodejs.util.inspect.custom")] = function (
-      this: yuga.Yuga
-    ) {
+    (<typeof prototype & Record<symbol, () => string>>prototype)[
+      Symbol.for("nodejs.util.inspect.custom")
+    ] = function (this: yuga.Yuga) {
       const [y, M, D, h, m, s, ms] = fieldsOf(this);
 
       return `Yuga<${this.$v ? `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}.${pad(ms!, 3)}${offsetString(this.utcOffset(), ":")}` : "Invalid Date"} ${this.tz()}>`;
@@ -569,7 +569,7 @@ prototype.month = function (this: yuga.Yuga) {
 } as typeof prototype.month;
 prototype.quarter = function (this: yuga.Yuga) {
   return this.q;
-} as typeof prototype.quarter;
+};
 prototype.year = function (this: yuga.Yuga) {
   return fieldsOf(this)[0];
 } as typeof prototype.year;

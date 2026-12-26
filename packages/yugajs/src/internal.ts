@@ -667,10 +667,7 @@ export const inRange = (
   min: number,
   max: number,
   fallback: number
-): number =>
-  <number>value >>> 0 === value && <number>value >= min && <number>value <= max
-    ? <number>value
-    : fallback;
+): number => (<number>value >>> 0 === value && value >= min && value <= max ? value : fallback);
 
 /**
  * The first day of a locale's week (0 is Sunday), `0` unless its `weekStart` is an integer from 0

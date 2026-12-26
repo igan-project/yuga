@@ -343,14 +343,13 @@ type Parts = Record<string, number>;
  * The factory of an instance (the interval class is shared by every factory, its methods reach the
  * factory through its start).
  */
-const factoryOf = (instance: yugaType.Yuga<Id>): Factory =>
-  (<yugaType.YugaClass<Id>>instance.constructor).f;
+const factoryOf = (instance: yugaType.Yuga<Id>): Factory => instance.constructor.f;
 
 /**
  * An instance at an epoch in the time zone, locale and chronology of another.
  */
 const at = ({ $z, $l, $k, constructor }: yugaType.Yuga<Id>, epoch: number): yugaType.Yuga<Id> =>
-  (<yugaType.YugaClass<Id>>constructor).create(epoch, $z, $l, $k);
+  constructor.create(epoch, $z, $l, $k);
 
 /**
  * The instance in a factory: one of its own is kept, an instance of another factory (or anything
@@ -359,7 +358,7 @@ const at = ({ $z, $l, $k, constructor }: yugaType.Yuga<Id>, epoch: number): yuga
 const instanceOf = (value: yugaType.Parsable<Id>, factory: Factory): yugaType.Yuga<Id> =>
   factory.isYuga(value) && factoryOf(<yugaType.Yuga<Id>>value) === factory
     ? <yugaType.Yuga<Id>>value
-    : factory(<yugaType.Parsable<Id>>value);
+    : factory(value);
 
 /**
  * A method called through the prototype of the instance, so an `observable` instance the caller
@@ -472,7 +471,7 @@ const intervalOf = (value: Interval, factory: Factory): Interval =>
       factoryOf(value.start) === factory
       ? value
       : new Interval(instanceOf(value.start, factory), instanceOf(value.end, factory))
-    : <Interval>factory.interval(<string>value);
+    : <Interval>factory.interval(value);
 
 /**
  * The intervals of a list (see `intervalOf`).
@@ -520,9 +519,7 @@ const partsOf = (
   }
   if (value === undefined) return;
 
-  const span = factory.isDuration(value)
-    ? value
-    : factory.duration(<yugaType.DurationInput<Id>>value);
+  const span = factory.isDuration(value) ? value : factory.duration(value);
 
   // NOTE: `NaN` is the only value not equal to itself. The raw parts of the duration addon
   // (`yuga.Duration` doesn't expose them).
@@ -752,18 +749,16 @@ class Interval {
     const factory = factoryOf(this.start);
     const [start, end] = bounds(this, unit);
     const hours =
-      unit != null && start <= end && factory.$.unit(<yugaType.Unit>unit) === "h"
-        ? hoursOf(this)
-        : undefined;
+      unit != null && start <= end && factory.$.unit(unit) === "h" ? hoursOf(this) : undefined;
 
     if (hours !== undefined) return hours;
     // NOTE: The ISO week is a week long, the date's is a day. A unit the core doesn't know is
     // `diff`'s (an addon's `"decade"`), an unknown one is `NaN` there.
-    const key = factory.$.unit(<yugaType.Unit>(unit ?? "ms")) ?? unit;
+    const key = factory.$.unit(unit ?? "ms") ?? unit;
 
     // NOTE: Both are starts of the unit, the difference is whole (rounded for floating point).
     return Math.round(
-      at(this.start, end).diff(at(this.start, start), key === "D" ? "d" : <yugaType.Unit>key, true)
+      at(this.start, end).diff(at(this.start, start), key === "D" ? "d" : key, true)
     );
   }
 
@@ -840,8 +835,7 @@ class Interval {
     const points: yugaType.Yuga<Id>[] = [];
 
     // NOTE: None past `maxParts`, the steps after it aren't taken.
-    for (const point of this.iterate(<number>value, unit))
-      if (points.push(point) > maxParts) return [];
+    for (const point of this.iterate(value, unit)) if (points.push(point) > maxParts) return [];
 
     return points.length ? chain([...points, this.end]) : [];
   }
@@ -1007,7 +1001,7 @@ class Interval {
       try {
         format = formatter(factory, this.start, undefined);
       } catch {
-        format = formatter(factory, <yugaType.Yuga<Id>>{ ...this.start, $k: "iso8601" }, undefined);
+        format = formatter(factory, { ...this.start, $k: "iso8601" }, undefined);
       }
     }
 
@@ -1417,7 +1411,7 @@ export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
                   (<{ end?: yugaType.Parsable<Id> }>start).end,
                   (<{ duration?: yugaType.DurationInput<Id> }>start).duration
                 )
-              : new Interval(instanceOf(<yugaType.Parsable<Id>>start, yuga), instanceOf(end, yuga));
+              : new Interval(instanceOf(start, yuga), instanceOf(end, yuga));
       },
       // NOTE: `$w` is for the recurrence addon, which adds to the rules when it is installed second.
       {

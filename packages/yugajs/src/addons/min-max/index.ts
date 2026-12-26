@@ -56,7 +56,7 @@ export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax
   (_, Class, yuga) => {
     // NOTE: An instance of another factory is copied into this one, the result belongs to it.
     const instanceOf = (item: yugaType.Parsable<"minMax">) => {
-      if (item instanceof Class) return <yugaType.Yuga<"minMax">>item;
+      if (item instanceof Class) return item;
 
       return yuga(item);
     };

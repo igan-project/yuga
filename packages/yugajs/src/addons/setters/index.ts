@@ -100,7 +100,7 @@ const setBy = (instance: yuga.Yuga, values: object | null): yuga.Yuga | undefine
 export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "setters">(
   (_, { prototype, create }, { $: { previous } }) => {
     const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga<"setters"> =>
-      <yuga.Yuga<"setters">>create(epoch, instance.$z, instance.$l, instance.$k);
+      create(epoch, instance.$z, instance.$l, instance.$k);
 
     // NOTE: The value is optional for the object form addons add (`set({ hour: 1 })`).
     const set = function (
@@ -130,7 +130,7 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       // The wall clock keeps the instance's offset when it is still valid (Temporal's `with`), see
       // `fromWall`.
       if (unit === "w" || unit === "M" || unit === "y" || unit === "q") {
-        return derive(this, valueOfAdd(this, value! - this[unit]!, unit, true));
+        return derive(this, valueOfAdd(this, value - this[unit]!, unit, true));
       }
 
       // NOTE: perf, whole numbers of a unit shorter than a month inside one offset window move the
@@ -138,7 +138,7 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       const size = unit === "D" ? 864e5 : lengths[unit];
 
       if (size && Number.isInteger(value)) {
-        const epoch = this.$e + (value! - this[unit]) * size;
+        const epoch = this.$e + (value - this[unit]) * size;
 
         if (sameWindow(this, epoch, epoch, 0)) return derive(this, epoch);
       }
@@ -148,7 +148,7 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
 
       if (unit === "d") {
         // NOTE: Moves within the current Sunday to Saturday week.
-        wall[2] += value! - this.d;
+        wall[2] += value - this.d;
       } else if (unit in index) {
         // NOTE: Out of range values overflow the same as `Date`'s setters (`date(32)`, `hour(25)`).
         wall[index[<keyof yuga.Utils["wall"]>unit]] = value!;
@@ -170,7 +170,16 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
     // NOTE: One row per accessor: its name, its unit, and the index of its field in `fieldsOf` (none:
     // a quarter is read from the instance).
     const accessors: [
-      name: "millisecond" | "second" | "minute" | "hour" | "day" | "date" | "month" | "quarter" | "year",
+      name:
+        | "millisecond"
+        | "second"
+        | "minute"
+        | "hour"
+        | "day"
+        | "date"
+        | "month"
+        | "quarter"
+        | "year",
       unit: yuga.Unit,
       field?: number,
     ][] = [
@@ -190,10 +199,7 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
         return set.call(this, unit, value);
       };
 
-      prototype[name] = <yuga.Yuga<"setters">["year"]>function (
-        this: yuga.Yuga,
-        value?: number
-      ) {
+      prototype[name] = <yuga.Yuga<"setters">["year"]>function (this: yuga.Yuga, value?: number) {
         return isUndefined(value)
           ? field === undefined
             ? this[<"q">unit]
