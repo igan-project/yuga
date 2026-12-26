@@ -130,6 +130,9 @@ export default defineConfig({
             "temporal-polyfill/full/implementation",
             "rrule-temporal",
             "rrule-temporal/totext",
+            // NOTE: One found during the run makes Vite reload, and its locale lands on another Day.js.
+            "dayjs",
+            "dayjs/locale/*.js",
           ],
         },
         resolve: {
