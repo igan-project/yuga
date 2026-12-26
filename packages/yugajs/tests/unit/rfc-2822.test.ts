@@ -38,16 +38,26 @@ const zones = [
 ];
 
 /**
+ * If the system zone has the calendar day of a UTC date: Kiritimati skipped 31 December 1994.
+ * Moment.js asks the system zone for a day's weekday, so it reads a skipped day's wrong.
+ */
+const isLocalDay = (date: Date) =>
+  new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()).getDate() ===
+  date.getUTCDate();
+
+/**
  * An RFC 2822 string: a date (1950-2049, or any day of 1000-9999 when the year has 4 digits), its
  * weekday (right, wrong or none), seconds or none, folding whitespace, comments, a two-digit year.
  */
 const rfcString = fc
   .record({
-    date: fc.date({
-      min: new Date("1950-01-01T00:00:00Z"),
-      max: new Date("2049-12-31T23:59:59Z"),
-      noInvalidDate: true,
-    }),
+    date: fc
+      .date({
+        min: new Date("1950-01-01T00:00:00Z"),
+        max: new Date("2049-12-31T23:59:59Z"),
+        noInvalidDate: true,
+      })
+      .filter(isLocalDay),
     weekday: fc.constantFrom("right", "wrong", "none"),
     wrongBy: fc.integer({ min: 1, max: 6 }),
     seconds: fc.boolean(),
@@ -140,6 +150,11 @@ describe("RFC 2822 parsing", () => {
       expect([zone, instance.valueOf()]).toEqual([zone, Date.UTC(2024, 0, 1, 10) - offset * 6e4]);
       expect([zone, yuga.parseZone(`${stamp} ${zone}`).utcOffset()]).toEqual([zone, offset]);
     }
+  });
+
+  it("should check the weekday of a day the system zone skipped (Kiritimati, 1994)", () => {
+    expect(yuga("Sat, 31 Dec 1994 00:00 GMT").valueOf()).toBe(Date.UTC(1994, 11, 31));
+    expect(yuga("Sun, 31 Dec 1994 00:00 GMT").isValid()).toBe(false);
   });
 
   it("should read a comment right before the zone", () => {
