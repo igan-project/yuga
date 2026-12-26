@@ -4,10 +4,13 @@ export default <yuga.RangePack>{
   kind: "range",
   tag: "nb",
   range: {
-    ".sh": "D.3.1, H:N P–D.3.1, H:N P|~|~|H:N P–H:N P|H:N–H:N P|~",
+    ".sh": "D.3.1, H:N P–D.3.1, H:N P|~|~|H:N P–H:N P|H:N–H:N P|~|I:N P",
     Bj1: "|||K–K t|~",
     M4: "6–6",
-    h1m2: "D.3.1, H:N P–D.3.1, H:N P|~|~|H:N P–H:N P|H:N–H:N P|~",
+    h1m2: "D.3.1, H:N P–D.3.1, H:N P|~|~|H:N P–H:N P|H:N–H:N P|~|H:N P",
+    j1m2: "||||||J:N",
+    m2: "||||||O",
+    y1M3d1j1m2: "||||||D. 5 1, J:N",
     P: "am>a.m.|pm>p.m.",
   },
 };

@@ -1444,6 +1444,11 @@ describe("Range packs", () => {
     ["zh-Hant-MY",{"timeStyle":"short"},"2027-03-05T00:05Z","2027-03-05T03:30Z","凌晨12:05至3:30"],
     ["ar",{"hour":"numeric","dayPeriod":"short"},"2027-03-05T00:05Z","2027-03-05T03:30Z","12–3 فجرًا"],
     ["ar",{"dateStyle":"short","numberingSystem":"arab"},"2027-01-05T10:00Z","2027-01-07T12:00Z","٥\u200f/١\u200f/٢٠٢٧ – ٧\u200f/١\u200f/٢٠٢٧"],
+    ["en-GB",{"dateStyle":"medium"},"2027-02-15T10:00Z","2028-09-06T12:00Z","15 Feb 2027 – 6 Sept 2028"],
+    ["ru",{"dateStyle":"medium"},"2027-03-05T09:05Z","2027-03-05T11:30Z","5 мар. 2027 г."],
+    ["tr",{"year":"numeric","month":"numeric","day":"numeric"},"2027-03-05T09:05Z","2027-03-05T11:30Z","05.03.2027"],
+    ["hi",{"dateStyle":"medium"},"2027-08-15T10:00Z","2027-10-20T12:00Z","15 अग॰ – 20 अक्टू॰ 2027"],
+    ["de",{"hour":"numeric","minute":"2-digit"},"2027-01-05T09:05Z","2027-01-05T09:05Z","9:05"],
     ["ar-IQ",{"era":"short","year":"numeric","month":"short"},"2027-03-05T10:00Z","2028-10-05T12:00Z","آذار ٢٠٢٧ – تشرين\u00A0الأول ٢٠٢٨ م"],
     ["el",{"era":"short","year":"numeric","month":"short"},"2027-05-05T10:00Z","2027-08-05T12:00Z","Μάι 2027 μ.Χ. - Αύγ 2027 μ.Χ."],
     ["zh-MO",{"hour":"numeric","minute":"numeric"},"2027-03-05T23:05Z","2027-03-05T23:30Z","下午11:05至11:30"],
@@ -1726,7 +1731,7 @@ describe("Range packs", () => {
     const loaders = rangeLoaders;
     const tags = Object.keys(loaders);
 
-    expect(tags).toHaveLength(286);
+    expect(tags).toHaveLength(288);
 
     const packs = await Promise.all(
       tags.map(async (tag) => [tag, (<yugaType.RangePack>(await loaders[tag]!()).default).range])
