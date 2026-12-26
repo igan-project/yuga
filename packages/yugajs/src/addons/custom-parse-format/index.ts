@@ -33,7 +33,9 @@ declare module "yugajs" {
            *
            * Tokens: `Y YYYY YY M MM MMM MMMM D DD Do d dd ddd dddd w ww H HH h hh m mm s ss S SS
            * SSS A a Q Z ZZ X x`, text in brackets is literal. Missing fields default the same as
-           * Day.js (the current year, the 1st of the month, midnight), strings that don't match are
+           * Day.js: a string without a year, month and day is today, otherwise the year is the
+           * current one, the month is January when the string has a year and the current one
+           * without, the day is the 1st and the time is midnight, strings that don't match are
            * invalid, and so are unknown weekday and month names.
            *
            * A list of formats tries each in order and keeps the first valid result. Strict parsing
@@ -581,8 +583,10 @@ type Id = "customParseFormat" | "format" | "locales";
  * - A name reads at most 5 words of at most 64 UTF-16 code units each (the longest of `Intl` and
  *   Day.js are 3 words and 24 units): a registered locale with longer names doesn't parse them.
  *   Text after the format is ignored, after a name too (`"10:00 AM UTC"` in `"hh:mm A"`).
- * - Missing fields default the same as Day.js (the current year, the 1st of the month, midnight),
- *   strings that don't match are invalid, and so are unknown weekday and month names.
+ * - Missing fields default the same as Day.js: a string without a year, month and day is today,
+ *   otherwise the year is the current one, the month is January when the string has a year and the
+ *   current one without, the day is the 1st and the time is midnight, strings that don't match are
+ *   invalid, and so are unknown weekday and month names.
  * - Strict parsing (`true` as the last argument) makes strings that don't format back to themselves
  *   invalid: overflowing values (`"2024-02-30"`) and weekdays that don't match the date.
  * - A weekday with no date doesn't move the date: it stays today, as in Day.js (Moment moves to that

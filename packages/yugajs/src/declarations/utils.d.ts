@@ -61,10 +61,10 @@ declare module "yugajs" {
 
       /**
        * The short unit of any unit spelling, case-insensitively (`"Days"` is `"d"`, `"M"` is
-       * `"M"`), `null` when unknown (or not a string). The same normalization as `add`, `startOf`,
-       * `get`…, and the one way to resolve a unit (`"hours"`, `"hour"` and `"h"` are all `"h"`).
-       * `"isoWeek"` is `"w"`: a week, whose bounds start on Monday (`startOf("isoWeek")`). Every
-       * unit-taking method follows the rule of `Unit` for an unknown unit.
+       * `"M"`), `null` when unknown. The same normalization as `add`, `startOf`, `get`…, and the
+       * one way to resolve a unit (`"hours"`, `"hour"` and `"h"` are all `"h"`). `"isoWeek"` is
+       * `"w"`: a week, whose bounds start on Monday (`startOf("isoWeek")`). Every unit-taking
+       * method follows the rule of `Unit` for an unknown unit.
        */
       readonly unit: (name: string) => Unit.Short | null;
 

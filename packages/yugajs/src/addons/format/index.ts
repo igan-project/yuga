@@ -23,7 +23,7 @@ declare module "yugajs" {
            *   `yugajs/addons/localized-format` adds `LT LTS L LL LLL LLLL` and the short `l ll lll
            *   llll`.
            *
-           * NOTE: With no template (or one that isn't a string) it is ISO 8601 with the offset
+           * NOTE: With no template (or `""`) it is ISO 8601 with the offset
            * (`"2024-05-15T06:00:00-04:00"`, and `"…Z"` in UTC), invalid instances are the locale's
            * `invalidDate` (`"Invalid Date"`).
            *

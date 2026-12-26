@@ -20,7 +20,7 @@ declare module "yugajs" {
            *   by `yugajs/addons/iso`) keeps the named time zone, so later changes follow its DST.
            * - `yugajs/addons/iso` adds hour-only offsets (`+05`), and
            *   `yugajs/addons/custom-parse-format` the `Z` and `ZZ` tokens of a format.
-           * - RFC 2822 (`"Mon, 01 Jan 2024 10:00:00 EST"`, read by core in every engine) keeps its
+           * - RFC 2822 (`"Mon, 01 Jan 2024 10:00:00 EST"`, read by `yugajs/addons/rfc2822`) keeps its
            *   zone's offset.
            * - Strings only `Date` reads keep a `GMT+0530` / `UTC+0530` offset, or a US zone name
            *   (`EST`, `EDT`…).

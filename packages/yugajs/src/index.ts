@@ -1156,8 +1156,10 @@ declare namespace yuga {
      *
      * NOTE: Equivalent to `yuga().toDate().toISOString()`, `"Invalid Date"` when invalid (`Date`
      * and Day.js throw a `RangeError`). For the time zone too, RFC 9557's
-     * `"2024-05-15T12:00:00+02:00[Europe/Paris]"`, use `toTemporal().toString()`: `yuga()` parses
-     * it back to the same instance.
+     * `"2024-05-15T12:00:00+02:00[Europe/Paris]"`, use `toTemporal().toString()`: `yuga()` of a
+     * factory with `yugajs/addons/iso` parses it back to the same moment and time zone, for the
+     * years 0000 to 9999. The calendar of `yugajs/addons/chronology` and the locale aren't in the
+     * string.
      */
     toISOString(keepOffset?: boolean): string;
 

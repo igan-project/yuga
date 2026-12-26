@@ -56,7 +56,8 @@ const calendar = (input: string): string | undefined => {
  * - RFC 9557 annotations, Temporal's `toString` (`2024-05-15T10:20:30+02:00[Europe/Paris]`): the
  *   moment, and the instance is in that time zone. An offset the time zone doesn't have at that
  *   wall clock is invalid (Temporal's `"reject"`), so are calendars other than ISO's.
- *   `yuga(instance.toTemporal().toString())` is the same instance.
+ *   `yuga(instance.toTemporal().toString())` is the same moment in the same time zone, for the
+ *   years 0000 to 9999.
  * - The basic format (`20240515T102030+0200`), hour-only offsets (`+02`), offsets with seconds
  *   (`+05:30:15`) and comma fractions (`10:20:30,5`).
  * - Week dates (`2024-W20-3`) and ordinal dates (`2024-136`), in the instance's time zone like
