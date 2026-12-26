@@ -32,11 +32,15 @@ interface Config {
 }
 
 /**
+ * A replacement that keeps the strings a pattern matched and drops the rest.
+ */
+const keep = (_: string, string: string | undefined): string => string ?? "";
+
+/**
  * A `tsconfig.json`: JSON with comments and trailing commas.
  */
 const parseJsonc = (text: string): Config => {
   // NOTE: Comments first, then the commas before a closing bracket, strings kept as they are.
-  const keep = (_: string, string: string | undefined): string => string ?? "";
   const plain = text
     .replaceAll(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, keep)
     .replaceAll(/("(?:\\.|[^"\\])*")|,(?=\s*[\]}])/g, keep);
