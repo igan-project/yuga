@@ -982,7 +982,13 @@ const make = (
     template?: string | readonly string[],
     preset?: string | boolean,
     strict?: boolean
-  ) => <yuga.Yuga>build(parsable, template, preset, strict, true);
+  ) => {
+    const instance = <yuga.Yuga>build(parsable, template, preset, strict, true);
+
+    // NOTE: An instance and a zoned date time keep their time zone as a parsable (`config.utc`
+    // doesn't move them, `yuga(instance, { utc: true })` keeps it, as in Day.js).
+    return instance.$z === "UTC" ? instance : instance.utc();
+  };
 
   return yuga;
 };
@@ -1401,9 +1407,10 @@ declare namespace yuga {
     };
 
     /**
-     * Create an instance with `utc: true` (Day.js's `dayjs.utc`): in the `"UTC"` time zone, except
-     * a parsable that has a time zone of its own (a Yuga instance, `Temporal.ZonedDateTime`), which
-     * keeps it. A format, or a list of formats, needs `yugajs/addons/custom-parse-format`.
+     * Create an instance in the `"UTC"` time zone (Day.js's `dayjs.utc`): wall-clock values are
+     * read in UTC, a parsable with a time zone of its own (a Yuga instance,
+     * `Temporal.ZonedDateTime`) is the same moment in UTC. A format, or a list of formats, needs
+     * `yugajs/addons/custom-parse-format`.
      */
     utc(parsable?: Parsable<Ids>): Yuga<Ids>;
 
