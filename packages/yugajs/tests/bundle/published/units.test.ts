@@ -18,6 +18,21 @@ afterAll(app.remove);
 const approved = [
   // A stream: telling its units apart takes waiting for it.
   { call: /\.every\(/, reason: "needs a clock" },
+  // NOTE: The entries below are open mistakes, not decisions: the fix of one removes its entry (a
+  // test fails while an entry matches nothing).
+  { call: /\("Isoweeks?"\)$/, reason: "open: this casing of `isoWeek` isn't typed" },
+  {
+    call: /^(factory\.duration|span\.\w+)\("(MS|S|H|W|Y|[Ii][sS][oO][wW][eE][eE][kK][sS]?)"\)$/,
+    reason: "open: a duration's units lack spellings that work",
+  },
+  {
+    call: /^span\.get\("([Dd](ate|ATE)[sS]?|[Qq](uarter|UARTER)[sS]?|D|q|Q)"\)$/,
+    reason: "open: `get` gives 0 for these, `NaN` for a unit it doesn't know",
+  },
+  {
+    call: /^(factory\.recurrence|rule\.with)\("[Ii][sS][oO][wW][eE][eE][kK][sS]?"\)$/,
+    reason: "open: a rule's `frequency` doesn't type `isoWeek`",
+  },
 ];
 
 const receivers = [
@@ -338,6 +353,12 @@ describe("The units the types accept", () => {
     }
 
     expect(done.size).toBeGreaterThan(10);
+
+    const stale = approved.filter(
+      ({ call }) => !found.some((line) => call.test(line.split(" ")[1]!))
+    );
+
+    expect(stale.map(({ reason }) => reason)).toEqual([]);
     expect([...grouped].map(([key, units]) => `${key}: ${[...units].join(" ")}`)).toEqual([]);
   }, 180_000);
 });

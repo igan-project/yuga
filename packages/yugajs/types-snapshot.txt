@@ -3,6 +3,15 @@ import "yugajs/addons/format";
 import "yugajs/addons/zone-names";
 import { Addon } from "yugajs";
 type Id = "advancedFormat" | "zoneNames" | "format" | "locales";
+declare module "yugajs" {
+    namespace yuga {
+        export interface AddonKinds<Ids extends string> {
+            advancedFormat: {
+                Requires: Id;
+            };
+        }
+    }
+}
 export declare const advancedFormat: Addon<undefined, Id>;
 export {};
 
@@ -52,6 +61,15 @@ export declare const bounds: Addon<undefined, "bounds">;
 import "yugajs/addons/format";
 import { Addon } from "yugajs";
 type Id = "buddhistEra" | "format" | "locales";
+declare module "yugajs" {
+    namespace yuga {
+        export interface AddonKinds<Ids extends string> {
+            buddhistEra: {
+                Requires: Id;
+            };
+        }
+    }
+}
 export declare const buddhistEra: Addon<undefined, Id>;
 export {};
 
@@ -68,6 +86,7 @@ declare module "yugajs" {
     namespace yuga {
         export interface AddonKinds<Ids extends string> {
             businessDays: {
+                Requires: Id;
                 Locale: {
                     businessDays?: BusinessDaysConfig<number, Ids>;
                 };
@@ -97,6 +116,7 @@ declare module "yugajs" {
     namespace yuga {
         export interface AddonKinds<Ids extends string> {
             calendar: {
+                Requires: Id;
                 Locale: {
                     calendar?: CalendarFormats;
                 };
@@ -149,6 +169,7 @@ declare module "yugajs" {
         export type Chronology = Extract<keyof Chronologies, string>;
         export interface AddonKinds<Ids extends string> {
             chronology: {
+                Requires: Id;
                 Yuga: {
                     chronology(): Chronology;
                     chronology(id: Chronology): yuga.Yuga<Ids>;
@@ -222,6 +243,11 @@ export interface CustomChronology {
 }
 declare module "yugajs" {
     namespace yuga {
+        export interface AddonKinds<Ids extends string> {
+            customChronology: {
+                Requires: Id;
+            };
+        }
         export interface Definitions<Ids extends string = never, W extends number = number, Y extends number = number> {
             calendars?: Record<string, CustomChronology>;
         }
@@ -237,6 +263,7 @@ declare module "yugajs" {
     namespace yuga {
         export interface AddonKinds<Ids extends string> {
             customParseFormat: {
+                Requires: Id;
                 Options: {
                     format?: string | readonly string[];
                     strict?: boolean;
@@ -336,6 +363,7 @@ declare module "yugajs" {
         }
         export interface AddonKinds<Ids extends string> {
             durationFormat: {
+                Requires: Id;
                 Locale: {
                     duration?: DurationFormatter;
                 };
@@ -417,6 +445,7 @@ declare module "yugajs" {
         }
         export interface AddonKinds<Ids extends string> {
             duration: {
+                Requires: Id;
                 Value: Duration<Ids>;
                 Factory: {
                     duration(value?: DurationInput<Ids>, unit?: DurationUnit): Duration<Ids>;
@@ -468,6 +497,7 @@ declare module "yugajs" {
     namespace yuga {
         export interface AddonKinds<Ids extends string> {
             format: {
+                Requires: Id;
                 Yuga: {
                     format(template?: string): string;
                 };
@@ -556,6 +586,7 @@ declare module "yugajs" {
         export type AllUnitValues = Partial<Record<yuga.Unit, number>>;
         export interface AddonKinds<Ids extends string> {
             inputs: {
+                Requires: Id;
                 Input: readonly number[] | bigint | Temporal.PlainDateTime | Temporal.PlainDate | UnitValues;
                 Yuga: {
                     set(unit: yuga.Unit.Of<Ids> | UnitValues<Ids>, value?: number): yuga.Yuga<Ids>;
@@ -566,7 +597,9 @@ declare module "yugajs" {
         }
     }
 }
+type Id = "inputs" | "setters";
 export declare const inputs: Addon<undefined, "inputs" | "setters">;
+export {};
 
 // dist/addons/interval/index.d.ts
 import "yugajs/addons/bounds";
@@ -628,6 +661,7 @@ declare module "yugajs" {
         }
         export interface AddonKinds<Ids extends string> {
             interval: {
+                Requires: Id;
                 Locale: {
                     range?: RangeRules;
                 };
@@ -710,6 +744,7 @@ declare module "yugajs" {
     namespace yuga {
         export interface AddonKinds<Ids extends string> {
             isBetween: {
+                Requires: Id;
                 Yuga: {
                     isBetween(a: yuga.Parsable<Ids>, b: yuga.Parsable<Ids>, unit?: yuga.Unit | "isoWeek", inclusivity?: "()" | "[]" | "[)" | "(]"): boolean;
                 };
@@ -799,6 +834,7 @@ declare module "yugajs" {
         }
         export interface AddonKinds<Ids extends string> {
             localeData: {
+                Requires: Id;
                 Yuga: {
                     localeData(): yuga.LocaleData<Ids>;
                 };
@@ -870,6 +906,7 @@ declare module "yugajs" {
         export type LocalizedFormatKey = "LT" | "LTS" | "L" | "LL" | "LLL" | "LLLL" | "l" | "ll" | "lll" | "llll";
         export interface AddonKinds<Ids extends string> {
             localizedFormat: {
+                Requires: Id;
                 Locale: {
                     formats?: Partial<Record<yuga.LocalizedFormatKey, string>>;
                 };
@@ -917,6 +954,7 @@ declare module "yugajs" {
         }
         export interface AddonKinds<Ids extends string> {
             parseFormat: {
+                Requires: Id;
                 Factory: {
                     parseFormat(text: string | number, options?: yuga.ParseFormatOptions<Ids>): string | null;
                 };
@@ -935,6 +973,7 @@ declare module "yugajs" {
     namespace yuga {
         export interface AddonKinds<Ids extends string> {
             parseZone: {
+                Requires: Id;
                 Factory: {
                     parseZone(parsable?: yuga.Parsable<Ids>, format?: string | readonly string[], locale?: string | boolean, strict?: boolean): yuga.Yuga<Ids>;
                 };
@@ -962,6 +1001,7 @@ declare module "yugajs" {
         }
         export interface AddonKinds<Ids extends string> {
             periods: {
+                Requires: Id;
                 Factory: {
                     periods<M extends number = DayOfMonth, W extends number = Weekday>(parsable?: yuga.Parsable<Ids>, periods?: yuga.Periods<M, W>, options?: yuga.Options<Ids>): yuga.Yuga<Ids>;
                 };
@@ -985,6 +1025,7 @@ declare module "yugajs" {
     namespace yuga {
         export interface AddonKinds<Ids extends string> {
             preParsePostFormat: {
+                Requires: Id;
                 Locale: {
                     preparse?: (input: string) => string;
                     postformat?: (output: string) => string;
@@ -1025,6 +1066,7 @@ declare module "yugajs" {
         }
         export interface AddonKinds<Ids extends string> {
             preciseDiff: {
+                Requires: Id;
                 Factory: {
                     preciseDiff(a: yuga.Parsable<Ids>, b: yuga.Parsable<Ids>): string;
                 };
@@ -1037,7 +1079,9 @@ declare module "yugajs" {
         }
     }
 }
+type Id = "preciseDiff" | "diff" | "duration" | "locales";
 export declare const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" | "locales">;
+export {};
 
 // dist/addons/recurrence-conflicts/index.d.ts
 import "yugajs/addons/recurrence";
@@ -1203,6 +1247,7 @@ declare module "yugajs" {
         }
         export interface AddonKinds<Ids extends string> {
             recurrence: {
+                Requires: Id;
                 Factory: {
                     recurrence: RecurrenceFactory<Ids>;
                     isRecurrence(value: unknown): value is Recurrence<Ids>;
@@ -1233,6 +1278,7 @@ declare module "yugajs" {
     namespace yuga {
         export interface AddonKinds<Ids extends string> {
             relativeTime: {
+                Requires: Id;
                 Locale: {
                     relativeTime?: RelativeTimeStrings;
                 };
@@ -1246,6 +1292,7 @@ declare module "yugajs" {
         }
     }
 }
+type Id = "relativeTime" | "diff";
 export declare const relativeTime: Addon<RelativeTimeConfig | undefined, "relativeTime" | "diff">;
 export type { RelativeTimeConfig, RelativeTimeFormatter, RelativeTimeNumeric, RelativeTimeOptions, RelativeTimeStrings, RelativeTimeThreshold, RelativeTimeWrapper };
 
@@ -1262,6 +1309,7 @@ declare module "yugajs" {
     namespace yuga {
         export interface AddonKinds<Ids extends string> {
             round: {
+                Requires: Id;
                 Yuga: {
                     round(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
                     round(increment: number, unit: yuga.Unit | "isoWeek", direction?: "round" | "ceil" | "floor"): yuga.Yuga<Ids>;
@@ -1356,6 +1404,7 @@ declare module "yugajs" {
     namespace yuga {
         export interface AddonKinds<Ids extends string> {
             weeks: {
+                Requires: Id;
                 Units: yuga.Unit.Week;
                 Yuga: {
                     weekday(): number;
@@ -1399,9 +1448,12 @@ export declare const zoneNames: Addon<undefined, "zoneNames">;
 import "yugajs";
 declare module "yugajs" {
     export namespace yuga {
+        export type AddonIds<Ids extends string> = Ids | {
+            [I in Ids]: I extends keyof AddonKinds<Ids> ? AddonKinds<Ids>[I] extends Record<"Requires", infer Required extends string> ? Required : never : never;
+        }[Ids];
         export type Addon<TConfig, Ids extends string = never> = ((addonConfig: TConfig, yugaClass: yuga.YugaClass, yugaFactory: yuga.Factory) => void) & {
             readonly $addon: true;
-            readonly $ids?: readonly Ids[];
+            readonly $ids?: readonly AddonIds<Ids>[];
             readonly dependencies?: readonly Addon<never, string>[];
         };
     }
@@ -1704,6 +1756,7 @@ declare module "yugajs" {
         }
         export interface AddonKinds<Ids extends string> {
             observable: {
+                Requires: Id;
                 Factory: {
                     every(unit: "second" | "minute" | "hour" | "day" | "week" | "month" | "year", options?: EveryOptions): Source<yuga.Yuga<Ids>, yuga.Yuga<Ids>>;
                 };
@@ -1847,6 +1900,7 @@ declare module "yugajs" {
         }
         export interface AddonKinds<Ids extends string> {
             recurrenceConflicts: {
+                Requires: Id;
                 Factory: {
                     recurrence: {
                         conflicts(rules: readonly AnyRecurrence[]): RecurrencePair<Ids>[];
@@ -2052,7 +2106,7 @@ declare namespace yuga {
         instant: Temporal.Instant;
     }
     export type Parsable<Ids extends string = never> = ExpandableParsable<Ids>[keyof ExpandableParsable<Ids>] | Inputs<Ids>;
-    export type Unit = Unit.Short | Unit.Long | Unit.Plural | Unit.Loose | "isoWeek" | "isoWeeks" | "ISOWEEK" | "ISOWEEKS";
+    export type Unit = Unit.Short | Unit.Long | Unit.Plural | Unit.Loose | Unit.Week;
     export namespace Unit {
         export interface Map {
             ms: "millisecond";
@@ -2070,7 +2124,7 @@ declare namespace yuga {
         export type Long = Map[keyof Map];
         export type Plural = `${Long}s`;
         export type Loose = Capitalize<Long | Plural> | Uppercase<Long | Plural | Short>;
-        export type Week = "w" | "week" | "weeks" | Capitalize<"week" | "weeks"> | Uppercase<"w" | "week" | "weeks"> | "isoWeek" | "isoWeeks" | "ISOWEEK" | "ISOWEEKS";
+        export type Week = "w" | "week" | "weeks" | Capitalize<"week" | "weeks"> | Uppercase<"w" | "week" | "weeks"> | "isoWeek" | "isoWeeks" | Lowercase<"isoWeek" | "isoWeeks"> | Capitalize<"isoWeek" | "isoWeeks"> | Uppercase<"isoWeek" | "isoWeeks">;
         export type Of<Ids extends string> = Exclude<Unit, Week> | {
             [I in Ids]: I extends keyof AddonKinds<Ids> ? AddonKinds<Ids>[I] extends Record<"Units", infer Units extends string> ? Units : never : never;
         }[Ids];
@@ -2089,7 +2143,11 @@ declare namespace yuga {
     ] ? never : {
         [Key in MemberKeys<Ids>]: true;
     };
-    type MemberOf<Ids extends string, Key> = UnionToIntersection<Key extends `${infer I}\n${infer Name}` ? I extends keyof AddonKinds<Ids> ? AddonKinds<Ids>[I] extends Record<"Yuga", infer Members> ? Name extends keyof Members ? Members[Name] : never : never : never : never>;
+    type MemberOf<Ids extends string, Key> = UnionToIntersection<Key extends `${infer I}\n${infer Name}` ? I extends keyof AddonKinds<Ids> ? AddonKinds<Ids>[I] extends {
+        Yuga: {
+            [K in Name]: infer Member;
+        };
+    } ? Member : never : never : never>;
     type OpenMembers<Ids extends string> = {
         [Key in keyof OpenKeys<Ids> as Key extends `${string}\n${infer Name}` ? Name : never]: MemberOf<Ids, Key>;
     };
@@ -2097,7 +2155,11 @@ declare namespace yuga {
         [I in Ids]: I extends keyof AddonKinds<Ids> ? AddonKinds<Ids>[I] extends Record<"Input", infer Input> ? Input : never : never;
     }[Ids];
 }
-export declare const defineAddon: <TConfig, Ids extends string = never>(addon: (config: TConfig, Class: yuga.YugaClass<Ids>, factory: yuga.Factory<Ids>) => void, dependencies?: readonly Addon<never, Ids>[]) => Addon<TConfig, Ids>;
+interface DefineAddon {
+    <TConfig, Ids extends string = never>(addon: (config: TConfig, Class: yuga.YugaClass<Ids>, factory: yuga.Factory<Ids>) => void, dependencies?: readonly Addon<never, Ids>[]): Addon<TConfig, Ids>;
+    <TConfig>(addon: (config: TConfig, Class: yuga.YugaClass, factory: yuga.Factory) => void, dependencies: readonly Addon<never, string>[]): Addon<TConfig>;
+}
+export declare const defineAddon: DefineAddon;
 export type Addon<TConfig, Ids extends string = never> = yuga.Addon<TConfig, Ids>;
 export { yuga };
 
