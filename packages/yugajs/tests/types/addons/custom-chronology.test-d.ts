@@ -66,5 +66,5 @@ yuga("2024-08-12").chronology("fiscal-445");
 test("addons/custom-chronology types", () => {});
 
 test("addons/custom-chronology types, the instance has the diff addon's method it installs", () => {
-  expectTypeOf(reversed().diff).returns.toEqualTypeOf<number>();
+  expectTypeOf(reversed().diff("2024-01-31")).toEqualTypeOf<number>();
 });

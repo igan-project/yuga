@@ -660,6 +660,15 @@ export const fromGatedFactory = <Ids extends string>(given: yuga.Factory<Ids | "
 export const fromGatedInstance = <Ids extends string>(given: yuga.Yuga<Ids | "gatedKind">) =>
   given.always() satisfies number;
 
+export const isoWeekSpellings: yuga.Unit[] = [
+  "isoWeek",
+  "isoweek",
+  "isoweeks",
+  "IsoWeek",
+  "IsoWeeks",
+  "ISOWEEK",
+];
+
 test("core types", () => {});
 
 // A factory is an entry of `with`, and called with a factory it's the same.

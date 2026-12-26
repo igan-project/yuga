@@ -1598,15 +1598,7 @@ declare namespace yuga {
    * instance returns an invalid one, a number is `NaN`, a comparison is `false` and a list is
    * empty. A missing unit is the method's default (milliseconds for most).
    */
-  export type Unit =
-    | Unit.Short
-    | Unit.Long
-    | Unit.Plural
-    | Unit.Loose
-    | "isoWeek"
-    | "isoWeeks"
-    | "ISOWEEK"
-    | "ISOWEEKS";
+  export type Unit = Unit.Short | Unit.Long | Unit.Plural | Unit.Loose | Unit.Week;
 
   export namespace Unit {
     export interface Map {
@@ -1643,8 +1635,9 @@ declare namespace yuga {
       | Uppercase<"w" | "week" | "weeks">
       | "isoWeek"
       | "isoWeeks"
-      | "ISOWEEK"
-      | "ISOWEEKS";
+      | Lowercase<"isoWeek" | "isoWeeks">
+      | Capitalize<"isoWeek" | "isoWeeks">
+      | Uppercase<"isoWeek" | "isoWeeks">;
 
     /**
      * The units `get` and `set` take in a factory with the addons `Ids`: every unit, except the

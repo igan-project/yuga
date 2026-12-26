@@ -43,7 +43,7 @@ declare module "yugajs" {
       /**
        * The length in a unit, `end.diff(start, unit, float)`. `NaN` when invalid.
        */
-      length(unit?: yugaType.Unit, float?: boolean): number;
+      length<U extends yugaType.Unit>(unit?: yugaType.DiffUnit<U>, float?: boolean): number;
       /**
        * The length as a duration of milliseconds (`{ ms }`, so it adds back exactly), an invalid
        * one when the interval is.

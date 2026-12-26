@@ -5,6 +5,17 @@ declare module "yugajs" {
     /**
      * The options of `diff`, a boolean is the same as `{ float }` (Day.js's third argument).
      */
+    /**
+     * The unit of `diff` and of an interval's `length`: a unit written as one that spells the date
+     * (`"date"`, `"D"`), which they measure in milliseconds as Day.js does, is refused. A value of
+     * type `yuga.Unit` isn't.
+     */
+    export type DiffUnit<U extends yuga.Unit> = [U] extends [
+      "D" | "date" | "dates" | Capitalize<"date" | "dates"> | Uppercase<"date" | "dates">,
+    ]
+      ? never
+      : U;
+
     export interface DiffOptions {
       /**
        * Keep the fraction instead of truncating toward zero.
@@ -36,9 +47,9 @@ declare module "yugajs" {
            *
            * @param options - `true` keeps the fraction (Day.js's `float`), see `DiffOptions`.
            */
-          diff(
+          diff<U extends yuga.Unit>(
             that?: yuga.Parsable<Ids>,
-            unit?: yuga.Unit,
+            unit?: yuga.DiffUnit<U>,
             options?: boolean | yuga.DiffOptions
           ): number;
         };

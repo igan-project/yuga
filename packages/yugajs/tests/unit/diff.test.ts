@@ -375,7 +375,9 @@ describe("diff", () => {
 
       expect(yuga(a).diff(b)).toBe(dayjs(a).diff(b));
       // NOTE: "D" (date) is not a diff unit in Day.js (nor Moment), it is milliseconds.
-      expect(yuga(a).diff(b, "D")).toBe(dayjs(a).diff(b, "D"));
+      const date = <base.Unit>"D";
+
+      expect(yuga(a).diff(b, date)).toBe(dayjs(a).diff(b, "D"));
     });
 
     it.each(["Year", "MONTHS", "quarters", "Q", "q", "Days", "WEEK", "hours", "Minute", "seconds"])(

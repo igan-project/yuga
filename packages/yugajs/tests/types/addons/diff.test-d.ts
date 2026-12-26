@@ -15,7 +15,7 @@ export const differences: number[] = [
 export const options: yuga.DiffOptions = { float: true };
 
 test("addons/diff types, a factory with the addon has it", () => {
-  expectTypeOf(factory().diff).returns.toEqualTypeOf<number>();
+  expectTypeOf(factory().diff("2024-01-31")).toEqualTypeOf<number>();
   expectTypeOf(factory().add(1, "day").diff).toBeFunction();
 });
 
@@ -33,4 +33,28 @@ test("addons/diff types, the parsable and the unit are the factory's", () => {
 test("addons/diff types, a factory without it doesn't", () => {
   // @ts-expect-error -- not installed.
   yuga().diff("2024-01-31");
+});
+
+// NOTE: `diff` measures a unit that spells the date in milliseconds, as Day.js does.
+declare const anyUnit: yuga.Unit;
+declare const dayOrMonth: "day" | "month" | undefined;
+
+export const withAUnit: number[] = [
+  factory().diff("2024-01-31", anyUnit),
+  factory().diff("2024-01-31", dayOrMonth),
+  factory().diff("2024-01-31", undefined, true),
+  factory().diff("2024-01-31", "day"),
+  factory().diff("2024-01-31", "d"),
+  factory().diff("2024-01-31", "DAYS"),
+];
+
+test("addons/diff types, a unit that spells the date is refused", () => {
+  // @ts-expect-error -- the date is no length.
+  factory().diff("2024-01-31", "date");
+  // @ts-expect-error -- the same.
+  factory().diff("2024-01-31", "D");
+  // @ts-expect-error -- the same.
+  factory().diff("2024-01-31", "dates", true);
+  // @ts-expect-error -- the same.
+  factory().diff("2024-01-31", "DATE");
 });
