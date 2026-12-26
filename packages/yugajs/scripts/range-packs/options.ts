@@ -111,6 +111,44 @@ export const pairs: { [name: string]: [string, string] } = {
 };
 
 /**
+ * The option sets with a date, asked of every engine for all twelve months (`monthDates`): an
+ * engine writes some months apart (`Sep`, `мар.`), so the pairs alone don't tell which patterns it
+ * needs. Without the calendar, era and numbering system ones, whose ranges differ in other ways
+ * too.
+ */
+export const monthOptions: string[] = Object.keys(options).filter((name) => {
+  const { dateStyle, year, month, era, calendar, numberingSystem } = options[name]!;
+
+  return Boolean(dateStyle || year || month) && !era && !calendar && !numberingSystem;
+});
+
+/**
+ * The dates of `monthOptions`, for every month, by the place their pattern is for (a key of a pack:
+ * the year, month, day, day period, hour, minute or the same minute differ).
+ */
+export const monthDates: [place: string, start: number, end: number][] = (() => {
+  const all: [string, number, number][] = [];
+
+  for (let month = 0; month < 12; month++) {
+    const at = (day: number, hour = 10, minute = 5, year = 2027, of = month): number =>
+      Date.UTC(year, of, day, hour, minute);
+
+    all.push(
+      ["y", at(5), at(20, 12, 30, 2028, (month + 5) % 12)],
+      ["M", at(5), at(7, 12, 30, 2027, month < 11 ? month + 1 : 10)],
+      ["d", at(5), at(7, 12)],
+      ["d", at(15), at(17, 12)],
+      ["a", at(5, 9), at(5, 14, 30)],
+      ["h", at(5, 9), at(5, 11, 30)],
+      ["m", at(5, 9), at(5, 9, 30)],
+      ["s", at(5, 9), at(5, 9)]
+    );
+  }
+
+  return all;
+})();
+
+/**
  * The pairs of `pairs` added for what engines write apart, not for a grid entry.
  */
 export const latePairs: Set<string> = new Set([
@@ -139,6 +177,9 @@ export const widthPairs: [start: number, end: number][] = (() => {
 
   for (let month = 0; month < 12; month++) {
     add([2027, month, 5], [2027, month, 7]);
+    // NOTE: One moment and minutes apart in every month, whose widths a date can have of its own.
+    add([2027, month, 5, 9, 5], [2027, month, 5, 9, 5]);
+    add([2027, month, 5, 9, 5], [2027, month, 5, 9, 30]);
     add([2027, month, 3], [2027, month, 20]);
     add([2027, month, 15], [2027, month, 17]);
     add([2027, month, 5], [2028, (month + 5) % 12, 20]);

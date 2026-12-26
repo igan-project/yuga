@@ -7,13 +7,15 @@ export default <yuga.RangePack>{
     ".F": "X, 6 E, 1 – X, 6 E, 1|X, 6 E – X, 6 E, 1|~|X, 6 D, 1|~|~|~",
     ".Fm": "X, 6 D, 1 ee H:N:S P – X, 6 D, 1 ee H:N:S P|~|~|X, 6 D, 1 H:N:S P – H:N:S P|~|~",
     ".Fs":
-      "X, 6 D, 1 ee H:N P – X, 6 D, 1 ee H:N P|~|~|X, 6 D, 1 H:N P – H:N P|X, 6 D, 1 H:N–H:N P|~",
+      "X, 6 D, 1 ee H:N P – X, 6 D, 1 ee H:N P|~|~|X, 6 D, 1 H:N P – H:N P|X, 6 D, 1 H:N–H:N P|~|X, 6 D, 1 ee H:N P",
     ".L": "E 6 1 – E 6 1|E 6 – E 6 1|E–E 6 1|6 D, 1|~|~|~",
     ".Lm": "6 D, 1 ee H:N:S P – 6 D, 1 ee H:N:S P|~|~|6 D, 1 H:N:S P – H:N:S P|~|~",
-    ".Ls": "6 D, 1 ee H:N P – 6 D, 1 ee H:N P|~|~|6 D, 1 H:N P – H:N P|6 D, 1 H:N–H:N P|~",
+    ".Ls":
+      "6 D, 1 ee H:N P – 6 D, 1 ee H:N P|~|~|6 D, 1 H:N P – H:N P|6 D, 1 H:N–H:N P|~|6 D, 1 ee H:N P",
     E4M4d1: "X, 6 E, 1 – X, 6 E, 1|X, E 6 – X, E 6|X, 6 D – X, 6 D|X, 6 D|~|~|~",
-    M4: "0 – 0|~|0|6|~|~|~",
+    M4: "0 – 0|~|0|6|~|0|~",
     M4d1: "E 6 1 – E 6 1|E 6 – E 6|E–E 6|6 D|~|~|~",
+    m2: "||||||O",
     y1M4: "6 1 – 6 1|6 – 6 1|6 1|~|~|~|~",
     y1M4d1: "E 6 1 – E 6 1|E 6 – E 6 1|E–E 6 1|6 D, 1|~|~|~",
     "0": "May>Maayo|Luuliyo>Luulyo",
