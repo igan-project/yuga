@@ -36,6 +36,8 @@ npx @yugajs/codemod <paths...>         # change it
   output, pass it by name to convert it.
   Run it over the whole project at once: a local module that passes `dayjs` on is converted
   with the files that import it.
+- A TODO about a date's units or format needs the file to show that the value is a Day.js one: a value
+  whose type the file doesn't show gets no TODO.
 - `--module <path>` (`-m`) chooses where the configured module is written.
 - `--dry` (`-d`) writes nothing.
 

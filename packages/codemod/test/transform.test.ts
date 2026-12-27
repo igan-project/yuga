@@ -2060,3 +2060,72 @@ export const b = [moment().format("Do"), numeral(n).format("0o Do"), dayjs()];
     ]);
   });
 });
+
+describe("dates known by what the file says", () => {
+  const todo = `"date" is a day in diff(), Day.js counts it as milliseconds.`;
+  const header = `import dayjs, { Dayjs, type Dayjs as Day } from "dayjs";\n`;
+
+  test.each([
+    ["a parameter", `export const f = (d: Dayjs) => d.diff(x, "date");`],
+    ["an alias and a union", `export const f = (d: Day | null | undefined) => d?.diff(x, "date");`],
+    [
+      "an optional parameter",
+      `export function f(d?: dayjs.Dayjs) {\n  return d!.diff(x, "date");\n}`,
+    ],
+    ["a variable", `declare const d: Dayjs;\nexport const n = d.diff(x, "date");`],
+    [
+      "a class property",
+      `export class C {\n  d: Dayjs;\n  f() {\n    return this.d.diff(x, "date");\n  }\n}`,
+    ],
+    [
+      "a parameter property",
+      `export class C {\n  constructor(private d: Dayjs) {}\n  f() {\n    return this.d.diff(x, "date");\n  }\n}`,
+    ],
+    [
+      "an interface property",
+      `interface R {\n  d: Dayjs;\n}\nexport const f = (r: R) => r.d.diff(x, "date");`,
+    ],
+    ["a cast", `export const n = (x as Dayjs).diff(y, "date");`],
+    [
+      "a return type",
+      `function g(): Dayjs {\n  return x;\n}\nexport const n = g().diff(y, "date");`,
+    ],
+    [
+      "every return",
+      `const from = (c) => dayjs(c);\nconst b = from(1).utc();\nexport const n = b.diff(y, "date");`,
+    ],
+    [
+      "every return of a block",
+      `function g(c) {\n  if (c) {\n    return dayjs(c);\n  }\n  return dayjs();\n}\nexport const n = g().diff(y, "date");`,
+    ],
+  ])("%s", (_form, body) => {
+    expect(todos(migrate(header + body + "\n"))).toContain(todo);
+  });
+
+  test("what the file doesn't show gets none", () => {
+    const output = migrate(`import dayjs, { Dayjs } from "dayjs";
+import { make } from "./make";
+function mixed(c) {
+  if (c) {
+    return dayjs(c);
+  }
+  return c;
+}
+const inner = () => dayjs();
+const outer = () => inner();
+export const f = (d: Date, day, form: FormData, schema: Schema, e: Dayjs | string) => [
+  formData.add(name, "date"),
+  form.add(name, "date"),
+  schema.add("createdAt", "date"),
+  repo.diff(row, "date"),
+  d.diff(x, "date"),
+  day.diff(x, "date"),
+  e.diff(x, "date"),
+  make().diff(x, "date"),
+  mixed(1).diff(x, "date"),
+  outer().diff(x, "date"),
+];
+`);
+    expect(todos(output)).not.toContain(todo);
+  });
+});

@@ -6,6 +6,7 @@ import type {
   CallExpression,
   ExportAllDeclaration,
   ExportNamedDeclaration,
+  FunctionDeclaration,
   ExportSpecifier,
   FileInfo,
   Identifier,
@@ -35,6 +36,7 @@ import type {
 } from "jscodeshift";
 import { links, plugins, types } from "./mapping.ts";
 import { isAbsoluteSpecifier, specifierOf, type Install } from "./module.ts";
+import { annotatedDates } from "./dates.ts";
 import { importStyle, packageOf, resolveImport } from "./resolve.ts";
 import { exportsOf, isModule, suspectedWrapper, unwrap, type Wrappers } from "./wrappers.ts";
 
@@ -449,6 +451,8 @@ export default function transform(
       }
     });
   };
+  // NOTE: Read before any type is renamed.
+  const annotated = annotatedDates(root.find(j.Program).nodes()[0]!);
   collect();
 
   if (
@@ -1974,28 +1978,107 @@ export default function transform(
    * Whether `node` is a chain that starts at the factory: `yuga(…)`, `yuga.utc(…).add(…)`.
    */
   /**
-   * Whether `node` is known to be a date: a chain from the factory, or from a variable one starts.
+   * The fields of an expression that say whether it is a date.
    */
-  const isDate = (path: ASTPath<Node>, node: AstNode, seen = new Set<string>()): boolean => {
-    if (fromYuga(path, node)) {
+  interface DateExpression {
+    type: string;
+    name?: string;
+    expression?: DateExpression;
+    object?: DateExpression;
+    callee?: DateExpression;
+  }
+
+  /**
+   * Whether `node` is known to be a date: a chain from the factory, or from what the file's types
+   * or one of its functions say is one. `calls` is off inside such a function.
+   */
+  const isDate = (
+    path: ASTPath<Node>,
+    node: DateExpression,
+    calls = true,
+    seen = new Set<object>()
+  ): boolean => {
+    if (annotated.values.has(node) || fromYuga(path, node as AstNode)) {
       return true;
     }
-    let current = node as { type: string; callee?: AstNode; object?: AstNode; name?: string };
-    while (current.type === "CallExpression" || current.type === "MemberExpression") {
-      current = (
-        current.type === "CallExpression" ? current.callee : current.object
-      ) as typeof current;
+    switch (node.type) {
+      case "TSNonNullExpression":
+      case "ParenthesizedExpression":
+      case "TSAsExpression":
+        return isDate(path, node.expression!, calls, seen);
+      case "MemberExpression":
+      case "OptionalMemberExpression":
+        return isDate(path, node.object!, calls, seen);
+      case "CallExpression":
+      case "OptionalCallExpression":
+        return node.callee!.type === "Identifier"
+          ? calls && returnsDate(path, node.callee!.name!)
+          : isDate(path, node.callee!, calls, seen);
+      case "Identifier": {
+        const binding = path.scope.lookup(node.name!)?.getBindings()[node.name!]?.[0];
+        if (binding === undefined || seen.has(binding.node)) {
+          return false;
+        }
+        seen.add(binding.node);
+        const declarator = binding.parent?.node;
+        return (
+          annotated.values.has(binding.node) ||
+          (declarator?.type === "VariableDeclarator" &&
+            declarator.id === binding.node &&
+            declarator.init != null &&
+            isDate(binding.parent, declarator.init as DateExpression, calls, seen))
+        );
+      }
+      default:
+        return false;
     }
-    if (current.type !== "Identifier" || current.name === undefined || seen.has(current.name)) {
+  };
+
+  /**
+   * Whether the function of the file named `name` returns a date: by its type, else by every
+   * return.
+   */
+  const returnsDate = (path: ASTPath<Node>, name: string): boolean => {
+    const binding = path.scope.lookup(name)?.getBindings()[name]?.[0];
+    if (binding === undefined) {
       return false;
     }
-    seen.add(current.name);
-    const binding = path.scope.lookup(current.name)?.getBindings()[current.name]?.[0];
-    const declarator = binding?.parent?.node;
+    if (annotated.functions.has(binding.node)) {
+      return true;
+    }
+    const parent = binding.parent as ASTPath<VariableDeclarator> | ASTPath<Node> | undefined;
+    const declarator = parent?.node as VariableDeclarator | undefined;
+    const fn = (
+      parent?.node.type === "FunctionDeclaration"
+        ? parent
+        : declarator?.type === "VariableDeclarator" &&
+            /^(Arrow)?FunctionExpression$/.test(declarator.init?.type ?? "")
+          ? parent!.get("init")
+          : undefined
+    ) as ASTPath<FunctionDeclaration> | undefined;
+    if (fn === undefined || fn.node.async || fn.node.generator) {
+      return false;
+    }
+    if (fn.node.body.type !== "BlockStatement") {
+      return isDate(fn.get("body"), fn.node.body, false);
+    }
+    const returns = j(fn)
+      .find(j.ReturnStatement)
+      .paths()
+      .filter((statement) => {
+        let current: ASTPath<Node> = statement.parent;
+        while (!/Function|Method/.test(current.node.type)) {
+          current = current.parent;
+        }
+        return current.node === fn.node;
+      });
     return (
-      declarator?.type === "VariableDeclarator" &&
-      declarator.init != null &&
-      isDate(binding.parent, declarator.init, seen)
+      returns.length > 0 &&
+      returns.every(
+        (statement) =>
+          statement.node.argument != null &&
+          isDate(statement, statement.node.argument as DateExpression, false)
+      )
     );
   };
 
@@ -2210,16 +2293,21 @@ export default function transform(
         );
       }
       // NOTE: On a value known to be a date, so not `formData.add(name, "date")`.
-      if (member !== undefined && isDate(path, member.object)) {
+      // NOTE: `d?.diff()` too, a date that may be missing is called that way.
+      const dated =
+        member ??
+        (callee.type === "OptionalMemberExpression" && !callee.computed ? callee : undefined);
+      const called = idName(dated?.property);
+      if (dated !== undefined && isDate(path, dated.object as DateExpression)) {
         // NOTE: `add` and `subtract` count Day.js's unknown unit as milliseconds, `diff` too.
         const unit =
-          method === "add" || method === "subtract" || method === "diff"
+          called === "add" || called === "subtract" || called === "diff"
             ? stringOf(args[1])
             : undefined;
         if (unit !== undefined && /^(D|[Dd][Aa][Tt][Ee][Ss]?)$/.test(unit)) {
-          on("date-unit", `"${unit}" is a day in ${method}(), Day.js counts it as milliseconds.`);
+          on("date-unit", `"${unit}" is a day in ${called}(), Day.js counts it as milliseconds.`);
         }
-        if (method === "format" && args.length > 0 && !chainHas(member.object, "duration")) {
+        if (called === "format" && args.length > 0 && !chainHas(dated.object, "duration")) {
           const tokens = stringOf(args[0])?.replaceAll(/\[[^\]]*\]/g, "") ?? "";
           if (/Q/.test(tokens) && !usage.advancedFormat) {
             on(
