@@ -447,7 +447,15 @@ export const relativeWords = (
   let step = thresholds[0]!;
   let count = 0;
 
-  for (let index = 0; index < thresholds.length; index++) {
+  // NOTE: As Day.js, the steps before the first with a unit have nothing measured and are skipped.
+  for (
+    let index = Math.max(
+      thresholds.findIndex((each) => each.d),
+      0
+    );
+    index < thresholds.length;
+    index++
+  ) {
     step = thresholds[index]!;
 
     if (step.d) {

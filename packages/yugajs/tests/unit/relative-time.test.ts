@@ -87,6 +87,32 @@ describe("relativeTime (en, against Day.js)", () => {
   });
 });
 
+describe("relativeTime thresholds without a first unit", () => {
+  // NOTE: Day.js's documented thresholds, the first two steps have no `d`.
+  const thresholds: RelativeTimeThreshold[] = [
+    { l: "s", r: 1 },
+    { l: "m", r: 1 },
+    { l: "mm", r: 59, d: "minute" },
+    { l: "h", r: 1 },
+    { l: "hh", r: 23, d: "hour" },
+    { l: "d", r: 1 },
+    { l: "dd", d: "day" },
+  ];
+  const factory = root.with(locales, formatAddon, [relativeTime, { thresholds }]);
+  const start = factory.utc("2024-01-01T00:00:00Z");
+  const from = (amount: number, unit: "second" | "minute" | "hour" | "day") =>
+    start.add(amount, unit).from(start);
+
+  it("should read the first step with a unit", () => {
+    expect([from(20, "second"), from(30, "minute"), from(1, "hour"), from(3, "day")]).toEqual([
+      "in a minute",
+      "in 30 minutes",
+      "in an hour",
+      "in 3 days",
+    ]);
+  });
+});
+
 describe("relativeTime thresholds and rounding", () => {
   const sizes: Record<string, number> = {
     second: 1,
