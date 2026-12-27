@@ -1,3 +1,4 @@
+// cspell:ignore hanidec
 // cspell:ignore tháng
 import { yuga as olderCore } from "@/index.js";
 import { localizedFormat as olderLocalizedFormat } from "@/addons/localized-format/index.js";
@@ -431,5 +432,19 @@ describe("a pack's parent in an older ICU", () => {
 
       expect(factory.utc("2024-03-01").format("LL")).toBe("2024年3月1日");
     });
+  });
+});
+
+describe("a number of hanidec's digits", () => {
+  it.each([
+    ["zh-u-nu-hanidec", "LL", "2024年3月5日"],
+    ["zh-u-nu-hanidec", "L", "2024/3/5"],
+    ["ja-u-nu-hanidec", "LL", "2024年3月5日"],
+    ["ja-u-nu-hanidec", "L", "2024/03/05"],
+    ["ko-u-nu-hanidec", "LL", "2024년 3월 5일"],
+    ["en-u-nu-hanidec", "L", "3/5/2024"],
+    ["ar-u-nu-hanidec", "l", "5\u200f/3\u200f/2024"],
+  ])("should be a number in %s %s", (tag, token, expected) => {
+    expect(yuga("2024-03-05").locale(tag).format(token)).toBe(expected);
   });
 });
