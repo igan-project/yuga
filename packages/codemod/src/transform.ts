@@ -35,7 +35,7 @@ import type {
 } from "jscodeshift";
 import { links, plugins, types } from "./mapping.ts";
 import { isAbsoluteSpecifier, specifierOf, type Install } from "./module.ts";
-import { resolveImport } from "./resolve.ts";
+import { packageOf, resolveImport } from "./resolve.ts";
 import { exportsOf, isModule, suspectedWrapper, unwrap, type Wrappers } from "./wrappers.ts";
 
 /**
@@ -223,8 +223,13 @@ export default function transform(
      */
     wrappers?: Wrappers;
     files?: string[];
+    /**
+     * In a run over several packages, the module of each by its folder: it replaces `module`.
+     */
+    modules?: Record<string, string>;
   } = {}
 ): string | undefined {
+  const configured = options.modules ? options.modules[packageOf(file.path)] : options.module;
   const cache: Wrappers = options.wrappers ?? {};
   /**
    * The local modules the file imports that pass Day.js on, and the imports that may be of one but
@@ -242,7 +247,7 @@ export default function transform(
     const suspected = target === undefined;
     target ??= suspectedWrapper(file.path, specifier, cache);
     // NOTE: An import of the configured module itself is converted code.
-    if (target === undefined || isModule(target, options.module)) {
+    if (target === undefined || isModule(target, configured)) {
       continue;
     }
     const exports = exportsOf(
@@ -250,7 +255,7 @@ export default function transform(
       target,
       cache,
       options.wrappers === undefined,
-      options.module
+      configured
     );
     if (exports.factory.length + exports.opaque.length > 0) {
       const outside =
@@ -270,8 +275,7 @@ export default function transform(
   const root = j(file.source);
   let changed = false;
   // NOTE: Where the file imports `yuga` from: the configured module, or yugajs when there is none.
-  const yugaSource =
-    options.module === undefined ? "yugajs" : specifierOf(file.path, options.module);
+  const yugaSource = configured === undefined ? "yugajs" : specifierOf(file.path, configured);
 
   // --- Helpers ------------------------------------------------------------------------------
 
@@ -620,9 +624,7 @@ export default function transform(
   const esmOnly = "yugajs is ESM only: require() needs Node 22.12+, or use import.";
   const esmOnlyLink = "https://yuga.igan.dev/start/install/#requirements";
   const needsBuild =
-    options.module !== undefined &&
-    /\.[cm]?tsx?$/.test(options.module) &&
-    /\.[cm]?jsx?$/.test(file.path)
+    configured !== undefined && /\.[cm]?tsx?$/.test(configured) && /\.[cm]?jsx?$/.test(file.path)
       ? " The configured module is TypeScript: this file needs it compiled."
       : "";
   const isReference = (path: ASTPath<Node>): boolean => {
@@ -1848,7 +1850,20 @@ export default function transform(
       const remains = rest.length > 0 || declarations.length === 0;
       if (remains) {
         path.node.specifiers = rest;
-        flag(path, "reexport", `${source} is re-exported, ${replaceWith(source)}.`, links.plugins);
+        // NOTE: The types yuga has under other names can't be re-exported under Day.js's.
+        const equivalents = rest.flatMap((s) => {
+          const local = s.type === "ExportSpecifier" ? idName(s.local) : undefined;
+          const type = types[local ?? ""];
+          return dayjsSource.test(source) && type ? [`${local} is yuga.${type.name}`] : [];
+        });
+        flag(
+          path,
+          "reexport",
+          equivalents.length > 0
+            ? `${source} is re-exported, use yuga's types instead: ${equivalents.join(", ")} (import type { yuga } from "yugajs").`
+            : `${source} is re-exported, ${replaceWith(source)}.`,
+          links.plugins
+        );
         path.insertBefore(...declarations);
       } else {
         declarations[0]!.comments = path.node.comments;

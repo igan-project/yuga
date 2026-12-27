@@ -16,7 +16,8 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { addonsOf, mergeModule } from "./merge.ts";
 import { buildModule, defaultModule, type Install } from "./module.ts";
-import { foldersUp, resolveImport, workspaceOf } from "./resolve.ts";
+import { borrowed, importsDayjs, providerOf, type Provider } from "./packages.ts";
+import { foldersUp, packageOf, resolveImport, workspaceOf } from "./resolve.ts";
 import transform, { specifiersOf } from "./transform.ts";
 import { exportsOf, type Wrappers } from "./wrappers.ts";
 
@@ -28,7 +29,8 @@ Moves Day.js code to yugajs: rewrites the imports, the plugin setup and the type
   <paths>      Files or folders (.js .jsx .ts .tsx .mjs .cjs .mts .cts), node_modules is skipped.
   --module, -m Where to write the configured module (default: yuga.ts in a TypeScript project, else
                yuga.js, next to the first dayjs.extend call, else the first file that uses Day.js).
-               The extend calls move into it, and every dayjs import imports it.
+               The extend calls move into it, and every dayjs import imports it. In a run over
+               several packages each gets its own, --module is its package's.
   --dry, -d    Don't write anything, only show what would change.
   --help, -h   Show this.
 `;
@@ -131,14 +133,16 @@ const hasTypescript = (folder: string): boolean =>
  * Whether the module is TypeScript: the run has TypeScript files, or the `tsconfig.json` above
  * `file` covers some.
  */
-const isTypescript = (file: string, files: string[]): boolean => {
+const isTypescript = (file: string, files: string[], home?: string): boolean => {
   if (files.some((path) => typescriptSource.test(path))) {
     return true;
   }
   const project = foldersUp(dirname(file)).find((folder) =>
     existsSync(join(folder, "tsconfig.json"))
   );
-  return project !== undefined && hasTypescript(project);
+  // NOTE: In a run over several packages, a JavaScript package doesn't get TypeScript's module for
+  // the others' files under the root's `tsconfig.json`.
+  return project !== undefined && hasTypescript(home || project);
 };
 
 /**
@@ -171,8 +175,8 @@ const summarize = (log: string): string[] => {
 /**
  * The default module next to `file`. A `yuga.js` an earlier run wrote stays the module.
  */
-const placeOf = (file: string, files: string[]): string => {
-  const module = defaultModule(file, isTypescript(file, files));
+const placeOf = (file: string, files: string[], home?: string): string => {
+  const module = defaultModule(file, isTypescript(file, files, home));
   const earlier = defaultModule(file.replace(/\.[^.]+$/, ".js"));
   return !existsSync(module) && existsSync(earlier) ? earlier : module;
 };
@@ -240,6 +244,158 @@ const outsideLines = (outside: string[], module: string | undefined): string[] =
   ];
 };
 
+/**
+ * One module of the run: its path and what it installs.
+ */
+interface Plan {
+  module: string;
+  installs: readonly Install[];
+}
+
+/**
+ * The module of each package of a run over several: next to its own first `extend` call, with what
+ * its own code and the code that imports its wrappers need. No import of a module leaves its
+ * package.
+ */
+const perPackage = (
+  files: string[],
+  installs: readonly Install[],
+  users: readonly Install[],
+  wrappers: Wrappers,
+  given: string | undefined
+): { plans: Plan[]; modules: Record<string, string> } => {
+  const direct = new Set(files.filter(importsDayjs));
+  const providers = new Map<string, Provider | undefined>(
+    files.map((file) => [file, direct.has(file) ? undefined : providerOf(file, wrappers, given)])
+  );
+  /**
+   * The package or module a file's installs are for.
+   */
+  const homeOf = (file: string): string => {
+    const provider = providers.get(file);
+    if (provider === undefined) {
+      return packageOf(file);
+    }
+    return "module" in provider ? provider.module : provider.package;
+  };
+  const converted = new Set(
+    [...providers.values()].flatMap((provider) =>
+      provider && "module" in provider ? [provider.module] : []
+    )
+  );
+  const homes = new Set([
+    ...users.filter(({ file }) => direct.has(file)).map(({ file }) => packageOf(file)),
+    ...installs.filter(({ needed }) => !needed).map(({ file }) => homeOf(file)),
+  ]);
+  const plans: Plan[] = [];
+  const modules: Record<string, string> = {};
+  for (const home of [...homes].toSorted()) {
+    const own = installs.filter(({ file }) => homeOf(file) === home);
+    const code = files.filter((file) => homeOf(file) === home || packageOf(file) === home);
+    const others = installs.filter(({ file }) => homeOf(file) !== home);
+    const all = [...own, ...borrowed(own, others, code)];
+    if (converted.has(home)) {
+      // NOTE: A module an earlier run wrote: it is only added to.
+      plans.push({ module: home, installs: all });
+      continue;
+    }
+    const mine = (list: readonly Install[]): Install[] =>
+      list.filter(({ file }) => packageOf(file) === home);
+    const first =
+      firstInstall(mine(installs.filter(({ needed }) => !needed))) ??
+      firstInstall(mine(users)) ??
+      firstInstall(installs.filter(({ file }) => homeOf(file) === home));
+    if (first === undefined) {
+      continue;
+    }
+    const module =
+      given !== undefined && packageOf(given) === home
+        ? given
+        : placeOf(
+            first.file,
+            files.filter((file) => packageOf(file) === home),
+            home
+          );
+    modules[home] = module;
+    plans.push({ module, installs: all });
+  }
+  return { plans, modules };
+};
+
+/**
+ * What became of one module.
+ */
+interface Written {
+  module: string;
+  outcome: "write" | "update" | "unchanged" | "hand-written";
+  source: string;
+  added: string[];
+  missing: [name: string, config: string | undefined][];
+  findings: string[];
+}
+
+/**
+ * What happens to a module: a new one is written, one the codemod wrote earlier gets the addons it
+ * lacks, a hand-written one (or one that can't be read or parsed) is left alone.
+ */
+const planned = ({ module, installs }: Plan): Written => {
+  const built = buildModule(installs, module);
+  const written: Written = {
+    module,
+    outcome: "write",
+    source: built.source,
+    added: [],
+    missing: [],
+    findings: built.findings,
+  };
+  if (!existsSync(module)) {
+    return written;
+  }
+  let text: string | undefined;
+  try {
+    text = readFileSync(module, "utf8");
+  } catch {
+    // Treated as hand-written.
+  }
+  const merged = text === undefined ? undefined : mergeModule(text, built.addons);
+  if (merged === undefined) {
+    // NOTE: Named in a `with(...)` call and imported from "yugajs/addons": comments and
+    // strings don't count. Unreadable or unparsable: every addon is missing.
+    const present = text === undefined ? undefined : addonsOf(text);
+    return {
+      ...written,
+      outcome: "hand-written",
+      missing: [...built.addons].filter(([name]) => !present?.has(name)),
+    };
+  }
+  return {
+    ...written,
+    source: merged.source,
+    added: merged.added,
+    outcome: merged.added.length > 0 ? "update" : "unchanged",
+  };
+};
+
+const moduleLines = ({ module, outcome, added, missing }: Written, dry: boolean): string[] => {
+  switch (outcome) {
+    case "write":
+      return [`${dry ? "Would write" : "Wrote"} the configured module ${module}`];
+    case "update":
+      return [
+        `${dry ? "Would add" : "Added"} ${added.join(", ")} to the configured module ${module}`,
+      ];
+    case "unchanged":
+      return [`The configured module ${module} has every addon the code needs.`];
+    case "hand-written":
+      return [
+        `${module} already exists and wasn't written by the codemod: left untouched.`,
+        missing.length > 0
+          ? `Warning: the converted files import it, and it lacks ${missing.map(([name]) => name).join(", ")}. Add to its yuga factory: .with(${missing.map(([name, config]) => (config === undefined ? name : `[${name}, ${config}]`)).join(", ")}) (import them from "yugajs/addons").`
+          : "It already has every addon the code needs.",
+      ];
+  }
+};
+
 const run = async (argv: string[], write: (text: string) => void): Promise<number> => {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -262,54 +418,41 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
   const { installs, users, wrappers } = installsOf(files, given);
   // NOTE: A run that finds no Day.js use writes no module, even with `--module`.
   const uses = installs.length > 0 || users.length > 0;
-  const first = firstInstall(installs.filter(({ needed }) => !needed)) ?? firstInstall(users);
-  const module = !uses
-    ? undefined
-    : values.module !== undefined
-      ? resolve(values.module)
-      : first && placeOf(first.file, files);
-  const built = module === undefined ? undefined : buildModule(installs, module);
-  // NOTE: What happens to the module: a new one is written, one the codemod wrote earlier gets the
-  // addons it lacks, a hand-written one (or one that can't be read or parsed) is left alone.
-  let outcome: "none" | "write" | "update" | "unchanged" | "hand-written" = "none";
-  let moduleSource = built?.source;
-  let added: string[] = [];
-  let missing: [name: string, config: string | undefined][] = [];
-  if (module !== undefined && built !== undefined) {
-    outcome = "write";
-    if (existsSync(module)) {
-      if (statSync(module).isDirectory()) {
-        write(`${module} is a directory: choose a file with --module, nothing was changed.\n`);
-        return 1;
-      }
-      let text: string | undefined;
-      try {
-        text = readFileSync(module, "utf8");
-      } catch {
-        // Treated as hand-written.
-      }
-      const merged = text === undefined ? undefined : mergeModule(text, built.addons);
-      if (merged === undefined) {
-        outcome = "hand-written";
-        // NOTE: Named in a `with(...)` call and imported from "yugajs/addons": comments and
-        // strings don't count. Unreadable or unparsable: every addon is missing.
-        const present = text === undefined ? undefined : addonsOf(text);
-        missing = [...built.addons].filter(([name]) => !present?.has(name));
-      } else {
-        moduleSource = merged.source;
-        added = merged.added;
-        outcome = added.length > 0 ? "update" : "unchanged";
-      }
+  const several =
+    new Set([...files, ...(given === undefined ? [] : [given])].map(packageOf)).size > 1;
+  let plans: Plan[] = [];
+  let modules: Record<string, string> | undefined;
+  let module: string | undefined;
+  if (several) {
+    ({ plans, modules } = perPackage(files, installs, users, wrappers, given));
+    module = plans.length === 1 ? plans[0]!.module : undefined;
+  } else if (uses) {
+    const first = firstInstall(installs.filter(({ needed }) => !needed)) ?? firstInstall(users);
+    module = given ?? (first && placeOf(first.file, files));
+    if (module !== undefined) {
+      plans = [{ module, installs }];
     }
   }
-  // NOTE: Written first: when it can't be, nothing else was changed.
-  if ((outcome === "write" || outcome === "update") && module !== undefined && !values.dry) {
-    try {
-      mkdirSync(dirname(module), { recursive: true });
-      writeFileSync(module, moduleSource!);
-    } catch (error) {
-      write(`Couldn't write ${module}: ${(error as Error).message}. Nothing was changed.\n`);
-      return 1;
+  const directory = plans.find(
+    (plan) => existsSync(plan.module) && statSync(plan.module).isDirectory()
+  );
+  if (directory) {
+    write(
+      `${directory.module} is a directory: choose a file with --module, nothing was changed.\n`
+    );
+    return 1;
+  }
+  const written = plans.map(planned);
+  // NOTE: Written first: when one can't be, no file of the run was changed.
+  for (const { module: path, outcome, source } of written) {
+    if ((outcome === "write" || outcome === "update") && !values.dry) {
+      try {
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, source);
+      } catch (error) {
+        write(`Couldn't write ${path}: ${(error as Error).message}. Nothing was changed.\n`);
+        return 1;
+      }
     }
   }
 
@@ -320,7 +463,10 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
     run: (
       transform: string,
       paths: string[],
-      options: Record<string, string | string[] | boolean | number | Wrappers | undefined>
+      options: Record<
+        string,
+        string | string[] | boolean | number | Wrappers | Record<string, string> | undefined
+      >
     ) => Promise<{ ok: number; nochange: number; skip: number; error: number }>;
   } = createRequire(import.meta.url)("jscodeshift/src/Runner.js");
   const folder = mkdtempSync(`${tmpdir()}/yugajs-migrate-`);
@@ -340,7 +486,8 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
         extensions: "js,jsx,ts,tsx,mjs,cjs,mts,cts",
         ignorePattern: ["**/node_modules/**"],
         dry: values.dry,
-        module,
+        module: modules === undefined ? module : given,
+        modules,
         wrappers,
         files,
         // NOTE: Node.js loads the transform itself (`require` of an ES module, types stripped in a
@@ -355,38 +502,18 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
     rmSync(folder, { recursive: true, force: true });
   }
 
-  const moduleLines = (): string[] => {
-    const dry = values.dry;
-    switch (outcome) {
-      case "write":
-        return [`${dry ? "Would write" : "Wrote"} the configured module ${module}`];
-      case "update":
-        return [
-          `${dry ? "Would add" : "Added"} ${added.join(", ")} to the configured module ${module}`,
-        ];
-      case "unchanged":
-        return [`The configured module ${module} has every addon the code needs.`];
-      case "hand-written":
-        return [
-          `${module} already exists and wasn't written by the codemod: left untouched.`,
-          missing.length > 0
-            ? `Warning: the converted files import it, and it lacks ${missing.map(([name]) => name).join(", ")}. Add to its yuga factory: .with(${missing.map(([name, config]) => (config === undefined ? name : `[${name}, ${config}]`)).join(", ")}) (import them from "yugajs/addons").`
-            : "It already has every addon the code needs.",
-        ];
-      default:
-        return [];
-    }
-  };
-
+  const carried = written.flatMap(({ outcome, findings: notes }) =>
+    outcome === "write" ? notes : []
+  );
   write(
     [
       "",
       `${values.dry ? "Would change" : "Changed"} ${result.ok} ${result.ok === 1 ? "file" : "files"}, ${result.nochange + result.skip} unchanged, ${result.error} failed.`,
-      ...moduleLines(),
+      ...written.flatMap((each) => moduleLines(each, values.dry)),
       ...summarize(findings),
       ...outsideLines(outsideImporters(files, wrappers, module), module),
-      ...(built && outcome === "write" && built.findings.length > 0
-        ? ["Not carried over to the module:", ...built.findings.map((finding) => `  ${finding}`)]
+      ...(carried.length > 0
+        ? ["Not carried over to the module:", ...carried.map((finding) => `  ${finding}`)]
         : []),
       "",
       "Your package.json is untouched: remove dayjs and add yugajs (for example `pnpm remove dayjs && pnpm add yugajs`).",
@@ -395,7 +522,10 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
     ].join("\n")
   );
   // NOTE: A hand-written module that lacks addons needs attention: the converted files import it.
-  return result.error > 0 || (outcome === "hand-written" && missing.length > 0) ? 1 : 0;
+  const lacking = written.some(
+    ({ outcome, missing }) => outcome === "hand-written" && missing.length > 0
+  );
+  return result.error > 0 || lacking ? 1 : 0;
 };
 
 /**

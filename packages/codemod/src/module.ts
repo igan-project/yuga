@@ -31,6 +31,10 @@ export interface Install {
    * A plugin with no addon: what it is, for a TODO in the module.
    */
   skipped?: string;
+  /**
+   * Another package extends it, and whether this package's code needs it can't be known.
+   */
+  unsure?: boolean;
 }
 
 const driveOf = /^[A-Za-z]:[\\/]/;
@@ -130,11 +134,16 @@ export const buildModule = (
     todos.push(`// TODO(yuga): ${text}`);
     findings.push(text);
   };
-  for (const { addon, config, skipped, file, line } of installs) {
+  for (const { addon, config, skipped, unsure, file, line } of installs) {
     const place = `${relative(dirname(resolve(module)), resolve(file)).replaceAll("\\", "/")}:${line}`;
     if (addon === undefined) {
       todos.push(`// TODO(yuga): ${skipped!} (${place}) has no addon here, port it.`);
       continue;
+    }
+    if (unsure) {
+      todo(
+        `${addon} is extended at ${place}, in another package, and whether this one needs it can't be known: it is installed here, remove it if not.`
+      );
     }
     if (kept.has(addon)) {
       if (config !== undefined && oneLine(config) !== oneLine(kept.get(addon) ?? "")) {
