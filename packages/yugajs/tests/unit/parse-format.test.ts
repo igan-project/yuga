@@ -925,6 +925,24 @@ describe("long text", () => {
   });
 });
 
+describe("names at the edge", () => {
+  it("should read a date in a locale without any names", () => {
+    yuga.define({
+      locales: { "x-empty": { name: "x-empty", months: [], weekdays: [], meridiem: () => "" } },
+    });
+
+    expect(yuga.parseFormat("2024-01-01 10:00", { locale: "x-empty" })).toBe("YYYY-MM-DD H:mm");
+  });
+
+  it("should keep a word with a letter outside the BMP after a name whole", () => {
+    // cspell:ignore May𠮷
+    expect([yuga.parseFormat("May𠮷 2024"), yuga.parseFormat("6 Feb𐐨")]).toEqual([
+      "[May𠮷] YYYY",
+      "H [Feb𐐨]",
+    ]);
+  });
+});
+
 describe("a pack's parent in an older ICU", () => {
   it("should read the day and month in the parent's order", () => {
     inOlder(["en-gb"], () => {

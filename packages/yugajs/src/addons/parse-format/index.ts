@@ -72,10 +72,10 @@ const PARTS =
   /(?<!\d)(-?(?:\d{13}|\d{10}))(?!\d)|(?<!\d)(\d{1,4})([/.-])(\d{1,2})\3(\d{1,4})(?!\d)|(?<!\d)(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?|^(\d{1,2})([/. -])(\d{1,4})(?=\s|$)|(?<!\d)(\d{4})(\d{2})(\d{2})(?!\d)|(?<=\s)(\d{1,2})\.(\d{2})(?!\d)|[+-](?:0\d|1[0-4])(:?)[0-5]\d(?!\d)|\d+|\p{L}+/gu;
 
 /**
- * From a position: what may still change the lower case of the text before it (Greek's final sigma
- * looks past dots and marks for a letter).
+ * The next character that may still change the lower case of the text before it (Greek's final
+ * sigma looks past dots and marks for a letter).
  */
-const REACH = /\p{Case_Ignorable}*[^]/uy;
+const REACH = /\P{Case_Ignorable}/gu;
 
 /**
  * A number right before a position (spaces, commas and dots between).
@@ -144,6 +144,9 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
           : undefined;
       let names: Map<string, string> | undefined;
       let longest: string[] = [];
+      // NOTE: The last search of `REACH` and where it started.
+      let reach: RegExpExecArray | null = null;
+      let reachFrom = Infinity;
       let named = -1;
       let year = -1;
       let day = false;
@@ -207,14 +210,20 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
           longest = [...map.keys()].toSorted((a, b) => b.length - a.length);
         }
 
-        // NOTE: perf, only as much text as a name and the character after it can reach, a copy of
-        // all the rest for every part makes long text quadratic.
-        REACH.lastIndex = at + longest[0]!.length + 1;
-        const to = REACH.test(text) ? REACH.lastIndex : text.length;
+        // NOTE: perf, only as much text as a name and the character after it can reach (not half of
+        // it), and past the dots and marks only the character `REACH` finds, a copy of all the text
+        // for every part makes long text quadratic. The search is kept for the positions before what
+        // it found, a long run of marks is read once.
+        let to = at + (longest[0]?.length ?? 0) + 1;
+        if (text.codePointAt(to - 1)! > 0xffff) to++;
+        if (to < reachFrom || (reach && to > reach.index)) {
+          REACH.lastIndex = reachFrom = to;
+          reach = REACH.exec(text);
+        }
         // NOTE: Every kind of space is the same (`Intl` writes "p.\u00A0m." and "9:20\u202Fpm").
-        const rest = text.slice(at, to).toLowerCase().replace(/\s/g, " ");
+        const rest = (text.slice(at, to) + (reach?.[0] ?? "")).toLowerCase().replace(/\s/g, " ");
         const key = longest.find(
-          (name) => rest.startsWith(name) && !/\p{L}/u.test(rest[name.length] ?? "")
+          (name) => rest.startsWith(name) && !/^\p{L}/u.test(rest.slice(name.length))
         );
 
         return key === undefined ? undefined : [names.get(key)!, key.length];
