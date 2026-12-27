@@ -1509,6 +1509,39 @@ describe("Range packs", () => {
     ["hi",{"hour":"numeric"},"2027-03-05T00:05Z","2027-03-05T00:30Z","12 am"],
     ["zh-Hant-HK",{"hour":"numeric"},"2027-03-05T00:00Z","2027-03-06T12:00Z","5/3/2027\u2009上午12時\u2009–\u20096/3/2027\u2009下午12時"],
     ["zh-Hans-SG",{"timeStyle":"short"},"2027-03-05T00:05Z","2027-03-05T23:30Z","上午12:05至下午11:30"],
+    ["zh",{"year":"numeric","month":"short","day":"numeric"},"2027-01-05T10:00Z","2027-01-07T10:00Z","2027/1/5 – 2027/1/7"],
+    ["ja",{"year":"numeric","month":"short","day":"numeric"},"2027-01-05T10:00Z","2027-01-07T10:00Z","2027/01/05～2027/01/07"],
+    ["lt",{"year":"numeric","month":"short","day":"numeric"},"2027-01-05T10:00Z","2027-01-07T10:00Z","2027-01-05\u2009–\u20092027-01-07"],
+    ["pt-PT",{"year":"numeric","month":"short","day":"numeric"},"2027-01-05T10:00Z","2027-01-07T10:00Z","05/01/2027\u2009–\u200907/01/2027"],
+    ["gu",{"year":"numeric","month":"short","day":"numeric"},"2027-01-05T10:00Z","2027-01-07T10:00Z","5–7 જાન્યુ, 2027"],
+    ["kn",{"year":"numeric","month":"short","day":"numeric"},"2027-01-05T09:05Z","2027-01-05T09:05Z","ಜನ 5,2027"],
+    ["ar",{"year":"numeric","month":"short","day":"numeric"},"2027-01-05T09:05Z","2027-01-05T09:05Z","5 يناير 2027"],
+    ["ru",{"year":"numeric","month":"short","day":"numeric"},"2027-01-05T10:00Z","2027-01-07T10:00Z","5–7 янв. 2027 г."],
+    ["pl",{"year":"numeric","month":"short","day":"numeric"},"2027-01-05T10:00Z","2027-01-07T10:00Z","5–7 sty 2027"],
+    ["it",{"year":"numeric","month":"short","day":"numeric"},"2027-01-05T10:00Z","2027-01-07T10:00Z","05–07 gen 2027"],
+    ["ja",{"hour":"numeric","hour12":true},"2027-03-05T00:05Z","2027-03-05T00:05Z","午前12時"],
+    ["zh",{"hour":"numeric","hour12":true},"2027-03-05T00:05Z","2027-03-05T00:05Z","上午12时"],
+    ["zh-SG",{"hour":"numeric"},"2027-03-05T00:05Z","2027-03-05T00:05Z","上午12时"],
+    ["zh-Hant",{"hour":"numeric"},"2027-03-05T00:05Z","2027-03-05T00:05Z","上午12時"],
+    ["fr-CA",{"month":"short","day":"numeric","hour":"numeric","minute":"2-digit"},"2027-01-05T00:00Z","2027-01-05T00:00Z","5 janv., 0 h 00"],
+    ["de",{"month":"short","day":"numeric","hour":"numeric","minute":"2-digit"},"2027-01-05T00:00Z","2027-01-05T00:00Z","5. Jan., 0:00"],
+    ["sv-AX",{"month":"short","day":"numeric","hour":"numeric","minute":"2-digit"},"2027-01-05T00:00Z","2027-01-05T00:00Z","5 jan. 0:00"],
+    ["ru-UA",{"month":"short","day":"numeric","hour":"numeric","minute":"2-digit"},"2027-01-05T00:00Z","2027-01-05T00:00Z","5 янв., 0:00"],
+    ["en-CA",{"month":"short","day":"numeric","hour":"numeric","minute":"2-digit"},"2027-01-05T00:00Z","2027-01-05T00:00Z","Jan 5, 12:00 a.m."],
+    ["es-CL",{"month":"short","day":"numeric","hour":"numeric","minute":"2-digit"},"2027-01-05T00:00Z","2027-01-05T00:00Z","5 ene, 12:00 a. m."],
+    ["ru",{"month":"short","day":"numeric","hour":"numeric","minute":"2-digit"},"2027-03-05T00:00Z","2027-03-05T00:00Z","5 мар., 0:00"],
+    ["ar-IL",{"month":"short","day":"numeric","hour":"numeric","minute":"2-digit"},"2027-01-05T00:00Z","2027-01-05T00:00Z","٥ يناير، ٠:٠٠"],
+    ["de",{"month":"short"},"2027-01-05T10:00Z","2027-02-07T10:00Z","Jan\u2009–\u2009Feb"],
+    ["fr",{"month":"short"},"2027-01-05T10:00Z","2027-02-07T10:00Z","janv.\u2009–\u2009févr."],
+    ["ja",{"month":"short"},"2027-01-05T10:00Z","2028-01-07T10:00Z","2027/01～2028/01"],
+    ["es",{"month":"short"},"2027-01-05T10:00Z","2027-02-07T10:00Z","ene\u2009–\u2009feb"],
+    ["gu",{"month":"short"},"2027-01-05T09:05Z","2027-01-05T09:05Z","જાન્યુ"],
+    ["en-GB",{"month":"short"},"2027-04-05T10:00Z","2028-09-07T10:00Z","Apr\u2009–\u2009Sept"],
+    ["ru",{"month":"short"},"2027-01-05T10:00Z","2027-02-07T10:00Z","янв. – февр."],
+    ["ja",{"year":"numeric","month":"short"},"2027-01-05T10:00Z","2027-02-07T10:00Z","2027/01～2027/02"],
+    ["lt",{"year":"numeric","month":"short"},"2027-01-05T10:00Z","2027-02-07T10:00Z","2027-01\u2009–\u20092027-02"],
+    ["ru",{"year":"numeric","month":"short"},"2027-01-05T10:00Z","2027-02-07T10:00Z","янв. 2027 г. – февр. 2027 г."],
+    ["gu",{"year":"numeric","month":"short"},"2027-01-05T09:05Z","2027-01-05T09:05Z","જાન્યુ 2027"],
     ["ar-IQ",{"era":"short","year":"numeric","month":"short"},"2027-03-05T10:00Z","2028-10-05T12:00Z","آذار ٢٠٢٧ – تشرين\u00A0الأول ٢٠٢٨ م"],
     ["el",{"era":"short","year":"numeric","month":"short"},"2027-05-05T10:00Z","2027-08-05T12:00Z","Μάι 2027 μ.Χ. - Αύγ 2027 μ.Χ."],
     ["zh-MO",{"hour":"numeric","minute":"numeric"},"2027-03-05T23:05Z","2027-03-05T23:30Z","下午11:05至11:30"],
@@ -1803,7 +1836,7 @@ describe("Range packs", () => {
     const loaders = rangeLoaders;
     const tags = Object.keys(loaders);
 
-    expect(tags).toHaveLength(288);
+    expect(tags).toHaveLength(289);
 
     const packs = await Promise.all(
       tags.map(async (tag) => [tag, (await loaders[tag]!()).default.range])
