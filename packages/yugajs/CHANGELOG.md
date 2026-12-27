@@ -1,5 +1,46 @@
 # yugajs
 
+## 0.5.1
+
+### Patch Changes
+
+<details>
+<summary>26 changes</summary>
+
+- 180db5f: `isBetween` is `false` when the instance or a bound is invalid (Day.js is `true` there for some inclusivities). A year of another calendar with 13 months has four quarters: the 10th month and later are the fourth, which ends with the year.
+- 8bbbdb6: The `iso` addon reads years with a sign and 6 digits (`+010000`, `-000001`) with a time zone or other annotation, so `toTemporal().toString()` of a year outside 0000 to 9999 reads back. They were invalid.
+- c0e5c22: `durationFormat` installs under SES `lockdown()`, and `String(duration)` prints the ISO 8601 text of `toISOString()` instead of `[object Object]`.
+- d951ade: `conflicts` of a window of months against an hourly, minutely or secondly rule, in a time zone with clock changes, no longer throws `RangeError` and finds the conflict: it reads the rules only up to the first pair.
+- ff4d8c1: `defineAddon` compiles with `dependencies` that install addons of their own (`defineAddon<undefined, "mine" | "calendar">(addon, [calendar])`), and with only a config type. A generic factory that requires an addon with members gated on another addon keeps its other members, and the examples of `defineAddon` compile under `strict`. `diff` and an interval's `length` count days for the date's spellings (`"date"`, `"D"`), where they gave milliseconds, as Day.js still does, and `"isoweek"` and `"IsoWeek"` are units in types. Months, quarters and years from a start in the second pass of a repeated hour are no longer one short.
+- 0b34718: The ISO 8601 text of a duration with parts of different signs keeps each part's sign (`{ months: 1, days: -1 }` is `P1M-1D`, not `-P1M1D`), so it reads back as the same duration.
+- a533574: Range packs print CLDR's text for two-digit hours in `gu` and `kn`, for the parts of the day in `zh` and `ar`, and for the month's digits in `ar` with `numberingSystem: "arab"`.
+- 831295b: Durations, intervals and recurrence rules made by another copy of yugajs (0.5.1 or later) are recognized, so `isDuration`, `isInterval`, `isRecurrence` and the methods that take one work with them.
+- 7607626: In production, Node's `console.log` and `util.inspect` print instances of factories made by `with` as `Yuga {...}`, not under a minified name such as `i`.
+- 5fe850e: `values.map(yuga)` now reads every value: a number as the second argument (the index `map` passes) is no format or unit, also in `yuga.utc`, `parseZone`, `duration` and `periods`.
+- 9fc583b: With a language's packs, `from`, `to` and a duration's `humanize` print CLDR's text on Safari for Linux (WebKit), also with `numeric: "auto"` and `"never"`.
+- f740f36: Frozen instances and recurrence rules can be read, and equal ones stay deep equal whichever was read. A `Date` of another realm (`vm`, iframes, jsdom) or made before a mock replaced `Date` is read. With `yugajs/addons/inputs`, an object with a key that isn't a unit is now invalid (a serialized Firestore timestamp read as a date in 2080), though Day.js ignores such keys.
+- 61a3570: In types, a generic function that requires an addon (`Factory<Ids | "format">` or `Yuga<Ids | "format">`) can call the methods the addon adds to an instance.
+- cd65387: Lithuanian and Bulgarian `MMM` is the month's name rather than `03`, and `L` and `LL` of a tag with Chinese decimal digits have the month's number rather than its name. `customParseFormat` reads back month and weekday names with spaces, digits or a hyphen, such as Japanese `10月`.
+- 293d7c9: A tag with non-Latin digits keeps its month names (`fi-u-nu-arab` no longer prints them as bare numbers), and the names given to `yuga.define` for a tag also apply to it with a Unicode extension (`he-u-nu-latn`).
+- e817acb: `conflicts` now answers for a window of hours against a minutely or secondly rule (an 8-hour shift against "every minute"), which it reported as undecided with `decided: false`.
+- 532c478: A factory shared by a package compiled to declarations keeps its addons' types in the apps that use it, with no extra import in the package. A key that an addon's config doesn't have, as in `yuga.with([businessDays, { weekend: [6, 7] }])`, is now reported by its name.
+- dd047b4: Four fixes. `yuga.every` no longer spins when a time zone falls back by part of the unit (Lord Howe's 30 minutes) or back over midnight. A fraction of a second without an offset is now a fraction (`"10:00:00.5"` is 500 ms, not Day.js's 5 ms). A duration with a fraction of a second is the exact number of milliseconds (`PT1.005S` is 1005). The text of a recurrence rule in a fixed offset (`TZID=+03:00`) reads back.
+
+  Differences from Day.js: without an offset, `".5"` is 500 ms and `".12"` is 120 ms (Day.js reads 5 and 12 ms), formats with `S`, `SS` and `SSS` are unchanged; a duration of `1.005` seconds is 1005 ms (Day.js has `1004.9999999999999`).
+
+- dd47502: With a range pack, ranges print CLDR's month names in every month where an engine wrote them apart (`Sept` in British English, `мар.` in Russian, October in Hindi, `05.03` in Turkish), and two times within the same minute print CLDR's text for options without seconds.
+- 963948c: With a range pack, more ranges print CLDR's text in every engine: minutes apart within an hour, a day or a moment of a date style, minutes, seconds, two-digit hours and months asked for alone, month names such as `Sept` or `июн.`, night hours, 12-hour times with `hour12: true`, Greek months with an era and the no-break space in `ar-IQ`'s month names.
+- 48ccd9d: A partial locale defined under a name `Intl` has no data for is registered, over English. Plain objects of another realm (`vm`, iframes) or without a prototype are read like this realm's, and `set` with a class instance is invalid instead of throwing.
+- ec30e00: Durations take every unit `yuga.Unit` spells: `"date"` and `"D"` are a day and `"quarter"` is three months (`get("quarter")` is `NaN`, a duration has no such part), where they were invalid or `0`. `"MS"`, `"S"`, `"H"`, `"W"`, `"Y"` and every casing of `"isoWeek"` are typed, in units and in a rule's `frequency`.
+- 4de7c58: The docs in the types now say what the library does, for example that parsing an RFC 9557 string needs `yugajs/addons/iso` and an RFC 2822 string `yugajs/addons/rfc2822`.
+- 28a58d3: `yuga.utc()` of an instance or a `Temporal.ZonedDateTime` in another time zone now gives the same moment in UTC, as Day.js does; it kept their time zone.
+- 79337a3: Four fixes. `yuga.every` in an unknown zone has an invalid `current`, not the local time. An all-day recurrence rule ignores `byHour`, `byMinute` and `bySecond`, and is invalid with an hourly or faster frequency (RFC 5545). An empty interval overlaps nothing, unlike Luxon's. A function of `yuga.augment` that throws isn't kept, so the factory keeps working and the key can be used again.
+- 28a58d3: A zero month or day read by a format (`"2024-00-10"`) is now the first, as in Day.js, instead of rolling back to the previous month or year; strict parsing still rejects it.
+
+</details>
+
+<!-- -->
+
 ## 0.5.0
 
 0.5.0 makes core only the engine. Everything else is an addon that you install, so an app that only reads and moves dates ships about a third less. It is a breaking release with no deprecated aliases: the [upgrade guide](https://yuga.igan.dev/start/upgrade/) lists every change.
