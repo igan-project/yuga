@@ -158,8 +158,13 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
 
     // NOTE: A plain object of another realm (`vm`, an iframe) has that realm's `Object`, one without
     // a prototype has no constructor (nor has `null`, which the handlers leave as it was).
-    handlers.get = (type: { readonly prototype: object } | undefined) =>
-      get(!type || Object.getPrototypeOf(type.prototype ?? type) === null ? Object : type);
+    // Defined, not assigned: an assignment throws where `Map.prototype` is frozen (`SES`).
+    Object.defineProperty(handlers, "get", {
+      // A spy or a second install of `inputs` can still replace it.
+      writable: true,
+      value: (type: { readonly prototype: object } | undefined) =>
+        get(!type || Object.getPrototypeOf(type.prototype ?? type) === null ? Object : type),
+    });
 
     handlers.set(Array, {
       parse(config, timeZone) {
