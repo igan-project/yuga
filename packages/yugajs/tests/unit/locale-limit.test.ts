@@ -204,4 +204,12 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
 
     expect(Object.keys(yuga.locales)).toHaveLength(615);
   });
+
+  it("should define a partial locale past the limit only under a name of the app's own", () => {
+    yuga.define({ locales: { it: { weekStart: 3 }, "past-limit": { weekStart: 3 } } });
+
+    // NOTE: `Intl` knows `it`: over English it would be English under Italian's name.
+    expect(yuga("2024-05-15").locale("it").locale()).toBe("en");
+    expect(yuga("2024-05-15").locale("past-limit").locale()).toBe("past-limit");
+  });
 });
