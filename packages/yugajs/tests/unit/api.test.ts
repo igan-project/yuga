@@ -1387,6 +1387,26 @@ describe("Frozen and compared instances", () => {
     expect(older.clone().date()).toBe(1);
   });
 
+  it("should read through a deep proxy without writing to it", () => {
+    const written = vi.fn<() => boolean>(() => true);
+    const proxyOf = <T extends object>(target: T): T =>
+      new Proxy(target, {
+        get(of, key, receiver) {
+          const value = <object | number | string | undefined>Reflect.get(of, key, receiver);
+
+          return typeof value === "object" ? proxyOf(value) : value;
+        },
+        set: written,
+        defineProperty: written,
+      });
+    const proxy = proxyOf(yuga.utc("2024-03-01T10:20:00Z"));
+
+    expect(proxy.year()).toBe(2024);
+    expect(proxy.startOf("month").toISOString()).toBe("2024-03-01T00:00:00.000Z");
+    expect(proxy.diff("2024-01-01T00:00:00Z", "month")).toBe(2);
+    expect(written).not.toHaveBeenCalled();
+  });
+
   it("should keep equal instances equal whichever was read", () => {
     const read = yuga("2024-03-01");
     const unread = yuga("2024-03-01");
