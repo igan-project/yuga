@@ -78,7 +78,8 @@ declare module "yugajs" {
        */
       isAfter(date: yugaType.Parsable<Ids>): boolean;
       /**
-       * The intervals share some time, or with a unit some unit.
+       * The intervals share some time, or with a unit some unit. An empty interval shares no time
+       * (with a unit it touches the unit it is inside, and none at the unit's start).
        */
       overlaps(other: Interval, unit?: yugaType.Unit | "isoWeek"): boolean;
       /**
@@ -283,7 +284,8 @@ declare module "yugajs" {
                * `Interval#overlaps` (half-open: one that ends exactly where the range starts, or
                * starts where it ends, is out), so a 2-hour occurrence that starts an hour before
                * the range counts. This is wider than `between()`, which takes the occurrences that
-               * start in the range. `maximumOccurrences` at most.
+               * start in the range. `maximumOccurrences` at most. An empty range finds the
+               * occurrences in progress at that moment.
                *
                * @param inclusive - The ends count too (an interval that only touches the range is
                *   in).
@@ -789,7 +791,7 @@ class Interval {
   overlaps(other: Interval, unit?: yugaType.Unit | "isoWeek"): boolean {
     const [start, end, otherStart, otherEnd] = boundsOfBoth(this, other, unit);
 
-    return start < otherEnd && otherStart < end;
+    return start < end && otherStart < otherEnd && start < otherEnd && otherStart < end;
   }
 
   abuts(other: Interval): boolean {

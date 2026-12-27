@@ -26,8 +26,9 @@ const load = async () => {
   const { format } = await import("@/addons/format/index.js");
   const { setters } = await import("@/addons/setters/index.js");
   const { zoneNames } = await import("@/addons/zone-names/index.js");
+  const { defineAddon } = await import("@/index.js");
 
-  return { yuga, augment, chronology, duration, format, setters, zoneNames };
+  return { yuga, augment, chronology, defineAddon, duration, format, setters, zoneNames };
 };
 
 const classOf = (instance: object): { prototype: yugaType.Yuga } =>
@@ -202,6 +203,60 @@ describe("Augment addon", () => {
     expect(runs).toBeGreaterThan(0);
     expect(runs - known).toBeLessThan(20);
     expect(early("2024-05-15").daysInMonth()).toBe(base);
+  });
+
+  it("should not keep a function that throws, and run a later one under its key", async () => {
+    const { yuga, augment, defineAddon } = await load();
+    const factory = yuga.with(augment);
+    // NOTE: An addon of its own, `with` caches the factory of one used before (a browser keeps them).
+    const fresh = () => defineAddon<undefined, "fresh">(() => {});
+    let runs = 0;
+    const broken = () => {
+      runs++;
+      throw new Error("boom");
+    };
+
+    expect(() => factory.augment({ "fn-throws": broken }, { quiet: true })).toThrow("boom");
+    expect(factory.with(fresh())("2024-05-15").year()).toBe(2024);
+    expect(runs).toBe(1);
+
+    // NOTE: The same function runs again, and a corrected one under the key.
+    expect(() => factory.augment({ "fn-throws": broken }, { quiet: true })).toThrow("boom");
+
+    let fixed = 0;
+
+    factory.augment({ "fn-throws": () => fixed++ }, { quiet: true });
+    factory.with(fresh());
+
+    expect(runs).toBe(2);
+    expect(fixed).toBeGreaterThan(1);
+  });
+
+  it("should throw once from with() for a function that fails on a later factory", async () => {
+    const { yuga, augment, defineAddon } = await load();
+    const factory = yuga.with(augment);
+    // NOTE: An addon of its own, `with` caches the factory of one used before (a browser keeps them).
+    const fresh = () => defineAddon<undefined, "fresh">(() => {});
+    let broken = false;
+    let runs = 0;
+
+    factory.augment(
+      {
+        "fn-throws-later": () => {
+          runs++;
+          if (broken) throw new Error("later");
+        },
+      },
+      { quiet: true }
+    );
+    broken = true;
+
+    expect(() => factory.with(fresh())).toThrow("later");
+
+    const reached = runs;
+
+    expect(factory.with(fresh())("2024-05-15").isValid()).toBe(true);
+    expect(runs).toBe(reached);
   });
 
   it("should give the real class", async () => {

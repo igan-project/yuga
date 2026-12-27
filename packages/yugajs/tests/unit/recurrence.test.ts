@@ -759,6 +759,43 @@ describe("Parsing", () => {
     expect(withParams(";TZID=+03:00x").isValid()).toBe(false);
   });
 
+  it("should ignore the time parts of an all-day rule, as RFC 5545 does", () => {
+    const start = yuga.utc("2024-03-15T08:15");
+    const plain = yuga.recurrence({ frequency: "daily", start, count: 3, allDay: true });
+    const timed = { byHour: 9, byMinute: [30], bySecond: [10, 20] };
+    const text = "DTSTART;VALUE=DATE:20240315\nRRULE:FREQ=DAILY;COUNT=3;BYHOUR=9;BYMINUTE=30";
+    const rules = [
+      yuga.recurrence({ frequency: "daily", start, count: 3, allDay: true, ...timed }),
+      yuga.recurrence({ frequency: "daily", start, count: 3, allDay: true, ...timed }, start, true),
+      yuga.recurrence({ frequency: "daily", start, count: 3, ...timed }).with({ allDay: true }),
+      yuga.recurrence(`${text}\nX-YUGA-TZID:UTC`),
+      yuga.recurrence(`${text};BYSECOND=5\nX-YUGA-TZID:UTC`, undefined, true),
+    ];
+    const state = (rule: typeof plain) => [
+      rule.all().map(String),
+      rule.toString(),
+      [rule.options.byHour, rule.options.byMinute, rule.options.bySecond],
+    ];
+
+    expect(rules.map(state)).toEqual(rules.map(() => state(plain)));
+  });
+
+  it.each(["hourly", "minutely", "secondly"] as const)(
+    "should be invalid with all-day dates and the frequency %s",
+    (frequency) => {
+      const start = yuga.utc("2024-03-15");
+      const timed = yuga.recurrence({ frequency, start, count: 2 });
+      const rules = [
+        yuga.recurrence({ frequency, start, count: 2, allDay: true }),
+        timed.with({ allDay: true }),
+        yuga.recurrence(`DTSTART;VALUE=DATE:20240315\nRRULE:FREQ=${frequency.toUpperCase()}`),
+      ];
+
+      expect(rules.map((rule) => rule.isValid())).toEqual([false, false, false]);
+      expect(timed.isValid()).toBe(true);
+    }
+  );
+
   it("should read a bare RRULE value, even with a ':' or a line break in it", () => {
     expect(yuga.recurrence("FREQ=DAILY;COUNT=1", "2024-01-01").isValid()).toBe(true);
     expect(yuga.recurrence("freq=daily;count=1", "2024-01-01").isValid()).toBe(true);
@@ -6741,6 +6778,12 @@ const packed = core.with(recurrence);
 const bare = packed;
 type Fresh = typeof packed;
 
+// NOTE: An all-day rule has no frequency below a day.
+const dtstartFor = (rule: string) =>
+  /FREQ=(HOUR|MINUTE|SECOND)LY/.test(rule)
+    ? "DTSTART:20250106T000000Z"
+    : "DTSTART;VALUE=DATE:20250106";
+
 const readPackRule = (rule: string, tag: string, from: Fresh = packed) =>
   spaced(from.recurrence(rule).locale(tag).humanize({ zone: false }));
 
@@ -6905,7 +6948,7 @@ describe("humanize in the language packs (#491)", () => {
   const textsOf = (tag: string, from: Fresh = packed) =>
     rules.map((rule) =>
       from
-        .recurrence(`DTSTART;VALUE=DATE:20250106\nRRULE:${rule}`)
+        .recurrence(`${dtstartFor(rule)}\nRRULE:${rule}`)
         .locale(tag)
         .humanize({ zone: false })
     );
@@ -6971,7 +7014,7 @@ describe("humanize in the language packs (#491)", () => {
       })) {
         it(`should write the words of a unit in ${tag} for FREQ=${frequency}, not CLDR's symbols`, () => {
           const first = readPackRule(
-            `DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=${frequency};INTERVAL=2`,
+            `${dtstartFor(`FREQ=${frequency}`)}\nRRULE:FREQ=${frequency};INTERVAL=2`,
             tag,
             bare
           ).split(" · ")[0]!;
@@ -7112,7 +7155,7 @@ describe("humanize in the language packs (#491)", () => {
         packed.define({ locales: { [tag]: <never>await packOf(tag) } });
 
         const text = readPackRule(
-          `DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=${frequency};INTERVAL=${interval}`,
+          `${dtstartFor(`FREQ=${frequency}`)}\nRRULE:FREQ=${frequency};INTERVAL=${interval}`,
           tag
         );
 
@@ -7149,7 +7192,7 @@ describe("humanize in the language packs (#491)", () => {
         packed.define({ locales: { is: <never>await packOf("is") } });
 
         const text = readPackRule(
-          `DTSTART;VALUE=DATE:20250106\nRRULE:FREQ=${frequency};INTERVAL=${interval}`,
+          `${dtstartFor(`FREQ=${frequency}`)}\nRRULE:FREQ=${frequency};INTERVAL=${interval}`,
           "is"
         );
 
@@ -8251,5 +8294,19 @@ describe("frozen and compared rules", () => {
     // `toStrictEqual` would compare its occurrences.
     expect({ ...queried }).toStrictEqual({ ...fresh });
     expect({ ...queried }).not.toStrictEqual({ ...dailyFrom2024(4) });
+  });
+});
+
+describe("a duration option of another realm", () => {
+  it("should be read", () => {
+    // NOTE: The prototype of a plain object of another realm is that realm's `Object.prototype`.
+    const duration = Object.assign(Object.create(Object.create(null)), { hours: 1 });
+
+    expect(yuga.recurrence({ frequency: "daily", count: 2, duration }, "2024-01-01").all()).toEqual(
+      yuga.recurrence({ frequency: "daily", count: 2, duration: { hours: 1 } }, "2024-01-01").all()
+    );
+    expect(
+      yuga.recurrence({ frequency: "daily", count: 2, duration }, "2024-01-01").all()
+    ).toHaveLength(2);
   });
 });

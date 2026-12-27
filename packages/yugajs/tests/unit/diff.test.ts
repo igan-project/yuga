@@ -40,13 +40,22 @@ const dayOffset = (value: Temporal.ZonedDateTime) =>
 /**
  * Day.js's months from its algorithm (the whole months by the fields, the fraction over the months
  * next to the anchor), with the anchors added by Temporal in the time zone, which moves a date out
- * of a DST gap or a skipped day the Temporal way.
+ * of a DST gap or a skipped day the Temporal way. A `b` in the second pass of a repeated hour, at
+ * the wall time of the anchor (in the first pass), is the anchor: a whole month, as Temporal's
+ * `until` counts from that side.
  */
 const monthsBetween = (a: Temporal.ZonedDateTime, b: Temporal.ZonedDateTime): number => {
   if (a.day < b.day) return -monthsBetween(b, a);
 
   const whole = (b.year - a.year) * 12 + (b.month - a.month);
-  const anchor = a.add({ months: whole });
+  let anchor = a.add({ months: whole });
+
+  if (
+    b.epochMilliseconds > anchor.epochMilliseconds &&
+    b.toPlainDateTime().equals(anchor.toPlainDateTime())
+  )
+    anchor = b;
+
   const before = b.epochMilliseconds < anchor.epochMilliseconds;
   const other = a.add({ months: whole + (before ? -1 : 1) });
   const span = Number(
@@ -607,8 +616,17 @@ describe("diff", () => {
     const propertyUnits = ["ms", "s", "m", "h", "d", "w", "M", "q", "y"] as const;
 
     // NOTE: Adding moves the edges of the range (±8.64e15) out of it.
+    // NOTE: The examples start in the second pass of a repeated hour of the zone named (#689, #690).
     test.prop([arb.epoch({ edges: false }), arb.amount, arb.unit(propertyUnits)], {
       numRuns: 1500,
+      examples: [
+        // Europe/Dublin and Antarctica/Troll, 2011-10-30
+        [1_319_936_400_000, 1, "y"],
+        // Europe/Dublin, 2000-10-29
+        [972_781_200_000, 5, "M"],
+        // Pacific/Chatham, 1978-03-05
+        [257_868_000_000, 1, "M"],
+      ],
     })("should diff an added amount of any unit back to the amount", (epoch, amount, unit) => {
       const instance = yuga(epoch);
       const added = instance.add(amount, unit);
@@ -630,19 +648,15 @@ describe("diff", () => {
       // NOTE: A date that lands in a DST gap moves out of it (00:00 is 01:00 on the day Santiago
       // skips midnight): less than the whole amount is then between them, the same as Temporal's
       // `since`. Only a wall clock the add keeps is the amount back.
-      // NOTE: A start in the repeated hour of a DST end (Dublin, 1972-10-29 02:00 the second time,
-      // epoch 89172000000) keeps its wall clock a year later, but the anchor one year back is the
-      // first 02:00, an hour earlier: 1 year less an hour is between them (0.9999 years, and 0 whole
-      // ones, the same in Temporal's `since`). Only a start whose wall clock reads
-      // back as itself is the amount back.
+      // NOTE: A start in the repeated hour of a DST end keeps its wall clock too, and is a whole
+      // month, quarter or year before the same wall time (the anchor back is the first pass).
       // NOTE: A target date the zone skipped (Kiritimati never had 1994-12-31, Apia 2011-12-30,
       // Kwajalein 1993-08-21) resolves to the next day: 1994-11-21 plus 40 days is 1995-01-01,
       // 41 days on. Only a target whose wall date exists is the amount back.
       const whole =
         /^(ms|s|m|h)$/.test(unit) ||
         (at(+added).toPlainDate().equals(at(epoch).toPlainDate().add(duration)) &&
-          added.format("HH:mm:ss.SSS") === instance.format("HH:mm:ss.SSS") &&
-          +yuga(instance.format("YYYY-MM-DDTHH:mm:ss.SSS")) === epoch);
+          added.format("HH:mm:ss.SSS") === instance.format("HH:mm:ss.SSS"));
 
       expect(+added).toBe(Number(expected.epochMilliseconds));
       if (whole) expect(added.diff(instance, unit)).toBe(amount);
@@ -731,6 +745,23 @@ describe("diff options", () => {
     const b = yuga("2024-01-01T00:00:00Z");
 
     expect(a.diff(b, "day", Object.create({ float: true }))).toBe(a.diff(b, "day", true));
+  });
+});
+
+// NOTE: The starts of #689 and #690, in the second pass of a repeated hour, in their zones (the
+// property only has them as examples in the zone of the run).
+describe("an added amount from a repeated hour", () => {
+  it.each([
+    ["Europe/Dublin", 1_319_936_400_000, 1, "year"],
+    ["Antarctica/Troll", 1_319_936_400_000, 1, "year"],
+    ["Europe/Dublin", 972_781_200_000, 5, "month"],
+    ["Pacific/Chatham", 257_868_000_000, 1, "month"],
+  ] as const)("should diff back in %s from %d", (zone, epoch, amount, unit) => {
+    const start = yuga(Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone));
+    const added = start.add(amount, unit);
+
+    expect(added.diff(start, unit)).toBe(amount);
+    expect(start.diff(added, unit)).toBe(-amount);
   });
 });
 

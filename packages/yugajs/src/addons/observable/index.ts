@@ -107,7 +107,8 @@ declare module "yugajs" {
     export interface EveryOptions {
       /**
        * The time zone of the boundaries and of the instances emitted (`"Asia/Jerusalem"`), the
-       * local one by default. An unknown one makes a source that ends at once.
+       * local one by default. An unknown one makes a source that ends at once, its `current` an
+       * invalid date (as `yuga.tz` gives).
        */
       zone?: string;
       /**
@@ -681,7 +682,7 @@ export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     yuga.every = (unit, options) => {
       const { zone, immediate, signal } = options ?? {};
-      const origin = zone ? yuga.tz(Date.now(), zone) : yuga();
+      const origin = zone == null ? yuga() : yuga.tz(Date.now(), zone);
       const now = () => yugaClass.create(Date.now(), origin.$z, origin.$l, origin.$k);
       const source = makeSource<yugaType.Yuga<Id>>(
         () => {
@@ -700,7 +701,9 @@ export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
           return at > epoch ? { at, make: now } : null;
         },
-        now(),
+        // NOTE: In an unknown zone, the invalid date `yuga.tz` gives (its `$z` alone would be read as
+        // the system's).
+        origin.isValid() ? now() : origin,
         immediate ? now : undefined,
         signal
       );
