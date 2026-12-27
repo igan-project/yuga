@@ -10,6 +10,7 @@ export default <yuga.RangePack>{
     ".Ss":
       "2. 3. D. P H:N ~ 2. 3. D. P H:N|~|~|2. 3. D. P H:N ~ P H:N|2. 3. D. P H:N~H:N|~|2. 3. D. P H:N",
     Bj1: "||||P H시~H시",
+    E3M3d1: "1년 5 D일 (W)~1년 5 D일 (W)|5 D일 (W)~5 D일 (W)|5 D일 (W)~D일 (W)",
     E4M4d1: "1년 5 D일 (X)~1년 5 D일 (X)|5 D일 (X)~5 D일 (X)|5 D일 (X)~D일 (X)",
     M3d1: "1년 5 D일~1년 5 D일|5 D일~5 D일",
     M4: "5 ~ 5|~",

@@ -355,11 +355,12 @@ const msOf = (value: number, length: number): number => {
  * The milliseconds of a number of a unit (`NaN` for an unknown unit, `null` and a boolean, a bigint
  * is its number).
  *
- * NOTE: perf, out of the constructor, which stays small enough to inline.
+ * NOTE: perf, out of the constructor, which stays small enough to inline, and it takes the unit as
+ * `unitOf` reads it, once.
  */
 const scaled = (
   value: yugaType.DurationInput | undefined,
-  unit: string,
+  key: string | null,
   factory: yugaType.Factory
 ): number =>
   msOf(
@@ -371,7 +372,7 @@ const scaled = (
         value === null || typeof value === "boolean" || isTemporal(value)
         ? NaN
         : factory.$.number(<string | Duration | undefined>value),
-    lengthOf(unit, factory)
+    key ? lengths[key]! : NaN
   );
 
 /**
@@ -414,7 +415,7 @@ class Duration {
     if (unit != null) {
       const key = unitOf(unit, factory);
 
-      input = scaled(input, unit, factory);
+      input = scaled(input, key, factory);
       nominal = nominalOf(key, input);
     }
     // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
@@ -460,7 +461,7 @@ class Duration {
 
     // NOTE: perf, a number of a unit (the common case) is read without the duration it makes.
     if (unit != null) {
-      const scale = scaled(input, unit, this.$f);
+      const scale = scaled(input, unitOf(unit, this.$f), this.$f);
 
       ms = scale - scale === 0 ? scale : NaN;
       nominal = nominalOf(unitOf(unit, this.$f), scale);

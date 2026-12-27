@@ -21,7 +21,8 @@ import {
 /**
  * The time of the day in milliseconds, from the fields.
  */
-const timeOf = ({ h, m, s, ms }: yuga.Yuga): number => ((h * 60 + m) * 60 + s) * 1e3 + ms;
+// NOTE: The milliseconds into its day of an instance's fields (see `fieldsAt`).
+const timeOf = (c: number[]): number => ((c[3]! * 60 + c[4]!) * 60 + c[5]!) * 1e3 + c[6]!;
 
 /**
  * The `[start, end]` of a unit shorter than a day as wall-clock units: Temporal's `round` with
@@ -134,7 +135,7 @@ export const boundsOf = (
   // NOTE: Units shorter than a day are absolute time while the offset doesn't change.
   if (size < 864e5) {
     const $z = instance.$z;
-    let start = epoch - (timeOf(instance) % size);
+    let start = epoch - (timeOf(fieldsOf(instance)) % size);
     let next = start + size;
     let window;
 
@@ -169,9 +170,13 @@ export const boundsOf = (
   // start must not be repeated by a fall back, see `sameWindow`. Quarters and years start in
   // another window half of the time, they take the path below.
   if (unit === "d" || unit === "D" || unit === "w" || unit === "M") {
-    const { y, M, D, d } = instance;
+    const c = fieldsOf(instance);
+    const y = c[0]!,
+      M = c[1]!,
+      D = c[2]!,
+      d = c[7]!;
     const days = unit === "w" ? (d - weekStart + 7) % 7 : unit === "M" ? D - 1 : 0;
-    const begin = epoch - days * 864e5 - timeOf(instance);
+    const begin = epoch - days * 864e5 - timeOf(c);
     const until = begin + 864e5 * (unit === "w" ? 7 : unit === "M" ? daysInMonth(y, M) : 1);
 
     if (sameWindow(instance, begin, which === 1 ? begin : until, 1.728e8))

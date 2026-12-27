@@ -1509,6 +1509,17 @@ describe("Range packs", () => {
     ["tr",{"year":"numeric","month":"numeric","day":"numeric"},"2027-03-05T09:05Z","2027-03-05T11:30Z","05.03.2027"],
     ["hi",{"dateStyle":"medium"},"2027-08-15T10:00Z","2027-10-20T12:00Z","15 अग॰ – 20 अक्टू॰ 2027"],
     ["de",{"hour":"numeric","minute":"2-digit"},"2027-01-05T09:05Z","2027-01-05T09:05Z","9:05"],
+    ["ar",{"month":"short","day":"numeric","weekday":"short"},"2027-01-05T10:00Z","2027-01-07T10:00Z","الثلاثاء، 5 – الخميس، 7 يناير"],
+    ["de",{"month":"short","day":"numeric","weekday":"short"},"2027-01-05T10:00Z","2027-01-07T10:00Z","Di., 5.\u2009–\u2009Do., 7. Jan."],
+    ["gu",{"month":"short","day":"numeric","weekday":"short"},"2027-01-05T10:00Z","2027-01-07T10:00Z","મંગળ, 5 જાન્યુ – ગુરુ, 7 જાન્યુ"],
+    ["fa",{"month":"short","day":"numeric","weekday":"short"},"2027-01-05T10:00Z","2028-06-07T10:00Z","سه‌شنبه ۱۵ دی تا چهارشنبه ۱۸ خرداد"],
+    ["ja",{"month":"short","day":"numeric","weekday":"short"},"2027-01-05T10:00Z","2027-01-07T10:00Z","01/05(火)～01/07(木)"],
+    ["lt",{"month":"short","day":"numeric","weekday":"short"},"2027-01-05T10:00Z","2027-01-07T10:00Z","01-05, an\u2009–\u200901-07, kt"],
+    ["bg",{"hour":"numeric"},"2027-03-05T00:05Z","2027-03-05T00:30Z","00 ч."],
+    ["de",{"hour":"2-digit"},"2027-03-05T00:05Z","2027-03-05T23:30Z","00–23 Uhr"],
+    ["hi",{"hour":"numeric"},"2027-03-05T00:05Z","2027-03-05T00:30Z","12 am"],
+    ["zh-Hant-HK",{"hour":"numeric"},"2027-03-05T00:00Z","2027-03-06T12:00Z","5/3/2027\u2009上午12時\u2009–\u20096/3/2027\u2009下午12時"],
+    ["zh-Hans-SG",{"timeStyle":"short"},"2027-03-05T00:05Z","2027-03-05T23:30Z","上午12:05至下午11:30"],
     ["ar-IQ",{"era":"short","year":"numeric","month":"short"},"2027-03-05T10:00Z","2028-10-05T12:00Z","آذار ٢٠٢٧ – تشرين\u00A0الأول ٢٠٢٨ م"],
     ["el",{"era":"short","year":"numeric","month":"short"},"2027-05-05T10:00Z","2027-08-05T12:00Z","Μάι 2027 μ.Χ. - Αύγ 2027 μ.Χ."],
     ["zh-MO",{"hour":"numeric","minute":"numeric"},"2027-03-05T23:05Z","2027-03-05T23:30Z","下午11:05至11:30"],
@@ -1637,6 +1648,18 @@ describe("Range packs", () => {
         expect(spaces(await written(tag, style, pair))).toBe(spaces(text));
       }
     );
+
+  // NOTE: A month alone is written apart from a month with a day. Chromium has no data for Somali.
+  // cspell:disable
+  it.skipIf(/Chrome\//.test(globalThis.navigator?.userAgent ?? "")).each([
+    ["so", "2027-09-05T12:00Z"],
+    ["so-KE", "2027-09-05T14:30Z"],
+  ])("should write %s's month alone as CLDR does with its pack", async (tag, end) => {
+    const range = (await packed(yuga, tag)).interval(yuga.utc("2027-09-05T09:05Z"), yuga.utc(end));
+
+    expect(range.locale(tag).formatRange({ month: "long" })).toBe("Sebteembar");
+  });
+  // cspell:enable
 
   // NOTE: CLDR writes the dash between thin spaces here (Chromium's, Firefox's and Safari's data has
   // plain ones: a pack's `t` has the places and keys they are written in, by the tag, then the

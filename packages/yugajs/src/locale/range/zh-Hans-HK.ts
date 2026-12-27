@@ -8,6 +8,7 @@ export default <yuga.RangePack>{
     ".Fs": "||||||1年3月D日X PH:N",
     ".sH": "|||K:N–K:N|~|~|J:N",
     Bj1: "||||PH时至H时",
+    E3M3d1: "D/3/1W至D/3/1W|3/DW至3/DW|~|3月D日W|~|~|~",
     E4M4d1: "D/3/1X至D/3/1X|3/DX至3/DX|~|3月D日X|~|~|~",
     G3y1M3: "G1-4 – 1-4|~",
     H2m2: "|||K:N–K:N|~|~",
