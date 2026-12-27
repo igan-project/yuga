@@ -196,6 +196,7 @@ describe("main", () => {
     const nested = write(root, "nested/build/a.js", dayjsFile());
     runGit(`${root}/nested`, "init", "-q");
     const broken = write(root, "broken/build/a.js", dayjsFile());
+    // cspell:ignore gitdir
     write(root, "broken/.git", "gitdir: /nowhere\n");
     const { out } = await codemod(root);
     expect(read(`${root}/src/build/setup.js`)).not.toContain("dayjs/plugin");
