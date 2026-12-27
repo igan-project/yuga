@@ -72,6 +72,17 @@ const PARTS =
   /(?<!\d)(-?(?:\d{13}|\d{10}))(?!\d)|(?<!\d)(\d{1,4})([/.-])(\d{1,2})\3(\d{1,4})(?!\d)|(?<!\d)(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?|^(\d{1,2})([/. -])(\d{1,4})(?=\s|$)|(?<!\d)(\d{4})(\d{2})(\d{2})(?!\d)|(?<=\s)(\d{1,2})\.(\d{2})(?!\d)|[+-](?:0\d|1[0-4])(:?)[0-5]\d(?!\d)|\d+|\p{L}+/gu;
 
 /**
+ * From a position: what may still change the lower case of the text before it (Greek's final sigma
+ * looks past dots and marks for a letter).
+ */
+const REACH = /\p{Case_Ignorable}*[^]/uy;
+
+/**
+ * A number right before a position (spaces, commas and dots between).
+ */
+const AFTER_NUMBER = /(?<=\d[\s,.]*)/y;
+
+/**
  * Text between the parts, a `[` is a literal in brackets (`"[[]"`), the format has no other way.
  */
 const literal = (text: string) => text.replace(/\[/g, "[[]");
@@ -196,8 +207,12 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
           longest = [...map.keys()].toSorted((a, b) => b.length - a.length);
         }
 
+        // NOTE: perf, only as much text as a name and the character after it can reach, a copy of
+        // all the rest for every part makes long text quadratic.
+        REACH.lastIndex = at + longest[0]!.length + 1;
+        const to = REACH.test(text) ? REACH.lastIndex : text.length;
         // NOTE: Every kind of space is the same (`Intl` writes "p.\u00A0m." and "9:20\u202Fpm").
-        const rest = text.slice(at).toLowerCase().replace(/\s/g, " ");
+        const rest = text.slice(at, to).toLowerCase().replace(/\s/g, " ");
         const key = longest.find(
           (name) => rest.startsWith(name) && !/\p{L}/u.test(rest[name.length] ?? "")
         );
@@ -206,7 +221,7 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
       };
       // NOTE: Whether a number or a month name is right after a name (or a number right before it).
       const near = (at: number, length: number) =>
-        /\d[\s,.]*$/.test(text.slice(0, at)) ||
+        ((AFTER_NUMBER.lastIndex = at), AFTER_NUMBER.test(text)) ||
         /^[\s,.]*\d/.test(text.slice(at + length)) ||
         nameAt(at + length + /^[\s,.]*/.exec(text.slice(at + length))![0].length)?.[0][0] === "M";
       // NOTE: The meridiem after a position (and the space before it): what it is in the format and

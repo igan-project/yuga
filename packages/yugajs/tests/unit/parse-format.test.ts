@@ -884,6 +884,47 @@ describe("parseFormat mutation gaps", () => {
   });
 });
 
+describe("long text", () => {
+  const filler = "see you there, ".repeat(400);
+  const literals = "[see] [you] [there], ".repeat(400);
+
+  it("should read a date at the start", () => {
+    expect(yuga.parseFormat(`Thursday, February 6th, 2014 9:20pm ${filler}`)).toBe(
+      `dddd, MMMM Do, YYYY h:mma ${literals}`
+    );
+  });
+
+  it("should read a date in the middle", () => {
+    expect(yuga.parseFormat(`${filler}February 6th, 2014 ${filler}`)).toBe(
+      `${literals}MMMM Do, YYYY ${literals}`
+    );
+  });
+
+  it("should read a date at the end", () => {
+    expect(yuga.parseFormat(`${filler}Thu 6 Feb 2014`)).toBe(`${literals}ddd D MMM YYYY`);
+  });
+
+  it("should read a short weekday next to a number past many separators", () => {
+    const gap = ", ".repeat(400);
+
+    expect(yuga.parseFormat(`6${gap}we`)).toBe(`H${gap}dd`);
+  });
+
+  // cspell:ignore ΟΔΟΣ
+  it("should lower the case of a Greek name by the letter past a long run of dots", () => {
+    const months = "ΟΔΟΣ Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+    const weekdays = "Sun Mon Tue Wed Thu Fri Sat".split(" ");
+
+    yuga.define({ locales: { "x-sigma": { name: "x-sigma", months, weekdays } } });
+    const dots = ".".repeat(400);
+
+    expect([
+      yuga.parseFormat(`1 ΟΔΟΣ${dots} 2024`, { locale: "x-sigma" }),
+      yuga.parseFormat(`1 ΟΔΟΣ${dots}α 2024`, { locale: "x-sigma" }),
+    ]).toEqual([`D MMMM${dots} YYYY`, `M [ΟΔΟΣ]${dots}[α] YYYY`]);
+  });
+});
+
 describe("a pack's parent in an older ICU", () => {
   it("should read the day and month in the parent's order", () => {
     inOlder(["en-gb"], () => {
