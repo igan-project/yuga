@@ -82,6 +82,8 @@ export type Yuga = ReturnType<typeof yuga>;
   a package imports from another stays an import of that package. A custom plugin (one with no
   addon) another package extends gets a TODO at each call of the methods read from its source, else
   one in the module of each package that may share it.
+- The import of the module ends as the file's own relative imports do, else as its `tsconfig.json`
+  needs: `./yuga.js` in an ES module of a `node16` or `nodenext` project, `./yuga` for a bundler.
 - A later run adds the missing addons to a module the codemod wrote. A module you wrote is never
   changed: the run lists the addons to add and exits with 1.
 - A plugin's config is copied as written. If it uses a local variable, import it in the module.

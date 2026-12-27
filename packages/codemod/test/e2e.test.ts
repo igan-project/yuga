@@ -298,3 +298,68 @@ describe("end to end, a workspace", () => {
     120_000
   );
 });
+
+const resolved = fileURLToPath(new URL("./.e2e-project/resolved/", import.meta.url));
+
+const nodenext: Record<string, string> = {
+  "package.json": `{ "name": "@acme/node", "type": "module" }`,
+  "tsconfig.json": `{ "compilerOptions": { "strict": true, "module": "nodenext", "types": [], "rootDir": "src", "outDir": "out" }, "include": ["src"] }`,
+  "src/main.ts": `import dayjs from "dayjs";\n\nconsole.log(dayjs("2024-05-15").add(1, "day").format("YYYY-MM-DD"));\n`,
+};
+const bundler: Record<string, string> = {
+  "package.json": `{ "name": "@acme/web", "type": "module" }`,
+  "tsconfig.json": `{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [], "noEmit": true }, "include": ["src"] }`,
+  "src/main.ts": nodenext["src/main.ts"]!,
+};
+
+const writeProject = (root: string, files: Record<string, string>): void => {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(`${root}${path}`), { recursive: true });
+    writeFileSync(`${root}${path}`, text);
+  }
+};
+
+const check = (root: string): void => {
+  mkdirSync(`${root}node_modules`, { recursive: true });
+  symlinkSync(
+    fileURLToPath(new URL("../../yugajs/", import.meta.url)),
+    `${root}node_modules/yugajs`
+  );
+  const compiler = fileURLToPath(new URL("../node_modules/typescript/bin/tsc", import.meta.url));
+  sh(process.execPath, [compiler, "-p", "."], root);
+};
+
+describe("end to end, module resolution", () => {
+  afterAll(() => rmSync(resolved, { recursive: true, force: true }));
+
+  test.each([
+    ["nodenext", { "": nodenext }],
+    ["bundler", { "": bundler }],
+    ["monorepo", { "packages/node/": nodenext, "packages/web/": bundler }],
+  ])(
+    "a %s project compiles with tsc after the codemod",
+    async (name, parts) => {
+      const root = `${resolved}${name}/`;
+      writeProject(root, {
+        "package.json": `{ "type": "module", "workspaces": ["packages/*"] }`,
+      });
+      for (const [at, files] of Object.entries(parts)) {
+        writeProject(`${root}${at}`, files);
+      }
+      expect(await main([root], () => {})).toBe(0);
+      for (const [at, files] of Object.entries(parts)) {
+        check(`${root}${at}`);
+        const extension = files === nodenext ? ".js" : "";
+        expect(readFileSync(`${root}${at}src/main.ts`, "utf8")).toContain(
+          `from "./yuga${extension}";`
+        );
+      }
+    },
+    60_000
+  );
+
+  test("the nodenext output runs as Node.js loads it", () => {
+    const root = `${resolved}nodenext/`;
+    expect(sh(process.execPath, ["out/main.js"], root)).toBe("2024-05-16\n");
+  });
+});

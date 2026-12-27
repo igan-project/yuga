@@ -1,4 +1,4 @@
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import type {
   API,
   ASTPath,
@@ -35,7 +35,7 @@ import type {
 } from "jscodeshift";
 import { links, plugins, types } from "./mapping.ts";
 import { isAbsoluteSpecifier, specifierOf, type Install } from "./module.ts";
-import { packageOf, resolveImport } from "./resolve.ts";
+import { importStyle, packageOf, resolveImport } from "./resolve.ts";
 import { exportsOf, isModule, suspectedWrapper, unwrap, type Wrappers } from "./wrappers.ts";
 
 /**
@@ -284,7 +284,16 @@ export default function transform(
   const root = j(file.source);
   let changed = false;
   // NOTE: Where the file imports `yuga` from: the configured module, or yugajs when there is none.
-  const yugaSource = configured === undefined ? "yugajs" : specifierOf(file.path, configured);
+  const yugaSource =
+    configured === undefined
+      ? "yugajs"
+      : specifierOf(
+          file.path,
+          configured,
+          importStyle(file.path, specifiersOf(file.source), options.files ?? [], (path) =>
+            specifiersOf(readFileSync(path, "utf8"))
+          )
+        );
 
   // --- Helpers ------------------------------------------------------------------------------
 
@@ -2512,10 +2521,17 @@ export default function transform(
     const first = anchor?.path;
     if (first) {
       const statement = first.node.type === "VariableDeclarator" ? first.parent : first;
-      const comments = statement.node.comments;
+      // NOTE: A Day.js import that stays keeps its TODOs: a second run finds them there.
+      const stays =
+        first.node.type === "ImportDeclaration" && !dayjsDeclarations.includes(statement);
+      const comments: Comments = statement.node.comments ?? [];
+      const kept = stays ? comments.filter((comment) => comment.value.includes(TODO)) : [];
       if (created.length > 0) {
-        created[0]!.comments = [...(comments ?? []), ...(created[0]!.comments ?? [])];
-        statement.node.comments = undefined;
+        created[0]!.comments = [
+          ...comments.filter((comment) => !kept.includes(comment)),
+          ...(created[0]!.comments ?? []),
+        ];
+        statement.node.comments = kept;
         statement.insertBefore(...created);
       }
     } else if (created.length > 0) {

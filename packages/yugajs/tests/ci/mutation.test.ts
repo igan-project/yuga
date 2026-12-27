@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
+  outcome,
   partition,
   patterns,
   pieces,
+  progress,
   statements,
   weights,
   type Piece,
@@ -38,6 +40,33 @@ describe("statements", () => {
   it("should split at top-level statements and class members, never inside a function", () => {
     // NOTE: Line 12 is a member of the class, 14 is in a method and 21 in a function.
     expect(statements(source)).toEqual([3, 7, 12, 18]);
+  });
+});
+
+describe("statements of an addon", () => {
+  it("should split an addon's function at its statements, never inside them", () => {
+    const addon = [
+      "const addon = defineAddon<undefined, Id>(",
+      "  (__, Yuga) => {",
+      "    const a = 1;",
+      "",
+      "    // NOTE: b.",
+      "    const b = () => {",
+      "      const c = 2;",
+      "",
+      "      return c;",
+      "    };",
+      "  }",
+      ");",
+      "",
+      "export function f() {",
+      "  const d = 1;",
+      "",
+      "    return d;",
+      "}",
+    ].join("\n");
+
+    expect(statements(addon)).toEqual([5, 14]);
   });
 });
 
@@ -111,6 +140,45 @@ describe("patterns", () => {
         () => 10
       )
     ).toEqual(["src/a.ts", "src/b.ts:11-20"]);
+  });
+});
+
+describe("progress", () => {
+  it("should read the last progress line of the output, null without one", () => {
+    expect(
+      progress(
+        "0% (remaining: n/a) 1/99 Mutants tested (0 survived)\n5% 12/99 Mutants tested (1 survived)"
+      )
+    ).toEqual({ tested: 12, total: 99 });
+    // NOTE: Piped, Stryker's reporter appends lines without "Mutants".
+    expect(progress("Mutation testing 4% (remaining: ~3m) 248/1932 tested (6 survived)")).toEqual({
+      tested: 248,
+      total: 1932,
+    });
+    expect(progress("Instrumented 259 source file(s)")).toBeNull();
+  });
+});
+
+describe("outcome", () => {
+  it("should pass a run stopped at the time limit that tested something, saying how much", () => {
+    expect(outcome({ status: 130, interrupted: true, tested: 1254, total: 9976 })).toEqual({
+      code: 0,
+      message:
+        "Stopped at the time limit: 1254 of 9976 mutants tested (12%). Their results are saved, the next run goes on from there.",
+    });
+  });
+
+  it("should fail a run stopped at the time limit before any mutant", () => {
+    expect(outcome({ status: 130, interrupted: true, tested: 0, total: 0 })).toEqual({
+      code: 1,
+      message: "Stopped at the time limit before any mutant was tested.",
+    });
+  });
+
+  it("should keep Stryker's exit code when it ended on its own", () => {
+    expect(outcome({ status: 0, interrupted: false, tested: 9, total: 9 }).code).toBe(0);
+    expect(outcome({ status: 1, interrupted: false, tested: 3, total: 9 }).code).toBe(1);
+    expect(outcome({ status: null, interrupted: false, tested: 0, total: 0 }).code).toBe(1);
   });
 });
 

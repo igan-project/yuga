@@ -1956,3 +1956,15 @@ describe("transform, re-exported types of other names", () => {
     );
   });
 });
+
+describe("transform, a second run", () => {
+  // NOTE: `run` itself runs every source twice.
+  test.each([
+    `export type { Dayjs, OpUnitType } from "dayjs";\nexport * from "dayjs";\n`,
+    `export type { OpUnitType } from "dayjs";\nexport * from "dayjs";\n`,
+    `export type { Dayjs, OpUnitType };\nimport dayjs, { type Dayjs, type OpUnitType } from "dayjs";\nexport * from "dayjs";\n`,
+    `import { type Dayjs, type OpUnitType } from "dayjs";\nexport type { Dayjs, OpUnitType };\nexport * from "dayjs";\n`,
+  ])("adds no TODO to %s", (source) => {
+    expect(run(source).output).toContain("TODO(yuga):");
+  });
+});

@@ -36,6 +36,13 @@ export const run = (
   // NOTE: Every TODO the transform reports is a comment in the output, none is lost with a node.
   if (output !== undefined) {
     expect(count(output) - count(source)).toBe(reports.length);
+    // NOTE: A second run changes nothing, over every source of the tests.
+    const second = transform(
+      { path, source: output },
+      { jscodeshift: j, j, stats: () => {}, report: () => {} },
+      { module: options.module }
+    );
+    expect(second ?? output).toBe(output);
   }
   return { output, reports };
 };

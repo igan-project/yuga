@@ -25,9 +25,17 @@ const fileOf = (path: string): string | undefined => {
   return candidates.find(isFile);
 };
 
+interface CompilerOptions {
+  baseUrl?: string;
+  paths?: Record<string, string[]>;
+  module?: string;
+  moduleResolution?: string;
+  allowImportingTsExtensions?: boolean;
+}
+
 interface Config {
   extends?: string | string[];
-  compilerOptions?: { baseUrl?: string; paths?: Record<string, string[]> };
+  compilerOptions?: CompilerOptions;
   references?: { path: string }[];
 }
 
@@ -115,6 +123,7 @@ export const foldersUp = (folder: string): string[] => {
  */
 interface Manifest {
   name?: string;
+  type?: string;
   workspaces?: string[] | { packages?: string[] };
   exports?: Exported;
   source?: string;
@@ -373,4 +382,123 @@ export const resolveImport = (from: string, specifier: string): string | undefin
   }
   const found = packageImport(from, specifier);
   return found && entryOf(found.folder, found.subpath);
+};
+
+/**
+ * The config a `extends` or a reference of the one in `folder` names: a path, or a package's file.
+ */
+const configAt = (folder: string, name: string): string | undefined => {
+  const bases = name.startsWith(".")
+    ? [resolve(folder, name)]
+    : foldersUp(folder).map((each) => join(each, "node_modules", name));
+  return bases
+    .flatMap((base) => [base, `${base}.json`, join(base, "tsconfig.json")])
+    .find((file) => file.endsWith(".json") && isFile(file));
+};
+
+const readConfig = (file: string): Config => {
+  try {
+    return parseJsonc(readFileSync(file, "utf8"));
+  } catch {
+    return {};
+  }
+};
+
+/**
+ * The compiler options of a config, over those it extends. One that only holds `references` (a
+ * solution) takes the module of the first of them that names one.
+ */
+const optionsOf = (file: string, seen: Set<string>): CompilerOptions => {
+  if (seen.has(file)) {
+    return {};
+  }
+  seen.add(file);
+  const json = readConfig(file);
+  const folder = dirname(file);
+  const read = (name: string): CompilerOptions => {
+    const target = configAt(folder, name);
+    return target === undefined ? {} : optionsOf(target, seen);
+  };
+  const options: CompilerOptions = {};
+  for (const name of [json.extends ?? []].flat()) {
+    Object.assign(options, read(name));
+  }
+  Object.assign(options, json.compilerOptions);
+  if (options.module === undefined && options.moduleResolution === undefined) {
+    for (const { path } of json.references ?? []) {
+      const referenced = read(path.startsWith(".") ? path : `./${path}`);
+      if (referenced.module !== undefined || referenced.moduleResolution !== undefined) {
+        return { ...referenced, ...options };
+      }
+    }
+  }
+  return options;
+};
+
+const codeFile = /\.[cm]?[jt]sx?$/;
+
+/**
+ * How a file's relative imports of code end: in TypeScript's extension, in JavaScript's, or in
+ * none.
+ */
+const writtenStyle = (
+  file: string,
+  specifiers: readonly string[]
+): "ts" | "js" | "none" | undefined => {
+  const relatives = specifiers.filter((specifier) => /^\.{1,2}\//.test(specifier));
+  if (relatives.some((specifier) => /\.[cm]?tsx?$/.test(specifier))) {
+    return "ts";
+  }
+  if (relatives.some((specifier) => /\.[cm]?jsx?$/.test(specifier))) {
+    return "js";
+  }
+  // NOTE: `./styles.css` says nothing, `./date.service` is code with no extension.
+  return relatives.some((specifier) => {
+    const target = fileOf(resolve(dirname(file), specifier));
+    return target !== undefined && codeFile.test(target) && !specifier.endsWith(target);
+  })
+    ? "none"
+    : undefined;
+};
+
+/**
+ * Whether Node.js loads the file as an ES module.
+ */
+const isModuleFile = (file: string): boolean =>
+  /\.m[jt]s$/.test(file) ||
+  (!/\.c[jt]s$/.test(file) && manifestOf(packageOf(file) || dirname(file))?.type === "module");
+
+/**
+ * The extension an import added to `file` ends with: as its own relative imports end, else as its
+ * `tsconfig.json` needs (`node16` and `nodenext` load ES modules by their full path). `undefined`
+ * leaves it to the default: none for TypeScript.
+ *
+ * @param specifiersIn - What a file imports.
+ */
+export const importStyle = (
+  file: string,
+  specifiers: readonly string[],
+  files: readonly string[],
+  specifiersIn: (path: string) => string[]
+): "ts" | "js" | undefined => {
+  const own = writtenStyle(file, specifiers);
+  if (own !== undefined) {
+    return own === "none" ? undefined : own;
+  }
+  const config = foldersUp(dirname(resolve(file)))
+    .map((folder) => join(folder, "tsconfig.json"))
+    .find(isFile);
+  // NOTE: A source that isn't a file (a jscodeshift run over text) belongs to no project.
+  if (config === undefined || !isFile(file)) {
+    return undefined;
+  }
+  const options = optionsOf(config, new Set());
+  if (
+    options.allowImportingTsExtensions &&
+    files.some((each) => isFile(each) && writtenStyle(each, specifiersIn(each)) === "ts")
+  ) {
+    return "ts";
+  }
+  const node = /^node(16|18|20|next)$/i.test(options.moduleResolution ?? options.module ?? "");
+  return node && isModuleFile(file) ? "js" : undefined;
 };

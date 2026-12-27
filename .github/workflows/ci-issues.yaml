@@ -59,8 +59,8 @@ jobs:
         with:
           node-version-file: ".nvmrc"
 
-      # NOTE: Node.js's built-ins only, no packages to install. The milestone is the open one due
-      # first, or the lowest version (`pickMilestone`).
+      # NOTE: Node.js's built-ins only, no packages to install. The milestone is yugajs's open one
+      # (titled by its version, `v0.5.1`) due first, or the lowest version (`pickMilestone`).
       - name: Open Issues 🐛
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
