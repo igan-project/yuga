@@ -1,3 +1,4 @@
+// cspell:ignore timedout
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   areaOf,
@@ -9,6 +10,7 @@ import {
   marker,
   markersOf,
   maxBody,
+  mutationFailure,
   mutationIssue,
   parseJUnit,
   pickMilestone,
@@ -252,10 +254,13 @@ describe("plan", () => {
         workflow: "mutation",
         pipeline: 5,
         commit: "def456",
+        total: 100,
         jobs: Array.from({ length: 100 }, (_, index) => ({
           name: `mutation-${index}`,
           url: "https://app.circleci.com/jobs/3",
-          error: "e".repeat(10_000),
+          status: "failed",
+          step: null,
+          output: "e".repeat(10_000),
         })),
       }),
     ].map(({ body }) => body);
@@ -393,28 +398,97 @@ describe("areaOf", () => {
   });
 });
 
-describe("mutationIssue", () => {
-  it("should open one issue for a failed run, with its jobs and errors", () => {
-    const action = mutationIssue({
-      workflow: "mutation-static",
-      pipeline: 5,
-      commit: "def456",
-      jobs: [
+// NOTE: Excerpts of the outputs of CircleCI pipeline 2540's jobs 24382 (timed out) and 24384.
+const replay = "pnpm mutation --mutate 'src/addons/chronology/days.ts,src/locale/af.ts'";
+const timedOut = {
+  name: "mutation-1",
+  url: "https://app.circleci.com/jobs/24382",
+  status: "failed",
+  step: { name: "Mutation Testing (part 1 of 4)", timedout: true, run_time_millis: 3_593_075 },
+  output: [
+    `Part 1 of 4. Replay: ${replay}`,
+    "Mutation testing  [] 6% (elapsed: ~51m, remaining: ~11h 29m) 1255/9976 Mutants tested (120 survived, 18 timed out)",
+    "context deadline exceeded",
+  ].join("\n"),
+};
+const brokenRun = {
+  name: "mutation-3",
+  url: "https://app.circleci.com/jobs/24384",
+  status: "failed",
+  step: { name: "Mutation Testing (part 3 of 4)", run_time_millis: 130_133 },
+  output: [
+    "\u001B[31m02:08:20 (243) ERROR DryRunExecutor\u001B[39m One or more tests failed in the initial test run:",
+    "\tA COUNT rule ends in 9999 (#567) > should agree on the end of yearly",
+    "\t\tTest timed out in 30000ms.",
+    'If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".',
+    "02:08:20 (243) ERROR Stryker There were failed tests in the initial test run.",
+  ].join("\n"),
+};
+
+describe("mutationFailure", () => {
+  it("should read how far a part that ran out of time got, and its replay command", () => {
+    expect(mutationFailure(timedOut)).toMatchObject({
+      reason: "time",
+      tested: "1255 of 9976",
+      survived: "120",
+      minutes: 60,
+      replay,
+      files: ["src/addons/chronology/days.ts", "src/locale/af.ts"],
+    });
+  });
+
+  it("should read the test that failed the first test run, with its error", () => {
+    expect(mutationFailure(brokenRun)).toMatchObject({
+      reason: "initial",
+      tested: null,
+      replay: null,
+      files: null,
+      tests: [
         {
-          name: "mutation-static-3",
-          url: "https://app.circleci.com/jobs/3",
-          error: "ConfigError: boom",
+          name: "A COUNT rule ends in 9999 (#567) > should agree on the end of yearly",
+          error: ["Test timed out in 30000ms."],
         },
       ],
     });
+  });
+});
+
+const issueOf = (jobs: Parameters<typeof mutationIssue>[0]["jobs"]) =>
+  mutationIssue({ workflow: "mutation", pipeline: 5, commit: "def456", total: 4, jobs });
+
+describe("mutationIssue", () => {
+  it("should say why the run failed, in its title and cause, with a row for each part", () => {
+    const action = issueOf([timedOut, brokenRun]);
 
     expect(action.type === "create" && [action.title, action.labels]).toEqual([
-      "Mutation: the mutation-static run failed",
+      "Mutation: 1 of 4 parts ran into the time limit, 1 failed the first test run (mutation)",
       ["bug", "mutation"],
     ]);
-    expect(action.body).toContain("ConfigError: boom");
+    expect(action.body).toContain(
+      "**Cause:** 1 of 4 parts ran into CircleCI's time limit, 1 failed Stryker's first test run."
+    );
+    expect(action.body).toContain(
+      "| [mutation-1](https://app.circleci.com/jobs/24382) | ran into the time limit | 1255 of 9976 | 60 min | 120 |"
+    );
+    expect(action.body).toContain("Test timed out in 30000ms.");
+    expect(action.body).toContain(replay);
     expect(action.body).toContain("CircleCI pipeline 5");
-    expect(doneOf(action.body)).toEqual([doneMarker(5, "mutation:mutation-static")]);
+    expect(doneOf(action.body)).toEqual([doneMarker(5, "mutation:mutation")]);
+  });
+
+  it("should leave the cause unknown for output that says none, with its end", () => {
+    const action = issueOf([{ ...brokenRun, output: "Killed" }]);
+
+    expect(action.type === "create" && action.title).toBe("Mutation: the mutation run failed");
+    expect(action.body).toContain("**Cause:** unknown");
+    expect(action.body).toContain("Killed");
+  });
+
+  it("should never cut a replay command", () => {
+    const command = `pnpm mutation --mutate '${"src/locale/af.ts,".repeat(500)}src/a.ts'`;
+    const action = issueOf([{ ...timedOut, output: `Part 1 of 4. Replay: ${command}` }]);
+
+    expect(action.body).toContain(command);
   });
 });
 
@@ -434,6 +508,22 @@ describe("pickMilestone", () => {
       pickMilestone([milestone("v0.10.0"), milestone("v0.4.0"), milestone("v1.0.0")])?.title
     ).toBe("v0.4.0");
     expect(pickMilestone([])).toBeNull();
+  });
+
+  it("should take yugajs's only, whatever another package's version or due date", () => {
+    const codemod = milestone("codemod v0.2.0");
+
+    expect(pickMilestone([milestone("v0.6.0"), codemod, milestone("v0.5.1")])?.title).toBe(
+      "v0.5.1"
+    );
+    expect(
+      pickMilestone([
+        milestone("codemod v0.2.0", "2027-01-01T00:00:00Z"),
+        milestone("v0.6.0", "2027-03-01T00:00:00Z"),
+        milestone("v0.5.1"),
+      ])?.title
+    ).toBe("v0.6.0");
+    expect(pickMilestone([codemod, milestone("v0.5.1 docs"), milestone("Backlog")])).toBeNull();
   });
 
   it("should skip pre-releases, due or not", () => {

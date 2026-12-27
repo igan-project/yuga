@@ -10,7 +10,8 @@ version: 2.1
 #
 # Static mutants rerun the whole unit project each, about 27 job-hours on `large` in all (estimated),
 # so the run is split in 45 parts (`mutation.ts`) of about 35 minutes, under the Free plan's 1-hour
-# job limit. The Free plan runs 30 jobs at once, CircleCI queues the rest. The reports (HTML, JSON,
+# job limit (a part past 50 minutes is stopped and keeps its results, see `mutation.ts`). The
+# Free plan runs 30 jobs at once, CircleCI queues the rest. The reports (HTML, JSON,
 # and the costs that tune the split) are each job's artifacts. A failed job (Stryker couldn't run)
 # opens an issue (`.github/workflows/ci-issues.yaml`); a low score doesn't fail it. The executor and
 # command are `mutation.yml`'s too, keep them in sync.
@@ -50,7 +51,9 @@ jobs:
             - mutation-static-v1-main-<< parameters.part >>-of-45-
       - run:
           name: Mutation Testing (part << parameters.part >> of 45) 🧬
-          # NOTE: Stryker prints its progress every few seconds, a stuck run hits the job's limit.
+          # NOTE: `mutation.ts` interrupts Stryker after 50 minutes, keeping its results for the next
+          # run. The initial test run prints nothing for about 10 minutes, CircleCI's default limit.
+          no_output_timeout: 20m
           working_directory: packages/yugajs
           command: node ../../.circleci/mutation.ts static 3 45 << parameters.part >>
       # NOTE: `{{ epoch }}`, a new key each run: a weekly run on the same commit saves its results too.

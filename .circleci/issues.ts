@@ -449,30 +449,144 @@ export async function post(
 }
 
 /**
+ * A failed mutation job: its step that failed or timed out, and that step's output (CircleCI keeps
+ * its end only, past 400,000 characters).
+ */
+export interface MutationJob {
+  readonly name: string;
+  readonly url: string;
+  readonly status: string;
+  readonly step: {
+    readonly name: string;
+    readonly timedout?: boolean | null;
+    readonly run_time_millis?: number | null;
+  } | null;
+  readonly output: string;
+}
+
+/**
+ * What a mutation job's output says of it: nothing it can't read.
+ */
+export function mutationFailure(job: MutationJob) {
+  // eslint-disable-next-line no-control-regex
+  const output = job.output.replaceAll(/\u001B\[[\d;]*[A-Za-z]/g, "");
+  const initial = /failed in the initial test run:\n([\s\S]*?)\n(?:If this is|.*\bERROR\b)/.exec(
+    output
+  );
+  const tests: { name: string; error: string[] }[] = [];
+
+  // NOTE: Stryker indents a test's name once, and its error's lines twice.
+  for (const line of initial?.[1]?.split("\n") ?? []) {
+    if (/^\t[^\t]/.test(line)) tests.push({ name: line.slice(1), error: [] });
+    else tests.at(-1)?.error.push(line.replace(/^\t\t/, ""));
+  }
+
+  const progress = [...output.matchAll(/(\d+)\/(\d+) (?:Mutants )?tested \((\d+) survived/g)].at(
+    -1
+  );
+  const replay = /Replay: (pnpm \S+ --mutate '[^'\n]*')/.exec(output)?.[1] ?? null;
+  const millis = job.step?.run_time_millis;
+
+  return {
+    name: job.name,
+    url: job.url,
+    reason: <keyof typeof reasons>(initial ? "initial" : job.step?.timedout ? "time" : "unknown"),
+    tested: progress ? `${progress[1]} of ${progress[2]}` : null,
+    survived: progress?.[3] ?? null,
+    minutes: millis ? Math.round(millis / 60_000) : null,
+    tests,
+    replay,
+    files: replay ? /--mutate '([^']*)'/.exec(replay)![1]!.split(",") : null,
+    // NOTE: The end of the output, when it says no reason itself.
+    log: output.split("\n").slice(-30).join("\n").trim() || `The job's status is ${job.status}.`,
+  };
+}
+
+const reasons = {
+  time: ["ran into the time limit", "ran into CircleCI's time limit"],
+  initial: ["failed the first test run", "failed Stryker's first test run"],
+  unknown: ["failed for an unknown reason", "failed for an unknown reason"],
+} as const;
+
+const details = (summary: string, text: string) => [
+  `<details><summary>${summary}</summary>`,
+  "",
+  "```",
+  text,
+  "```",
+  "",
+  "</details>",
+  "",
+];
+
+/**
  * The issue of a failed mutation run.
  */
 export function mutationIssue(run: {
   readonly workflow: string;
   readonly pipeline: number;
   readonly commit: string;
-  readonly jobs: ReadonlyArray<{
-    readonly name: string;
-    readonly url: string;
-    readonly error: string;
-  }>;
+  readonly total: number;
+  readonly jobs: ReadonlyArray<MutationJob>;
 }): Action {
+  const failed = run.jobs.map(mutationFailure);
+  const counts = (["time", "initial", "unknown"] as const)
+    .map((reason) => ({ reason, count: failed.filter((part) => part.reason === reason).length }))
+    .filter(({ count }) => count > 0);
+  const known = counts.some(({ reason }) => reason !== "unknown");
+  const sentence = (long: 0 | 1) =>
+    counts
+      .map(({ reason, count }, index) =>
+        index
+          ? `${count} ${reasons[reason][long]}`
+          : `${count} of ${run.total} parts ${reasons[reason][long]}`
+      )
+      .join(", ");
+
   return {
     type: "create",
-    title: `Mutation: the ${run.workflow} run failed`,
+    title: known
+      ? `Mutation: ${sentence(0)} (${run.workflow})`
+      : `Mutation: the ${run.workflow} run failed`,
     body: bodyOf(
       [
-        `Stryker couldn't run in ${run.jobs.length} job(s) of the \`${run.workflow}\` workflow (a low score doesn't fail it).`,
+        `Stryker didn't finish in ${run.jobs.length} of ${run.total} job(s) of the \`${run.workflow}\` workflow (a low score doesn't fail it).`,
         "",
-        "**Cause:** unknown",
+        `**Cause:** ${known ? `${sentence(1)}.` : "unknown"}`,
         "",
         `**Found by:** the ${run.workflow} run`,
         "",
-        ...run.jobs.flatMap(({ name, url, error }) => [`[${name}](${url}):`, "", fence(error), ""]),
+        "| Part | What happened | Mutants tested | Time | Survived |",
+        "| --- | --- | --- | --- | --- |",
+        ...failed.map(
+          (part) =>
+            `| [${part.name}](${part.url}) | ${reasons[part.reason][0]} | ${part.tested ?? ""} | ${part.minutes === null ? "" : `${part.minutes} min`} | ${part.survived ?? ""} |`
+        ),
+        "",
+        ...failed.flatMap((part) =>
+          part.tests.flatMap(({ name, error }) => [
+            `**${part.name}**, failing test ${code(name)}:`,
+            "",
+            fence(error.join("\n")),
+            "",
+          ])
+        ),
+        ...failed.flatMap((part) =>
+          part.replay ? details(`${part.name}: replay`, part.replay) : []
+        ),
+        ...failed.flatMap((part) =>
+          part.reason === "unknown"
+            ? [`**${part.name}**, the end of its output:`, "", fence(part.log), ""]
+            : []
+        ),
+        ...failed.flatMap((part) =>
+          part.files
+            ? details(
+                `${part.name}: its ${part.files.length} files${part.tested ? ", not tested in full" : ", not tested"}`,
+                part.files.join("\n")
+              )
+            : []
+        ),
       ],
       [
         `Commit ${run.commit}, CircleCI pipeline ${run.pipeline}.`,
@@ -501,13 +615,15 @@ const compare = (a: string, b: string) => {
 };
 
 /**
- * The milestone of new issues: the open one due first, or, when none is due, the lowest version.
- * Pre-releases (`v0.1.0-alpha.0`) are skipped.
+ * The milestone of new issues: of yugajs's open ones (a title that is a version, `v0.5.1`, not
+ * another package's `codemod v0.2.0`) the one due first, or, when none is due, the lowest version.
+ * Pre-releases (`v0.1.0-alpha.0`) are skipped. Every issue the script files is yugajs's: the
+ * nightly and the mutation runs test no other package.
  */
 export function pickMilestone<T extends { readonly title: string; readonly due_on: string | null }>(
   all: ReadonlyArray<T>
 ): T | null {
-  const milestones = all.filter(({ title }) => !/\d-/.test(title));
+  const milestones = all.filter(({ title }) => /^v\d+(\.\d+)*$/.test(title));
   const due = milestones
     .filter(({ due_on: on }) => on !== null)
     .toSorted((a, b) => Date.parse(a.due_on!) - Date.parse(b.due_on!));
@@ -734,26 +850,34 @@ async function mutationRun(
   for (const { job_number: number, name, status } of jobs) {
     if (status === "success" || number === undefined) continue;
 
-    // NOTE: The end of the step that failed (API v1.1, public for a public project).
-    const job: { steps: { actions: { failed: boolean | null; output_url?: string }[] }[] } =
-      await get(`https://circleci.com/api/v1.1/project/github/${repository}/${number}`);
-    const step = job.steps
-      .flatMap(({ actions }) => actions)
-      .find((action) => action.failed && action.output_url);
+    // NOTE: The step that failed or timed out (API v1.1, public for a public project).
+    const job: {
+      steps: {
+        actions: {
+          name: string;
+          failed: boolean | null;
+          timedout?: boolean | null;
+          run_time_millis?: number | null;
+          output_url?: string;
+        }[];
+      }[];
+    } = await get(`https://circleci.com/api/v1.1/project/github/${repository}/${number}`);
+    const step =
+      job.steps
+        .flatMap(({ actions }) => actions)
+        .find((action) => (action.failed || action.timedout) && action.output_url) ?? null;
     const output: { message: string }[] = step?.output_url ? await get(step.output_url) : [];
-    const lines = output
-      .map(({ message }) => message)
-      .join("")
-      .split("\n");
 
     failed.push({
       name,
       url: `https://app.circleci.com/pipelines/${slug}/${pipeline.number}/workflows/${workflow.id}/jobs/${number}`,
-      error: lines.slice(-30).join("\n") || `The job's status is ${status}.`,
+      status,
+      step,
+      output: output.map(({ message }) => message).join(""),
     });
   }
 
-  return failed;
+  return { jobs: failed, total: jobs.length };
 }
 
 const area = (file: string) => areaOf(file, (path) => existsSync(`packages/yugajs/${path}`));
@@ -845,7 +969,7 @@ async function main(args: string[]) {
                 workflow: workflow.name,
                 pipeline: pipeline.number,
                 commit: pipeline.commit,
-                jobs: await mutationRun(pipeline, workflow),
+                ...(await mutationRun(pipeline, workflow)),
               }),
             ];
 
