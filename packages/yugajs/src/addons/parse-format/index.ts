@@ -9,13 +9,13 @@ declare module "yugajs" {
        * How to read the ambiguous numeric dates (`"03/04/2024"`): the order of the day, month and
        * year. The locale's own order by default (`Intl.DateTimeFormat#formatToParts`).
        */
-      preferredOrder?: "MDY" | "DMY" | "YMD";
+      preferredOrder?: "MDY" | "DMY" | "YMD" | undefined;
 
       /**
        * The locale of the month, weekday and meridiem names, a registered locale or any BCP 47 tag.
        * The factory's locale by default.
        */
-      locale?: string;
+      locale?: string | undefined;
     }
 
     /**

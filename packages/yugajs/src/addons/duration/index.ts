@@ -40,18 +40,18 @@ declare module "yugajs" {
       /**
        * Add the "in" / "ago" (`"in 2 hours"`, `"2 hours ago"` when negative).
        */
-      withSuffix?: boolean;
+      withSuffix?: boolean | undefined;
       /**
        * Words or counts (`"a minute"`, `"1 minute"` or `"minutes"`), the one `relativeTime` was
        * installed with when omitted (see `RelativeTimeNumeric`).
        */
-      numeric?: RelativeTimeNumeric;
+      numeric?: RelativeTimeNumeric | undefined;
       /**
        * `false` skips the thresholds of `relativeTime`: the largest whole unit of the duration,
        * `"45 minutes"` rather than `"an hour"` (`{ hours: 1, minutes: 30 }` is `"an hour"`). Under
        * a second is `"a few seconds"` (`Intl` locales count it, `"0 seconds"`). `true` by default.
        */
-      round?: boolean;
+      round?: boolean | undefined;
     }
 
     /**

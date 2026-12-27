@@ -22,12 +22,14 @@ declare module "yugajs" {
       Y extends number = number,
       Ids extends string = never,
     > = Locale<Ids> & {
-      weekStart?: number extends W ? number : W extends Weekday ? W : Weekday;
-      yearStart?: number extends Y
-        ? number
-        : Y extends 1 | 2 | 3 | 4 | 5 | 6 | 7
-          ? Y
-          : 1 | 2 | 3 | 4 | 5 | 6 | 7;
+      weekStart?: (number extends W ? number : W extends Weekday ? W : Weekday) | undefined;
+      yearStart?:
+        | (number extends Y
+            ? number
+            : Y extends 1 | 2 | 3 | 4 | 5 | 6 | 7
+              ? Y
+              : 1 | 2 | 3 | 4 | 5 | 6 | 7)
+        | undefined;
     };
 
     /**

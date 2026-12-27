@@ -31,7 +31,7 @@ declare module "yugajs" {
        *   yuga.define({ locales: { pirate } });
        *   yuga.locale("pirate")("2024-05-15").format("MMMM"); // "Mayo, matey"
        */
-      locales?: Record<string, LocaleInput<W, Y, Ids> | LocalePartial<W, Y, Ids>>;
+      locales?: Record<string, LocaleInput<W, Y, Ids> | LocalePartial<W, Y, Ids>> | undefined;
     }
 
     /**
@@ -141,7 +141,7 @@ declare module "yugajs" {
            * parsed instance. A calendar in the name (`"he-u-ca-hebrew"`) is the chronology of
            * `yugajs/addons/chronology`, ignored without it.
            */
-          locale?: string;
+          locale?: string | undefined;
         };
 
         Utils: {
