@@ -935,11 +935,11 @@ describe("names at the edge", () => {
   });
 
   it("should keep a word with a letter outside the BMP after a name whole", () => {
-    // cspell:ignore May𠮷 Feb𐐨
-    expect([yuga.parseFormat("May𠮷 2024"), yuga.parseFormat("6 Feb𐐨")]).toEqual([
-      "[May𠮷] YYYY",
-      "H [Feb𐐨]",
-    ]);
+    // cspell:ignore May𠮷 Feb𐐨 Wednesday𠮷
+    // NOTE: No name of `en` is longer than "Wednesday", the letter is where a name can't reach.
+    expect(
+      ["May𠮷 2024", "6 Feb𐐨", "Wednesday𠮷 2024"].map((text) => yuga.parseFormat(text))
+    ).toEqual(["[May𠮷] YYYY", "H [Feb𐐨]", "[Wednesday𠮷] YYYY"]);
   });
 });
 
