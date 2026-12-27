@@ -289,6 +289,20 @@ const merge = (base: yuga.Locale, partial: Partial<yuga.Locale>): yuga.Locale =>
     ...Object.getOwnPropertyDescriptors({ ...partial, name: base.name }),
   });
 
+const english = (name: string): yuga.Locale =>
+  Object.defineProperties(Object.create(Object.getPrototypeOf(en)), {
+    ...Object.getOwnPropertyDescriptors(en),
+    name: { value: name, enumerable: true },
+  });
+
+// NOTE: A plain object of this realm or another (`vm`, an iframe), or one without a prototype: its
+// prototype is the last of its chain.
+const isPlain = (value: object): boolean => {
+  const prototype = <object | null>Object.getPrototypeOf(value);
+
+  return !prototype || !Object.getPrototypeOf(prototype);
+};
+
 const isTag = (tag: string): boolean => {
   try {
     return !!new Intl.Locale(tag);
@@ -481,11 +495,12 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       // or built out of `Intl`): a copy with the base's own properties then the object's (its
       // `name` is ignored, the name is the key), so the lazy names of an `Intl` locale keep working
       // and nothing is chained.
-      const objectPrototype = object && Object.getPrototypeOf(object);
+      // NOTE: A name `Intl` has no data for is one of the app's own, what the object doesn't have
+      // is English.
       const base =
         object == null
           ? lookup()
-          : (objectPrototype === Object.prototype || objectPrototype === null) && lookup();
+          : isPlain(object) && (lookup() ?? (hasIntlData(name) ? undefined : english(name)));
       let resolved = base;
 
       if (base && object) {

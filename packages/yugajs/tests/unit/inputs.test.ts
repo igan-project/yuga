@@ -570,3 +570,52 @@ describe("an object with no own keys, with inputs", () => {
     for (const value of values) expect(factory(value).valueOf()).toBe(now);
   });
 });
+
+// NOTE: The prototype of a plain object of another realm (`vm`, an iframe) is that realm's
+// `Object.prototype`, in a browser and Node alike.
+const foreignObject = (values: object) => Object.assign(Object.create(Object.create(null)), values);
+
+describe("plain objects of another realm", () => {
+  const factory = base.with(inputs, bounds, format, conversions);
+
+  it.each([
+    ["of another realm", foreignObject],
+    ["without a prototype", (values: object) => Object.assign(Object.create(null), values)],
+  ])("should read one %s like this realm's", (_name, make) => {
+    const object = make({ hour: 9 });
+    const start = factory("2024-05-15T00:00:00");
+
+    expect(factory(object).hour()).toBe(9);
+    expect(factory.utc(object).hour()).toBe(9);
+    expect(start.set(object).format("YYYY-MM-DD HH")).toBe("2024-05-15 09");
+    expect(start.add(object).format("YYYY-MM-DD HH")).toBe("2024-05-15 09");
+    expect(start.subtract(object).format("YYYY-MM-DD HH")).toBe("2024-05-14 15");
+  });
+
+  it("should keep a class instance invalid, and not throw", () => {
+    class Timestamp {
+      hour = 9;
+    }
+    const object = <never>new Timestamp();
+
+    expect(factory(object).isValid()).toBe(false);
+    expect(factory().set(object).isValid()).toBe(false);
+    expect(factory().add(object).isValid()).toBe(false);
+    expect(factory().subtract(object).isValid()).toBe(false);
+  });
+
+  it("should still read null as a number", () => {
+    const start = factory("2024-05-15T00:00:00");
+
+    expect(start.add(<never>null).valueOf()).toBe(start.valueOf());
+    expect(start.subtract(<never>null).valueOf()).toBe(start.valueOf());
+    expect(start.set(<never>null).isValid()).toBe(false);
+  });
+
+  it("should still read a String object as a unit", () => {
+    // oxlint-disable-next-line unicorn/new-for-builtins -- the object is what is tested.
+    const unit = <never>new String("hour");
+
+    expect(factory("2024-05-15T00:00:00").set(unit, 9).hour()).toBe(9);
+  });
+});
