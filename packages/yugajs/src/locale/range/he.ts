@@ -6,6 +6,7 @@ export default <yuga.RangePack>{
   range: {
     ".M@hebrew": "D ב5 1 – D ב5 1|D ב5 – D ב5 1|D–D ב5 1",
     ".sh": "D.3.1, H:N P – D.3.1, H:N P|~|~|H:N P – H:N P|H:N–H:N P|~|H:N P",
+    M3: "5 – 5|~",
     M4: "6 – 6|~",
     h1: "D.3.1, ‏H P – D.3.1, ‏H P|~|~|H P – H P|H–H P|‏H P|~",
     h1m2: "D.3.1, H:N P – D.3.1, H:N P|~|~|H:N P – H:N P|H:N–H:N P|~|H:N P",

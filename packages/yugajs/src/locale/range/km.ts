@@ -4,6 +4,7 @@ export default <yuga.RangePack>{
   kind: "range",
   tag: "km",
   range: {
+    M3: "5 - 5|~",
     M4: "5 - 5|~",
     M4d1: "|||D 5|~|~|~",
     m2: "||||||O",

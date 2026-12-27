@@ -57,6 +57,11 @@ options["mdw"] = { month: "short", day: "numeric", weekday: "short" };
 options["j"] = { hour: "numeric" };
 options["j2"] = { hour: "2-digit" };
 options["j12"] = { hour: "numeric", hour12: true };
+// NOTE: A short month with a year and day, with a day and a time, alone and with a year.
+options["ymd"] = { year: "numeric", month: "short", day: "numeric" };
+options["mdhm"] = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
+options["mo3"] = { month: "short" };
+options["ym3"] = { year: "numeric", month: "short" };
 options["numbering"] = { dateStyle: "medium", numberingSystem: "arab" };
 options["hebrew"] = { dateStyle: "medium", calendar: "hebrew" };
 
@@ -86,6 +91,7 @@ export const periodOptions: string[] = [
   "j",
   "j2",
   "j12",
+  "mdhm",
 ];
 
 /**
@@ -166,7 +172,9 @@ export const hourDates: [place: string, start: number, end: number][] = (() => {
   for (let hour = 0; hour < 24; hour++) {
     all.push(
       ["m", Date.UTC(2027, 2, 5, hour, 5), Date.UTC(2027, 2, 5, hour, 30)],
-      ["d", Date.UTC(2027, 2, 5, hour, 5), Date.UTC(2027, 2, 6, 14, 30)]
+      ["d", Date.UTC(2027, 2, 5, hour, 5), Date.UTC(2027, 2, 6, 14, 30)],
+      // NOTE: One moment: an engine can name its hour another way than in a range.
+      ["s", Date.UTC(2027, 2, 5, hour, 5), Date.UTC(2027, 2, 5, hour, 5)]
     );
 
     for (const end of [12, 23])

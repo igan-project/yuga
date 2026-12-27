@@ -5,6 +5,7 @@ export default <yuga.RangePack>{
   tag: "ms-BN",
   range: {
     Bj1: "||D/3/1, H P – D/3/1, H P||H–H P",
+    M3: "5 – 5|~",
     M4: "6 – 6|~",
     m2: "||||||O",
     "P.sH": ">",

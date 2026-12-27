@@ -18,6 +18,9 @@ export default <yuga.RangePack>{
     ".sh": "1-4-E H:N P – 1-4-E H:N P|~|~|H:N P – H:N P|H:N–H:N P|~|H:N P",
     Bj1: "1-4-E H P – 1-4-E H P|~|~|H P – H P|H – H P|H P|~",
     G3y1M3: "5 1 – 5 1 G|5 – 5 1 G|G 1 5|~|~|~|~",
+    M3: "5 – 5|~",
+    M3d1j1m2:
+      "1 5 D H:N P – 1 5 D H:N P|5 D H:N P – 5 D H:N P|~|5 D H:N P – H:N P|5 D H:N–H:N P|~|5 D H:N P",
     M4: "5 – 5|~",
     h1: "1-4-E H P – 1-4-E H P|~|~|H P – H P|H–H P|H P|~",
     h1m2: "1-4-E H:N P – 1-4-E H:N P|~|~|H:N P – H:N P|H:N–H:N P|~|H:N P",

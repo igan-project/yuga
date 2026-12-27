@@ -5,6 +5,8 @@ export default <yuga.RangePack>{
   tag: "tk",
   range: {
     ".sh": "E.4.1, H:N P – E.4.1, H:N P|~|~|H:N P – H:N P|H:N–H:N P|~|I:N P",
+    M3: "9 – 9|~",
+    M3d1j1m2: "||||||D 5, J:N",
     M4: "0 – 0|~",
     h1: "E.4.1, H P – E.4.1, H P|~|~|H P – H P|H–H P|H P|~",
     h1m2: "E.4.1, H:N P – E.4.1, H:N P|~|~|H:N P – H:N P|H:N–H:N P|~|H:N P",

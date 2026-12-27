@@ -18,6 +18,9 @@ export default <yuga.RangePack>{
     ".m": "D/3/1، H:N:S Q – D/3/1، H:N:S Q|~|~|H:N:S Q – H:N:S Q|~|~",
     ".s": "D/3/1، H:N Q – D/3/1، H:N Q|~|~|H:N Q – H:N Q|H:N–H:N Q|~|H:N Q",
     ".sh": "D/3/1، H:N Q – D/3/1، H:N Q|~|~|H:N Q – H:N Q|H:N–H:N Q|~|H:N Q",
+    M3: "5 – 5|~",
+    M3d1j1m2:
+      "D 5، 1، H:N Q – D 5، 1، H:N Q|D 5، H:N Q – D 5، H:N Q|~|D 5 H:N Q – H:N Q|D 5 H:N–H:N Q|~|D 5، H:N Q",
     M4: "5 – 5|~",
     h1: "D/3/1، H Q – D/3/1، H Q|~|~|H Q – H Q|H–H Q|H Q|~",
     h1m2: "D/3/1، H:N Q – D/3/1، H:N Q|~|~|H:N Q – H:N Q|H:N–H:N Q|~|H:N Q",

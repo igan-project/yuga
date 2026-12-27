@@ -5,6 +5,8 @@ export default <yuga.RangePack>{
   tag: "uz",
   range: {
     ".sh": "||||||I:N P",
+    M3: "9 – 9|~",
+    M3d1j1m2: "||||||D-5, J:N",
     M4: "0 – 0|~",
     j1m2: "||||||J:N",
     m2: "||||||O",

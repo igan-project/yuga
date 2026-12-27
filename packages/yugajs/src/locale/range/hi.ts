@@ -24,7 +24,10 @@ export default <yuga.RangePack>{
     E3M3d1: "W, D 5 1 – W, D 5 1|W, D 5 – W, D 5|~|W, D 5|~|~|~",
     E4M4d1: "X, D 6 1 – X, D 6 1|X, D 6 – X, D 6|~|X, D 6|~|~|~",
     G3y1M3: "G 1 5 – 1 5|G 1 5–5|5 G 1|~|~|~|~",
+    M3: "5 – 5|~|5|~|~|~|~",
     M3d1: "D 5 1 – D 5 1|D 5 – D 5|D – D 5|D 5|~|~|~",
+    M3d1j1m2:
+      "D 5 1, H:N Q – D 5 1, H:N Q|D 5, H:N Q – D 5, H:N Q|~|D 5, H:N Q – H:N Q|D 5, H:N–H:N Q|~|D 5, H:N Q",
     M4: "6 – 6|~|6|~|~|~|~",
     M4d1: "D 6 1 – D 6 1|D 6 – D 6|D – D 6|D 6|~|~|~",
     h1: "D/3/1, H Q – D/3/1, H Q|~|~|H Q – H Q|H–H Q|H Q|~",
@@ -36,6 +39,8 @@ export default <yuga.RangePack>{
     j2: "D/3/1, H Q – D/3/1, H Q|~|~|H Q – H Q|H–H Q|I Q|~",
     j2m2: "D/3/1, H:N Q – D/3/1, H:N Q|~|~|H:N Q – H:N Q|H:N–H:N Q|~|I:N Q",
     m2: "||||||O",
+    y1M3: "5 1 – 5 1|5–5 1|5 1|~|~|~|~",
+    y1M3d1: "D 5 1 – D 5 1|D 5 – D 5 1|D–D 5 1|D 5 1|~|~|~",
     y1M3d1j1m2:
       "D 5 1, H:N Q – D 5 1, H:N Q|~|~|D 5 1, H:N Q – H:N Q|D 5 1, H:N–H:N Q|~|D 5 1, H:N Q",
     y1M4: "6 1 – 6 1|6 – 6 1|6 1|~|~|~|~",

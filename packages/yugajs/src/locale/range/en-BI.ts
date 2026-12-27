@@ -7,6 +7,8 @@ export default <yuga.RangePack>{
     ".Mm": "5 D, 1, K:N:S – 5 D, 1, K:N:S|~|~",
     ".Ms": "5 D, 1, K:N – 5 D, 1, K:N|~|~||||5 D, 1, K:N",
     ".sh": "||||||I:N P",
+    M3: "5 – 5",
+    M3d1j1m2: "5 D, 1, K:N – 5 D, 1, K:N|5 D, K:N – 5 D, K:N|~||||5 D, J:N",
     M4: "6 – 6",
     j1m2: "||||||J:N",
     m2: "||||||O",

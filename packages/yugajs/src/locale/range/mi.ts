@@ -6,6 +6,7 @@ export default <yuga.RangePack>{
   range: {
     ".Lm": "D 6 1 i H:N:S P ki te D 6 1 i H:N:S P|~|~",
     ".Ls": "D 6 1 i H:N P ki te D 6 1 i H:N P|~|~||||D 6 1 i H:N P",
+    M3: "5 ki te 5|~",
     M4: "0 ki te 0|~",
     m2: "||||||O",
     "P.sH": ">",

@@ -90,6 +90,9 @@ const ask = (question: Question): Probe | RawProbe => {
         failure = `THROWS ${String(error)}`;
       }
 
+      // NOTE: V8 crashes (a fatal error) on the parts of Scottish Gaelic's short month with a year.
+      if (question.parts && locale === "gd" && name === "ym3") continue;
+
       for (const [pair, [first, last]] of Object.entries(question.pairs)) {
         const key = `${locale}|${name}|${pair}`;
 

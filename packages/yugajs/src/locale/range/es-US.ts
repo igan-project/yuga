@@ -28,7 +28,10 @@ export default <yuga.RangePack>{
     Bj1: "D/3/1, H P – D/3/1, H P|~|~",
     E3M3d1: "W, D de 5 de 1 – W, D de 5 de 1|W, D de 5 – W, D de 5|~|W, D de 5|~|~|~",
     H2m2: "D/3/1, K:N – D/3/1, K:N|~|~|K:N–K:N|~|~",
+    M3: "5 – 5|~",
     M3d1: "D de 5 de 1 – D de 5 de 1|D de 5 – D de 5|D–D de 5|D 5|~|~|~",
+    M3d1j1m2:
+      "D 5 1, H:N P – D 5 1, H:N P|D 5, H:N P – D 5, H:N P|~|D 5, H:N P – H:N P|D 5, H:N–H:N P|~|D 5, H:N P",
     M4: "6 – 6|~",
     M4d1: "||D–D de 6",
     h1: "D/3/1, H P – D/3/1, H P|~|~||H–H P",
@@ -43,6 +46,7 @@ export default <yuga.RangePack>{
     m2: "D/3/1, O – D/3/1, O|~|~||||O",
     m2s2: "D/3/1, N:S – D/3/1, N:S|~|~",
     y1M1d1: "D/3/1–D/3/1|~|~|D/3/1|~|~|~",
+    y1M3d1: "D de 5 de 1 – D de 5 de 1|D de 5 – D de 5 1|D–D de 5 de 1|D 5 1|~|~|~",
     y1M3d1j1m2:
       "D 5 1, H:N P – D 5 1, H:N P|~|~|D 5 1, H:N P – H:N P|D 5 1, H:N–H:N P|~|D 5 1, H:N P",
     y1M4: "|6–6 de 1",

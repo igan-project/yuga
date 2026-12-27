@@ -18,6 +18,8 @@ export default <yuga.RangePack>{
     ".sH": "1/4/E, J:N – 1/4/E, J:N|~|~||||J:N",
     Bj1: "1/4/E, J – 1/4/E, J|~|~|K – K|~|J|~",
     H2m2: "1/4/E, J:N – 1/4/E, J:N|~|~",
+    M3: "5 – 5",
+    M3d1j1m2: "5 D, 1, J:N – 5 D, 1, J:N|5 D, J:N – 5 D, J:N|~|5 D, K:N – K:N|~|~|5 D, J:N",
     M4: "6 – 6",
     j1: "1/4/E, J – 1/4/E, J|~|~|K – K|~|J|~",
     j1m1: "1/4/E, J:N – 1/4/E, J:N|~|~|K:N – K:N|~|~|J:N",
