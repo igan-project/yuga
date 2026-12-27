@@ -162,15 +162,20 @@ export const monthDates: [place: string, start: number, end: number][] = (() => 
  */
 export const hourDates: [place: string, start: number, end: number][] = (() => {
   const all: [string, number, number][] = [];
-  const at = (day: number, hour: number, minute: number): number =>
-    Date.UTC(2027, 2, day, hour, minute);
 
   for (let hour = 0; hour < 24; hour++) {
-    all.push(["m", at(5, hour, 5), at(5, hour, 30)], ["d", at(5, hour, 5), at(6, 14, 30)]);
+    all.push(
+      ["m", Date.UTC(2027, 2, 5, hour, 5), Date.UTC(2027, 2, 5, hour, 30)],
+      ["d", Date.UTC(2027, 2, 5, hour, 5), Date.UTC(2027, 2, 6, 14, 30)]
+    );
 
     for (const end of [12, 23])
       if (hour < end)
-        all.push([hour < 12 === end < 12 ? "h" : "a", at(5, hour, 5), at(5, end, 30)]);
+        all.push([
+          hour < 12 === end < 12 ? "h" : "a",
+          Date.UTC(2027, 2, 5, hour, 5),
+          Date.UTC(2027, 2, 5, end, 30),
+        ]);
   }
 
   return all;

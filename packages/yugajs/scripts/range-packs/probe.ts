@@ -312,10 +312,13 @@ export const probe = async (engine: Engine): Promise<void> => {
 
     try {
       for (let at = 0; at < entries.length; at += 100) {
+        // oxlint-disable-next-line no-await-in-loop
         const page = await browser.newPage();
         const some = { ...question, tags: Object.fromEntries(entries.slice(at, at + 100)) };
 
+        // oxlint-disable-next-line no-await-in-loop
         parts.push(await page.evaluate(ask, some));
+        // oxlint-disable-next-line no-await-in-loop
         await page.close();
       }
     } finally {
