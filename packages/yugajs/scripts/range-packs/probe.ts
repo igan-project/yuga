@@ -5,7 +5,16 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium, firefox, webkit } from "playwright";
-import { monthDates, monthOptions, options, pairs, periodOptions, tagOf, tags } from "./options.ts";
+import {
+  hourDates,
+  monthDates,
+  monthOptions,
+  options,
+  pairs,
+  periodOptions,
+  tagOf,
+  tags,
+} from "./options.ts";
 
 /**
  * A part of a range: its type, its text and which of the dates it is from.
@@ -59,6 +68,7 @@ type Question = {
   periodOptions: string[];
   monthOptions: string[];
   monthDates: [place: string, start: number, end: number][];
+  hourDates: [place: string, start: number, end: number][];
   parts: boolean;
 };
 
@@ -100,14 +110,23 @@ const ask = (question: Question): Probe | RawProbe => {
       }
     }
 
+  // NOTE: Every month for the option sets with a date, every hour for the ones with a time (not the
+  // `dayPeriod` one, whose words engines choose in their own way).
+  const sweeps = [
+    ...question.monthOptions.map((name) => [name, question.monthDates] as const),
+    ...question.periodOptions
+      .filter((name) => name !== "period")
+      .map((name) => [name, question.hourDates] as const),
+  ];
+
   for (const [locale, tag] of Object.entries(question.tags))
-    for (const name of question.monthOptions) {
+    for (const [name, dates] of sweeps) {
       const format = new Intl.DateTimeFormat(tag, {
         ...question.options[name],
         timeZone: "UTC",
       });
 
-      for (const [place, start, end] of question.monthDates) {
+      for (const [place, start, end] of dates) {
         const key = `${locale}|${name}|${place}`;
         // NOTE: The dash between thin spaces is the pack's `t`, not a pattern: the same here. A
         // hash (FNV-1a) of the texts of a place, the texts themselves are too much to keep.
@@ -275,6 +294,7 @@ export const probe = async (engine: Engine): Promise<void> => {
     periodOptions,
     monthOptions,
     monthDates,
+    hourDates,
     parts: engine === "node" || engine.startsWith("webkit"),
   };
   let answer: Probe | RawProbe;
@@ -285,11 +305,29 @@ export const probe = async (engine: Engine): Promise<void> => {
       engine.replace(/-.*/, "") as "webkit"
     ].launch();
 
+    // NOTE: A hundred locales a page: the answer for all of them is more than the memory of a
+    // browser in a Docker machine.
+    const parts: (Probe | RawProbe)[] = [];
+    const entries = Object.entries(question.tags);
+
     try {
-      answer = await (await browser.newPage()).evaluate(ask, question);
+      for (let at = 0; at < entries.length; at += 100) {
+        const page = await browser.newPage();
+        const some = { ...question, tags: Object.fromEntries(entries.slice(at, at + 100)) };
+
+        parts.push(await page.evaluate(ask, some));
+        await page.close();
+      }
     } finally {
       await browser.close();
     }
+
+    answer = Object.fromEntries(
+      Object.keys(parts[0]!).map((field) => [
+        field,
+        Object.assign({}, ...parts.map((part) => part[field as keyof typeof part])),
+      ])
+    ) as Probe | RawProbe;
   }
 
   writeFileSync(fileOf(engine), JSON.stringify(answer));

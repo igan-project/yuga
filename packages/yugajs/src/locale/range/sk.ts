@@ -14,6 +14,7 @@ export default <yuga.RangePack>{
     ".M@hebrew": "|||D. 5. 1 G|~",
     ".S": "D. 3. 1 – D. 3. 1|~|~|D. 3. 1|~|~|~",
     ".Ss": "||||||D. 3. 1 J:N",
+    E3M3d1: "W D. 3. 1 – W D. 3. 1|W D. 3. – W D. 3.|~",
     E4M4d1: "X D. 3. 1 – X D. 3. 1|X D. 3. – X D. 3.|X D. – X D. 3.|X D. 6|~|~|~",
     G3y1M3: "7 1 G – 7 1 G|~",
     M3d1: "D. 3. 1 – D. 3. 1|D. 3. – D. 3.|D. 3. – D. 3.",

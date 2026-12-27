@@ -52,6 +52,11 @@ options["ms2"] = { minute: "2-digit", second: "2-digit" };
 options["hm2"] = { hour: "2-digit", minute: "2-digit" };
 options["mo"] = { month: "long" };
 options["md"] = { month: "long", day: "numeric" };
+// NOTE: A short month with a weekday, and hours alone.
+options["mdw"] = { month: "short", day: "numeric", weekday: "short" };
+options["j"] = { hour: "numeric" };
+options["j2"] = { hour: "2-digit" };
+options["j12"] = { hour: "numeric", hour12: true };
 options["numbering"] = { dateStyle: "medium", numberingSystem: "arab" };
 options["hebrew"] = { dateStyle: "medium", calendar: "hebrew" };
 
@@ -78,6 +83,9 @@ export const periodOptions: string[] = [
   "h12",
   "ts12",
   "hm2",
+  "j",
+  "j2",
+  "j12",
 ];
 
 /**
@@ -149,6 +157,26 @@ export const monthDates: [place: string, start: number, end: number][] = (() => 
 })();
 
 /**
+ * The dates of `periodOptions`, for every hour, by the place their pattern is for: an engine names
+ * or writes some hours apart (noon, the night), which the pairs don't all have.
+ */
+export const hourDates: [place: string, start: number, end: number][] = (() => {
+  const all: [string, number, number][] = [];
+  const at = (day: number, hour: number, minute: number): number =>
+    Date.UTC(2027, 2, day, hour, minute);
+
+  for (let hour = 0; hour < 24; hour++) {
+    all.push(["m", at(5, hour, 5), at(5, hour, 30)], ["d", at(5, hour, 5), at(6, 14, 30)]);
+
+    for (const end of [12, 23])
+      if (hour < end)
+        all.push([hour < 12 === end < 12 ? "h" : "a", at(5, hour, 5), at(5, end, 30)]);
+  }
+
+  return all;
+})();
+
+/**
  * The pairs of `pairs` added for what engines write apart, not for a grid entry.
  */
 export const latePairs: Set<string> = new Set([
@@ -180,6 +208,9 @@ export const widthPairs: [start: number, end: number][] = (() => {
     // NOTE: One moment and minutes apart in every month, whose widths a date can have of its own.
     add([2027, month, 5, 9, 5], [2027, month, 5, 9, 5]);
     add([2027, month, 5, 9, 5], [2027, month, 5, 9, 30]);
+    // NOTE: Hours apart too: a month alone is written apart in a range within a day (`so`).
+    add([2027, month, 5, 9, 5], [2027, month, 5, 11, 30]);
+    add([2027, month, 5, 9, 5], [2027, month, 5, 14, 30]);
     add([2027, month, 3], [2027, month, 20]);
     add([2027, month, 15], [2027, month, 17]);
     add([2027, month, 5], [2028, (month + 5) % 12, 20]);

@@ -409,7 +409,7 @@ const packsOf = (
   for (const locale in out)
     for (const key in out[locale]) for (const probe of out[locale][key]!.ks) packKeyOf[probe] = key;
 
-  // NOTE: The places an engine writes apart in a month the pairs don't have.
+  // NOTE: The places an engine writes apart in a month or an hour the pairs don't have.
   const months = {
     mac: probes.mac.months,
     linux: probes.linux.months,
