@@ -116,7 +116,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           REPOSITORY: ${{ github.repository }}
-          PUBLISHED: ${{ steps.changesets.outputs.publishedPackages }}
+          PUBLISHED: ${{ steps.changesets.outputs.published-packages }}
         run: |
           version=$(jq -r '.[] | select(.name == "yugajs") | .version' <<<"$PUBLISHED")
           number=$(gh api "repos/$REPOSITORY/milestones?state=open&per_page=100" --jq ".[] | select(.title == \"v$version\") | .number")
