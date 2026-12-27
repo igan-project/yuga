@@ -118,8 +118,8 @@ declare module "yugajs" {
            * `false` and `method` `"calculated"`; it is never generated instead, so the cost of a
            * call is bounded. `"generated"`: a pair of finite rules of at most 32 occurrences
            * together (generating is as fast), and what a calculation doesn't cover (an hourly or
-           * faster rule with `BYSETPOS`, a rule with `COUNT` and `UNTIL`), by generating both rules
-           * and merging them, up to the safety caps.
+           * faster rule with `BYSETPOS`), by generating both rules and merging them, up to the
+           * safety caps.
            *
            * `decided` is `false` when a calculation stopped at its work cap, or a generation at the
            * safety caps (`maximumOccurrences`, or the end of the search of a rule in a calendar

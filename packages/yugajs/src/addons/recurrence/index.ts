@@ -3296,9 +3296,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * clock since the Unix Epoch, from the first one at or after the start), or `null` for a shape
      * that isn't calculated (it is generated): a time zone's offset turns each into one of epochs.
      *
-     * NOTE: Generated: `BYSETPOS`, a `COUNT` with an `UNTIL`, and a rule no day matches. A calendar
-     * rule (`wallsOf`) is a daily or slower one with a date part, an all-day rule is one at
-     * midnight.
+     * NOTE: Generated: `BYSETPOS`, and a rule no day matches. A calendar rule (`wallsOf`) is a
+     * daily or slower one with a date part, an all-day rule is one at midnight.
      */
     const progressions = (recurrence: Recurrence): Progressions | null => {
       const rule = recurrence.$r;
