@@ -950,6 +950,9 @@ describe("main, a custom plugin of another package", () => {
   });
 });
 
+const config = (compilerOptions: object, fields: object = {}): string =>
+  JSON.stringify({ compilerOptions, ...fields });
+
 describe("main, the extension of the module's import", () => {
   beforeAll(() => {
     vi.spyOn(console, "log").mockImplementation(() => {});
@@ -963,8 +966,6 @@ describe("main, the extension of the module's import", () => {
 
   const day = `import dayjs from "dayjs";\nexport const d = dayjs();\n`;
   const esm = JSON.stringify({ type: "module" });
-  const config = (compilerOptions: object, fields: object = {}): string =>
-    JSON.stringify({ compilerOptions, ...fields });
 
   test.each([
     [
