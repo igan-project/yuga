@@ -62,7 +62,7 @@ declare module "yugajs" {
      * with one is `NaN` milliseconds at runtime, the same as Day.js (see `DurationUnit`).
      */
     export type DurationObject = {
-      [K in yuga.Unit]?: number;
+      [K in yuga.Unit]?: number | undefined;
     };
 
     /**
@@ -812,15 +812,18 @@ const partsOf = (
     const parts: Parts = {};
     let quarters: number | undefined;
 
-    // NOTE: Each value as a number (a bigint is its number), a missing one stays.
+    // NOTE: Each value as a number (a bigint is its number). An `undefined` one is left out, the
+    // parts are added up key by key (`yugajs/addons/interval`).
     for (const key of Object.keys(input)) {
       const value = (<Parts>input)[key];
 
+      if (value === undefined) continue;
+
       const short = unitOf(key, factory);
-      const number = value === undefined ? value : factory.$.number(value);
+      const number = factory.$.number(value);
 
       if (short !== "q") parts[short ?? key] = number;
-      else if (number !== undefined) quarters = (quarters ?? 0) + number;
+      else quarters = (quarters ?? 0) + number;
     }
 
     // NOTE: Added last, in whatever order the object names the months and the quarters.
