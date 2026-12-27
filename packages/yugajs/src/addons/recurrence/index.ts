@@ -114,7 +114,7 @@ declare module "yugajs" {
           | "ms"
           | yuga.Unit.Week
           | RecurrenceUnitName<"day" | "hour" | "minute" | "second" | "millisecond">
-      ]?: number;
+      ]?: number | undefined;
     };
 
     /**

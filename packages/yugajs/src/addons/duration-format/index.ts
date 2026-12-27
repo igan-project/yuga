@@ -117,7 +117,7 @@ declare module "yugajs" {
        * Tokens (`"h"`, `"d m"`) trimming stops at, the same as a `*` before them in the template.
        * Any string, as the tokens of a template are.
        */
-      stopTrim?: string | readonly string[] | null | undefined;
+      stopTrim?: string | string[] | null | undefined;
       /**
        * Only the largest units: `largest: 2` of `"1 day, 2 hours, 3 minutes"` is `"1 day, 2
        * hours"`.

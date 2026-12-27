@@ -228,8 +228,8 @@ export interface CustomChronologyFields extends CustomChronologyDate {
     monthCode?: string | undefined;
 }
 export interface CustomChronologyNames {
-    months: readonly string[];
-    monthsShort?: readonly string[] | undefined;
+    months: string[];
+    monthsShort?: string[] | undefined;
     eras?: Record<string, string> | undefined;
 }
 export interface CustomChronology {
@@ -350,7 +350,7 @@ declare module "yugajs" {
             precision?: (number extends P ? number : P extends DurationPrecision ? P : DurationPrecision) | undefined;
             roundingMode?: "ceil" | "floor" | "expand" | "trunc" | "halfCeil" | "halfFloor" | "halfExpand" | "halfTrunc" | "halfEven" | undefined;
             trim?: boolean | null | (T & TrimOf<T>) | readonly (T & TrimOf<T>)[] | undefined;
-            stopTrim?: string | readonly string[] | null | undefined;
+            stopTrim?: string | string[] | null | undefined;
             largest?: number | null | undefined;
             minValue?: number | null | undefined;
             maxValue?: number | null | undefined;
@@ -398,7 +398,7 @@ declare module "yugajs" {
             round?: boolean | undefined;
         }
         export type DurationObject = {
-            [K in yuga.Unit]?: number;
+            [K in yuga.Unit]?: number | undefined;
         };
         export type DurationInput<Ids extends string = never> = number | string | DurationObject | Temporal.Duration | Duration;
         export interface DurationMembers<Ids extends string = never> {
@@ -856,11 +856,15 @@ export declare const localeData: Addon<undefined, Id>;
 export {};
 
 // dist/addons/locales/index.d.ts
-import { Addon } from "yugajs";
+import { Addon, yuga } from "yugajs";
+type Definable<W extends number, Y extends number, Ids extends string> = Omit<yuga.LocalePartial<W, Y, Ids>, "weekStart" | "yearStart"> & {
+    weekStart?: (number extends W ? number : W extends yuga.Weekday ? W : yuga.Weekday) | undefined;
+    yearStart?: (number extends Y ? number : Y extends 1 | 2 | 3 | 4 | 5 | 6 | 7 ? Y : 1 | 2 | 3 | 4 | 5 | 6 | 7) | undefined;
+};
 declare module "yugajs" {
     namespace yuga {
         export interface Definitions<Ids extends string = never, W extends number = number, Y extends number = number> {
-            locales?: Record<string, LocaleInput<W, Y, Ids> | LocalePartial<W, Y, Ids>> | undefined;
+            locales?: Record<string, LocaleInput<W, Y, Ids> | Definable<W, Y, Ids>> | undefined;
         }
         export interface AddonKinds<Ids extends string> {
             locales: {
@@ -897,6 +901,7 @@ declare module "yugajs" {
     }
 }
 export declare const locales: Addon<undefined, "locales">;
+export {};
 
 // dist/addons/localized-format/index.d.ts
 import "yugajs/addons/format";
@@ -1107,7 +1112,7 @@ declare module "yugajs" {
         export type RecurrenceUnitName<Name extends string> = Name | `${Name}s` | Capitalize<Name | `${Name}s`> | Uppercase<Name | `${Name}s`>;
         export type RecurrenceIsoDuration = `${"+" | ""}${"P" | "p"}${string}`;
         export type RecurrenceDurationParts = {
-            readonly [K in "w" | "W" | "d" | "h" | "H" | "m" | "s" | "S" | "ms" | yuga.Unit.Week | RecurrenceUnitName<"day" | "hour" | "minute" | "second" | "millisecond">]?: number;
+            readonly [K in "w" | "W" | "d" | "h" | "H" | "m" | "s" | "S" | "ms" | yuga.Unit.Week | RecurrenceUnitName<"day" | "hour" | "minute" | "second" | "millisecond">]?: number | undefined;
         };
         export type RecurrenceDurationInput<Ids extends string = never> = number | RecurrenceIsoDuration | RecurrenceDurationParts | RecurrenceDurationLike<Ids>;
         export type RecurrenceDurationLike<Ids extends string> = "duration" extends Ids ? {
@@ -1497,8 +1502,8 @@ declare module "yugajs" {
     export namespace yuga {
         export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
         export type LocaleInput<W extends number = number, Y extends number = number, Ids extends string = never> = Locale<Ids> & {
-            weekStart?: (number extends W ? number : W extends Weekday ? W : Weekday) | undefined;
-            yearStart?: (number extends Y ? number : Y extends 1 | 2 | 3 | 4 | 5 | 6 | 7 ? Y : 1 | 2 | 3 | 4 | 5 | 6 | 7) | undefined;
+            weekStart?: number extends W ? number : W extends Weekday ? W : Weekday;
+            yearStart?: number extends Y ? number : Y extends 1 | 2 | 3 | 4 | 5 | 6 | 7 ? Y : 1 | 2 | 3 | 4 | 5 | 6 | 7;
         };
         export type LocalePartial<W extends number = number, Y extends number = number, Ids extends string = never> = Omit<Partial<Locale<Ids>>, "weekStart" | "yearStart"> & Pick<Partial<LocaleInput<W, Y, Ids>>, "weekStart" | "yearStart">;
         export type RelativeWords = Partial<Record<RelativeUnit, RelativeWordsUnit>>;

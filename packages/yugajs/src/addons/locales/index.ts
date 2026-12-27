@@ -9,6 +9,27 @@ import { takePacks, takesPack } from "../../shared/packs.js";
 import { en, lazy, locales as registry } from "./registry.js";
 import { hasIntlData, locale } from "./resolve.js";
 
+/**
+ * `LocalePartial` as `define` takes it: `weekStart` and `yearStart` may be `undefined` with
+ * `exactOptionalPropertyTypes`, the same as leaving them out.
+ *
+ * NOTE: Only here: `LocaleInput` and `LocalePartial` stay assignable to `Locale` and to
+ * `updateLocale`'s partial.
+ */
+type Definable<W extends number, Y extends number, Ids extends string> = Omit<
+  yuga.LocalePartial<W, Y, Ids>,
+  "weekStart" | "yearStart"
+> & {
+  weekStart?: (number extends W ? number : W extends yuga.Weekday ? W : yuga.Weekday) | undefined;
+  yearStart?:
+    | (number extends Y
+        ? number
+        : Y extends 1 | 2 | 3 | 4 | 5 | 6 | 7
+          ? Y
+          : 1 | 2 | 3 | 4 | 5 | 6 | 7)
+    | undefined;
+};
+
 declare module "yugajs" {
   export namespace yuga {
     export interface Definitions<
@@ -31,7 +52,7 @@ declare module "yugajs" {
        *   yuga.define({ locales: { pirate } });
        *   yuga.locale("pirate")("2024-05-15").format("MMMM"); // "Mayo, matey"
        */
-      locales?: Record<string, LocaleInput<W, Y, Ids> | LocalePartial<W, Y, Ids>> | undefined;
+      locales?: Record<string, LocaleInput<W, Y, Ids> | Definable<W, Y, Ids>> | undefined;
     }
 
     /**

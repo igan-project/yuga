@@ -49,12 +49,12 @@ export interface CustomChronologyNames {
   /**
    * The names of the months, from the first month (`MMMM`).
    */
-  months: readonly string[];
+  months: string[];
 
   /**
    * The short names of the months (`MMM`), `months` by default.
    */
-  monthsShort?: readonly string[] | undefined;
+  monthsShort?: string[] | undefined;
 
   /**
    * The names of the eras by the era code `fieldsOf` returns (`N` and `NNNN`).
