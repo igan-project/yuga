@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
+import { sep } from "node:path";
+import type { JSCodeshift, Node } from "jscodeshift";
 import type { Install } from "./module.ts";
-import { packageOf, resolveImport } from "./resolve.ts";
+import { packageImport, packageOf, resolveImport } from "./resolve.ts";
 import { specifiersOf } from "./transform.ts";
-import { isModule, type Wrappers } from "./wrappers.ts";
+import { isModule, unwrap, type Wrappers } from "./wrappers.ts";
 
 /**
  * Where the factory a file imports through local modules is set up: a module an earlier run wrote,
@@ -125,4 +127,127 @@ export const borrowed = (
     }
   }
   return found;
+};
+
+/**
+ * Whether one of `files` imports something of the package in `folder`: its setup of Day.js may be
+ * what gives them the plugin.
+ */
+export const importsFrom = (files: readonly string[], folder: string): boolean =>
+  files.some((file) =>
+    specifiersOf(readFileSync(file, "utf8")).some(
+      (specifier) =>
+        (resolveImport(file, specifier)?.startsWith(`${folder}${sep}`) ?? false) ||
+        packageImport(file, specifier)?.folder === folder
+    )
+  );
+
+// What the official plugins with no addon add, where it is only methods.
+const official: Record<string, string[]> = {
+  "dayjs/plugin/isMoment": ["isMoment"],
+  "dayjs/plugin/pluralGetSet": [
+    "milliseconds",
+    "seconds",
+    "minutes",
+    "hours",
+    "days",
+    "months",
+    "quarters",
+    "years",
+    "dates",
+  ],
+};
+
+/**
+ * The methods a custom plugin adds to the dates or the factory, read from its source: assignments
+ * on the prototype of its second parameter, or on its third. `undefined` when they can't all be
+ * read.
+ */
+export const methodsOf = (
+  j: JSCodeshift,
+  file: string,
+  from: string | undefined
+): string[] | undefined => {
+  if (from !== undefined && Object.hasOwn(official, from)) {
+    return official[from];
+  }
+  const source = from === undefined ? file : resolveImport(file, from);
+  if (source === undefined) {
+    return undefined;
+  }
+  const parser = j.withParser(/\.[cm]?ts$/.test(source) ? "ts" : "tsx");
+  const root = parser(readFileSync(source, "utf8"));
+  const methods = new Set<string>();
+  let unreadable = false;
+  root.find(parser.Function).forEach((plugin) => {
+    const [, classParameter, factoryParameter] = plugin.node.params;
+    const dayjsClass = classParameter?.type === "Identifier" ? classParameter.name : undefined;
+    const factory = factoryParameter?.type === "Identifier" ? factoryParameter.name : undefined;
+    if (dayjsClass === undefined) {
+      return;
+    }
+    const prototypes = new Set<string>();
+    const isPrototype = (node: Node): boolean => {
+      const value = unwrap(node);
+      if (value.type === "Identifier") {
+        return prototypes.has((value as object as { name: string }).name);
+      }
+      if (value.type !== "MemberExpression") {
+        return false;
+      }
+      const { object, property } = value as object as {
+        object: Node;
+        property: { name?: string };
+      };
+      const holder = unwrap(object) as { type: string; name?: string };
+      return property.name === "prototype" && holder.name === dayjsClass;
+    };
+    const isTarget = (node: Node): boolean =>
+      isPrototype(node) || (unwrap(node) as { name?: string }).name === factory;
+    const body = parser(plugin.node.body);
+    body.find(parser.VariableDeclarator).forEach(({ node }) => {
+      if (node.id.type === "Identifier" && node.init && isPrototype(node.init)) {
+        prototypes.add(node.id.name);
+      }
+    });
+    body.find(parser.AssignmentExpression).forEach(({ node }) => {
+      const { left } = node;
+      if (left.type !== "MemberExpression" || !isTarget(left.object)) {
+        return;
+      }
+      if (left.computed || left.property.type !== "Identifier") {
+        unreadable = true;
+      } else {
+        methods.add(left.property.name);
+      }
+    });
+    body.find(parser.CallExpression).forEach(({ node }) => {
+      const [target, ...rest] = node.arguments;
+      const given = node.arguments.some(
+        (argument) => argument.type !== "SpreadElement" && isTarget(argument)
+      );
+      if (!given) {
+        return;
+      }
+      const assigns =
+        node.callee.type === "MemberExpression" &&
+        node.callee.property.type === "Identifier" &&
+        node.callee.property.name === "assign" &&
+        target !== undefined;
+      for (const added of assigns ? rest : []) {
+        const properties = added.type === "ObjectExpression" ? added.properties : [];
+        unreadable ||= added.type !== "ObjectExpression";
+        for (const property of properties) {
+          const key = "key" in property ? (property.key as { name?: string }).name : undefined;
+          unreadable ||= key === undefined;
+          if (key !== undefined) {
+            methods.add(key);
+          }
+        }
+      }
+      // NOTE: Anything else handed the prototype may add to it.
+      unreadable ||= !assigns;
+    });
+  });
+  return unreadable || methods.size === 0 ? undefined : [...methods];
 };

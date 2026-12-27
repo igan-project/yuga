@@ -845,3 +845,87 @@ describe("main, a module for each package", () => {
     expect(read(`${root}/packages/a/src/index.ts`)).toContain(`from "./yuga"`);
   });
 });
+
+const extending = (load: string): string =>
+  `import dayjs from "dayjs";\n${load}\ndayjs.extend(shout);\n`;
+
+describe("main, a custom plugin of another package", () => {
+  beforeAll(() => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+  });
+  afterAll(() => {
+    vi.restoreAllMocks();
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const calling = `import dayjs from "dayjs";\nexport const loud = () => (dayjs() as any).shout();\nexport const made = (d: any) => d.make();\n`;
+  const sample = (name: string, files: Record<string, string>): string =>
+    workspace(name, {
+      "packages/a/src/date.ts": calling,
+      "packages/a/src/plain.ts": `export const quiet = (d: any) => d.shout();\n`,
+      "packages/b/src/date.ts": `import dayjs from "dayjs";\nexport const day = dayjs().format("YYYY");\n`,
+      ...files,
+    });
+
+  test.each([
+    [
+      "in the setup file",
+      {
+        "packages/c/src/setup.ts": extending(
+          `const shout = (_o: unknown, C: any, f: any) => {\n  C.prototype.shout = function () {};\n  f.make = () => 1;\n};`
+        ),
+      },
+    ],
+    [
+      "in a module of its own",
+      {
+        "packages/c/src/setup.ts": extending(`import shout from "./shout";`),
+        "packages/c/src/shout.ts": `export default function (_o: unknown, C: any, f: any) {\n  const proto = C.prototype as any;\n  proto.shout = function () {};\n  Object.assign(f, { make: () => 1 });\n}\n`,
+      },
+    ],
+  ])("main flags the calls of a plugin's methods, read %s", async (name, files) => {
+    const root = sample(`custom-${name.replaceAll(" ", "-")}`, files);
+    const { out } = await codemod(`${root}/packages`);
+    for (const path of ["date", "plain"]) {
+      expect(read(`${root}/packages/a/src/${path}.ts`)).toMatch(/TODO\(yuga\): .*shout.*setup\.ts/);
+    }
+    expect(read(`${root}/packages/a/src/date.ts`)).toMatch(/TODO\(yuga\): make\(\)/);
+    expect(read(`${root}/packages/b/src/date.ts`)).not.toContain("TODO");
+    expect(read(`${root}/packages/b/src/yuga.ts`)).not.toContain("shout");
+    expect(out).toContain("3 x custom-plugin");
+    const texts = (): string[] =>
+      ["a/src/date.ts", "a/src/plain.ts", "a/src/yuga.ts", "b/src/yuga.ts"].map((path) =>
+        read(`${root}/packages/${path}`)
+      );
+    const before = texts();
+    const again = await codemod(`${root}/packages`);
+    expect(again.out).toContain("Changed 0 files");
+    expect(texts()).toEqual(before);
+  });
+
+  test("main puts a TODO in the modules that may share a plugin it can't read", async () => {
+    const root = sample("custom-unknown", {
+      "packages/c/src/setup.ts": extending(`import shout from "dayjs-shout";`),
+    });
+    const { out } = await codemod(`${root}/packages`);
+    for (const each of ["a", "b"]) {
+      expect(read(`${root}/packages/${each}/src/yuga.ts`)).toMatch(
+        /TODO\(yuga\): the plugin `shout`.*setup\.ts:3/
+      );
+    }
+    expect(out).toContain("2 x custom-plugin");
+  });
+
+  test("main leaves a package that imports the setup to the TODO there", async () => {
+    const root = sample("custom-imported", {
+      "packages/a/src/date.ts": `import "@acme/c/src/setup";\n${calling}`,
+      "packages/c/src/setup.ts": extending(
+        `const shout = (_o: unknown, C: any) => {\n  C.prototype.shout = () => 1;\n};`
+      ),
+    });
+    const { out } = await codemod(`${root}/packages`);
+    expect(out).not.toContain("custom-plugin");
+  });
+});

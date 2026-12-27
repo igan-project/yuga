@@ -79,7 +79,9 @@ export type Yuga = ReturnType<typeof yuga>;
 - In a monorepo (a run over several `package.json`s), each package that imports `dayjs` gets its own
   module, so no import leaves its package: it has the addons of its own `extend` calls, those of other
   packages whose methods its code calls, and `--module` names the module of its own package. A wrapper
-  a package imports from another stays an import of that package.
+  a package imports from another stays an import of that package. A custom plugin (one with no
+  addon) another package extends gets a TODO at each call of the methods read from its source, else
+  one in the module of each package that may share it.
 - A later run adds the missing addons to a module the codemod wrote. A module you wrote is never
   changed: the run lists the addons to add and exits with 1.
 - A plugin's config is copied as written. If it uses a local variable, import it in the module.

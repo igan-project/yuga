@@ -15,8 +15,15 @@ import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { addonsOf, mergeModule } from "./merge.ts";
-import { buildModule, defaultModule, type Install } from "./module.ts";
-import { borrowed, importsDayjs, providerOf, type Provider } from "./packages.ts";
+import { buildModule, defaultModule, elsewhereNote, type Install } from "./module.ts";
+import {
+  borrowed,
+  importsDayjs,
+  importsFrom,
+  methodsOf,
+  providerOf,
+  type Provider,
+} from "./packages.ts";
 import { foldersUp, packageOf, resolveImport, workspaceOf } from "./resolve.ts";
 import transform, { specifiersOf } from "./transform.ts";
 import { exportsOf, type Wrappers } from "./wrappers.ts";
@@ -263,7 +270,11 @@ const perPackage = (
   users: readonly Install[],
   wrappers: Wrappers,
   given: string | undefined
-): { plans: Plan[]; modules: Record<string, string> } => {
+): {
+  plans: Plan[];
+  modules: Record<string, string>;
+  foreign: Record<string, Record<string, string>>;
+} => {
   const direct = new Set(files.filter(importsDayjs));
   const providers = new Map<string, Provider | undefined>(
     files.map((file) => [file, direct.has(file) ? undefined : providerOf(file, wrappers, given)])
@@ -319,7 +330,46 @@ const perPackage = (
     modules[home] = module;
     plans.push({ module, installs: all });
   }
-  return { plans, modules };
+  // NOTE: A custom plugin is global in Day.js: the other packages that use Day.js may call what it
+  // adds. Those that import something of its package are left to the TODO there.
+  const jscodeshift: typeof import("jscodeshift") = createRequire(import.meta.url)("jscodeshift");
+  const foreign: Record<string, Record<string, string>> = {};
+  const dayjsPackages = new Set(
+    files.filter((file) => direct.has(file) || providers.get(file) !== undefined).map(packageOf)
+  );
+  for (const { file, line, custom, skipped } of installs) {
+    if (custom === undefined) {
+      continue;
+    }
+    const owner = packageOf(file);
+    const methods = methodsOf(jscodeshift, file, custom.from);
+    const place = `${relative(process.cwd(), file).replaceAll("\\", "/")}:${line}`;
+    for (const other of dayjsPackages) {
+      const own = files.filter((each) => packageOf(each) === other);
+      const extendsIt = installs.some(
+        (install) => install.custom?.name === custom.name && packageOf(install.file) === other
+      );
+      if (other === owner || extendsIt || importsFrom(own, owner)) {
+        continue;
+      }
+      if (methods) {
+        const found = (foreign[other] ??= {});
+        for (const method of methods) {
+          found[method] = place;
+        }
+        continue;
+      }
+      const shared = modules[other];
+      const plan = plans.find(({ module }) => module === shared);
+      if (plan) {
+        plan.installs = [
+          ...plan.installs,
+          { file, line, conditional: false, skipped, elsewhere: true },
+        ];
+      }
+    }
+  }
+  return { plans, modules, foreign };
 };
 
 /**
@@ -422,9 +472,10 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
     new Set([...files, ...(given === undefined ? [] : [given])].map(packageOf)).size > 1;
   let plans: Plan[] = [];
   let modules: Record<string, string> | undefined;
+  let foreign: Record<string, Record<string, string>> | undefined;
   let module: string | undefined;
   if (several) {
-    ({ plans, modules } = perPackage(files, installs, users, wrappers, given));
+    ({ plans, modules, foreign } = perPackage(files, installs, users, wrappers, given));
     module = plans.length === 1 ? plans[0]!.module : undefined;
   } else if (uses) {
     const first = firstInstall(installs.filter(({ needed }) => !needed)) ?? firstInstall(users);
@@ -463,10 +514,7 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
     run: (
       transform: string,
       paths: string[],
-      options: Record<
-        string,
-        string | string[] | boolean | number | Wrappers | Record<string, string> | undefined
-      >
+      options: Record<string, string | string[] | boolean | number | object | undefined>
     ) => Promise<{ ok: number; nochange: number; skip: number; error: number }>;
   } = createRequire(import.meta.url)("jscodeshift/src/Runner.js");
   const folder = mkdtempSync(`${tmpdir()}/yugajs-migrate-`);
@@ -488,6 +536,7 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
         dry: values.dry,
         module: modules === undefined ? module : given,
         modules,
+        foreign,
         wrappers,
         files,
         // NOTE: Node.js loads the transform itself (`require` of an ES module, types stripped in a
@@ -497,13 +546,35 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
         log,
       }
     );
+    // NOTE: The notes of the modules count with those of the files, when they are written.
+    for (const { module: path, outcome } of written) {
+      if (outcome === "write") {
+        const notes = plans.find((plan) => plan.module === path)!.installs;
+        for (const { elsewhere } of notes) {
+          if (elsewhere) {
+            appendFileSync(
+              log,
+              `${JSON.stringify({ file: path, line: 0, code: "custom-plugin" })}\n`
+            );
+          }
+        }
+      }
+    }
     findings = readFileSync(log, "utf8");
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
 
-  const carried = written.flatMap(({ outcome, findings: notes }) =>
-    outcome === "write" ? notes : []
+  // NOTE: A module that exists gets no new comments: what they would say is printed.
+  const carried = written.flatMap(({ module: path, outcome, findings: notes }) =>
+    outcome === "write"
+      ? notes
+      : plans
+          .find((plan) => plan.module === path)!
+          .installs.filter(({ elsewhere }) => elsewhere)
+          .map(({ skipped, file, line }) =>
+            elsewhereNote(skipped!, `${relative(process.cwd(), file)}:${line}`)
+          )
   );
   write(
     [
