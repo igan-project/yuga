@@ -1,6 +1,7 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import type {
   API,
+  AssignmentExpression,
   ASTPath,
   BlockStatement,
   CallExpression,
@@ -215,6 +216,56 @@ const chainHas = (node: AstNode, ...names: string[]): boolean => {
       "callee" in current ? current.callee : "object" in current ? current.object : undefined;
   }
   return false;
+};
+
+/**
+ * The fields of an expression that say whether it is a date.
+ */
+interface DateExpression {
+  type: string;
+  name?: string;
+  expression?: DateExpression;
+  object?: DateExpression;
+  callee?: DateExpression;
+  property?: DateExpression;
+}
+
+/**
+ * The binding of `name` at `path`. The scopes know no blocks: a `const` of a block is looked for in
+ * the blocks around the path first.
+ */
+const bindingOf = (path: ASTPath<Node>, name: string) => {
+  for (let current = path; current; current = current.parent) {
+    const { type } = current.node;
+    if (/Function|Method/.test(type)) {
+      // NOTE: A parameter of this name shadows the blocks further out.
+      const { params } = current.node as FunctionDeclaration;
+      if (params?.some((parameter) => idName(parameter) === name)) {
+        break;
+      }
+    }
+    if (type === "BlockStatement" || type === "Program") {
+      const { body } = current.node as BlockStatement;
+      for (const [index, statement] of body.entries()) {
+        if (statement.type !== "VariableDeclaration") {
+          continue;
+        }
+        const at = statement.declarations.findIndex(
+          (one) => one.type === "VariableDeclarator" && idName(one.id) === name
+        );
+        if (at !== -1) {
+          const parent = current.get("body", index, "declarations", at);
+          return { node: parent.node.id as object, parent: parent as ASTPath<Node> };
+        }
+      }
+    }
+  }
+  return path.scope.lookup(name)?.getBindings()[name]?.[0];
+};
+
+const rootedAt = (node: DateExpression, name: string): boolean => {
+  const next = node.callee ?? node.object;
+  return next ? rootedAt(next, name) : node.name === name;
 };
 
 /**
@@ -1977,16 +2028,15 @@ export default function transform(
   /**
    * Whether `node` is a chain that starts at the factory: `yuga(…)`, `yuga.utc(…).add(…)`.
    */
-  /**
-   * The fields of an expression that say whether it is a date.
-   */
-  interface DateExpression {
-    type: string;
-    name?: string;
-    expression?: DateExpression;
-    object?: DateExpression;
-    callee?: DateExpression;
-  }
+  // NOTE: What each variable is set to after its declaration, by its binding.
+  const reassigned = new Map<object, ASTPath<AssignmentExpression>[]>();
+  root.find(j.AssignmentExpression, { operator: "=" }).forEach((path) => {
+    const name = idName(path.node.left);
+    const binding = name === undefined ? undefined : bindingOf(path, name);
+    if (binding !== undefined) {
+      reassigned.set(binding.node, [...(reassigned.get(binding.node) ?? []), path]);
+    }
+  });
 
   /**
    * Whether `node` is known to be a date: a chain from the factory, or from what the file's types
@@ -1998,6 +2048,13 @@ export default function transform(
     calls = true,
     seen = new Set<object>()
   ): boolean => {
+    // NOTE: A duration is made by the factory too.
+    if (
+      node.type === "CallExpression" &&
+      idName(node.callee!.property as AstNode | undefined) === "duration"
+    ) {
+      return false;
+    }
     if (annotated.values.has(node) || fromYuga(path, node as AstNode)) {
       return true;
     }
@@ -2015,18 +2072,26 @@ export default function transform(
           ? calls && returnsDate(path, node.callee!.name!)
           : isDate(path, node.callee!, calls, seen);
       case "Identifier": {
-        const binding = path.scope.lookup(node.name!)?.getBindings()[node.name!]?.[0];
+        const binding = bindingOf(path, node.name!);
         if (binding === undefined || seen.has(binding.node)) {
           return false;
         }
         seen.add(binding.node);
+        if (annotated.values.has(binding.node)) {
+          return true;
+        }
         const declarator = binding.parent?.node;
         return (
-          annotated.values.has(binding.node) ||
-          (declarator?.type === "VariableDeclarator" &&
-            declarator.id === binding.node &&
-            declarator.init != null &&
-            isDate(binding.parent, declarator.init as DateExpression, calls, seen))
+          declarator?.type === "VariableDeclarator" &&
+          declarator.id === binding.node &&
+          declarator.init != null &&
+          isDate(binding.parent, declarator.init as DateExpression, calls, seen) &&
+          // NOTE: Not one that is set to something else later.
+          (reassigned.get(binding.node) ?? []).every(
+            (assigned) =>
+              isDate(assigned, assigned.node.right as DateExpression, calls, new Set(seen)) ||
+              rootedAt(assigned.node.right as DateExpression, node.name!)
+          )
         );
       }
       default:

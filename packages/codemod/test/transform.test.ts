@@ -2061,6 +2061,40 @@ export const b = [moment().format("Do"), numeral(n).format("0o Do"), dayjs()];
   });
 });
 
+describe("a name that isn't the date it looks like", () => {
+  const quarter =
+    "Q in a format is the quarter, Day.js without advancedFormat prints the letter Q.";
+
+  test.each([
+    [
+      "a block's const of the same name",
+      `const d = dayjs();\nif (n) {\n  const d = numeral(n);\n  d.format("Q");\n  d.add(1, "date");\n}`,
+    ],
+    [
+      "a block's const, in a function of the block",
+      `const d = dayjs();\n{\n  const d = numeral(n);\n  export const f = () => d.format("Q");\n}`,
+    ],
+    ["a variable set to something else", `let v = dayjs();\nv = numeral(1);\nv.format("Q");`],
+    ["a duration", `const d = dayjs.duration(5);\nd.format("Q");\nd.add(1, "date");`],
+    ["a copy of a duration", `const d = dayjs.duration(5);\nconst e = d.add(x);\ne.format("Q");`],
+  ])("%s gets no TODO", (_, source) => {
+    expect(todos(migrate(`import dayjs from "dayjs";\n${source}\n`))).toEqual([]);
+  });
+
+  test.each([
+    [
+      "a variable set to another date",
+      `let v = dayjs();\nv = v.add(1, "day");\nv = dayjs(x);\nv.format("Q");`,
+    ],
+    [
+      "a block's date of the same name",
+      `const v = numeral(1);\n{\n  const v = dayjs();\n  v.format("Q");\n}`,
+    ],
+  ])("%s is still flagged", (_, source) => {
+    expect(todos(migrate(`import dayjs from "dayjs";\n${source}\n`))).toEqual([quarter]);
+  });
+});
+
 describe("dates known by what the file says", () => {
   const todo = `"date" is a day in diff(), Day.js counts it as milliseconds.`;
   const header = `import dayjs, { Dayjs, type Dayjs as Day } from "dayjs";\n`;
