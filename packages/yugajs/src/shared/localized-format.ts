@@ -1,3 +1,4 @@
+// cspell:ignore hanidec
 import type { yuga } from "yugajs";
 import { intlName, intlTag } from "../addons/locales/intl-name.js";
 
@@ -58,14 +59,24 @@ const derive = (name: string, token: string): string => {
       switch (type) {
         case "year":
           return "YYYY";
-        case "month":
+        case "month": {
+          // NOTE: `hanidec`'s digits (`-u-nu-hanidec`'s "三") aren't digits to Unicode, they're
+          // read as the others are.
+          const number = /-nu-hanidec/i.test(name)
+            ? value.replace(
+                /[〇一二三四五六七八九]/g,
+                (digit) => `${"〇一二三四五六七八九".indexOf(digit)}`
+              )
+            : value;
+
           // NOTE: Month names that are numbers (Japanese's "5") are the number, the text around it
           // (Korean "5월" is a month and a suffix) stays as it is.
-          return /\p{Nd}/u.test(value)
-            ? value
+          return /\p{Nd}/u.test(number)
+            ? number
                 .replace(/\p{Nd}+/u, (digits) => (digits[1] ? "MM" : "M"))
                 .replace(/[^M]+/g, "[$&]")
             : "MMMM";
+        }
         case "day":
           return padded ? "DD" : "D";
         case "weekday":

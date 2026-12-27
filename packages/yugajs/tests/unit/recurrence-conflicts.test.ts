@@ -3137,3 +3137,145 @@ describe("the recurrence-conflicts addon", () => {
     expect(rule.contains(start.add(1e6, "s"))).toBe(true);
   });
 });
+
+// NOTE: A window against a dense rule overlaps it at more differences of their steps than the
+// congruence tries one by one.
+const shift = (hours: number, zone = "UTC", options: Partial<core.RecurrenceOptions> = {}) =>
+  zoneRule(zone, { frequency: "daily", duration: { hours }, ...options }, "2024-04-18T00:00:00");
+const dense = (options: core.RecurrenceOptions, zone = "UTC", start = "2024-04-19T03:15:00") =>
+  zoneRule(zone, options, start);
+const answerOf = (result: Conflict) => ({
+  conflict: result.conflict,
+  decided: result.decided,
+  at: result.at?.toISOString() ?? null,
+});
+const meetsAt = (time: string) => ({ conflict: true, decided: true, at: time });
+
+// NOTE: The first conflict of windows of `hours` with instants, by every occurrence of both.
+const bruteForce = (windows: Rule, hours: number, instants: Rule) => {
+  const times = instants.all().map((time) => time.valueOf());
+  const first = windows
+    .all()
+    .flatMap((start) =>
+      times.filter((time) => time >= start.valueOf() && time < start.valueOf() + hours * 36e5)
+    );
+
+  return first.length
+    ? meetsAt(new Date(Math.min(...first)).toISOString())
+    : { conflict: false, decided: true, at: null };
+};
+
+describe("conflicts of long windows against dense rules", () => {
+  it.each([
+    [
+      "1 hour, minutely",
+      shift(1),
+      dense({ frequency: "minutely" }, "UTC", "2024-04-19T00:15:00"),
+      "2024-04-19T00:15:00.000Z",
+    ],
+    ["5 hours, minutely", shift(5), dense({ frequency: "minutely" }), "2024-04-19T03:15:00.000Z"],
+    ["8 hours, minutely", shift(8), dense({ frequency: "minutely" }), "2024-04-19T03:15:00.000Z"],
+    ["8 hours, secondly", shift(8), dense({ frequency: "secondly" }), "2024-04-19T03:15:00.000Z"],
+    [
+      "24 hours, every 5 minutes",
+      shift(24),
+      dense({ frequency: "minutely", interval: 5 }),
+      "2024-04-19T03:15:00.000Z",
+    ],
+    [
+      "8 hours, minutely windows of 30 minutes",
+      shift(8),
+      dense({ frequency: "minutely", duration: { minutes: 30 } }),
+      "2024-04-19T03:15:00.000Z",
+    ],
+    [
+      "8 hours until May, minutely until May",
+      shift(8, "UTC", { until: "2024-05-01" }),
+      dense({ frequency: "minutely", until: "2024-05-01" }),
+      "2024-04-19T03:15:00.000Z",
+    ],
+    [
+      "8 hours, minutely without the first shared moment",
+      shift(8),
+      dense({ frequency: "minutely", exclude: [yuga.tz("2024-04-19T03:15:00", "UTC")] }),
+      "2024-04-19T03:16:00.000Z",
+    ],
+    [
+      "8 hours in Paris, minutely in New York",
+      shift(8, "Europe/Paris"),
+      dense({ frequency: "minutely" }, "America/New_York", "2024-04-19T00:00:00"),
+      "2024-04-19T04:00:00.000Z",
+    ],
+    [
+      "8 hours in Paris, minutely at the autumn clock change",
+      shift(8, "Europe/Paris"),
+      dense({ frequency: "minutely" }, "Europe/Paris", "2024-10-27T02:30:00"),
+      "2024-10-27T00:30:00.000Z",
+    ],
+  ])("should find the first shared moment, %s, in both orders", (_name, a, b, at) => {
+    expect(answerOf(a.conflicts(b))).toEqual(meetsAt(at));
+    expect(answerOf(b.conflicts(a))).toEqual(meetsAt(at));
+  });
+
+  it("should list the pair in the static form", () => {
+    const a = shift(8);
+    const b = dense({ frequency: "minutely" });
+
+    expect(yuga.recurrence.conflicts([a, b]).map(answerOf)).toEqual([
+      meetsAt("2024-04-19T03:15:00.000Z"),
+    ]);
+  });
+
+  it.each([
+    ["a count", { count: 2 }],
+    ["an until", { until: "2024-04-19T00:00:00Z" }],
+  ])("should decide no conflict for windows ended by %s before the other starts", (_name, end) => {
+    const a = shift(8, "UTC", end);
+    const b = dense({ frequency: "minutely" }, "UTC", "2024-04-19T08:00:00");
+
+    expect(answerOf(a.conflicts(b))).toEqual({ conflict: false, decided: true, at: null });
+    expect(answerOf(b.conflicts(a))).toEqual({ conflict: false, decided: true, at: null });
+  });
+
+  it("should give up on an excluded pair whose windows after it are too long to read", () => {
+    const a = shift(24 * 200);
+    const b = dense({ frequency: "secondly", exclude: [yuga.tz("2024-04-19T03:15:00", "UTC")] });
+
+    expect(answerOf(a.conflicts(b))).toEqual({ conflict: false, decided: false, at: null });
+    expect(answerOf(b.conflicts(a))).toEqual({ conflict: false, decided: false, at: null });
+  });
+
+  it("should find the first shared moment that every occurrence gives", async () => {
+    await fc.assert(
+      fc.property(
+        fc.constantFrom("UTC", "Europe/Paris", "Australia/Lord_Howe"),
+        fc.constantFrom("2024-03-30T00:00:00", "2024-04-06T12:00:00", "2024-10-26T20:00:00"),
+        fc.integer({ min: 5, max: 20 }),
+        fc.constantFrom<[core.RecurrenceOptions["frequency"], number]>(
+          ["minutely", 1],
+          ["minutely", 5],
+          ["secondly", 37]
+        ),
+        fc.integer({ min: -1500, max: 3000 }),
+        (zone, start, hours, [frequency, interval], minutes) => {
+          // NOTE: `until`, not `count`: a counted rule is walked, never tried by differences.
+          const begin = yuga.tz(start, zone);
+          const a = yuga.recurrence(
+            { frequency: "daily", duration: { hours }, until: begin.add(2, "day") },
+            begin
+          );
+          const first = begin.add(minutes, "minute");
+          const length = frequency === "secondly" ? 7200 : 200 * interval * 60;
+          const late = yuga.recurrence(
+            { frequency, interval, until: first.add(length, "second") },
+            first
+          );
+
+          expect(answerOf(a.conflicts(late))).toEqual(bruteForce(a, hours, late));
+          expect(answerOf(late.conflicts(a))).toEqual(bruteForce(a, hours, late));
+        }
+      ),
+      { numRuns: 30 }
+    );
+  }, 60000);
+});

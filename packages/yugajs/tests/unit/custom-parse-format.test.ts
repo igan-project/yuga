@@ -1,3 +1,4 @@
+// cspell:ignore gener nothing tháng
 // cspell:ignore pagi siang malam
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { locales } from "@/addons/locales/index.js";
@@ -638,5 +639,66 @@ describe("A zero month or day read by a format", () => {
 
     expect([instance.year(), instance.month(), instance.date()]).toEqual([0, 0, 1]);
     expect(zeros("0000-00-00", "YYYY-MM-DD", true).isValid()).toBe(false);
+  });
+});
+
+const isoDay = (instance: yugaType.Yuga<"format">) => instance.format("YYYY-MM-DD");
+
+describe("Names with spaces, digits or a hyphen", () => {
+  const named = plain.with(locales, formatAddon, customParseFormat, localizedFormat);
+
+  it.each([
+    ["ar-IQ", "D MMMM YYYY"],
+    ["ca", "D MMMM YYYY"],
+    ["ca", "LLL"],
+    ["gd", "LL"],
+    ["mn", "LLLL"],
+    ["vi", "D MMM YYYY"],
+    ["vi", "llll"],
+    ["yo", "lll"],
+    ["pt", "LLLL"],
+    ["ja", "D MMM YYYY"],
+    ["ko", "MMM D, YYYY"],
+    ["lt", "D MMM YYYY"],
+    ["lt", "lll"],
+    ["bg", "ll"],
+  ])("should read back what %s writes with %s", (tag, format) => {
+    const months = Array.from({ length: 12 }, (_, month) =>
+      named(new Date(2024, month, 5, 14)).locale(tag)
+    );
+    expect(months.map((date) => isoDay(named(date.format(format), format, tag, true)))).toEqual(
+      months.map(isoDay)
+    );
+  });
+
+  it("should read them in either case", () => {
+    expect(named("5 DE GENER 2024", "D MMMM YYYY", "ca").format("YYYY-MM-DD")).toBe("2024-01-05");
+    expect(named("5 tháng 10 2024", "D MMMM YYYY", "vi").format("YYYY-MM-DD")).toBe("2024-10-05");
+  });
+
+  // NOTE: A locale defined again is a new one, with the names of the second definition.
+  const readAfterDefining = (name: string) => {
+    const months = Array.from({ length: 12 }, (_, month) => `${name} ${month + 1}`);
+
+    named.define({
+      locales: {
+        "redefined-names": { name: "redefined-names", months, weekdays: [], ordinal: String },
+      },
+    });
+
+    return ["first moon", "later moon"].map((moon) =>
+      named(`5 ${moon} 2 2024`, "D MMMM YYYY", "redefined-names").isValid()
+    );
+  };
+
+  it("should read the names of a locale defined again", () => {
+    expect([readAfterDefining("first moon"), readAfterDefining("later moon")]).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+  });
+
+  it("should not read a name of no month", () => {
+    expect(named("5 de nothing 2024", "D MMMM YYYY", "ca").isValid()).toBe(false);
   });
 });

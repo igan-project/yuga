@@ -1,3 +1,4 @@
+// cspell:ignore gener Tháng sexta feira
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { format as formatAddon } from "yugajs/addons/format";
 
@@ -116,8 +117,9 @@ declare module "yugajs" {
 
 /**
  * A compiled format: the regex that matches it, the token of each capturing group, the format for
- * the strict check, the `parseTokens` handler of each capturing group, and whether the format ends
- * with its last token (nothing literal after it).
+ * the strict check, the `parseTokens` handler of each capturing group, whether the format ends with
+ * its last token (nothing literal after it), and for a format with month or weekday names, its
+ * parser in each locale.
  */
 type Parser = [
   regex: RegExp,
@@ -125,7 +127,14 @@ type Parser = [
   strict: string,
   applies: (NonNullable<yuga.Utils["parseTokens"]>[string][1] | undefined)[],
   ends: boolean,
+  localized?: Localized | undefined,
 ];
+
+/**
+ * The parsers of a format with names: each locale's, and apart the last one's locale and parser,
+ * the next string is usually in it.
+ */
+type Localized = [all: WeakMap<yuga.Locale, Parser>, locale?: yuga.Locale, parser?: Parser];
 
 /**
  * What a factory's parsing needs: its utilities, its class' `create` and its compiled formats.
@@ -209,13 +218,27 @@ const tokensMap: Record<string, string> = {
 };
 
 /**
+ * The month or weekday names that `word` and `words` may not read ("de gener", "Tháng 1", "10月",
+ * "sexta-feira": with a space, digit or separator after the first character), as alternatives of a
+ * regex in either case, longest first: `""` for none.
+ */
+const unreadOf = (...lists: (readonly string[] | undefined)[]): string =>
+  lists
+    .flat()
+    .filter((name) => /.[\d\s\-_:/,()]/.test(name!))
+    .toSorted((a, b) => b!.length - a!.length)
+    .map((name) => name!.replace(REGEX_SPECIAL, "\\$&"))
+    .join("|")
+    .replace(/\p{L}/gu, (letter) => `(?:${letter.toLowerCase()}|${letter.toUpperCase()})`);
+
+/**
  * Compiles a format into the regex used to match it, text in brackets is literal (`"[at] HH:mm"`).
  * The tokens of `parseTokens` and the built-in ones are read longest first, whatever order they
  * were added in (`EE` before `E`, and `YYYY` before a custom `YYY`).
  *
  * NOTE: Text after the format is ignored, the same as Day.js and Moment.js (`"2024-05-15 extra"`).
  */
-const compile = (format: string, context: Context): Parser => {
+const compile = (format: string, context: Context, months = "", weekdays = ""): Parser => {
   const { $, parsers } = context;
   const custom = $.parseTokens ?? {};
   const map = $.tokensMap;
@@ -223,6 +246,7 @@ const compile = (format: string, context: Context): Parser => {
   const applies: Parser[3] = [];
   let strict = "";
   let ends = false;
+  let named = false;
 
   if (++context.compiled > 1000) {
     for (const key in parsers) delete parsers[key];
@@ -244,7 +268,15 @@ const compile = (format: string, context: Context): Parser => {
     (part, literal?: string) => {
       // NOTE: The addons' tokens don't replace the built-in ones.
       const own = literal === undefined && map[part] === undefined ? custom[part] : undefined;
-      const pattern = literal === undefined ? (map[part] ?? own?.[0]) : undefined;
+      let pattern = literal === undefined ? (map[part] ?? own?.[0]) : undefined;
+
+      if (/^(MMMM?|d{2,4})$/.test(part)) {
+        const names = part[0] === "M" ? months : weekdays;
+
+        named = true;
+        // NOTE: The locale's other names are tried first.
+        if (names) pattern = pattern!.replace("(", `(${names}|`);
+      }
 
       // NOTE: The format for the strict check, the tokens `format` can't write are placeholders.
       strict += PARSE_ONLY.test(part) ? "[\0]" : part;
@@ -260,7 +292,14 @@ const compile = (format: string, context: Context): Parser => {
     }
   );
 
-  return [new RegExp(`^${source}`), tokens, strict, applies, ends];
+  return [
+    new RegExp(`^${source}`),
+    tokens,
+    strict,
+    applies,
+    ends,
+    named ? [new WeakMap()] : undefined,
+  ];
 };
 
 /**
@@ -418,7 +457,8 @@ const fromMatch = (
   match: RegExpExecArray,
   timeZone: string | undefined,
   config: yuga.Config,
-  { $, create }: Context
+  { $, create }: Context,
+  locale: yuga.Locale | undefined
 ): number => {
   const wall: (number | undefined)[] = [];
 
@@ -428,10 +468,6 @@ const fromMatch = (
   let pm: boolean | undefined;
   let offset: number | undefined;
   let stamp: number | undefined;
-  // NOTE: perf, resolved once for every name of the locale (the weekday, the month, the meridiem),
-  // and not at all for formats of numbers.
-  let locale: yuga.Locale | undefined;
-
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index]!;
     const raw = match[index + 1] ?? "";
@@ -541,9 +577,40 @@ const parseOne = (
   const format = $.parseFormat?.(template, config) ?? template;
   let parser: Parser;
   let match: RegExpExecArray | null;
+  // NOTE: perf, resolved once for every name of the locale (the weekday, the month, the meridiem),
+  // and not at all for formats of numbers.
+  let locale: yuga.Locale | undefined;
 
   try {
     parser = parsers[format] ??= compile(format, context);
+
+    const localized = parser[5];
+
+    // NOTE: A format with names is compiled again for a locale with names of its own ("de gener",
+    // "Tháng 1", "10月", "sexta-feira"), a locale defined again is a new object.
+    if (localized) {
+      locale = $.localeOf(config);
+
+      if (locale !== localized[1]) {
+        let own = localized[0].get(locale);
+
+        if (!own) {
+          const { months, monthsShort, $months, $monthsShort } = locale;
+          const { weekdays, weekdaysShort, weekdaysMin } = locale;
+          const month = unreadOf(months, monthsShort, $months, $monthsShort);
+          const day = unreadOf(weekdays, weekdaysShort, weekdaysMin);
+
+          own = compile(format, context, month, day);
+          localized[0].set(locale, own);
+        }
+
+        localized[1] = locale;
+        localized[2] = own;
+      }
+
+      parser = localized[2]!;
+    }
+
     match = parser[0].exec(input);
   } catch {
     // NOTE: A format too long for a regex (a megabyte of tokens) reads nothing. The engine compiles
@@ -554,7 +621,7 @@ const parseOne = (
   // NOTE: Strings that don't start with the format are invalid, the same as `customParseFormat`.
   if (!match) return NaN;
 
-  const epoch = fromMatch(parser, match, timeZone, config, context);
+  const epoch = fromMatch(parser, match, timeZone, config, context, locale);
 
   // NOTE: The offset of a format that read a date, a format that fails on a name after its `Z`
   // leaves none. Set before the strict check: `yugajs/addons/parse-zone` checks again at it.
@@ -585,9 +652,10 @@ type Id = "customParseFormat" | "format" | "locales";
  * - Tokens: `Y YYYY YY M MM MMM MMMM D DD Do d dd ddd dddd H HH h hh m mm s ss S SS SSS A a Q Z ZZ X
  *   x` (`w ww` with `yugajs/addons/weeks`), text in brackets is literal. Month, weekday and
  *   meridiem names are read in the locale, case-insensitively.
- * - A name reads at most 5 words of at most 64 UTF-16 code units each (the longest of `Intl` and
- *   Day.js are 3 words and 24 units): a registered locale with longer names doesn't parse them.
- *   Text after the format is ignored, after a name too (`"10:00 AM UTC"` in `"hh:mm A"`).
+ * - A month or weekday is read as the locale writes it, whatever it has (spaces, digits, "-"). A
+ *   meridiem reads at most 5 words of at most 64 UTF-16 code units each (the longest of `Intl` and
+ *   Day.js are 3 words and 24 units): a registered locale with longer ones doesn't parse them. Text
+ *   after the format is ignored, after a name too (`"10:00 AM UTC"` in `"hh:mm A"`).
  * - Missing fields default the same as Day.js: a string without a year, month and day is today,
  *   otherwise the year is the current one, the month is January when the string has a year and the
  *   current one without, the day is the 1st and the time is midnight, strings that don't match are
