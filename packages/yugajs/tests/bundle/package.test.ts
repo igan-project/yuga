@@ -22,7 +22,8 @@ beforeAll(() => {
     execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
       cwd: root,
       encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
+      // NOTE: npm's own error is in the message of a pack that fails.
+      stdio: ["ignore", "pipe", "pipe"],
     })
   );
 
