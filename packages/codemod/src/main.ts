@@ -48,7 +48,7 @@ const extensions = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 /**
  * The folders a walk skips: dependencies, build output and dot folders.
  */
-const skipped = /^(node_modules|dist|build|coverage|\..*)$/;
+const skippedFolders = /^(node_modules|dist|build|coverage|\..*)$/;
 
 /**
  * The files under the paths the codemod reads, in a stable order, the skipped folders below a path
@@ -61,7 +61,7 @@ const filesOf = (paths: string[]): string[] => {
       return;
     }
     if (statSync(path).isDirectory()) {
-      if (named || !skipped.test(basename(path))) {
+      if (named || !skippedFolders.test(basename(path))) {
         for (const name of readdirSync(path).toSorted()) {
           visit(join(path, name), false);
         }
@@ -158,7 +158,7 @@ const typescriptSource = /(?<!\.d)\.[cm]?tsx?$/;
 const hasTypescript = (folder: string): boolean =>
   readdirSync(folder, { withFileTypes: true }).some((entry) =>
     entry.isDirectory()
-      ? !skipped.test(entry.name) && hasTypescript(join(folder, entry.name))
+      ? !skippedFolders.test(entry.name) && hasTypescript(join(folder, entry.name))
       : typescriptSource.test(entry.name) &&
         !/\.config(\.[^.]+)?$/.test(entry.name.slice(0, -extname(entry.name).length))
   );

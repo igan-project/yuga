@@ -2195,7 +2195,7 @@ export default function transform(
       if (method === "format" && args.length > 0 && !chainHas(member!.object, "duration")) {
         const tokens = stringOf(args[0])?.replaceAll(/\[[^\]]*\]/g, "") ?? "";
         // NOTE: Only a format of dates, not another library's `format("FAQ %s")`.
-        const dates = /^(?:[YMDdHhmsSAaZXxWwQqkzLlTtoGgE]|[^A-Za-z%{}])*$/.test(tokens);
+        const dates = /^(?:[AaDdEGgHhkLlMmoQqSsTtWwXxYZz]|[^A-Za-z%{}])*$/.test(tokens);
         if (dates && /Q/.test(tokens) && !usage.advancedFormat) {
           on(
             "format-quarter",
