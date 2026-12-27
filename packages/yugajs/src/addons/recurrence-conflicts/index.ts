@@ -765,47 +765,64 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       if (profile.arcs !== undefined) return profile.arcs;
 
       const rule = recurrence.$r;
-      const { shape } = profile;
       const [days, ms] = recurrence.$a || [0, 0];
       const length = days * 864e5 + ms;
-      let times: number[] | undefined;
-
-      if (shape === true || shape === "periods") times = calcOf(rule).times;
-      else if (shape && !shape.rule && shape.every(([, step]) => step % 864e5 === 0)) {
-        times = shape.map(([base]) => mod(base, 864e5));
-      }
-
-      // NOTE: A window of a day or more is on all times of the day.
-      const window =
-        times && !profile.nothing && !rule.dates.length && !rule.includeStart && length >= 0
-          ? factory.$.offsetWindow(rule.start, rule.zone ?? factory.tz.guess())
-          : null;
-      const arcs: [number, number][] = [];
+      const times = length >= 0 ? timesOf(recurrence, profile) : undefined;
+      const window = times
+        ? factory.$.offsetWindow(rule.start, rule.zone ?? factory.tz.guess())
+        : null;
 
       // NOTE: An offset that isn't a number (unknown) gives no arcs.
-      if (times && window && window[1] === Infinity && !Number.isNaN(window[2])) {
-        for (const time of times) {
-          const start = mod(time - window[2], 864e5);
-          const end = start + mathMax(length, 1);
-
-          if (length >= 864e5) arcs.push([0, 864e5]);
-          else if (end > 864e5) arcs.push([start, 864e5], [0, end - 864e5]);
-          else arcs.push([start, end]);
-        }
-
-        const merged: [number, number][] = [];
-
-        for (const arc of arcs.toSorted((x, y) => x[0] - y[0])) {
-          const last = merged.at(-1);
-
-          if (last && arc[0] <= last[1]) last[1] = mathMax(last[1], arc[1]);
-          else merged.push(arc);
-        }
-
-        profile.arcs = merged;
-      } else profile.arcs = null;
+      profile.arcs =
+        window && window[1] === Infinity && !Number.isNaN(window[2])
+          ? arcsAt(times!, window[2], length)
+          : null;
 
       return profile.arcs;
+    };
+
+    /**
+     * The times of the day (wall clock) a rule's occurrences start at, `undefined` where they
+     * aren't known: a filter on its moments, or extra dates.
+     */
+    const timesOf = (recurrence: Recurrence, profile: Profile): number[] | undefined => {
+      const rule = recurrence.$r;
+      const { shape } = profile;
+
+      if (profile.nothing || rule.dates.length || rule.includeStart) return undefined;
+      if (shape === true || shape === "periods") return calcOf(rule).times;
+
+      return shape && !shape.rule && shape.every(([, step]) => step % 864e5 === 0)
+        ? shape.map(([base]) => mod(base, 864e5))
+        : undefined;
+    };
+
+    /**
+     * The arcs (see `arcsOf`) of windows of a length that start at wall clock times of an offset.
+     */
+    const arcsAt = (times: number[], offset: number, length: number): [number, number][] => {
+      const arcs: [number, number][] = [];
+
+      for (const time of times) {
+        const start = mod(time - offset, 864e5);
+        const end = start + mathMax(length, 1);
+
+        // NOTE: A window of a day or more is on all times of the day.
+        if (length >= 864e5) arcs.push([0, 864e5]);
+        else if (end > 864e5) arcs.push([start, 864e5], [0, end - 864e5]);
+        else arcs.push([start, end]);
+      }
+
+      const merged: [number, number][] = [];
+
+      for (const arc of arcs.toSorted((x, y) => x[0] - y[0])) {
+        const last = merged.at(-1);
+
+        if (last && arc[0] <= last[1]) last[1] = mathMax(last[1], arc[1]);
+        else merged.push(arc);
+      }
+
+      return merged;
     };
 
     /**
@@ -848,6 +865,111 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       }
 
       return list;
+    };
+
+    // NOTE: What two zones have (by both), each distinct one with the last epoch it is at (`Infinity`
+    // for those of the years after `stationary`, which repeat): the offsets at the same time, and
+    // the transitions, `[side, time of the day, offset before, offset after]`.
+    const kinds = new Map<string, [offsets: number[][], turns: number[][]]>();
+
+    const kindsOf = (zones: string[]): [offsets: number[][], turns: number[][]] => {
+      const id = zones.join(" ");
+      const known = kinds.get(id);
+
+      if (known) return known;
+
+      const offsets = new Map<string, number[]>();
+      const turns = new Map<string, number[]>();
+      const windows = zones.map((zone) => factory.$.offsetWindow(-8.64e15, zone));
+
+      for (;;) {
+        const [one, two] = <[[number, number, number], [number, number, number]]>windows;
+        const end = mathMin(one[1], two[1]);
+        const last = end < stationary ? end : Infinity;
+
+        offsets.set(`${one[2]} ${two[2]}`, [one[2], two[2], last]);
+
+        if (!(end < stationary + horizon)) break;
+
+        for (const [side, window] of [one, two].entries()) {
+          if (window[1] !== end) continue;
+
+          windows[side] = factory.$.offsetWindow(end, zones[side]!);
+
+          const turn = [side, mod(end, 864e5), window[2], windows[side][2]];
+
+          turns.set(turn.join(" "), [...turn, last]);
+        }
+      }
+
+      const found: [number[][], number[][]] = [[...offsets.values()], [...turns.values()]];
+
+      // NOTE: Bounded, the pairs of zones are many.
+      if (kinds.size > 63) kinds.clear();
+
+      kinds.set(id, found);
+
+      return found;
+    };
+
+    /**
+     * Whether two rules without an end never meet from `since` on, by their times of the day: not
+     * at any offsets their zones have at the same time, and no occurrence at a clock change of its
+     * zone. `false` when that isn't known.
+     *
+     * NOTE: An occurrence whose window is further than the shift from every transition of its zone
+     * is wholly on one side of each, so two of them overlap only at offsets both zones have at
+     * once.
+     */
+    const neverMeet = (
+      rules: Recurrence[],
+      profiles: Profile[],
+      zones: string[],
+      totals: [number, number],
+      since: number
+    ): boolean => {
+      const times = rules.map((rule, at) =>
+        rule.$r.f < 4 && totals[at]! >= 0 ? timesOf(rule, profiles[at]!) : undefined
+      );
+      const [timesA, timesB] = times;
+
+      if (!timesA || !timesB) return false;
+
+      const [listA, listB] = <Progressions[]>profiles.map(({ shape }) => shape);
+      const plain = profiles.every(({ shape }) => isList(shape!) && !shape.rule);
+      const unbounded: [number, number] = [-farthest, farthest];
+      const [offsets, turns] = kindsOf(zones);
+
+      return (
+        offsets.every(
+          ([offA, offB, last]) =>
+            last! < since ||
+            (!Number.isNaN(offA! + offB!) &&
+              (!arcsMeet(arcsAt(timesA, offA!, totals[0]), arcsAt(timesB, offB!, totals[1])) ||
+                (plain &&
+                  solve(listA!, listB!, [offA!, offB!], totals, unbounded, unbounded, unbounded) ===
+                    null)))
+        ) &&
+        // NOTE: A window of days (a day added in a time zone isn't 24 hours), or of a day or more, is
+        // taken to be at every transition.
+        turns.every(([side, time, before, after, last]) => {
+          const length = totals[side!]!;
+          const by = Math.abs(after! - before!) + 3e5;
+
+          return (
+            last! < since ||
+            (!rules[side!]!.$a?.[0] &&
+              length < 864e5 &&
+              times[side!]!.every((wall) =>
+                [before!, after!].every((offset) => {
+                  const into = mod(wall - offset - time! + by, 864e5);
+
+                  return into > 2 * by && into + mathMax(length, 1) < 864e5;
+                })
+              ))
+          );
+        })
+      );
     };
 
     /**
@@ -1154,8 +1276,11 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
           searched = stop;
         }
 
+        // NOTE: Rules that can't meet at all, clock changes included, need no transitions read.
+        const never =
+          open && moving && neverMeet(rules, profiles, zones, totals, lo - reach - margin);
         const searchedWindows = (): ReturnType<typeof windowsOf> =>
-          open && !moving && !sets.some(cyclic)
+          never || (open && !moving && !sets.some(cyclic))
             ? [[], stop]
             : windowsOf(zones, lo - reach, stop, reach);
         let [windows, covered] = searchedWindows();
@@ -1173,11 +1298,13 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         // NOTE: Each window is a few offset lookups.
         hooks.effort += windows.length * 4;
 
-        for (const [start, end, near] of piecesOf(
-          windows,
-          lo,
-          open && !windows.length && !sets.some(cyclic) ? farthest : stop
-        )) {
+        for (const [start, end, near] of never
+          ? []
+          : piecesOf(
+              windows,
+              lo,
+              open && !windows.length && !sets.some(cyclic) ? farthest : stop
+            )) {
           let at: [number, number, number] | null | false = null;
 
           if (near) {
