@@ -1056,7 +1056,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (prototype && Object.getPrototypeOf(prototype)) return [NaN, NaN];
 
-      const entries = Object.entries(<typeof input & Record<string, number>>input);
+      // NOTE: A part that is `undefined` is absent, as in `yuga.duration`.
+      const entries = Object.entries(<typeof input & Record<string, number>>input).filter(
+        ([, value]) => value !== undefined
+      );
       let days = 0;
       let total = entries.length ? 0 : NaN;
 
