@@ -14,6 +14,7 @@ import { zoneNames } from "yugajs/addons/zone-names";
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import { describeSanity } from "../shared/sanity.js";
+import { run } from "./helpers.js";
 
 describe("Sanity", () => {
   it("Should be an yuga", () => expect(yuga.isYuga(yuga())).toBeTruthy());
@@ -127,3 +128,50 @@ describeSanity(module, [
   weeks,
   zoneNames,
 ]);
+
+describe("Frozen intrinsics", () => {
+  it("should install every addon, and read objects with inputs", () => {
+    // NOTE: As `SES`'s lockdown: an assignment to an inherited built-in method throws. The other
+    // realm is made first, `vm` doesn't start over frozen prototypes.
+    const result = run(`
+      import { runInNewContext } from "node:vm";
+
+      const foreign = runInNewContext("({ hour: 9 })");
+
+      for (const builtin of [Object, Array, Map, WeakMap, Date, Function, String, RegExp])
+        Object.freeze(builtin.prototype);
+      Object.freeze(Intl);
+      for (const key of Object.getOwnPropertyNames(Intl)) Object.freeze(Intl[key].prototype);
+
+      const { yuga } = await import("yugajs");
+      const addons = await import("yugajs/addons");
+      const failed = [];
+
+      for (const [name, addon] of Object.entries(addons)) {
+        try {
+          yuga.with(addon);
+        } catch {
+          failed.push(name);
+        }
+      }
+
+      const factory = yuga.with(addons.inputs);
+      const start = factory("2024-05-15T00:00:00");
+      const bare = Object.assign(Object.create(null), { hour: 9 });
+      const hours = [{ hour: 9 }, foreign, bare].flatMap((object) => [
+        factory(object).hour(),
+        start.set(object).hour(),
+        start.add(object).hour(),
+      ]);
+
+      console.log(JSON.stringify({ count: Object.keys(addons).length, failed, hours }));
+    `);
+
+    expect(result).toEqual({
+      count: expect.any(Number),
+      failed: [],
+      hours: Array(9).fill(9),
+    });
+    expect(result).not.toHaveProperty("count", 0);
+  });
+});
