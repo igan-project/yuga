@@ -46,12 +46,12 @@ export type Wall = [
 export const wallIndex = { y: 0, M: 1, D: 2, h: 3, m: 4, s: 5, ms: 6 } as const;
 
 /**
- * An instance whose fields can be written, including the lazily built `Temporal` cache, the unit
- * fields cache (see `fieldsAt`).
+ * An instance whose fields can be written, including the unit fields of a calendar (see
+ * `fieldsOf`).
  */
 export type Writable = yuga.Mutable & {
-  $d: Temporal.ZonedDateTime | null | undefined;
   $c: number[] | undefined;
+  $h: Cache;
 };
 
 /**
@@ -62,6 +62,27 @@ export const isYuga = (that: unknown): that is yuga.Yuga => {
   return (
     !!that && typeof that === "object" && ("$isYugaClass" satisfies yuga.Fields.Marker) in that
   );
+};
+
+/**
+ * A `Date` of this realm or another (`vm`, an iframe, jsdom), or one made before a mock replaced
+ * the global `Date`.
+ */
+export const isDate = (value: yuga.Parsable): value is Date =>
+  typeof value === "object" &&
+  value !== null &&
+  (value instanceof Date || Object.prototype.toString.call(value) === "[object Date]");
+
+/**
+ * The time of a `Date`, `NaN` when its `getTime` can't give one (an object that only looks like a
+ * `Date`).
+ */
+export const timeOf = (date: Date): number => {
+  try {
+    return +date.getTime();
+  } catch {
+    return NaN;
+  }
 };
 
 /**
@@ -269,18 +290,13 @@ const readSystemZone = (): string => {
 };
 
 /**
- * Builds the zoned date time of epoch milliseconds, `null` when invalid. An `undefined` time zone
- * is the system's (`systemZoneId`, at the epoch).
+ * Builds the zoned date time of valid epoch milliseconds. An `undefined` time zone is the system's
+ * (`systemZoneId`, at the epoch).
  *
  * NOTE: This is the only place instances build a `Temporal.ZonedDateTime`, see `Yuga#$T`.
  */
-export const fromEpoch = (
-  epoch: number,
-  timeZone: string | undefined
-): Temporal.ZonedDateTime | null =>
-  epoch === epoch
-    ? new Temporal.ZonedDateTime(BigInt(epoch) * 1_000_000n, timeZone ?? systemZoneId(epoch))
-    : null;
+export const fromEpoch = (epoch: number, timeZone: string | undefined): Temporal.ZonedDateTime =>
+  new Temporal.ZonedDateTime(BigInt(epoch) * 1_000_000n, timeZone ?? systemZoneId(epoch));
 
 /**
  * The 400 years (146,097 days, a whole number of weeks) after which the calendar repeats itself, in
@@ -752,11 +768,57 @@ export const fieldsAt = (epoch: number, timeZone: string | undefined): number[] 
 const utcWindow: OffsetWindow = [-Infinity, Infinity, 0];
 
 /**
- * The cached unit fields of an instance and its offset (see `fieldsAt`), all of them computed
- * together on the first read of any (the cascade).
+ * The caches of an instance, its `$h`: the unit fields (see `fieldsAt`) and the
+ * `Temporal.ZonedDateTime`, both built on the first read.
+ *
+ * NOTE: An object of private fields, not properties of the instance: it can be written when the
+ * instance is frozen, and it has no properties, so a read doesn't make an instance unequal (deep
+ * equality) to one that wasn't read. A `Proxy` of it (Vue) has no private fields, so it computes on
+ * every read. A calendar's fields are the instance's `$c`, a property: they are built with the
+ * instance, so equal instances have the same ones. Private fields of the instance itself would be
+ * slow: every factory has its own class, more than V8 caches.
+ */
+export class Cache {
+  #c: number[] | undefined;
+  #d: Temporal.ZonedDateTime | null | undefined;
+
+  constructor(temporal?: Temporal.ZonedDateTime | null) {
+    this.#d = temporal;
+  }
+
+  // NOTE: A `Proxy` of the caches (Vue) has no private fields, and an instance of an older copy of
+  // the library no caches: they get new ones, thrown away after the read.
+  static of(instance: yuga.Yuga): Cache {
+    const cache = (<Writable>instance).$h;
+
+    return #c in (cache || {}) ? cache : new Cache();
+  }
+
+  static fields(instance: yuga.Yuga): number[] {
+    return (Cache.of(instance).#c ??= fieldsAt(instance.$e, instance.$z));
+  }
+
+  static zoned(instance: yuga.Yuga): Temporal.ZonedDateTime | null {
+    // NOTE: `yugajs/addons/custom-chronology` makes a parsed instance invalid, the cache aside.
+    return instance.$e === instance.$e
+      ? (Cache.of(instance).#d ??= fromEpoch(instance.$e, instance.$z))
+      : null;
+  }
+
+  /**
+   * The `Temporal.ZonedDateTime` of an instance, if it's built.
+   */
+  static built(instance: yuga.Yuga): Temporal.ZonedDateTime | null | undefined {
+    return Cache.of(instance).#d;
+  }
+}
+
+/**
+ * The unit fields of an instance and its offset (see `fieldsAt`), all of them computed together on
+ * the first read of any (the cascade).
  */
 export const fieldsOf = (instance: yuga.Yuga): number[] =>
-  ((<Writable>instance).$c ??= fieldsAt(instance.$e, instance.$z));
+  (<Writable>instance).$c ?? Cache.fields(instance);
 
 /**
  * The wall-clock values of an instance.
@@ -796,7 +858,9 @@ export const wallOfMatch = (
       ~~match[5]! - (match[8] ? offsetMinutes((utils.offset = match[8])) : 0),
       // NOTE: A leap second (`:60`) is `:59`, the same as Temporal.
       ~~match[6]! - +(match[6] === "60"),
-      ~~(match[7] ?? "").padEnd(match[8] ? 3 : 0, "0").slice(0, 3),
+      // NOTE: A fraction of a second with or without an offset ("5" is 500ms), past 3 digits
+      // truncated. Day.js reads "5" without an offset as 5ms.
+      match[7] ? +(match[7] + "00").slice(0, 3) : 0,
     ],
     match[8] ? "UTC" : timeZone
   );

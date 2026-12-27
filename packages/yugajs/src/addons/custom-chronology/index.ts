@@ -1,5 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
-import type { Writable } from "../../internal.js";
+import { fieldsAt, type Writable } from "../../internal.js";
 import { chronology } from "yugajs/addons/chronology";
 import { diff } from "yugajs/addons/diff";
 import { format as formatAddon } from "yugajs/addons/format";
@@ -356,16 +356,12 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       ) {
         writable.$e = NaN;
         writable.$c = undefined;
-        writable.$d = null;
 
         return undefined;
       }
 
       // NOTE: The ISO fields are built first, as the chronology addon does.
-      writable.$c = undefined;
-      instance.year();
-
-      const fields = writable.$c!;
+      const fields = (writable.$c = fieldsAt(writable.$e, writable.$z));
       const date = read(() =>
         calendar.fieldsOf({
           year: fields[0]!,
@@ -382,7 +378,6 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         // NOTE: A date the calendar can't give is an invalid instance.
         writable.$e = NaN;
         writable.$c = undefined;
-        writable.$d = null;
 
         return undefined;
       }

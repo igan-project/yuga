@@ -47,7 +47,159 @@ const load = (...order: ("observable" | "recurrence")[]) =>
 
 const addons = { observable, recurrence };
 
-describe("observable", () => {
+/**
+ * Runs a source for `span` milliseconds and returns what it emitted, with the delays of the timers
+ * it set.
+ */
+const run = (source: () => base.Source<base.Yuga<"format" | "locales">>, span: number) => {
+  const timers = vi.spyOn(globalThis, "setTimeout");
+  const emitted: number[] = [];
+  // NOTE: A timer that spins would run out of memory, so it stops after a thousand.
+  const stop = source().subscribe((now) => {
+    if (emitted.push(now.valueOf()) === 1000) stop();
+  });
+
+  vi.advanceTimersByTime(span);
+  stop();
+
+  const delays = timers.mock.calls.map(([, delay]) => delay ?? 0);
+
+  timers.mockRestore();
+
+  return { emitted, delays };
+};
+
+describe("yuga.every and rule.observe across transitions", () => {
+  describe("observable", () => {
+    it("should end a source whose next boundary is past the range of dates", () => {
+      vi.setSystemTime(8.64e15 - 1000);
+
+      const complete = vi.fn<() => void>();
+
+      yuga.every("year", { zone: "UTC" }).subscribe({ complete });
+
+      expect(complete).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("should not repeat the hour of Lord Howe's 30 minutes fall back", () => {
+      at("2025-04-05T14:00:00.000Z");
+
+      const { emitted, delays } = run(
+        () => yuga.every("hour", { zone: "Australia/Lord_Howe" }),
+        3 * 3_600_000
+      );
+
+      expect(emitted.map((time) => new Date(time).toISOString())).toEqual([
+        "2025-04-05T15:30:00.000Z",
+        "2025-04-05T16:30:00.000Z",
+      ]);
+      expect(delays.filter((delay) => delay <= 0)).toEqual([]);
+    });
+
+    // NOTE: Goose Bay fell back from 00:01 to 23:01: in that hour the date is the day before, whose
+    // end already passed.
+    it.each(["day", "week", "month"] as const)(
+      "should wait for the next %s after a fall back over midnight",
+      (unit) => {
+        at("2009-11-01T03:30:00.000Z");
+
+        const next = { day: "2009-11-02", week: "2009-11-08", month: "2009-12-01" };
+        const { emitted, delays } = run(
+          () => yuga.every(unit, { zone: "America/Goose_Bay" }),
+          40 * 86_400_000
+        );
+
+        expect(emitted[0]).toBe(yuga.tz(next[unit], "America/Goose_Bay").valueOf());
+        expect(delays.filter((delay) => delay <= 0)).toEqual([]);
+      }
+    );
+
+    it.each([
+      ["Australia/Lord_Howe", "2025-04-05T15:00:00.000Z"],
+      ["Australia/Lord_Howe", "2025-10-04T15:30:00.000Z"],
+      ["America/New_York", "2025-03-09T07:00:00.000Z"],
+      ["America/New_York", "2025-11-02T06:00:00.000Z"],
+      ["Europe/London", "2025-03-30T01:00:00.000Z"],
+      ["Europe/London", "2025-10-26T01:00:00.000Z"],
+      // NOTE: From +05:30 to +05:45, a quarter of an hour.
+      ["Asia/Kathmandu", "1985-12-31T18:30:00.000Z"],
+      // NOTE: From -00:44:30, seconds in the offset.
+      ["Africa/Monrovia", "1972-01-07T00:44:30.000Z"],
+      // NOTE: From local mean time, -07:28:24.
+      ["America/Creston", "1883-11-18T19:00:00.000Z"],
+      ["America/Creston", "1944-01-01T06:01:00.000Z"],
+      ["America/Goose_Bay", "2009-11-01T03:01:00.000Z"],
+      // NOTE: A day with no midnight and one with two.
+      ["America/Havana", "2025-03-09T05:00:00.000Z"],
+      ["America/Havana", "2025-11-02T05:00:00.000Z"],
+      // NOTE: A day skipped whole.
+      ["Pacific/Apia", "2011-12-30T10:00:00.000Z"],
+    ])("should emit every boundary of every unit once in %s around %s", (zone, transition) => {
+      const hour = 3_600_000;
+      const found = (
+        [
+          ["second", 90_000],
+          ["minute", 3 * hour],
+          ["hour", 30 * hour],
+          ["day", 24 * 5 * hour],
+          ["week", 24 * 30 * hour],
+          ["month", 24 * 100 * hour],
+          ["year", 24 * 800 * hour],
+        ] as const
+      ).flatMap(([unit, span]) =>
+        // NOTE: From well before the transition, and from within the hour after it.
+        [Date.parse(transition) - span / 3, Date.parse(transition) + 29 * 60_000].map((start) => {
+          vi.setSystemTime(start);
+
+          const { emitted, delays } = run(() => yuga.every(unit, { zone }), span);
+          const times = emitted.map((time) => yuga.tz(time, zone));
+          // NOTE: A boundary is the start of its unit, and the next one comes right after its end.
+          const wrong = times.filter(
+            (time, i) =>
+              time.startOf(unit).valueOf() !== time.valueOf() ||
+              (i > 0 && times[i - 1]!.endOf(unit).valueOf() + 1 !== time.valueOf())
+          );
+
+          return {
+            unit,
+            silent: !emitted.length,
+            wrong: wrong.map(String),
+            spins: delays.filter((delay) => delay <= 0).length,
+          };
+        })
+      );
+
+      expect(found.filter((one) => one.silent || one.wrong.length || one.spins)).toEqual([]);
+    });
+
+    it.each([
+      ["Australia/Lord_Howe", "2025-04-05T00:00:00.000Z"],
+      ["Australia/Lord_Howe", "2025-10-04T00:00:00.000Z"],
+      ["America/New_York", "2025-03-09T00:00:00.000Z"],
+      ["America/New_York", "2025-11-02T00:00:00.000Z"],
+      ["Asia/Kathmandu", "1985-12-31T00:00:00.000Z"],
+      ["America/Goose_Bay", "2009-11-01T00:00:00.000Z"],
+    ])("should observe each occurrence once in %s from %s", (zone, from) => {
+      at(from);
+
+      const rules = (["minutely", "hourly", "daily"] as const).map((frequency) =>
+        yuga.recurrence({ frequency, count: 60 }, yuga.tz(Date.parse(from) + 1000, zone))
+      );
+      const found = rules.map((rule) => {
+        vi.setSystemTime(new Date(from));
+
+        const { emitted, delays } = run(() => rule.observe(), 70 * 86_400_000);
+
+        return { emitted, spins: delays.filter((delay) => delay <= 0).length };
+      });
+
+      expect(found).toEqual(
+        rules.map((rule) => ({ emitted: rule.all().map((time) => time.valueOf()), spins: 0 }))
+      );
+    });
+  });
+
   describe("yuga.every boundaries", () => {
     it("should emit at the next second, not a second after subscribing", () => {
       at("2024-05-15T10:20:30.500Z");

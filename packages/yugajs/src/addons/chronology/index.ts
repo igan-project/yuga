@@ -1,5 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
-import type { Writable } from "../../internal.js";
+import { Cache, fieldsAt, type Writable } from "../../internal.js";
 import { locales } from "yugajs/addons/locales";
 import { format as formatAddon } from "yugajs/addons/format";
 import { dayOf, isoOf } from "./days.js";
@@ -934,10 +934,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const writable = <Writable>instance;
 
         // NOTE: A call builds the fields, the ISO ones (the wall clock), not a clone's cache.
-        writable.$c = undefined;
-        instance.year();
-
-        const fields = writable.$c!;
+        const fields = (writable.$c = fieldsAt(writable.$e, writable.$z));
         const calendar = arithmetic[id];
 
         // NOTE: The ISO date at indexes 10 to 12, after the offset and its window (the system's
@@ -1288,13 +1285,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: An unknown calendar is ignored, the copy keeps the instance's.
       return id === undefined
         ? this.$k
-        : Yuga.create(
-            this.$e,
-            this.$z,
-            this.$l,
-            canonical(id) || this.$k,
-            (<Writable>(<yuga.Yuga>this)).$d
-          );
+        : Yuga.create(this.$e, this.$z, this.$l, canonical(id) || this.$k, Cache.built(this));
     } as yuga.Yuga<Id>["chronology"];
 
     // NOTE: An unknown calendar is ignored, the result is the same factory.

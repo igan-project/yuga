@@ -411,3 +411,14 @@ describe("ISO strings, edge cases", () => {
     );
   });
 });
+
+describe("Postgres's timestamptz text", () => {
+  it.each([
+    "2024-01-05 10:00:00+00",
+    "2024-01-05T10:00:00+00",
+    "2024-01-05 15:30:00.000000+05:30",
+    "2024-01-05 05:00:00-05",
+  ])("should read %s", (input) => {
+    expect(yuga(input).toISOString()).toBe("2024-01-05T10:00:00.000Z");
+  });
+});

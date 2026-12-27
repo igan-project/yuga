@@ -369,6 +369,43 @@ describe("duration format and toISOString (against Day.js)", () => {
     expect(Math.abs(back.asMilliseconds() - value.asMilliseconds())).toBeLessThanOrEqual(1);
   });
 
+  // NOTE: `1.005 * 1000` is `1004.9999999999999`, a fraction read or given is snapped back.
+  it("should read the ISO text of every whole number of milliseconds back exactly", () => {
+    const sizes = [1, 1e3, 6e4, 36e5, 864e5] as const;
+    const names = ["ms", "s", "m", "h", "d"] as const;
+    const wrong: (number | string)[] = [];
+
+    for (let index = 0; index < 100_000; index++) {
+      // NOTE: Every one up to 20 seconds, then spread up to years, one in three negative.
+      const size = index < 20_000 ? index : (index * 7_368_787) % 4e10;
+      const ms = index % 3 ? size : -size;
+      const text = yuga.duration(ms).toISOString();
+      const unit = index % names.length;
+      // NOTE: The same length as a number of another unit, and as seconds with a fraction of text.
+      const found = [
+        yuga.duration(text).asMilliseconds(),
+        yuga.duration(ms / sizes[unit]!, names[unit]).asMilliseconds(),
+        yuga.duration({ seconds: ms / 1e3 }).asMilliseconds(),
+        yuga.duration(`PT${ms / 1e3}S`).asMilliseconds(),
+      ];
+
+      if (found.some((value) => value !== ms)) wrong.push(ms);
+    }
+
+    expect(wrong.slice(0, 10)).toEqual([]);
+  });
+
+  it("should add a fraction of a second of text to an instance without losing a millisecond", () => {
+    const start = yuga(0);
+
+    expect([
+      start.add(yuga.duration("PT1.005S")).valueOf(),
+      start.subtract(yuga.duration("PT1.005S")).valueOf(),
+      start.add(yuga.duration(1.005, "seconds")).valueOf(),
+      yuga.duration("PT1.005S").milliseconds(),
+    ]).toEqual([1005, -1005, 1005, 5]);
+  });
+
   // NOTE: The documented bug fix: a missing part is 0 (Day.js: `"undefined:90"`).
   it("Should print 0 for a part the object doesn't have", () => {
     expect(yuga.duration({ minutes: 90 }).format("HH:mm")).toBe("00:90");

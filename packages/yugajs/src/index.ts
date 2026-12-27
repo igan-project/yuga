@@ -2,8 +2,10 @@ import {
   classOf,
   daysInMonth,
   fieldsAt,
+  Cache,
   fieldsOf,
-  fromEpoch,
+  isDate,
+  timeOf,
   isYuga,
   stringObjectValue,
   isUndefined,
@@ -161,7 +163,7 @@ const initialize = (
     instance.$z = zone;
     instance.$l = localeName ?? s.l;
     instance.$k = chronology ?? $.calendar.id;
-    instance.$d = temporal;
+    instance.$h = new Cache(temporal);
     instance.$c = $.calendar.fields?.(instance);
 
     return;
@@ -187,17 +189,19 @@ const initialize = (
   instance.$k = $.calendar.id;
   // NOTE: A parsed zoned date time in the same time zone is its own cache, when it's the same
   // value the cache would hold: ISO calendar, whole milliseconds.
-  instance.$d = isYuga(parsable)
-    ? parsable.$z === zone
-      ? (<Writable>parsable).$d
-      : undefined
-    : isZoned(parsable) &&
-        parsable.timeZoneId === zone &&
-        parsable.calendarId === "iso8601" &&
-        !parsable.microsecond &&
-        !parsable.nanosecond
-      ? parsable
-      : undefined;
+  instance.$h = new Cache(
+    isYuga(parsable)
+      ? parsable.$z === zone
+        ? Cache.built(parsable)
+        : undefined
+      : isZoned(parsable) &&
+          parsable.timeZoneId === zone &&
+          parsable.calendarId === "iso8601" &&
+          !parsable.microsecond &&
+          !parsable.nanosecond
+        ? parsable
+        : undefined
+  );
   instance.$c = $.calendar.fields?.(instance, config);
 };
 
@@ -278,7 +282,7 @@ export class Yuga {
    * @internal
    */
   get $T(): Temporal.ZonedDateTime | null {
-    return ((<Writable>(<yuga.Yuga>this)).$d ??= fromEpoch(this.$e, this.$z));
+    return Cache.zoned(this);
   }
 
   // NOTE: The unit fields are computed together (`fieldsOf`) on the first read of any of them,
@@ -413,10 +417,12 @@ export class Yuga {
   clone(): yuga.Yuga {
     // NOTE: Copying the caches skips the cascade, instances are immutable so they still match.
     const instance = <Writable>(
-      classOf(this).create(this.$e, this.$z, this.$l, this.$k, (<Writable>(<yuga.Yuga>this)).$d)
+      classOf(this).create(this.$e, this.$z, this.$l, this.$k, Cache.built(this))
     );
 
     instance.$c = (<Writable>(<yuga.Yuga>this)).$c;
+    // NOTE: Instances are immutable, a clone has the same caches.
+    instance.$h = (<Writable>(<yuga.Yuga>this)).$h;
 
     return instance;
   }
@@ -584,7 +590,7 @@ const isZoned = (value: yuga.Parsable | undefined): value is Temporal.ZonedDateT
 
 // NOTE: The time of a `Date`, `undefined` for anything else.
 const dateTime = (value: yuga.Parsable): number | undefined =>
-  value instanceof Date ? value.getTime() : undefined;
+  isDate(value) ? timeOf(value) : undefined;
 
 // NOTE: The class of each factory, so `with` can read the addons of a factory it's given.
 const classes = new WeakMap<object, typeof Yuga>();

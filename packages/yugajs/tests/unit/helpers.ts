@@ -1,13 +1,14 @@
 import { resetAncestors } from "@/addons/locales/ancestor.js";
 import { expect, onTestFinished, vi } from "vitest";
 import { yuga, type yuga as Types } from "@/index.js";
-import { forgetSystemZone, type Writable } from "@/internal.js";
+import { Cache, forgetSystemZone } from "@/internal.js";
 import { chainOf } from "@/shared/locale-chain.js";
 
 /**
  * The `Temporal` cache of an instance, `undefined` until it's built.
  */
-export const temporalCache = (instance: yuga.Yuga): Writable["$d"] => (<Writable>instance).$d;
+export const temporalCache = (instance: yuga.Yuga): Temporal.ZonedDateTime | null | undefined =>
+  Cache.built(instance);
 
 /**
  * The clock of `checkRatio`, the one in the tests (compared only to itself), read before a test

@@ -1,4 +1,5 @@
 import { conversions } from "@/addons/conversions/index.js";
+
 import { bounds } from "@/addons/bounds/index.js";
 import { format } from "@/addons/format/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
@@ -11,6 +12,14 @@ import quarterPlugin from "dayjs/plugin/quarterOfYear.js";
 import utcPlugin from "dayjs/plugin/utc.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import bigIntSupportPlugin from "dayjs/plugin/bigIntSupport.js";
+
+const readObject = (object: object) =>
+  base
+    .with(
+      customParseFormat,
+      inputs
+    )(object as never)
+    .format("YYYY-MM-DD HH:mm:ss.SSS");
 
 describe("arrays and objects", () => {
   dayjs.extend(utcPlugin);
@@ -431,22 +440,55 @@ describe("arrays and objects", () => {
       expect(start.format("YYYY-MM-DD HH:mm")).toBe("2024-01-31 10:00");
     });
 
-    it("skips a key that isn't a unit", () => {
-      expect(yuga({ year: 2024, month: 4, foo: 5 } as never).toISOString()).toBe(
-        yuga({ year: 2024, month: 4 }).toISOString()
-      );
-      expect(yuga({ year: 2024, month: 4, foo: 5 } as never).format("YYYY-MM-DD")).toBe(
+    // NOTE: Day.js ignores such a key and reads the rest. An object with one is from somewhere else
+    // (a serialized Firestore timestamp), and half of it is a wrong date.
+    it.each([
+      { year: 2024, month: 4, foo: 5 },
+      { bogus: 3 },
+      { seconds: 1_700_000_000, nanoseconds: 0 },
+      { _seconds: 1_700_000_000, _nanoseconds: 0 },
+    ])("should be invalid for an object with a key that isn't a unit (%o)", (object) => {
+      expect(yuga(object as never).isValid()).toBe(false);
+      expect(
+        yuga()
+          .set(object as never)
+          .isValid()
+      ).toBe(false);
+      expect(
+        yuga()
+          .add(object as never)
+          .isValid()
+      ).toBe(false);
+      expect(
+        yuga()
+          .subtract(object as never)
+          .isValid()
+      ).toBe(false);
+    });
+
+    it("should ignore a key without a value", () => {
+      expect(yuga({ year: 2024, month: 4, foo: undefined } as never).format("YYYY-MM-DD")).toBe(
         "2024-05-01"
       );
-      expect(yuga({ year: 2024, month: 4, foo: 5 } as never).toISOString()).toBe(
-        dayjs({ year: 2024, month: 4, foo: 5 } as never).toISOString()
+    });
+
+    it("should read the objects of toObject() of Day.js and Moment.js, and of Luxon", () => {
+      const fields = { years: 2024, months: 4, date: 15, hours: 10, minutes: 20 };
+
+      expect(readObject({ ...fields, seconds: 30, milliseconds: 40 })).toBe(
+        "2024-05-15 10:20:30.040"
       );
-      expect(yuga({ year: 2024, month: 4, day: 3, foo: 5 } as never).format("YYYY-MM-DD")).toBe(
-        "2024-05-03"
-      );
-      expect(yuga({ year: 2024, month: 4, day: 3, foo: 5 } as never).toISOString()).toBe(
-        dayjs({ year: 2024, month: 4, day: 3, foo: 5 } as never).toISOString()
-      );
+      expect(
+        readObject({
+          year: 2024,
+          month: 4,
+          day: 15,
+          hour: 10,
+          minute: 20,
+          second: 30,
+          millisecond: 40,
+        })
+      ).toBe("2024-05-15 10:20:30.040");
     });
   });
 });

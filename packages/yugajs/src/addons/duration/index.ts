@@ -331,6 +331,17 @@ const lengthOf = (unit: string, factory: yugaType.Factory): number => {
 };
 
 /**
+ * The milliseconds of a number of a unit of `length` milliseconds. A result a rounding error away
+ * from a whole number is that number: `1.005` seconds are 1005 ms, not `1004.9999999999999`.
+ */
+const msOf = (value: number, length: number): number => {
+  const ms = value * length;
+  const whole = Math.round(ms);
+
+  return Math.abs(ms - whole) <= Math.abs(ms) * Number.EPSILON ? whole : ms;
+};
+
+/**
  * The milliseconds of a number of a unit (`NaN` for an unknown unit, `null` and a boolean, a bigint
  * is its number).
  *
@@ -341,13 +352,16 @@ const scaled = (
   unit: string,
   factory: yugaType.Factory
 ): number =>
-  (typeof value === "number"
-    ? value
-    : // NOTE: `null` and a boolean aren't numbers here (core's `number` reads them as 0 and 1); a
-      // `DurationObject` has no number, which `Number` reads as `NaN` too.
-      value === null || typeof value === "boolean"
-      ? NaN
-      : factory.$.number(<string | Duration | undefined>value)) * lengthOf(unit, factory);
+  msOf(
+    typeof value === "number"
+      ? value
+      : // NOTE: `null` and a boolean aren't numbers here (core's `number` reads them as 0 and 1); a
+        // `DurationObject` has no number, which `Number` reads as `NaN` too.
+        value === null || typeof value === "boolean"
+        ? NaN
+        : factory.$.number(<string | Duration | undefined>value),
+    lengthOf(unit, factory)
+  );
 
 /**
  * The nominal (calendar) days of milliseconds of a unit (by short unit): days and weeks have them,
@@ -688,7 +702,7 @@ const assign = (duration: Duration, parts: Parts | undefined): void => {
   let total = parts ? 0 : NaN;
 
   // NOTE: A `NaN` part is an invalid duration, a missing one is 0.
-  for (const key in parts) total += (parts[key] ?? 0) * <number>lengths[key];
+  for (const key in parts) total += msOf(parts[key] ?? 0, <number>lengths[key]);
 
   // NOTE: perf, `$ms` before `$d` the same as `balance`, one shape for every duration.
   duration.$ms = total - total === 0 ? total : NaN;
@@ -988,7 +1002,10 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     yuga.$.handlers.set(Own, {
       add(instance, { $d: d }: Duration, sign) {
         const time =
-          ((d["h"] || 0) * 36e5 + (d["m"] || 0) * 6e4 + (d["s"] || 0) * 1e3 + (d["ms"] || 0)) *
+          (msOf(d["h"] || 0, 36e5) +
+            msOf(d["m"] || 0, 6e4) +
+            msOf(d["s"] || 0, 1e3) +
+            (d["ms"] || 0)) *
           sign;
         // NOTE: Rounded each the same as `add(weeks, "w")` and `add(days, "d")`.
         const days = Math.round((d["w"] || 0) * sign * 7) + Math.round((d["d"] || 0) * sign);

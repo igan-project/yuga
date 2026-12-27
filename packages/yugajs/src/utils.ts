@@ -6,6 +6,8 @@ import {
   isoWallOf,
   stringObjectValue,
   isYuga,
+  isDate,
+  timeOf,
   shortUnit,
   isUndefined,
   offsetWindowOf,
@@ -237,8 +239,7 @@ export const createUtils = (settings: Settings): yuga.Utils => {
         if (local) {
           const match = REGEX_ISO.exec(parsable);
 
-          // NOTE: Same as Day.js, local time, "00" is a valid (overflowing) date and only the first
-          // 3 digits of the fraction are read as is ("5" is 5ms), with an offset as ISO 8601 (500ms).
+          // NOTE: Same as Day.js, local time, and "00" is a valid (overflowing) date.
           if (match && (!match[8] || parsable.charCodeAt(0) < 48)) {
             return wallOfMatch(match, timeZone, this);
           }
@@ -287,11 +288,13 @@ export const createUtils = (settings: Settings): yuga.Utils => {
         // ordinal dates as years). Anything it doesn't read is invalid.
         return this.parseString?.(parsable, config, timeZone) ?? NaN;
       }
-      if (parsable instanceof Date) return parsable.getTime();
       if (isYuga(parsable)) return parsable.$e;
       if (parsable instanceof Temporal.ZonedDateTime || parsable instanceof Temporal.Instant) {
         return parsable.epochMilliseconds;
       }
+
+      // NOTE: Any `Date` (see `isDate`), after the checks the other common inputs take.
+      if (isDate(parsable)) return timeOf(parsable);
 
       // NOTE: The addons' parsables (arrays, plain objects, bigints…) by constructor, so the order
       // they're installed in doesn't matter (the inputs above never get here, they pay nothing).

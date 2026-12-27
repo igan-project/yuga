@@ -11,7 +11,8 @@ describe("The lenientParse addon", () => {
     "20240515",
     "2024-5-5",
     "2024/05/15",
-    "2024/05/15 10:20:30.5",
+    // NOTE: A fraction of 1 or 2 digits isn't one of these, Day.js reads it as milliseconds.
+    "2024/05/15 10:20:30.500",
     "202405",
     "20240515T102030",
   ])("should read %s the same as Day.js", (value) => {
@@ -58,7 +59,7 @@ describe("The lenientParse addon", () => {
     "199912",
     "202311T10:20:30",
     "202411 10:20-08:00",
-    "20240515 10:20:30.5",
+    "20240515 10:20:30.500",
     "20240515",
     "2024/05/15",
   ])("should read %s the same as Day.js with the iso addon, in either order", (value) => {
@@ -66,6 +67,15 @@ describe("The lenientParse addon", () => {
 
     expect(base.with(lenientParse, iso)(value).valueOf()).toBe(expected);
     expect(base.with(iso, lenientParse)(value).valueOf()).toBe(expected);
+  });
+
+  it.each([
+    ["2024/05/15 10:20:30.5", 500],
+    ["20240515 10:20:30.12", 120],
+    ["20240515T102030.5", 500],
+    ["2024-5-15 10:20:30.1234567", 123],
+  ])("should read the fraction of %s as a fraction of a second", (value, millisecond) => {
+    expect(yuga(value).millisecond()).toBe(millisecond);
   });
 
   it("should read the loose forms passed to map", () => {

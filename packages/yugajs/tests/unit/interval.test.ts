@@ -186,6 +186,12 @@ describe("Creating", () => {
     expect(yuga.interval("2024-05-15", end).end).toBe(end);
   });
 
+  it("should read the fractions of the ends as fractions of a second", () => {
+    const value = yuga.interval("2024-05-15T10:00:00.5/2024-05-15T11:00:00.12");
+
+    expect([value.start.millisecond(), value.end.millisecond()]).toEqual([500, 120]);
+  });
+
   it("should take an end of now when only one parsable is given", () => {
     // NOTE: Not in the types, a single string is an ISO 8601 interval.
     const value = yuga.interval(<never>new Date(+yuga() - hour));
