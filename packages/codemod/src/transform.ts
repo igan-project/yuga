@@ -35,7 +35,7 @@ import type {
 } from "jscodeshift";
 import { links, plugins, types } from "./mapping.ts";
 import { isAbsoluteSpecifier, specifierOf, type Install } from "./module.ts";
-import { resolveImport } from "./resolve.ts";
+import { packageOf, resolveImport } from "./resolve.ts";
 import { exportsOf, isModule, suspectedWrapper, unwrap, type Wrappers } from "./wrappers.ts";
 
 /**
@@ -223,8 +223,17 @@ export default function transform(
      */
     wrappers?: Wrappers;
     files?: string[];
+    /**
+     * In a run over several packages, the module of each by its folder: it replaces `module`.
+     */
+    modules?: Record<string, string>;
+    /**
+     * By package folder, the methods custom plugins of other packages add, where each is extended.
+     */
+    foreign?: Record<string, Record<string, string>>;
   } = {}
 ): string | undefined {
+  const configured = options.modules ? options.modules[packageOf(file.path)] : options.module;
   const cache: Wrappers = options.wrappers ?? {};
   /**
    * The local modules the file imports that pass Day.js on, and the imports that may be of one but
@@ -242,7 +251,7 @@ export default function transform(
     const suspected = target === undefined;
     target ??= suspectedWrapper(file.path, specifier, cache);
     // NOTE: An import of the configured module itself is converted code.
-    if (target === undefined || isModule(target, options.module)) {
+    if (target === undefined || isModule(target, configured)) {
       continue;
     }
     const exports = exportsOf(
@@ -250,7 +259,7 @@ export default function transform(
       target,
       cache,
       options.wrappers === undefined,
-      options.module
+      configured
     );
     if (exports.factory.length + exports.opaque.length > 0) {
       const outside =
@@ -258,8 +267,13 @@ export default function transform(
       locals.set(specifier, { target, ...exports, suspected, outside });
     }
   }
+  const foreign = options.foreign?.[packageOf(file.path)] ?? {};
+  // NOTE: A file with no import of Day.js may still be handed a date.
+  const callsForeign = Object.keys(foreign).some((name) =>
+    new RegExp(`\\.\\s*${name}\\s*\\(`).test(file.source)
+  );
   // NOTE: Cheap exit, most files in a codebase have nothing to do with Day.js.
-  if (!file.source.includes("dayjs") && locals.size === 0) {
+  if (!file.source.includes("dayjs") && locals.size === 0 && !callsForeign) {
     return undefined;
   }
 
@@ -270,8 +284,7 @@ export default function transform(
   const root = j(file.source);
   let changed = false;
   // NOTE: Where the file imports `yuga` from: the configured module, or yugajs when there is none.
-  const yugaSource =
-    options.module === undefined ? "yugajs" : specifierOf(file.path, options.module);
+  const yugaSource = configured === undefined ? "yugajs" : specifierOf(file.path, configured);
 
   // --- Helpers ------------------------------------------------------------------------------
 
@@ -418,7 +431,8 @@ export default function transform(
     root.find(j.TSImportType).filter(isDayjsImportType).size() === 0 &&
     root.find(j.TSModuleDeclaration).filter(isDayjsModule).size() === 0 &&
     !jsdocImport.test(file.source) &&
-    locals.size === 0
+    locals.size === 0 &&
+    !callsForeign
   ) {
     return undefined;
   }
@@ -620,9 +634,7 @@ export default function transform(
   const esmOnly = "yugajs is ESM only: require() needs Node 22.12+, or use import.";
   const esmOnlyLink = "https://yuga.igan.dev/start/install/#requirements";
   const needsBuild =
-    options.module !== undefined &&
-    /\.[cm]?tsx?$/.test(options.module) &&
-    /\.[cm]?jsx?$/.test(file.path)
+    configured !== undefined && /\.[cm]?tsx?$/.test(configured) && /\.[cm]?jsx?$/.test(file.path)
       ? " The configured module is TypeScript: this file needs it compiled."
       : "";
   const isReference = (path: ASTPath<Node>): boolean => {
@@ -1201,6 +1213,23 @@ export default function transform(
   };
 
   /**
+   * What a name of the file is imported or required from.
+   */
+  const sourceOf = (name: string | undefined): string | undefined => {
+    if (name === undefined) {
+      return undefined;
+    }
+    const imported = root
+      .find(j.ImportDeclaration)
+      .paths()
+      .find(({ node }) => node.specifiers?.some((item) => idName(item.local) === name));
+    const required = root
+      .find(j.VariableDeclarator, { id: { type: "Identifier", name } })
+      .paths()[0];
+    return imported ? String(imported.node.source.value) : isRequire(required?.node.init);
+  };
+
+  /**
    * Moves what an `extend` chain installs to the module (`options.collect`), the notes about it are
    * pushed to `notes`.
    */
@@ -1260,9 +1289,15 @@ export default function transform(
         continue;
       }
       // An unsupported or custom plugin: it has no addon, the module gets a TODO.
+      const value = unwrap(argument) as AstNode;
+      const local = idName(value);
+      const custom = {
+        name: local ?? binding ?? squeezed(argument).slice(0, 60),
+        from: binding ? `dayjs/plugin/${binding}` : (inline ?? sourceOf(local)),
+      };
       const given = config ? ` with the config \`${squeezed(config).slice(0, 60)}\`` : "";
       if (binding) {
-        install({ skipped: `dayjs/plugin/${binding}${given}` });
+        install({ skipped: `dayjs/plugin/${binding}${given}`, custom });
         notes.push([
           line,
           "plugin-unsupported",
@@ -1272,6 +1307,7 @@ export default function transform(
       } else {
         install({
           skipped: `the plugin \`${squeezed(argument).slice(0, 60)}\`${given}`,
+          custom,
         });
         notes.push([
           line,
@@ -1848,7 +1884,20 @@ export default function transform(
       const remains = rest.length > 0 || declarations.length === 0;
       if (remains) {
         path.node.specifiers = rest;
-        flag(path, "reexport", `${source} is re-exported, ${replaceWith(source)}.`, links.plugins);
+        // NOTE: The types yuga has under other names can't be re-exported under Day.js's.
+        const equivalents = rest.flatMap((s) => {
+          const local = s.type === "ExportSpecifier" ? idName(s.local) : undefined;
+          const type = types[local ?? ""];
+          return dayjsSource.test(source) && type ? [`${local} is yuga.${type.name}`] : [];
+        });
+        flag(
+          path,
+          "reexport",
+          equivalents.length > 0
+            ? `${source} is re-exported, use yuga's types instead: ${equivalents.join(", ")} (import type { yuga } from "yugajs").`
+            : `${source} is re-exported, ${replaceWith(source)}.`,
+          links.plugins
+        );
         path.insertBefore(...declarations);
       } else {
         declarations[0]!.comments = path.node.comments;
@@ -2168,6 +2217,21 @@ export default function transform(
       }
     });
   }
+
+  // NOTE: Whatever it is called on: a date is often a parameter, or cast.
+  root.find(j.CallExpression).forEach((path) => {
+    const { callee } = path.node;
+    const name =
+      callee.type === "MemberExpression" && !callee.computed ? idName(callee.property) : undefined;
+    if (name !== undefined && Object.hasOwn(foreign, name)) {
+      flag(
+        path,
+        "custom-plugin",
+        `${name}() comes from a custom Day.js plugin another package extends (${foreign[name]}), yuga has no such method: port the plugin to an addon.`,
+        links.plugins
+      );
+    }
+  });
 
   // --- Where the factory escapes ---------------------------------------------------------------
 
