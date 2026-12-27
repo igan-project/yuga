@@ -117,7 +117,7 @@ export interface Usage {
 export const usageOf = (sources: string[]): Usage => ({
   // NOTE: The plugin, or its addon in a module an earlier run wrote. A comment naming it isn't one.
   advancedFormat: sources.some((source) =>
-    /plugin\/advancedFormat\b|\{[^}]*\badvancedFormat\b[^}]*\} from "yugajs/.test(source)
+    /plugin\/advancedFormat\b|\{[^}]*\badvancedFormat\b[^}]*\} from ["']yugajs/.test(source)
   ),
   // NOTE: A locale file of Day.js, or a locale switched to by name, other than English.
   otherLocales: sources.some((source) =>
@@ -253,10 +253,10 @@ export default function transform(
     /**
      * What the files of the run use, else what this file does.
      */
-    usage?: Usage;
+    usage?: Record<string, Usage>;
   } = {}
 ): string | undefined {
-  const usage = options.usage ?? usageOf([file.source]);
+  const usage = options.usage?.[packageOf(file.path)] ?? usageOf([file.source]);
   const configured = options.modules ? options.modules[packageOf(file.path)] : options.module;
   const cache: Wrappers = options.wrappers ?? {};
   /**
@@ -1973,6 +1973,30 @@ export default function transform(
   /**
    * Whether `node` is a chain that starts at the factory: `yuga(…)`, `yuga.utc(…).add(…)`.
    */
+  /**
+   * Whether `node` is known to be a date: a chain from the factory, or from a variable one starts.
+   */
+  const isDate = (path: ASTPath<Node>, node: AstNode, seen = new Set<string>()): boolean => {
+    if (fromYuga(path, node)) {
+      return true;
+    }
+    let current: any = node;
+    while (current.type === "CallExpression" || current.type === "MemberExpression") {
+      current = current.type === "CallExpression" ? current.callee : current.object;
+    }
+    if (current.type !== "Identifier" || seen.has(current.name)) {
+      return false;
+    }
+    seen.add(current.name);
+    const binding = path.scope.lookup(current.name)?.getBindings()[current.name]?.[0];
+    const declarator = binding?.parent?.node;
+    return (
+      declarator?.type === "VariableDeclarator" &&
+      declarator.init != null &&
+      isDate(binding.parent, declarator.init, seen)
+    );
+  };
+
   const fromYuga = (path: ASTPath<Node>, node: AstNode): boolean => {
     let current: AstNode = node;
     let called = false;
@@ -2183,31 +2207,36 @@ export default function transform(
           "longDateFormat of a non-localized token is undefined, Day.js throws."
         );
       }
-      // NOTE: `add` and `subtract` count Day.js's unknown unit as milliseconds, `diff` too.
-      const unit =
-        method === "add" || method === "subtract" || method === "diff"
-          ? stringOf(args[1])
-          : undefined;
-      if (unit !== undefined && /^(D|[Dd][Aa][Tt][Ee][Ss]?)$/.test(unit)) {
-        on("date-unit", `"${unit}" is a day in ${method}(), Day.js counts it as milliseconds.`);
-      }
-      // NOTE: These are flagged on any value: a date is often a variable, not a chain from the factory.
-      if (method === "format" && args.length > 0 && !chainHas(member!.object, "duration")) {
-        const tokens = stringOf(args[0])?.replaceAll(/\[[^\]]*\]/g, "") ?? "";
-        // NOTE: Only a format of dates, not another library's `format("FAQ %s")`.
-        const dates = /^(?:[AaDdEGgHhkLlMmoQqSsTtWwXxYZz]|[^A-Za-z%{}])*$/.test(tokens);
-        if (dates && /Q/.test(tokens) && !usage.advancedFormat) {
-          on(
-            "format-quarter",
-            "Q in a format is the quarter, Day.js without advancedFormat prints the letter Q."
-          );
+      // NOTE: On a value known to be a date, so not `formData.add(name, "date")`.
+      if (member !== undefined && isDate(path, member.object)) {
+        // NOTE: `add` and `subtract` count Day.js's unknown unit as milliseconds, `diff` too.
+        const unit =
+          method === "add" || method === "subtract" || method === "diff"
+            ? stringOf(args[1])
+            : undefined;
+        if (unit !== undefined && /^(D|[Dd][Aa][Tt][Ee][Ss]?)$/.test(unit)) {
+          on("date-unit", `"${unit}" is a day in ${method}(), Day.js counts it as milliseconds.`);
         }
-        if (dates && /Do/.test(tokens) && usage.otherLocales) {
-          on(
-            "format-ordinal",
-            "only English has ordinals: in other locales Do prints the day without one.",
-            links.locale
-          );
+        if (method === "format" && args.length > 0 && !chainHas(member.object, "duration")) {
+          const tokens = stringOf(args[0])?.replaceAll(/\[[^\]]*\]/g, "") ?? "";
+          if (/Q/.test(tokens) && !usage.advancedFormat) {
+            on(
+              "format-quarter",
+              "Q in a format is the quarter, Day.js without advancedFormat prints the letter Q."
+            );
+          }
+          if (/Do/.test(tokens) && !usage.advancedFormat) {
+            on(
+              "format-ordinal",
+              "Do is the ordinal day, Day.js without advancedFormat prints the day and the letter o."
+            );
+          } else if (/Do/.test(tokens) && usage.otherLocales) {
+            on(
+              "format-ordinal",
+              "only English has ordinals: in other locales Do prints the day without one.",
+              links.locale
+            );
+          }
         }
       }
       if (!rooted) {

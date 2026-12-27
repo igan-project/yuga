@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
   existsSync,
@@ -5,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -33,8 +35,8 @@ const usage = `Usage: npx @yugajs/codemod <paths...> [--module <path>] [--dry]
 Moves Day.js code to yugajs: rewrites the imports, the plugin setup and the types, and leaves
 "// TODO(yuga): ..." where the behavior differs.
 
-  <paths>      Files or folders (.js .jsx .ts .tsx .mjs .cjs .mts .cts). In a folder, node_modules, dist, build,
-               coverage and dot folders are skipped, name one to convert it.
+  <paths>      Files or folders (.js .jsx .ts .tsx .mjs .cjs .mts .cts). In a folder, node_modules, dot folders and ignored
+               dist, build and coverage are skipped, name one to convert it.
   --module, -m Where to write the configured module (default: yuga.ts in a TypeScript project, else
                yuga.js, next to the first dayjs.extend call, else the first file that uses Day.js).
                The extend calls move into it, and every dayjs import imports it. In a run over
@@ -45,36 +47,108 @@ Moves Day.js code to yugajs: rewrites the imports, the plugin setup and the type
 
 const extensions = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 
-/**
- * The folders a walk skips: dependencies, build output and dot folders.
- */
-const skippedFolders = /^(node_modules|dist|build|coverage|\..*)$/;
+// NOTE: Always skipped, and the folders that are skipped when they hold build output.
+const hidden = /^(node_modules|\..*)$/;
+const outputs = /^(dist|build|coverage)$/;
 
 /**
- * The files under the paths the codemod reads, in a stable order, the skipped folders below a path
- * left out. A path named itself is read, whatever its name.
+ * The folders below `root` named like build output that are one: in a git work tree those git
+ * ignores, outside one (or without git) all of them.
  */
-const filesOf = (paths: string[]): string[] => {
-  const files: string[] = [];
-  const visit = (path: string, named: boolean): void => {
-    if (!existsSync(path)) {
-      return;
-    }
-    if (statSync(path).isDirectory()) {
-      if (named || !skippedFolders.test(basename(path))) {
-        for (const name of readdirSync(path).toSorted()) {
-          visit(join(path, name), false);
+const outputsBelow = (root: string): Set<string> => {
+  const candidates: string[] = [];
+  const find = (folder: string): void => {
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      if (entry.isDirectory() && !hidden.test(entry.name)) {
+        const path = join(folder, entry.name);
+        if (outputs.test(entry.name)) {
+          candidates.push(relative(root, path));
         }
+        find(path);
       }
-    } else if (extensions.test(path)) {
-      files.push(resolve(path));
     }
   };
-  for (const path of paths) {
-    visit(path, true);
+  find(root);
+  if (candidates.length === 0) {
+    return new Set();
+  }
+  const git = spawnSync("git", ["-C", root, "check-ignore", "-z", "--stdin"], {
+    encoding: "utf8",
+    input: candidates.map((path) => `${path}\0`).join(""),
+  });
+  // NOTE: 0 is some ignored, 1 none, anything else is no answer.
+  const ignored =
+    git.status === 0 || git.status === 1 ? git.stdout.split("\0").filter(Boolean) : candidates;
+  return new Set(ignored.map((path) => join(root, path)));
+};
+
+/**
+ * The files under the paths the codemod reads, in a stable order. Below a path, `node_modules`, dot
+ * folders and build output are left out, the last are added to `left`. A path named itself is read,
+ * whatever its name.
+ */
+const filesOf = (paths: string[], left = new Set<string>()): string[] => {
+  const files: string[] = [];
+  for (const named of paths) {
+    if (!existsSync(named)) {
+      continue;
+    }
+    if (!statSync(named).isDirectory()) {
+      if (extensions.test(named)) {
+        files.push(resolve(named));
+      }
+      continue;
+    }
+    const root = realpathSync(named);
+    const output = outputsBelow(root);
+    const visit = (path: string): void => {
+      for (const entry of readdirSync(path, { withFileTypes: true }).toSorted((x, y) =>
+        x.name < y.name ? -1 : 1
+      )) {
+        const child = join(path, entry.name);
+        if (entry.isSymbolicLink()) {
+          // NOTE: A link into the folder names what the walk reads or skips at its own place, one
+          // into another folder's output is left alone.
+          const target = existsSync(child) ? realpathSync(child) : undefined;
+          if (
+            target === undefined ||
+            !relative(root, target).startsWith("..") ||
+            /[\\/](node_modules|dist|build|coverage)([\\/]|$)/.test(target)
+          ) {
+            continue;
+          }
+        }
+        if (statSync(child).isDirectory()) {
+          if (output.has(join(root, relative(resolve(named), child)))) {
+            left.add(child);
+          } else if (!hidden.test(entry.name)) {
+            visit(child);
+          }
+        } else if (extensions.test(child)) {
+          files.push(child);
+        }
+      }
+    };
+    visit(resolve(named));
   }
   return files;
 };
+
+/**
+ * A line for each skipped folder with files that import Day.js.
+ */
+const leftLines = (left: Set<string>): string[] =>
+  [...left]
+    .toSorted()
+    .filter((folder) =>
+      sourcesOf(filesOf([folder])).some((source) =>
+        specifiersOf(source).some((specifier) => /^dayjs(\/|$)/.test(specifier))
+      )
+    )
+    .map(
+      (folder) =>
+        `Skipped ${argument(folder)} (build output), it imports dayjs: pass it by name to convert it.`
+    );
 
 /**
  * The text of the files that can be read, the run reports the others.
@@ -87,6 +161,17 @@ const sourcesOf = (files: string[]): string[] =>
       return [];
     }
   });
+
+/**
+ * What each package of the run uses of Day.js, by its folder.
+ */
+const usagesOf = (files: string[]): Record<string, Usage> =>
+  Object.fromEntries(
+    Object.entries(Object.groupBy(files, packageOf)).map(([folder, own]) => [
+      folder,
+      usageOf(sourcesOf(own!)),
+    ])
+  );
 
 /**
  * Where the module goes by default: next to the first `extend` call (else the first file that uses
@@ -109,7 +194,7 @@ const noop = (): void => {};
 const installsOf = (
   files: string[],
   module: string | undefined,
-  printing: Usage
+  printing: Record<string, Usage>
 ): { installs: Install[]; users: Install[]; wrappers: Wrappers } => {
   const jscodeshift: typeof import("jscodeshift") = createRequire(import.meta.url)("jscodeshift");
   const api = {
@@ -156,11 +241,10 @@ const typescriptSource = /(?<!\.d)\.[cm]?tsx?$/;
  * Whether there is a TypeScript file under `folder`, build output and dependencies skipped.
  */
 const hasTypescript = (folder: string): boolean =>
-  readdirSync(folder, { withFileTypes: true }).some((entry) =>
-    entry.isDirectory()
-      ? !skippedFolders.test(entry.name) && hasTypescript(join(folder, entry.name))
-      : typescriptSource.test(entry.name) &&
-        !/\.config(\.[^.]+)?$/.test(entry.name.slice(0, -extname(entry.name).length))
+  filesOf([folder]).some(
+    (path) =>
+      typescriptSource.test(path) &&
+      !/\.config(\.[^.]+)?$/.test(basename(path).slice(0, -extname(path).length))
   );
 
 /**
@@ -489,10 +573,14 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
 
   // NOTE: The module is next to the first `extend` call, or where `--module` says. With no `extend`
   // it is next to the first file that uses Day.js: Day.js's core methods are addons in yugajs.
-  const files = filesOf(positionals);
+  const left = new Set<string>();
+  const files = filesOf(positionals, left);
+  for (const line of leftLines(left)) {
+    write(`${line}\n`);
+  }
   const given = values.module === undefined ? undefined : resolve(values.module);
   // NOTE: Read before the run writes anything.
-  const printing = usageOf(sourcesOf(files));
+  const printing = usagesOf(files);
   const { installs, users, wrappers } = installsOf(files, given, printing);
   // NOTE: A run that finds no Day.js use writes no module, even with `--module`.
   const uses = installs.length > 0 || users.length > 0;

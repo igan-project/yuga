@@ -2009,7 +2009,7 @@ describe("format tokens that need advancedFormat or a locale", () => {
     "Do with %s",
     (locale) => {
       const output = migrate(
-        `import dayjs from "dayjs";\n${locale}\nexport const a = dayjs().format("Do MMMM");\n`
+        `import dayjs from "dayjs";\nimport advancedFormat from "dayjs/plugin/advancedFormat";\ndayjs.extend(advancedFormat);\n${locale}\nexport const a = dayjs().format("Do MMMM");\n`
       );
       expect(todos(output)).toContain(ordinal);
     }
@@ -2037,6 +2037,26 @@ export const d = messages.format("FAQ %s");
     expect(todos(output)).toEqual([
       `"date" is a day in diff(), Day.js counts it as milliseconds.`,
       "Q in a format is the quarter, Day.js without advancedFormat prints the letter Q.",
+    ]);
+  });
+});
+
+describe("only dates get a date's TODOs", () => {
+  test("other add, diff and format calls get none", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+export const a = [formData.add(name, "date"), schema.add("createdAt", "date"), repo.diff(row, "date")];
+export const b = [moment().format("Do"), numeral(n).format("0o Do"), dayjs()];
+`);
+    expect(todos(output)).toEqual([]);
+  });
+
+  test("Do without advancedFormat is flagged in English", () => {
+    const output = migrate(
+      `import dayjs from "dayjs";\nexport const a = dayjs().format("Do MMMM");\n`
+    );
+    expect(todos(output)).toEqual([
+      "Do is the ordinal day, Day.js without advancedFormat prints the day and the letter o.",
     ]);
   });
 });

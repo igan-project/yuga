@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -7,6 +8,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -115,6 +117,7 @@ describe("main", () => {
   test("main flags Do for a locale another file of the project imports", async () => {
     const root = `${folder}/ordinal`;
     write(root, "locale.js", `import "dayjs/locale/es";\n`);
+    write(root, "plugin.js", dayjsFile(["advancedFormat"]));
     const file = write(
       root,
       "a.js",
@@ -130,6 +133,65 @@ describe("main", () => {
     const file = write(
       root,
       "b.js",
+      `import dayjs from "dayjs";\nexport const q = dayjs().format("Q");\n`
+    );
+    await codemod(root);
+    expect(read(file)).toContain("Q in a format is the quarter");
+  });
+
+  const app = `import "./build/setup.js";\nimport dayjs from "dayjs";\nexport const d = dayjs().fromNow();\n`;
+  const repo = (name: string, git: boolean): string => {
+    const root = `${folder}/${name}`;
+    write(root, "package.json", `{ "type": "module" }\n`);
+    write(root, ".gitignore", "dist/\n");
+    write(root, "src/app.js", app);
+    write(root, "src/build/setup.js", dayjsFile(["relativeTime"]));
+    write(root, "dist/out.js", dayjsFile());
+    if (git) {
+      execFileSync("git", ["init", "-q"], { cwd: root });
+    }
+    return root;
+  };
+
+  test("main converts a source folder git doesn't ignore, and leaves the ignored one", async () => {
+    const root = repo("tracked", true);
+    const { out } = await codemod(root);
+    expect(read(`${root}/src/build/setup.js`)).not.toContain("dayjs/plugin");
+    expect(read(`${root}/src/build/yuga.js`)).toContain("relativeTime");
+    expect(read(`${root}/dist/out.js`)).toBe(dayjsFile());
+    expect(out.match(/Skipped .*dist \(build output\)/g)).toHaveLength(1);
+  });
+
+  test.each([
+    ["no git repository", false, process.env["PATH"]],
+    ["git not on PATH", true, ""],
+  ])("main skips build folders by name with %s, and says so", async (name, git, path) => {
+    const root = repo(name.replaceAll(" ", "-"), git);
+    vi.stubEnv("PATH", path);
+    const { out } = await codemod(root);
+    vi.unstubAllEnvs();
+    expect(read(`${root}/src/build/setup.js`)).toContain("dayjs/plugin");
+    expect(out).toMatch(/Skipped .*src\/build \(build output\), it imports dayjs: pass it by name/);
+  });
+
+  test("main doesn't follow a link into build output", async () => {
+    const root = `${folder}/linked`;
+    write(root, "src/a.js", dayjsFile());
+    const built = write(root, "dist/out.js", dayjsFile());
+    symlinkSync(`${root}/dist`, `${root}/src/out`);
+    await codemod(root);
+    expect(read(built)).toBe(dayjsFile());
+  });
+
+  test("main decides Q by the package that imports", async () => {
+    const root = `${folder}/per-package`;
+    write(root, "package.json", `{ "workspaces": ["p/*"] }\n`);
+    write(root, "p/a/package.json", `{ "name": "a" }\n`);
+    write(root, "p/a/a.js", dayjsFile(["advancedFormat"]));
+    write(root, "p/b/package.json", `{ "name": "b" }\n`);
+    const file = write(
+      root,
+      "p/b/b.js",
       `import dayjs from "dayjs";\nexport const q = dayjs().format("Q");\n`
     );
     await codemod(root);

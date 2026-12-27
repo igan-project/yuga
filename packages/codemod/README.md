@@ -31,7 +31,9 @@ npx @yugajs/codemod <paths...>         # change it
 ```
 
 - `<paths>` are files or folders (`.js .jsx .ts .tsx .mjs .cjs .mts .cts`). In a folder,
-  `node_modules`, `dist`, `build`, `coverage` and dot folders are skipped, name one to convert it.
+  `node_modules` and dot folders are skipped, and so are `dist`, `build` and `coverage` when git ignores
+  them (outside a git work tree, always). A skipped build folder that imports `dayjs` is named in the
+  output, pass it by name to convert it.
   Run it over the whole project at once: a local module that passes `dayjs` on is converted
   with the files that import it.
 - `--module <path>` (`-m`) chooses where the configured module is written.

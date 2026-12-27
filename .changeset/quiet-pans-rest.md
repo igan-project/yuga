@@ -2,4 +2,4 @@
 "@yugajs/codemod": patch
 ---
 
-Running the codemod on a project folder leaves `dist`, `build`, `coverage` and dot folders alone, and it adds a TODO for `"date"` as a unit of `add`, `subtract` and `diff`, and for `Q` and `Do` in formats that would print differently.
+Running the codemod on a project folder leaves dot folders and ignored build output (`dist`, `build`, `coverage`) alone. On dates it recognizes it adds a TODO for `"date"` as a unit of `add`, `subtract` and `diff`, and for `Q` and `Do` in a literal format where Day.js prints something else.
