@@ -2901,3 +2901,47 @@ describe("define of a partial locale under a name Intl has no data for", () => {
     expect("cooper" in factory.locales).toBe(true);
   });
 });
+
+describe("a locale partial with undefined values", () => {
+  const factory = base.with(localesAddon, formatAddon);
+  const text = (name: string) =>
+    factory("2024-03-15", { locale: name }).format("dddd ddd MMMM MMM Do A");
+
+  it("should count them as absent in define, under a new name", () => {
+    factory.define({
+      locales: {
+        "zz-absent": <never>{
+          weekdays: undefined,
+          weekdaysShort: undefined,
+          months: undefined,
+          monthsShort: undefined,
+          ordinal: undefined,
+          meridiem: undefined,
+          formats: undefined,
+          relativeTime: undefined,
+          weekStart: undefined,
+        },
+      },
+    });
+
+    expect(text("zz-absent")).toBe("Friday Fri March Mar 15th AM");
+  });
+
+  it("should keep what a locale had when defined again with undefined", () => {
+    const names = ["a", "b", "c", "d", "e", "Sixth day", "g"];
+
+    factory.define({ locales: { "zz-again": <never>{ weekdays: names } } });
+    factory.define({ locales: { "zz-again": <never>{ weekdays: undefined } } });
+
+    expect(factory("2024-03-15", { locale: "zz-again" }).format("dddd")).toBe("Sixth day");
+  });
+
+  it("should keep what a tag with an extension had when defined again with undefined", () => {
+    const names = ["a", "b", "c", "d", "e", "Sixth day", "g"];
+
+    factory.define({ locales: { "de-u-nu-latn": <never>{ weekdays: names } } });
+    factory.define({ locales: { "de-u-nu-latn": <never>{ weekdays: undefined } } });
+
+    expect(factory("2024-03-15", { locale: "de-u-nu-latn" }).format("dddd")).toBe("Sixth day");
+  });
+});

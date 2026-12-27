@@ -1258,35 +1258,35 @@ declare namespace yuga {
   }
 
   export interface Config {
-    parsable?: Parsable;
+    parsable?: Parsable | undefined;
     /**
      * The format of a string parsable (`"DD/MM/YYYY HH:mm"`), or a list of formats where the first
      * that parses wins. Needs `yugajs/addons/custom-parse-format`, strings with a format are
      * invalid without it (see `yuga.$.parseFormatted`).
      */
-    format?: string | readonly string[];
+    format?: string | readonly string[] | undefined;
     /**
      * Strict format parsing, a string that doesn't format back to itself is invalid (see `format`).
      */
-    strict?: boolean;
+    strict?: boolean | undefined;
     /**
      * Use the `"UTC"` time zone instead of the system's, parsables that have a time zone of their
      * own (Yuga instances, `Temporal.ZonedDateTime`) keep it.
      */
-    utc?: boolean;
+    utc?: boolean | undefined;
     /**
      * The time zone of the instance (an IANA name, or an offset such as `"+05:30"`), it takes
      * precedence over `utc` and the time zone of the parsable. Wall-clock values are read in it. An
      * unknown time zone is an invalid instance (in the default time zone).
      */
-    zone?: string;
+    zone?: string | undefined;
     /**
      * The locale of the instance, a name (see `yuga.locale` of `yugajs/addons/locales`, ignored
      * without it; `yuga.define({ locales })` registers a locale of your own). The factory's locale
      * by default, or the locale of a parsed instance. A calendar in the name (`"he-u-ca-hebrew"`)
      * is the chronology of `yugajs/addons/chronology`, ignored without it.
      */
-    locale?: string;
+    locale?: string | undefined;
   }
 
   /**

@@ -9,6 +9,27 @@ import { takePacks, takesPack } from "../../shared/packs.js";
 import { en, lazy, locales as registry } from "./registry.js";
 import { hasIntlData, locale } from "./resolve.js";
 
+/**
+ * `LocalePartial` as `define` takes it: `weekStart` and `yearStart` may be `undefined` with
+ * `exactOptionalPropertyTypes`, the same as leaving them out.
+ *
+ * NOTE: Only here: `LocaleInput` and `LocalePartial` stay assignable to `Locale` and to
+ * `updateLocale`'s partial.
+ */
+type Definable<W extends number, Y extends number, Ids extends string> = Omit<
+  yuga.LocalePartial<W, Y, Ids>,
+  "weekStart" | "yearStart"
+> & {
+  weekStart?: (number extends W ? number : W extends yuga.Weekday ? W : yuga.Weekday) | undefined;
+  yearStart?:
+    | (number extends Y
+        ? number
+        : Y extends 1 | 2 | 3 | 4 | 5 | 6 | 7
+          ? Y
+          : 1 | 2 | 3 | 4 | 5 | 6 | 7)
+    | undefined;
+};
+
 declare module "yugajs" {
   export namespace yuga {
     export interface Definitions<
@@ -31,7 +52,7 @@ declare module "yugajs" {
        *   yuga.define({ locales: { pirate } });
        *   yuga.locale("pirate")("2024-05-15").format("MMMM"); // "Mayo, matey"
        */
-      locales?: Record<string, LocaleInput<W, Y, Ids> | LocalePartial<W, Y, Ids>>;
+      locales?: Record<string, LocaleInput<W, Y, Ids> | Definable<W, Y, Ids>> | undefined;
     }
 
     /**
@@ -141,7 +162,7 @@ declare module "yugajs" {
            * parsed instance. A calendar in the name (`"he-u-ca-hebrew"`) is the chronology of
            * `yugajs/addons/chronology`, ignored without it.
            */
-          locale?: string;
+          locale?: string | undefined;
         };
 
         Utils: {
@@ -275,6 +296,11 @@ const keyOf = (tag: string): string => {
 
   return key.toLowerCase();
 };
+
+// NOTE: A copy of a partial locale without its `undefined` values, which count as absent (as in
+// `updateLocale`): copied over a locale they would take its names away.
+const withoutUndefined = (partial: Partial<yuga.Locale>): Partial<yuga.Locale> =>
+  Object.fromEntries(Object.entries(partial).filter(([, value]) => value !== undefined));
 
 /**
  * A copy of a locale with the own properties of a partial one over it, without its `name`.
@@ -506,8 +532,10 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       if (base && object) {
         const keys = definedKeys.get(base);
 
-        resolved = merge(base, object);
-        if (keys) definedKeys.set(resolved, keys.concat(Object.getOwnPropertyNames(object)));
+        const partial = withoutUndefined(object);
+
+        resolved = merge(base, partial);
+        if (keys) definedKeys.set(resolved, keys.concat(Object.keys(partial)));
       }
 
       return resolved ? [name, resolved] : undefined;
@@ -690,7 +718,8 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         const tag = locale(resolve, name, object, registry) ?? "";
         const registered = registry[tag];
 
-        if (plain(tag) !== tag) exact.set(tag, { ...exact.get(tag), ...object });
+        if (plain(tag) !== tag)
+          exact.set(tag, { ...exact.get(tag), ...(object && withoutUndefined(object)) });
         else
           // NOTE: The tags with an extension built already have the plain tag's new ones too.
           for (const extended of built)

@@ -129,7 +129,7 @@ declare module "yugajs" {
            * names (`"he-u-ca-hebrew"`) by default, the chronology of a parsed instance, or the
            * global one. An unknown calendar is ignored.
            */
-          chronology?: Chronology;
+          chronology?: Chronology | undefined;
         };
       };
     }

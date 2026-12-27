@@ -1811,3 +1811,17 @@ describe("a duration object of quarters", () => {
     expect(yuga.duration({ quarter: undefined, day: 1 }).toISOString()).toBe("P1D");
   });
 });
+
+const oneDay = () => Temporal.Duration.from({ days: 1 });
+
+describe("a Temporal.Duration with a unit", () => {
+  it("should be an invalid duration, the same as an object or ISO text", () => {
+    expect(yuga.duration(oneDay(), "ms").isValid()).toBe(false);
+    expect(yuga.duration({ d: 1 }, "ms").isValid()).toBe(false);
+  });
+
+  it("should give an invalid duration when added or subtracted with a unit", () => {
+    expect(yuga.duration(1, "d").add(oneDay(), "d").isValid()).toBe(false);
+    expect(yuga.duration(1, "d").subtract(oneDay(), "d").isValid()).toBe(false);
+  });
+});

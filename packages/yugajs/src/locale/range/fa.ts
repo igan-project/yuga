@@ -5,10 +5,12 @@ export default <yuga.RangePack>{
   tag: "fa",
   range: {
     ".sh": "1/3/D, H:N P تا 1/3/D, H:N P|~|~|H:N P تا H:N P|H:N تا H:N P|~|H:N P",
+    E3M3d1: "W D 5 تا W D 5|~",
     E4M4d1: "X D 5 تا X D 5|~",
     M3d1: "D 5 تا D 5|~|~",
     M4: "5 تا 5|~",
     M4d1: "D 5 تا D 5|~|~",
+    h1: "1/3/D, H P تا 1/3/D, H P|~|~|H P تا H P|H تا H P|H P|~",
     h1m2: "1/3/D, H:N P تا 1/3/D, H:N P|~|~|H:N P تا H:N P|H:N تا H:N P|~|H:N P",
     j1m1z3: "||||||J:N (Z)",
     m2: "||||||O",

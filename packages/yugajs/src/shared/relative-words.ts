@@ -73,12 +73,12 @@ export interface RelativeTimeOptions {
   /**
    * Drop the "ago" / "in" (`"2 hours"`).
    */
-  withoutSuffix?: boolean;
+  withoutSuffix?: boolean | undefined;
   /**
    * Words or counts (`"a minute ago"`, `"1 minute ago"` or `"minutes ago"`), the one `relativeTime`
    * was installed with when omitted (see `RelativeTimeNumeric`).
    */
-  numeric?: RelativeTimeNumeric;
+  numeric?: RelativeTimeNumeric | undefined;
 }
 
 /**
@@ -95,11 +95,11 @@ export interface RelativeTimeThreshold {
   /**
    * The largest rounded count the step fits, the last step has none.
    */
-  r?: number;
+  r?: number | undefined;
   /**
    * The unit the count is measured in, the following steps without one reuse it.
    */
-  d?: yuga.Unit;
+  d?: yuga.Unit | undefined;
 }
 
 export interface RelativeTimeConfig {
@@ -107,16 +107,16 @@ export interface RelativeTimeConfig {
    * The steps, Day.js's defaults: 44 seconds, 89 seconds, 44 minutes, 89 minutes, 21 hours, 35
    * hours, 25 days, 45 days, 10 months and 17 months.
    */
-  thresholds?: readonly RelativeTimeThreshold[];
+  thresholds?: readonly RelativeTimeThreshold[] | undefined;
   /**
    * Rounds the count of a step, `Math.round` by default.
    */
-  rounding?: (value: number) => number;
+  rounding?: ((value: number) => number) | undefined;
   /**
    * Words or counts (`"a minute ago"`, `"1 minute ago"` or `"minutes ago"`), the locale's own by
    * default (see `RelativeTimeNumeric`).
    */
-  numeric?: RelativeTimeNumeric;
+  numeric?: RelativeTimeNumeric | undefined;
 }
 
 const defaultThresholds: readonly RelativeTimeThreshold[] = [

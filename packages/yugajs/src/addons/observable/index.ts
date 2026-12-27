@@ -110,18 +110,18 @@ declare module "yugajs" {
        * local one by default. An unknown one makes a source that ends at once, its `current` an
        * invalid date (as `yuga.tz` gives).
        */
-      zone?: string;
+      zone?: string | undefined;
       /**
        * Emit once, with the time, as soon as something subscribes (the contract of Svelte's
        * stores). It also makes `current` that time.
        */
-      immediate?: boolean;
+      immediate?: boolean | undefined;
       /**
        * Aborting it stops every subscriber (their `complete` is called), ends the `for await` loops
        * and resolves the pending `once()` to `null`. An already aborted one makes a source that
        * never emits.
        */
-      signal?: AbortSignalLike;
+      signal?: AbortSignalLike | undefined;
     }
 
     /**
@@ -133,7 +133,7 @@ declare module "yugajs" {
        * and resolves the pending `once()` to `null`. An already aborted one makes a source that
        * never emits.
        */
-      signal?: AbortSignalLike;
+      signal?: AbortSignalLike | undefined;
     }
 
     /**
@@ -221,7 +221,7 @@ declare module "yugajs" {
             callback:
               | ((next: yuga.Yuga<Ids>, previous: yuga.Yuga<Ids>) => void)
               | { next?(next: yuga.Yuga<Ids>): void },
-            options?: { deep?: boolean }
+            options?: { deep?: boolean | undefined }
           ): Stop;
           /**
            * The interop key of `Symbol.observable` libraries (RxJS's `from(day)`): returns this
@@ -655,7 +655,7 @@ export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>(
       subscribe(
         this: yugaType.Yuga,
         callback: Subscriber<[yugaType.Yuga, yugaType.Yuga]>,
-        options?: { deep?: boolean }
+        options?: { deep?: boolean | undefined }
       ): Stop {
         const entry: Subscription = {
           fn: toCallback(callback),

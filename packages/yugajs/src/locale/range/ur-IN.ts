@@ -19,10 +19,13 @@ export default <yuga.RangePack>{
     ".s": "D/3/1، H:N Q – D/3/1، H:N Q|~|~|H:N Q – H:N Q|H:N–H:N Q|~|H:N Q",
     ".sh": "D/3/1، H:N Q – D/3/1، H:N Q|~|~|H:N Q – H:N Q|H:N–H:N Q|~|H:N Q",
     M4: "5 – 5|~",
+    h1: "D/3/1، H Q – D/3/1، H Q|~|~|H Q – H Q|H–H Q|H Q|~",
     h1m2: "D/3/1، H:N Q – D/3/1، H:N Q|~|~|H:N Q – H:N Q|H:N–H:N Q|~|H:N Q",
+    j1: "D/3/1، H Q – D/3/1، H Q|~|~|H Q – H Q|H–H Q|H Q|~",
     j1m1: "D/3/1، H:N Q – D/3/1، H:N Q|~|~|H:N Q – H:N Q|H:N–H:N Q|~|H:N Q",
     j1m1z3: "D/3/1، H:N Q Z – D/3/1، H:N Q Z|~|~|H:N Q – H:N Q Z|H:N–H:N Q Z|~|H:N Q Z",
     j1m2: "D/3/1، H:N Q – D/3/1، H:N Q|~|~|H:N Q – H:N Q|H:N–H:N Q|~|H:N Q",
+    j2: "D/3/1، H Q – D/3/1، H Q|~|~|H Q – H Q|H–H Q|I Q|~",
     j2m2: "D/3/1، H:N Q – D/3/1، H:N Q|~|~|H:N Q – H:N Q|H:N–H:N Q|~|I:N Q",
     m2: "||||||O",
     y1M3d1j1m2:

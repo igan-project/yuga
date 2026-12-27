@@ -40,18 +40,18 @@ declare module "yugajs" {
       /**
        * Add the "in" / "ago" (`"in 2 hours"`, `"2 hours ago"` when negative).
        */
-      withSuffix?: boolean;
+      withSuffix?: boolean | undefined;
       /**
        * Words or counts (`"a minute"`, `"1 minute"` or `"minutes"`), the one `relativeTime` was
        * installed with when omitted (see `RelativeTimeNumeric`).
        */
-      numeric?: RelativeTimeNumeric;
+      numeric?: RelativeTimeNumeric | undefined;
       /**
        * `false` skips the thresholds of `relativeTime`: the largest whole unit of the duration,
        * `"45 minutes"` rather than `"an hour"` (`{ hours: 1, minutes: 30 }` is `"an hour"`). Under
        * a second is `"a few seconds"` (`Intl` locales count it, `"0 seconds"`). `true` by default.
        */
-      round?: boolean;
+      round?: boolean | undefined;
     }
 
     /**
@@ -62,7 +62,7 @@ declare module "yugajs" {
      * with one is `NaN` milliseconds at runtime, the same as Day.js (see `DurationUnit`).
      */
     export type DurationObject = {
-      [K in yuga.Unit]?: number;
+      [K in yuga.Unit]?: number | undefined;
     };
 
     /**
@@ -355,22 +355,24 @@ const msOf = (value: number, length: number): number => {
  * The milliseconds of a number of a unit (`NaN` for an unknown unit, `null` and a boolean, a bigint
  * is its number).
  *
- * NOTE: perf, out of the constructor, which stays small enough to inline.
+ * NOTE: perf, out of the constructor, which stays small enough to inline, and it takes the unit as
+ * `unitOf` reads it, once.
  */
 const scaled = (
   value: yugaType.DurationInput | undefined,
-  unit: string,
+  key: string | null,
   factory: yugaType.Factory
 ): number =>
   msOf(
     typeof value === "number"
       ? value
       : // NOTE: `null` and a boolean aren't numbers here (core's `number` reads them as 0 and 1); a
-        // `DurationObject` has no number, which `Number` reads as `NaN` too.
-        value === null || typeof value === "boolean"
+        // `DurationObject` has no number, which `Number` reads as `NaN` too, but a
+        // `Temporal.Duration`'s `valueOf` throws.
+        value === null || typeof value === "boolean" || isTemporal(value)
         ? NaN
         : factory.$.number(<string | Duration | undefined>value),
-    lengthOf(unit, factory)
+    key ? lengths[key]! : NaN
   );
 
 /**
@@ -413,7 +415,7 @@ class Duration {
     if (unit != null) {
       const key = unitOf(unit, factory);
 
-      input = scaled(input, unit, factory);
+      input = scaled(input, key, factory);
       nominal = nominalOf(key, input);
     }
     // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
@@ -459,7 +461,7 @@ class Duration {
 
     // NOTE: perf, a number of a unit (the common case) is read without the duration it makes.
     if (unit != null) {
-      const scale = scaled(input, unit, this.$f);
+      const scale = scaled(input, unitOf(unit, this.$f), this.$f);
 
       ms = scale - scale === 0 ? scale : NaN;
       nominal = nominalOf(unitOf(unit, this.$f), scale);
@@ -811,15 +813,18 @@ const partsOf = (
     const parts: Parts = {};
     let quarters: number | undefined;
 
-    // NOTE: Each value as a number (a bigint is its number), a missing one stays.
+    // NOTE: Each value as a number (a bigint is its number). An `undefined` one is left out, the
+    // parts are added up key by key (`yugajs/addons/interval`).
     for (const key of Object.keys(input)) {
       const value = (<Parts>input)[key];
 
+      if (value === undefined) continue;
+
       const short = unitOf(key, factory);
-      const number = value === undefined ? value : factory.$.number(value);
+      const number = factory.$.number(value);
 
       if (short !== "q") parts[short ?? key] = number;
-      else if (number !== undefined) quarters = (quarters ?? 0) + number;
+      else quarters = (quarters ?? 0) + number;
     }
 
     // NOTE: Added last, in whatever order the object names the months and the quarters.

@@ -6,6 +6,7 @@ export default <yuga.RangePack>{
   range: {
     ".sh": "1-4-E, H:N P – 1-4-E, H:N P|~|~|H:N P – H:N P|H:N–H:N P|~|I:N P",
     M4: "6 – 6|~",
+    h1: "1-4-E, H P – 1-4-E, H P|~|~|H P – H P|H–H P|H P|~",
     h1m2: "1-4-E, H:N P – 1-4-E, H:N P|~|~|H:N P – H:N P|H:N–H:N P|~|H:N P",
     j1m2: "||||||J:N",
     m2: "||||||O",
