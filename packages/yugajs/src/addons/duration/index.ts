@@ -366,8 +366,9 @@ const scaled = (
     typeof value === "number"
       ? value
       : // NOTE: `null` and a boolean aren't numbers here (core's `number` reads them as 0 and 1); a
-        // `DurationObject` has no number, which `Number` reads as `NaN` too.
-        value === null || typeof value === "boolean"
+        // `DurationObject` has no number, which `Number` reads as `NaN` too, but a
+        // `Temporal.Duration`'s `valueOf` throws.
+        value === null || typeof value === "boolean" || isTemporal(value)
         ? NaN
         : factory.$.number(<string | Duration | undefined>value),
     lengthOf(unit, factory)
