@@ -3418,3 +3418,64 @@ describe("conflicts of windows of months in time zones with clock changes", () =
     expect(answerOf(b.conflicts(a))).toEqual({ conflict: false, decided: true, at: null });
   });
 });
+
+const weeklyInParis = (time: string, hours: number) =>
+  yuga.recurrence({
+    start: yuga.tz(time, "Europe/Paris"),
+    frequency: "weekly",
+    duration: { hours },
+  });
+const dailyFromApril = (zone: string, time: string, minutes: number) =>
+  yuga.recurrence({
+    start: yuga.tz(`2024-04-18 ${time}`, zone),
+    frequency: "daily",
+    duration: { minutes },
+  });
+
+describe("conflicts of rules without an end near clock changes", () => {
+  it.each([
+    // NOTE: A skipped wall clock is moved on by the shift.
+    ["Europe/Paris", "02:30", "Europe/Paris", "03:30", "2025-03-30T01:30:00.000Z"],
+    ["America/New_York", "02:30", "America/New_York", "03:30", "2025-03-09T07:30:00.000Z"],
+    ["Australia/Lord_Howe", "02:15", "Australia/Lord_Howe", "02:45", "2024-10-05T15:45:00.000Z"],
+    // NOTE: Paris changes its clocks a week before New York in autumn, the offsets are an hour closer.
+    ["Europe/Paris", "15:00", "America/New_York", "10:00", "2024-10-27T14:00:00.000Z"],
+  ])("finds that %s at %s meets %s at %s around a clock change", (zone, time, other, at, first) => {
+    const result = dailyFromApril(zone, time, 10).conflicts(dailyFromApril(other, at, 10));
+
+    expect([result.conflict, result.decided, result.at?.toISOString()]).toStrictEqual([
+      true,
+      true,
+      first,
+    ]);
+  });
+
+  it.each([
+    ["Europe/Paris", "09:00", "Europe/Paris", "11:00", 60],
+    ["Europe/Paris", "02:30", "Europe/Paris", "04:30", 30],
+    ["America/New_York", "01:00", "America/New_York", "03:00", 60],
+    ["Australia/Lord_Howe", "02:15", "Australia/Lord_Howe", "03:15", 15],
+    ["Pacific/Chatham", "02:50", "Pacific/Chatham", "05:00", 30],
+    ["Europe/Paris", "09:00", "America/New_York", "11:00", 60],
+  ])("finds that %s at %s never meets %s at %s", (zone, time, other, at, minutes) => {
+    expect(
+      dailyFromApril(zone, time, minutes).conflicts(dailyFromApril(other, at, minutes))
+    ).toStrictEqual({
+      conflict: false,
+      decided: true,
+      at: null,
+      method: "calculated",
+    });
+  });
+
+  it("finds a window of 24 hours that meets the next day only when an hour is skipped", () => {
+    const result = weeklyInParis("2024-04-20 09:00", 24).conflicts(
+      weeklyInParis("2024-04-21 09:00", 1)
+    );
+
+    expect([result.conflict, result.at?.toISOString()]).toStrictEqual([
+      true,
+      "2025-03-30T07:00:00.000Z",
+    ]);
+  });
+});
