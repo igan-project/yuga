@@ -354,6 +354,12 @@ const aliasImport = (from: string, specifier: string): string | undefined => {
 };
 
 /**
+ * The folder of the nearest `package.json` above `file`, `""` when there is none.
+ */
+export const packageOf = (file: string): string =>
+  foldersUp(dirname(resolve(file))).find((folder) => isFile(join(folder, "package.json"))) ?? "";
+
+/**
  * The file an import in `from` reads, when it is one of the project: a relative specifier, an alias
  * of the nearest config, or a package of the workspace.
  */

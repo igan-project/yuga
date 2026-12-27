@@ -1,5 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, test } from "vitest";
@@ -219,4 +227,74 @@ describe("end to end, a TypeScript project with wrappers", () => {
     }
     expect(compileAndRun(migrated)).toBe(expected);
   }, 60_000);
+});
+
+const spread = fileURLToPath(new URL("./.e2e-project/spread/", import.meta.url));
+
+/**
+ * A package of the sample: its `main.ts`, and what else it has.
+ */
+const member = (plugin: string, body: string): Record<string, string> => ({
+  "main.ts": `
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+import ${plugin} from "dayjs/plugin/${plugin}";
+
+dayjs.extend(utc);
+dayjs.extend(${plugin});
+
+console.log(JSON.stringify([${body}]));
+`,
+});
+
+const members: Record<string, Record<string, string>> = {
+  a: member("isBetween", `dayjs.utc("2024-05-15").isBetween("2024-01-01", "2024-12-31")`),
+  b: member("dayOfYear", `dayjs.utc("2024-05-15").dayOfYear()`),
+  // NOTE: It has no `extend` for `dayOfYear`: in Day.js b's is global.
+  c: { "main.ts": `\nimport dayjs from "dayjs";\n\nexport const day = dayjs().dayOfYear();\n` },
+};
+
+describe("end to end, a workspace", () => {
+  afterAll(() => rmSync(spread, { recursive: true, force: true }));
+
+  test.each([
+    ["two", ["a", "b"]],
+    ["three", ["a", "b", "c"]],
+  ])(
+    "each of %s packages compiles in strict mode on its own and runs as with Day.js",
+    async (count, names) => {
+      const root = `${spread}${count}/`;
+      const expected = new Map<string, string>();
+      for (const name of names) {
+        for (const [path, text] of Object.entries(members[name]!)) {
+          for (const copy of [`${root}original/${name}/`, `${root}packages/${name}/`]) {
+            mkdirSync(copy, { recursive: true });
+            writeFileSync(`${copy}${path}`, text);
+            writeFileSync(`${copy}package.json`, `{ "name": "@acme/${name}" }`);
+          }
+        }
+        if (name !== "c") {
+          expected.set(name, compileAndRun(`${root}original/${name}/`));
+        }
+      }
+      writeFileSync(`${root}package.json`, `{ "workspaces": ["packages/*"] }`);
+
+      expect(await main([`${root}packages`], () => {})).toBe(0);
+
+      const library = fileURLToPath(new URL("../../yugajs/", import.meta.url));
+      sh("pnpm", ["pack", "--pack-destination", root], library);
+      const tarball = readdirSync(root).find((file) => file.endsWith(".tgz"))!;
+      for (const name of names) {
+        // NOTE: Alone: nothing of the other packages is beside it.
+        const alone = `${root}alone/${name}/`;
+        cpSync(`${root}packages/${name}`, alone, { recursive: true });
+        mkdirSync(`${alone}node_modules/yugajs`, { recursive: true });
+        const unpack = ["-xzf", `${root}${tarball}`, "-C", "node_modules/yugajs"];
+        sh("tar", [...unpack, "--strip-components=1"], alone);
+        const output = compileAndRun(alone);
+        expect(output).toBe(expected.get(name) ?? "");
+      }
+    },
+    120_000
+  );
 });
