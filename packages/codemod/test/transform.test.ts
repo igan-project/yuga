@@ -1968,3 +1968,27 @@ describe("transform, a second run", () => {
     expect(run(source).output).toContain("TODO(yuga):");
   });
 });
+
+describe("units and formats that read differently", () => {
+  test.each(["date", "dates", "D", "Date"])("%s as a unit of diff, add and subtract", (unit) => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+export const a = dayjs().diff(dayjs(), "${unit}");
+export const b = dayjs().add(1, "${unit}");
+export const c = dayjs().subtract(1, "${unit}");
+`);
+    expect(todos(output)).toEqual(
+      ["diff", "add", "subtract"].map(
+        (method) => `"${unit}" is a day in ${method}(), Day.js counts it as milliseconds.`
+      )
+    );
+  });
+
+  test("other units and a unit that isn't a literal get no TODO", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+export const f = (unit) => [dayjs().diff(dayjs(), unit), dayjs().add(1, "day"), dayjs().add(1, "d")];
+`);
+    expect(todos(output)).toEqual([]);
+  });
+});

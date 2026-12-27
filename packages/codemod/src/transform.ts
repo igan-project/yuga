@@ -2174,6 +2174,14 @@ export default function transform(
           );
         }
       }
+      // NOTE: `add` and `subtract` count Day.js's unknown unit as milliseconds, `diff` too.
+      const unit =
+        method === "add" || method === "subtract" || method === "diff"
+          ? stringOf(args[1])
+          : undefined;
+      if (unit !== undefined && /^(D|[Dd][Aa][Tt][Ee][Ss]?)$/.test(unit)) {
+        on("date-unit", `"${unit}" is a day in ${method}(), Day.js counts it as milliseconds.`);
+      }
       if (method === "tz" && args.length === 0 && member.object.type === "CallExpression") {
         on(
           "tz-name",
