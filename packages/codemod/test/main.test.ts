@@ -3,8 +3,10 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,11 +19,29 @@ import { core } from "./helpers.ts";
 
 const folder = mkdtempSync(`${tmpdir()}/yugajs-migrate-main-`);
 
+/**
+ * The sources under the folder of the tests, by path.
+ */
+const sources = (): Map<string, string> =>
+  new Map(
+    (readdirSync(folder, { recursive: true }) as string[])
+      .filter((path) => /\.[cm]?[jt]sx?$/.test(path) && !path.includes("node_modules"))
+      .map((path) => `${folder}/${path}`)
+      .filter((path) => statSync(path).isFile() && (statSync(path).mode & 0o400) !== 0)
+      .map((path) => [path, readFileSync(path, "utf8")])
+  );
+
 const codemod = async (...args: string[]): Promise<{ out: string; status: number }> => {
   let out = "";
   const status = await main(args, (text) => {
     out += text;
   });
+  // NOTE: A second run over every project of the tests changes nothing.
+  if (!args.includes("--dry") && !args.includes("-d") && !args.includes("--help")) {
+    const before = sources();
+    await main(args, () => {});
+    expect(sources()).toEqual(before);
+  }
   return { out, status };
 };
 
@@ -927,5 +947,116 @@ describe("main, a custom plugin of another package", () => {
     });
     const { out } = await codemod(`${root}/packages`);
     expect(out).not.toContain("custom-plugin");
+  });
+});
+
+describe("main, the extension of the module's import", () => {
+  beforeAll(() => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+  });
+  afterAll(() => {
+    vi.restoreAllMocks();
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const day = `import dayjs from "dayjs";\nexport const d = dayjs();\n`;
+  const esm = JSON.stringify({ type: "module" });
+  const config = (compilerOptions: object, fields: object = {}): string =>
+    JSON.stringify({ compilerOptions, ...fields });
+
+  test.each([
+    [
+      "nodenext in an ES module package",
+      { "package.json": esm, "tsconfig.json": config({ module: "NodeNext" }) },
+      "a.ts",
+      "./yuga.js",
+    ],
+    [
+      "node16 resolution and a .mts file",
+      { "tsconfig.json": config({ moduleResolution: "node16" }) },
+      "a.mts",
+      "./yuga.js",
+    ],
+    [
+      "nodenext in a CommonJS package",
+      { "package.json": "{}", "tsconfig.json": config({ module: "nodenext" }) },
+      "a.ts",
+      "./yuga",
+    ],
+    [
+      "a bundler",
+      {
+        "package.json": esm,
+        "tsconfig.json": config({ module: "esnext", moduleResolution: "bundler" }),
+      },
+      "a.ts",
+      "./yuga",
+    ],
+    [
+      "an extended config",
+      {
+        "package.json": esm,
+        "base.json": config({ module: "node20" }),
+        "tsconfig.json": config({ strict: true }, { extends: "./base" }),
+      },
+      "a.ts",
+      "./yuga.js",
+    ],
+    [
+      "a config of an installed package",
+      {
+        "package.json": esm,
+        "node_modules/@tsconfig/node/tsconfig.json": config({ module: "nodenext" }),
+        "tsconfig.json": config({}, { extends: ["@tsconfig/node/tsconfig.json"] }),
+      },
+      "a.ts",
+      "./yuga.js",
+    ],
+    [
+      "a referenced config",
+      {
+        "package.json": esm,
+        "tsconfig.json": config({}, { files: [], references: [{ path: "./tsconfig.app.json" }] }),
+        "tsconfig.app.json": config({ module: "nodenext" }),
+      },
+      "a.ts",
+      "./yuga.js",
+    ],
+  ])("main imports the module as %s needs", async (name, files, file, specifier) => {
+    const root = project(`extension ${name}`.replaceAll(/\W+/g, "-"), {
+      ...(files as Record<string, string>),
+      [file]: day,
+    });
+    await codemod(`${root}/${file}`);
+    expect(read(`${root}/${file}`)).toContain(`from "${specifier}";`);
+  });
+
+  test.each([
+    ["extensions", `import "./other.js";\n`, {}, "./yuga.js"],
+    ["none", `import "./other";\n`, { module: "nodenext" }, "./yuga"],
+    ["TypeScript's", `import "./other.ts";\n`, { allowImportingTsExtensions: true }, "./yuga.ts"],
+  ])("main follows the file's own imports with %s", async (name, imported, options, specifier) => {
+    const root = project(`own-${name.replaceAll(/\W+/g, "-")}`, {
+      "package.json": esm,
+      "tsconfig.json": config(options),
+      "other.ts": "export {};\n",
+      "a.ts": `${imported}${day}`,
+    });
+    await codemod(`${root}/a.ts`);
+    expect(read(`${root}/a.ts`)).toContain(`from "${specifier}";`);
+  });
+
+  test("main follows the TypeScript extensions of the other files", async () => {
+    const root = project("own-others", {
+      "package.json": esm,
+      "tsconfig.json": config({ module: "nodenext", allowImportingTsExtensions: true }),
+      "other.ts": "export {};\n",
+      "b.ts": `import "./other.ts";\n`,
+      "a.ts": day,
+    });
+    await codemod(root);
+    expect(read(`${root}/a.ts`)).toContain(`from "./yuga.ts";`);
   });
 });

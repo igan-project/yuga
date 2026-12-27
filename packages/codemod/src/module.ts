@@ -61,19 +61,21 @@ export const defaultModule = (file: string, typescript = false): string =>
  * The import path of `module` from `from`: relative, with no extension for TypeScript (a `.js`
  * module keeps its extension, Node.js ESM needs it). A `.mts` module is `.mjs` and a `.cts` one
  * `.cjs`, and a JavaScript importer of a `.ts` module uses `.js` (TypeScript's `node16` style).
- * Across Windows drives there is no relative path: the result is the absolute path, which
- * `isAbsoluteSpecifier` tells. Windows paths (`C:\p\a.ts`) are read as such on any platform.
+ * `style` is what the importer needs: `js` writes that extension for TypeScript too, `ts` keeps the
+ * module's own. Across Windows drives there is no relative path: the result is the absolute path,
+ * which `isAbsoluteSpecifier` tells. Windows paths (`C:\p\a.ts`) are read as such on any platform.
  */
-export const specifierOf = (from: string, module: string): string => {
+export const specifierOf = (from: string, module: string, style?: "ts" | "js"): string => {
   const path = driveOf.test(from) || driveOf.test(module) ? win32 : nodePath;
   const relation = path.relative(path.dirname(path.resolve(from)), path.resolve(module));
   const slashed = relation.replaceAll("\\", "/");
   const extension = /\.(?<kind>[cm]?)tsx?$/.exec(slashed)?.groups?.["kind"];
   const javascript = /\.[cm]?jsx?$/.test(from);
+  const bare = extension === "" && !javascript && style !== "js";
   const specifier =
-    extension === undefined
+    extension === undefined || style === "ts"
       ? slashed
-      : slashed.replace(tsFile, extension === "" && !javascript ? "" : `.${extension}js`);
+      : slashed.replace(tsFile, bare ? "" : `.${extension}js`);
   return isAbsoluteSpecifier(specifier) || specifier.startsWith(".") ? specifier : `./${specifier}`;
 };
 
