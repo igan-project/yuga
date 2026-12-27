@@ -50,3 +50,19 @@ export const options: Types.Config = { parsable: text };
     expect(errors("optional.ts", code)).toEqual([]);
   });
 });
+
+describe("Read-only lists", () => {
+  it("should be taken wherever a list is", () => {
+    const code = `
+import type { CustomChronologyNames } from "yugajs/addons/custom-chronology";
+declare const dates: readonly string[];
+yuga.min(dates);
+yuga.max(dates);
+yuga.median(dates);
+yuga.duration(1).format({ stopTrim: ["h", "m"] as const });
+export const names: CustomChronologyNames = { months: dates, monthsShort: dates };
+`;
+
+    expect(errors("readonly.ts", code)).toEqual([]);
+  });
+});
