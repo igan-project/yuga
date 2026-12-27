@@ -4,6 +4,7 @@ export default <yuga.RangePack>{
   kind: "range",
   tag: "fi",
   range: {
+    E3M3d1: "W D.3.–W D.3.|~|~|W D.3.|~|~|~",
     E4M4d1: "8 D. 6–8 D. 6|~|~",
     G3y1M3: "9 1 G–9 1 G|~",
     M3d1: "D.3.1–D.3.1|D.3.–D.3.|D.–D.3.|D.3.|~|~|~",
