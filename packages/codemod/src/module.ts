@@ -31,6 +31,19 @@ export interface Install {
    * A plugin with no addon: what it is, for a TODO in the module.
    */
   skipped?: string;
+  /**
+   * Another package extends it, and whether this package's code needs it can't be known.
+   */
+  unsure?: boolean;
+  /**
+   * A plugin with no addon: its name, and what it is imported from (`undefined` when it is written
+   * in the file of the `extend` call).
+   */
+  custom?: { name: string; from: string | undefined };
+  /**
+   * The note of a plugin another package extends, whose methods can't be read.
+   */
+  elsewhere?: boolean;
 }
 
 const driveOf = /^[A-Za-z]:[\\/]/;
@@ -105,6 +118,12 @@ const dayjsCore = [
 ] as const;
 
 /**
+ * What a module says of a plugin another package extends.
+ */
+export const elsewhereNote = (plugin: string, place: string): string =>
+  `${plugin}, extended in another package (${place}), has no addon, and what it adds can't be read: check this package's code for it.`;
+
+/**
  * The source of the module and what it couldn't carry over: `export const yuga = base.with(diff, a,
  * b).with([c, config])`, the addons in the order they were installed, each once, one `with` for a
  * run of addons and one for each config.
@@ -130,11 +149,20 @@ export const buildModule = (
     todos.push(`// TODO(yuga): ${text}`);
     findings.push(text);
   };
-  for (const { addon, config, skipped, file, line } of installs) {
+  for (const { addon, config, skipped, unsure, elsewhere, file, line } of installs) {
     const place = `${relative(dirname(resolve(module)), resolve(file)).replaceAll("\\", "/")}:${line}`;
+    if (elsewhere) {
+      todos.push(`// TODO(yuga): ${elsewhereNote(skipped!, place)}`);
+      continue;
+    }
     if (addon === undefined) {
       todos.push(`// TODO(yuga): ${skipped!} (${place}) has no addon here, port it.`);
       continue;
+    }
+    if (unsure) {
+      todo(
+        `${addon} is extended at ${place}, in another package, and whether this one needs it can't be known: it is installed here, remove it if not.`
+      );
     }
     if (kept.has(addon)) {
       if (config !== undefined && oneLine(config) !== oneLine(kept.get(addon) ?? "")) {

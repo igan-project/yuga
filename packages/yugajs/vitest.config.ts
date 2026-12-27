@@ -98,6 +98,7 @@ export default defineConfig({
       {
         test: {
           name: "bundle",
+          globalSetup: ["./tests/bundle/global-setup.ts"],
           include: ["tests/bundle/**/*.{test,spec}.?(c|m)[jt]s?(x)"],
           // NOTE: The same time zone on every machine (CI's is UTC), so the system time zone has DST
           // and "add a day across DST" crosses it.

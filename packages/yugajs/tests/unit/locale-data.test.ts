@@ -1,3 +1,4 @@
+// cspell:ignore март hanidec saus birž liep rugp rugs spal lapkr gruod
 import { format } from "@/addons/format/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
@@ -443,5 +444,39 @@ describe("Factories", () => {
     expect(first("2024-05-15").localeData().months()[0]).toBe("janvier");
     expect(second("2024-05-15").localeData().months()[0]).toBe("Januar");
     expect(first("2024-05-15").locale("de").localeData().months()[0]).toBe("Januar");
+  });
+});
+
+describe("a short month Intl writes as a number", () => {
+  it("should be the abbreviated name of a full date in Lithuanian", () => {
+    const lithuanian = make()("2024-03-05").locale("lt");
+
+    expect(lithuanian.format("MMM")).toBe("kov.");
+    expect(lithuanian.format("D MMM")).toBe("5 kov.");
+    expect(lithuanian.localeData().monthsShort()).toEqual([
+      "saus.",
+      "vas.",
+      "kov.",
+      "bal.",
+      "geg.",
+      "birž.",
+      "liep.",
+      "rugp.",
+      "rugs.",
+      "spal.",
+      "lapkr.",
+      "gruod.",
+    ]);
+  });
+
+  it.each(["lt-u-nu-arab", "lt-u-nu-hanidec"])("should be a name in %s", (tag) => {
+    expect(make()("2024-03-05").locale(tag).format("MMM")).toBe("kov.");
+  });
+
+  it("should be the abbreviated name of a full date in Bulgarian", () => {
+    const bulgarian = make()("2024-03-05").locale("bg");
+
+    expect(bulgarian.format("D MMM YYYY")).toBe("5 март 2024");
+    expect(bulgarian.localeData().monthsShort()[0]).toBe("яну");
   });
 });

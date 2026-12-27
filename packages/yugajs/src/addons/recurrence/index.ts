@@ -434,7 +434,9 @@ declare module "yugajs" {
       /**
        * The dates are all-day ones (RFC 5545's `VALUE=DATE`): each one is its start of day (later
        * where the time zone skips midnight), and `toString` writes them without a time. Set when
-       * the text has `VALUE=DATE`.
+       * the text has `VALUE=DATE`. An all-day rule has no times: `byHour`, `byMinute` and
+       * `bySecond` are ignored (RFC 5545 3.3.10), and with `hourly`, `minutely` or `secondly` the
+       * rule is invalid.
        *
        * NOTE: RFC 5545 (3.2.19) has no `TZID` on a date: `toString` writes the time zone of the
        * days as the experimental line `X-YUGA-TZID:…` (UTC too, a date has no `Z`, so they aren't
@@ -1049,9 +1051,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return [$n, $ms];
       }
 
-      const prototype = Object.getPrototypeOf(input);
+      // NOTE: A plain object of any realm: its prototype is the last of its chain.
+      const prototype = <object | null>Object.getPrototypeOf(input);
 
-      if (prototype !== Object.prototype && prototype !== null) return [NaN, NaN];
+      if (prototype && Object.getPrototypeOf(prototype)) return [NaN, NaN];
 
       const entries = Object.entries(<typeof input & Record<string, number>>input);
       let days = 0;
@@ -2346,7 +2349,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       let f = frequencies.indexOf(<(typeof frequencies)[number]>name);
 
       if (f < 0) f = frequencyUnits.indexOf(<string>factory.$.unit(frequency));
-      if (f < 0) fail();
+      // NOTE: RFC 5545 has no rule faster than a day for dates.
+      if (f < 0 || (input.allDay && f > 3)) fail();
 
       const base = factory.isYuga(input.start) ? input.start : factory(input.start);
 
@@ -2400,8 +2404,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       for (const [key, , min, max, signed] of lists) {
         // NOTE: `never`, a write through a union of keys needs the intersection of their types.
-        // NOTE: perf, a part that isn't set (nearly all of them) is none.
-        options[key] = <never>(input[key] == null
+        // NOTE: perf, a part that isn't set (nearly all of them) is none. So is a time part of an
+        // all-day rule, RFC 5545 3.3.10: "MUST be ignored" with a `DATE` start.
+        options[key] = <never>(input[key] == null ||
+        (input.allDay && (key === "byHour" || key === "byMinute" || key === "bySecond"))
           ? null
           : key === "byDay"
             ? // NOTE: An empty list is no list, as with the other keys.

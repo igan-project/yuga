@@ -111,12 +111,16 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       if (!this.$v) return <yuga.Yuga<"setters">>this;
 
       // NOTE: perf, units pay one `typeof`, objects go through `setBy` (the same as `add`). An object
-      // without a handler is read as a unit below, as it was.
+      // without a handler (a class instance) is no unit.
       const handled = typeof uglyUnit === "object" && setBy(this, uglyUnit);
 
       if (handled) return <yuga.Yuga<"setters">>handled;
 
-      const unit = shortUnit(uglyUnit);
+      // NOTE: A `String` object has its methods, another object is no unit.
+      const unit =
+        typeof uglyUnit === "object" && !(<Partial<string> | null>uglyUnit)?.toLowerCase
+          ? null
+          : shortUnit(uglyUnit);
 
       // NOTE: An unknown unit.
       if (!unit) return derive(this, NaN);

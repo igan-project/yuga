@@ -33,7 +33,9 @@ beforeAll(async () => {
     define: { "process.env.NODE_ENV": '"production"' },
     dts: false,
     copy: [],
-    hooks: {},
+    // NOTE: The config's hook writes to `dist`, and an empty `hooks` merges into it instead of
+    // replacing it: it would rewrite the declarations other test files are reading and packing.
+    hooks: { "build:done": () => {} },
     clean: true,
     logLevel: "silent",
   });

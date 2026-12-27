@@ -5,6 +5,7 @@ import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
 import { interval } from "@/addons/interval/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
+import { preParsePostFormat } from "@/addons/pre-parse-post-format/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 // cspell:disable -- Month, weekday and meridiem names in other languages.
 import { defineAddon, type yuga as Types, yuga as base } from "@/index.js";
@@ -391,9 +392,11 @@ describe("locale", () => {
     locale("en", <never>{ weekStart: 0 });
   });
 
-  it("should register nothing for a partial object over an unknown name", () => {
-    expect(locale("xx", { weekStart: 1 } as never)).toBeNull();
-    expect(locales["xx"]).toBeUndefined();
+  // NOTE: A name `Intl` has no data for is one of the app's own, the partial goes over English.
+  it("should register a partial object over a name Intl doesn't know", () => {
+    expect(locale("purser", { weekStart: 1 } as never)).toBe("purser");
+    expect(locales["purser"]?.weekStart).toBe(1);
+    expect(locales["purser"]?.months).toEqual(en.months);
   });
 
   it("should register locale objects by their name with define, for every factory", async () => {
@@ -2853,5 +2856,48 @@ describe("a tag with a Unicode extension (#622, #624)", () => {
     expect(may()).toBe("Mei");
     factory.define({ locales: { af: { months } } });
     expect(may()).toBe("made 4");
+  });
+});
+
+describe("define of a partial locale under a name Intl has no data for", () => {
+  it("should register it, with what is missing from English", () => {
+    const factory = base.with(localesAddon, formatAddon);
+
+    factory.define({ locales: { quartermaster: { name: "quartermaster", weekStart: 3 } } });
+
+    const instance = factory("2024-05-15").locale("quartermaster");
+
+    expect("quartermaster" in factory.locales).toBe(true);
+    expect(instance.locale()).toBe("quartermaster");
+    expect(instance.format("dddd MMMM")).toBe("Wednesday May");
+  });
+
+  it("should register one of only preparse and postformat", () => {
+    const factory = base.with(localesAddon, formatAddon, preParsePostFormat);
+
+    factory.define({
+      locales: { boatswain: { name: "boatswain", postformat: (text: string) => `${text}!` } },
+    });
+
+    expect(factory("2024-05-15").locale("boatswain").format("dddd")).toBe("Wednesday!");
+  });
+
+  it("should not throw for a name Intl can't parse", () => {
+    const factory = base.with(localesAddon, formatAddon);
+
+    factory.define({ locales: { "a_b!": { name: "a_b!", weekStart: 2 } } });
+
+    expect(factory("2024-05-15").locale("a_b!").format("dddd MMMM")).toBe("Wednesday May");
+    expect(factory("2024-05-15").locale("a_b!").locale()).toBe("a_b!");
+  });
+
+  it("should merge a partial of another realm", () => {
+    const factory = base.with(localesAddon);
+    // NOTE: The prototype of a plain object of another realm is that realm's `Object.prototype`.
+    const partial = Object.assign(Object.create(Object.create(null)), { name: "cooper" });
+
+    factory.define({ locales: { cooper: partial } });
+
+    expect("cooper" in factory.locales).toBe(true);
   });
 });

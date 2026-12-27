@@ -1,4 +1,4 @@
-// cspell:ignore hanidec
+// cspell:ignore hanidec март
 import type { yuga } from "yugajs";
 import { intlName, intlTag } from "./intl-name.js";
 
@@ -100,18 +100,34 @@ names.forEach(([key, type, style]) =>
     // NOTE: The Gregorian calendar, some locales (fa, ps) default to another one. A custom locale
     // that inherits these getters (`Object.create(yuga.en)`) has `en`'s names when `Intl` has no
     // data for its name.
-    const format = new Intl.DateTimeFormat(intlName(intlTag(locale)), {
+    const name = intlName(intlTag(locale));
+    const format = new Intl.DateTimeFormat(name, {
       calendar: "gregory",
       [type]: style,
       day: inDate ? "numeric" : undefined,
     });
     // NOTE: Months of 2000 and the week starting on Sunday, January 2nd 2000.
     // NOTE: A name alone has what follows the part (Japanese's "5月").
-    const list = Array.from({ length: isMonth ? 12 : 7 }, (_, at) => {
-      const date = isMonth ? new Date(2000, at) : new Date(2000, 0, at + 2);
+    const listOf = (of: Intl.DateTimeFormat, rest: boolean): string[] =>
+      Array.from({ length: isMonth ? 12 : 7 }, (_, at) =>
+        partOf(of, isMonth ? new Date(2000, at) : new Date(2000, 0, at + 2), type, rest)
+      );
+    let list = listOf(format, !inDate);
 
-      return partOf(format, date, type, !inDate);
-    });
+    // NOTE: A short month that is only a number (Lithuanian's and Bulgarian's "03") isn't a name,
+    // the one of a full date is CLDR's ("kov.", "март").
+    if (key === "monthsShort" && /^[\p{Nd}〇一二三四五六七八九,]+$/u.test(list.join())) {
+      list = listOf(
+        new Intl.DateTimeFormat(name, {
+          calendar: "gregory",
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+          weekday: "long",
+        }),
+        false
+      );
+    }
 
     // NOTE: Narrow names are ambiguous in some languages ("S" is both Sunday and Saturday), those
     // use the first 2 letters of the short names instead ("Su", "Sa"), the same as most Day.js
