@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, extname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
@@ -33,7 +33,8 @@ const usage = `Usage: npx @yugajs/codemod <paths...> [--module <path>] [--dry]
 Moves Day.js code to yugajs: rewrites the imports, the plugin setup and the types, and leaves
 "// TODO(yuga): ..." where the behavior differs.
 
-  <paths>      Files or folders (.js .jsx .ts .tsx .mjs .cjs .mts .cts), node_modules is skipped.
+  <paths>      Files or folders (.js .jsx .ts .tsx .mjs .cjs .mts .cts). In a folder, node_modules, dist, build,
+               coverage and dot folders are skipped, name one to convert it.
   --module, -m Where to write the configured module (default: yuga.ts in a TypeScript project, else
                yuga.js, next to the first dayjs.extend call, else the first file that uses Day.js).
                The extend calls move into it, and every dayjs import imports it. In a run over
@@ -45,25 +46,33 @@ Moves Day.js code to yugajs: rewrites the imports, the plugin setup and the type
 const extensions = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 
 /**
- * The files under the paths the codemod reads, in a stable order, `node_modules` skipped.
+ * The folders a walk skips: dependencies, build output and dot folders.
  */
-const filesOf = (paths: string[], skipped = /^node_modules$/): string[] => {
+const skipped = /^(node_modules|dist|build|coverage|\..*)$/;
+
+/**
+ * The files under the paths the codemod reads, in a stable order, the skipped folders below a path
+ * left out. A path named itself is read, whatever its name.
+ */
+const filesOf = (paths: string[]): string[] => {
   const files: string[] = [];
-  const visit = (path: string): void => {
+  const visit = (path: string, named: boolean): void => {
     if (!existsSync(path)) {
       return;
     }
     if (statSync(path).isDirectory()) {
-      for (const name of readdirSync(path).toSorted()) {
-        if (!skipped.test(name)) {
-          visit(join(path, name));
+      if (named || !skipped.test(basename(path))) {
+        for (const name of readdirSync(path).toSorted()) {
+          visit(join(path, name), false);
         }
       }
     } else if (extensions.test(path)) {
       files.push(resolve(path));
     }
   };
-  paths.forEach(visit);
+  for (const path of paths) {
+    visit(path, true);
+  }
   return files;
 };
 
@@ -130,8 +139,7 @@ const typescriptSource = /(?<!\.d)\.[cm]?tsx?$/;
 const hasTypescript = (folder: string): boolean =>
   readdirSync(folder, { withFileTypes: true }).some((entry) =>
     entry.isDirectory()
-      ? !/^(node_modules|dist|build|coverage|\..*)$/.test(entry.name) &&
-        hasTypescript(join(folder, entry.name))
+      ? !skipped.test(entry.name) && hasTypescript(join(folder, entry.name))
       : typescriptSource.test(entry.name) &&
         !/\.config(\.[^.]+)?$/.test(entry.name.slice(0, -extname(entry.name).length))
   );
@@ -203,10 +211,7 @@ const outsideImporters = (files: string[], wrappers: Wrappers, module?: string):
         foldersUp(dirname(file)).find((folder) => existsSync(join(folder, "package.json")))
     )
   );
-  const others = filesOf(
-    [...projects].filter((folder) => folder !== undefined),
-    /^(node_modules|dist|build|coverage|\..*)$/
-  ).filter((file) => !inRun.has(file) && file !== module);
+  const others = filesOf([...projects].filter((folder) => folder !== undefined)).filter((file) => !inRun.has(file) && file !== module);
   const found = new Set<string>();
   // NOTE: A file outside that passes it on again makes its importers count too.
   for (let size = -1; size < found.size;) {
@@ -528,7 +533,8 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
       fileURLToPath(
         new URL(`./transform.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`, import.meta.url)
       ),
-      positionals,
+      // NOTE: Listed again: the module just written is one of them.
+      filesOf(positionals),
       {
         parser: "tsx",
         extensions: "js,jsx,ts,tsx,mjs,cjs,mts,cts",

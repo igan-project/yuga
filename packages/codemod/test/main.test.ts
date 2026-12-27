@@ -85,6 +85,33 @@ describe("main", () => {
     expect(written.join("")).toContain("Usage: npx @yugajs/codemod");
   });
 
+  test("main leaves build output and dot folders of a folder alone", async () => {
+    const root = `${folder}/output`;
+    write(root, "package.json", `{ "type": "module" }\n`);
+    write(root, "tsconfig.json", `{}\n`);
+    const setup = write(root, "src/setup.ts", dayjsFile(["utc"]));
+    const built = ["dist", "build", "coverage", ".cache"].map((name) =>
+      write(root, `${name}/setup.js`, dayjsFile(["utc"]))
+    );
+    await codemod(root);
+    expect(built.map(read)).toEqual(built.map(() => dayjsFile(["utc"])));
+    expect(read(setup)).toContain(`from "./yuga"`);
+    expect(existsSync(`${root}/src/yuga.ts`)).toBe(true);
+  });
+
+  test("main converts a skipped folder that is named, and a project below one", async () => {
+    const root = `${folder}/named/build`;
+    const file = write(root, "app/a.js", dayjsFile());
+    const named = write(root, "app/dist/b.js", dayjsFile());
+    const single = write(root, "app/coverage/c.js", dayjsFile());
+    await codemod(`${root}/app`);
+    expect(read(file)).not.toContain("dayjs");
+    expect(read(named)).toContain("dayjs");
+    await codemod(`${root}/app/dist`, single);
+    expect(read(named)).not.toContain("dayjs");
+    expect(read(single)).not.toContain("dayjs");
+  });
+
   test("main skips node_modules and other file types, and counts one TODO as a comment", async () => {
     const root = `${folder}/skips`;
     write(root, "a.ts", `import dayjs from "dayjs";\nexport const s = dayjs().toString();\n`);
