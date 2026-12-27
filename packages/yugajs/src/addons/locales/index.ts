@@ -276,6 +276,11 @@ const keyOf = (tag: string): string => {
   return key.toLowerCase();
 };
 
+// NOTE: A copy of a partial locale without its `undefined` values, which count as absent (as in
+// `updateLocale`): copied over a locale they would take its names away.
+const withoutUndefined = (partial: Partial<yuga.Locale>): Partial<yuga.Locale> =>
+  Object.fromEntries(Object.entries(partial).filter(([, value]) => value !== undefined));
+
 /**
  * A copy of a locale with the own properties of a partial one over it, without its `name`.
  *
@@ -506,8 +511,10 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       if (base && object) {
         const keys = definedKeys.get(base);
 
-        resolved = merge(base, object);
-        if (keys) definedKeys.set(resolved, keys.concat(Object.getOwnPropertyNames(object)));
+        const partial = withoutUndefined(object);
+
+        resolved = merge(base, partial);
+        if (keys) definedKeys.set(resolved, keys.concat(Object.keys(partial)));
       }
 
       return resolved ? [name, resolved] : undefined;
@@ -690,7 +697,8 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         const tag = locale(resolve, name, object, registry) ?? "";
         const registered = registry[tag];
 
-        if (plain(tag) !== tag) exact.set(tag, { ...exact.get(tag), ...object });
+        if (plain(tag) !== tag)
+          exact.set(tag, { ...exact.get(tag), ...(object && withoutUndefined(object)) });
         else
           // NOTE: The tags with an extension built already have the plain tag's new ones too.
           for (const extended of built)
