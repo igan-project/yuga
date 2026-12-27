@@ -7,10 +7,10 @@ import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 const DATE = /^(\d{4})(-?)(?:W(\d\d)(?:\2([1-7]))?|(\d{3}))([T [].*)?$/i;
 
 /**
- * ISO 8601 and RFC 9557 (Temporal's `toString`), extended or basic: a date, a time with a `.` or
- * `,` fraction, an offset (`Z`, `+02`, `+0200`, `+02:00`, `+05:30:15`), then a time zone annotation
- * and other annotations (`[Europe/Paris][u-ca=iso8601]`). Every field is range-checked, so other
- * strings never reach Temporal.
+ * ISO 8601 and RFC 9557 (Temporal's `toString`), extended or basic: a date (the year is 4 digits,
+ * or a sign and 6), a time with a `.` or `,` fraction, an offset (`Z`, `+02`, `+0200`, `+02:00`,
+ * `+05:30:15`), then a time zone annotation and other annotations (`[Europe/Paris][u-ca=iso8601]`).
+ * Every field is range-checked, so other strings never reach Temporal.
  *
  * NOTE: Groups: 1 and 2 are the separators of the date and the time (each the same throughout), 3
  * the offset (`Z` included), 4 the time zone annotation, 5 the other annotations. An annotation's
@@ -18,7 +18,7 @@ const DATE = /^(\d{4})(-?)(?:W(\d\d)(?:\2([1-7]))?|(\d{3}))([T [].*)?$/i;
  * way and a string that fails doesn't backtrack exponentially (code scanning alert 8).
  */
 const ISO =
-  /^\d{4}(?:(-?)(?:0[1-9]|1[0-2])(?:\1(?:0[1-9]|[12]\d|3[01]))?)?(?:[T ](?:[01]\d|2[0-3])(?:(:?)[0-5]\d(?:\2(?:[0-5]\d|60)(?:[.,]\d+)?)?)?(Z|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d(?::?[0-5]\d)?)?)?)?(?:\[!?([^\]=![][^\]=[]*)])?((?:\[!?[^\]=![][^\]=[]*=[^\][]+])*)$/i;
+  /^(?:[+-]\d\d)?\d{4}(?:(-?)(?:0[1-9]|1[0-2])(?:\1(?:0[1-9]|[12]\d|3[01]))?)?(?:[T ](?:[01]\d|2[0-3])(?:(:?)[0-5]\d(?:\2(?:[0-5]\d|60)(?:[.,]\d+)?)?)?(Z|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d(?::?[0-5]\d)?)?)?)?(?:\[!?([^\]=![][^\]=[]*)])?((?:\[!?[^\]=![][^\]=[]*=[^\][]+])*)$/i;
 
 /**
  * A week or ordinal date string as a calendar date (`"2024-W20-3T10:20"` is `"2024-05-15T10:20"`),
@@ -56,8 +56,7 @@ const calendar = (input: string): string | undefined => {
  * - RFC 9557 annotations, Temporal's `toString` (`2024-05-15T10:20:30+02:00[Europe/Paris]`): the
  *   moment, and the instance is in that time zone. An offset the time zone doesn't have at that
  *   wall clock is invalid (Temporal's `"reject"`), so are calendars other than ISO's.
- *   `yuga(instance.toTemporal().toString())` is the same moment in the same time zone, for the
- *   years 0000 to 9999.
+ *   `yuga(instance.toTemporal().toString())` is the same moment in the same time zone.
  * - The basic format (`20240515T102030+0200`), hour-only offsets (`+02`), offsets with seconds
  *   (`+05:30:15`) and comma fractions (`10:20:30,5`).
  * - Week dates (`2024-W20-3`) and ordinal dates (`2024-136`), in the instance's time zone like

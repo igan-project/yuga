@@ -422,3 +422,54 @@ describe("Postgres's timestamptz text", () => {
     expect(yuga(input).toISOString()).toBe("2024-01-05T10:00:00.000Z");
   });
 });
+
+describe("ISO strings of expanded years with annotations", () => {
+  it.each([
+    ["+010000-01-01T00:00:00+00:00[UTC]", "+010000-01-01T00:00:00.000Z", "UTC"],
+    ["-000001-01-01T00:00:00+00:00[UTC]", "-000001-01-01T00:00:00.000Z", "UTC"],
+    [
+      "+010000-07-01T12:00:00-04:00[America/New_York]",
+      "+010000-07-01T16:00:00.000Z",
+      "America/New_York",
+    ],
+    ["+010000-07-01T12:00:00[Asia/Kolkata]", "+010000-07-01T06:30:00.000Z", "Asia/Kolkata"],
+    ["+010000-01-01T00:00:00+00:00[UTC][u-ca=iso8601]", "+010000-01-01T00:00:00.000Z", "UTC"],
+    ["+0100000101T000000+0000[UTC]", "+010000-01-01T00:00:00.000Z", "UTC"],
+    ["+275760-09-13T00:00:00+00:00[UTC]", "+275760-09-13T00:00:00.000Z", "UTC"],
+    ["-271821-04-20T00:00:00+00:00[UTC]", "-271821-04-20T00:00:00.000Z", "UTC"],
+  ])("should read the expanded year of %s", (input, expected, zone) => {
+    const instance = yuga(input);
+
+    expect(instance.toISOString()).toBe(expected);
+    expect(instance.tz()).toBe(zone);
+  });
+
+  it.each([
+    "-000000-01-01T00:00:00+00:00[UTC]",
+    "-000000-01-01T00:00:00[u-ca=iso8601]",
+    "+010000-01-01T00:00:00+00:00[UTC][u-ca=hebrew]",
+    "+010000-07-01T12:00:00+09:00[America/New_York]",
+    "+275760-09-13T00:00:00.001+00:00[UTC]",
+    "-271821-04-19T23:59:59.999+00:00[UTC]",
+  ])("should keep the expanded year of %s invalid", (input) => {
+    expect(yuga(input).isValid()).toBe(false);
+  });
+
+  it.each(
+    [-1, 0, 9999, 10_000].flatMap((year) =>
+      ["UTC", "America/New_York"].map((zone) => [year, zone] as const)
+    )
+  )("should read toTemporal().toString() of the year %i in %s back", (year, zone) => {
+    const epoch = Temporal.ZonedDateTime.from({
+      year,
+      month: 7,
+      day: 15,
+      hour: 12,
+      timeZone: zone,
+    }).epochMilliseconds;
+    const parsed = yuga(yuga.tz(epoch, zone).toTemporal()!.toString());
+
+    expect(+parsed).toBe(epoch);
+    expect(parsed.tz()).toBe(zone);
+  });
+});
