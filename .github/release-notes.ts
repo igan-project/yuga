@@ -182,6 +182,10 @@ export function collapseSections(changelog: string, all = false, headings = fals
       "",
       "</details>"
     );
+    // NOTE: changesets/action trims a version's entry and puts the next package's `##` right under
+    // it. Under `</details>` that is still HTML and shows as text, under a closed comment it's a
+    // heading.
+    if (end === lines.length || VERSION.test(lines[end]!.text)) out.push("", "<!-- -->");
     if (end < lines.length || eof) out.push("");
     i = end;
   }

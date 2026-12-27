@@ -103,9 +103,16 @@ describe("release notes", () => {
   it("wraps each changesets section of the newest version, with its item count", () => {
     const wrapped = collapseSections(log);
     expect(wrapped).toContain(
-      "### Faster\n\ntext\n\n<details>\n<summary>Major Changes (2)</summary>\n\n- a: one\n- b: two\n\n  more\n\n</details>\n\n<details>\n<summary>Minor Changes (1)</summary>\n\n- c: three\n  - nested\n\n```md\n- not an item\n### Patch Changes\n```\n\n</details>\n\n<details>\n<summary>Patch Changes (3)</summary>\n\n1. d\n* e\n+ f\n\n</details>\n\n## 0.4.0\n\n"
+      "### Faster\n\ntext\n\n<details>\n<summary>Major Changes (2)</summary>\n\n- a: one\n- b: two\n\n  more\n\n</details>\n\n<details>\n<summary>Minor Changes (1)</summary>\n\n- c: three\n  - nested\n\n```md\n- not an item\n### Patch Changes\n```\n\n</details>\n\n<details>\n<summary>Patch Changes (3)</summary>\n\n1. d\n* e\n+ f\n\n</details>\n\n<!-- -->\n\n## 0.4.0\n\n"
     );
     expect(wrapped).toContain("Intro\n\n### Faster");
+  });
+
+  it("ends a version so that a heading right under it is one", () => {
+    // NOTE: As changesets/action joins the entries of two packages. An HTML block that starts with
+    // `</details>` only ends at an empty line, a comment ends with its own line.
+    const entry = collapseSections("# a\n\n## 0.1.1\n\n### Patch Changes\n\n- one\n").trim();
+    expect(`${entry}\n## b@0.1.1`).toMatch(/<\/details>\n\n<!-- -->\n## b@0\.1\.1$/);
   });
 
   it("leaves older versions alone, and wraps every version on request", () => {
