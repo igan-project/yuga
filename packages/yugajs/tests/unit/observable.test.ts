@@ -347,6 +347,19 @@ describe("yuga.every and rule.observe across transitions", () => {
       expect(times).toEqual(["2024-05-15T09:01:00.000Z"]);
     });
 
+    it.each(["Nowhere/Land", ""])(
+      "should have an invalid current in the unknown zone %j, as yuga.tz gives",
+      (zone) => {
+        const source = yuga.every("hour", { zone, immediate: true });
+        const complete = vi.fn<() => void>();
+
+        source.subscribe({ complete });
+
+        expect([source.current.isValid(), yuga.tz(0, zone).isValid()]).toEqual([false, false]);
+        expect(complete).toHaveBeenCalledOnce();
+      }
+    );
+
     it("should end at once for an unknown zone or unit, without a timer", () => {
       const complete = vi.fn<() => void>();
       const next = vi.fn<() => void>();
