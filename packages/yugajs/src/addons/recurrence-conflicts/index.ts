@@ -1110,7 +1110,28 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
                   range,
                   memo
                 );
-              } else at = solve(listA, listB, offsets, totals, ranges[0]!, ranges[1]!, range);
+              } else {
+                at = solve(listA, listB, offsets, totals, ranges[0]!, ranges[1]!, range);
+
+                // NOTE: A long window against a dense rule: too many differences to try one by one,
+                // and the two meet at many of them, so the walk of the sparser finds the first soon.
+                // An excluded pair is followed by a read of the windows around it, too long for a
+                // long window of a dense rule: that one gives up.
+                if (
+                  at === false &&
+                  !(excluded && 2 * reach * (rateOf(listA) + rateOf(listB)) > hooks.cap)
+                ) {
+                  at = solveWalls(
+                    sets,
+                    [a.$r, b.$r],
+                    offsets,
+                    totals,
+                    ranges[0]!,
+                    ranges[1]!,
+                    range
+                  );
+                }
+              }
 
               if (at === false) return giveUp();
               if (!at || !(a.$r.exclude.has(at[1]) || b.$r.exclude.has(at[2]))) break;
