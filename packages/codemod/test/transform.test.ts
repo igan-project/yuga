@@ -753,7 +753,7 @@ describe("flags", () => {
     expect(flagged(`dayjs().toISOString(true);`)).toHaveLength(1);
     expect(flagged(`dayjs().toISOString();`)).toEqual([]);
     expect(flagged(`dayjs().format("YYYY q");`)).toHaveLength(1);
-    expect(flagged(`dayjs().format("YYYY [q] Q");`)).toEqual([]);
+    expect(flagged(`dayjs().format("YYYY [q] [Q]");`)).toEqual([]);
     expect(flagged(`other.toString();`)).toEqual([]);
   });
 
@@ -1990,5 +1990,53 @@ import dayjs from "dayjs";
 export const f = (unit) => [dayjs().diff(dayjs(), unit), dayjs().add(1, "day"), dayjs().add(1, "d")];
 `);
     expect(todos(output)).toEqual([]);
+  });
+});
+
+describe("format tokens that need advancedFormat or a locale", () => {
+  const quarter =
+    "Q in a format is the quarter, Day.js without advancedFormat prints the letter Q.";
+  const ordinal = "only English has ordinals: in other locales Do prints the day without one.";
+
+  test("Q without advancedFormat, in brackets or with the plugin it gets no TODO", () => {
+    const format = `export const a = dayjs().format("[Q]Q YYYY");\nexport const b = dayjs().format("[Q] YYYY");\n`;
+    expect(todos(migrate(`import dayjs from "dayjs";\n${format}`))).toEqual([quarter]);
+    const extended = `import dayjs from "dayjs";\nimport advancedFormat from "dayjs/plugin/advancedFormat";\ndayjs.extend(advancedFormat);\n${format}`;
+    expect(todos(migrate(extended))).toEqual([]);
+  });
+
+  test.each([`import "dayjs/locale/es";`, `export const l = dayjs().locale("pt-br");`])(
+    "Do with %s",
+    (locale) => {
+      const output = migrate(
+        `import dayjs from "dayjs";\n${locale}\nexport const a = dayjs().format("Do MMMM");\n`
+      );
+      expect(todos(output)).toContain(ordinal);
+    }
+  );
+
+  test("Do with only English gets no TODO", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+import "dayjs/locale/en-gb";
+export const a = dayjs().locale("en").format("Do MMMM");
+`);
+    expect(todos(output)).not.toContain(ordinal);
+  });
+});
+
+describe("units and formats on a value held in a variable", () => {
+  test("date as a unit and Q are flagged, another format is not", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+const a = dayjs();
+export const b = a.diff(a, "date");
+export const c = a.format("[Q]Q YYYY");
+export const d = messages.format("FAQ %s");
+`);
+    expect(todos(output)).toEqual([
+      `"date" is a day in diff(), Day.js counts it as milliseconds.`,
+      "Q in a format is the quarter, Day.js without advancedFormat prints the letter Q.",
+    ]);
   });
 });

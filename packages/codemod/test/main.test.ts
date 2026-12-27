@@ -112,6 +112,30 @@ describe("main", () => {
     expect(read(single)).not.toContain("dayjs");
   });
 
+  test("main flags Do for a locale another file of the project imports", async () => {
+    const root = `${folder}/ordinal`;
+    write(root, "locale.js", `import "dayjs/locale/es";\n`);
+    const file = write(
+      root,
+      "a.js",
+      `import dayjs from "dayjs";\nexport const a = dayjs().format("Do");\n`
+    );
+    await codemod(root);
+    expect(read(file).match(/only English has ordinals/g)).toHaveLength(1);
+  });
+
+  test("main flags Q when the module's own TODO names advancedFormat", async () => {
+    const root = `${folder}/quarter`;
+    write(root, "a.js", dayjsFile(["localizedFormat"]));
+    const file = write(
+      root,
+      "b.js",
+      `import dayjs from "dayjs";\nexport const q = dayjs().format("Q");\n`
+    );
+    await codemod(root);
+    expect(read(file)).toContain("Q in a format is the quarter");
+  });
+
   test("main skips node_modules and other file types, and counts one TODO as a comment", async () => {
     const root = `${folder}/skips`;
     write(root, "a.ts", `import dayjs from "dayjs";\nexport const s = dayjs().toString();\n`);

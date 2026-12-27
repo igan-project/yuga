@@ -106,6 +106,25 @@ const pluginSource = /^dayjs\/(?:esm\/)?plugin\/([A-Za-z]+)(?:\.js)?$/;
 const jsdocImport = /import\((['"])dayjs(?:\/esm)?\1\)\.\w+/;
 const localeSource = /^dayjs\/(?:esm\/)?locale\/[\w-]+(?:\.js)?$/;
 
+/**
+ * What the sources of a run use of Day.js that changes how a format prints.
+ */
+export interface Usage {
+  advancedFormat: boolean;
+  otherLocales: boolean;
+}
+
+export const usageOf = (sources: string[]): Usage => ({
+  // NOTE: The plugin, or its addon in a module an earlier run wrote. A comment naming it isn't one.
+  advancedFormat: sources.some((source) =>
+    /plugin\/advancedFormat\b|\{[^}]*\badvancedFormat\b[^}]*\} from "yugajs/.test(source)
+  ),
+  // NOTE: A locale file of Day.js, or a locale switched to by name, other than English.
+  otherLocales: sources.some((source) =>
+    /dayjs\/(?:esm\/)?locale\/(?!en\b)[\w-]+|\.locale\(\s*["'`](?!en\b)[a-z]{2,3}\b/.test(source)
+  ),
+});
+
 const replacedBy = (plugin: string): string => {
   const mapping = plugins[plugin];
   return mapping && mapping.kind === "addon"
@@ -231,8 +250,13 @@ export default function transform(
      * By package folder, the methods custom plugins of other packages add, where each is extended.
      */
     foreign?: Record<string, Record<string, string>>;
+    /**
+     * What the files of the run use, else what this file does.
+     */
+    usage?: Usage;
   } = {}
 ): string | undefined {
+  const usage = options.usage ?? usageOf([file.source]);
   const configured = options.modules ? options.modules[packageOf(file.path)] : options.module;
   const cache: Wrappers = options.wrappers ?? {};
   /**
@@ -1982,7 +2006,7 @@ export default function transform(
       const method = idName(member?.property);
       const rooted = member !== undefined && fromYuga(path, member.object);
       const onFactory = member?.object.type === "Identifier" && isFactory(path, member.object.name);
-      const on = (code: string, message: string, link = diffs): void =>
+      const on = (code: string, message: string, link: string = diffs): void =>
         flag(path, code, message, link);
 
       if (method === "diff") {
@@ -2159,6 +2183,33 @@ export default function transform(
           "longDateFormat of a non-localized token is undefined, Day.js throws."
         );
       }
+      // NOTE: `add` and `subtract` count Day.js's unknown unit as milliseconds, `diff` too.
+      const unit =
+        method === "add" || method === "subtract" || method === "diff"
+          ? stringOf(args[1])
+          : undefined;
+      if (unit !== undefined && /^(D|[Dd][Aa][Tt][Ee][Ss]?)$/.test(unit)) {
+        on("date-unit", `"${unit}" is a day in ${method}(), Day.js counts it as milliseconds.`);
+      }
+      // NOTE: These are flagged on any value: a date is often a variable, not a chain from the factory.
+      if (method === "format" && args.length > 0 && !chainHas(member!.object, "duration")) {
+        const tokens = stringOf(args[0])?.replaceAll(/\[[^\]]*\]/g, "") ?? "";
+        // NOTE: Only a format of dates, not another library's `format("FAQ %s")`.
+        const dates = /^(?:[YMDdHhmsSAaZXxWwQqkzLlTtoGgE]|[^A-Za-z%{}])*$/.test(tokens);
+        if (dates && /Q/.test(tokens) && !usage.advancedFormat) {
+          on(
+            "format-quarter",
+            "Q in a format is the quarter, Day.js without advancedFormat prints the letter Q."
+          );
+        }
+        if (dates && /Do/.test(tokens) && usage.otherLocales) {
+          on(
+            "format-ordinal",
+            "only English has ordinals: in other locales Do prints the day without one.",
+            links.locale
+          );
+        }
+      }
       if (!rooted) {
         return;
       }
@@ -2173,14 +2224,6 @@ export default function transform(
             "add(duration) adds weeks and each part once, Day.js ignores weeks and adds the milliseconds again."
           );
         }
-      }
-      // NOTE: `add` and `subtract` count Day.js's unknown unit as milliseconds, `diff` too.
-      const unit =
-        method === "add" || method === "subtract" || method === "diff"
-          ? stringOf(args[1])
-          : undefined;
-      if (unit !== undefined && /^(D|[Dd][Aa][Tt][Ee][Ss]?)$/.test(unit)) {
-        on("date-unit", `"${unit}" is a day in ${method}(), Day.js counts it as milliseconds.`);
       }
       if (method === "tz" && args.length === 0 && member.object.type === "CallExpression") {
         on(
@@ -2206,8 +2249,11 @@ export default function transform(
             "duration-format",
             "duration.format() prints 0 for a missing part, Day.js prints undefined."
           );
-        } else if (/q/.test(stringOf(args[0])?.replaceAll(/\[[^\]]*\]/g, "") ?? "")) {
-          on("format-q", "lowercase q in a format is the quarter, in Day.js it's milliseconds.");
+        } else {
+          const tokens = stringOf(args[0])?.replaceAll(/\[[^\]]*\]/g, "") ?? "";
+          if (/q/.test(tokens)) {
+            on("format-q", "lowercase q in a format is the quarter, in Day.js it's milliseconds.");
+          }
         }
       }
       if (

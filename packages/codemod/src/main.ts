@@ -25,7 +25,7 @@ import {
   type Provider,
 } from "./packages.ts";
 import { foldersUp, packageOf, resolveImport, workspaceOf } from "./resolve.ts";
-import transform, { specifiersOf } from "./transform.ts";
+import transform, { specifiersOf, usageOf, type Usage } from "./transform.ts";
 import { exportsOf, type Wrappers } from "./wrappers.ts";
 
 const usage = `Usage: npx @yugajs/codemod <paths...> [--module <path>] [--dry]
@@ -77,6 +77,18 @@ const filesOf = (paths: string[]): string[] => {
 };
 
 /**
+ * The text of the files that can be read, the run reports the others.
+ */
+const sourcesOf = (files: string[]): string[] =>
+  files.flatMap((file) => {
+    try {
+      return [readFileSync(file, "utf8")];
+    } catch {
+      return [];
+    }
+  });
+
+/**
  * Where the module goes by default: next to the first `extend` call (else the first file that uses
  * Day.js), the shallowest file first, then by name, then by line.
  */
@@ -96,7 +108,8 @@ const noop = (): void => {};
 
 const installsOf = (
   files: string[],
-  module: string | undefined
+  module: string | undefined,
+  printing: Usage
 ): { installs: Install[]; users: Install[]; wrappers: Wrappers } => {
   const jscodeshift: typeof import("jscodeshift") = createRequire(import.meta.url)("jscodeshift");
   const api = {
@@ -118,7 +131,13 @@ const installsOf = (
     const own: Install[] = [];
     try {
       const source = readFileSync(path, "utf8");
-      const output = transform({ path, source }, api, { collect: own, wrappers, files, module });
+      const output = transform({ path, source }, api, {
+        collect: own,
+        wrappers,
+        files,
+        module,
+        usage: printing,
+      });
       collect.push(...own);
       // NOTE: A file that only imports a wrapper doesn't place the module.
       if (output !== undefined && source.includes("dayjs")) {
@@ -211,7 +230,9 @@ const outsideImporters = (files: string[], wrappers: Wrappers, module?: string):
         foldersUp(dirname(file)).find((folder) => existsSync(join(folder, "package.json")))
     )
   );
-  const others = filesOf([...projects].filter((folder) => folder !== undefined)).filter((file) => !inRun.has(file) && file !== module);
+  const others = filesOf([...projects].filter((folder) => folder !== undefined)).filter(
+    (file) => !inRun.has(file) && file !== module
+  );
   const found = new Set<string>();
   // NOTE: A file outside that passes it on again makes its importers count too.
   for (let size = -1; size < found.size;) {
@@ -470,7 +491,9 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
   // it is next to the first file that uses Day.js: Day.js's core methods are addons in yugajs.
   const files = filesOf(positionals);
   const given = values.module === undefined ? undefined : resolve(values.module);
-  const { installs, users, wrappers } = installsOf(files, given);
+  // NOTE: Read before the run writes anything.
+  const printing = usageOf(sourcesOf(files));
+  const { installs, users, wrappers } = installsOf(files, given, printing);
   // NOTE: A run that finds no Day.js use writes no module, even with `--module`.
   const uses = installs.length > 0 || users.length > 0;
   const several =
@@ -545,6 +568,7 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
         foreign,
         wrappers,
         files,
+        usage: printing,
         // NOTE: Node.js loads the transform itself (`require` of an ES module, types stripped in a
         // checkout), Babel's require hook isn't needed.
         babel: false,
