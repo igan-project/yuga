@@ -570,11 +570,11 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       to: number
     ): Span[] => {
       const rule = recurrence.$r;
-      // NOTE: A rule with no moments (`last` is `-Infinity`) still has its extra dates and its start.
+      // NOTE: Only from its start to its last one, a range past them would be read for nothing. A
+      // rule with no moments (`last` is `-Infinity`) still has its extra dates and its start.
+      const [low, high] = [mathMax(from, rule.start - margin), mathMin(to, last + 1)];
       const epochs = new Set(
-        last === -Infinity
-          ? []
-          : patternIn(recurrence, shape, from, to).filter((epoch) => epoch <= last)
+        low < high ? patternIn(recurrence, shape, low, high).filter((epoch) => epoch <= last) : []
       );
 
       for (const { $e } of [...rule.dates, ...(rule.includeStart ? [rule.startInstance] : [])]) {
@@ -870,6 +870,167 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       return most;
     };
 
+    // NOTE: The most moments read in short steps, and in one read (a longer one would take too long,
+    // or too much memory), shares of the cap.
+    const few = () => hooks.cap / 75;
+
+    /**
+     * The most moments a rule has in a millisecond: its steps (`rateOf`), a calendar rule its times
+     * of each day.
+     */
+    const mostRate = (shape: Shape, rule: Compiled): number =>
+      isList(shape) ? rateOf(shape) : calcOf(rule).times.length / 864e5;
+
+    /**
+     * The reads of long ranges of a calculation (`calculate`), only up to the first pair that
+     * conflicts. Made by the searches that read windows: the others don't pay for it.
+     */
+    const readerOf = (
+      rules: Recurrence[],
+      sets: Shape[],
+      ends: number[],
+      zones: string[],
+      grown: [number, number],
+      spans: (side: number, from: number, to: number) => Span[]
+    ) => {
+      // NOTE: The most moments of a rule in a range: its steps (a calendar rule, its times of each
+      // day), from its start (no occurrence is before it, an extra date can be) to its last one.
+      const clip = (side: number, [from, to]: Span): Span => {
+        const { dates, start } = rules[side]!.$r;
+
+        return dates.length
+          ? [from, to]
+          : [mathMax(from, start), mathMin(to, <number>ends[side] + 1)];
+      };
+
+      const rateAt = (side: number): number => mostRate(sets[side]!, rules[side]!.$r);
+      const sizeIn = (side: number, range: Span): number => {
+        const [from, to] = clip(side, range);
+
+        return mathMax(0, to - from) * rateAt(side);
+      };
+      const many = hooks.cap / 4;
+      let read = 0;
+      // NOTE: Whether a read gave up before the end of its range.
+      let stuck = false;
+
+      // NOTE: Two hours before the next moment of a rule from `from` (arithmetic, over the gaps of
+      // its filters, the hours for a clock change), `from` for a calendar rule and one with extra
+      // dates. The moment is looked for from a day before, the offset of `from` may not be its own.
+      const ahead = (side: number, from: number, to: number): number => {
+        const shape = sets[side]!;
+        const { dates, includeStart } = rules[side]!.$r;
+
+        if (!isList(shape) || dates.length || includeStart) return from;
+
+        const offsetAt = (epoch: number) => factory.$.offsetWindow(epoch, zones[side]!)[2];
+        const offset = offsetAt(from);
+        const next = nextOk(shape, offset, from - 864e5, to + 864e5);
+
+        return next < Infinity
+          ? mathMax(from, mathMin(next, next + offset - offsetAt(next)) - 72e5)
+          : Infinity;
+      };
+
+      // NOTE: Where the windows of the other rule that are still to be read can begin to conflict.
+      let skip = -Infinity;
+
+      // NOTE: The windows of a range in steps of some hundred moments, until `visit` finds a pair;
+      // `false` when more than `few` moments were read.
+      const stepped = (
+        side: number,
+        range: Span,
+        visit: (list: Span[]) => [Span, Span] | null | false,
+        outer = false
+      ): [Span, Span] | null | false => {
+        let [from, high] = clip(side, range);
+
+        for (let step = mathMax(1, 256 / rateAt(side)); from < high;) {
+          if (read > few()) return false;
+
+          const list = spans(side, from, mathMin(from + step, high));
+          const pair = visit(list);
+
+          read += list.length + 1;
+
+          if (pair !== null) return pair;
+
+          from += step;
+          if (outer) from = mathMax(from, skip);
+
+          if (!list.length) {
+            const next = ahead(side, from, high);
+
+            if (next === from) step *= 2;
+            from = next;
+          }
+        }
+
+        return null;
+      };
+
+      // NOTE: The first window of the other rule, read from a window's length before, that conflicts
+      // with this one.
+      const partner = (window: Span, side: number, [from, to]: Span) => {
+        const low = mathMax(from, window[0] - grown[side]! - 36e5);
+        const next = ahead(side, low, to);
+
+        if (next > window[1]) {
+          skip = next - grown[1 - side]!;
+
+          return null;
+        }
+
+        return stepped(side, [next, mathMin(to, window[1] + 1)], (list) => meet([window], list));
+      };
+
+      /**
+       * The first pair of the windows of rule `one` and of the other that conflict, of long ranges:
+       * read step by step up to the pair, not the whole of them. `full` reads them whole: for short
+       * ranges, and for the ones the steps don't get through that one read can hold.
+       */
+      const firstPair = (
+        one: number,
+        range: Span,
+        other: Span,
+        full: () => [Span, Span] | null
+      ): [Span, Span] | null => {
+        const { dates, start } = rules[1 - one]!.$r;
+
+        // NOTE: A window that ends before the other rule starts has no pair.
+        if (!dates.length) range = [mathMax(range[0], start - grown[one]! - 36e5), range[1]];
+
+        const size = sizeIn(one, range) + sizeIn(1 - one, other);
+
+        if (size <= few()) return full();
+
+        read = 0;
+        skip = -Infinity;
+
+        const visit = (list: Span[]) => {
+          for (const window of list) {
+            if (window[0] < skip) continue;
+
+            const found = partner(window, 1 - one, other);
+
+            if (found !== null) return found;
+          }
+
+          return null;
+        };
+        const pair = stepped(one, range, visit, true);
+
+        if (pair !== false) return pair;
+        if (size <= many) return full();
+
+        stuck = true;
+
+        return null;
+      };
+
+      return { rateAt, firstPair, gaveUp: () => stuck };
+    };
+
     /**
      * The first conflict of two rules by calculation (see `shapeOf`), `null` when it can't (the
      * rules are generated).
@@ -927,6 +1088,9 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         x > y ? dateIn(a.$r, x) : dateIn(b.$r, y),
       ];
 
+      // NOTE: Made where windows are read, without a closure: the other searches pay nothing.
+      let reader: ReturnType<typeof readerOf> | undefined;
+
       // NOTE: The extra dates (and the start of `includeStart`) of each rule against the other's,
       // one by one: whether an occurrence of the other is at the date, or in its window, by
       // arithmetic on its wall clocks (`patternIn`).
@@ -940,8 +1104,17 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         ]) {
           if (own.$r.exclude.has(date.$e)) continue;
 
-          const near = spans(1 - side, date.$e - reachTheirs, date.$e + reachMine + 1);
-          const pair = meet([spanOf(own, date)], near);
+          const range: Span = [date.$e - reachTheirs, date.$e + reachMine + 1];
+          const pair = (reader ||= readerOf(
+            rules,
+            sets,
+            <number[]>ends,
+            zones,
+            grown,
+            spans
+          )).firstPair(side, [date.$e, date.$e + 1], range, () =>
+            meet([spanOf(own, date)], spans(1 - side, ...range))
+          );
 
           if (pair) found.push(side ? pick(pair[1][0], date.$e) : pick(date.$e, pair[1][0]));
         }
@@ -1064,15 +1237,36 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
             const sparse = one <= two ? 0 : 1;
             // NOTE: A window of days is longer or shorter than `totals` by the shifts of the clock
             // changes in it (a day added in a time zone), so the reads go `margin` further back.
-            const early = empty ? [] : spans(sparse, start - reach - margin, end);
-            const late = early.length
-              ? spans(
-                  1 - sparse,
-                  early[0]![0] - totals[1 - sparse]! - margin,
-                  mathMax(...early.map(([, last]) => last)) + 1
-                )
-              : [];
-            const pair = sparse ? meet(late, early) : meet(early, late);
+            const full = () => {
+              const early = spans(sparse, start - reach - margin, end);
+              const late = early.length
+                ? spans(
+                    1 - sparse,
+                    early[0]![0] - totals[1 - sparse]! - margin,
+                    early.reduce((most, [, last]) => mathMax(most, last), -Infinity) + 1
+                  )
+                : [];
+
+              return meet(early, late);
+            };
+            // NOTE: A short read is made whole at once.
+            const short = () =>
+              (end - start + 3 * (reach + margin)) *
+                (mostRate(sets[0]!, a.$r) + mostRate(sets[1]!, b.$r)) <=
+              few();
+            const first = empty
+              ? null
+              : short()
+                ? full()
+                : (reader ||= readerOf(rules, sets, <number[]>ends, zones, grown, spans)).firstPair(
+                    sparse,
+                    [start - reach - margin, end],
+                    [start - 2 * reach - 2 * margin, end + reach + margin],
+                    full
+                  );
+
+            // NOTE: The window of `a` first.
+            const pair = first && sparse ? <[Span, Span]>[first[1], first[0]] : first;
 
             if (pair) at = [mathMax(pair[0][0], pair[1][0]), pair[0][0], pair[1][0]];
           } else {
@@ -1115,12 +1309,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
 
                 // NOTE: A long window against a dense rule: too many differences to try one by one,
                 // and the two meet at many of them, so the walk of the sparser finds the first soon.
-                // An excluded pair is followed by a read of the windows around it, too long for a
-                // long window of a dense rule: that one gives up.
-                if (
-                  at === false &&
-                  !(excluded && 2 * reach * (rateOf(listA) + rateOf(listB)) > hooks.cap)
-                ) {
+                if (at === false) {
                   at = solveWalls(
                     sets,
                     [a.$r, b.$r],
@@ -1138,10 +1327,16 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
 
               // NOTE: An excluded pair: the pairs at most `reach` after it are read (the other
               // occurrences of the windows), and the search goes on past them.
-              const pair = meet(
-                spans(0, at[0] - reach, at[0] + reach + 1),
-                spans(1, at[0] - reach, at[0] + reach + 1)
-              );
+              const around: Span = [at[0] - reach, at[0] + reach + 1];
+              // NOTE: The windows of the sparser rule are looked up in the other's, `a`'s first.
+              reader ||= readerOf(rules, sets, <number[]>ends, zones, grown, spans);
+              const one = reader.rateAt(0) <= reader.rateAt(1) ? 0 : 1;
+              const earliest = reader.firstPair(one, around, around, () => {
+                const pair = meet(spans(0, ...around), spans(1, ...around));
+
+                return pair && one ? [pair[1], pair[0]] : pair;
+              });
+              const pair = earliest && one ? <[Span, Span]>[earliest[1], earliest[0]] : earliest;
 
               if (pair) {
                 at = [mathMax(pair[0][0], pair[1][0]), pair[0][0], pair[1][0]];
@@ -1154,7 +1349,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
             }
           }
 
-          if (hooks.effort > hooks.cap) return giveUp();
+          if (reader?.gaveUp() || hooks.effort > hooks.cap) return giveUp();
 
           if (at) {
             found.push(pick(at[1], at[2]));
@@ -1164,7 +1359,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         }
       }
 
-      if (!found.length && !proved) return giveUp();
+      if (reader?.gaveUp() || (!found.length && !proved)) return giveUp();
 
       if (found.length) {
         const [at, instance] = found.toSorted((x, y) => x[0] - y[0])[0]!;

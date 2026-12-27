@@ -3237,12 +3237,12 @@ describe("conflicts of long windows against dense rules", () => {
     expect(answerOf(b.conflicts(a))).toEqual({ conflict: false, decided: true, at: null });
   });
 
-  it("should give up on an excluded pair whose windows after it are too long to read", () => {
+  it("should find the pair after an excluded one of long windows, read step by step", () => {
     const a = shift(24 * 200);
     const b = dense({ frequency: "secondly", exclude: [yuga.tz("2024-04-19T03:15:00", "UTC")] });
 
-    expect(answerOf(a.conflicts(b))).toEqual({ conflict: false, decided: false, at: null });
-    expect(answerOf(b.conflicts(a))).toEqual({ conflict: false, decided: false, at: null });
+    expect(answerOf(a.conflicts(b))).toEqual(meetsAt("2024-04-19T03:15:01.000Z"));
+    expect(answerOf(b.conflicts(a))).toEqual(meetsAt("2024-04-19T03:15:01.000Z"));
   });
 
   it("should find the first shared moment that every occurrence gives", async () => {
@@ -3278,4 +3278,138 @@ describe("conflicts of long windows against dense rules", () => {
       { numRuns: 30 }
     );
   }, 60000);
+});
+
+// NOTE: In a time zone with clock changes, windows of months put the whole search of endless rules
+// next to a change, where their occurrences are read: only up to the first pair.
+const inZone = (zone: string, options: core.RecurrenceOptions, time = "2024-01-01T09:00:00") =>
+  yuga.recurrence(options, yuga.tz(time, zone));
+const months = (zone: string, days: number, options: Partial<core.RecurrenceOptions> = {}) =>
+  inZone(zone, { frequency: "yearly", duration: { days }, ...options });
+
+describe("conflicts of windows of months in time zones with clock changes", () => {
+  it.each(
+    ["Europe/Paris", "Asia/Jerusalem"].flatMap((zone) =>
+      (
+        [
+          ["secondly", 90],
+          ["secondly", 300],
+          ["minutely", 120],
+          ["minutely", 300],
+          ["hourly", 120],
+          ["hourly", 300],
+        ] as const
+      ).map(([frequency, days]) => [frequency, days, zone] as const)
+    )
+  )("should find the start, %s against %d days in %s", (frequency, days, zone) => {
+    const a = inZone(zone, { frequency });
+    const b = months(zone, days);
+    const at = yuga.tz("2024-01-01T09:00:00", zone).toISOString();
+
+    expect(answerOf(a.conflicts(b))).toEqual(meetsAt(at));
+    expect(answerOf(b.conflicts(a))).toEqual(meetsAt(at));
+  });
+
+  it("should find the pair after an excluded one", () => {
+    const start = yuga.tz("2024-01-01T09:00:00", "Europe/Paris");
+    const a = inZone("Europe/Paris", { frequency: "secondly", exclude: [start] });
+    const b = months("Europe/Paris", 300);
+
+    expect(answerOf(a.conflicts(b))).toEqual(meetsAt("2024-01-01T08:00:01.000Z"));
+    expect(answerOf(b.conflicts(a))).toEqual(meetsAt("2024-01-01T08:00:01.000Z"));
+  });
+
+  it("should find the window of an extra date against a dense rule", () => {
+    const a = months("Europe/Paris", 300, {
+      dates: [yuga.tz("2023-06-01T09:00:00", "Europe/Paris")],
+    });
+    const b = inZone("Europe/Paris", { frequency: "secondly" }, "2023-07-01T00:00:00");
+
+    expect(answerOf(a.conflicts(b))).toEqual(meetsAt("2023-06-30T22:00:00.000Z"));
+    expect(answerOf(b.conflicts(a))).toEqual(meetsAt("2023-06-30T22:00:00.000Z"));
+  });
+
+  // NOTE: Every December only: the windows of the spring have none of them.
+  it.each([
+    ["a window", {}],
+    ["an extra date", { dates: [yuga.tz("2025-01-01T09:00:00", "Europe/Paris")] }],
+  ])("should decide no conflict for %s with no moment of the other in it", (_name, options) => {
+    const a = months("Europe/Paris", 150, options);
+    const b = inZone("Europe/Paris", { frequency: "secondly", byMonth: [12] });
+
+    expect(answerOf(a.conflicts(b))).toEqual({ conflict: false, decided: true, at: null });
+    expect(answerOf(b.conflicts(a))).toEqual({ conflict: false, decided: true, at: null });
+  });
+
+  // NOTE: A window of a day every minute of January and February, against every December second:
+  // too many windows to look up one by one.
+  it("should give up soon on many windows with no pair", () => {
+    const a = inZone("Europe/Paris", {
+      frequency: "minutely",
+      byMonth: [1, 2],
+      duration: { days: 1 },
+    });
+    const b = inZone("Europe/Paris", { frequency: "secondly", byMonth: [12] });
+
+    expect(answerOf(a.conflicts(b))).toEqual({ conflict: false, decided: false, at: null });
+    expect(answerOf(b.conflicts(a))).toEqual({ conflict: false, decided: false, at: null });
+  });
+
+  it.each([
+    [
+      "monthly windows of 10 days",
+      { frequency: "monthly", duration: { days: 10 } },
+      6,
+      "2024-06-01T09:00:00",
+    ],
+    [
+      "daily windows of 2 days",
+      { frequency: "daily", duration: { days: 2 } },
+      4,
+      "2024-04-01T00:00:00",
+    ],
+  ] as const)(
+    "should pass the %s before the first month of a dense rule",
+    (_name, options, month, first) => {
+      const a = inZone("Europe/Paris", options);
+      const b = inZone("Europe/Paris", { frequency: "secondly", byMonth: [month] });
+      const at = yuga.tz(first, "Europe/Paris").toISOString();
+
+      expect(answerOf(a.conflicts(b))).toEqual(meetsAt(at));
+      expect(answerOf(b.conflicts(a))).toEqual(meetsAt(at));
+    }
+  );
+
+  // NOTE: Every December, and one day of 2000: no moment of it is calculated, so the windows of a
+  // year are read through, too many for a low cap.
+  it("should give up on reads that pass the cap before a pair", () => {
+    const a = months("Europe/Paris", 150);
+    const b = inZone("Europe/Paris", {
+      frequency: "secondly",
+      byMonth: [12],
+      dates: [yuga.tz("2000-06-01T09:00:00", "Europe/Paris")],
+    });
+
+    hooks.cap = 3000;
+
+    expect(answerOf(a.conflicts(b))).toEqual({ conflict: false, decided: false, at: null });
+    expect(answerOf(b.conflicts(a))).toEqual({ conflict: false, decided: false, at: null });
+  });
+
+  // NOTE: Ended before the other starts, too many windows to look up one by one: read whole.
+  it("should decide no conflict for a rule that ends before windows of months start", () => {
+    const a = inZone(
+      "America/New_York",
+      { frequency: "minutely", duration: { days: 72 } },
+      "2024-04-06T00:45:00"
+    );
+    const b = inZone(
+      "Asia/Kathmandu",
+      { frequency: "minutely", count: 104 },
+      "2024-04-06T03:22:00"
+    );
+
+    expect(answerOf(a.conflicts(b))).toEqual({ conflict: false, decided: true, at: null });
+    expect(answerOf(b.conflicts(a))).toEqual({ conflict: false, decided: true, at: null });
+  });
 });
