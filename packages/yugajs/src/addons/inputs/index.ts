@@ -154,6 +154,12 @@ type Id = "inputs" | "setters";
 export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefined, Id>(
   (_, Class, factory) => {
     const { handlers } = factory.$;
+    const get = handlers.get.bind(handlers);
+
+    // NOTE: A plain object of another realm (`vm`, an iframe) has that realm's `Object`, one without
+    // a prototype has no constructor (nor has `null`, which the handlers leave as it was).
+    handlers.get = (type: { readonly prototype: object } | undefined) =>
+      get(!type || Object.getPrototypeOf(type.prototype ?? type) === null ? Object : type);
 
     handlers.set(Array, {
       parse(config, timeZone) {
@@ -228,11 +234,14 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
         );
       },
       // NOTE: Day.js adds the negated values to subtract, the same as `subtract` of a number.
+      // NOTE: `values &&`: `null` has no constructor either, core reads it as a number.
       add: (instance, values: yugaType.AllUnitValues, sign) =>
+        values &&
         each(<Instance>instance, values, (chain, number, key) => chain.add(number, key), sign),
       // NOTE: A handler rather than a wrapper of `Yuga.prototype.set`: a `set` of a unit (and every
       // unit setter) doesn't pay for objects, and the order addons are installed in can't matter.
       set: (instance, values: yugaType.AllUnitValues) =>
+        values &&
         each(<Instance>instance, values, (chain, number, key) => chain.set(key, number), 1),
     });
   },

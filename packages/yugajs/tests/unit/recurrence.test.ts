@@ -8296,3 +8296,17 @@ describe("frozen and compared rules", () => {
     expect({ ...queried }).not.toStrictEqual({ ...dailyFrom2024(4) });
   });
 });
+
+describe("a duration option of another realm", () => {
+  it("should be read", () => {
+    // NOTE: The prototype of a plain object of another realm is that realm's `Object.prototype`.
+    const duration = Object.assign(Object.create(Object.create(null)), { hours: 1 });
+
+    expect(yuga.recurrence({ frequency: "daily", count: 2, duration }, "2024-01-01").all()).toEqual(
+      yuga.recurrence({ frequency: "daily", count: 2, duration: { hours: 1 } }, "2024-01-01").all()
+    );
+    expect(
+      yuga.recurrence({ frequency: "daily", count: 2, duration }, "2024-01-01").all()
+    ).toHaveLength(2);
+  });
+});

@@ -1051,9 +1051,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return [$n, $ms];
       }
 
-      const prototype = Object.getPrototypeOf(input);
+      // NOTE: A plain object of any realm: its prototype is the last of its chain.
+      const prototype = <object | null>Object.getPrototypeOf(input);
 
-      if (prototype !== Object.prototype && prototype !== null) return [NaN, NaN];
+      if (prototype && Object.getPrototypeOf(prototype)) return [NaN, NaN];
 
       const entries = Object.entries(<typeof input & Record<string, number>>input);
       let days = 0;
