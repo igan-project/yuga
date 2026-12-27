@@ -114,6 +114,10 @@ declare module "yugajs" {
            * ones when Temporal can't count calendar units without leaving the range of dates
            * (`largest: "hour"` or less always can, the same as `diff` gives `NaN`).
            *
+           * On an instance of another calendar (the `chronology` addon) it counts ISO months, as
+           * `diff`'s `exact: true` does, and the earlier instance plus the duration, added in that
+           * calendar, need not be the later.
+           *
            * The duration is in the instance's locale (`toLocaleString()` of `duration-format`).
            * Near the end of the range of dates, where Temporal can't count forward from the earlier
            * one, the duration is counted back from the later one.
