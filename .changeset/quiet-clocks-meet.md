@@ -2,4 +2,4 @@
 "yugajs": patch
 ---
 
-`conflicts` of two rules without an end that never meet is now about as fast in a time zone with clock changes as in one without (microseconds, not milliseconds).
+`conflicts` of two rules without an end that never meet takes microseconds rather than milliseconds in a time zone with clock changes, when the rules are at other hours than the clock changes.
