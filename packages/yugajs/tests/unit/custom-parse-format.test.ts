@@ -676,6 +676,28 @@ describe("Names with spaces, digits or a hyphen", () => {
     expect(named("5 tháng 10 2024", "D MMMM YYYY", "vi").format("YYYY-MM-DD")).toBe("2024-10-05");
   });
 
+  it("should read the names of a locale defined again", () => {
+    // NOTE: A locale defined again is a new one, with the names of the second definition.
+    const readAfterDefining = (name: string) => {
+      const months = Array.from({ length: 12 }, (_, month) => `${name} ${month + 1}`);
+
+      named.define({
+        locales: {
+          "redefined-names": { name: "redefined-names", months, weekdays: [], ordinal: String },
+        },
+      });
+
+      return ["first moon", "later moon"].map((moon) =>
+        named(`5 ${moon} 2 2024`, "D MMMM YYYY", "redefined-names").isValid()
+      );
+    };
+
+    expect([readAfterDefining("first moon"), readAfterDefining("later moon")]).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+  });
+
   it("should not read a name of no month", () => {
     expect(named("5 de nothing 2024", "D MMMM YYYY", "ca").isValid()).toBe(false);
   });
