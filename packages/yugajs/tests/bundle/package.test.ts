@@ -1,34 +1,19 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
-import {
-  addons,
-  distFiles,
-  fromRoot,
-  packageJson,
-  read,
-  resolveExport,
-  root,
-  run,
-} from "./helpers.js";
+import { beforeAll, describe, expect, inject, it } from "vitest";
+import { addons, distFiles, fromRoot, packageJson, read, resolveExport, run } from "./helpers.js";
 
-// NOTE: What `npm publish` would upload, `--ignore-scripts` keeps `npm` from building or running
-// anything.
+// NOTE: The files of the tarball (see `global-setup.ts`), without its `package/` folder.
 let tarball: string[] = [];
 
 beforeAll(() => {
-  const [pack] = <{ files: { path: string }[] }[]>JSON.parse(
-    execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
-      cwd: root,
-      encoding: "utf8",
-      // NOTE: npm's own error is in the message of a pack that fails.
-      stdio: ["ignore", "pipe", "pipe"],
-    })
-  );
-
-  tarball = pack!.files.map(({ path }) => path).toSorted();
-}, 30_000);
+  tarball = execFileSync("tar", ["tzf", inject("tarball")], { encoding: "utf8" })
+    .trim()
+    .split("\n")
+    .map((path) => path.slice("package/".length))
+    .toSorted();
+});
 
 /**
  * Every subpath of the `exports` that an app can import (`./addons/iso`).

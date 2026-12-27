@@ -723,7 +723,6 @@ const listOfRules = () => [
   yuga.recurrence("DTSTART;TZID=America/New_York:20240229T040000\nRRULE:FREQ=YEARLY"),
   makeRule({ frequency: "daily", count: 5 }, "2024-01-03 09:00"),
   makeRule({ frequency: "daily", count: 3 }, "2024-01-04 11:00"),
-  utcRule({ frequency: "daily", interval: 2800 }, "2024-03-08 00:00"),
   utcRule({ frequency: "yearly", interval: 3, byMonth: [3], byMonthDay: [1] }, "2024-03-08 00:00"),
   utcRule(
     { frequency: "monthly", byDay: ["monday", "tuesday", "wednesday"], byPosition: [-1] },
@@ -898,7 +897,13 @@ describe("conflicts of lists", () => {
     // NOTE: A pair that stops at the work cap is undecided, so it is in the list.
     hooks.cap = 0;
 
-    const undecided = yuga.recurrence.conflicts(listOfRules().slice(8, 10));
+    const undecided = yuga.recurrence.conflicts([
+      utcRule({ frequency: "daily", interval: 2800 }, "2024-03-08 00:00"),
+      utcRule(
+        { frequency: "yearly", interval: 3, byMonth: [3], byMonthDay: [1] },
+        "2024-03-08 00:00"
+      ),
+    ]);
 
     expect(undecided).toHaveLength(1);
     expect(undecided[0]).toMatchObject({ conflict: false, decided: false, method: "calculated" });

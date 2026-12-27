@@ -16,24 +16,15 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import ts from "typescript-6.0";
-import { fromRoot, root } from "../helpers.js";
+import { inject } from "vitest";
+import { fromRoot } from "../helpers.js";
 
 export const installApp = () => {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), "yuga-published-")));
   const modules = join(folder, "node_modules");
   const installed = join(modules, "yugajs");
-  let tarball = process.env["YUGA_PACKAGE"] && resolve(process.env["YUGA_PACKAGE"]);
-
-  if (!tarball) {
-    const options = { cwd: root, encoding: <const>"utf8" };
-    const name = execFileSync(
-      "npm",
-      ["pack", "--ignore-scripts", "--silent", "--pack-destination", folder],
-      options
-    );
-
-    tarball = join(folder, name.trim().split("\n").at(-1)!);
-  }
+  const version = process.env["YUGA_PACKAGE"];
+  const tarball = version ? resolve(version) : inject("tarball");
 
   mkdirSync(installed, { recursive: true });
   execFileSync("tar", ["xzf", tarball, "-C", installed, "--strip-components=1"]);
