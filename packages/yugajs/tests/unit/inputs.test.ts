@@ -604,6 +604,10 @@ describe("plain objects of another realm", () => {
     expect(factory().subtract(object).isValid()).toBe(false);
   });
 
+  it("should be invalid, not throw, for a key named constructor", () => {
+    expect(factory(<never>{ constructor: "hour", hour: 9 }).isValid()).toBe(false);
+  });
+
   it("should still read null as a number", () => {
     const start = factory("2024-05-15T00:00:00");
 
