@@ -65,7 +65,9 @@ declare module "yugajs" {
            * - Addons can't be passed (a type error, and at runtime they're skipped): install them
            *   with `with`.
            * - A function that throws reaches the caller (of `augment`, or of the `with` that made the
-           *   factory), like a callback of `Array.prototype.map`.
+           *   factory), like a callback of `Array.prototype.map`, and isn't kept: factories made
+           *   later don't get it, and its key can be used again. What it changed before it threw,
+           *   or on factories it had already reached, stays.
            * - In development (`process.env.NODE_ENV` isn't `"production"`) each key that isn't quiet
            *   logs one warning when it is applied, naming the key: an escape hatch.
            * - New methods need types: declare them on `yuga.YugaMembers` (instance methods) or
@@ -111,7 +113,7 @@ interface Entry {
 }
 
 // NOTE: The functions of every call, so a factory made later gets them, in order.
-const entries: Entry[] = [];
+let entries: Entry[] = [];
 // NOTE: Weak, a factory no one holds is freed. Pruned when it grows, not only when `augment` is
 // called.
 let refs: WeakRef<Class>[] = [];
@@ -141,6 +143,12 @@ const run = (Class: Class, entry: Entry, isCore: boolean) => {
 
   try {
     entry.fn(Class, isCore ? Class.f : Object.create(Class.f));
+  } catch (error) {
+    // NOTE: A function that throws isn't kept: no later factory gets it, and its key is free. It
+    // can be gone already, when it ran again inside its own run on another class.
+    entries = entries.filter((other) => other !== entry);
+
+    throw error;
   } finally {
     entry.isRunning = false;
 

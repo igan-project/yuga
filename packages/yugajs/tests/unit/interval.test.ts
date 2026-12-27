@@ -610,7 +610,10 @@ describe("Comparing", () => {
       expect(value.isAfter(point)).toBe(theirs.isAfter(DateTime.fromMillis(point)));
     }
 
-    expect(value.overlaps(other)).toBe(theirs.overlaps(theirOther));
+    // NOTE: An empty interval shares no time, Luxon's overlaps one that holds it.
+    expect(value.overlaps(other)).toBe(
+      theirs.overlaps(theirOther) && !theirs.isEmpty() && !theirOther.isEmpty()
+    );
     expect(value.abuts(other)).toBe(theirs.abutsStart(theirOther) || theirs.abutsEnd(theirOther));
     expect(value.engulfs(other)).toBe(theirs.engulfs(theirOther));
     expect(value.isSame(other)).toBe(theirs.equals(theirOther));
@@ -631,6 +634,34 @@ describe("Comparing", () => {
     expect(next.isAfter("2024-05-15T23:59")).toBe(true);
     expect(value.engulfs(empty)).toBe(true);
     expect(empty.contains("2024-05-15T12:00")).toBe(false);
+  });
+
+  it("should share no time with an empty interval, in either order", () => {
+    const value = yuga.interval("2024-05-15", "2024-05-20");
+    const inside = yuga.interval("2024-05-17T12:00", "2024-05-17T12:00");
+    const midnight = yuga.interval("2024-05-17", "2024-05-17");
+    const pairs = [
+      [value, inside],
+      [inside, value],
+      [inside, inside],
+      [inside, yuga.interval("2024-05-17T12:00", "2024-05-17T12:00")],
+    ] as const;
+
+    expect(pairs.map(([a, b]) => [a.overlaps(b), a.intersection(b)])).toEqual(
+      pairs.map(() => [false, null])
+    );
+    // NOTE: With a unit, the units count: noon touches its day, the midnight touches none.
+    expect([
+      value.overlaps(inside, "day"),
+      inside.overlaps(value, "day"),
+      value.overlaps(midnight, "day"),
+      midnight.overlaps(value, "day"),
+    ]).toEqual([true, true, false, false]);
+    // NOTE: The rest still sees where it is.
+    expect([value.engulfs(inside), value.abuts(inside), value.union(inside).isSame(value)]).toEqual(
+      [true, false, true]
+    );
+    expect(value.difference(inside).map(String)).toEqual([String(value)]);
   });
 
   it("should compare by unit", () => {

@@ -1945,3 +1945,14 @@ describe("transform, aliases of the factory", () => {
     expect(run(withDayjs(body)).reports).toEqual([]);
   });
 });
+
+describe("transform, re-exported types of other names", () => {
+  test("names the yuga types that replace them", () => {
+    const { output } = run(
+      `export type { ConfigType, OpUnitType, ManipulateType } from "dayjs";\n`
+    );
+    expect(output).toContain(
+      "ConfigType is yuga.Parsable, OpUnitType is yuga.Unit, ManipulateType is yuga.Unit"
+    );
+  });
+});
