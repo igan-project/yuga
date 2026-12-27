@@ -84,10 +84,8 @@ export type Rule = yugaType.RecurrenceMembers<Id> & {
   $u: [number, number] | null;
   $a: [number, number] | null;
   $r: Compiled;
-  $f: Rule | undefined;
-  $c: yugaType.Yuga<Id>[] | undefined;
-  $g: Iterator<yugaType.Yuga<Id>, void> | undefined;
-  $k: boolean | undefined;
+  // NOTE: Whether the expansion of a rule with a `count` ended at a safety cap.
+  $capped(): boolean;
   $s: boolean;
 };
 

@@ -1349,7 +1349,52 @@ describe("Inspect", () => {
   });
 
   it("should not be an own property", () => {
-    expect(Object.keys(yuga())).toEqual(["$e", "$z", "$l", "$k", "$d", "$c"]);
+    expect(Object.keys(yuga())).toEqual(["$e", "$z", "$l", "$k", "$h", "$c"]);
+  });
+});
+
+describe("Frozen and compared instances", () => {
+  it("should read a frozen instance", () => {
+    const frozen = () => Object.freeze(yuga.utc("2024-03-01T10:20:00Z"));
+
+    expect(frozen().year()).toBe(2024);
+    expect(frozen().day()).toBe(5);
+    expect(frozen().diff("2024-01-01T00:00:00Z", "month")).toBe(2);
+    expect(frozen().startOf("month").toISOString()).toBe("2024-03-01T00:00:00.000Z");
+    expect(frozen().clone().month()).toBe(2);
+    expect(Object.freeze(yuga("2024-03-01")).date()).toBe(1);
+  });
+
+  it("should read through a frozen factory", () => {
+    const factory = Object.freeze(base.with(diff));
+
+    expect(factory("2024-03-01").year()).toBe(2024);
+  });
+
+  it("should read an instance of another copy, one without this copy's caches", () => {
+    const older = <ReturnType<typeof yuga>>Object.assign(
+      Object.create(Object.getPrototypeOf(yuga(0))),
+      {
+        $e: 0,
+        $z: "UTC",
+        $l: "en",
+        $k: "iso8601",
+      }
+    );
+
+    expect(yuga(older).year()).toBe(1970);
+    expect(older.month()).toBe(0);
+    expect(older.clone().date()).toBe(1);
+  });
+
+  it("should keep equal instances equal whichever was read", () => {
+    const read = yuga("2024-03-01");
+    const unread = yuga("2024-03-01");
+
+    expect(read.year()).toBe(2024);
+    expect(read).toStrictEqual(unread);
+    expect(read.clone()).toStrictEqual(unread);
+    expect(read).not.toStrictEqual(yuga("2024-03-02"));
   });
 });
 

@@ -1306,7 +1306,8 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
                 !done ||
                 endless(rule) ||
                 (rule.$r.count ?? 0) > maximumOccurrences ||
-                (rule.$r.maximumIterations >= 0 && (rule.$r.count === null ? side.cut : !!rule.$k));
+                (rule.$r.maximumIterations >= 0 &&
+                  (rule.$r.count === null ? side.cut : rule.$capped()));
               side.at = undefined;
             } else {
               side.at = value;

@@ -144,3 +144,5 @@ siden
 Odia
 unstub
 lockdown
+Firestore
+timestamptz

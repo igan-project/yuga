@@ -77,11 +77,9 @@ describe("negativeYear", () => {
     expect(yuga.tz(input, "Asia/Tokyo").valueOf()).toBe(epoch);
   });
 
-  it("should read the fraction of a local time like Day.js", () => {
-    // NOTE: Without an offset, the first 3 digits are read as is ("5" is 5ms), the same as 4-digit
-    // years.
-    expect(yuga.utc("-000001-01-01T10:00:00.5").millisecond()).toBe(5);
-    expect(yuga.utc("2024-01-01T10:00:00.5").millisecond()).toBe(5);
+  it("should read the fraction of a local time as a fraction, the same as 4-digit years", () => {
+    expect(yuga.utc("-000001-01-01T10:00:00.5").millisecond()).toBe(500);
+    expect(yuga.utc("2024-01-01T10:00:00.5").millisecond()).toBe(500);
   });
 
   it("should format the year as ISO 8601", () => {

@@ -1880,10 +1880,7 @@ type Rule = yuga.RecurrenceMembers<Id$1> & {
         number
     ] | null;
     $r: Compiled;
-    $f: Rule | undefined;
-    $c: yuga.Yuga<Id$1>[] | undefined;
-    $g: Iterator<yuga.Yuga<Id$1>, void> | undefined;
-    $k: boolean | undefined;
+    $capped(): boolean;
     $s: boolean;
 };
 declare module "yugajs" {

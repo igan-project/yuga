@@ -5,7 +5,7 @@ import { run } from "./helpers.js";
 // function per unit accessor, one hidden class for every instance"). Code that reads instances of
 // several maps is polymorphic, V8 stops inlining its property loads. `%HaveSameMap` (V8's natives, so
 // `--allow-natives-syntax`) compares two objects' maps, which the minifier's property names don't
-// change: `$e`, `$z`, `$l`, `$k`, `$d` and `$c` are set in the constructor, always in that order.
+// change: `$e`, `$z`, `$l`, `$k`, `$h` and `$c` are set in the constructor, always in that order.
 
 const makers = {
   now: "yuga()",
@@ -102,15 +102,41 @@ describe("One hidden class", () => {
 describe("Fields cache elements", () => {
   const result = <Record<"existing" | "fresh" | "invalid", string[]>>run(
     `
+      import { Session } from "node:inspector";
       import { yuga } from "yugajs";
+
+      // NOTE: The fields cache is a private field of \`$h\`, read by the inspector, whose answers in
+      // its own process are immediate.
+      const session = new Session();
+      session.connect();
+      const post = (method, params) => {
+        let answer;
+        session.post(method, params, (error, result) => {
+          if (error) throw error;
+          answer = result;
+        });
+        return answer;
+      };
+      const fieldsOf = (instance) => {
+        globalThis.cache = instance.$h;
+        const { result } = post("Runtime.evaluate", { expression: "cache" });
+        const { privateProperties } = post("Runtime.getProperties", { objectId: result.objectId });
+        const { value } = privateProperties.find((property) => property.value?.subtype === "array");
+        post("Runtime.callFunctionOn", {
+          objectId: value.objectId,
+          functionDeclaration: "function () { globalThis.fields = this; }",
+        });
+        return globalThis.fields;
+      };
 
       const kind = (instance) => {
         // NOTE: \`year()\` fills the lazy cache.
         instance.year();
+        const fields = fieldsOf(instance);
 
-        if (%HasSmiElements(instance.$c)) return "smi";
+        if (%HasSmiElements(fields)) return "smi";
 
-        return %HasDoubleElements(instance.$c) ? "double" : "tagged";
+        return %HasDoubleElements(fields) ? "double" : "tagged";
       };
       const valid = () => [yuga("2024-05-15T10:20:30"), yuga.tz("2024-05-15 10:20", "Asia/Tokyo"), yuga.utc("2024-05-15T10:20:30")];
       const existing = valid();
