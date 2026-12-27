@@ -1980,11 +1980,13 @@ export default function transform(
     if (fromYuga(path, node)) {
       return true;
     }
-    let current: any = node;
+    let current = node as { type: string; callee?: AstNode; object?: AstNode; name?: string };
     while (current.type === "CallExpression" || current.type === "MemberExpression") {
-      current = current.type === "CallExpression" ? current.callee : current.object;
+      current = (
+        current.type === "CallExpression" ? current.callee : current.object
+      ) as typeof current;
     }
-    if (current.type !== "Identifier" || seen.has(current.name)) {
+    if (current.type !== "Identifier" || current.name === undefined || seen.has(current.name)) {
       return false;
     }
     seen.add(current.name);
