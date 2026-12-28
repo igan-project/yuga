@@ -259,19 +259,19 @@ const initialize = (
 
   if (typeof config === "number") {
     let epoch = config;
-    let finer = 0;
+    let past = 0;
 
     // NOTE: Anything but an integer from 0 to 999,999 is an invalid instance (`create` takes them
     // from outside), and so is any but 0 at the last millisecond of the range, there is no time past
     // it. perf, most are created without them, two comparisons then.
     if (nanoseconds !== undefined && nanoseconds !== 0) {
       if (nanoseconds >>> 0 === nanoseconds && nanoseconds < (config < 8.64e15 ? 1e6 : 1)) {
-        finer = nanoseconds;
+        past = nanoseconds;
       } else epoch = NaN;
     }
 
     instance.$e = epoch;
-    instance.$n = finer;
+    instance.$n = past;
     instance.$z = zone;
     instance.$l = localeName ?? s.l;
     instance.$k = chronology ?? $.calendar.id;

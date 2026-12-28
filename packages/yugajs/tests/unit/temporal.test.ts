@@ -1297,10 +1297,10 @@ describe("Nanoseconds", () => {
     }
   });
 
-  it("should create from nanoseconds within the millisecond only", () => {
-    const create = (epoch: number, nanoseconds: number) =>
-      nano(0).constructor.create(epoch, "UTC", undefined, undefined, nanoseconds);
+  const create = (epoch: number, nanoseconds: number) =>
+    nano(0).constructor.create(epoch, "UTC", undefined, undefined, nanoseconds);
 
+  it("should create from nanoseconds within the millisecond only", () => {
     expect(create(0, 999_999).toISOString()).toBe("1970-01-01T00:00:00.000999999Z");
     expect(create(0, -0).nanosecond()).toBe(0);
     expect(create(8.64e15, 0).isValid()).toBe(true);
