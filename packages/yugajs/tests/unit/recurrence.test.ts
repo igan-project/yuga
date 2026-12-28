@@ -2266,12 +2266,12 @@ describe("cancel and move", () => {
 
   it("should cancel and move in the system's zone after local(), with a default zone", () => {
     const tokyo = yuga.tz.default("Asia/Tokyo");
-    const local = tokyo
+    const system = tokyo
       .recurrence({ frequency: "daily" }, tokyo.tz("2024-05-15 09:00", "Europe/Paris"))
       .local(true);
 
-    expect(local.cancel("2024-05-16 09:00").contains("2024-05-16 09:00")).toBe(false);
-    expect(local.move("2024-05-16 09:00", "2024-05-16 14:00").contains("2024-05-16 14:00")).toBe(
+    expect(system.cancel("2024-05-16 09:00").contains("2024-05-16 09:00")).toBe(false);
+    expect(system.move("2024-05-16 09:00", "2024-05-16 14:00").contains("2024-05-16 14:00")).toBe(
       true
     );
   });
