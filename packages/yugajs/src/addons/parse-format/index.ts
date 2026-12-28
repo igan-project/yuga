@@ -472,10 +472,14 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
               .join("")
           );
 
+          // NOTE: Of a locale's own templates, the tokens go, the words in brackets stay whole.
+          const own = [formats?.LL, formats?.ll].map((template) =>
+            template?.replace(/\[([^\]]*)]|Do|[YMDd]+/g, " $1 ")
+          );
+
           known =
-            [formats?.LL, formats?.ll, ...written]
+            [...own, ...written]
               .join(" ")
-              .replace(/[YMD]+/g, " ")
               .toLowerCase()
               .match(/\p{L}+/gu) ?? [];
           cache.set(data, known);

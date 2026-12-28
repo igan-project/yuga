@@ -976,6 +976,19 @@ describe("A word between the numbers of a date with no month name", () => {
     expect(yuga.parseFormat(text, { locale })).toBe(format);
   });
 
+  it("keeps the letters of a token in the words of the locale's own LL", () => {
+    yuga.with(localizedFormat).define({
+      locales: {
+        "x-caps": { name: "x-caps", formats: { LL: "D [Day] M [Month] YYYY", ll: "YYYY[Year] D" } },
+      },
+    });
+
+    expect(yuga.parseFormat("4 Day 3 Month 2026", { locale: "x-caps" })).toBe(
+      "M [Day] D [Month] YYYY"
+    );
+    expect(yuga.parseFormat("2026Year 3/4", { locale: "x-caps" })).not.toBeNull();
+  });
+
   it("knows the words of the locale's own LL", () => {
     yuga
       .with(localizedFormat)
