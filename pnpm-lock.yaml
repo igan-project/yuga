@@ -230,8 +230,8 @@ importers:
         version: 17.4.1(supports-color@7.2.0)
     devDependencies:
       '@babel/types':
-        specifier: 8.1.8
-        version: 8.1.8
+        specifier: 7.29.18
+        version: 7.29.18
       '@igan/vitest-report':
         specifier: 0.5.0
         version: 0.5.0(vitest@5.1.2)
@@ -308,8 +308,8 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(vitest@5.1.2)
       cldr-core:
-        specifier: 49.1.0
-        version: 49.1.0
+        specifier: 48.2.0
+        version: 48.2.0
       date-fns:
         specifier: ^4.4.0
         version: 4.4.0
@@ -383,14 +383,14 @@ importers:
         specifier: 7.1.2
         version: 7.1.2
       typescript-5.0:
-        specifier: npm:typescript@7.1.2
-        version: typescript@7.1.2
+        specifier: npm:typescript@5.0.4
+        version: typescript@5.0.4
       typescript-5.9:
-        specifier: npm:typescript@7.1.2
-        version: typescript@7.1.2
+        specifier: npm:typescript@5.9.3
+        version: typescript@5.9.3
       typescript-6.0:
-        specifier: npm:typescript@7.1.2
-        version: typescript@7.1.2
+        specifier: npm:typescript@6.0.2
+        version: typescript@6.0.2
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.1(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
@@ -2495,8 +2495,8 @@ packages:
   cjs-module-lexer@1.4.3:
     resolution: {integrity: sha512-9z8TZaGM1pfswYeXrUpzPrkx8UnWYdhJclsiYMm6x/w5+nN+8Tf/LnAgfLGQCm59qAOxU8WwHEq2vNwF6i4j+Q==}
 
-  cldr-core@49.1.0:
-    resolution: {integrity: sha512-PJ3npAl91v2ZMRGXC/Hk/8yS5RdvRVxMMe1LWWeWvaE0DEGT2or6ywa/jD85TJTEUtqxmQFUWWIgmMTv3fouvw==}
+  cldr-core@48.2.0:
+    resolution: {integrity: sha512-zfmLothncSwfv2jlevoSrgI2VGgH8SDGHXst6jUEotHA8nq9Igeg9jzdJDFtBso9pgJuG89DK16TzrmZDdo2Bg==}
 
   cldrjs@0.5.5:
     resolution: {integrity: sha512-KDwzwbmLIPfCgd8JERVDpQKrUUM1U4KpFJJg2IROv89rF172lLufoJnqJ/Wea6fXL5bO6WjuLMzY8V52UWPvkA==}
@@ -3629,8 +3629,23 @@ packages:
     resolution: {integrity: sha512-k4kX5Up6qA68D0Cby2AK+6+vM5k3qTxe+/3FqhnHRExjY5cfbOnzjQZbP/LXleF8hVoDvDqxlgk9KK83HoBZlQ==}
     engines: {node: '>= 16.0.0'}
 
+  typescript@5.0.4:
+    resolution: {integrity: sha512-cW9T5W9xY37cc+jfEnaUvX91foxtHkza3Nw3wkoF4sSlKn0MONdkdEndig/qPBWXNkmplh3NzayQzCiHM4/hqw==}
+    engines: {node: '>=12.20'}
+    hasBin: true
+
   typescript@5.6.1-rc:
     resolution: {integrity: sha512-E3b2+1zEFu84jB0YQi9BORDjz9+jGbwwy1Zi3G0LUNw7a7cePUrHMRNy8aPh53nXpkFGVHSxIZo5vKTfYaFiBQ==}
+    engines: {node: '>=14.17'}
+    hasBin: true
+
+  typescript@5.9.3:
+    resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
+    engines: {node: '>=14.17'}
+    hasBin: true
+
+  typescript@6.0.2:
+    resolution: {integrity: sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ==}
     engines: {node: '>=14.17'}
     hasBin: true
 
@@ -5684,7 +5699,7 @@ snapshots:
 
   cjs-module-lexer@1.4.3: {}
 
-  cldr-core@49.1.0: {}
+  cldr-core@48.2.0: {}
 
   cldrjs@0.5.5: {}
 
@@ -6802,7 +6817,13 @@ snapshots:
       tunnel: 0.0.6
       underscore: 1.13.8
 
+  typescript@5.0.4: {}
+
   typescript@5.6.1-rc: {}
+
+  typescript@5.9.3: {}
+
+  typescript@6.0.2: {}
 
   typescript@7.1.2:
     optionalDependencies:
