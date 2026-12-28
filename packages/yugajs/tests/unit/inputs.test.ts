@@ -522,6 +522,9 @@ describe("arrays and objects", () => {
   });
 });
 
+const negated = (values: Record<string, number>) =>
+  Object.fromEntries(Object.entries(values).map(([key, value]) => [key, -value]));
+
 describe("an object of several units", () => {
   const factory = base.with(inputs, duration, interval, chronology);
   const units = [
@@ -535,7 +538,7 @@ describe("an object of several units", () => {
     "seconds",
     "milliseconds",
   ] as const;
-  const zone = fc.constantFrom(
+  const zones = fc.constantFrom(
     "UTC",
     "America/New_York",
     "America/Santiago",
@@ -545,7 +548,7 @@ describe("an object of several units", () => {
     "Asia/Tehran",
     "Pacific/Apia"
   );
-  const calendar = fc.constantFrom("iso8601", "hebrew", "chinese");
+  const calendars = fc.constantFrom("iso8601", "hebrew", "chinese");
   // NOTE: 1900 to 2090, the chinese calendar of the engines is off far from the present.
   const epoch = fc.integer({ min: -2_208_988_800_000, max: 3_786_912_000_000 });
   /**
@@ -562,10 +565,7 @@ describe("an object of several units", () => {
         Object.fromEntries(keys.map((key, index) => [key, amounts[index]!]))
       );
   const whole = fc.integer({ min: 0, max: 40 });
-  const negated = (values: Record<string, number>) =>
-    Object.fromEntries(Object.entries(values).map(([key, value]) => [key, -value]));
-
-  test.prop([zone, calendar, epoch, objects(whole), fc.constantFrom(1, -1)], { numRuns: 300 })(
+  test.prop([zones, calendars, epoch, objects(whole), fc.constantFrom(1, -1)], { numRuns: 300 })(
     "should add whole amounts as Temporal does",
     (zone, id, start, values, sign) => {
       const amounts = sign === 1 ? values : negated(values);
@@ -583,8 +583,8 @@ describe("an object of several units", () => {
 
   test.prop(
     [
-      zone,
-      calendar,
+      zones,
+      calendars,
       epoch,
       objects(fc.integer({ min: -1000, max: 1000 }).map((value) => value / 16)),
     ],
