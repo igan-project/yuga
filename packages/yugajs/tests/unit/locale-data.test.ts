@@ -1,4 +1,4 @@
-// cspell:ignore март hanidec saus birž liep rugp rugs spal lapkr gruod
+// cspell:ignore март hanidec saus birž liep rugp rugs spal lapkr gruod сентябрь
 import { format } from "@/addons/format/index.js";
 import { bounds } from "@/addons/bounds/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
@@ -497,3 +497,27 @@ describe("updateLocale with the month names used in a date", () => {
     expect(factory("2026-09-01").locale("ru").format("D MMM")).toBe("1 Of9");
   });
 });
+
+// NOTE: Chromium has no Intl data for some languages.
+describe.runIf(Intl.DateTimeFormat.supportedLocalesOf(["ru", "uk"]).length === 2)(
+  "updateLocale with a locale built out of Intl",
+  () => {
+    it("should use its month names next to a day too", () => {
+      const factory = make();
+      const printed = (name: string, template: string) =>
+        factory("2026-09-15").locale(name).format(template);
+
+      // NOTE: Each is built (and has read its names in a date) before it is updated. The names an
+      // `Intl` locale writes in a date are not copied, the standalone ones are used there.
+      factory.define({ locales: { uk: { weekStart: 1 } } });
+      printed("ru", "D MMMM");
+      factory.define({ locales: { ru: { weekStart: 1 } } });
+      printed("uk", "D MMMM");
+
+      factory.updateLocale("uk", factory.locales["ru"]!);
+
+      expect(printed("uk", "MMMM YYYY")).toBe("сентябрь 2026");
+      expect(printed("uk", "D MMMM")).toBe("15 сентябрь");
+    });
+  }
+);

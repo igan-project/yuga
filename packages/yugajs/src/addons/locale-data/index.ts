@@ -294,7 +294,7 @@ export const localeData: Addon<undefined, Id> = defineAddon<undefined, Id>(
         if (
           (property === "months" || property === "monthsShort") &&
           `$${property}` in updated &&
-          !(`$${property}` in partial)
+          !Object.keys(partial).includes(`$${property}`)
         ) {
           Object.defineProperty(updated, `$${property}`, { value: undefined, writable: true });
         }
