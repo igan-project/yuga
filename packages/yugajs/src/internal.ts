@@ -213,10 +213,13 @@ export const zoneIdOf = (timeZone: string): string => zoneIds.get(timeZone) ?? n
  * NOTE: perf, apart so `zoneIdOf` stays small enough to inline.
  */
 const newZoneId = (timeZone: string): string => {
+  // NOTE: Read outside the `try`: without `Temporal` this throws, rather than every time zone
+  // reading as unknown.
+  const { ZonedDateTime } = Temporal;
   let id: string;
 
   try {
-    id = new Temporal.ZonedDateTime(0n, timeZone).timeZoneId;
+    id = new ZonedDateTime(0n, timeZone).timeZoneId;
   } catch {
     return "";
   }

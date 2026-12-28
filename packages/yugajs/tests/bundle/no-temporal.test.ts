@@ -7,7 +7,7 @@ import { addons, run } from "./helpers.js";
 //
 // NOTE: Not every instance needs it, the hot paths don't: `yuga()` and `yuga(0)` (the system's clock
 // and an epoch) don't build a `Temporal.ZonedDateTime` until something asks for one (`$T`, `add`,
-// a time zone, `yuga(null)`). So `yuga()` itself doesn't throw, what follows does.
+// a time zone). So `yuga()` itself doesn't throw, what follows does.
 
 const entries = ["yugajs", "yugajs/addons", ...addons.map((name) => `yugajs/addons/${name}`)];
 
@@ -44,7 +44,7 @@ const execute = (): Output => <Output>run(`
     const results = { imported, failed, throws: {}, works: {} };
 
     attempt("string", () => yuga("2024-05-15"), results);
-    attempt("null", () => yuga(null), results);
+    attempt("null", () => yuga(null).toJSON(), results);
     attempt("date", () => yuga(new Date(0)).$T, results);
     attempt("add", () => yuga().add(1, "day"), results);
     attempt("utc", () => yuga.utc("2024-05-15").valueOf(), results);
@@ -74,7 +74,6 @@ describe("Without Temporal", () => {
 
     expect(throws).toEqual({
       string: message,
-      null: message,
       date: message,
       add: message,
       tz: message,
@@ -89,6 +88,7 @@ describe("Without Temporal", () => {
       now: "number",
       epoch: 0,
       isYuga: true,
+      null: null,
       utc: Date.UTC(2024, 4, 15),
     });
   });
