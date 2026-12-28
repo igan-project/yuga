@@ -211,10 +211,10 @@ const initializeFrom = (instance: Writable, config: yuga.Config): void => {
     // They're read from what `parse` read, the string after `preparse`.
     const read = $.preparse?.(parsable, config) ?? parsable;
     // NOTE: perf, no regex for most. A `YYYY-MM-DDTHH:mm:ss` string (`-` at 7, `:` at 16) with 4
-    // digits of a fraction has a digit at 23 (`toISOString`'s `Z` is there), the shortest of the others
-    // (`2024136T102030.1234`) is 19 characters.
+    // digits of a fraction has a digit at 23 (`toISOString`'s `Z` is there), the shortest of the
+    // others (`2024T10:20:30.1234`) is 18 characters.
     const fraction =
-      read.length > 18 &&
+      read.length > 17 &&
       (read.charCodeAt(7) !== 45 ||
         read.charCodeAt(16) !== 58 ||
         (read.charCodeAt(23) ^ 48) < 10) &&
