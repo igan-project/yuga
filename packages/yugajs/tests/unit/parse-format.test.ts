@@ -1068,3 +1068,46 @@ describe("Dates whose numbers are followed by 年, 月 and 日", () => {
     expect(local.parseFormat("4/1/2024")).toBe("D/M/YYYY");
   });
 });
+
+describe("A weekday and the marks of the numbers", () => {
+  const marked = yuga.with(localizedFormat);
+  const days = Array.from({ length: 366 }, (_, day) =>
+    new Date(Date.UTC(2024, 0, 1 + day)).toISOString().slice(0, 10)
+  );
+
+  it.each(["zh-CN", "zh-TW", "zh-HK", "zh-MO", "zh-Hant-HK", "zh-Hans-HK", "ja", "ko"])(
+    "reads every day of a year back from LLLL in %s",
+    async (tag) => {
+      const local = await marked.locale(tag);
+      const wrong = days.filter((day) => {
+        const text = local.utc(day).format("LLLL");
+        const format = local.parseFormat(text);
+
+        return format === null || local.utc(text, format).format("LLLL") !== text;
+      });
+
+      expect(wrong).toEqual([]);
+      expect(local.parseFormat(local.utc(days[0]!).format("LLLL"))).toContain("dddd");
+    }
+  );
+
+  it.each([
+    ["zh-CN", "2024年1月4日星期四", "YYYY[年]M[月]D[日]dddd"],
+    ["ja", "2024年1月4日木曜日", "YYYY[年]M[月]D[日]dddd"],
+    ["ja", "2024年1月7日日曜日", "YYYY[年]M[月]D[日]dddd"],
+    ["ja", "1月4日木", "M[月]D[日]ddd"],
+    ["ko", "2024년 1월 4일목요일", "YYYY[년] M[월] D[일]dddd"],
+    ["ja", "2024年5月13 月曜日", "YYYY[年]M[月]D dddd"],
+    ["ko", "2024년 5월 13 월요일", "YYYY[년] M[월] D dddd"],
+    ["ja", "5月13 月", "M[月]D ddd"],
+    ["ja", "2024/05/13 月", "YYYY/MM/DD ddd"],
+    ["ja", "5/13 月", "M/YY ddd"],
+    ["ja", "2024-05-13 09:05 月", "YYYY-MM-DD HH:mm ddd"],
+    ["ko", "2024/05/13 월", "YYYY/MM/DD ddd"],
+    ["zh-CN", "2024/05/13 日", "YYYY/MM/DD dd"],
+  ])("reads in %s %s", async (tag, text, format) => {
+    const local = await marked.locale(tag);
+
+    expect(local.parseFormat(text)).toBe(format);
+  });
+});

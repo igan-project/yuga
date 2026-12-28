@@ -91,7 +91,7 @@ const AFTER_NUMBER = /(?<=\d[\s,.]*)/y;
  * The character after a number that says what it is in Chinese, Japanese and Korean: a year (the
  * 1st group), a month (the 2nd) or a day, with one space at most.
  */
-const MARK = /\s?(?:([年년])|([月월])|[日号號일])/y;
+const MARK = /\s?(?:([年년])|([月월](?![曜요]))|[日号號일](?![曜요]))/y;
 
 /**
  * Text between the parts, a `[` is a literal in brackets (`"[[]"`), the format has no other way.
@@ -170,6 +170,8 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
       let named = -1;
       // NOTE: A number that is a month by the character after it.
       let numbered = -1;
+      // NOTE: Where a mark after a space is, it isn't read as a weekday ("4 日").
+      let spaced = -1;
       let year = -1;
       let day = false;
       let dated = false;
@@ -378,7 +380,14 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
           const suffix = ordinal.slice(`${+all!}`.length);
           const meridian = meridiem(end);
           MARK.lastIndex = end;
-          const mark = all!.length < 3 ? MARK.exec(text) : null;
+          let mark = all!.length < 3 ? MARK.exec(text) : null;
+
+          // NOTE: After a space, 月 and 日 can be short weekdays ("5/13 月"): a month only when there
+          // is none yet, a day only after a month by its number.
+          if (mark && mark[0].length > 1 && !mark[1]) {
+            if (mark[2] ? dated || named > -1 || numbered > -1 : day || numbered < 0) mark = null;
+            else spaced = end + 1;
+          }
 
           if (all!.length === 4 || (quote && all!.length === 2)) {
             part = all!.length === 4 ? "YYYY" : "YY";
@@ -413,11 +422,18 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
           // NOTE: A name right after a number is a unit (Japanese "5月", "15日"), not a name, and a
           // lone mark of a month or a day after a space too ("4 日").
           const unit =
-            /\d$/.test(text.slice(match.index - 1, match.index)) ||
-            (/^[月日월일]$/.test(all!) && /\d\s$/.test(text.slice(match.index - 2, match.index)));
+            /\d$/.test(text.slice(match.index - 1, match.index)) || match.index === spaced;
           const found = unit ? undefined : nameAt(match.index);
 
+          // NOTE: A weekday right after the mark of a number ("4日星期四") is read on its own.
           if (
+            unit &&
+            /^[年月日号號년월일]./.test(all!) &&
+            nameAt(match.index + 1)?.[0][0] === "d"
+          ) {
+            part = `[${all![0]}]`;
+            regex.lastIndex = match.index + 1;
+          } else if (
             found &&
             found[0] !== "A" &&
             (found[0].at(-1) !== "?" || near(match.index, found[1]))
