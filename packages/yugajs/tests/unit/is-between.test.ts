@@ -203,15 +203,15 @@ describe("isBetween with instances of another factory", () => {
   });
 });
 
-describe("isBetween within a millisecond", () => {
-  const at = (nanos: number) => `2024-05-15T10:00:00.000000${nanos}00Z`;
+const tenths = (digit: number) => `2024-05-15T10:00:00.000000${digit}00Z`;
 
+describe("isBetween within a millisecond", () => {
   it("should compare the nanoseconds of the date and of both ends", () => {
-    expect(yuga(at(5)).isBetween(at(4), at(6))).toBe(true);
-    expect(yuga(at(5)).isBetween(yuga(at(6)), yuga(at(4)))).toBe(true);
-    expect(yuga(at(5)).isBetween(at(7), at(9))).toBe(false);
-    expect(yuga(at(5)).isBetween(at(5), at(9))).toBe(false);
-    expect(yuga(at(5)).isBetween(at(5), at(9), "ns", "[)")).toBe(true);
-    expect(yuga(at(5)).isBetween(at(7), at(9), "millisecond", "[]")).toBe(true);
+    expect(yuga(tenths(5)).isBetween(tenths(4), tenths(6))).toBe(true);
+    expect(yuga(tenths(5)).isBetween(yuga(tenths(6)), yuga(tenths(4)))).toBe(true);
+    expect(yuga(tenths(5)).isBetween(tenths(7), tenths(9))).toBe(false);
+    expect(yuga(tenths(5)).isBetween(tenths(5), tenths(9))).toBe(false);
+    expect(yuga(tenths(5)).isBetween(tenths(5), tenths(9), "ns", "[)")).toBe(true);
+    expect(yuga(tenths(5)).isBetween(tenths(7), tenths(9), "millisecond", "[]")).toBe(true);
   });
 });

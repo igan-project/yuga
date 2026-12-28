@@ -85,6 +85,24 @@ declare module "yugajs" {
 }
 
 /**
+ * The nanoseconds past the millisecond of a bound: the instance's own without a unit and for `ns`,
+ * those of its microsecond for `us`, and none for the longer units.
+ */
+const nanosAt = (
+  instance: yuga.Yuga,
+  unit: yuga.Unit | "isoWeek" | undefined,
+  which: 1 | 2
+): number => {
+  const short = unit && shortUnit(unit);
+
+  return !unit || short === "ns"
+    ? instance.$n
+    : short === "us"
+      ? instance.$n - (instance.$n % 1e3) + (which === 2 ? 999 : 0)
+      : 0;
+};
+
+/**
  * Adds `startOf`, `endOf` and the comparisons by unit (`isBefore`, `isAfter`, `isSame`,
  * `isSameOrBefore`, `isSameOrAfter`). `yugajs/addons/bounds`.
  *
@@ -118,24 +136,6 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
       create(epoch, instance.$z, instance.$l, instance.$k, nanoseconds);
 
     /**
-     * The nanoseconds past the millisecond of a bound: the instance's own without a unit and for
-     * `ns`, those of its microsecond for `us`, and none for the longer units.
-     */
-    const nanosAt = (
-      instance: yuga.Yuga,
-      unit: yuga.Unit | "isoWeek" | undefined,
-      which: 1 | 2
-    ): number => {
-      const short = unit && shortUnit(unit);
-
-      return !unit || short === "ns"
-        ? instance.$n
-        : short === "us"
-          ? instance.$n - (instance.$n % 1e3) + (which === 2 ? 999 : 0)
-          : 0;
-    };
-
-    /**
      * Where a bound of a unit is from a parsable: before it (below 0), at it, or after it. `NaN`
      * when either is invalid.
      *
@@ -149,10 +149,13 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
       which: 1 | 2,
       epoch = $.epoch(that)
     ): number => {
+      // NOTE: perf, the unit is only read when they are in the same millisecond.
+      if (bound !== epoch) return bound - epoch;
+
       const short = unit && shortUnit(unit);
 
-      return bound !== epoch || (unit && short !== "us" && short !== "ns")
-        ? bound - epoch
+      return unit && short !== "us" && short !== "ns"
+        ? 0
         : nanosAt(instance, unit, which) - nanosOf(that);
     };
 

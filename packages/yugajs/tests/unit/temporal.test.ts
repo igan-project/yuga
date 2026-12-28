@@ -1203,11 +1203,10 @@ describe("offsets of several time zones in turn", () => {
   });
 });
 
+const exact = (instance: Types.Yuga) => instance.toTemporal()!.epochNanoseconds;
+
 describe("Nanoseconds", () => {
   const nano = base.with(bounds, get, iso);
-  const exact = (instance: Types.Yuga) => instance.toTemporal()!.epochNanoseconds;
-  const zonedAt = (epochNanoseconds: bigint, zone: string) =>
-    new Temporal.ZonedDateTime(epochNanoseconds, zone);
 
   it("should read the digits of a string", () => {
     const instance = nano("2024-05-15T10:20:30.123456789Z");
@@ -1315,7 +1314,7 @@ describe("Nanoseconds", () => {
           ),
           fc.bigInt({ min: -7_200_000_000_000n, max: 7_200_000_000_000n })
         )
-        .map(([at, by]) => Temporal.Instant.from(at).epochNanoseconds + by)
+        .map(([text, by]) => Temporal.Instant.from(text).epochNanoseconds + by)
     ),
     fc.constantFrom(...zones)
   );
@@ -1323,7 +1322,7 @@ describe("Nanoseconds", () => {
   test.prop([moment, fc.integer({ min: -1e9, max: 1e9 })], { numRuns: 300 })(
     "should read, add, compare, print and read back as Temporal does",
     ([epochNanoseconds, zone], amount) => {
-      const expected = zonedAt(epochNanoseconds, zone);
+      const expected = new Temporal.ZonedDateTime(epochNanoseconds, zone);
       const instance = nano(expected);
 
       expect(exact(instance)).toBe(epochNanoseconds);
