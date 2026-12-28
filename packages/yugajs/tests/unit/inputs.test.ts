@@ -565,7 +565,14 @@ describe("an object of several units", () => {
         Object.fromEntries(keys.map((key, index) => [key, amounts[index]!]))
       );
   const whole = fc.integer({ min: 0, max: 40 });
-  test.prop([zones, calendars, epoch, objects(whole), fc.constantFrom(1, -1)], { numRuns: 300 })(
+  // NOTE: Hebrew years of WebKit's Temporal differ between macOS and Linux (5805 has 354 days on
+  // Linux, 355 in the others, see `webkit` in chronology-arithmetic.test.ts): not the oracle there.
+  const webkit =
+    typeof navigator !== "undefined" &&
+    /AppleWebKit/.test(navigator.userAgent) &&
+    !/Chrome/.test(navigator.userAgent);
+  const trusted = calendars.filter((id) => !webkit || id !== "hebrew");
+  test.prop([zones, trusted, epoch, objects(whole), fc.constantFrom(1, -1)], { numRuns: 300 })(
     "should add whole amounts as Temporal does",
     (zone, id, start, values, sign) => {
       const amounts = sign === 1 ? values : negated(values);
