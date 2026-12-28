@@ -182,38 +182,17 @@ const shiftBy = (
   );
 };
 
-// NOTE: perf, the constructor's work is out of the class so the class of a factory made by `with`
-// can be a plain function that calls it: `new` of a derived class was 35% slower in every method
-// that creates an instance (`create` is `new Class`), a function is as fast as core's class.
-const initialize = (
-  instance: Writable,
-  config: yuga.Config | number,
-  zone?: string,
-  localeName?: string,
-  chronology?: string,
-  nanoseconds?: number
-): void => {
+// NOTE: perf, apart from `initialize`: together they are too large for V8 to inline, which made
+// every instance created from an epoch slower.
+const initializeFrom = (instance: Writable, config: yuga.Config): void => {
   const { $, s } = classOf(instance);
-
-  if (typeof config === "number") {
-    instance.$e = config;
-    // NOTE: 0 when invalid. At the end of the range there is no room for them.
-    instance.$n = (config < 8.64e15 && nanoseconds) || 0;
-    instance.$z = zone;
-    instance.$l = localeName ?? s.l;
-    instance.$k = chronology ?? $.calendar.id;
-    instance.$h = new Cache();
-    instance.$c = $.calendar.fields?.(instance);
-
-    return;
-  }
 
   // NOTE: A `String` object is read as its string, by the same path (the zone of an annotation too).
   const text = stringObjectValue(config.parsable);
 
   if (text !== null) config = { ...config, parsable: text };
 
-  zone = $.zone(config);
+  const zone = $.zone(config);
   const { parsable } = config;
 
   // NOTE: The fields are assigned in the same order everywhere, instances share a single shape. An
@@ -232,6 +211,36 @@ const initialize = (
   instance.$k = $.calendar.id;
   instance.$h = new Cache();
   instance.$c = $.calendar.fields?.(instance, config);
+};
+
+// NOTE: perf, the constructor's work is out of the class so the class of a factory made by `with`
+// can be a plain function that calls it: `new` of a derived class was 35% slower in every method
+// that creates an instance (`create` is `new Class`), a function is as fast as core's class.
+const initialize = (
+  instance: Writable,
+  config: yuga.Config | number,
+  zone?: string,
+  localeName?: string,
+  chronology?: string,
+  nanoseconds?: number
+): void => {
+  const { $, s } = classOf(instance);
+
+  if (typeof config === "number") {
+    instance.$e = config;
+    // NOTE: 0 when invalid. At the end of the range there is no room for them.
+    // NOTE: perf, most are created without them, one comparison then.
+    instance.$n = nanoseconds !== undefined && config < 8.64e15 ? nanoseconds : 0;
+    instance.$z = zone;
+    instance.$l = localeName ?? s.l;
+    instance.$k = chronology ?? $.calendar.id;
+    instance.$h = new Cache();
+    instance.$c = $.calendar.fields?.(instance);
+
+    return;
+  }
+
+  initializeFrom(instance, config);
 };
 
 // NOTE: Addons add methods to `yuga.Yuga` (see `yuga.with`), which the class itself doesn't
