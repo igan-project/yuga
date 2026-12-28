@@ -1102,6 +1102,30 @@ describe("Across a calendar day a time zone skipped (Apia had no 2011-12-30)", (
 
 const isWeekday = (date: Oracle.PlainDate) => date.dayOfWeek < 6;
 
+const midnightZones: [string, number][] = [
+  ["Asia/Dhaka", 2009],
+  ["America/Sao_Paulo", 2017],
+  ["Asia/Beirut", 2023],
+  ["America/Havana", 2023],
+  ["Africa/Cairo", 2023],
+  ["Asia/Amman", 2021],
+  ["America/Asuncion", 2023],
+  ["Pacific/Apia", 2011],
+];
+
+/**
+ * The calendar days of the clock changes of a zone's year.
+ */
+const changesOf = (zone: string, year: number): Oracle.PlainDate[] => {
+  const changes: Oracle.PlainDate[] = [];
+  let at: Oracle.ZonedDateTime | null = Oracle.ZonedDateTime.from(`${year}-01-01T00:00[${zone}]`);
+
+  while ((at = at.getTimeZoneTransition("next")) && at.year === year)
+    changes.push(at.toPlainDate());
+
+  return changes;
+};
+
 describe("Across a clock change at midnight", () => {
   it.each([
     ["2009-06-20T23:30", -1, "2009-06-19T22:30:00+06:00"],
@@ -1124,23 +1148,8 @@ describe("Across a clock change at midnight", () => {
     expect(start.businessAdd(2, "week").format()).toBe("2009-06-26T23:30:00+07:00");
   });
 
-  it.each([
-    ["Asia/Dhaka", 2009],
-    ["America/Sao_Paulo", 2017],
-    ["Asia/Beirut", 2023],
-    ["America/Havana", 2023],
-    ["Africa/Cairo", 2023],
-    ["Asia/Amman", 2021],
-    ["America/Asuncion", 2023],
-    ["Pacific/Apia", 2011],
-  ])("ends on the working day counted by date in %s, %i", (zone, year) => {
-    // NOTE: The calendar days of the clock changes of the year.
-    const changes: Oracle.PlainDate[] = [];
-    let at: Oracle.ZonedDateTime | null = Oracle.ZonedDateTime.from(`${year}-01-01T00:00[${zone}]`);
-
-    while ((at = at.getTimeZoneTransition("next")) && at.year === year)
-      changes.push(at.toPlainDate());
-
+  it.each(midnightZones)("ends on the working day counted by date in %s, %i", (zone, year) => {
+    const changes = changesOf(zone, year);
     const exists = (date: Oracle.PlainDate) =>
       date.toZonedDateTime({ timeZone: zone, plainTime: "12:00" }).toPlainDate().equals(date);
     const counted = (from: Oracle.PlainDate, n: number): Oracle.PlainDate => {
@@ -1182,5 +1191,62 @@ describe("Across a clock change at midnight", () => {
         }
 
     expect(wrong).toEqual([]);
+  });
+
+  it.each(midnightZones)(
+    "asks a holiday function about the day it tests in %s, %i",
+    (zone, year) => {
+      const wrong: string[] = [];
+
+      for (const change of changesOf(zone, year))
+        for (const around of [-2, -1, 0, 1]) {
+          const date = change.add({ days: around });
+          const holiday = date.toString();
+
+          // NOTE: A function has no instance for a day the zone skipped.
+          if (yuga.tz(`${holiday}T12:00`, zone).date() !== date.day) continue;
+
+          const list = withConfig({ holidays: [holiday] });
+          const fn = withConfig({
+            holidays: (i) => (<Formatted>i).format("YYYY-MM-DD") === holiday,
+          });
+
+          for (const offset of [-7, -3, -2, -1, 0, 1, 2, 3, 7])
+            for (const time of ["00:30", "23:30"]) {
+              const start = yuga.tz(`${change.add({ days: offset }).toString()}T${time}`, zone);
+              const results = [list, fn].map((locale) => {
+                const own = start.locale(locale);
+
+                return [
+                  ...[-5, -2, -1, 1, 2, 5].map((n) => own.businessAdd(n).format()),
+                  own.businessAdd(1, "week").format(),
+                  own.businessDiff(start.add(9, "day")),
+                  own.businessDaysIntoMonth(),
+                  own.monthBusinessDays().map((each) => (<Formatted>each).format("DD")),
+                ].join();
+              });
+
+              if (results[0] !== results[1])
+                wrong.push(`${start.format()} ${holiday}: ${results.join(" != ")}`);
+            }
+        }
+
+      expect(wrong).toEqual([]);
+    }
+  );
+
+  it.each([
+    ["2009-06-19", "2009-06-18T23:30", 1, "2009-06-22T23:30:00+07:00"],
+    ["2009-06-20", "2009-06-18T23:30", 1, "2009-06-19T22:30:00+06:00"],
+    ["2009-06-19", "2009-06-20T23:30", -1, "2009-06-18T23:30:00+06:00"],
+  ])("with a holiday on %s moves %s by %i", (holiday, from, n, expected) => {
+    for (const off of [
+      [holiday],
+      (i: Instance) => (<Formatted>i).format("YYYY-MM-DD") === holiday,
+    ]) {
+      const start = yuga.tz(from, "Asia/Dhaka").locale(withConfig({ holidays: off }));
+
+      expect(start.businessAdd(n).format()).toBe(expected);
+    }
   });
 });

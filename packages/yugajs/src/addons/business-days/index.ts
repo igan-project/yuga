@@ -238,6 +238,21 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
     };
 
     /**
+     * A move from an instance to a day that lands past it, the clocks skipped the wall clock at the
+     * end of that day. It goes back by what it is over, Temporal's `"earlier"`. A day that the zone
+     * skipped isn't there to go back to, the move stays.
+     */
+    const onDay = (moved: Instance, day: number, from: Instance): Instance => {
+      const at = moved.isValid() ? dayOf(moved) : day;
+
+      if (at === day) return moved;
+
+      const back = moved.add((day - at) * 864e5 + clock(from) - clock(moved), "ms");
+
+      return dayOf(back) === day ? back : moved;
+    };
+
+    /**
      * The working days and holidays of an instance's locale.
      *
      * NOTE: perf, the weekend (`Intl.Locale` is slow to build) and the sorted holidays are kept per
@@ -295,10 +310,16 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
     /**
      * Whether a day is a holiday, `instance` is the one of day number `now`.
      */
-    const held = (result: Resolved, instance: Instance, now: number, day: number): boolean =>
-      result.fn
-        ? result.fn(day === now ? instance : instance.add(day - now, "day"))
-        : result.days[below(result.days, day)] === day;
+    const held = (result: Resolved, instance: Instance, now: number, day: number): boolean => {
+      if (!result.fn) return result.days[below(result.days, day)] === day;
+
+      if (day === now) return result.fn(instance);
+
+      const there = onDay(instance.add(day - now, "day"), day, instance);
+
+      // NOTE: A day that the zone skipped has no instance to ask about.
+      return !(there.isValid() && dayOf(there) !== day) && result.fn(there);
+    };
 
     /**
      * The working days from one day up to another, not including it.
@@ -366,17 +387,6 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
             .add(12, "hour")
             .add(day - now, "day")
         ) !== day;
-      /**
-       * A move to a day that lands past it, the clocks skipped the instance's wall clock at the end
-       * of that day. It goes back by what it is over, Temporal's `"earlier"`.
-       */
-      const onDay = (moved: Instance, day: number): Instance => {
-        const at = moved.isValid() ? dayOf(moved) : day;
-
-        return at === day
-          ? moved
-          : moved.add((day - at) * 864e5 + clock(this) - clock(moved), "ms");
-      };
       // NOTE: An unknown unit is invalid (`add`'s), a missing one is a day.
       const unit = uglyUnit == null ? "d" : $.unit(uglyUnit);
 
@@ -415,7 +425,7 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
                 at += 7 * step;
               }
 
-              next = onDay(next, at);
+              next = onDay(next, at, this);
             }
           } else next = moved.add(step, uglyUnit);
 
@@ -466,7 +476,7 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
       // NOTE: A day that the zone skipped isn't there to end on, it is one more working day on.
       if (!moved.isValid() || dayOf(moved) === day) return moved;
 
-      return skipped(day) ? this.businessAdd(n + sign) : onDay(moved, day);
+      return skipped(day) ? this.businessAdd(n + sign) : onDay(moved, day, this);
     };
 
     prototype.businessSubtract = function (this: Instance, n, unit) {
