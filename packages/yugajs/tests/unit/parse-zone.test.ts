@@ -582,3 +582,16 @@ describe("parseZone passed to map", () => {
     expect([1e12, 2e12].map(parse).map(Number)).toEqual([1e12, 2e12]);
   });
 });
+
+describe("parseZone with a list of formats", () => {
+  const listed = base.with(formatAddon).with(customParseFormat).with(parseZone);
+  const winner = "YYYY-MM-DD HH:mm";
+
+  it("keeps the offset of the format that wins, not of one tried later", () => {
+    const zoned = listed.parseZone("2024-01-01 10:00 +05:00 tail", [`${winner} Z`, winner]);
+    const whole = listed.parseZone("2024-01-01 10:00 +05:00", [winner, `${winner} Z`]);
+
+    expect(zoned.format("HH:mm Z")).toBe("10:00 +05:00");
+    expect(whole.format("HH:mm Z")).toBe("10:00 +05:00");
+  });
+});

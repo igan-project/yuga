@@ -1,4 +1,4 @@
-// cspell:ignore gener nothing tháng
+// cspell:ignore gener nothing tháng marzo
 // cspell:ignore pagi siang malam
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { locales } from "@/addons/locales/index.js";
@@ -700,5 +700,79 @@ describe("Names with spaces, digits or a hyphen", () => {
 
   it("should not read a name of no month", () => {
     expect(named("5 de nothing 2024", "D MMMM YYYY", "ca").isValid()).toBe(false);
+  });
+});
+
+describe("A list of formats and text after a format", () => {
+  const listed = plain.with(customParseFormat);
+  const show = (input: string, formats: string[], strict = false) =>
+    listed(input, formats, strict).format("YYYY-MM-DD HH:mm");
+  const date = "M/D/YYYY";
+  const both = "M/D/YYYY h:mm A";
+
+  it.each([[[date, both]], [[both, date]]])(
+    "prefers the format that reads the whole text: %j",
+    (formats) => {
+      expect(show("3/4/2026 2:05 PM", formats)).toBe("2026-03-04 14:05");
+      expect(show("  ", formats)).toBe("Invalid Date");
+    }
+  );
+
+  it("takes the first of those that read it whole, else the first that parses", () => {
+    expect(show("3/4/2026", ["D/M/YYYY", date])).toBe("2026-04-03 00:00");
+    expect(show("3/4/2026 at noon", ["D/M/YYYY", date])).toBe("2026-04-03 00:00");
+    expect(show("3/4/2026 2:05 PM", ["D/M/YYYY", date])).toBe("2026-04-03 00:00");
+  });
+
+  it("does not count words a meridiem swallows as read", () => {
+    const short = "YYYY-MM-DD h:mm A";
+    const zoned = `${short} Z`;
+    const utc = Date.UTC(2026, 2, 4, 14, 5);
+
+    for (const formats of [
+      [short, zoned],
+      [zoned, short],
+    ]) {
+      expect(listed("2026-03-04 2:05 PM Z", formats).valueOf()).toBe(utc);
+    }
+
+    expect(listed("10:00 AM UTC", ["hh:mm A", "hh:mm A [UTC]"]).format("HH:mm")).toBe("10:00");
+  });
+
+  it("ignores trailing whitespace, leading whitespace doesn't parse", () => {
+    expect(show("3/4/2026  \n", ["D/M/YYYY", date])).toBe("2026-04-03 00:00");
+    expect(show("  3/4/2026", ["D/M/YYYY", date])).toBe("Invalid Date");
+  });
+
+  it.each([
+    ["fr", "1er mars 2026"],
+    ["es", "1º marzo 2026"],
+    ["es", "4º marzo 2026"],
+  ])("reads the whole of a %s ordinal: %s", async (tag, text) => {
+    const local = await listed.locale(tag);
+    const formats = ["Do", "Do MMMM YYYY"];
+    const day = text.startsWith("4") ? 4 : 1;
+
+    for (const list of [formats, formats.toReversed()]) {
+      expect(local(text, list).valueOf()).toBe(new Date(2026, 2, day).getTime());
+    }
+  });
+
+  it("passes over a whole match of an invalid date", () => {
+    expect(show("15 Foo", ["D MMM", "D"])).toBe(show("15", ["D"]));
+  });
+
+  it("keeps the first that parses with strict parsing", () => {
+    expect(show("3/4/2026", ["D/M/YYYY", date], true)).toBe("2026-04-03 00:00");
+  });
+
+  it("keeps the offset of the format that wins", () => {
+    const zoned = listed(
+      "2024-01-01 10:00 +05:00 tail",
+      ["YYYY-MM-DD HH:mm Z", "YYYY-MM-DD HH:mm"],
+      false
+    );
+
+    expect(zoned.valueOf()).toBe(Date.UTC(2024, 0, 1, 5));
   });
 });

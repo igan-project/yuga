@@ -781,7 +781,6 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
     { days: 40, hours: 30 },
     { months: 1 },
     { years: 1, months: 14, days: 40 },
-    { months: 1.5 },
     { hours: -5, minutes: -10, seconds: -15 },
     { years: -1, days: -3 },
     "P1Y2M3DT4H5M6S",
@@ -1823,5 +1822,59 @@ describe("a Temporal.Duration with a unit", () => {
   it("should give an invalid duration when added or subtracted with a unit", () => {
     expect(yuga.duration(1, "d").add(oneDay(), "d").isValid()).toBe(false);
     expect(yuga.duration(1, "d").subtract(oneDay(), "d").isValid()).toBe(false);
+  });
+});
+
+describe("fractions of calendar parts", () => {
+  it.each([
+    { years: 0.5 },
+    { months: 0.5 },
+    { weeks: 1.5 },
+    { days: 1.5 },
+    { months: 1, days: -0.5 },
+  ])("should give an invalid date for %o, as Temporal throws", (parts) => {
+    const date = yuga("2024-05-15");
+
+    expect(() => Temporal.PlainDate.from("2024-05-15").add(parts)).toThrow(RangeError);
+    expect(date.add(yuga.duration(parts)).isValid()).toBe(false);
+    expect(date.subtract(yuga.duration(parts)).isValid()).toBe(false);
+  });
+
+  it.each([
+    ["36 hours", yuga.duration(36, "hours")],
+    ["129600000 ms", yuga.duration(129_600_000)],
+    ["1.5 days", yuga.duration(1.5, "days")],
+    ["0.5 months", yuga.duration(0.5, "months")],
+    ["{ hours: 1.5 }", yuga.duration({ hours: 1.5 })],
+    ["PT36H", yuga.duration("PT36H")],
+  ] as const)("should add %s as its milliseconds", (_, amount) => {
+    const date = yuga("2024-05-15T00:00:00Z").utc();
+
+    expect(+date.add(amount)).toBe(+date + amount.asMilliseconds());
+  });
+});
+
+describe("toISOString without an exponent", () => {
+  const values = [1e-9, 1.5e-7, 123e-12, 1e21, 2.5e22];
+
+  it.each(
+    ["years", "months", "days", "hours", "minutes", "seconds"].flatMap((part) =>
+      values.flatMap((value) => [value, -value].map((signed) => [part, signed] as const))
+    )
+  )("should write %s: %d in plain digits and read it back", (part, value) => {
+    const amount = yuga.duration({ [part]: value });
+    const text = amount.toISOString();
+
+    expect(text).not.toMatch(/e/i);
+    expect(yuga.duration(text).toISOString()).toBe(text);
+    expect(yuga.duration(text).asMilliseconds()).toBe(amount.asMilliseconds());
+  });
+
+  it("should write a nanosecond as Temporal", () => {
+    expect(yuga.duration("PT0.000000001S").toString()).toBe(
+      Temporal.Duration.from("PT0.000000001S").toString()
+    );
+    expect(yuga.duration("-PT0.000000001S").toString()).toBe("-PT0.000000001S");
+    expect(yuga.duration({ seconds: 1e-7 }).format("s")).toBe("0.0000001");
   });
 });
