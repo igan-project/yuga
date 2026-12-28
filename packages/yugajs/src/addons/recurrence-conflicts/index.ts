@@ -826,22 +826,6 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
     };
 
     /**
-     * Whether two sets of arcs of the circle of a day (`arcsOf`) share a time.
-     */
-    const arcsMeet = (listA: [number, number][], listB: [number, number][]): boolean => {
-      for (let i = 0, j = 0; i < listA.length && j < listB.length;) {
-        const [x, ex] = listA[i]!;
-        const [y, ey] = listB[j]!;
-
-        if (x < ey && y < ex) return true;
-        if (ex <= ey) i++;
-        else j++;
-      }
-
-      return false;
-    };
-
-    /**
      * The clock changes of a zone up to the year 2100, `[epoch, shift]` (the offset before less the
      * one after: positive where the clock goes back), by zone.
      */
@@ -945,7 +929,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
           ([offA, offB, last]) =>
             last! < since ||
             (!Number.isNaN(offA! + offB!) &&
-              (!arcsMeet(arcsAt(timesA, offA!, totals[0]), arcsAt(timesB, offB!, totals[1])) ||
+              (!meet(arcsAt(timesA, offA!, totals[0]), arcsAt(timesB, offB!, totals[1])) ||
                 (plain &&
                   solve(listA!, listB!, [offA!, offB!], totals, unbounded, unbounded, unbounded) ===
                     null)))
@@ -1174,7 +1158,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       const [arcsA, arcsB] = rules.map((rule, at) => arcsOf(rule, profiles[at]!));
 
       // NOTE: Rules on different times of the day never meet.
-      if (arcsA && arcsB && !arcsMeet(arcsA, arcsB)) {
+      if (arcsA && arcsB && !meet(arcsA, arcsB)) {
         return { conflict: false, decided: true, at: null, method: "calculated" };
       }
 
