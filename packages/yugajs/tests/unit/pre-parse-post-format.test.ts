@@ -52,6 +52,27 @@ describe("preParsePostFormat", () => {
     );
   });
 
+  it("should read the nanoseconds of what preparse returns", () => {
+    const read = (input: string) => yuga(input, { locale: "xx" }).toTemporal().epochNanoseconds;
+    const nanoseconds = Temporal.Instant.from("2024-05-15T10:20:30.123456789Z").epochNanoseconds;
+
+    expect(read("٢٠٢٤-٠٥-١٥T١٠:٢٠:٣٠.١٢٣٤٥٦٧٨٩Z")).toBe(nanoseconds);
+    expect(read("2024-05-15T10:20:30.123456789Z")).toBe(nanoseconds);
+
+    const fixed = {
+      ...dayjsLocale,
+      ordinal: (n: number) => n,
+      name: "fixed",
+      preparse: () => "2024-01-01T00:00:00.000000Z",
+    };
+
+    yuga.define({ locales: { fixed } });
+
+    expect(
+      yuga("2024-05-15T10:20:30.123456789Z", { locale: "fixed" }).toTemporal().epochNanoseconds
+    ).toBe(Temporal.Instant.from("2024-01-01T00:00:00Z").epochNanoseconds);
+  });
+
   it("should leave locales without the hooks, and non-strings, alone", () => {
     expect(yuga("2024-05-15").format("YYYY")).toBe("2024");
     expect(yuga("2024-05-15").locale("fr").format("YYYY")).toBe("2024");
