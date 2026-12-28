@@ -5814,6 +5814,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const named = new Map<number, yugaType.Yuga<Id>>();
       // NOTE: The occurrences of the new pattern that have their entry, one at most.
       const taken = new Set(extras);
+      // NOTE: An excluded moment that names no occurrence has no other place, none lands on it.
+      for (const date of exclude) {
+        if (!made.has(date.$e) && !extra.has(date.$e)) taken.add(move(date).$e);
+      }
+
       // NOTE: An hourly or faster rule keeps the moment where the new pattern has it, the wall clock
       // decides otherwise. With `byHour` its hours aren't the converted ones, so it doesn't.
       const dense = !keep && recurrence.$r.f > 3;
@@ -5873,11 +5878,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const day = there ?? move(date);
         const moved = movers.has(own);
 
-        // NOTE: The date of one that is lost, or names no occurrence, stays out unless its moment
-        // is another's.
-        const theirs = !there && !extra.has(date.$e) && taken.has(day.$e);
-
-        if ((excluded.has(date.$e) || (missing && moved)) && !theirs) {
+        // NOTE: The date of one that is lost stays out, unless its moment is another's.
+        if ((excluded.has(date.$e) || (missing && moved)) && !(missing && taken.has(day.$e))) {
           out.push(day);
           gone.add(day.$e);
         }
