@@ -1000,10 +1000,13 @@ describe("A word between the numbers of a date with no month name", () => {
 });
 
 describe("The words of a locale's own long and medium dates", () => {
-  it.each([
-    ["ko", "2024년 1월 14일", "YYYY[년] M[월] D[일]"],
-    ["mn", "2024 оны 1-р сарын 14", "YYYY [оны] M-[р] [сарын] D"],
-  ])("keeps the words in %s of %s", async (tag, text, format) => {
+  // NOTE: Chromium has no data for Mongolian, whose words nothing knows then.
+  it.each(
+    [
+      ["ko", "2024년 1월 14일", "YYYY[년] M[월] D[일]"],
+      ["mn", "2024 оны 1-р сарын 14", "YYYY [оны] M-[р] [сарын] D"],
+    ].filter(([tag]) => Intl.DateTimeFormat.supportedLocalesOf(tag).length)
+  )("keeps the words in %s of %s", async (tag, text, format) => {
     await yuga.locale(tag);
 
     expect(yuga.parseFormat(text, { locale: tag })).toBe(format);
