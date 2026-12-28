@@ -581,9 +581,9 @@ describe("Manipulate", () => {
       const fall = yuga("2024-11-03 12:00");
 
       expect(spring.startOf("d").toISOString()).toBe("2024-03-10T05:00:00.000Z");
-      expect(spring.endOf("d").toISOString()).toBe("2024-03-11T03:59:59.999Z");
+      expect(spring.endOf("d").toISOString()).toBe("2024-03-11T03:59:59.999999999Z");
       expect(fall.startOf("d").toISOString()).toBe("2024-11-03T04:00:00.000Z");
-      expect(fall.endOf("d").toISOString()).toBe("2024-11-04T04:59:59.999Z");
+      expect(fall.endOf("d").toISOString()).toBe("2024-11-04T04:59:59.999999999Z");
       // NOTE: 23 and 25 hour days.
       expect(+spring.endOf("d") + 1 - +spring.startOf("d")).toBe(23 * 36e5);
       expect(+fall.endOf("d") + 1 - +fall.startOf("d")).toBe(25 * 36e5);
@@ -605,9 +605,9 @@ describe("Manipulate", () => {
 
       expect(instance.hour()).toBe(1);
       expect(instance.startOf("h").toISOString()).toBe("2024-11-03T06:00:00.000Z");
-      expect(instance.endOf("h").toISOString()).toBe("2024-11-03T06:59:59.999Z");
+      expect(instance.endOf("h").toISOString()).toBe("2024-11-03T06:59:59.999999999Z");
       expect(instance.startOf("m").toISOString()).toBe("2024-11-03T06:30:00.000Z");
-      expect(instance.endOf("s").toISOString()).toBe("2024-11-03T06:30:20.999Z");
+      expect(instance.endOf("s").toISOString()).toBe("2024-11-03T06:30:20.999999999Z");
       expect(instance.startOf("d").toISOString()).toBe("2024-11-03T04:00:00.000Z");
     });
 
@@ -687,7 +687,7 @@ describe("Manipulate", () => {
       expect(newYork("2024-05-15 10:20").startOf("q").toISOString()).toBe(
         "2024-04-01T04:00:00.000Z"
       );
-      expect(newYork("2024-02-15").endOf("q").toISOString()).toBe("2024-04-01T03:59:59.999Z");
+      expect(newYork("2024-02-15").endOf("q").toISOString()).toBe("2024-04-01T03:59:59.999999999Z");
     });
 
     it("should be invalid for a fraction of a calendar unit, as Temporal throws", () => {
@@ -793,8 +793,8 @@ describe("Manipulate", () => {
         expect(instance.endOf(unit).$z).toBe("Asia/Tokyo");
         expect(instance.startOf(unit).$z).toBe("Asia/Tokyo");
       }
-      expect(instance.endOf("q").toISOString()).toBe("2024-06-30T14:59:59.999Z");
-      expect(instance.endOf("isoWeek").toISOString()).toBe("2024-05-19T14:59:59.999Z");
+      expect(instance.endOf("q").toISOString()).toBe("2024-06-30T14:59:59.999999999Z");
+      expect(instance.endOf("isoWeek").toISOString()).toBe("2024-05-19T14:59:59.999999999Z");
     });
 
     it("should be invalid out of range", () => {

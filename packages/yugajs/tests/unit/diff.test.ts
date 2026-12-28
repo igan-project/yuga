@@ -1,3 +1,4 @@
+import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { format } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
@@ -854,4 +855,25 @@ describe("microseconds and nanoseconds", () => {
       expect(second.diff(first, "ms")).toBe(Number((a - b) / 1_000_000n) + 0);
     }
   );
+});
+
+describe("A difference between the start and the end of a unit", () => {
+  const whole = base.with(diff, bounds);
+  const date = whole.utc("2024-05-15T10:20:30");
+
+  it("should be 1 ns short of the unit, truncated to none", () => {
+    for (const unit of <const>["day", "week", "month", "quarter", "year"]) {
+      const start = date.startOf(unit);
+      const end = date.endOf(unit);
+
+      expect([unit, end.diff(start, unit), start.diff(end, unit)]).toEqual([unit, 0, 0]);
+      expect(end.diff(start, unit, true)).toBeLessThan(1);
+      expect(start.diff(end, unit, true)).toBeGreaterThan(-1);
+    }
+
+    expect(date.endOf("year").diff(date.startOf("year"), "month")).toBe(11);
+    expect(date.startOf("year").diff(date.endOf("year"), "month")).toBe(-11);
+    expect(date.endOf("year").add(1, "ns").diff(date.startOf("year"), "year")).toBe(1);
+    expect(date.endOf("day").diff(date.startOf("day"))).toBe(86399999);
+  });
 });

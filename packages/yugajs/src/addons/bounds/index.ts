@@ -33,8 +33,12 @@ declare module "yugajs" {
           startOf(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
 
           /**
-           * The end of a unit, the start of the next one minus 1 ms (`endOf("day")` is
-           * 23:59:59.999).
+           * The end of a unit, the start of the next one minus 1 ns (`endOf("day")` is
+           * 23:59:59.999999999), the same as Temporal. `endOf("nanosecond")` is the same moment.
+           *
+           * NOTE: `valueOf()`, `toDate()` and `format("SSS")` are whole milliseconds
+           * (23:59:59.999), so compare with the instance, not with its `valueOf()`, to keep what is
+           * in the last millisecond.
            *
            * NOTE: In an hour a DST gap only partly skips (Chatham, Lord Howe), the transition
            * bounds the hour, so the hour is shorter: Moment.js and Day.js floor the wall clock and
@@ -86,7 +90,8 @@ declare module "yugajs" {
 
 /**
  * The nanoseconds past the millisecond of a bound: the instance's own without a unit and for `ns`,
- * those of its microsecond for `us`, and none for the longer units.
+ * those of its microsecond for `us`, and for the longer units none at the start and all of them
+ * (999,999) at the end.
  */
 const nanosAt = (
   instance: yuga.Yuga,
@@ -99,7 +104,9 @@ const nanosAt = (
     ? instance.$n
     : short === "us"
       ? instance.$n - (instance.$n % 1e3) + (which === 2 ? 999 : 0)
-      : 0;
+      : which === 2
+        ? 999_999
+        : 0;
 };
 
 /**

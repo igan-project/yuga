@@ -108,7 +108,8 @@ const dateBoundsOf = (instance: yuga.Yuga, size: number): [number, number] => {
 };
 
 /**
- * The `[start, end]` of a unit (the end is the start of the next unit minus 1 ms) in the instance's
+ * The `[start, end]` of a unit in epoch milliseconds (the end is the start of the next unit minus
+ * 1 ms, the last millisecond of the unit: `endOf` adds its nanoseconds) in the instance's
  * time zone: only the start (`which` 1), only the end (2, the start is `NaN`) or both (3). `ms` and
  * a missing unit are the epoch, an unknown unit is `NaN`.
  *
