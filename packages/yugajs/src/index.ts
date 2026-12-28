@@ -181,9 +181,12 @@ const initialize = (
   // unknown time zone (`""`, see `zoneIdOf`) is an invalid instance in the default one.
   instance.$e = zone === "" ? NaN : $.parse(config, zone);
   instance.$z = zone === "" ? s.z : zone;
-  // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`).
+  // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`),
+  // else a date's own, unless the factory's was chosen.
   instance.$l =
-    (config.locale && $.localeName?.(config.locale)) || (isYuga(parsable) ? parsable.$l : s.l);
+    (config.locale && $.localeName?.(config.locale)) ||
+    (!$.hasOwnLocale && isYuga(parsable) && parsable.$l) ||
+    s.l;
   // NOTE: The factory's chronology, ISO without `yugajs/addons/chronology`, whose `fields` hook
   // reads the config's (see `yuga.$.calendar`).
   instance.$k = $.calendar.id;
@@ -817,13 +820,15 @@ const make = (
   // factory itself when nothing differs.
   // NOTE: Once per settings (the same call gives the same factory, a factory is never changed), shared
   // by the factories made from one another by changing settings (`a.locale("fr").locale("en")` is
-  // `a`). One for each combination asked for: a locale, a zone and a chronology are asked for as
-  // needed, a program that makes them from user input has the one per value it gets.
+  // `a` when `"en"` was chosen for `a`). One for each combination asked for: a locale, a zone and a
+  // chronology are asked for as needed, a program that makes them from user input has the one per
+  // value it gets.
   const derived = family ?? new Map<string, yuga.Factory>();
 
   // NOTE: The packs loaded are part of what a factory is (`i` names them), two with different packs
   // are never one.
   derived.set(`${settings.l}|${settings.z}|${$.calendar.id}|${settings.i}`, yuga);
+  $.family = derived;
 
   $.derive = (patch) => {
     const l = patch.l ?? settings.l;

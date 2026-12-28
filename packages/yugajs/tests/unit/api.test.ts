@@ -149,7 +149,8 @@ describe("Factory", () => {
       // NOTE: An unknown tag, or the locale it has already, is the same factory.
       expect(await british.locale("xx-unknown-tag-!")).toBe(british);
       expect(await british.locale("en-gb")).toBe(british);
-      expect(await yuga.locale("en")).toBe(yuga);
+      // NOTE: A chosen `"en"` is a factory of its own, a date given to it takes it.
+      expect((await yuga.locale("en")).locale()).toBe("en");
       expect((await british.locale("fr")).locale()).toBe("fr");
       expect(british.locale()).toBe("en-gb");
     });

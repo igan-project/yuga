@@ -1028,7 +1028,7 @@ describe("chronology()", () => {
   });
 
   it("should be the calendar of new instances of the factory, apart from its locale", async () => {
-    expect(await yuga.locale("en")).toBe(yuga);
+    expect((await yuga.locale("en")).locale()).toBe("en");
     expect(yuga.chronology()).toBe("iso8601");
 
     const persian = yuga.chronology("persian");

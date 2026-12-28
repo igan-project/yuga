@@ -4,6 +4,7 @@ import { chronology } from "@/addons/chronology/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
 import { interval } from "@/addons/interval/index.js";
+import { localeData } from "@/addons/locale-data/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
 import { preParsePostFormat } from "@/addons/pre-parse-post-format/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
@@ -15,6 +16,7 @@ import { format as formatAddon } from "@/addons/format/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
 import afPack from "@/locale/af.js";
 import enAuPack from "@/locale/en-AU.js";
+import enPack from "@/locale/en.js";
 import esClPack from "@/locale/es-CL.js";
 import esMxPack from "@/locale/es-MX.js";
 import esPack from "@/locale/es.js";
@@ -1139,8 +1141,11 @@ describe("core without the locales addon", () => {
     const intl = base.with(localesAddon, formatAddon, bounds);
 
     try {
-      expect(await intl.locale("en")).toBe(intl);
-      expect(await intl.locale("EN")).toBe(intl);
+      // NOTE: A chosen `"en"` is another factory than one whose locale was never chosen.
+      const english = await intl.locale("en");
+
+      expect(english.locale()).toBe("en");
+      expect(await english.locale("EN")).toBe(english);
       intl.define({ locales: { "without-addon": <never>custom } });
       expect((await intl.locale("without-addon")).locale()).toBe("without-addon");
       expect(intl.locale()).toBe("en");
@@ -1178,7 +1183,7 @@ describe("core without the locales addon", () => {
     expect(locales["nl"]?.weekStart).toBe(3);
     // NOTE: The day periods of nl are read from Intl later (CLDR's, with the word pack).
     delete locales["nl"];
-    expect(await intl.locale("en")).toBe(intl);
+    expect((await intl.locale("en")).locale()).toBe("en");
   });
 });
 
@@ -2943,5 +2948,244 @@ describe("a locale partial with undefined values", () => {
     factory.define({ locales: { "de-u-nu-latn": <never>{ weekdays: undefined } } });
 
     expect(factory("2024-03-15", { locale: "de-u-nu-latn" }).format("dddd")).toBe("Sixth day");
+  });
+});
+
+describe("a date given to a factory (#723)", () => {
+  const plain = base.with(localesAddon, formatAddon);
+  const hebrew = plain.locale("he");
+  const date = plain("2026-05-15");
+
+  it("should take the locale of a factory whose locale was chosen", () => {
+    expect(hebrew(date).locale()).toBe("he");
+    expect(hebrew(date.locale("fr")).locale()).toBe("he");
+    expect(hebrew.utc(date.locale("fr")).locale()).toBe("he");
+  });
+
+  it('should take `"en"` when it was chosen', () => {
+    expect(plain.locale("en")(date.locale("fr")).locale()).toBe("en");
+    expect(hebrew.locale("en")(date.locale("fr")).locale()).toBe("en");
+  });
+
+  it("should keep the date's locale otherwise", () => {
+    expect(plain(date.locale("fr")).locale()).toBe("fr");
+    expect(plain.locale("not a tag!")(date.locale("fr")).locale()).toBe("fr");
+  });
+
+  it("should stay chosen in a factory made from that one", () => {
+    const english = plain.locale("en");
+
+    for (const derived of [
+      english.with(interval),
+      english.tz.default("Asia/Tokyo"),
+      english.tz.default("Asia/Tokyo").with(formatAddon),
+    ])
+      expect(derived(date.locale("fr")).locale()).toBe("en");
+  });
+
+  it("should prefer the `locale` of the call, and ignore an unknown one", () => {
+    expect(hebrew(date.locale("fr"), { locale: "de" }).locale()).toBe("de");
+    expect(hebrew(date.locale("fr"), { locale: "not a tag!" }).locale()).toBe("he");
+    expect(plain(date.locale("fr"), { locale: "not a tag!" }).locale()).toBe("fr");
+  });
+
+  it("should keep the locale a method of a date is called on", () => {
+    const french = hebrew(date).locale("fr");
+
+    expect(french.add(1, "day").locale()).toBe("fr");
+    expect(french.tz("Asia/Tokyo").locale()).toBe("fr");
+    expect(french.clone().locale()).toBe("fr");
+  });
+});
+
+// NOTE: 2024-05-15 is a Wednesday, a week that starts on Monday starts on the 13th.
+// NOTE: `with` gives the same factory for the same addons, an addon of its own makes a new one.
+const withData = () =>
+  base.with(
+    localesAddon,
+    localeData,
+    formatAddon,
+    bounds,
+    defineAddon(() => {})
+  );
+
+// NOTE: The day of the month the week of May 15th starts on: 11 is Saturday, 13 Monday.
+const weekday = (factory: Types.Factory<"locales" | "format" | "bounds">): string =>
+  factory("2024-05-15").startOf("week").format("DD");
+
+describe('a chosen "en" reads the table of the factory that never chose (#723)', () => {
+  it("should see its updates, made before and after", () => {
+    const factory = withData();
+
+    factory.updateLocale("en", { weekStart: 1 });
+    const chosen = factory.locale("en");
+
+    for (const derived of [
+      chosen,
+      chosen.locale("en"),
+      factory.locale("fr").locale("en"),
+      chosen.locale("fr").locale("en"),
+    ])
+      expect(weekday(derived)).toBe("13");
+
+    factory.updateLocale("en", { weekStart: 3 });
+
+    expect(weekday(chosen)).toBe("15");
+    expect(weekday(factory.locale("fr").locale("en"))).toBe("15");
+    expect(chosen(factory("2024-05-15")).startOf("week").format("DD")).toBe("15");
+  });
+
+  it("should not give its updates to a factory made with `with`", () => {
+    const factory = withData();
+
+    factory.updateLocale("en", { weekStart: 3 });
+
+    expect(weekday(factory.locale("en").with(interval))).toBe("12");
+  });
+
+  it("should see a `define` after switching there and back", () => {
+    const factory = withData();
+    const english = factory.locale("fr").locale("en");
+    const start = () => english("2024-05-15").locale("en-x-shared").startOf("week").format("DD");
+
+    factory.define({ locales: { "en-x-shared": { weekStart: 3 } } });
+    expect(start()).toBe("15");
+    factory.define({ locales: { "en-x-shared": { weekStart: 2 } } });
+    expect(start()).toBe("14");
+  });
+
+  it("should leave another locale as it was, it doesn't see an update", () => {
+    const factory = withData();
+
+    factory.updateLocale("fr", { weekStart: 3 });
+
+    expect(weekday(factory.locale("fr"))).toBe("13");
+    expect(weekday(factory.locale("en").locale("fr"))).toBe("13");
+  });
+
+  it.each([true, false])("should give the same whichever is chosen first (%s)", (isFirst) => {
+    const factory = withData();
+    const german = factory.locale("de");
+    const [one, other] = isFirst ? [factory, german] : [german, factory];
+    const french = [one.locale("fr"), other.locale("fr")];
+
+    german.updateLocale("fr", { weekStart: 6 });
+
+    expect(french.map(weekday)).toEqual(["13", "13"]);
+  });
+
+  it.each([true, false])("should keep an update of another factory out (%s)", (isFirst) => {
+    const factory = withData();
+    const hebrew = factory.locale("he");
+
+    hebrew.updateLocale("en", { weekStart: 3 });
+    const fromHebrew = isFirst ? hebrew.locale("en") : undefined;
+    const english = factory.locale("en");
+
+    expect(weekday(english)).toBe("12");
+    expect(weekday(fromHebrew ?? hebrew.locale("en"))).toBe("12");
+    expect(weekday(factory)).toBe("12");
+  });
+
+  it.each([true, false])(
+    "should be the never-chosen factory of a default time zone (%s)",
+    (isFirst) => {
+      const factory = withData();
+      const zoned = factory.tz.default("Asia/Tokyo");
+
+      zoned.updateLocale("en", { weekStart: 3 });
+      const first = isFirst ? factory.locale("en").tz.default("Asia/Tokyo") : undefined;
+
+      expect(weekday(zoned.locale("en"))).toBe("15");
+      expect(weekday(first ?? factory.locale("en").tz.default("Asia/Tokyo"))).toBe("15");
+    }
+  );
+
+  it("should not change the factory it was chosen from for another locale", () => {
+    const factory = withData();
+
+    factory.locale("fr").updateLocale("fr", { weekStart: 3 });
+
+    expect(weekday(factory.locale("de").locale("fr"))).toBe("15");
+    expect(factory("2024-05-15").locale("fr").startOf("week").format("DD")).toBe("13");
+  });
+
+  it("should give the same factory again when locales are switched back and forth", () => {
+    const factory = withData();
+
+    factory.updateLocale("en", { weekStart: 1 });
+    const french = factory.locale("fr");
+    const german = french.locale("de");
+
+    expect(german.locale("fr")).toBe(french);
+    expect(german.locale("fr").locale("de")).toBe(german);
+    expect(french.locale("en")).toBe(factory.locale("en"));
+    expect(french.locale("en").locale("fr")).toBe(french);
+    expect(factory.locale("not a tag!")).toBe(factory);
+  });
+});
+
+describe("a chosen locale moved to another time zone (#723)", () => {
+  const zone = "Asia/Tokyo";
+
+  it.each([true, false])("should not depend on an earlier choice (%s)", (isFirst) => {
+    const factory = withData();
+
+    if (isFirst) factory.locale("he").tz.default(zone).locale("en");
+    const moved = factory.tz.default(zone).locale("fr");
+
+    expect(factory.locale("fr").tz.default(zone)).toBe(moved);
+  });
+
+  it.each([true, false])('should be the "en" of that time zone (%s)', (isFirst) => {
+    const factory = withData();
+    const english = factory.locale("en");
+    const [first, second] = isFirst
+      ? [english.tz.default(zone), factory.tz.default(zone).locale("en")]
+      : [factory.tz.default(zone).locale("en"), english.tz.default(zone)];
+
+    expect(second).toBe(first);
+    first.updateLocale("en", { weekStart: 3 });
+    expect(first.locale("he").locale("en")).toBe(first);
+    factory.updateLocale("en", { weekStart: 6 });
+    expect(weekday(first)).toBe("15");
+    expect(weekday(english)).toBe("11");
+  });
+});
+
+describe('a chosen "en" of a factory with packs (#723)', () => {
+  it("should give the same factory again after switching to it and back", () => {
+    const factory = withData();
+    const french = factory.locale(frPack);
+
+    french.updateLocale("fr", { weekStart: 3 });
+
+    expect(french.locale("en").locale("fr")).toBe(french);
+  });
+
+  it('should keep an update of the pack\'s "en" after switching away and back', () => {
+    const factory = withData();
+    const english = factory.locale(enPack);
+
+    english.updateLocale("en", { weekStart: 3 });
+
+    expect(english.locale("fr").locale("en")).toBe(english);
+    expect(weekday(english.locale("fr").locale("en"))).toBe("15");
+  });
+
+  it("should see a `define` after it was read", () => {
+    const factory = withData();
+    const english = factory.locale(rwPack).locale("en");
+    const start = () => english("2024-05-15").locale("rw").startOf("week").format("DD");
+    const registered = locales["rw"];
+
+    try {
+      expect(start()).toBe("13");
+      factory.define({ locales: { rw: { weekStart: 3 } } });
+      expect(start()).toBe("15");
+    } finally {
+      if (registered) locales["rw"] = registered;
+      else delete locales["rw"];
+    }
   });
 });
