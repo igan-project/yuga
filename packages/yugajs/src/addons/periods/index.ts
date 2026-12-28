@@ -588,6 +588,8 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const p = valid(instance);
 
       if (!p) return previous(instance, value, unit, prefer);
+      // NOTE: The same as core: only `set` moves by a fraction.
+      if (!prefer && value % 1) return NaN;
 
       const { y, M, D } = instance;
       // NOTE: Truncated the same as core: the year and month it lands on.
@@ -721,13 +723,15 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         const iso = weekOfYear(this, 1, 4);
 
-        return value === undefined ? iso : this.add((factory.$.number(value) - iso) * 7, "day");
+        return value === undefined
+          ? iso
+          : this.add(Math.round((factory.$.number(value) - iso) * 7), "day");
       }
 
       if (value === undefined) return weekOf(this, p);
 
       // NOTE: Moves by whole weeks, within the custom year or out of it.
-      return this.add((factory.$.number(value) - weekOf(this, p)) * 7, "day");
+      return this.add(Math.round((factory.$.number(value) - weekOf(this, p)) * 7), "day");
     };
 
     for (const name of ["w", "ww"]) {
@@ -756,9 +760,9 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: Days and weeks are the same wall-clock time of another custom day, core adds them to
         // the ISO wall clock, whose time isn't that of the periods.
         if (p && typeof value !== "object" && (short === "d" || short === "D" || short === "w")) {
-          const days = Math.round(
-            factory.$.number(value) * (name === "add" ? 1 : -1) * (short === "w" ? 7 : 1)
-          );
+          const amount = factory.$.number(value) * (name === "add" ? 1 : -1);
+          // NOTE: A fraction is invalid, the same as core's `add`.
+          const days = amount % 1 ? NaN : amount * (short === "w" ? 7 : 1);
 
           return days === 0
             ? this

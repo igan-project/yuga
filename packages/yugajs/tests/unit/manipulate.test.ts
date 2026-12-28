@@ -267,20 +267,16 @@ describe("Manipulate", () => {
       "Year",
     ];
 
-    // NOTE: Day.js rounds the days (and 7 times the weeks), and truncates the month or the year it
-    // moves to (the month index or the year plus the amount), not the amount.
-    const calendarUnits: Record<
-      string,
-      (amount: number, wall: Temporal.PlainDateTime) => Temporal.DurationLike
-    > = {
-      d: (amount) => ({ days: Math.round(amount) }),
-      day: (amount) => ({ days: Math.round(amount) }),
-      w: (amount) => ({ days: Math.round(amount * 7) }),
-      WEEKS: (amount) => ({ days: Math.round(amount * 7) }),
-      M: (amount, wall) => ({ months: Math.trunc(wall.month - 1 + amount) - (wall.month - 1) }),
-      month: (amount, wall) => ({ months: Math.trunc(wall.month - 1 + amount) - (wall.month - 1) }),
-      y: (amount, wall) => ({ years: Math.trunc(wall.year + amount) - wall.year }),
-      Year: (amount, wall) => ({ years: Math.trunc(wall.year + amount) - wall.year }),
+    // NOTE: Temporal is the oracle of the calendar units, a fraction of one is a `RangeError` there.
+    const calendarUnits: Record<string, keyof Temporal.DurationLikeObject> = {
+      d: "days",
+      day: "days",
+      w: "weeks",
+      WEEKS: "weeks",
+      M: "months",
+      month: "months",
+      y: "years",
+      Year: "years",
     };
 
     it.each(values.flatMap((value) => units.map((unit) => [value, unit] as const)))(
@@ -290,14 +286,18 @@ describe("Manipulate", () => {
         const wall = Temporal.PlainDateTime.from(value.replace(" ", "T"));
 
         for (const amount of amounts) {
-          const moved = (sign: number) =>
-            calendarUnits[unit]
-              ? // NOTE: Temporal is the oracle where the system zone moves the wall clock (a DST gap,
-                // a day it skipped, local mean time).
-                wall
-                  .toZonedDateTime(Temporal.Now.timeZoneId())
-                  .add(calendarUnits[unit](sign * amount, wall)).epochMilliseconds
-              : +dayjs(value).add(sign * amount, loose(unit));
+          const moved = (sign: number) => {
+            const key = calendarUnits[unit];
+
+            if (!key) return +dayjs(value).add(sign * amount, loose(unit));
+            // NOTE: A fraction, see "should be invalid for a fraction of a calendar unit".
+            if (!Number.isInteger(amount)) return NaN;
+
+            // NOTE: Temporal is the oracle where the system zone moves the wall clock (a DST gap, a
+            // day it skipped, local mean time).
+            return wall.toZonedDateTime(Temporal.Now.timeZoneId()).add({ [key]: sign * amount })
+              .epochMilliseconds;
+          };
 
           expect(+instance.add(amount, unit as base.Unit)).toBe(moved(1));
           expect(+instance.subtract(amount, unit as base.Unit)).toBe(moved(-1));
@@ -690,22 +690,44 @@ describe("Manipulate", () => {
       expect(newYork("2024-02-15").endOf("q").toISOString()).toBe("2024-04-01T03:59:59.999Z");
     });
 
-    it("should truncate fractional months, quarters and years", () => {
-      // NOTE: The same as Day.js for months and years (`Date`'s setters truncate), Moment rounds.
-      expect(yuga("2024-05-15").add(1.9, "M").month()).toBe(5);
-      // NOTE: May (4) - 1.9 is 2.1, truncated to March (2).
-      expect(yuga("2024-05-15").add(-1.9, "M").month()).toBe(2);
-      expect(+yuga("2024-05-15").add(-1.9, "M")).toBe(+dayjs("2024-05-15").add(-1.9, "M"));
-      expect(yuga("2024-05-15").add(1.5, "q").month()).toBe(8);
-      expect(yuga("2024-05-15").add(0.9, "y").year()).toBe(2024);
-      expect(+yuga("2024-05-15").add(1.9, "M")).toBe(+dayjs("2024-05-15").add(1.9, "M"));
+    it("should be invalid for a fraction of a calendar unit, as Temporal throws", () => {
+      const units = [
+        ["d", "days"],
+        ["D", "days"],
+        ["w", "weeks"],
+        ["M", "months"],
+        ["y", "years"],
+      ] as const;
+      const plain = Temporal.PlainDate.from("2024-05-15");
+
+      for (const amount of [0.5, -0.5, 1.5, -1.9, 1 / 7]) {
+        for (const [unit, key] of units) {
+          expect(() => plain.add({ [key]: amount })).toThrow(RangeError);
+          expect(yuga("2024-05-15").add(amount, unit).isValid()).toBe(false);
+          expect(yuga("2024-05-15").subtract(amount, unit).isValid()).toBe(false);
+        }
+
+        expect(yuga("2024-05-15").add(amount, "q").isValid()).toBe(false);
+      }
     });
 
-    it("should round fractional days and weeks to whole days", () => {
-      expect(yuga("2024-05-15").add(1.5, "d").date()).toBe(17);
-      expect(yuga("2024-05-15").add(-1.5, "d").date()).toBe(14);
-      expect(yuga("2024-05-15").add(0.5, "w").date()).toBe(19);
-      expect(yuga("2024-05-15").add(2.5, "D").date()).toBe(18);
+    it("should split hours and smaller units", () => {
+      expect(yuga("2024-05-15 10:00").add(0.5, "h").minute()).toBe(30);
+      expect(yuga("2024-05-15 10:00").add(1.5, "m").second()).toBe(30);
+    });
+
+    it("should keep the instance for no days", () => {
+      // NOTE: The second 01:30 of New York's fall back isn't resolved again.
+      const second = yuga("2024-11-03T06:30:00Z");
+
+      expect(+second.add(0, "day")).toBe(+second);
+      expect(+second.subtract(0, "w")).toBe(+second);
+    });
+
+    it("should keep the rounding of `Date`'s setters in set with a fraction", () => {
+      expect(yuga("2024-05-15").set("M", 5.9).month()).toBe(5);
+      expect(yuga("2024-05-15").set("y", 2025.5).year()).toBe(2025);
+      expect(yuga("2024-05-15").weekday(4.5).date()).toBe(17);
     });
 
     it("should keep years 0-99 as written", () => {

@@ -324,7 +324,6 @@ describe("arrays and objects", () => {
     { hours: 24, minutes: 59, seconds: 59, milliseconds: 1001 },
     { quarters: 2 },
     { month: "2", days: "3" },
-    { days: 0.5 },
     { months: NaN },
     {},
   ];
@@ -362,6 +361,11 @@ describe("arrays and objects", () => {
             .set(values as never)
             .valueOf()
         );
+      });
+
+      it("should be invalid for a fraction of a calendar unit", () => {
+        expect(yuga(start).add({ days: 0.5 }).isValid()).toBe(false);
+        expect(yuga(start).subtract({ months: 1.5 }).isValid()).toBe(false);
       });
 
       it.each(adds)("add(%j) and subtract(%j)", (values) => {

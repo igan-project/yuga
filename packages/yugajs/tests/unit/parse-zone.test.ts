@@ -465,6 +465,17 @@ describe("parseZone with custom-parse-format", () => {
 describe("parseZone with iso", () => {
   const withIso = withZone.with(iso);
 
+  it.each([
+    "2026-13-01",
+    "2026-02-30 10:00",
+    "2026-02-30T10:00:00Z",
+    "2026-02-30T10:00:00+01:00",
+    "2026-03-08T25:00:00+01:00",
+    "2026-02-30T10:00[Europe/Paris]",
+  ])("should read %s as invalid", (value) => {
+    expect(withIso.parseZone(value).isValid()).toBe(false);
+  });
+
   it("should keep the time zone of an annotation", () => {
     const instance = withIso.parseZone("2024-03-10T10:00:00-04:00[America/New_York]");
 

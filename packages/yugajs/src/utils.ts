@@ -46,11 +46,33 @@ export const defaultZone = (settings: Settings, zone: string | null): string | n
  * The ISO 8601 shapes core reads as wall-clock values: `YYYY[-MM[-DD]]`, optionally with a time
  * (`[T ]HH[:mm[:ss[.f]]]`), an expanded year (`-000001`, `+010000`) and an offset (`Z`, `±HH:mm`,
  * `±HHmm`). Three digits after the year (`2024-136`, `2024136T10:20`) are an ISO 8601 ordinal date,
- * not a month and a date: it doesn't match them (`yugajs/addons/iso` reads them). The loose forms
- * of Day.js (`2024/05/15`, `20240515`, `2024-5-5`) are `yugajs/addons/lenient-parse`'s.
+ * not a month and a date: it doesn't match them (`yugajs/addons/iso` reads them). A date or a time
+ * that doesn't exist (30 February, `24:00`) is invalid (`isImpossible`). The loose forms of Day.js
+ * (`2024/05/15`, `20240515`, `2024-5-5`) are `yugajs/addons/lenient-parse`'s.
  */
 const REGEX_ISO =
-  /^([+-]\d{6}|\d{4})(?:-(\d\d)(?:-(\d\d))?)?(?:[t\s](\d\d)(?::(\d\d)(?::(\d\d)(?:\.(\d+))?)?)?)?(Z|[+-]\d\d:?\d\d)?$/i;
+  /^([+-]\d{6}|\d{4})(?:-(\d\d)(?:-(\d\d))?)?(?:[t\s](\d\d)(?::(\d\d)(?::(\d\d)(?:\.(\d+))?)?)?)?(Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/i;
+
+/**
+ * Whether a match of `REGEX_ISO` names a date or a time that doesn't exist, which Temporal rejects
+ * too: month `00` or past `12`, a day past the end of its month, hour `24`, minute or second `60`
+ * (a leap second, `:60`, exists).
+ */
+const isImpossible = (match: RegExpExecArray): boolean => {
+  const day = match[3]!;
+
+  // NOTE: perf, the fields are two digits each, compared as strings: converting them all costs
+  // ~90 ns. A field left out (`undefined`) is never past a limit.
+  return (
+    match[2] === "00" ||
+    match[2]! > "12" ||
+    day === "00" ||
+    match[4]! > "23" ||
+    match[5]! > "59" ||
+    match[6]! > "60" ||
+    (day > "28" && +day > daysInMonth(+match[1]!, +match[2]! - 1))
+  );
+};
 
 /**
  * Perf, a local `YYYY-MM-DD` or `YYYY-MM-DD[T ]HH:mm[:ss[.SSS]]` (`T` in upper case) is read by
@@ -116,7 +138,7 @@ const scan = (text: string, end = text.length): Wall | undefined => {
 
   return (year | month | date | hour | minute | second | millisecond) >= 0 &&
     (month - 1) >>> 0 < 12 &&
-    (date - 1) >>> 0 < 31 &&
+    (date - 1) >>> 0 < daysInMonth(year, month - 1) &&
     hour < 24 &&
     minute < 60 &&
     second < 61
@@ -207,7 +229,7 @@ export const createUtils = (settings: Settings): yuga.Utils => {
         if (wall) return fromWall(wall, timeZone);
 
         // NOTE: perf, the same by position for an ISO 8601 string in UTC (`YYYY-MM-DDTHH:mm[:ss[.SSS]]Z`,
-        // upper case): no regex and no `Date.parse`, a nonexistent day overflows the same.
+        // upper case): no regex and no `Date.parse`.
         const utcWall =
           parsable.charCodeAt(parsable.length - 1) === 90 && parsable.charCodeAt(10) === 84
             ? scan(parsable, parsable.length - 1)
@@ -220,9 +242,8 @@ export const createUtils = (settings: Settings): yuga.Utils => {
           return fromWall(utcWall, "UTC");
         }
 
-        // NOTE: Strings in UTC or with an offset skip the regex, it can't match a `+` or a `-` after
-        // the time separator (and backtracks a lot to find out). The offset and the separator are
-        // found apart, as one regex (`[t\s].*<offset>$`) is quadratic on long runs of whitespace.
+        // NOTE: The offset and the separator are found apart, as one regex (`[t\s].*<offset>$`) is
+        // quadratic on long runs of whitespace.
         // NOTE: perf, a trailing "z" or "Z" (`| 32` lowercases it) is checked without a regex.
         const offset =
           (parsable.charCodeAt(parsable.length - 1) | 32) === 122
@@ -235,47 +256,41 @@ export const createUtils = (settings: Settings): yuga.Utils => {
           offset === null ||
           (offset && parsable.search(/[t\s]/i) < 0) ||
           parsable.charCodeAt(0) < 48;
+        const match = REGEX_ISO.exec(parsable);
+
+        // NOTE: Here and not left to the addons, `Date` would roll it over.
+        if (match && isImpossible(match)) return NaN;
 
         if (local) {
-          const match = REGEX_ISO.exec(parsable);
-
-          // NOTE: Same as Day.js, local time, and "00" is a valid (overflowing) date.
+          // NOTE: Local time, or an expanded year at its offset.
           if (match && (!match[8] || parsable.charCodeAt(0) < 48)) {
             return wallOfMatch(match, timeZone, this);
           }
         }
 
-        // NOTE: Made the same in every engine for the ISO 8601 shapes (`YYYY-MM-DDTHH:mm:ss[.SSS]` with `Z` or
-        // an offset): Firefox's and WebKit's `Date` reject a lowercase `t` (after the date) or `z`, WebKit's
-        // reads a leap second (`23:59:60Z`) as the next minute and rounds a fraction past 3 digits (the
-        // others truncate it). perf, checked at their place. Only those shapes are read by `Date`, any other
-        // string it reads (`2024-05-15Z`, `May 15, 2024 10:00 +01:00`) differs by engine, the native
-        // fallback of Day.js is `yugajs/addons/lenient-parse`'s.
-        if (!local) {
+        // NOTE: With a time, a date alone with an offset (`2024-05-15Z`) is not ISO 8601.
+        else if (match?.[4]) {
+          // NOTE: Made the same in every engine for the ISO 8601 shapes (`YYYY-MM-DDTHH:mm:ss[.SSS]` with `Z` or
+          // an offset): Firefox's and WebKit's `Date` reject a lowercase `t` (after the date) or `z`, WebKit's
+          // reads a leap second (`23:59:60Z`) as the next minute and rounds a fraction past 3 digits (the
+          // others truncate it). perf, checked at their place. Only those shapes are read by `Date`, any other
+          // string it reads (`2024-05-15Z`, `May 15, 2024 10:00 +01:00`) differs by engine, the native
+          // fallback of Day.js is `yugajs/addons/lenient-parse`'s.
           let input = parsable;
-          // NOTE: With a time, a date alone with an offset (`2024-05-15Z`) is not ISO 8601.
-          if (REGEX_ISO.exec(input)?.[4]) {
-            if (input.charCodeAt(10) === 116 || input.charCodeAt(input.length - 1) === 122) {
-              input = input.toUpperCase();
-            }
-            if (input.charCodeAt(17) === 54) input = input.replace(":60", ":59");
-            if (input.charCodeAt(19) === 46 && (input.charCodeAt(23) ^ 48) < 10) {
-              input = input.replace(/(:\d\d\.\d{3})\d+/, "$1");
-            }
-            // NOTE: The offset as written (see `yuga.$.offset`), perf, the text without converting it.
-            this.offset = offset?.[0] ?? "Z";
 
-            let epoch = Date.parse(input);
-
-            // NOTE: A nonexistent day (`02-30`) overflows to the next month like in V8 and Firefox,
-            // WebKit rejects it: read as the 28th and moved by the days after it.
-            const day = epoch !== epoch && /^\d{4}-\d\d-(29|3[01])/.exec(input)?.[1];
-
-            if (day) {
-              epoch = Date.parse(input.slice(0, 8) + 28 + input.slice(10)) + (+day - 28) * 864e5;
-            }
-            if (epoch === epoch) return epoch;
+          if (input.charCodeAt(10) === 116 || input.charCodeAt(input.length - 1) === 122) {
+            input = input.toUpperCase();
           }
+          if (input.charCodeAt(17) === 54) input = input.replace(":60", ":59");
+          if (input.charCodeAt(19) === 46 && (input.charCodeAt(23) ^ 48) < 10) {
+            input = input.replace(/(:\d\d\.\d{3})\d+/, "$1");
+          }
+          // NOTE: The offset as written (see `yuga.$.offset`), perf, the text without converting it.
+          this.offset = offset?.[0] ?? "Z";
+
+          const epoch = Date.parse(input);
+
+          if (epoch === epoch) return epoch;
         }
 
         // NOTE: Day.js's loose forms are `yugajs/addons/lenient-parse`'s, read here and not by a hook

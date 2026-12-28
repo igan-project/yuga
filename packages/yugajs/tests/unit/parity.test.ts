@@ -103,8 +103,6 @@ describe("Day.js parity", () => {
       // NOTE: Lowercase `t` and `z` are the same in every engine, see `iso.test.ts`.
       "2024-05-15T10:20:30.040Z",
       "2024-05-15T10:20:30+02:00",
-      "2024-13-01",
-      "2024-05-00",
       "May 15 2024",
       "garbage",
       "",
