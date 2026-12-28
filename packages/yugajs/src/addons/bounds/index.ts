@@ -177,7 +177,16 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
     };
 
     prototype.endOf = function (this: yuga.Yuga, unit: yuga.Unit | "isoWeek"): yuga.Yuga<"bounds"> {
-      return derive(this, boundsOfUnit(this, unit, 2)[1], nanosAt(this, unit, 2));
+      const epoch = boundsOfUnit(this, unit, 2)[1];
+      const nanoseconds = nanosAt(this, unit, 2);
+      // NOTE: perf, set after: `create` checks nanoseconds past 0, 8% of an end. It takes them at the
+      // last millisecond of the range, past which there is no time (invalid).
+      const end = derive(this, epoch, epoch < 8.64e15 ? 0 : nanoseconds);
+
+      // NOTE: Not an invalid one, it has none.
+      if (end.$e < 8.64e15) (<{ $n: number }>end).$n = nanoseconds;
+
+      return end;
     };
 
     prototype.isBefore = function (
