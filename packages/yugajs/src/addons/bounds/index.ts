@@ -1,6 +1,6 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { boundsOf } from "./bounds.js";
-import { fieldsAt, hasCalendar, shortUnit, weekStartOf } from "../../internal.js";
+import { fieldsAt, hasCalendar, nanosOf, shortUnit, weekStartOf } from "../../internal.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -114,18 +114,61 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
             which
           );
 
-    const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga<"bounds"> =>
-      create(epoch, instance.$z, instance.$l, instance.$k);
+    const derive = (
+      instance: yuga.Yuga,
+      epoch: number,
+      nanoseconds: number
+    ): yuga.Yuga<"bounds"> =>
+      create(epoch, instance.$z, instance.$l, instance.$k, nanoseconds);
+
+    /**
+     * The nanoseconds past the millisecond of a bound: the instance's own without a unit and for
+     * `ns`, those of its microsecond for `us`, and none for the longer units.
+     */
+    const nanosAt = (
+      instance: yuga.Yuga,
+      unit: yuga.Unit | "isoWeek" | undefined,
+      which: 1 | 2
+    ): number => {
+      const short = unit && shortUnit(unit);
+
+      return !unit || short === "ns"
+        ? instance.$n
+        : short === "us"
+          ? instance.$n - (instance.$n % 1e3) + (which === 2 ? 999 : 0)
+          : 0;
+    };
+
+    /**
+     * Where a bound of a unit is from a parsable: before it (below 0), at it, or after it. `NaN`
+     * when either is invalid.
+     *
+     * NOTE: A unit from milliseconds up has every nanosecond of its first and last milliseconds.
+     */
+    const order = (
+      instance: yuga.Yuga,
+      bound: number,
+      that: yuga.Parsable,
+      unit: yuga.Unit | "isoWeek" | undefined,
+      which: 1 | 2,
+      epoch = $.epoch(that)
+    ): number => {
+      const short = unit && shortUnit(unit);
+
+      return bound !== epoch || (unit && short !== "us" && short !== "ns")
+        ? bound - epoch
+        : nanosAt(instance, unit, which) - nanosOf(that);
+    };
 
     prototype.startOf = function (
       this: yuga.Yuga,
       unit: yuga.Unit | "isoWeek"
     ): yuga.Yuga<"bounds"> {
-      return derive(this, boundsOfUnit(this, unit, 1)[0]);
+      return derive(this, boundsOfUnit(this, unit, 1)[0], nanosAt(this, unit, 1));
     };
 
     prototype.endOf = function (this: yuga.Yuga, unit: yuga.Unit | "isoWeek"): yuga.Yuga<"bounds"> {
-      return derive(this, boundsOfUnit(this, unit, 2)[1]);
+      return derive(this, boundsOfUnit(this, unit, 2)[1], nanosAt(this, unit, 2));
     };
 
     prototype.isBefore = function (
@@ -133,7 +176,7 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
       that: yuga.Parsable,
       unit?: yuga.Unit | "isoWeek"
     ): boolean {
-      return boundsOfUnit(this, unit, 2)[1] < $.epoch(that);
+      return order(this, boundsOfUnit(this, unit, 2)[1], that, unit, 2) < 0;
     };
 
     prototype.isSameOrBefore = function (
@@ -141,7 +184,7 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
       that: yuga.Parsable,
       unit?: yuga.Unit | "isoWeek"
     ): boolean {
-      return boundsOfUnit(this, unit, 1)[0] <= $.epoch(that);
+      return order(this, boundsOfUnit(this, unit, 1)[0], that, unit, 1) <= 0;
     };
 
     prototype.isSame = function (
@@ -163,7 +206,9 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
 
       const [start, end] = boundsOfUnit(this, unit, 3);
 
-      return start <= epoch && epoch <= end;
+      return (
+        order(this, start, that, unit, 1, epoch) <= 0 && order(this, end, that, unit, 2, epoch) >= 0
+      );
     };
 
     prototype.isSameOrAfter = function (
@@ -171,7 +216,7 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
       that: yuga.Parsable,
       unit?: yuga.Unit | "isoWeek"
     ): boolean {
-      return $.epoch(that) <= boundsOfUnit(this, unit, 2)[1];
+      return order(this, boundsOfUnit(this, unit, 2)[1], that, unit, 2) >= 0;
     };
 
     prototype.isAfter = function (
@@ -179,7 +224,7 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
       that: yuga.Parsable,
       unit?: yuga.Unit | "isoWeek"
     ): boolean {
-      return $.epoch(that) < boundsOfUnit(this, unit, 1)[0];
+      return order(this, boundsOfUnit(this, unit, 1)[0], that, unit, 1) > 0;
     };
   }
 );

@@ -11,6 +11,7 @@ import {
   stringObjectValue,
   isUndefined,
   nanosOf,
+  shortUnit,
   systemZoneId,
   timeClip,
   toNumber,
@@ -103,6 +104,39 @@ const move = (instance: yuga.Yuga, zone: string | undefined, keepLocalTime?: boo
  */
 const derive = (instance: yuga.Yuga, epoch: number, nanoseconds?: number): yuga.Yuga =>
   classOf(instance).create(epoch, instance.$z, instance.$l, instance.$k, nanoseconds);
+
+/**
+ * A valid instance moved by a number of a unit (`add` and `subtract`).
+ *
+ * NOTE: perf, microseconds and nanoseconds aren't units of `valueOfAdd`: it gives `NaN` for them,
+ * the other units pay nothing for them.
+ */
+const added = (
+  instance: yuga.Yuga,
+  value: number | bigint,
+  uglyUnit: yuga.Unit | undefined,
+  sign: 1 | -1
+): yuga.Yuga => {
+  const number = sign * toNumber(value);
+  const epoch = valueOfAdd(instance, number, uglyUnit);
+
+  if (epoch === epoch) return derive(instance, epoch, instance.$n);
+
+  const unit = shortUnit(uglyUnit);
+
+  if (unit !== "us" && unit !== "ns") return derive(instance, NaN);
+
+  // NOTE: How many of the unit a millisecond has. The remainder is exact for any number, a fraction
+  // of the unit finer than a nanosecond is dropped.
+  const size = unit === "us" ? 1e3 : 1e6;
+  const rest = number % size;
+  const nanoseconds = instance.$n + Math.trunc(rest * (1e6 / size));
+  const carry = Math.floor(nanoseconds / 1e6);
+  const moved = timeClip(instance.$e + (number - rest) / size + carry);
+  const left = nanoseconds - carry * 1e6;
+
+  return derive(instance, moved === 8.64e15 && left ? NaN : moved, left);
+};
 
 /**
  * The config of a call with options: the options and the parsable, `undefined` for a list (the
@@ -347,7 +381,23 @@ export class Yuga {
     return fieldsOf(this)[7]!;
   }
 
+  /**
+   * @internal
+   */
+  get us(): number {
+    return this.$v ? ~~(this.$n / 1e3) : NaN;
+  }
+
+  /**
+   * @internal
+   */
+  get ns(): number {
+    return this.$v ? this.$n % 1e3 : NaN;
+  }
+
   // NOTE: The unit accessors are generated onto the prototype below the class.
+  declare readonly nanosecond: yuga.Yuga["nanosecond"];
+  declare readonly microsecond: yuga.Yuga["microsecond"];
   declare readonly millisecond: yuga.Yuga["millisecond"];
   declare readonly second: yuga.Yuga["second"];
   declare readonly minute: yuga.Yuga["minute"];
@@ -432,7 +482,7 @@ export class Yuga {
       ? this
       : typeof value === "object"
         ? shiftBy(this, value, unit, 1)
-        : derive(this, valueOfAdd(this, value, unit));
+        : added(this, value, unit, 1);
   }
 
   subtract(value: number | bigint, unit?: yuga.Unit): yuga.Yuga {
@@ -440,7 +490,7 @@ export class Yuga {
       ? this
       : typeof value === "object"
         ? shiftBy(this, value, unit, -1)
-        : derive(this, valueOfAdd(this, -toNumber(value), unit));
+        : added(this, value, unit, -1);
   }
 
   isValid(): this is yuga.Yuga.Valid {
@@ -551,6 +601,12 @@ try {
     };
 } catch {}
 
+prototype.nanosecond = function (this: yuga.Yuga) {
+  return this.ns;
+};
+prototype.microsecond = function (this: yuga.Yuga) {
+  return this.us;
+};
 prototype.millisecond = function (this: yuga.Yuga) {
   return fieldsOf(this)[6];
 } as typeof prototype.millisecond;
@@ -1019,6 +1075,17 @@ declare namespace yuga {
     readonly constructor: YugaClass<Ids>;
 
     /**
+     * The nanosecond within the microsecond, 0 to 999, the same as Temporal's (`NaN` when invalid).
+     */
+    nanosecond(): number;
+
+    /**
+     * The microsecond within the millisecond, 0 to 999, the same as Temporal's (`NaN` when
+     * invalid).
+     */
+    microsecond(): number;
+
+    /**
      * Get the current millisecond.
      */
     millisecond(): number;
@@ -1237,12 +1304,15 @@ declare namespace yuga {
      * @param localeName - The name of a registered locale, the factory's locale by default.
      * @param chronology - The calendar (Temporal's id, see `yugajs/addons/chronology`), the
      *   factory's chronology by default.
+     * @param nanoseconds - The nanoseconds past `epoch`, an integer from 0 to 999,999 (0 by
+     *   default).
      */
     create(
       epoch: number,
       zone: string | undefined,
       localeName?: string,
-      chronology?: string
+      chronology?: string,
+      nanoseconds?: number
     ): yuga.Yuga<Ids>;
   }
 
@@ -1618,6 +1688,8 @@ declare namespace yuga {
 
   export namespace Unit {
     export interface Map {
+      ns: "nanosecond";
+      us: "microsecond";
       ms: "millisecond";
       s: "second";
       m: "minute";

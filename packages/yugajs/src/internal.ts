@@ -89,6 +89,8 @@ export const timeOf = (date: Date): number => {
  * Every short unit and its long name, used to generate `shortUnits`.
  */
 const longUnits: yuga.Unit.Map = {
+  ns: "nanosecond",
+  us: "microsecond",
   ms: "millisecond",
   s: "second",
   m: "minute",

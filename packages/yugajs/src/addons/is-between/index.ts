@@ -1,5 +1,6 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
+import { nanosOf } from "../../internal.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -54,8 +55,9 @@ export const isBetween: Addon<undefined, Id> = defineAddon<undefined, Id>(
         open ? this.isAfter(x, unit) : this.isSameOrAfter(x, unit);
       const below = (x: yugaType.Parsable<Id>, open: boolean) =>
         open ? this.isBefore(x, unit) : this.isSameOrBefore(x, unit);
-      const from = $.epoch(a);
-      const to = $.epoch(b);
+      // NOTE: One with nanoseconds is kept as it is, its epoch would lose them.
+      const from = nanosOf(a) ? a : $.epoch(a);
+      const to = nanosOf(b) ? b : $.epoch(b);
       const openFrom = inclusivity[0] === "(";
       const openTo = inclusivity[1] === ")";
 
