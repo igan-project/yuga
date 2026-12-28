@@ -2508,7 +2508,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      */
     const normalize = (
       input: yugaType.RecurrenceOptions,
-      strict?: boolean
+      strict?: boolean,
+      carried?: boolean
     ): [options: yugaType.RecurrenceRule<Id>, f: number] => {
       const { frequency } = input;
       const name = typeof frequency === "string" ? frequency.toLowerCase() : "";
@@ -2650,8 +2651,15 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         })
         .toSorted((a, b) => a.date.$e - b.date.$e);
 
-      if (options.overrides.some(({ date }, at, list) => at && date.$e === list[at - 1]!.date.$e))
-        fail();
+      const twice = ({ date }: { date: yugaType.Yuga<Id> }, at: number) =>
+        date.$e === options.overrides[at + 1]?.date.$e;
+
+      // NOTE: Carried ones can come onto one date (`allDay`), the last of them stays.
+      if (options.overrides.some(twice)) {
+        if (!carried) fail();
+
+        options.overrides = options.overrides.filter((own, at) => !twice(own, at));
+      }
 
       options.includeStart = !!input.includeStart;
       options.allDay = !!input.allDay;
@@ -2701,7 +2709,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       constructor(
         text: string | yugaType.RecurrenceOptions,
         at?: yugaType.Parsable<Id>,
-        strict?: boolean
+        strict?: boolean,
+        // NOTE: Whether the overrides come from another rule (`with`): those that no longer name an
+        // occurrence are dropped.
+        carried?: boolean
       ) {
         super();
 
@@ -2719,7 +2730,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           if (typeof text === "string") [input, changes, periods] = parse(text, at, strict);
           else if (at !== undefined) input = { ...text, start: at };
 
-          const [options, f] = normalize(input, strict);
+          const [options, f] = normalize(input, strict, carried);
 
           this.options = options;
           this.$u = options.duration ? unpack(options.duration) : null;
@@ -2733,7 +2744,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           } else {
             this.$r = compile(options, f);
 
-            if (options.overrides.length) override(this);
+            if (options.overrides.length) override(this, carried);
           }
         } catch {
           // NOTE: An override that names no occurrence is read on the compiled rule.
@@ -3073,7 +3084,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       with(options: Partial<yugaType.RecurrenceOptions>): Recurrence {
         // NOTE: An invalid rule stays invalid, the same as an invalid date.
-        return this.$r ? new Recurrence({ ...this.options, ...options }, undefined, this.$s) : this;
+        return this.$r
+          ? new Recurrence({ ...this.options, ...options }, undefined, this.$s, !options?.overrides)
+          : this;
       }
 
       // NOTE: The rule with every date of its options moved by `to`, an all-day one keeps its dates.
@@ -5582,11 +5595,26 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * Reads the overrides of a compiled rule into it: `exclude` and `dates` as the rule's
      * occurrences have them, with the lengths of their own.
      *
-     * @throws { RangeError } When a date isn't an occurrence.
+     * @throws { RangeError } When a date isn't an occurrence, unless the overrides are `carried`
+     *   from another rule: it is dropped then.
      */
-    const override = (recurrence: Recurrence): void => {
+    const override = (recurrence: Recurrence, carried?: boolean): void => {
       const rule = recurrence.$r;
-      const { dates, exclude, overrides } = recurrence.options;
+      const { dates, exclude } = recurrence.options;
+      let { overrides } = recurrence.options;
+      const extra = new Set(dates.map((date) => date.$e));
+      const made = madeAmong(
+        recurrence,
+        overrides.flatMap(({ date, start }) => [date.$e, start.$e]).toSorted(ascending),
+        new Set(overrides.map(({ date }) => date.$e).filter((at) => !extra.has(at))),
+        carried
+      );
+
+      if (carried) {
+        overrides = overrides.filter(({ date }) => extra.has(date.$e) || made.has(date.$e));
+        (<Mutable<yugaType.RecurrenceRule<Id>>>recurrence.options).overrides = overrides;
+      }
+
       const moved = new Set<number>();
       // NOTE: The override of each occurrence that has one, by its start: of two, a moved one wins,
       // then the later date (they are sorted).
@@ -5605,12 +5633,6 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         }
       }
 
-      const extra = new Set(dates.map((date) => date.$e));
-      const made = madeAmong(
-        recurrence,
-        overrides.flatMap(({ date, start }) => [date.$e, start.$e]).toSorted(ascending),
-        new Set(overrides.map(({ date }) => date.$e).filter((at) => !extra.has(at)))
-      );
       const lengths = new Map<number, [number, number]>();
 
       for (const [at, { duration }] of targets) {

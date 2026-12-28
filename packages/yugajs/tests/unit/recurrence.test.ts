@@ -2675,8 +2675,8 @@ describe("overrides", () => {
       expect(String(other.duration(`2024-05-16 ${hours}`))).toBe("PT1H");
     }
 
-    // NOTE: A change that leaves no occurrence at an override's date makes the rule invalid.
-    expect(rule.with({ count: 1 }).isValid()).toBe(false);
+    // NOTE: An override whose occurrence a change leaves out is dropped.
+    expect(rule.with({ count: 1 }).options.overrides).toEqual([]);
   });
 
   it("should write them as dates, periods and excluded dates", () => {
@@ -10107,5 +10107,59 @@ describe("overrides and exclude in another time zone", () => {
       expect(cancelled.isValid()).toBe(true);
       expect(cancelled.contains(date)).toBe(false);
     }
+  });
+});
+
+describe("overrides a changed rule carries along", () => {
+  const rule = () =>
+    mayDaily({
+      count: 10,
+      overrides: [
+        { date: "2024-05-16 09:00", duration: "PT1H" },
+        { date: "2024-05-20 09:00", start: "2024-05-30 09:00" },
+      ],
+    });
+  const dates = (value: ReturnType<typeof rule>) =>
+    value.options.overrides.map(({ date }) => date.date());
+
+  it("drops those whose occurrence is gone", () => {
+    for (const changed of [
+      rule().with({ count: 3 }),
+      rule().with({ count: null, until: "2024-05-17 09:00" }),
+    ]) {
+      expect(changed.isValid()).toBe(true);
+      expect(changed.all().map((date) => date.date())).toEqual([15, 16, 17]);
+      expect(dates(changed)).toEqual([16]);
+    }
+
+    expect(dates(rule().with({ byHour: 10 }))).toEqual([]);
+    expect(rule().with({ byHour: 10 }).count()).toBe(10);
+    expect(dates(rule().with({ duration: "PT5M" }))).toEqual([16, 20]);
+    expect(rule().with({ count: 1 }).with({ count: 10 }).options.overrides).toEqual([]);
+  });
+
+  it("keeps one of two that come onto one date", () => {
+    const hourly = yuga.recurrence(
+      {
+        frequency: "hourly",
+        count: 5,
+        overrides: [
+          { date: "2024-05-15 10:00", duration: "PT1H" },
+          { date: "2024-05-15 11:00", duration: "PT2H" },
+        ],
+      },
+      "2024-05-15 09:00"
+    );
+    const days = hourly.with({ frequency: "daily", allDay: true });
+
+    expect(days.isValid()).toBe(true);
+    expect(days.options.overrides.map(({ duration }) => duration)).toEqual(["PT2H"]);
+  });
+
+  it("checks the overrides given in the call", () => {
+    const given = [{ date: "2024-05-20 09:00" }];
+
+    expect(rule().with({ count: 3, overrides: given }).isValid()).toBe(false);
+    expect(mayDaily({ count: 3, overrides: given }).isValid()).toBe(false);
   });
 });
