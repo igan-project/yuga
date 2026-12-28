@@ -83,6 +83,16 @@ declare module "yugajs" {
        * ignored and every instance is `en`. Core calls it for the `locale` of a config.
        */
       localeName?: (preset: string, object?: Locale) => string | null;
+      /**
+       * Whether `yuga.locale(x)` chose the factory's locale, a date given to it then takes that
+       * locale. Set by `yugajs/addons/locales`.
+       */
+      hasOwnLocale?: boolean;
+      /**
+       * The same object for a factory and the ones made from it by changing settings (locale, time
+       * zone, chronology), another for each made by `with`.
+       */
+      family?: object;
 
       /**
        * The method an addon wraps, in the `f` of a holder: the one another addon set on this

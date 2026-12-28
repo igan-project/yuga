@@ -15,6 +15,8 @@ import { chainOf } from "@/shared/locale-chain.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { duration as durations } from "@/addons/duration/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
+import { locales as localesAddon } from "@/addons/locales/index.js";
+import { format as formatAddon } from "@/addons/format/index.js";
 import { locales as registry } from "@/addons/locales/registry.js";
 import { interval as intervalAddon } from "@/addons/interval/index.js";
 import { fc, test } from "@fast-check/vitest";
@@ -8457,5 +8459,42 @@ describe("a duration part that is undefined", () => {
   it("should leave an object of only undefined parts invalid, the same as an empty one", () => {
     expect(lasting({ h: undefined }).isValid()).toBe(false);
     expect(lasting({}).isValid()).toBe(false);
+  });
+});
+
+const localesOf = (dates: readonly { locale: () => string }[]): string[] =>
+  dates.map((date) => date.locale());
+
+describe("the locale of a rule's dates (#723)", () => {
+  const plain = core.with(recurrence, localesAddon, formatAddon);
+  const french = plain("2024-05-15").locale("fr");
+  it("should be the chosen locale of the factory, whatever date it is given", () => {
+    const hebrew = plain.locale("he");
+    const rule = hebrew.recurrence({
+      frequency: "daily",
+      count: 2,
+      start: french,
+      until: null,
+      dates: [french.add(9, "day")],
+      exclude: [french.add(1, "day")],
+    });
+
+    expect(localesOf(rule.all())).toEqual(["he", "he"]);
+    expect(rule.all()[0]!.format("MMMM")).toBe("מאי");
+    expect(rule.locale()).toBe("he");
+    expect(localesOf(rule.with({ start: french }).all())).toEqual(["he", "he"]);
+    expect(rule.humanize()).toBe(hebrew.recurrence({ ...rule.options }).humanize());
+  });
+
+  it("should keep the locale chosen for the rule itself", () => {
+    const rule = plain.locale("he").recurrence({ frequency: "daily", count: 1, start: french });
+
+    expect(rule.locale("de").with({ count: 2 }).locale()).toBe("de");
+  });
+
+  it("should be the start's for a factory whose locale was never chosen", () => {
+    const rule = plain.recurrence({ frequency: "daily", count: 2, start: french });
+
+    expect(localesOf(rule.all())).toEqual(["fr", "fr"]);
   });
 });

@@ -7,7 +7,7 @@ import { addons, run } from "./helpers.js";
 //
 // NOTE: Not every instance needs it, the hot paths don't: `yuga()` and `yuga(0)` (the system's clock
 // and an epoch) don't build a `Temporal.ZonedDateTime` until something asks for one (`$T`, `add`,
-// `utc()`, a time zone, parsing a string). So `yuga()` itself doesn't throw, what follows does.
+// a time zone). So `yuga()` itself doesn't throw, what follows does.
 
 const entries = ["yugajs", "yugajs/addons", ...addons.map((name) => `yugajs/addons/${name}`)];
 
@@ -44,10 +44,25 @@ const execute = (): Output => <Output>run(`
     const results = { imported, failed, throws: {}, works: {} };
 
     attempt("string", () => yuga("2024-05-15"), results);
-    attempt("null", () => yuga(null), results);
+    attempt("null", () => yuga(null).toJSON(), results);
     attempt("date", () => yuga(new Date(0)).$T, results);
     attempt("add", () => yuga().add(1, "day"), results);
-    attempt("utc", () => yuga.utc("2024-05-15"), results);
+    attempt("utc", () => yuga.utc("2024-05-15").valueOf(), results);
+    const { chronology } = await import("yugajs/addons/chronology");
+    attempt("calendar", () => yuga.with(chronology).utc("2024-05-15Z").chronology("hebrew").year(), results);
+    attempt("calendarNow", () => typeof yuga.with(chronology)().valueOf(), results);
+    const { recurrence } = await import("yugajs/addons/recurrence");
+    attempt(
+      "recurrence",
+      () =>
+        yuga
+          .with(recurrence, chronology)
+          .recurrence("DTSTART:20240101T090000Z\\nRRULE:FREQ=DAILY;COUNT=3")
+          .all().length,
+      results
+    );
+    const { iso } = await import("yugajs/addons/iso");
+    attempt("iso", () => yuga.with(iso)("20240515T1020").year(), results);
     attempt("tz", () => yuga.tz(0, "Asia/Tokyo").format(), results);
     attempt("toTemporal", () => yuga().toTemporal(), results);
     attempt("now", () => typeof yuga().valueOf(), results);
@@ -74,10 +89,10 @@ describe("Without Temporal", () => {
 
     expect(throws).toEqual({
       string: message,
-      null: message,
       date: message,
       add: message,
-      utc: message,
+      calendar: message,
+      iso: message,
       tz: message,
       toTemporal: message,
     });
@@ -86,6 +101,14 @@ describe("Without Temporal", () => {
   it("should keep working where it doesn't", () => {
     const { works } = result();
 
-    expect(works).toEqual({ now: "number", epoch: 0, isYuga: true });
+    expect(works).toEqual({
+      now: "number",
+      epoch: 0,
+      isYuga: true,
+      null: null,
+      utc: Date.UTC(2024, 4, 15),
+      calendarNow: "number",
+      recurrence: 3,
+    });
   });
 });

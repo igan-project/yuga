@@ -42,7 +42,8 @@ declare module "yugajs" {
       export type Chronology = "$k";
 
       /**
-       * The zoned date time of `$e` in `$z`, `null` when invalid. Built on first access and cached.
+       * The zoned date time of `$e` in `$z`, `null` when invalid. Built on access, instances don't
+       * keep it.
        */
       export type Temporal = "$T";
 

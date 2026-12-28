@@ -1,5 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
-import { Cache, fieldsAt, type Writable } from "../../internal.js";
+import { fieldsAt, type Writable } from "../../internal.js";
 import { locales } from "yugajs/addons/locales";
 import { format as formatAddon } from "yugajs/addons/format";
 import { dayOf, isoOf } from "./days.js";
@@ -666,11 +666,14 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       try {
         // NOTE: perf, nothing (most configs) isn't looked up, Temporal throws for it.
         return id
-          ? calendars.known?.(id)
+          ? /^iso8601$/i.test(id) || calendars.known?.(id)
             ? id.toLowerCase()
             : cached(canonicals, id, () => new Temporal.PlainDate(1970, 1, 1, id).calendarId)
           : "";
       } catch {
+        // NOTE: Without `Temporal` this throws, the id isn't read as unknown.
+        void Temporal.PlainDate;
+
         // NOTE: `temporal-polyfill/global` has ISO and Gregorian only, a calendar it can't make
         // would be ignored without a word. As `locales` warns: bundlers replace the text
         // `process.env.NODE_ENV`, and without a `process` it throws, which is caught.
@@ -1285,7 +1288,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: An unknown calendar is ignored, the copy keeps the instance's.
       return id === undefined
         ? this.$k
-        : Yuga.create(this.$e, this.$z, this.$l, canonical(id) || this.$k, Cache.built(this));
+        : Yuga.create(this.$e, this.$z, this.$l, canonical(id) || this.$k);
     } as yuga.Yuga<Id>["chronology"];
 
     // NOTE: An unknown calendar is ignored, the result is the same factory.

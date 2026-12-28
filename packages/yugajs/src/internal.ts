@@ -213,10 +213,13 @@ export const zoneIdOf = (timeZone: string): string => zoneIds.get(timeZone) ?? n
  * NOTE: perf, apart so `zoneIdOf` stays small enough to inline.
  */
 const newZoneId = (timeZone: string): string => {
+  // NOTE: Read outside the `try`: without `Temporal` this throws, rather than every time zone
+  // reading as unknown.
+  const { ZonedDateTime } = Temporal;
   let id: string;
 
   try {
-    id = new Temporal.ZonedDateTime(0n, timeZone).timeZoneId;
+    id = new ZonedDateTime(0n, timeZone).timeZoneId;
   } catch {
     return "";
   }
@@ -768,10 +771,9 @@ export const fieldsAt = (epoch: number, timeZone: string | undefined): number[] 
 const utcWindow: OffsetWindow = [-Infinity, Infinity, 0];
 
 /**
- * The caches of an instance, its `$h`: the unit fields (see `fieldsAt`) and the
- * `Temporal.ZonedDateTime`, both built on the first read.
+ * The cache of an instance, its `$h`: the unit fields (see `fieldsAt`), built on the first read.
  *
- * NOTE: An object of private fields, not properties of the instance: it can be written when the
+ * NOTE: An object with a private field, not a property of the instance: it can be written when the
  * instance is frozen, and it has no properties, so a read doesn't make an instance unequal (deep
  * equality) to one that wasn't read. A `Proxy` of it (Vue) has no private fields, so it computes on
  * every read. A calendar's fields are the instance's `$c`, a property: they are built with the
@@ -780,19 +782,6 @@ const utcWindow: OffsetWindow = [-Infinity, Infinity, 0];
  */
 export class Cache {
   #c: number[] | undefined;
-  #d: Temporal.ZonedDateTime | null | undefined;
-
-  constructor(temporal?: Temporal.ZonedDateTime | null) {
-    this.#d = temporal;
-  }
-
-  // NOTE: A `Proxy` of the caches (Vue) has no private fields, and an instance of an older copy of
-  // the library no caches: they get new ones, thrown away after the read.
-  static of(instance: yuga.Yuga): Cache {
-    const cache = (<Writable>instance).$h;
-
-    return #c in (cache || {}) ? cache : new Cache();
-  }
 
   // NOTE: perf, every unit getter runs this: only the read of computed fields is in it, small
   // enough for the engine to inline where an instance is read many times (`startOf`).
@@ -802,24 +791,42 @@ export class Cache {
     return (cache !== undefined && #c in cache ? cache.#c : undefined) ?? Cache.fill(instance);
   }
 
+  // NOTE: A `Proxy` of the cache (Vue) has no private fields, and an instance of an older copy of
+  // the library no cache: the fields are computed and not kept.
   private static fill(instance: yuga.Yuga): number[] {
-    return (Cache.of(instance).#c ??= fieldsAt(instance.$e, instance.$z));
-  }
+    const cache = (<Writable>instance).$h;
+    const fields = fieldsAt(instance.$e, instance.$z);
 
-  static zoned(instance: yuga.Yuga): Temporal.ZonedDateTime | null {
-    // NOTE: `yugajs/addons/custom-chronology` makes a parsed instance invalid, the cache aside.
-    return instance.$e === instance.$e
-      ? (Cache.of(instance).#d ??= fromEpoch(instance.$e, instance.$z))
-      : null;
-  }
+    if (#c in (cache || {})) cache.#c = fields;
 
-  /**
-   * The `Temporal.ZonedDateTime` of an instance, if it's built.
-   */
-  static built(instance: yuga.Yuga): Temporal.ZonedDateTime | null | undefined {
-    return Cache.of(instance).#d;
+    return fields;
   }
 }
+
+/**
+ * The instance of the last zoned date time built by `zonedOf`, and that value.
+ */
+let lastInstance: yuga.Yuga | undefined;
+let lastZoned: Temporal.ZonedDateTime;
+
+/**
+ * The `Temporal.ZonedDateTime` of an instance, `null` when invalid (see `Yuga#$T`).
+ *
+ * NOTE: perf, instances don't keep it (building them is faster without): only the last one is, for
+ * code that reads one instance several times (a calendar's fields). Kept by instance, so a copy, a
+ * `Proxy` or a frozen instance can't get another's.
+ */
+export const zonedDateTimeOf = (instance: yuga.Yuga): Temporal.ZonedDateTime | null => {
+  // NOTE: `yugajs/addons/custom-chronology` makes a parsed instance invalid.
+  if (instance.$e !== instance.$e) return null;
+
+  if (instance !== lastInstance) {
+    lastZoned = fromEpoch(instance.$e, instance.$z);
+    lastInstance = instance;
+  }
+
+  return lastZoned;
+};
 
 /**
  * The unit fields of an instance and its offset (see `fieldsAt`), all of them computed together on
