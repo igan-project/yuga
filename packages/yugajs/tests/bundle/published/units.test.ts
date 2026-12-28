@@ -21,7 +21,7 @@ const approved = [
   // NOTE: The types of these accept every unit, their addons get the two units below a millisecond
   // next (#738).
   {
-    call: /(day\.(set|round|floor|ceil)|factory\.duration|span\.(get|as|add|subtract))\(.*"(ns|us|(nano|micro)seconds?)".*compiles but doesn't work/i,
+    call: /(day\.(set|round|floor|ceil)|factory\.duration|span\.(get|as|add|subtract)|range\.splitBy)\(.*"(ns|us|(nano|micro)seconds?)".*compiles but doesn't work/i,
     reason: "no microseconds or nanoseconds yet",
   },
 ];

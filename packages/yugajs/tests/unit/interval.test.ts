@@ -3812,3 +3812,93 @@ describe("interval length in the date's spellings", () => {
     expect(span.length(unit, true)).toBe(span.length("day", true));
   });
 });
+
+const texts = (intervals: readonly { toString(): string }[]) => intervals.map(String);
+
+describe("microseconds and nanoseconds", () => {
+  const a = yuga.utc("2024-05-15T10:00:00.000000500Z");
+  const b = yuga.utc("2024-05-15T10:00:00.000000100Z");
+  const anHour = yuga.interval(a, a.add(1, "h"));
+
+  it("should compare the exact moments", () => {
+    expect(anHour.contains(b)).toBe(false);
+    expect(anHour.contains(a)).toBe(true);
+    expect(anHour.contains(a.add(1, "h").subtract(1, "ns"))).toBe(true);
+    expect(anHour.contains(a.add(1, "h"))).toBe(false);
+    expect(anHour.isAfter(b)).toBe(true);
+    expect(yuga.interval(a, b).isValid()).toBe(false);
+    expect(yuga.interval(b, a).isEmpty()).toBe(false);
+    expect(yuga.interval(a, a).isEmpty()).toBe(true);
+    expect(yuga.interval(b, a).abuts(anHour)).toBe(true);
+    expect(yuga.interval(b, a).overlaps(anHour)).toBe(false);
+    expect(anHour.isSame(yuga.interval(b, a.add(1, "h")))).toBe(false);
+  });
+
+  it("should keep them in the intervals made from others", () => {
+    const other = yuga.interval(b, a.add(1, "h"));
+
+    expect(anHour.intersection(other)!.start.isSame(a)).toBe(true);
+    expect(anHour.union(other).start.isSame(b)).toBe(true);
+    expect(texts(other.difference(anHour))).toEqual([String(yuga.interval(b, a))]);
+    expect(yuga.interval.merge([yuga.interval(a.subtract(1, "h"), b), anHour])).toHaveLength(2);
+    expect(texts(yuga.interval(b, a.add(1, "h")).splitAt(a))).toEqual([
+      String(yuga.interval(b, a)),
+      String(anHour),
+    ]);
+  });
+
+  it("should split, divide and measure them", () => {
+    const parts = yuga.interval(a, a.add(1, "d").add(1, "ns")).splitBy(1, "d");
+
+    expect(parts).toHaveLength(2);
+    expect(parts[1]!.length("ns")).toBe(1);
+    expect(yuga.interval(a, a.add(3, "us")).splitBy(1, "us")).toHaveLength(3);
+    expect(yuga.interval(a, a.add(3, "us")).splitBy(1000, "ns")).toHaveLength(3);
+    expect(
+      yuga
+        .interval(a, a.add(10, "ns"))
+        .divideEqually(3)
+        .map((part) => part.length("ns"))
+    ).toEqual([3, 4, 3]);
+    expect(yuga.interval(a, a.add(3, "us")).count("us")).toBe(4);
+    expect(yuga.interval(a, a.add(1, "ns")).count()).toBe(1);
+    expect(yuga.interval(b, a).length("ms", true)).toBeCloseTo(0.0004, 12);
+  });
+
+  const moment = fc.bigInt({ min: 0n, max: 3_000_000n });
+  const at = (nanoseconds: bigint) =>
+    yuga.utc(new Temporal.Instant(nanoseconds).toZonedDateTimeISO("UTC"));
+
+  test.prop([moment, moment, moment])("should order them as Temporal does", (x, y, z) => {
+    const made = yuga.interval(at(x), at(y));
+
+    expect(made.isValid()).toBe(x <= y);
+    expect(made.contains(at(z))).toBe(x <= z && z < y);
+    expect(made.isBefore(at(z))).toBe(x <= y && y <= z);
+    expect(made.isAfter(at(z))).toBe(x <= y && z < x);
+  });
+});
+
+describe("a rule's intervals in a range with nanoseconds", () => {
+  const rule = core
+    .with(recurrence, interval)
+    .recurrence(
+      { frequency: "daily", count: 3, duration: { hours: 1 } },
+      core.utc("2024-05-15T10:00:00Z")
+    );
+
+  it("should compare the exact bounds", () => {
+    const end = "2024-05-15T11:00:00.000000500Z";
+
+    expect(rule.intervals(end, "2024-05-15T12:00:00Z")).toHaveLength(0);
+    expect(
+      rule.intervals("2024-05-15T10:30:00.000000100Z", "2024-05-15T10:30:00.000000200Z")
+    ).toHaveLength(1);
+    expect(rule.intervals("2024-05-15T09:00:00Z", "2024-05-15T09:59:59.999999999Z")).toHaveLength(
+      0
+    );
+    expect(rule.intervals("2024-05-15T09:00:00Z", "2024-05-15T10:00:00.000000001Z")).toHaveLength(
+      1
+    );
+  });
+});

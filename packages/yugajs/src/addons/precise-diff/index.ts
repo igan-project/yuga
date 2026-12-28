@@ -357,17 +357,23 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
       const until = (
         a: yuga.Yuga,
         b: yuga.Yuga,
-        {
-          largest = "year",
-          smallest = "nanosecond",
-          roundingMode = "trunc",
-        }: yuga.PreciseDiffOptions
+        { largest = "year", smallest, roundingMode = "trunc" }: yuga.PreciseDiffOptions
       ): Temporal.Duration | number[] | undefined => {
         const later = a.$e > b.$e || (a.$e === b.$e && a.$n > b.$n);
         type Mode = yuga.PreciseDiffOptions["roundingMode"];
 
         const largestUnit = names[factory.$.unit(largest)!]!;
-        const smallestUnit = names[factory.$.unit(smallest)!]!;
+        // NOTE: Nanoseconds when the dates differ in them or are counted in them, else milliseconds,
+        // where `Temporal` is asked for no more than the difference has.
+        const smallestUnit =
+          names[
+            factory.$.unit(
+              smallest ??
+                (a.$n !== b.$n || order.indexOf(largestUnit) > order.indexOf("millisecond")
+                  ? "ns"
+                  : "ms")
+            )!
+          ]!;
         const mode = modes.test(roundingMode) ? roundingMode : "";
         const options = {
           largestUnit: <"year">largestUnit,

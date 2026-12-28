@@ -3,7 +3,7 @@ import { format } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
-import { test } from "@fast-check/vitest";
+import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 
 const yuga = base.with(diff, locales, format);
@@ -810,4 +810,48 @@ describe("calendar units from a repeated hour", () => {
       }
     }
   });
+});
+
+describe("microseconds and nanoseconds", () => {
+  const x = yuga.utc("2024-05-15T10:00:01.000Z");
+  const w = yuga.utc("2024-05-15T10:00:00.000999999Z");
+
+  it("should count the exact difference", () => {
+    expect(x.diff(w, "s", true)).toBe(0.999_000_001);
+    expect(x.diff(w, "s")).toBe(0);
+    expect(x.diff(w)).toBe(999);
+    expect(w.diff(x)).toBe(-999);
+    expect(x.diff(w, "us")).toBe(999_000);
+    expect(x.diff(w, "microsecond", true)).toBe(999_000.001);
+    expect(x.diff(w, "ns")).toBe(999_000_001);
+    expect(w.diff(x, "nanoseconds")).toBe(-999_000_001);
+  });
+
+  it("should not round to a whole month or year a nanosecond short of it", () => {
+    const from = yuga.utc("2024-05-15T10:00:00.000000100Z");
+
+    expect(yuga.utc("2025-05-15T10:00:00.000000099Z").diff(from, "y")).toBe(0);
+    expect(yuga.utc("3024-05-15T10:00:00.000000099Z").diff(from, "M")).toBe(11_999);
+    expect(yuga.utc("3024-05-15T10:00:00.000000099Z").diff(from, "y")).toBe(999);
+    expect(yuga.utc("3024-05-15T10:00:00.000000100Z").diff(from, "y")).toBe(1000);
+  });
+
+  const epoch = fc.bigInt({ min: -4_000_000_000n * 10n ** 9n, max: 4_000_000_000n * 10n ** 9n });
+  const zones = ["UTC", "America/New_York", "Pacific/Chatham"] as const;
+
+  test.prop([epoch, epoch, fc.constantFrom(...zones)])(
+    "should truncate as Temporal does",
+    (a, b, zone) => {
+      const date = (nanoseconds: bigint) =>
+        new Temporal.ZonedDateTime(nanoseconds, zone, "iso8601");
+      const [from, to] = [date(b), date(a)];
+      const [first, second] = [yuga(from), yuga(to)];
+      const exact = { largestUnit: "hour" } as const;
+      const time = from.until(to, exact);
+
+      expect(second.diff(first, "h")).toBe(time.hours + 0);
+      expect(second.diff(first, "s")).toBe(Number((a - b) / 1_000_000_000n));
+      expect(second.diff(first, "ms")).toBe(Number((a - b) / 1_000_000n) + 0);
+    }
+  );
 });

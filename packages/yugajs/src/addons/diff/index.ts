@@ -112,7 +112,8 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
       const out = b.$e > 0 ? 1 : -1;
       const edge = anchor === anchor ? whole : whole - out;
       const [at, next, last] = [0, 1, 2].map((months) => anchorOf(edge - months * out));
-      const part = (out * (b.$e - at! + past)) / Math.max(out * (at! - next!), out * (next! - last!));
+      const part =
+        (out * (b.$e - at! + past)) / Math.max(out * (at! - next!), out * (next! - last!));
 
       return -(edge + out * Math.min(Math.max(part, 0), 0.999_999)) + 0;
     };
@@ -166,7 +167,8 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
           }
 
           // NOTE: The whole part is taken before the parts are added, adding them rounds a large one.
-          if (per) result = gap * per + (float ? rest / (1e6 / per) : Math.trunc(rest / (1e6 / per)));
+          if (per)
+            result = gap * per + (float ? rest / (1e6 / per) : Math.trunc(rest / (1e6 / per)));
           else result = float ? (gap + rest / 1e6) / size : gap / size;
         }
       }

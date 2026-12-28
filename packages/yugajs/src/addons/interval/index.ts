@@ -337,7 +337,9 @@ type Id = "interval" | "duration" | "diff" | "bounds" | "format" | "locales";
 
 type Factory = yugaType.Factory<Id>;
 
-/** A moment: a date, or its two fields. */
+/**
+ * A moment: a date, or its two fields.
+ */
 type Moment = { readonly $e: number; readonly $n: number };
 
 type Bounds = [start: Moment, end: Moment];
@@ -362,19 +364,21 @@ const at = (
 
 const never: Moment = { $e: NaN, $n: 0 };
 
-/** Negative, 0 or positive as `a` is before, at or after `b`, `NaN` with an invalid one. */
+/**
+ * Negative, 0 or positive as `a` is before, at or after `b`, `NaN` with an invalid one.
+ */
 const order = (a: Moment, b: Moment): number => (a.$e === b.$e ? a.$n - b.$n : a.$e - b.$e);
 
 const earlier = (a: Moment, b: Moment): Moment => {
-  const difference = order(a, b);
+  const apart = order(a, b);
 
-  return difference <= 0 ? a : difference > 0 ? b : never;
+  return apart <= 0 ? a : apart > 0 ? b : never;
 };
 
 const later = (a: Moment, b: Moment): Moment => {
-  const difference = order(a, b);
+  const apart = order(a, b);
 
-  return difference >= 0 ? a : difference < 0 ? b : never;
+  return apart >= 0 ? a : apart < 0 ? b : never;
 };
 
 // NOTE: perf, a number isn't made into a date.
@@ -603,8 +607,7 @@ const shift = (
 
   // NOTE: perf, a whole number of calendar units has no time left to add (`NaN` is added).
   // NOTE: `result` made by the call above is a new instance nobody subscribed to.
-  const timed =
-    time === 0 ? result : (calendar ? through : moved)(result, "add", Math.round(time));
+  const timed = time === 0 ? result : (calendar ? through : moved)(result, "add", Math.round(time));
 
   return nanoseconds === 0
     ? timed
@@ -718,12 +721,15 @@ const bounds = (
   // it never asked for.
   const last = through(end, "startOf", unit);
 
-  return [through(start, "startOf", unit), order(last, end) === 0 ? last : next(end, last, unit)];
+  return [
+    through(start, "startOf", unit),
+    order(last, end) === 0 ? last : following(end, last, unit),
+  ];
 };
 
 // NOTE: Where the unit after the one of `date` begins. `endOf` stops at `.999`, a millisecond short
 // of it, and a microsecond or nanosecond is added to its start.
-const next = (date: yugaType.Yuga<Id>, start: yugaType.Yuga<Id>, unit: string): Moment => {
+const following = (date: yugaType.Yuga<Id>, start: yugaType.Yuga<Id>, unit: string): Moment => {
   const short = factoryOf(date).$.unit(unit);
 
   return short === "us" || short === "ns"
@@ -777,7 +783,9 @@ class Interval {
   constructor(start: yugaType.Yuga<Id>, end: yugaType.Yuga<Id>) {
     this.start = start;
     this.end =
-      end.$z === start.$z && end.$l === start.$l && end.$k === start.$k ? end : at(start, end.$e, end.$n);
+      end.$z === start.$z && end.$l === start.$l && end.$k === start.$k
+        ? end
+        : at(start, end.$e, end.$n);
     // NOTE: Immutable at runtime too, not only in the types.
     Object.freeze(this);
   }
@@ -941,17 +949,14 @@ class Interval {
     const rest = end.$n - start.$n;
     const fine = !!(start.$n || end.$n);
     const count =
-      number < Infinity
-        ? Math.min(Math.floor(number), fine ? length * 1e6 + rest : length)
-        : 0;
+      number < Infinity ? Math.min(Math.floor(number), fine ? length * 1e6 + rest : length) : 0;
     const point = (index: number): yugaType.Yuga<Id> => {
       if (!fine) return at(this.start, start.$e + Math.round((length * index) / count));
 
       // NOTE: The whole milliseconds apart, a long length in nanoseconds is past 2^53.
       const offset = (length * index) / count;
       const whole = Math.floor(offset);
-      const nanoseconds =
-        start.$n + Math.round((offset - whole) * 1e6 + (rest * index) / count);
+      const nanoseconds = start.$n + Math.round((offset - whole) * 1e6 + (rest * index) / count);
       const carry = Math.floor(nanoseconds / 1e6);
 
       return at(this.start, start.$e + whole + carry, nanoseconds - carry * 1e6);
