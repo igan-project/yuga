@@ -50,6 +50,19 @@ const execute = (): Output => <Output>run(`
     attempt("utc", () => yuga.utc("2024-05-15").valueOf(), results);
     const { chronology } = await import("yugajs/addons/chronology");
     attempt("calendar", () => yuga.with(chronology).utc("2024-05-15Z").chronology("hebrew").year(), results);
+    attempt("calendarNow", () => typeof yuga.with(chronology)().valueOf(), results);
+    const { recurrence } = await import("yugajs/addons/recurrence");
+    attempt(
+      "recurrence",
+      () =>
+        yuga
+          .with(recurrence, chronology)
+          .recurrence("DTSTART:20240101T090000Z\\nRRULE:FREQ=DAILY;COUNT=3")
+          .all().length,
+      results
+    );
+    const { iso } = await import("yugajs/addons/iso");
+    attempt("iso", () => yuga.with(iso)("20240515T1020").year(), results);
     attempt("tz", () => yuga.tz(0, "Asia/Tokyo").format(), results);
     attempt("toTemporal", () => yuga().toTemporal(), results);
     attempt("now", () => typeof yuga().valueOf(), results);
@@ -79,6 +92,7 @@ describe("Without Temporal", () => {
       date: message,
       add: message,
       calendar: message,
+      iso: message,
       tz: message,
       toTemporal: message,
     });
@@ -93,6 +107,8 @@ describe("Without Temporal", () => {
       isYuga: true,
       null: null,
       utc: Date.UTC(2024, 4, 15),
+      calendarNow: "number",
+      recurrence: 3,
     });
   });
 });

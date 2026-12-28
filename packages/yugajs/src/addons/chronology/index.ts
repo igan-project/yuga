@@ -669,11 +669,14 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       try {
         // NOTE: perf, nothing (most configs) isn't looked up, Temporal throws for it.
         return id
-          ? calendars.known?.(id)
+          ? /^iso8601$/i.test(id) || calendars.known?.(id)
             ? id.toLowerCase()
             : cached(canonicals, id, () => new PlainDate!(1970, 1, 1, id).calendarId)
           : "";
       } catch {
+        // NOTE: Without `Temporal` this throws, the id isn't read as unknown.
+        void Temporal.PlainDate;
+
         // NOTE: `temporal-polyfill/global` has ISO and Gregorian only, a calendar it can't make
         // would be ignored without a word. As `locales` warns: bundlers replace the text
         // `process.env.NODE_ENV`, and without a `process` it throws, which is caught.
