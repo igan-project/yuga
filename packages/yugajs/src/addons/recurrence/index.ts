@@ -1540,7 +1540,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       if (!(epoch > rule.start)) return 0;
 
       const { f, interval } = rule;
-      const { y, M, D } = dateIn(rule, epoch);
+      // NOTE: A wall clock in a gap is the time past it, which can be in the next period (Singapore
+      // skipped the end of 1981): a search forward by days or longer starts from the day before.
+      const from = forward && f < 4 ? epoch - 864e5 : epoch;
+      const { y, M, D } = dateIn(rule, from);
       const offset = (at: number) => windowOf(rule, at)[2];
       // NOTE: How the offset changed in the last day and a bit, when the epoch is less than that after it.
       const shift = f > 3 ? offset(epoch) - offset(epoch - 936e5) : 0;
@@ -1554,7 +1557,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           ? monthsFrom(rule, at[0], at[1])
           : at[0] - rule.calYear
         : f === 0
-          ? (rule.byWeekNumber ? dateOf(weekOf(day, rule.weekStart) + 3)[0] : y) - rule.year
+          ? // NOTE: The calendar year, also with `byWeekNumber`: `expand` reads the days of the
+            // calendar year in those weeks.
+            y - rule.year
           : f === 1
             ? (y - rule.year) * 12 + M - rule.month
             : f === 2
@@ -1563,7 +1568,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
                 // gap), so for the first `shift` after it its period is before the epoch's: a search
                 // forward starts that much earlier. The wall clocks of the first pass of a repeated hour
                 // are after the epoch's: a search back (`forward` false) ends that much later.
-                mathFloor((epoch + offset(epoch) - moved) / (864e5 / perDay[f]!)) - rule.period;
+                mathFloor((from + offset(epoch) - moved) / (864e5 / perDay[f]!)) - rule.period;
 
       return mathMax(0, mathFloor(distance / interval));
     };
