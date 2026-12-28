@@ -1,3 +1,4 @@
+// cspell:ignore dydd сарын בינואר
 import { yuga as olderCore } from "@/index.js";
 import { parseFormat as olderParseFormat } from "@/addons/parse-format/index.js";
 import { inOlder, parentPack } from "./helpers.js";
@@ -6,6 +7,7 @@ import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { yuga as base, type yuga as yugaType } from "@/index.js";
 import { parseFormat } from "@/addons/parse-format/index.js";
+import { localizedFormat } from "@/addons/localized-format/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import momentParseFormat from "moment-parseformat";
@@ -534,7 +536,7 @@ describe("parseFormat", () => {
     }
 
     expect(yuga.parseFormat("15 January 2024")).toBe("D MMMM YYYY");
-    expect(yuga.parseFormat("15 janvier 2024")).toBe("D [janvier] YYYY");
+    expect(yuga.parseFormat("15 janvier 2024")).toBeNull();
     // NOTE: A locale that is not one is the global one.
     expect(yuga.parseFormat("15 January 2024", { locale: "not a locale" })).toBe("D MMMM YYYY");
   });
@@ -586,7 +588,7 @@ describe("parseFormat", () => {
     const fr = await yuga.locale("fr");
 
     expect(fr.parseFormat("15 janvier 2024")).toBe("D MMMM YYYY");
-    expect(fr.parseFormat("15 janvier 2024", { locale: "en" })).toBe("D [janvier] YYYY");
+    expect(fr.parseFormat("15 janvier 2024", { locale: "en" })).toBeNull();
   });
 
   it("should keep the text around the date as literals", () => {
@@ -920,8 +922,8 @@ describe("long text", () => {
 
     expect([
       yuga.parseFormat(`1 ΟΔΟΣ${dots} 2024`, { locale: "x-sigma" }),
-      yuga.parseFormat(`1 ΟΔΟΣ${dots}α 2024`, { locale: "x-sigma" }),
-    ]).toEqual([`D MMMM${dots} YYYY`, `M [ΟΔΟΣ]${dots}[α] YYYY`]);
+      yuga.parseFormat(`ΟΔΟΣ${dots}α 2024`, { locale: "x-sigma" }),
+    ]).toEqual([`D MMMM${dots} YYYY`, `[ΟΔΟΣ]${dots}[α] YYYY`]);
   });
 });
 
@@ -952,5 +954,67 @@ describe("a pack's parent in an older ICU", () => {
 
       expect(factory.parseFormat("05/06/2024", { locale: "en-GU" })).toBe("DD/MM/YYYY");
     });
+  });
+});
+
+describe("A word between the numbers of a date with no month name", () => {
+  it.each(["4 März 2026", "3/4 of 2026", "2026-W14-2", "2014 to 2015", "2026年3月4日"])(
+    "gives null for %s",
+    (text) => {
+      expect(yuga.parseFormat(text)).toBeNull();
+    }
+  );
+
+  it.each([
+    ["es", "15 de mayo de 2024", "D [de] MMMM [de] YYYY"],
+    ["ja", "2026年3月4日", "YYYY[年]M[月]D[日]"],
+    ["zh-cn", "2026年3月4日", "YYYY[年]M[月]D[日]"],
+    ["en", "We meet on 2024-01-15", "[We] [meet] [on] YYYY-MM-DD"],
+    ["en", "4 März", "H [März]"],
+    ["en", "4 März March 2026", "D [März] MMMM YYYY"],
+  ])("keeps the words in %s of %s", (locale, text, format) => {
+    expect(yuga.parseFormat(text, { locale })).toBe(format);
+  });
+
+  it("keeps the letters of a token in the words of the locale's own LL", () => {
+    yuga.with(localizedFormat).define({
+      locales: {
+        "x-caps": { name: "x-caps", formats: { LL: "D [Day] M [Month] YYYY", ll: "YYYY[Year] D" } },
+      },
+    });
+
+    expect(yuga.parseFormat("4 Day 3 Month 2026", { locale: "x-caps" })).toBe(
+      "M [Day] D [Month] YYYY"
+    );
+    expect(yuga.parseFormat("2026Year 3/4", { locale: "x-caps" })).not.toBeNull();
+  });
+
+  it("knows the words of the locale's own LL", () => {
+    yuga
+      .with(localizedFormat)
+      .define({ locales: { "x-long": { name: "x-long", formats: { LL: "D [dydd] M YYYY" } } } });
+
+    expect(yuga.parseFormat("4 dydd 3 2026", { locale: "x-long" })).toBe("M [dydd] D YYYY");
+    expect(yuga.parseFormat("4 März 3 2026", { locale: "x-long" })).toBeNull();
+  });
+});
+
+describe("The words of a locale's own long and medium dates", () => {
+  // NOTE: Chromium has no data for Mongolian, whose words nothing knows then.
+  it.each(
+    [
+      ["ko", "2024년 1월 14일", "YYYY[년] M[월] D[일]"],
+      ["mn", "2024 оны 1-р сарын 14", "YYYY [оны] M-[р] [сарын] D"],
+    ].filter(([tag]) => Intl.DateTimeFormat.supportedLocalesOf(tag).length)
+  )("keeps the words in %s of %s", async (tag, text, format) => {
+    await yuga.locale(tag);
+
+    expect(yuga.parseFormat(text, { locale: tag })).toBe(format);
+  });
+
+  it("does not count the month name of the date it takes them from", async () => {
+    await yuga.locale("he");
+
+    expect(yuga.parseFormat("4 בינואר 2026", { locale: "he" })).toBeNull();
   });
 });
