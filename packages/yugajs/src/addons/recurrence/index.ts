@@ -792,13 +792,17 @@ declare module "yugajs" {
       ): Recurrence<Ids>;
       /**
        * The same rule in another time zone: the same moments (`start.tz(zone)`), so a 09:00 rule in
-       * New York is a 15:00 rule in Paris. An all-day rule keeps its dates.
+       * New York is a 15:00 rule in Paris. An all-day rule keeps its dates. Later occurrences and
+       * by-parts follow the new zone's clock changes, so an `exclude` date can stop matching its
+       * occurrence: set the zone first, then exclude dates.
        *
        * @param keepLocalTime - Keep the wall clock of every date (a 09:00 rule stays at 09:00).
        */
       tz(zone: string, keepLocalTime?: boolean): Recurrence<Ids>;
       /**
-       * The same rule in UTC, `tz("UTC", keepLocalTime)`.
+       * The same rule in UTC, `tz("UTC", keepLocalTime)`. Later occurrences and by-parts follow the
+       * new zone's clock changes, so an `exclude` date can stop matching its occurrence: set the
+       * zone first, then exclude dates.
        *
        * @example
        *   yuga
@@ -810,7 +814,10 @@ declare module "yugajs" {
        */
       utc(keepLocalTime?: boolean): Recurrence<Ids>;
       /**
-       * The same rule in the system's time zone, as `tz` moves it to another.
+       * The same rule in the system's time zone, as `tz` moves it to another. Its date strings are
+       * read in the system's zone, also with a default zone. Later occurrences and by-parts follow
+       * the new zone's clock changes, so an `exclude` date can stop matching its occurrence: set
+       * the zone first, then exclude dates.
        *
        * @example
        *   yuga
@@ -2413,7 +2420,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: RFC 5545 reads `RDATE`, `EXDATE` and `UNTIL` in the start's time zone: a wall clock (a string
       // without an offset) is read in it, as `yuga.tz(parsable, zone)` does (a gap or overlap resolves
       // the same), a moment keeps its own.
-      const inZone = (parsable: yugaType.Parsable<Id>) => readable(epochIn(parsable, zone));
+      const inZone = (parsable: yugaType.Parsable<Id>) => readable(epochIn(parsable, base.tz()));
 
       const start = instance(base);
       const options = <Mutable<yugaType.RecurrenceRule<Id>>>{
@@ -2592,7 +2599,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // read in the rule's time zone, the start's, as `dates`, `exclude` and `until` are. `NaN` for a
       // date it can't read, and for an invalid rule. The interval addon's `intervals` reads through it.
       $q(date: yugaType.Parsable<Id> | undefined): number {
-        return this.$r ? epochIn(date, this.options.start.$z) : NaN;
+        // NOTE: `tz()` names the system's zone, so a default zone of the factory doesn't replace it.
+        return this.$r ? epochIn(date, this.options.start.tz()) : NaN;
       }
 
       duration(): yugaType.RuleDuration<Id> | null {

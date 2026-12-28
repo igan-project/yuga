@@ -2117,6 +2117,17 @@ describe("utc, local and timeZoneId", () => {
     }
   });
 
+  it("should read date strings in the system's zone after local(), with a default zone", () => {
+    const tokyo = yuga.tz.default("Asia/Tokyo");
+    const system = tokyo
+      .recurrence({ frequency: "daily" }, tokyo.tz("2024-05-15 09:00", "Europe/Paris"))
+      .local(true);
+
+    expect(system.contains("2024-05-16 09:00")).toBe(true);
+    expect(system.next("2024-05-16 09:00", true)!.format("DD HH:mm")).toBe("16 09:00");
+    expect(system.with({ exclude: ["2024-05-16 09:00"] }).contains("2024-05-16 09:00")).toBe(false);
+  });
+
   it("should give the id tz() gives on the start", () => {
     expect(newYorkRule().timeZoneId).toBe("America/New_York");
     expect(newYorkRule().tz("+03:00").timeZoneId).toBe(yuga.tz("2024-01-01", "+03:00").tz());
