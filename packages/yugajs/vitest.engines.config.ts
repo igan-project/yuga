@@ -6,8 +6,9 @@ import UniqueNames from "./tests/shared/unique-names.ts";
 
 // NOTE: The engine comparison (`pnpm test:engines`, the nightly's jobs, `.circleci/nightly.yml`): every
 // text-producing API in every locale, against the fixtures of `tests/browser/engine-text/fixtures`
-// (CLDR's text, written by Node.js, whose ICU is CLDR). It is a config of its own, never part of a
-// push's or a pull request's tests: it loads every locale's packs and runs for minutes.
+// (CLDR's text, written by Node.js, whose ICU is CLDR). It is a config of its own: it loads every
+// locale's packs and runs for minutes in a browser. A pull request runs the Node.js project only
+// (the `nightly-preview` job), which finds fixtures that a change of the texts left behind.
 //
 //   pnpm vitest run --config vitest.engines.config.ts --project "engines (webkit)"
 //

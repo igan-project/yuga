@@ -8,11 +8,16 @@ const directory = new URL("./fixtures/", import.meta.url);
 
 describe.skipIf(!process.env["ENGINE_TEXT_UPDATE"])("engine text fixtures", () => {
   it.each(apis)("writes the %s fixture", async (api) => {
-    await load(...locales);
+    const lines: string[] = [];
 
-    const lines = locales.map(
-      (tag) => `${JSON.stringify(tag)}:${JSON.stringify(sample(api, tag).map(([, text]) => text))}`
-    );
+    // NOTE: One locale at a time, as the comparison does: with all of them loaded it takes minutes.
+    for (const tag of locales) {
+      // oxlint-disable-next-line no-await-in-loop -- the samples use the one factory `load` makes.
+      await load(tag);
+      lines.push(
+        `${JSON.stringify(tag)}:${JSON.stringify(sample(api, tag).map(([, text]) => text))}`
+      );
+    }
 
     mkdirSync(directory, { recursive: true });
     writeFileSync(new URL(`${api}.json`, directory), `{\n${lines.join(",\n")}\n}\n`);
