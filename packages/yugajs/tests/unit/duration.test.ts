@@ -781,7 +781,6 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
     { days: 40, hours: 30 },
     { months: 1 },
     { years: 1, months: 14, days: 40 },
-    { months: 1.5 },
     { hours: -5, minutes: -10, seconds: -15 },
     { years: -1, days: -3 },
     "P1Y2M3DT4H5M6S",
@@ -1823,5 +1822,34 @@ describe("a Temporal.Duration with a unit", () => {
   it("should give an invalid duration when added or subtracted with a unit", () => {
     expect(yuga.duration(1, "d").add(oneDay(), "d").isValid()).toBe(false);
     expect(yuga.duration(1, "d").subtract(oneDay(), "d").isValid()).toBe(false);
+  });
+});
+
+describe("fractions of calendar parts", () => {
+  it.each([
+    { years: 0.5 },
+    { months: 0.5 },
+    { weeks: 1.5 },
+    { days: 1.5 },
+    { months: 1, days: -0.5 },
+  ])("should give an invalid date for %o, as Temporal throws", (parts) => {
+    const date = yuga("2024-05-15");
+
+    expect(() => Temporal.PlainDate.from("2024-05-15").add(parts)).toThrow(RangeError);
+    expect(date.add(yuga.duration(parts)).isValid()).toBe(false);
+    expect(date.subtract(yuga.duration(parts)).isValid()).toBe(false);
+  });
+
+  it.each([
+    yuga.duration(36, "hours"),
+    yuga.duration(129_600_000),
+    yuga.duration(1.5, "days"),
+    yuga.duration(0.5, "months"),
+    yuga.duration({ hours: 1.5 }),
+    yuga.duration("PT36H"),
+  ])("should add %s as its milliseconds", (amount) => {
+    const date = yuga("2024-05-15T00:00:00Z").utc();
+
+    expect(+date.add(amount)).toBe(+date + amount.asMilliseconds());
   });
 });
