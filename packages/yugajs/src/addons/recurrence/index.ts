@@ -791,6 +791,33 @@ declare module "yugajs" {
         options: Partial<RecurrenceOptions<M, H, I, S, Ids>>
       ): Recurrence<Ids>;
       /**
+       * A new rule in which `date` isn't an occurrence: it leaves `dates`, and goes into `exclude`
+       * when the rule's frequency and parts make it. The date is read as `dates` and `exclude` are:
+       * in the rule's time zone, and as a day for an all-day rule. A date that isn't an occurrence
+       * changes nothing, an invalid one makes an invalid rule. A cancelled occurrence still counts
+       * toward `count`.
+       *
+       * @example
+       *   yuga
+       *     .recurrence({ frequency: "daily", count: 3 }, "2024-05-15 09:00")
+       *     .cancel("2024-05-16 09:00");
+       *   // May 15 and 17
+       */
+      cancel(date: yugaType.Parsable<Ids>): Recurrence<Ids>;
+      /**
+       * A new rule with the occurrence at `from` moved to `to`: `from` is cancelled, and `to`
+       * leaves `exclude` and goes into `dates` when the rule's frequency and parts don't make it.
+       * Moving an occurrence back restores it, and moving it onto another makes one of the two. The
+       * rule is invalid when `from` isn't an occurrence or a date is invalid. Both are read as
+       * `cancel` reads its date. `count` and `until` don't limit `to`.
+       *
+       * @example
+       *   yuga
+       *     .recurrence({ frequency: "weekly", count: 2 }, "2024-05-15 09:00")
+       *     .move("2024-05-22 09:00", "2024-05-23 14:00"); // May 15 09:00 and May 23 14:00
+       */
+      move(from: yugaType.Parsable<Ids>, to: yugaType.Parsable<Ids>): Recurrence<Ids>;
+      /**
        * The same rule in another time zone: the same moments (`start.tz(zone)`), so a 09:00 rule in
        * New York is a 15:00 rule in Paris. An all-day rule keeps its dates. Later occurrences and
        * by-parts follow the new zone's clock changes, so an `exclude` date can stop matching its
@@ -2887,6 +2914,52 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         });
       }
 
+      cancel(date: yugaType.Parsable<Id>): Recurrence {
+        if (!this.$r) return this;
+
+        // NOTE: Read as the `dates` of the rule are, one it can't read makes an invalid rule.
+        const read = this.with({ dates: [date], exclude: [] });
+
+        if (!read.$r) return read;
+
+        const day = read.options.dates[0]!;
+        const at = day.$e;
+
+        if (!occurs(this, at)) return this.with({});
+
+        const { dates, exclude } = this.options;
+
+        return this.with({
+          dates: dates.filter((other) => other.$e !== at),
+          exclude: makes(this, at) ? [...exclude, day] : exclude,
+        });
+      }
+
+      move(from: yugaType.Parsable<Id>, to: yugaType.Parsable<Id>): Recurrence {
+        if (!this.$r) return this;
+
+        // NOTE: Both read as in `cancel`.
+        const read = this.with({ dates: [from], exclude: [to] });
+
+        if (!read.$r) return read;
+
+        const source = read.options.dates[0]!;
+        const target = read.options.exclude[0]!;
+
+        // NOTE: A start that is no date makes an invalid rule.
+        if (!occurs(this, source.$e)) return this.with({ start: NaN });
+
+        if (source.$e === target.$e) return this.with({});
+
+        const cancelled = this.cancel(source);
+        const { dates, exclude } = cancelled.options;
+
+        return cancelled.with({
+          dates: makes(this, target.$e) ? dates : [...dates, target],
+          exclude: exclude.filter((other) => other.$e !== target.$e),
+        });
+      }
+
       tz(zone: string, keepLocalTime?: boolean): Recurrence {
         return this.$m((date, keep) => date.tz(zone, keep), keepLocalTime);
       }
@@ -3278,6 +3351,23 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         if (instance.$e >= from && instance.$e > last) yield instance;
       }
     }
+
+    /**
+     * Whether a valid rule makes an occurrence at an epoch from its frequency and parts, without
+     * `dates` and `exclude`.
+     */
+    const makes = (recurrence: Recurrence, epoch: number): boolean => {
+      for (const instance of ruleFrom(uncapped(recurrence), epoch)) return instance.$e === epoch;
+
+      return false;
+    };
+
+    /**
+     * Whether a valid rule has an occurrence at an epoch.
+     */
+    const occurs = (recurrence: Recurrence, epoch: number): boolean =>
+      !recurrence.$r.exclude.has(epoch) &&
+      (recurrence.options.dates.some((date) => date.$e === epoch) || makes(recurrence, epoch));
 
     /**
      * Every occurrence at or after an epoch, in order: the rule's and `dates`, without duplicates

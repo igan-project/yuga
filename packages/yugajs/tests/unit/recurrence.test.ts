@@ -2136,6 +2136,265 @@ describe("utc, local and timeZoneId", () => {
   });
 });
 
+const mayDaily = (options: Partial<yugaType.RecurrenceOptions> = {}) =>
+  yuga.recurrence({ frequency: "daily", count: 4, ...options }, "2024-05-15 09:00");
+const dayTimes = (value: ReturnType<typeof mayDaily>) =>
+  value.all().map((date) => date.format("MM-DD HH:mm"));
+const bothLists = ({ options }: ReturnType<typeof mayDaily>) => [
+  iso(options.dates),
+  iso(options.exclude),
+];
+
+describe("cancel and move", () => {
+  const original = ["05-15 09:00", "05-16 09:00", "05-17 09:00", "05-18 09:00"];
+
+  it("should move an occurrence away and back, the issue's example", () => {
+    const rule = mayDaily();
+    const moved = rule.move("2024-05-16 09:00", "2024-05-16 14:00");
+    const back = moved.move("2024-05-16 14:00", "2024-05-16 09:00");
+
+    expect(dayTimes(moved)).toEqual(["05-15 09:00", "05-16 14:00", "05-17 09:00", "05-18 09:00"]);
+    expect(dayTimes(back)).toEqual(original);
+    expect(bothLists(back)).toEqual(bothLists(rule));
+    expect(dayTimes(rule)).toEqual(original);
+    expect(bothLists(rule)).toEqual([[], []]);
+  });
+
+  it("should leave no trace of the place in between when moved again", () => {
+    const moved = mayDaily()
+      .move("2024-05-16 09:00", "2024-05-16 14:00")
+      .move("2024-05-16 14:00", "2024-06-01 09:00");
+
+    expect(bothLists(moved)).toEqual(
+      bothLists(mayDaily().move("2024-05-16 09:00", "2024-06-01 09:00"))
+    );
+  });
+
+  it("should make one of two occurrences moved together", () => {
+    const moved = mayDaily().move("2024-05-16 09:00", "2024-05-17 09:00");
+
+    expect(dayTimes(moved)).toEqual(["05-15 09:00", "05-17 09:00", "05-18 09:00"]);
+    expect(bothLists(moved)[0]).toEqual([]);
+  });
+
+  it("should move onto a cancelled occurrence", () => {
+    const cancelled = mayDaily().cancel("2024-05-17 09:00");
+    const moved = cancelled.move("2024-05-16 09:00", "2024-05-17 09:00");
+
+    expect(dayTimes(moved)).toEqual(["05-15 09:00", "05-17 09:00", "05-18 09:00"]);
+    expect(bothLists(moved.move("2024-05-17 09:00", "2024-05-16 09:00"))).toEqual(
+      bothLists(cancelled)
+    );
+  });
+
+  it("should cancel an occurrence of the pattern, once", () => {
+    const cancelled = mayDaily().cancel("2024-05-17 09:00");
+
+    expect(dayTimes(cancelled)).toEqual(["05-15 09:00", "05-16 09:00", "05-18 09:00"]);
+    expect(bothLists(cancelled.cancel("2024-05-17 09:00"))).toEqual(bothLists(cancelled));
+    expect(cancelled.options.exclude).toHaveLength(1);
+  });
+
+  it("should remove an extra date without excluding it", () => {
+    const rule = mayDaily({ dates: ["2024-05-20 09:00"] });
+
+    expect(bothLists(rule.cancel("2024-05-20 09:00"))).toEqual([[], []]);
+  });
+
+  it("should cancel a date in both dates and the pattern", () => {
+    const rule = mayDaily({ dates: ["2024-05-16 09:00"] });
+    const cancelled = rule.cancel("2024-05-16 09:00");
+
+    expect(dayTimes(cancelled)).toEqual(["05-15 09:00", "05-17 09:00", "05-18 09:00"]);
+    expect(cancelled.options.dates).toEqual([]);
+    expect(cancelled.options.exclude).toHaveLength(1);
+    // The pattern makes it: it doesn't go back into `dates`.
+    const back = rule
+      .move("2024-05-16 09:00", "2024-05-16 14:00")
+      .move("2024-05-16 14:00", "2024-05-16 09:00");
+
+    expect(dayTimes(back)).toEqual(original);
+    expect(bothLists(back)).toEqual([[], []]);
+  });
+
+  it("should change nothing for a date that isn't an occurrence", () => {
+    const rule = mayDaily({ dates: ["2024-05-17 09:00"], exclude: ["2024-05-17 09:00"] });
+
+    for (const date of ["2024-05-17 09:00", "2024-05-16 10:00", "2024-05-16", "2024-05-25 09:00"]) {
+      expect(bothLists(rule.cancel(date))).toEqual(bothLists(rule));
+    }
+
+    expect(bothLists(rule.move("2024-05-16 09:00", "2024-05-16 09:00"))).toEqual(bothLists(rule));
+    expect(rule.cancel("2024-05-16 09:00")).not.toBe(rule);
+  });
+
+  it("should keep the lists sorted and without duplicates", () => {
+    const moved = mayDaily({ count: 2 })
+      .move("2024-05-16 09:00", "2024-07-01 09:00")
+      .move("2024-05-15 09:00", "2024-06-01 09:00")
+      .move("2024-06-01 09:00", "2024-07-01 09:00");
+
+    expect(dayTimes(moved)).toEqual(["07-01 09:00"]);
+    expect(moved.options.dates).toHaveLength(1);
+    expect(dayTimes(mayDaily().move("2024-05-17 09:00", "2024-05-01 09:00"))[0]).toBe(
+      "05-01 09:00"
+    );
+  });
+
+  it("should give an invalid rule for what can't be done, and never throw", () => {
+    const rule = mayDaily();
+    const invalid = [
+      rule.move("2024-05-16 10:00", "2024-05-16 14:00"),
+      rule.move("2024-05-16 10:00", "2024-05-16 10:00"),
+      rule.cancel("nope"),
+      rule.move("nope", "2024-05-16 14:00"),
+      rule.move("2024-05-16 09:00", "nope"),
+      rule.move("2024-05-16 09:00", Number.NaN),
+      rule.cancel(8.64e15),
+      yuga.recurrence("nope").cancel("2024-05-16"),
+      yuga.recurrence("nope").move("2024-05-16", "2024-05-17"),
+    ];
+
+    for (const result of invalid) {
+      expect(result.isValid()).toBe(false);
+      expect(result.toString()).toBe("Invalid Recurrence");
+      expect(result.all()).toEqual([]);
+    }
+
+    expect(rule.isValid()).toBe(true);
+  });
+
+  it("should count a cancelled occurrence, and move past count and until", () => {
+    expect(mayDaily().cancel("2024-05-18 09:00").count()).toBe(3);
+
+    const ending = mayDaily({ count: undefined, until: "2024-05-16 09:00" });
+
+    expect(dayTimes(ending.move("2024-05-15 09:00", "2024-05-30 09:00"))).toEqual([
+      "05-16 09:00",
+      "05-30 09:00",
+    ]);
+    expect(dayTimes(ending.move("2024-05-15 09:00", "2024-05-01 09:00"))).toEqual([
+      "05-01 09:00",
+      "05-16 09:00",
+    ]);
+  });
+
+  it("should move and cancel the start of includeStart", () => {
+    const rule = yuga.recurrence(
+      { frequency: "weekly", byDay: ["friday"], count: 3, includeStart: true },
+      "2024-05-15 09:00"
+    );
+
+    expect(dayTimes(rule.cancel("2024-05-15 09:00"))).toEqual(["05-17 09:00", "05-24 09:00"]);
+
+    const moved = rule.move("2024-05-15 09:00", "2024-05-16 09:00");
+
+    expect(dayTimes(moved)).toEqual(["05-16 09:00", "05-17 09:00", "05-24 09:00"]);
+    expect(bothLists(moved.move("2024-05-16 09:00", "2024-05-15 09:00"))).toEqual(bothLists(rule));
+    // Without it, the start isn't an occurrence.
+    const without = rule.with({ includeStart: false });
+
+    expect(bothLists(without.cancel("2024-05-15 09:00"))).toEqual([[], []]);
+    expect(without.move("2024-05-15 09:00", "2024-05-16 09:00").isValid()).toBe(false);
+  });
+
+  it("should read days for an all-day rule", () => {
+    const rule = yuga.recurrence({ frequency: "daily", count: 3, allDay: true }, "2024-05-15");
+    const moved = rule.move("2024-05-16 17:00", "2024-05-20 08:00");
+
+    expect(dayTimes(moved)).toEqual(["05-15 00:00", "05-17 00:00", "05-20 00:00"]);
+    expect(bothLists(moved.move("2024-05-20", "2024-05-16"))).toEqual(bothLists(rule));
+  });
+
+  it("should read dates in the rule's zone, across a DST change", () => {
+    const rule = yuga.recurrence(
+      { frequency: "daily", count: 3 },
+      yuga.tz("2024-03-09 02:30", "America/New_York")
+    );
+    // 02:30 doesn't exist on March 10, it reads as 03:30, the occurrence.
+    const moved = rule.move("2024-03-10 02:30", "2024-03-10 12:00");
+
+    expect(iso(moved.all())).toEqual([
+      "2024-03-09T02:30:00-05:00",
+      "2024-03-10T12:00:00-04:00",
+      "2024-03-11T02:30:00-04:00",
+    ]);
+
+    const byMoment = rule.cancel(yuga.utc("2024-03-11 06:30"));
+
+    expect(iso(byMoment.options.exclude)).toEqual(["2024-03-11T02:30:00-04:00"]);
+  });
+
+  it("should write moved rules and read them back", () => {
+    for (const rule of [
+      mayDaily().move("2024-05-16 09:00", "2024-05-16 14:00").cancel("2024-05-18 09:00"),
+      mayDaily({ allDay: true }).move("2024-05-16", "2024-06-01"),
+    ]) {
+      const read = yuga.recurrence(rule.toString());
+
+      expect(read.toString()).toBe(rule.toString());
+      expect(dayTimes(read)).toEqual(dayTimes(rule));
+    }
+  });
+
+  it("should humanize as the same lists given as options", () => {
+    const moved = mayDaily().move("2024-05-16 09:00", "2024-05-16 14:00");
+    const same = mayDaily({ dates: ["2024-05-16 14:00"], exclude: ["2024-05-16 09:00"] });
+
+    expect(moved.humanize()).toBe(same.humanize());
+    expect(moved.humanize()).not.toBe(mayDaily().humanize());
+  });
+
+  it("should find the pattern's dates far from the start", () => {
+    const rule = yuga.recurrence({ frequency: "minutely" }, "2000-01-01 00:00");
+    const cancelled = rule.cancel("2030-01-01 00:00");
+
+    expect(cancelled.options.exclude).toHaveLength(1);
+    expect(cancelled.contains("2030-01-01 00:00")).toBe(false);
+  });
+
+  it("should edit as a plain list is edited", () => {
+    let seed = 1;
+    const random = (size: number) => (seed = (seed * 48271) % 2147483647) % size;
+    const start = yuga.tz("2024-03-28 09:00", "Europe/Paris");
+    const at = () => start.add(random(12), "day").add(random(2) * 5, "hour");
+
+    for (let run = 0; run < 100; run++) {
+      let rule = yuga.recurrence(
+        {
+          frequency: "daily",
+          interval: 1 + random(2),
+          count: 5,
+          dates: [at(), at()],
+          exclude: [at()],
+        },
+        start
+      );
+      let list = rule.all().map((date) => date.valueOf());
+
+      for (let step = 0; step < 8; step++) {
+        const from = list.length && random(4) ? list[random(list.length)]! : at().valueOf();
+        const to = at().valueOf();
+
+        const cancel = !!random(2);
+        const possible = cancel || list.includes(from);
+        const next = cancel ? rule.cancel(from) : rule.move(from, to);
+
+        expect(next.isValid()).toBe(possible);
+
+        if (possible) {
+          rule = next;
+          list = [
+            ...new Set([...list.filter((date) => date !== from), ...(cancel ? [] : [to])]),
+          ].toSorted((a, b) => a - b);
+        }
+
+        expect(rule.all().map((date) => date.valueOf())).toEqual(list);
+      }
+    }
+  });
+});
+
 describe("Dates and exceptions in the rule's time zone (RFC 5545 RDATE and EXDATE)", () => {
   it("should read a string in a UTC rule's zone, whatever the system's", () => {
     for (const system of ["Pacific/Chatham", "Europe/Berlin", "America/New_York"]) {
