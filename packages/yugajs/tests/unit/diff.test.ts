@@ -926,7 +926,7 @@ describe("A difference between the start and the end of a unit", () => {
         ["quarter", 3],
         ["year", 12],
       ] as const) {
-        expect([name, a!.diff(b!, name)]).toEqual([name, Math.trunc(months / size) + 0]);
+        expect([name, a!.diff(b, name)]).toEqual([name, Math.trunc(months / size) + 0]);
       }
     }
   });
