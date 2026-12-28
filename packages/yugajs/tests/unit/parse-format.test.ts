@@ -541,6 +541,16 @@ describe("parseFormat", () => {
     expect(yuga.parseFormat("15 January 2024", { locale: "not a locale" })).toBe("D MMMM YYYY");
   });
 
+  it("should read the month before the day in written zh-HK and zh-MO dates", () => {
+    for (const locale of ["zh-HK", "zh-MO"]) {
+      expect([locale, yuga.parseFormat("2024年1月4日", { locale })]).toEqual([
+        locale,
+        "YYYY[年]M[月]D[日]",
+      ]);
+      expect(yuga.parseFormat("2024年01月04日", { locale })).toBe("YYYY[年]MM[月]DD[日]");
+    }
+  });
+
   it("should read the names of a defined locale", () => {
     const object: yugaType.Locale = {
       name: "x-test",

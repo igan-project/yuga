@@ -90,6 +90,9 @@ const AFTER_NUMBER = /(?<=\d[\s,.]*)/y;
  */
 const literal = (text: string) => text.replace(/\[/g, "[[]");
 
+const orderFrom = (formatParts: Intl.DateTimeFormatPart[]) =>
+  formatParts.map(({ type }) => ({ year: "Y", month: "M", day: "D" })[<"day">type] ?? "").join("");
+
 /**
  * `D` for `4`, `DD` for `04` (`D` for `15`, it formats the same).
  */
@@ -154,6 +157,7 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
         preferredOrder === "MDY" || preferredOrder === "DMY" || preferredOrder === "YMD"
           ? preferredOrder
           : undefined;
+      let writtenOrder: string | undefined;
       let names: Map<string, string> | undefined;
       let longest: string[] = [];
       // NOTE: The last search of `REACH` and where it started.
@@ -180,10 +184,10 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
           dateStyle,
         }).formatToParts(0);
       // NOTE: perf, the order of the locale is only built for the dates that need it.
-      const orderOf = (): string =>
-        (order ??= partsOf()
-          .map(({ type }) => ({ year: "Y", month: "M", day: "D" })[<"day">type] ?? "")
-          .join(""));
+      const orderOf = (): string => (order ??= orderFrom(partsOf()));
+      // NOTE: Once a year anchors the date, its written month and day follow the locale's long date
+      // (zh-HK and zh-MO write `1970年1月1日`, although their short numeric date is DMY).
+      const writtenOrderOf = (): string => (writtenOrder ??= orderFrom(partsOf("long")));
       // NOTE: The token and length of the name (of a month, a weekday or a meridiem) the text has at
       // a position, case-insensitive. The locale's names are built once, longest first: a name has
       // the first token it's given (Spanish "mar" is a month), names with spaces ("a. m.", Hebrew's
@@ -440,7 +444,9 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
             letter = "Hms"[clock++];
           }
         } else if (year > -1) {
-          letter = (free.length > 1 ? orderOf().replace("Y", "") : +digits > 12 ? "D" : "M")[n];
+          letter = (free.length > 1 ? writtenOrderOf().replace("Y", "") : +digits > 12 ? "D" : "M")[
+            n
+          ];
         } else {
           letter = "Hms"[clock++];
         }
