@@ -899,19 +899,38 @@ declare module "yugajs" {
      */
     export interface RecurrenceFactory<Ids extends string = never> {
       /**
-       * A recurrence rule from iCalendar text: `DTSTART`, `RRULE`, `RDATE` and `EXDATE` lines
-       * (`"DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE"`), or a bare
-       * `RRULE` value (`"FREQ=WEEKLY;BYDAY=MO,WE"`). Times without a `TZID` or a `Z` are in the
-       * default time zone, the same as strings without an offset.
+       * A recurrence rule from iCalendar text: a bare `RRULE` value (`"FREQ=WEEKLY;BYDAY=MO,WE"`),
+       * `DTSTART`, `RRULE`, `RDATE`, `EXDATE`, `DTEND` or `DURATION` lines
+       * (`"DTSTART;TZID=Europe/Paris:20240101T090000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE"`), or an
+       * event: a `VEVENT`, alone or in a `VCALENDAR`, as calendar apps export it. Times without a
+       * `TZID` or a `Z` are in the default time zone, the same as strings without an offset.
+       *
+       * - The rule's duration is the event's `DURATION`, or the time from `DTSTART` to `DTEND` (whole
+       *   days for dates, one day when `DTEND` is the day of `DTSTART`).
+       * - Other properties (`UID`, `SUMMARY`, `DTSTAMP`…) and other components (`VALARM`,
+       *   `VTIMEZONE`: a `TZID` is looked up by its name) are left out.
+       * - Events with a `RECURRENCE-ID`, next to the one with the rule and with its `UID`, change its
+       *   occurrences: `STATUS:CANCELLED` cancels one, another `DTSTART` moves it. Each names an
+       *   occurrence of the rule as written, also one an `EXDATE` removes, so their order doesn't
+       *   matter. Of two for one occurrence, the higher `SEQUENCE` counts.
        *
        * @example
        *   ```ts
        *   yuga.recurrence("FREQ=MONTHLY;BYDAY=-1FR;COUNT=3", "2024-01-01 09:00").all();
+       *
+       *   yuga.recurrence(`BEGIN:VEVENT
+       *   UID:standup@example.com
+       *   DTSTART:20240101T090000Z
+       *   DTEND:20240101T091500Z
+       *   RRULE:FREQ=DAILY;COUNT=3
+       *   END:VEVENT`).all();
        *   ```
        *
-       *   An invalid rule (`isValid()` is `false`) when the text or an option isn't valid: an
-       *   unknown line or part, a `RSCALE` (RFC 7529) the chronology addon doesn't have, a `PERIOD`, a
-       *   second `RRULE`…
+       *   An invalid rule (`isValid()` is `false`) when the text or an option isn't valid: a line or
+       *   part it can't read, `EXRULE`, a `RSCALE` (RFC 7529) the chronology addon doesn't have, a
+       *   `PERIOD`, a second `RRULE`, both `DTEND` and `DURATION`, events with different `UID`s or two
+       *   without a `RECURRENCE-ID`, a cancelled event without one, a `RECURRENCE-ID` that names no
+       *   occurrence or has a `RANGE`, a changed event with another length (a rule has one)…
        *
        * @param start - The start, in place of the text's `DTSTART`.
        * @param strict - `true` makes text that deviates from RFC 5545 invalid, as it does for
@@ -920,7 +939,8 @@ declare module "yugajs" {
        *   `BYWEEKNO`, `BYYEARDAY`, `BYMONTHDAY`, nth weekdays or `BYSETPOS` with a frequency or
        *   parts that RFC 5545 3.3.10 doesn't allow, a part twice, whitespace, an empty part, no
        *   `DTSTART` (and no `start`), a `TZID` on a UTC time or a date, a `VALUE` that isn't the
-       *   form of its value, a date that doesn't exist, a `DURATION` that isn't an RFC 5545 one.
+       *   form of its value, a date that doesn't exist, a `DURATION` that isn't an RFC 5545 one. An
+       *   event isn't read strictly: `BEGIN:VEVENT`, `DTEND` and other properties are invalid.
        *   Lowercase names, `X-` parts and lines, folded lines and `LF` line breaks are still read.
        *   By default the text is read leniently. A strict rule stays strict: `with`, `tz` and
        *   `locale` check the same. `X-YUGA-` lines are checked too (once each, no whitespace,
@@ -2606,7 +2626,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         this.$s = !!strict;
 
         try {
-          if (typeof text === "string") input = parse(text, at, strict);
+          let changes: Change[] = [];
+
+          if (typeof text === "string") [input, changes] = parse(text, at, strict);
           else if (at !== undefined) input = { ...text, start: at };
 
           const [options, f] = normalize(input, strict);
@@ -2614,7 +2636,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           this.options = options;
           this.$u = options.duration ? unpack(options.duration) : null;
           this.$a = this.$u ?? (options.allDay ? [1, 0] : null);
-          this.$r = compile(options, f);
+          if (changes.length) {
+            // NOTE: A rule of its own, what this one reads is cached on the object.
+            const edited = changedBy(new Recurrence(options), changes);
+
+            this.options = edited.options;
+            this.$r = edited.$r || fail();
+          } else this.$r = compile(options, f);
         } catch {
           // NOTE: The options as given (an object, so reading an option of an invalid rule doesn't throw).
           this.options = <yugaType.RecurrenceRule<Id>>input;
@@ -4586,29 +4614,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     };
 
     /**
-     * The options of iCalendar text, its dates read once the rule's time zone is known (the
-     * start's). Strictly (`strict`), text that deviates from RFC 5545 isn't read.
-     *
-     * @throws { RangeError } When a line, a part or a date can't be read.
+     * The lines of iCalendar text, without the blank ones.
      */
-    const parse = (
-      text: string,
-      start?: yugaType.Parsable<Id>,
-      strict?: boolean
-    ): yugaType.RecurrenceOptions => {
-      type Option =
-        | yugaType.RecurrenceOptions[keyof yugaType.RecurrenceOptions]
-        | (number | { month: number; leap: true })[]
-        | yugaType.RecurrenceDay[];
-      const options: Record<string, Option> = {};
-      // NOTE: The dates of `DTSTART`, `RDATE` and `EXDATE` with the `TZID` of their line.
-      const lines: [name: string, value: string, zone: string | undefined][] = [];
-      let until: string | undefined;
+    const unfold = (text: string): string[] => {
+      const lines: string[] = [];
       let line = "";
-      let alarm = false;
-      let starts = 0;
-      let allDayZone: string | undefined;
-      const ours = new Set<string>();
 
       // NOTE: A folded line (RFC 5545 3.1) goes on after a line break and a space or a tab. The lines
       // end with `\n` or `\r\n`.
@@ -4628,12 +4638,302 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           continue;
         }
 
-        const own = line;
+        if (line.trim()) lines.push(line);
 
         line = "";
+      }
 
-        if (!own.trim()) continue;
+      return lines;
+    };
 
+    /**
+     * An event of iCalendar text: the lines the rule is read from, and the line of each other
+     * property that concerns it, by name (the last one of a repeated property).
+     */
+    type Event = { lines: string[]; props: Map<string, string> };
+
+    // NOTE: The properties of an event that concern its rule (`""` is a bare `RRULE` value), all
+    // others are left out. `DTEND`, `RECURRENCE-ID`, `STATUS`, `UID` and `SEQUENCE` are read apart.
+    const ruleLines = new Set(["", "DTSTART", "RRULE", "RDATE", "EXDATE", "EXRULE", "DURATION"]);
+    const ownLines = new Set(["DTEND", "RECURRENCE-ID", "STATUS", "UID", "SEQUENCE"]);
+
+    /**
+     * The name of the property of a line, `""` for a line that has none.
+     */
+    const nameOf = (line: string): string => {
+      const trimmed = line.trim();
+      let at = 0;
+
+      // NOTE: A name is a letter, then letters, digits and `-`, then `;` or `:`.
+      for (
+        let code;
+        (((code = trimmed.charCodeAt(at)) | 32) > 96 && (code | 32) < 123) ||
+        (at && ((code > 47 && code < 58) || code === 45));
+      ) {
+        at++;
+      }
+
+      return trimmed[at] === ";" || trimmed[at] === ":" ? trimmed.slice(0, at).toUpperCase() : "";
+    };
+
+    /**
+     * The events of the lines of iCalendar text: each `VEVENT`, on its own or in one `VCALENDAR`,
+     * or the lines themselves as one when there is none. Other components are left out with their
+     * lines.
+     *
+     * @throws { RangeError } When the components don't nest, a line of the rule is outside them, or
+     *   there is no `VEVENT` in text with a `VCALENDAR` or a component other than an alarm.
+     */
+    const eventsOf = (lines: readonly string[]): Event[] => {
+      const events: Event[] = [];
+      const loose: Event = { lines: [], props: new Map() };
+      // NOTE: The components left out that are open.
+      const skipped: string[] = [];
+      let event: Event | undefined;
+      // NOTE: `1` in a `VCALENDAR`, `2` after it.
+      let calendar = 0;
+      let other = false;
+
+      for (const line of lines) {
+        const name = nameOf(line);
+        const boundary = name === "BEGIN" || name === "END";
+        const component = boundary
+          ? line
+              .slice(line.indexOf(":") + 1)
+              .trim()
+              .toUpperCase()
+          : "";
+
+        if (skipped.length) {
+          if (name === "BEGIN") skipped.push(component);
+          else if (name === "END" && skipped.pop() !== component) fail();
+        } else if (calendar === 2) {
+          fail();
+        } else if (name === "BEGIN") {
+          if (component === "VEVENT") {
+            if (event) fail();
+
+            events.push((event = { lines: [], props: new Map() }));
+          } else if (component === "VCALENDAR") {
+            if (calendar || event || events.length) fail();
+
+            calendar = 1;
+          } else {
+            other ||= component !== "VALARM";
+            skipped.push(component);
+          }
+        } else if (name === "END") {
+          if (component === "VEVENT" && event) event = undefined;
+          else if (component === "VCALENDAR" && calendar && !event) calendar = 2;
+          else fail();
+        } else {
+          const own = ownLines.has(name);
+          const rule = ruleLines.has(name);
+
+          // NOTE: In a calendar, outside its events, a line of a rule is out of place, its other
+          // properties aren't the rule's.
+          if (calendar && !event) {
+            if (rule || name === "DTEND" || name === "RECURRENCE-ID") fail();
+          } else if (rule || name.startsWith("X-YUGA-")) {
+            (event ?? loose).lines.push(line);
+          } else if (own) {
+            const { props } = event ?? loose;
+
+            if (props.has(name) && (name === "DTEND" || name === "RECURRENCE-ID")) fail();
+
+            props.set(name, line);
+          }
+        }
+      }
+
+      if (skipped.length || event || calendar === 1) fail();
+
+      if (!events.length) {
+        if (calendar || other) fail();
+
+        return [loose];
+      }
+
+      // NOTE: Lines of a rule next to the events are no event's.
+      if (loose.props.size || loose.lines.some((line) => !nameOf(line).startsWith("X-"))) fail();
+
+      return events;
+    };
+
+    /**
+     * The value of a property's line, trimmed.
+     */
+    const valueOf = (line: string | undefined): string =>
+      line === undefined ? "" : line.slice(line.indexOf(":") + 1).trim();
+
+    /**
+     * The value of a date's line, its `TZID` (`undefined` without one) and whether it is a date
+     * alone.
+     *
+     * @throws { RangeError } When it has a `RANGE`, is a `PERIOD` or its time zone is unknown.
+     */
+    const dateLine = (line: string): [value: string, zone: string | undefined, day: boolean] => {
+      const [, params, value] = contentLine(line);
+      const [tzid, kind] = paramsOf(params);
+
+      // NOTE: `RANGE=THISANDFUTURE` changes every later occurrence, a rule has no such change.
+      if (
+        kind?.toUpperCase() === "PERIOD" ||
+        params.split(";").some((param) => pair(param)[0].toUpperCase() === "RANGE")
+      )
+        fail();
+
+      return [
+        value.trim(),
+        tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail(),
+        value.trim().length === 8,
+      ];
+    };
+
+    /**
+     * The moment of a date of an event in `zone`, or the one of its own `TZID`.
+     *
+     * @throws { RangeError } When it isn't a date of the form of the start (`day`).
+     */
+    const momentOf = (line: string, zone: string | undefined, day: boolean): number => {
+      const [value, own, date] = dateLine(line);
+
+      return date === day ? readDate(value, own ?? zone) : fail();
+    };
+
+    /**
+     * What an event with a `RECURRENCE-ID` says about the occurrence it names: the start it has and
+     * its length, the moment it ends at or days and milliseconds, `null` for the ones it doesn't
+     * give.
+     */
+    type Change = {
+      id: number;
+      sequence: number;
+      cancelled: boolean;
+      start: number | null;
+      length: number | [number, number] | null;
+    };
+
+    /**
+     * The start and end of an event's `DTSTART` and `DTEND`, as the length between them: the exact
+     * time, whole days for dates. `null` for dates on the same day, which RFC 5545 has no length
+     * for: such an event is read as one without a `DTEND`.
+     *
+     * @throws { RangeError } When they aren't dates of the same form, or the end is before.
+     */
+    const span = (
+      start: string,
+      end: string,
+      zone: string | undefined
+    ): number | [number, number] | null => {
+      const [value, own, day] = dateLine(start);
+      const zoneIn = own ?? zone;
+      // NOTE: Days are counted in UTC, where each has the same length.
+      const from = readDate(value, day ? "UTC" : zoneIn);
+      const length = momentOf(end, day ? "UTC" : zoneIn, day) - from;
+
+      if (!(length >= 0)) fail();
+
+      return day ? (length ? [mathRound(length / 864e5), 0] : null) : length;
+    };
+
+    /**
+     * The change of an event with a `RECURRENCE-ID`, its floating times in the rule's time zone.
+     *
+     * @throws { RangeError } When it can't be read, or has a rule of its own.
+     */
+    const changeOf = ({ lines, props }: Event, zone: string | undefined, day: boolean): Change => {
+      let start: string | undefined;
+      let duration: string | undefined;
+
+      for (const line of lines) {
+        const name = nameOf(line);
+
+        if (name === "DTSTART") start ??= line;
+        else if (name === "DURATION" && duration === undefined) duration = valueOf(line);
+        // NOTE: `X-YUGA-` lines are the master's.
+        else if (!name.startsWith("X-")) fail();
+      }
+
+      const end = props.get("DTEND");
+      const cancelled = valueOf(props.get("STATUS")).toUpperCase() === "CANCELLED";
+      const sequence = integer(valueOf(props.get("SEQUENCE")) || "0");
+
+      if (
+        (end !== undefined && duration !== undefined) ||
+        (start === undefined && (!cancelled || end !== undefined)) ||
+        sequence !== sequence
+      )
+        fail();
+
+      const at = start === undefined ? null : momentOf(start, zone, day);
+      let length: Change["length"] = null;
+
+      if (end !== undefined) {
+        const between = span(start!, end, zone);
+
+        length = typeof between === "number" ? at! + between : between;
+      } else if (duration !== undefined) {
+        length = unpack(durationOf(<yugaType.RecurrenceIsoDuration>duration));
+      }
+
+      return {
+        id: momentOf(props.get("RECURRENCE-ID")!, zone, day),
+        sequence,
+        cancelled,
+        start: at,
+        length,
+      };
+    };
+
+    /**
+     * The options of iCalendar text, its dates read once the rule's time zone is known (the
+     * start's), and the changes its events with a `RECURRENCE-ID` make. Strictly (`strict`), text
+     * that deviates from RFC 5545 isn't read, events among it.
+     *
+     * @throws { RangeError } When a line, a part or a date can't be read.
+     */
+    const parse = (
+      text: string,
+      start?: yugaType.Parsable<Id>,
+      strict?: boolean
+    ): [options: yugaType.RecurrenceOptions, changes: Change[]] => {
+      type Option =
+        | yugaType.RecurrenceOptions[keyof yugaType.RecurrenceOptions]
+        | (number | { month: number; leap: true })[]
+        | yugaType.RecurrenceDay[];
+      const options: Record<string, Option> = {};
+      // NOTE: The dates of `DTSTART`, `RDATE` and `EXDATE` with the `TZID` of their line.
+      const lines: [name: string, value: string, zone: string | undefined][] = [];
+      let until: string | undefined;
+      let alarm = false;
+      let starts = 0;
+      let allDayZone: string | undefined;
+      const ours = new Set<string>();
+      let source = unfold(text);
+      let dtend: string | undefined;
+      let changed: Event[] = [];
+
+      if (!strict) {
+        const events = eventsOf(source);
+        // NOTE: One event without a `RECURRENCE-ID` is the rule, the others change its occurrences.
+        const masters = events.filter(({ props }) => !props.has("RECURRENCE-ID"));
+        const [master] = masters;
+        const uid = valueOf(events[0]!.props.get("UID"));
+
+        if (
+          masters.length !== 1 ||
+          events.some(({ props }) => valueOf(props.get("UID")) !== uid) ||
+          valueOf(master!.props.get("STATUS")).toUpperCase() === "CANCELLED"
+        )
+          fail();
+
+        source = master!.lines;
+        dtend = master!.props.get("DTEND");
+        changed = events.filter((event) => event !== master);
+      }
+
+      for (const own of source) {
         const [name, paramText, value] = contentLine(own);
 
         // NOTE: `toString` writes `includeStart` as `X-YUGA-INCLUDE-START:TRUE` (RFC 5545 has no property
@@ -4831,7 +5131,135 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       options["exclude"] = read("EXDATE");
       if (until !== undefined) options["until"] = readDate(until, zone, true);
 
-      return <typeof options & yugaType.RecurrenceOptions>options;
+      if (dtend !== undefined) {
+        const first = source.find((own) => nameOf(own) === "DTSTART") ?? fail();
+
+        if ("duration" in options) fail();
+
+        // NOTE: In the time zone of the text's start, a `start` argument keeps this length.
+        const length = span(
+          first,
+          dtend,
+          startLine![2] ?? (startLine![1].trim().slice(-1).toLowerCase() === "z" ? "UTC" : floating)
+        );
+
+        if (length !== null)
+          options["duration"] = typeof length === "number" ? length : `P${length[0]}D`;
+      }
+
+      const allDay = !!options["allDay"];
+
+      return [
+        <typeof options & yugaType.RecurrenceOptions>options,
+        changed.map((event) => changeOf(event, zone, allDay)),
+      ];
+    };
+
+    /**
+     * The moments, among some in order, that a valid rule makes from its frequency and parts, in
+     * one pass.
+     *
+     * @throws { RangeError } At the first moment of `required` it doesn't make.
+     */
+    const madeAmong = (
+      recurrence: Recurrence,
+      moments: readonly number[],
+      required: ReadonlySet<number>
+    ): Set<number> => {
+      const rule = uncapped(recurrence);
+      // NOTE: A rule with a `count` expands from its start, each moment further on in one reading.
+      const jumps = rule.$r.count === null;
+      const made = new Set<number>();
+      let instances = ruleFrom(rule, moments[0]!);
+      let instance = instances.next().value;
+      // NOTE: Whether a search from a moment found no occurrence after it.
+      let over = false;
+
+      for (const moment of moments) {
+        for (let steps = 0; instance && instance.$e < moment; steps++) {
+          // NOTE: perf, a moment far ahead is read from its own period.
+          if (jumps && steps === 32) instances = ruleFrom(rule, moment);
+
+          instance = instances.next().value;
+        }
+
+        // NOTE: A search can end at a safety cap, a moment that has to be there is read on its own.
+        if (!instance && jumps && (!over || required.has(moment))) {
+          instances = ruleFrom(rule, moment);
+          instance = instances.next().value;
+          over = !instance;
+        }
+
+        if (instance?.$e === moment) made.add(moment);
+        else if (required.has(moment)) fail();
+      }
+
+      return made;
+    };
+
+    /**
+     * The rule of a text's master event with the changes of the other events: its occurrences
+     * without the ones they cancel or move, with their new starts. Each names an occurrence of the
+     * master as it is written (without `exclude`), so their order doesn't matter.
+     *
+     * @throws { RangeError } When one names no occurrence, has another length, or two of the same
+     *   `SEQUENCE` for one occurrence differ.
+     */
+    const changedBy = (master: Recurrence, changes: readonly Change[]): Recurrence => {
+      const { start, dates, exclude, allDay } = master.options;
+      const [days, ms] = master.$a ?? [0, 0];
+      // NOTE: Where a length ends from a moment, for dates the length itself.
+      const after = (from: number, [d, time]: readonly [number, number]) =>
+        allDay
+          ? d * 864e5 + time
+          : (d ? Yuga.create(from, start.$z, start.$l, "iso8601").add(d, "d").$e : from) + time;
+      const named = new Map<
+        number,
+        { sequence: number; cancelled: boolean; to: number; end: number; clash: boolean }
+      >();
+
+      for (const { id, sequence, cancelled, start: at, length } of changes) {
+        const to = at ?? id;
+        const end = typeof length === "number" ? length : after(to, length ?? [days, ms]);
+        const other = named.get(id);
+
+        if (!other || sequence > other.sequence) {
+          named.set(id, { sequence, cancelled, to, end, clash: false });
+        } else if (sequence === other.sequence) {
+          other.clash ||= cancelled !== other.cancelled || to !== other.to || end !== other.end;
+        }
+      }
+
+      const moments = [...named].flatMap(([id, { to }]) => [id, to]);
+      const extra = new Set(dates.map((date) => date.$e));
+      // NOTE: Each event names an occurrence, of `dates` or of the pattern.
+      const made = madeAmong(
+        master,
+        moments.toSorted(ascending),
+        new Set([...named.keys()].filter((id) => !extra.has(id)))
+      );
+      const removed = new Set<number>();
+      const added = new Set<number>();
+
+      for (const [id, { cancelled, to, end, clash }] of named) {
+        if (clash) fail();
+
+        if (!cancelled && end !== after(to, [days, ms])) fail();
+
+        if (cancelled || to !== id) removed.add(id);
+        if (!cancelled && to !== id) added.add(to);
+      }
+
+      return master.with({
+        dates: [
+          ...dates.filter((date) => !removed.has(date.$e)),
+          ...[...added].filter((to) => !made.has(to)),
+        ],
+        exclude: [
+          ...exclude.map((date) => date.$e),
+          ...[...removed].filter((id) => made.has(id)),
+        ].filter((at) => !added.has(at)),
+      });
     };
 
     // NOTE: `$p` is for the interval addon, which adds to the rules when it is installed second.
