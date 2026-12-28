@@ -954,9 +954,9 @@ describe("nanoseconds in relative time", () => {
 
 describe("an instance without nanoseconds, of an older copy of the library", () => {
   it("should count as one with none", () => {
-    const yuga = root.with(relativeTime);
-    const now = yuga.utc("2024-01-01T00:00:00Z");
-    const old = yuga.utc("2024-01-01T00:00:00Z");
+    const older = root.with(relativeTime);
+    const now = older.utc("2024-01-01T00:00:00Z");
+    const old = older.utc("2024-01-01T00:00:00Z");
 
     Reflect.deleteProperty(old, "$n");
     expect(now.add(1, "ns").from(old)).toBe("in a few seconds");

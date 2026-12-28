@@ -209,14 +209,14 @@ describe("Dates a nanosecond apart", () => {
 
 describe("an instance without nanoseconds, of an older copy of the library", () => {
   it("should count as one with none", () => {
-    const yuga = base.with(minMax);
-    const early = yuga.utc("2024-01-01T00:00:00Z");
+    const older = base.with(minMax);
+    const early = older.utc("2024-01-01T00:00:00Z");
     const late = early.add(1, "ns");
-    const old = yuga.utc("2024-01-01T00:00:00Z");
+    const old = older.utc("2024-01-01T00:00:00Z");
 
     Reflect.deleteProperty(old, "$n");
-    expect(yuga.max(old, late)).toBe(late);
-    expect(yuga.min(late, old)).toBe(old);
-    expect(yuga.median(late, old, late)).toBe(late);
+    expect(older.max(old, late)).toBe(late);
+    expect(older.min(late, old)).toBe(old);
+    expect(older.median(late, old, late)).toBe(late);
   });
 });

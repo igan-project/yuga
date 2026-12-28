@@ -1004,12 +1004,12 @@ class Interval {
 
     // NOTE: An unknown key is a `NaN` duration, `partsOf` has none of it.
     for (const key in parts) {
-      const value = parts[key]!;
+      const count = parts[key]!;
       const length = lengths[key]!;
-      const whole = length < day ? value : Math.trunc(value);
+      const whole = length < day ? count : Math.trunc(count);
 
       total += whole * length;
-      fractions += (value - whole) * length;
+      fractions += (count - whole) * length;
     }
 
     total += Math.round(fractions);

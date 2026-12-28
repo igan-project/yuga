@@ -1538,9 +1538,9 @@ describe("microseconds and nanoseconds", () => {
 
 describe("an instance without nanoseconds, of an older copy of the library", () => {
   it("should count as one with none", () => {
-    const yuga = core.with(preciseDiff);
-    const start = yuga.utc("2024-01-01T00:00:00Z");
-    const old = yuga.utc("2024-03-02T00:00:00Z");
+    const older = core.with(preciseDiff);
+    const start = older.utc("2024-01-01T00:00:00Z");
+    const old = older.utc("2024-03-02T00:00:00Z");
 
     Reflect.deleteProperty(old, "$n");
     expect(start.diff(old, "month", { exact: true, float: true })).toBeCloseTo(-2.03, 1);

@@ -3928,7 +3928,7 @@ describe("the length of an interval under a millisecond", () => {
 describe("steps of a duration under a millisecond", () => {
   const nano = core.with(interval);
   const start = nano.utc("2023-01-01T00:00:00Z");
-  const range = nano.interval(start, start.add(2, "ms"));
+  const span = nano.interval(start, start.add(2, "ms"));
 
   it("should cut as the number and unit do", () => {
     for (const step of [
@@ -3938,19 +3938,19 @@ describe("steps of a duration under a millisecond", () => {
       nano.duration("PT0.0005S"),
       nano.duration({ microseconds: 500 }),
     ]) {
-      expect(range.splitBy(step).map(String)).toEqual(range.splitBy(500, "us").map(String));
+      expect(span.splitBy(step).map(String)).toEqual(span.splitBy(500, "us").map(String));
       expect([...range.iterate(step)]).toHaveLength(4);
     }
-    expect(range.splitBy(500, "us")).toHaveLength(4);
-    expect(range.splitBy(nano.duration(0))).toEqual([]);
-    expect(range.splitBy({ days: 1e-12 })).toEqual([]);
+    expect(span.splitBy(500, "us")).toHaveLength(4);
+    expect(span.splitBy(nano.duration(0))).toEqual([]);
+    expect(span.splitBy({ days: 1e-12 })).toEqual([]);
   });
 
   it("should take an instance without nanoseconds, of an older copy of the library", () => {
     const old = start.add(1, "ms");
 
     Reflect.deleteProperty(old, "$n");
-    expect(range.contains(old)).toBe(true);
-    expect(range.isBefore(old)).toBe(false);
+    expect(span.contains(old)).toBe(true);
+    expect(span.isBefore(old)).toBe(false);
   });
 });
