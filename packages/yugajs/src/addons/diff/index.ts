@@ -78,6 +78,9 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
       const anchorOf = (months: number) => valueOfAdd(a, months, "M");
       let anchor = anchorOf(whole);
       const gap = b.$e - anchor;
+      // NOTE: The anchors keep the microseconds and nanoseconds of `a`, this is what `b` has past them,
+      // in milliseconds.
+      const past = (b.$n - a.$n) / 1e6;
 
       // NOTE: `b` in the second pass of a repeated hour at the anchor's wall time is the anchor, the
       // gap between them is the change of offset. Not with no whole month: the anchor is then `a`, and
@@ -90,10 +93,14 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
       )
         anchor = b.$e;
 
-      const behind = b.$e < anchor;
+      const rest = b.$e - anchor + past;
+      const behind = rest < 0;
       const anchor2 = anchorOf(whole + (behind ? -1 : 1));
-      const result =
-        -(whole + (b.$e - anchor) / (behind ? anchor - anchor2 : anchor2 - anchor)) + 0;
+      let result = -(whole + rest / (behind ? anchor - anchor2 : anchor2 - anchor)) + 0;
+
+      // NOTE: Nanoseconds short of the whole months round to them in a large count, keep it under.
+      if (past && whole && rest < 0 === whole > 0 && result === -whole)
+        result *= 1 - Number.EPSILON;
 
       if (result === result) return result;
 
@@ -105,7 +112,7 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
       const out = b.$e > 0 ? 1 : -1;
       const edge = anchor === anchor ? whole : whole - out;
       const [at, next, last] = [0, 1, 2].map((months) => anchorOf(edge - months * out));
-      const part = (out * (b.$e - at!)) / Math.max(out * (at! - next!), out * (next! - last!));
+      const part = (out * (b.$e - at! + past)) / Math.max(out * (at! - next!), out * (next! - last!));
 
       return -(edge + out * Math.min(Math.max(part, 0), 0.999_999)) + 0;
     };
@@ -131,17 +138,37 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
       let result: number;
 
       // NOTE: An unknown unit is `NaN`, a missing one milliseconds.
-      // NOTE: Microseconds and nanoseconds aren't units of `diff`.
-      if (!instance.$v || !other.$v || unit === null || unit === "us" || unit === "ns") return NaN;
+      if (!instance.$v || !other.$v || unit === null) return NaN;
 
       if (unit === "M" || unit === "q" || unit === "y") {
         result = monthDiff(instance, other) / (unit === "M" ? 1 : unit === "q" ? 3 : 12);
       } else {
-        result =
-          (instance.$e -
-            other.$e -
-            (unit === "d" || unit === "w" ? (other.utcOffset() - instance.utcOffset()) * 6e4 : 0)) /
-          ((unit && lengths[unit]) || 1);
+        let gap =
+          instance.$e -
+          other.$e -
+          (unit === "d" || unit === "w" ? (other.utcOffset() - instance.utcOffset()) * 6e4 : 0);
+        let rest = instance.$n - other.$n;
+        const per = unit === "us" ? 1e3 : unit === "ns" ? 1e6 : 0;
+        const size = (unit && lengths[unit]) || 1;
+
+        // NOTE: perf, dates with the same microseconds and nanoseconds are a difference of
+        // milliseconds.
+        if (!rest && !per) {
+          result = gap / size;
+        } else {
+          // NOTE: One sign for both, so the parts truncate on their own.
+          if (gap > 0 && rest < 0) {
+            gap--;
+            rest += 1e6;
+          } else if (gap < 0 && rest > 0) {
+            gap++;
+            rest -= 1e6;
+          }
+
+          // NOTE: The whole part is taken before the parts are added, adding them rounds a large one.
+          if (per) result = gap * per + (float ? rest / (1e6 / per) : Math.trunc(rest / (1e6 / per)));
+          else result = float ? (gap + rest / 1e6) / size : gap / size;
+        }
       }
 
       return (float ? result : Math.trunc(result)) + 0;
@@ -160,7 +187,7 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
         this,
         other.$z === this.$z && other.$k === this.$k
           ? other
-          : Class.create(other.$e, this.$z, this.$l, this.$k),
+          : Class.create(other.$e, this.$z, this.$l, this.$k, other.$n),
         unit,
         options
       );

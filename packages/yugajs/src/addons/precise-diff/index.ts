@@ -39,7 +39,7 @@ declare module "yugajs" {
       largest?: yuga.PreciseUnit | undefined;
 
       /**
-       * The smallest unit, `"millisecond"` by default: the rest is rounded by `roundingMode`
+       * The smallest unit, `"nanosecond"` by default: the rest is rounded by `roundingMode`
        * (`"day"` for "1 year 2 months 3 days").
        */
       smallest?: yuga.PreciseUnit | undefined;
@@ -177,6 +177,8 @@ const names: Partial<Record<yuga.Unit.Short, string>> = {
   m: "minute",
   s: "second",
   ms: "millisecond",
+  us: "microsecond",
+  ns: "nanosecond",
 };
 
 /**
@@ -196,7 +198,7 @@ const reverse: Record<string, string> = {
 };
 
 /**
- * Temporal's rounding modes, any of them leaves whole milliseconds as they are.
+ * Temporal's rounding modes, any of them leaves whole nanoseconds as they are.
  */
 const modes = /^(ceil|floor|expand|trunc|half(Ceil|Floor|Expand|Trunc|Even))$/;
 
@@ -357,11 +359,11 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
         b: yuga.Yuga,
         {
           largest = "year",
-          smallest = "millisecond",
+          smallest = "nanosecond",
           roundingMode = "trunc",
         }: yuga.PreciseDiffOptions
       ): Temporal.Duration | number[] | undefined => {
-        const later = a.$e > b.$e;
+        const later = a.$e > b.$e || (a.$e === b.$e && a.$n > b.$n);
         type Mode = yuga.PreciseDiffOptions["roundingMode"];
 
         const largestUnit = names[factory.$.unit(largest)!]!;
@@ -384,7 +386,13 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
           return undefined;
 
         // NOTE: perf, any rounding leaves whole milliseconds as they are.
-        if (smallestUnit === "millisecond") {
+        // NOTE: The parts are whole milliseconds. They are exact when the dates have the same
+        // microseconds and nanoseconds, with anything else `Temporal` counts and rounds.
+        if (
+          a.$n === b.$n &&
+          order.indexOf(smallestUnit) >= order.indexOf("millisecond") &&
+          order.indexOf(largestUnit) <= order.indexOf("millisecond")
+        ) {
           const span = parts(a, b, largestUnit);
 
           if (span) return span.map((part) => (later ? part : -part) + 0);
@@ -431,11 +439,19 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
        *
        * NOTE: perf, Temporal took 700 ns for its objects.
        */
-      const total = (instance: yuga.Yuga, other: yuga.Yuga, unit: yuga.Unit.Short): number => {
+      const total = (
+        instance: yuga.Yuga,
+        other: yuga.Yuga,
+        unit: yuga.Unit.Short,
+        float?: boolean
+      ): number => {
         const start = <Wall>isoWallOf(other);
         const wall = <Wall>isoWallOf(instance);
         const end = instance.$e;
-        const sign = end < other.$e ? -1 : 1;
+        // NOTE: The microseconds and nanoseconds past those of `other`, which the anchors have, in
+        // milliseconds.
+        const past = (instance.$n - other.$n) / 1e6;
+        const sign = end - other.$e + past < 0 ? -1 : 1;
         const zone = other.$z;
         const days = unit === "w" ? 7 : unit === "d" ? 1 : 0;
         const bound = (count: number): number => {
@@ -458,7 +474,7 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
           let back = 0;
 
           do date[2] = wall[2] - back++ * sign;
-          while ((end - (epoch = fromWall(date, zone))) * sign < 0);
+          while ((end - (epoch = fromWall(date, zone)) + past) * sign < 0);
 
           if (epoch !== epoch) return NaN;
 
@@ -499,7 +515,16 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
 
         // NOTE: Temporal's total is the exact quotient, rounded once (`whole + fraction` would round
         // twice): it is when its numerator is a safe integer (spans under 285,000 years).
-        return Number.isSafeInteger(exact) ? exact / span : NaN;
+        if (!Number.isSafeInteger(exact)) return NaN;
+        if (!past) return exact / span;
+
+        const rest = sign * past;
+
+        if (float) return (exact + rest) / span;
+
+        // NOTE: A fraction of a millisecond short of `exact` takes its last millisecond, adding the
+        // two rounds back to it.
+        return (exact * rest < 0 ? exact - Math.sign(exact) : exact) / span;
       };
 
       const inheritedDiff = previous("diff");
@@ -529,7 +554,7 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
         const from =
           other.$z === this.$z && other.$k === this.$k
             ? other
-            : Class.create(other.$e, this.$z, this.$l, this.$k);
+            : Class.create(other.$e, this.$z, this.$l, this.$k, other.$n);
 
         if (!this.$v || !from.$v) return NaN;
 
@@ -538,9 +563,9 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
         const own = (instance: yuga.Yuga) =>
           instance.$k === calendar.id
             ? instance
-            : Class.create(instance.$e, instance.$z, instance.$l);
+            : Class.create(instance.$e, instance.$z, instance.$l, calendar.id, instance.$n);
         const [now, then] = [own(this), own(from)];
-        let result = total(now, then, unit);
+        let result = total(now, then, unit, float);
 
         if (result !== result) {
           // NOTE: Both are valid, so both are built.
@@ -568,7 +593,15 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
         // instants must not differ by the time zone `other` was made in).
         let that = factory(other);
 
-        if (that.$z !== this.$z) that = this.$z === undefined ? factory(that.$e) : that.tz(this.$z);
+        if (that.$z !== this.$z) {
+          if (this.$z !== undefined) that = that.tz(this.$z);
+          else {
+            // NOTE: The factory's own zone, a number has no microseconds or nanoseconds.
+            const local = factory(that.$e);
+
+            that = Class.create(local.$e, local.$z, local.$l, local.$k, that.$n);
+          }
+        }
 
         if (options !== true) {
           const span = until(this, that, options || {});
@@ -596,7 +629,12 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
 
         // NOTE: The parts to the second (the rest cut off) from the earlier of the two, computed (see
         // `parts`) or Temporal's.
-        let span = this.$v && that.$v ? parts(this, that, "year") : [];
+        // NOTE: As above, the parts in milliseconds are of dates with the same ones past them.
+        let span = !(this.$v && that.$v)
+          ? []
+          : this.$n === that.$n
+            ? parts(this, that, "year")
+            : undefined;
 
         if (!span) {
           const temporal = <Temporal.Duration | undefined>until(this, that, { smallest: "s" });
@@ -624,7 +662,7 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
           hours,
           minutes,
           seconds,
-          firstDateWasLater: this.$e > that.$e,
+          firstDateWasLater: this.$e > that.$e || (this.$e === that.$e && this.$n > that.$n),
         };
       };
 
