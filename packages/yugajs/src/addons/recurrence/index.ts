@@ -5618,6 +5618,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         if (duration !== null) lengths.set(at, unpack(duration));
       }
 
+      // NOTE: The copy of the rule without its cap (`uncapped`) has the lists as they were.
+      uncappedRules.delete(recurrence);
       rule.targets = targets;
       rule.made = made;
       rule.lengths = lengths.size ? lengths : undefined;

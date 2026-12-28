@@ -9987,3 +9987,32 @@ describe("BYWEEKNO at the turn of the year", () => {
     }
   });
 });
+
+describe("overrides past the cap of maximumOccurrences", () => {
+  const start = () => yuga.utc("2024-01-01T09:00:00Z");
+  const options: yugaType.RecurrenceOptions = {
+    frequency: "daily",
+    count: 10,
+    maximumOccurrences: 5,
+    overrides: [{ date: "2024-01-08 09:00", start: "2024-01-08 15:00" }],
+  };
+
+  it("counts them in every search", () => {
+    for (const rule of [
+      yuga.recurrence(options, start()),
+      yuga
+        .recurrence({ ...options, overrides: [] }, start())
+        .move("2024-01-08 09:00", "2024-01-08 15:00"),
+    ]) {
+      const at = (date: yugaType.Yuga | null) => date?.utc().format("DD HH") ?? null;
+
+      expect(rule.contains("2024-01-08T09:00:00Z")).toBe(false);
+      expect(rule.contains("2024-01-08T15:00:00Z")).toBe(true);
+      expect(at(rule.next("2024-01-07T10:00:00Z"))).toBe("08 15");
+      expect(at(rule.previous("2024-01-08T16:00:00Z"))).toBe("08 15");
+      expect(rule.between("2024-01-08T00:00:00Z", "2024-01-08T23:00:00Z").map(at)).toEqual([
+        "08 15",
+      ]);
+    }
+  });
+});
