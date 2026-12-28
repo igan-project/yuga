@@ -1289,3 +1289,15 @@ describe("periods passed to map", () => {
     expect(values.map(create).map(Number)).toEqual(values.map((value) => Number(yuga(value))));
   });
 });
+
+describe("nanoseconds with periods", () => {
+  const nano = base.with(periods);
+
+  it("should keep the moment", () => {
+    const date = nano.periods("2024-05-15T10:00:00.123456789Z", {});
+
+    expect(date.nanosecond()).toBe(789);
+    expect(date.withoutPeriods().nanosecond()).toBe(789);
+    expect(date.add(1, "day").nanosecond()).toBe(789);
+  });
+});

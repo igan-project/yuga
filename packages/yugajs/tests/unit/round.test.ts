@@ -647,3 +647,38 @@ describe("Rounding a date with nanoseconds", () => {
     );
   });
 });
+
+describe("nanoseconds in round", () => {
+  const nano = base.with(round);
+
+  test.prop(
+    [
+      fc.bigInt({ min: -(10n ** 19n), max: 10n ** 19n }),
+      fc.constantFrom<["millisecond" | "second" | "minute" | "microsecond" | "nanosecond", number]>(
+        ["nanosecond", 1],
+        ["nanosecond", 100],
+        ["microsecond", 1],
+        ["microsecond", 250],
+        ["millisecond", 1],
+        ["second", 15],
+        ["minute", 1]
+      ),
+      fc.constantFrom<["round" | "floor" | "ceil", "halfExpand" | "floor" | "ceil"]>(
+        ["round", "halfExpand"],
+        ["floor", "floor"],
+        ["ceil", "ceil"]
+      ),
+    ],
+    { numRuns: 500 }
+  )("should be Temporal's", (nanoseconds, [unit, step], [method, mode]) => {
+    const expected = Temporal.Instant.fromEpochNanoseconds(nanoseconds).toZonedDateTimeISO("UTC");
+    const rounded = expected.round({
+      smallestUnit: unit,
+      roundingIncrement: step,
+      roundingMode: mode,
+    });
+    const date = nano.utc(expected.toInstant());
+
+    expect(date[method](step, unit).toTemporal()!.epochNanoseconds).toBe(rounded.epochNanoseconds);
+  });
+});

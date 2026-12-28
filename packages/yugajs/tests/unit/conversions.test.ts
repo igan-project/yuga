@@ -82,3 +82,12 @@ describe("Conversions addon", () => {
     expect(instance.toPlainDate).toBeUndefined();
   });
 });
+
+describe("nanoseconds in conversions", () => {
+  const nano = base.with(conversions);
+
+  it("should give the Temporal.Instant of toTemporal", () => {
+    for (const text of ["2024-05-15T10:00:00.123456789Z", "1969-12-31T23:59:59.999999999Z"])
+      expect(nano.utc(text).toInstant()!.toString()).toBe(text);
+  });
+});

@@ -1018,3 +1018,11 @@ describe("The words of a locale's own long and medium dates", () => {
     expect(yuga.parseFormat("4 בינואר 2026", { locale: "he" })).toBeNull();
   });
 });
+
+describe("the format of a long fraction", () => {
+  const nano = base.with(parseFormat);
+
+  it("should have an S for each digit", () => {
+    expect(nano.parseFormat("2024-05-15 10:00:00.123456")).toBe("YYYY-MM-DD HH:mm:ss.SSSSSS");
+  });
+});

@@ -207,6 +207,12 @@ const tokensMap: Record<string, string> = {
   m: "(\\d{1,2})",
   ss: "(\\d{2})",
   s: "(\\d{1,2})",
+  SSSSSSSSS: "(\\d{9})",
+  SSSSSSSS: "(\\d{8})",
+  SSSSSSS: "(\\d{7})",
+  SSSSSS: "(\\d{6})",
+  SSSSS: "(\\d{5})",
+  SSSS: "(\\d{4})",
   SSS: "(\\d{3})",
   SS: "(\\d{2})",
   S: "(\\d)",
@@ -438,6 +444,12 @@ const tokenIndexes: Record<string, number> = {
   ss: 5,
   s: 5,
   SSS: 6,
+  SSSS: 6,
+  SSSSS: 6,
+  SSSSSS: 6,
+  SSSSSSS: 6,
+  SSSSSSSS: 6,
+  SSSSSSSSS: 6,
 };
 
 /**
@@ -471,6 +483,8 @@ const fromMatch = (
   { $, create }: Context,
   locale: yuga.Locale | undefined
 ): number => {
+  // NOTE: The config is one per instance, a format before this one may have left some.
+  (<{ $n?: number }>config).$n = 0;
   const wall: (number | undefined)[] = [];
 
   written = undefined;
@@ -493,6 +507,12 @@ const fromMatch = (
       // NOTE: A zero month or day is one the format doesn't have (the first, or today's without a
       // year), the same as Day.js. "00" doesn't roll back, strict parsing still rejects it.
       wall[at] = value ? value - +(at === 1) : undefined;
+    } else if (at === 6 && raw.length > 3) {
+      // NOTE: The milliseconds, and the nanoseconds past them for the instance (see core).
+      const digits = raw.padEnd(9, "0");
+
+      wall[6] = +digits.slice(0, 3);
+      (<{ $n?: number }>config).$n = +digits.slice(3);
     } else if (at !== undefined) {
       wall[at] = value;
     } else if (token === "X" || token === "x") {
@@ -652,7 +672,13 @@ const parseOne = (
 
   return String(config.parsable) ===
     (<yuga.Yuga<Id>>(
-      create(epoch, timeZone, $.localeOf(config).name, $.calendar.chronology?.(config))
+      create(
+        epoch,
+        timeZone,
+        $.localeOf(config).name,
+        $.calendar.chronology?.(config),
+        (<{ $n?: number }>config).$n
+      )
     )).format(strict)
     ? epoch
     : NaN;
@@ -717,6 +743,7 @@ export const customParseFormat: Addon<undefined, Id> = defineAddon<undefined, Id
         // (`undefined`) reads nothing, the same as core without the addon.
         let first = NaN;
         let offset: typeof $.offset;
+        let nanoseconds: number | undefined;
 
         if (Array.isArray(format)) {
           for (const item of format) {
@@ -728,11 +755,15 @@ export const customParseFormat: Addon<undefined, Id> = defineAddon<undefined, Id
             if (first !== first) {
               first = epoch;
               offset = $.offset;
+              nanoseconds = (<{ $n?: number }>config).$n;
             }
           }
         }
 
-        if (first === first) $.offset = offset;
+        if (first === first) {
+          $.offset = offset;
+          (<{ $n?: number }>config).$n = nanoseconds;
+        }
 
         return first;
       },

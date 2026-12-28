@@ -105,9 +105,10 @@ const each = (
  */
 const parse = (
   factory: yugaType.Factory,
-  { parsable }: yugaType.Config,
+  config: yugaType.Config,
   timeZone: string | undefined
 ): number => {
+  const { parsable } = config;
   // NOTE: The handler of `Temporal.PlainDateTime` calls this, `Parsable` has no such type.
   const plain = <typeof parsable & Temporal.PlainDateTime>parsable;
   // NOTE: The fields of other calendars (Hebrew, …) aren't the ISO wall clock.
@@ -119,7 +120,12 @@ const parse = (
     minute = 0,
     second = 0,
     millisecond = 0,
+    microsecond = 0,
+    nanosecond = 0,
   } = plain.calendarId === "iso8601" ? plain : plain.withCalendar("iso8601");
+
+  // NOTE: Core takes them from the config.
+  (<{ $n?: number }>config).$n = microsecond * 1e3 + nanosecond;
 
   return factory.$.fromWall([year, month - 1, day, hour, minute, second, millisecond], timeZone);
 };
@@ -209,13 +215,14 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
 
         const values: Partial<Record<string, number>> = {};
 
+        // NOTE: A serialized Firestore timestamp (`{ seconds, nanoseconds }`), no values by unit.
+        if ("seconds" in parsable && "nanoseconds" in parsable) return NaN;
+
         for (const key of keys) {
           // NOTE: `day` and `d` are the date inside objects (Day.js renames `date` to `day`).
           const unit = factory.$.unit(key);
 
-          // NOTE: Microseconds and nanoseconds aren't keys of an object, the same as another one.
-          if (unit && unit !== "us" && unit !== "ns")
-            values[unit === "d" ? "D" : unit] = (<Record<string, number>>parsable)[key];
+          if (unit) values[unit === "d" ? "D" : unit] = (<Record<string, number>>parsable)[key];
           // NOTE: An object with another key is from somewhere else (a serialized Firestore
           // timestamp), reading a part of it would be a wrong date. Day.js ignores the key.
           else if ((<Record<string, number | undefined>>parsable)[key] !== undefined) return NaN;
@@ -227,6 +234,12 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
         // `yugajs/addons/chronology`).
         const now = (): number[] => factory.$.isoWallOf(Class.create(Date.now(), timeZone));
         const { y: year, M: month, D: day } = values;
+        // NOTE: Past 999 they carry into the larger fields, as the others. A fraction is dropped.
+        const finer = Math.trunc(values["us"] || 0) * 1e3 + Math.trunc(values["ns"] || 0);
+        const carry = Math.floor(finer / 1e6);
+
+        (<{ $n?: number }>config).$n = finer - carry * 1e6;
+
         return factory.$.fromWall(
           [
             year || now()[0]!,
@@ -235,7 +248,7 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
             values["h"] || 0,
             values["m"] || 0,
             values["s"] || 0,
-            values["ms"] || 0,
+            (values["ms"] || 0) + carry,
           ],
           timeZone
         );
@@ -244,23 +257,15 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
       // NOTE: `values &&`: `null` has no constructor either, core reads it as a number.
       add: (instance, values: yugaType.AllUnitValues, sign) =>
         values &&
-        each(
-          <Instance>instance,
-          values,
-          // NOTE: Microseconds and nanoseconds aren't keys of an object, the same as when one is
-          // read.
-          (chain, number, key) => {
-            const unit = factory.$.unit(key);
-
-            return chain.add(unit === "us" || unit === "ns" ? NaN : number, key);
-          },
-          sign
-        ),
+        each(<Instance>instance, values, (chain, number, key) => chain.add(number, key), sign),
       // NOTE: A handler rather than a wrapper of `Yuga.prototype.set`: a `set` of a unit (and every
       // unit setter) doesn't pay for objects, and the order addons are installed in can't matter.
       set: (instance, values: yugaType.AllUnitValues) =>
         values &&
-        each(<Instance>instance, values, (chain, number, key) => chain.set(key, number), 1),
+        // NOTE: A Firestore timestamp again, see `parse`.
+        ("seconds" in values && "nanoseconds" in values
+          ? (<Instance>instance).add(NaN)
+          : each(<Instance>instance, values, (chain, number, key) => chain.set(key, number), 1)),
     });
   },
   [setters]

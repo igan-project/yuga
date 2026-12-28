@@ -1,3 +1,4 @@
+import { yuga as base } from "@/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
@@ -1876,5 +1877,26 @@ describe("toISOString without an exponent", () => {
     );
     expect(yuga.duration("-PT0.000000001S").toString()).toBe("-PT0.000000001S");
     expect(yuga.duration({ seconds: 1e-7 }).format("s")).toBe("0.0000001");
+  });
+});
+
+describe("durations under a millisecond", () => {
+  const nano = base.with(duration);
+
+  it("should move a date the same way forward and back", () => {
+    const date = nano.utc(0);
+
+    for (const value of [
+      nano.duration(0.001, "ms"),
+      nano.duration(1, "us"),
+      nano.duration({ microseconds: 1 }),
+    ]) {
+      expect(date.add(value).toISOString()).toBe("1970-01-01T00:00:00.000001Z");
+      expect(date.subtract(value).toISOString()).toBe("1969-12-31T23:59:59.999999Z");
+    }
+
+    expect(date.add(nano.duration("PT1.000000001S")).toISOString()).toBe(
+      "1970-01-01T00:00:01.000000001Z"
+    );
   });
 });

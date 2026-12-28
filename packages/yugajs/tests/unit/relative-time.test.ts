@@ -1,3 +1,4 @@
+import { yuga as base } from "@/index.js";
 import { format as formatAddon } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
 // cspell:ignore heures heure Stunden dans mois demain hier dernier gestern Wochen hanidec fullwide
@@ -939,4 +940,15 @@ describe("word packs of relative words (#444)", () => {
       // cspell:enable
     }
   );
+});
+
+describe("nanoseconds in relative time", () => {
+  const nano = base.with(relativeTime);
+
+  it("should tell the past from the future within a millisecond", () => {
+    const date = nano.utc("2024-05-15T10:00:00.000000500Z");
+
+    expect(date.from("2024-05-15T10:00:00Z")).toBe("in a few seconds");
+    expect(nano.utc("2024-05-15T10:00:00Z").from(date)).toBe("a few seconds ago");
+  });
 });
