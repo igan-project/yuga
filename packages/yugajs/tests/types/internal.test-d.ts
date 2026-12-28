@@ -10,6 +10,8 @@ import { yuga } from "yugajs";
 const day = yuga("2024-05-15 10:20");
 
 export const values: yuga.Fields.Values = {
+  ns: 0,
+  us: 0,
   ms: 0,
   s: 0,
   m: 20,

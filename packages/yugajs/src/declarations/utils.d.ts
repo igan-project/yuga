@@ -530,7 +530,8 @@ declare module "yugajs" {
 
       /**
        * Rewrites a string parsable before `parse` reads it (Day.js's `preparse`), unset by default.
-       * The config keeps the string as given. Set it with `hook`.
+       * The config keeps the string as given. Set it with `hook`. It can run more than once for a
+       * string, so it must return the same for the same input.
        */
       preparse?: (input: string, config: Config) => string;
 
