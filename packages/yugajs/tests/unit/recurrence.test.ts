@@ -3713,10 +3713,12 @@ describe("Durations (#302)", () => {
 
 // NOTE: rrule-temporal's `toText` writes "9 AM" for a time on the hour where yuga's `LT` is
 // "9:00 AM" (it has no minutes only when all of them are 0), "9:30:00 AM" in a list with a time on
-// the hour, and its spaces are narrow no-break ones. All are normalized before comparing.
+// the hour, and its spaces are narrow no-break ones. It has no "the" before a numbered weekday
+// ("on last Friday"). All are normalized before comparing.
 const same = (text: string) =>
   text
     .replace(/\s+/g, " ")
+    .replace(/\bthe (?=(?:\d+\p{L}{2}(?: to last)?|last) \p{Lu}\p{L}*day)/gu, "")
     .replace(/(?<![:\d])(\d{1,2}) (AM|PM)/g, "$1:00 $2")
     .replace(/(\d:\d\d):00 /g, "$1 ");
 const spaced = (value: string) => value.replace(/\s/g, " ");
@@ -3783,6 +3785,34 @@ describe("humanize (#388)", () => {
     }
   });
 
+  it.each<[string, Parameters<typeof yuga.recurrence>[0]]>([
+    [
+      "every month on the last Friday",
+      { frequency: "monthly", byDay: { weekday: "friday", nth: -1 } },
+    ],
+    [
+      "every month on the 1st Friday",
+      { frequency: "monthly", byDay: { weekday: "friday", nth: 1 } },
+    ],
+    [
+      "every month on the 2nd to last Friday",
+      { frequency: "monthly", byDay: { weekday: "friday", nth: -2 } },
+    ],
+    [
+      "every year on the 2nd Monday and the last Friday in March",
+      {
+        frequency: "yearly",
+        byMonth: 3,
+        byDay: [
+          { weekday: "monday", nth: 2 },
+          { weekday: "friday", nth: -1 },
+        ],
+      },
+    ],
+  ])('should write "the" before a numbered weekday: %s', (text, rule) => {
+    expect(yuga.recurrence(rule, yuga.utc("2024-01-01")).humanize({ zone: false })).toBe(text);
+  });
+
   it("should differ from toText only where documented", () => {
     const rule = yuga.recurrence(
       "DTSTART;TZID=America/New_York:20250106T093000\nRRULE:FREQ=MONTHLY;BYDAY=-2FR,-1MO;BYMONTHDAY=-3,2"
@@ -3792,7 +3822,7 @@ describe("humanize (#388)", () => {
     // to last". Both put the positions from the start of the period first, in the order given, yuga's
     // sorted: positive ones, then negative ones.
     expect(rule.humanize()).toBe(
-      "every month on 2nd to last Friday and last Monday on the 2nd and 3rd to last day of the month at 9:30 AM EST"
+      "every month on the 2nd to last Friday and the last Monday on the 2nd and 3rd to last day of the month at 9:30 AM EST"
     );
     // NOTE: toText writes "week starts on" when the rule has a `WKST`, yuga when it isn't Monday
     // (the default is not told from a `WKST=MO`).
@@ -3837,7 +3867,7 @@ describe("humanize (#388)", () => {
     // ones of the English locales, any other writes the names, units, times and dates of the locale
     // alone.
     expect(spaced(rule.locale("en-gb").humanize({ start: true }))).toBe(
-      "every 2 months on 2nd Tuesday in March and May at 09:30 GMT+1 starting from 6 January 2025 until 31 December 2027"
+      "every 2 months on the 2nd Tuesday in March and May at 09:30 GMT+1 starting from 6 January 2025 until 31 December 2027"
     );
     expect(spaced(rule.locale("fr").humanize({ start: true, zone: false }))).toBe(
       "2 mois · 2 mardi · mars et mai · 09:30 · ≥ 6 janvier 2025 · ≤ 31 décembre 2027"
@@ -3857,7 +3887,7 @@ describe("humanize (#388)", () => {
       "شهران · 2 الثلاثاء · مارس ومايو · 9:30 ص · ≤ 31 ديسمبر 2027"
     );
     expect(spaced(rule.locale("en").humanize({ zone: false }))).toBe(
-      "every 2 months on 2nd Tuesday in March and May at 9:30 AM until December 31, 2027"
+      "every 2 months on the 2nd Tuesday in March and May at 9:30 AM until December 31, 2027"
     );
 
     // NOTE: No comma after the Arabic month, as in Chromium and Firefox (WebKit has one in `Intl`).
@@ -3939,7 +3969,7 @@ describe("humanize (#388)", () => {
 
   it("should fall back to English for each word a locale doesn't have", () => {
     const text = "DTSTART;TZID=UTC:20250106T093000\nRRULE:FREQ=WEEKLY;BYDAY=MO,-2FR";
-    const english = "every week on Monday and 2nd to last Friday at 9:30 AM";
+    const english = "every week on Monday and the 2nd to last Friday at 9:30 AM";
     const cases: [object, string][] = [
       [{ recurrence: { on: undefined, at: undefined } }, english],
       [{ recurrence: undefined }, english],
@@ -6826,8 +6856,8 @@ describe("humanize in the language packs (#491)", () => {
       "every day",
       "every week on Monday and Wednesday",
       "every month on the 15th day of the month",
-      "every month on 2nd Monday",
-      "every month on last Friday",
+      "every month on the 2nd Monday",
+      "every month on the last Friday",
       "every year in March",
       "every 2 weeks on Monday",
       "every day for 10 times",

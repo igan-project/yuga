@@ -22,7 +22,7 @@ const words: yugaType.RecurrenceWords = {
   from: "starting from {date}",
   until: "until {date}",
   count: { one: "for {n} time", other: "for {n} times" },
-  nth: "{ordinal} {day}",
+  nth: "the {ordinal} {day}",
   last: "last",
   toLast: "{ordinal} to last",
   weekStart: "week starts on {day}",
