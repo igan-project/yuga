@@ -1,5 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
-import { Cache, fieldsAt, type Writable } from "../../internal.js";
+import { fieldsAt, type Writable } from "../../internal.js";
 import { locales } from "yugajs/addons/locales";
 import { format as formatAddon } from "yugajs/addons/format";
 import { dayOf, isoOf } from "./days.js";
@@ -1285,7 +1285,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: An unknown calendar is ignored, the copy keeps the instance's.
       return id === undefined
         ? this.$k
-        : Yuga.create(this.$e, this.$z, this.$l, canonical(id) || this.$k, Cache.built(this));
+        : Yuga.create(this.$e, this.$z, this.$l, canonical(id) || this.$k);
     } as yuga.Yuga<Id>["chronology"];
 
     // NOTE: An unknown calendar is ignored, the result is the same factory.

@@ -287,7 +287,7 @@ describe("Plain inputs", () => {
 
       expect(+instance).toBe(zoned.epochMilliseconds);
       expect(instance.$z).toBe("Asia/Kathmandu");
-      expect(instance.$T).toBe(zoned);
+      expect(instance.$T?.equals(zoned)).toBe(true);
       expect([instance.hour(), instance.minute(), instance.utcOffset()]).toEqual([10, 20, 345]);
       expect(yuga(zoned, { zone: "UTC" }).hour()).toBe(4);
     });

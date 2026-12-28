@@ -12,7 +12,6 @@ import moment from "moment";
 import momentRound from "moment-round/src/moment-round.js?raw";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
-import { temporalCache } from "./helpers.js";
 
 dayjs.extend(utc);
 dayjs.extend(roundPlugin);
@@ -222,16 +221,6 @@ describe("round", () => {
     expect(zoned("2024-10-06T01:55", "Australia/Lord_Howe").round(15, "minute").format()).toBe(
       "2024-10-06T02:30:00+11:00"
     );
-  });
-
-  it("should build no Temporal value away from a transition", () => {
-    for (const zone of ["UTC", "+05:30", "Europe/Berlin", undefined]) {
-      const instance = at(Date.UTC(2024, 4, 15, 10, 7, 30), zone);
-      const rounded = instance.round(15, "minute");
-
-      expect(temporalCache(instance)).toBeUndefined();
-      expect(temporalCache(rounded)).toBeUndefined();
-    }
   });
 
   it("should round past the range of dates to invalid", () => {
