@@ -1841,13 +1841,13 @@ describe("fractions of calendar parts", () => {
   });
 
   it.each([
-    yuga.duration(36, "hours"),
-    yuga.duration(129_600_000),
-    yuga.duration(1.5, "days"),
-    yuga.duration(0.5, "months"),
-    yuga.duration({ hours: 1.5 }),
-    yuga.duration("PT36H"),
-  ])("should add %s as its milliseconds", (amount) => {
+    ["36 hours", yuga.duration(36, "hours")],
+    ["129600000 ms", yuga.duration(129_600_000)],
+    ["1.5 days", yuga.duration(1.5, "days")],
+    ["0.5 months", yuga.duration(0.5, "months")],
+    ["{ hours: 1.5 }", yuga.duration({ hours: 1.5 })],
+    ["PT36H", yuga.duration("PT36H")],
+  ] as const)("should add %s as its milliseconds", (_, amount) => {
     const date = yuga("2024-05-15T00:00:00Z").utc();
 
     expect(+date.add(amount)).toBe(+date + amount.asMilliseconds());
