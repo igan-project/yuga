@@ -1087,7 +1087,7 @@ describe("A weekday and the marks of the numbers", () => {
       });
 
       expect(wrong).toEqual([]);
-      expect(local.parseFormat(local.utc(days[0]!).format("LLLL"))).toContain("dddd");
+      expect(local.parseFormat(local.utc("2024-01-01").format("LLLL"))).toContain("dddd");
     }
   );
 

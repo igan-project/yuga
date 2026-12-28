@@ -64,6 +64,7 @@ const isImpossible = (match: RegExpExecArray): boolean => {
   // NOTE: perf, the fields are two digits each, compared as strings: converting them all costs
   // ~90 ns. A field left out (`undefined`) is never past a limit.
   return (
+    match[1] == "-000000" ||
     match[2] === "00" ||
     match[2]! > "12" ||
     day === "00" ||
