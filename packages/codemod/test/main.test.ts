@@ -211,7 +211,7 @@ describe("main", () => {
   test.each([
     ["both paths", ["src", "src/build"], `{ "type": "module" }\n`],
     ["the skipped folder alone", ["src/build"], `{ "type": "module" }\n`],
-    ["the skipped folder, no package.json", ["src/build"], undefined],
+    ["both paths, no package.json", ["src", "src/build"], undefined],
   ])("main adds to an earlier run's module when run again on %s", async (name, again, json) => {
     const root = repo(`again ${name}`.replaceAll(/\W+/g, "-"), false);
     rmSync(`${root}/package.json`);
@@ -227,13 +227,74 @@ describe("main", () => {
     expect(read(`${root}/src/build/setup.js`)).toContain(`from "../yuga.js"`);
   });
 
-  test("main finds a module an earlier run wrote into a skipped folder that is imported", async () => {
+  test("main doesn't reuse a module in a skipped folder, imported or not", async () => {
     const root = repo("earlier-skipped", false);
     await codemod(`${root}/src/build`);
+    const earlier = read(`${root}/src/build/yuga.js`);
     write(root, "src/app.js", `import "./build/yuga.js";\n${dayjsFile(["duration"])}`);
     await codemod(`${root}/src`);
-    expect(read(`${root}/src/build/yuga.js`)).toContain("duration");
-    expect(existsSync(`${root}/src/yuga.js`)).toBe(false);
+    expect(read(`${root}/src/yuga.js`)).toContain("duration");
+    expect(read(`${root}/src/build/yuga.js`)).toBe(earlier);
+  });
+
+  test.each([
+    ["a test folder", "test", "src"],
+    ["a compiled folder kept from a build", "out", "scripts"],
+  ])("main writes its own module rather than import one of %s", async (name, other, later) => {
+    const root = `${folder}/unrelated-${other}`;
+    write(root, "package.json", `{ "type": "module" }\n`);
+    write(root, `${other}/a.js`, dayjsFile());
+    await codemod(`${root}/${other}`);
+    const earlier = read(`${root}/${other}/yuga.js`);
+    const file = write(root, `${later}/b.js`, dayjsFile(["duration"]));
+    await codemod(`${root}/${later}`);
+    expect(read(file)).toContain(`from "./yuga.js"`);
+    expect(read(`${root}/${later}/yuga.js`)).toContain("duration");
+    expect(read(`${root}/${other}/yuga.js`)).toBe(earlier);
+  });
+
+  test.each([
+    ["at the package's root", `{ "type": "module" }\n`, "a.js", "yuga.js", "../../yuga.js"],
+    ["in a parent folder", `{ "type": "module" }\n`, "src/a.js", "src/yuga.js", "../yuga.js"],
+    ["in the folder given, no package.json", undefined, "a.js", "yuga.js", "../../yuga.js"],
+  ])("main adds to an earlier module %s", async (name, json, first, module, specifier) => {
+    const root = `${folder}/${`parent ${name}`.replaceAll(/\W+/g, "-")}`;
+    write(root, first, dayjsFile());
+    if (json !== undefined) {
+      write(root, "package.json", json);
+    }
+    await codemod(root);
+    const file = write(root, "src/more/b.js", dayjsFile(["duration"]));
+    await codemod(json === undefined ? root : `${root}/src/more`);
+    expect(read(file)).toContain(`from "${specifier}"`);
+    expect(read(`${root}/${module}`)).toContain("duration");
+    expect(existsSync(`${root}/src/more/yuga.js`)).toBe(false);
+  });
+
+  test.each([
+    ["a sibling under an ancestor package", "siteA", "siteB", true],
+    ["a module above the package", ".", "site", false],
+  ])("main doesn't take %s", async (name, first, later, ancestor) => {
+    const root = `${folder}/${name.replaceAll(/\W+/g, "-")}`;
+    write(root, `${first}/a.js`, dayjsFile());
+    await codemod(`${root}/${first}`);
+    const earlier = read(`${root}/${first}/yuga.js`);
+    write(root, ancestor ? "package.json" : `${later}/package.json`, `{ "type": "module" }\n`);
+    const file = write(root, `${later}/b.js`, dayjsFile(["duration"]));
+    await codemod(`${root}/${later}`);
+    expect(read(file)).toContain(`from "./yuga.js"`);
+    expect(read(`${root}/${first}/yuga.js`)).toBe(earlier);
+  });
+
+  test("main looks no higher than the folder given without a package.json", async () => {
+    const root = `${folder}/bounded`;
+    write(root, "a.js", dayjsFile());
+    await codemod(root);
+    const earlier = read(`${root}/yuga.js`);
+    const file = write(root, "sub/b.js", dayjsFile(["duration"]));
+    await codemod(`${root}/sub`);
+    expect(read(file)).toContain(`from "./yuga.js"`);
+    expect(read(`${root}/yuga.js`)).toBe(earlier);
   });
 
   test("main looks for an earlier module past a folder it can't read", async () => {
@@ -1075,6 +1136,20 @@ describe("main, a module for each package", () => {
     await codemod(`${root}/packages/a`, `${root}/packages/b`);
     expect(read(`${root}/packages/c/yuga.ts`)).toContain("duration");
     expect(existsSync(`${root}/packages/a/yuga.ts`)).toBe(false);
+  });
+
+  test("a later run over a folder of a package adds to that package's module", async () => {
+    const root = workspace("per-package-folder", {
+      "packages/a/src/index.ts": plain("dayjs()"),
+      "packages/b/src/index.ts": plain("dayjs()"),
+    });
+    await codemod(`${root}/packages`);
+    const other = read(`${root}/packages/a/src/yuga.ts`);
+    write(root, "packages/b/src/more/x.ts", `${plugin("duration")}export const x = dayjs();\n`);
+    await codemod(`${root}/packages/b/src/more`);
+    expect(read(`${root}/packages/b/src/yuga.ts`)).toContain("duration");
+    expect(read(`${root}/packages/a/src/yuga.ts`)).toBe(other);
+    expect(existsSync(`${root}/packages/b/src/more/yuga.ts`)).toBe(false);
   });
 
   test("--module is its own package's module only", async () => {

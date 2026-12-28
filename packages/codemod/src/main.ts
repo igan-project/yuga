@@ -60,16 +60,24 @@ const checkIgnore = (folder: string, paths: string[]) =>
 // NOTE: 0 is some ignored, 1 none, anything else is no answer.
 const answered = ({ status }: { status: number | null }): boolean => status === 0 || status === 1;
 
+// NOTE: With a submodule in the way every walk asks folder by folder: each answer is kept for the run.
+const ignoredPaths = new Map<string, boolean | undefined>();
+
 /**
  * Whether git ignores `path`, asked of its repository and then of its parent folder, which is a
  * submodule's own for a path inside one. `undefined` when neither answers.
  */
 const isIgnored = (root: string, path: string): boolean | undefined => {
+  const key = join(root, path);
+  if (ignoredPaths.has(key)) {
+    return ignoredPaths.get(key);
+  }
   let git = checkIgnore(root, [path]);
   if (!answered(git)) {
     git = checkIgnore(dirname(join(root, path)), [basename(path)]);
   }
-  return answered(git) ? git.status === 0 : undefined;
+  ignoredPaths.set(key, answered(git) ? git.status === 0 : undefined);
+  return ignoredPaths.get(key);
 };
 
 /**
@@ -315,57 +323,47 @@ const isGenerated = (file: string): boolean => {
   return source !== undefined && source.split("\n").some((line) => line.trim() === header);
 };
 
+const isWithin = (path: string, folder: string): boolean => path.startsWith(join(folder, sep));
+
 /**
- * The module an earlier run wrote for the package in `home` (without a `package.json`: in the run
- * or above `file`), whatever paths this run got: a second module would leave the first without the
- * addons of this one. A skipped build folder counts when the package's code imports from it, so it
- * is source, not a compiled copy.
+ * The files of `folder` itself that are modules the codemod wrote, by name.
  */
-const earlierModule = (home: string, file: string, files: string[]): string | undefined => {
-  const left = new Set<string>();
-  // NOTE: Wider than the run's paths: a folder there that can't be read doesn't fail the run.
-  const walked = (): string[] => {
-    try {
-      return filesOf([home], left);
-    } catch {
-      return [];
-    }
-  };
-  const own = home
-    ? [...walked(), ...files].filter((path) => packageOf(path) === home)
-    : [
-        ...files,
-        ...foldersUp(dirname(file)).flatMap((folder) =>
-          ["yuga.ts", "yuga.js"]
-            .map((name) => join(folder, name))
-            .filter((path) => existsSync(path))
-        ),
-      ];
-  const found = own.filter(isGenerated);
-  if (found.length === 0 && left.size > 0) {
-    const imported = own.flatMap((path) =>
-      specifiersOf(sourcesOf([path])[0] ?? "").flatMap(
-        (specifier) => resolveImport(path, specifier) ?? []
-      )
-    );
-    const sources = [...left].filter((folder) =>
-      imported.some((path) => path.startsWith(`${folder}${sep}`))
-    );
-    found.push(...filesOf(sources).filter(isGenerated));
+const generatedIn = (folder: string): string[] => {
+  let names: string[];
+  try {
+    names = readdirSync(folder);
+  } catch {
+    return [];
   }
-  // NOTE: Of several, the nearest to `file`, then as `firstInstall` orders them.
-  const shared = (path: string): number => {
-    const folders = dirname(file).split(sep);
-    const other = dirname(path).split(sep);
-    const differs = folders.findIndex((name, index) => other[index] !== name);
-    return differs === -1 ? folders.length : differs;
-  };
-  const nearest = Math.max(...found.map(shared));
-  return firstInstall(
-    found
-      .filter((path) => shared(path) === nearest)
-      .map((path) => ({ file: path, line: 0, conditional: false }))
-  )?.file;
+  return names
+    .toSorted()
+    .map((name) => join(folder, name))
+    .filter((path) => extensions.test(path) && isGenerated(path));
+};
+
+/**
+ * The module an earlier run wrote that `importers` can share: in the folder that holds them all, or
+ * the nearest one above it, up to their package's (without a `package.json`: up to the folder of
+ * `paths` that holds them). Other folders aren't looked into: a module there belongs to other code
+ * (tests, compiled copies, another project).
+ */
+const earlierModule = (importers: string[], paths: string[]): string | undefined => {
+  const folders = foldersUp(dirname(importers[0]!));
+  const common = folders.find((folder) => importers.every((file) => isWithin(file, folder)))!;
+  const top =
+    packageOf(join(common, "package.json")) ||
+    (paths
+      .map((path) => resolve(path))
+      .filter((path) => isWithin(common, path))
+      .toSorted()[0] ??
+      common);
+  for (const folder of foldersUp(common)) {
+    const [module] = generatedIn(folder);
+    if (module !== undefined || folder === top) {
+      return module;
+    }
+  }
+  return undefined;
 };
 
 /**
@@ -457,7 +455,8 @@ const perPackage = (
   installs: readonly Install[],
   users: readonly Install[],
   wrappers: Wrappers,
-  given: string | undefined
+  given: string | undefined,
+  paths: string[]
 ): {
   plans: Plan[];
   modules: Record<string, string>;
@@ -507,10 +506,14 @@ const perPackage = (
     if (first === undefined) {
       continue;
     }
+    const importers = [
+      ...mine(users.filter(({ file }) => direct.has(file))),
+      ...mine(installs.filter(({ needed }) => !needed)),
+    ].map(({ file }) => file);
     const module =
       given !== undefined && packageOf(given) === home
         ? given
-        : (earlierModule(home, first.file, files) ??
+        : (earlierModule(importers.length > 0 ? importers : [first.file], paths) ??
           placeOf(
             first.file,
             files.filter((file) => packageOf(file) === home),
@@ -684,6 +687,7 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
 
   // NOTE: The module is next to the first `extend` call, or where `--module` says. With no `extend`
   // it is next to the first file that uses Day.js: Day.js's core methods are addons in yugajs.
+  ignoredPaths.clear();
   const left = new Set<string>();
   const files = filesOf(positionals, left);
   // NOTE: One passed by name too was read.
@@ -706,14 +710,21 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
   let foreign: Record<string, Record<string, string>> | undefined;
   let module: string | undefined;
   if (several) {
-    ({ plans, modules, foreign } = perPackage(files, installs, users, wrappers, given));
+    ({ plans, modules, foreign } = perPackage(
+      files,
+      installs,
+      users,
+      wrappers,
+      given,
+      positionals
+    ));
     module = plans.length === 1 ? plans[0]!.module : undefined;
   } else if (uses) {
-    const first = firstInstall(installs.filter(({ needed }) => !needed)) ?? firstInstall(users);
+    const extending = installs.filter(({ needed }) => !needed);
+    const first = firstInstall(extending) ?? firstInstall(users);
+    const importers = [...extending, ...users].map(({ file }) => file);
     module =
-      given ??
-      (first &&
-        (earlierModule(packageOf(first.file), first.file, files) ?? placeOf(first.file, files)));
+      given ?? (first && (earlierModule(importers, positionals) ?? placeOf(first.file, files)));
     if (module !== undefined) {
       plans = [{ module, installs }];
     }

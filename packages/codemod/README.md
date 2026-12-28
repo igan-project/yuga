@@ -91,9 +91,12 @@ export type Yuga = ReturnType<typeof yuga>;
   one in the module of each package that may share it.
 - The import of the module ends as the file's own relative imports do, else as its `tsconfig.json`
   needs: `./yuga.js` in an ES module of a `node16` or `nodenext` project, `./yuga` for a bundler.
-- A later run adds the missing addons to the module an earlier run wrote for the package, and writes
-  no second one. A module you wrote is never changed: the run lists the addons to add and exits
-  with 1. So does a generated module you edited past adding to, which also gets a TODO naming them.
+- A later run adds the missing addons to the module an earlier run wrote, when that module is in the
+  folder that holds all the files that will import it, or in one above it, up to the one with their
+  `package.json` (without one: up to the folder you name). A module elsewhere, such as in `test/`
+  next to `src/`, or in a skipped folder, isn't reused: the run writes its own.
+- A module you wrote is never changed: the run lists the addons to add and exits with 1. So does a
+  generated module you edited past adding to, which also gets a TODO naming them.
 - A plugin's config is copied as written. If it uses a local variable, import it in the module.
 
 ## What it rewrites
