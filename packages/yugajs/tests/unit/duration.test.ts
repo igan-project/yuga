@@ -1853,3 +1853,28 @@ describe("fractions of calendar parts", () => {
     expect(+date.add(amount)).toBe(+date + amount.asMilliseconds());
   });
 });
+
+describe("toISOString without an exponent", () => {
+  const values = [1e-9, 1.5e-7, 123e-12, 1e21, 2.5e22];
+
+  it.each(
+    ["years", "months", "days", "hours", "minutes", "seconds"].flatMap((part) =>
+      values.flatMap((value) => [value, -value].map((signed) => [part, signed] as const))
+    )
+  )("should write %s: %d in plain digits and read it back", (part, value) => {
+    const amount = yuga.duration({ [part]: value });
+    const text = amount.toISOString();
+
+    expect(text).not.toMatch(/e/i);
+    expect(yuga.duration(text).toISOString()).toBe(text);
+    expect(yuga.duration(text).asMilliseconds()).toBe(amount.asMilliseconds());
+  });
+
+  it("should write a nanosecond as Temporal", () => {
+    expect(yuga.duration("PT0.000000001S").toString()).toBe(
+      Temporal.Duration.from("PT0.000000001S").toString()
+    );
+    expect(yuga.duration("-PT0.000000001S").toString()).toBe("-PT0.000000001S");
+    expect(yuga.duration({ seconds: 1e-7 }).format("s")).toBe("0.0000001");
+  });
+});

@@ -321,7 +321,17 @@ const truncate = (value: number): number => Math.trunc(value) + 0;
  * A part of an ISO 8601 string (`"5H"`), nothing for zero.
  */
 const isoPart = (value: number, suffix: string, flip: boolean): string =>
-  value ? `${flip ? -value : value}${suffix}` : "";
+  value ? `${plain(flip ? -value : value)}${suffix}` : "";
+
+// NOTE: A number in plain digits, `String` writes under 1e-6 and from 1e21 with an exponent.
+const plain = (value: number | string): string =>
+  String(value).replace(
+    /(\d)(?:\.(\d+))?e([+-])(\d+)/,
+    (_, first: string, rest: string = "", sign: string, exponent: string) =>
+      sign === "-"
+        ? `0.${"0".repeat(+exponent - 1)}${first}${rest}`
+        : `${first}${rest}${"0".repeat(+exponent - rest.length)}`
+  );
 
 // NOTE: Parts by short unit (`y M w d h m s ms`).
 type Parts = Partial<Record<string, number>>;
@@ -495,7 +505,7 @@ class Duration {
 
       const [key, width] = tokens[match]!;
 
-      return String(this.$d[key] ?? 0).padStart(width, "0");
+      return plain(this.$d[key] ?? 0).padStart(width, "0");
     });
   }
 
