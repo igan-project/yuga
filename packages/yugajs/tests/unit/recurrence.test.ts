@@ -10511,3 +10511,119 @@ describe("overrides and exclude of a rule with an interval in another zone", () 
     }
   });
 });
+
+// NOTE: Small random rules with every kind of change, moved through chains of zones.
+const changedRules = (cases: number) => {
+  const zones = ["America/Havana", "Europe/London", "UTC", "Australia/Lord_Howe", "Asia/Tokyo"];
+  const frequencies = [
+    "yearly",
+    "monthly",
+    "weekly",
+    "daily",
+    "hourly",
+    "minutely",
+    "secondly",
+  ] as const;
+  const failures: string[] = [];
+  let seed = 1;
+  const below = (limit: number) => {
+    seed = (seed * 48271) % 2147483647;
+
+    return seed % limit;
+  };
+
+  for (let index = 0; index < cases; index++) {
+    const frequency = frequencies[below(7)]!;
+    const options: yugaType.RecurrenceOptions = {
+      frequency,
+      interval: 1 + below(3),
+      count: 8 + below(12),
+      byHour: below(3) ? undefined : [1, 2, 3, 9],
+      byMinute: below(3) ? undefined : [0, 30],
+    };
+    const from = zones[below(zones.length)]!;
+    const start = yuga.tz("2024-01-01 01:00", from).add(below(360), "day");
+    const plain = yuga.recurrence(options, start);
+    const own = plain.all();
+    const there = yuga.recurrence(options, start).tz(zones[below(zones.length)]!).all();
+    const excluded: yugaType.Yuga[] = [];
+    const overrides: { date: yugaType.Yuga; start?: yugaType.Yuga; duration: `PT${number}S` }[] =
+      [];
+    const starts: yugaType.Yuga[] = [];
+
+    for (let slot = 0; slot < own.length; slot++) {
+      const date = own[slot]!;
+      const choice = below(6);
+
+      if (choice === 0) excluded.push(date);
+      else if (choice === 1) overrides.push({ date, duration: `PT${slot + 1}S` });
+      else if (choice === 2) {
+        const to = below(2) ? own[below(own.length)]! : date.add(below(5) - 2, "hour");
+
+        if (epoch(to) !== epoch(date) && starts.every((other) => epoch(other) !== epoch(to))) {
+          starts.push(to);
+          overrides.push({ date, start: to, duration: `PT${slot + 1}S` });
+        }
+      }
+    }
+
+    const dates = [there[below(there.length)]!, own[0]!.add(1000 + below(3), "day")].filter(
+      (date) => own.every((other) => epoch(other) !== epoch(date))
+    );
+    let rule = plain.with({ exclude: excluded, overrides, dates });
+
+    if (!rule.isValid()) continue;
+
+    for (let step = 1 + below(3); step > 0; step--) {
+      const zone = zones[below(zones.length)]!;
+      const before = rule;
+
+      rule = rule.tz(zone);
+
+      const fail = (what: string) => failures.push(`${index} ${frequency} ${zone}: ${what}`);
+
+      if (!rule.isValid()) {
+        fail("invalid");
+        break;
+      }
+
+      for (const date of [...dates, ...starts]) {
+        if (!rule.contains(date)) fail(`gone ${date.toISOString()}`);
+      }
+
+      const seconds = new Set(rule.options.overrides.map(({ duration }) => duration));
+      // NOTE: A length alone whose occurrence the pattern lost falls when its moment is another's.
+      const claimed = new Set(
+        [
+          ...rule.options.exclude,
+          ...rule.options.dates,
+          ...rule.options.overrides.flatMap(({ date, start: to }) => [date, to]),
+        ].map(epoch)
+      );
+
+      for (const { date, start: to, duration } of before.options.overrides) {
+        if (seconds.has(duration) || (epoch(date) === epoch(to) && claimed.has(epoch(date)))) {
+          continue;
+        }
+
+        fail(`lost ${duration} of ${date.toISOString()}`);
+      }
+
+      const out = new Set(rule.options.exclude.map(epoch));
+
+      for (const { date, start: to } of rule.options.overrides) {
+        if (epoch(date) === epoch(to) && out.has(epoch(date))) {
+          fail(`excluded ${date.toISOString()}`);
+        }
+      }
+    }
+  }
+
+  return failures;
+};
+
+describe("changed occurrences through chains of zones", () => {
+  it("neither merge nor disappear nor come back", () => {
+    expect(changedRules(1500)).toEqual([]);
+  });
+});

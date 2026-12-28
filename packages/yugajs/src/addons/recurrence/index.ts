@@ -5789,25 +5789,34 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const shifted = (date: yugaType.Yuga<Id>, at: number) =>
         to(Yuga.create(at + shift, "UTC", date.$l, "iso8601"), true);
       const extra = new Set(dates.map((date) => date.$e));
-      // NOTE: An override that changes nothing is dropped, so an `exclude` of its date holds.
-      const changing = overrides.filter((own) => own.duration !== null || movers.has(own));
-      const listed = [...exclude, ...changing.map(({ date }) => date)].filter(
-        (date) => !extra.has(date.$e)
+      // NOTE: The moments of the extra dates and of the moved starts, which never change.
+      const extras = new Set(changed.dates.map((date) => date.$e));
+      const starts = new Set<number>();
+      const excluded = new Set(exclude.map((date) => date.$e));
+      // NOTE: One entry for each date with something of its own: its override (one that changes
+      // nothing is dropped), or else its `exclude`.
+      const byDate = new Map<number, Partial<yugaType.RecurrenceRuleOverride<Id>>>(
+        exclude.map((date) => [date.$e, { date }])
       );
+
+      for (const own of overrides) {
+        if (movers.has(own)) starts.add(move(own.start).$e);
+        else if (own.duration === null) continue;
+
+        byDate.set(own.date.$e, own);
+      }
+
+      const entries = [...byDate.values()].toSorted((a, b) => a.date!.$e - b.date!.$e);
       const made = madeOf(
         recurrence,
-        listed.map((date) => date.$e)
+        entries.map(({ date }) => date!.$e).filter((at) => !extra.has(at))
       );
       const named = new Map<number, yugaType.Yuga<Id>>();
+      // NOTE: The occurrences of the new pattern that have their entry, one at most.
+      const taken = new Set(extras);
       // NOTE: An hourly or faster rule keeps the moment where the new pattern has it, the wall clock
       // decides otherwise. With `byHour` its hours aren't the converted ones, so it doesn't.
       const dense = !keep && recurrence.$r.f > 3;
-      // NOTE: The moments of the new zone that have their date, no two dates come onto one.
-      const taken = new Set(
-        [...exclude, ...changing.map(({ date }) => date)]
-          .filter((date) => extra.has(date.$e))
-          .map((date) => move(date).$e)
-      );
       const byWall = [
         (date: yugaType.Yuga<Id>) => [shifted(date, wall(date))],
         // NOTE: A wall clock a gap skips is read past it: the pattern has the skipped one.
@@ -5823,53 +5832,104 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         ...(dense ? [(date: yugaType.Yuga<Id>) => [move(date)]] : []),
         ...(dense && recurrence.options.byHour ? [] : byWall),
       ]) {
-        const pending = listed
-          .filter((date) => made.has(date.$e) && !named.has(date.$e))
-          .flatMap((date) => candidates(date).map((there) => <const>[date.$e, there]));
-        const there = madeOf(
+        const pending = entries
+          .filter(({ date }) => made.has(date!.$e) && !named.has(date!.$e))
+          .flatMap((own) =>
+            candidates(own.date!).map((there) => ({
+              own,
+              there,
+              // NOTE: One that a gap of the new zone doesn't push goes first.
+              pushed: +(wall(there) !== wall(own.date!) + shift),
+            }))
+          )
+          .toSorted((a, b) => a.pushed - b.pushed);
+        const inNew = madeOf(
           pattern,
-          pending.map(([, date]) => date.$e)
+          pending.map(({ there }) => there.$e)
         );
 
-        for (const [from, date] of pending) {
-          if (there.has(date.$e) && !named.has(from) && !taken.has(date.$e)) {
-            named.set(from, date);
-            taken.add(date.$e);
+        for (const { own, there: date } of pending) {
+          const at = date.$e;
+          // NOTE: A length of its own would be lost on a moved start, which wins.
+          const covered = own.duration && !movers.has(own) && starts.has(at);
+
+          if (inNew.has(at) && !named.has(own.date!.$e) && !taken.has(at) && !covered) {
+            named.set(own.date!.$e, date);
+            taken.add(at);
           }
         }
       }
 
       const kept = new Map<number, yugaType.RecurrenceOverride<Id>>();
-      const lost: [yugaType.Yuga<Id>, yugaType.RecurrenceRuleOverride<Id>][] = [];
-      const out = exclude.map((date) => named.get(date.$e) ?? move(date));
+      const out: yugaType.Yuga<Id>[] = [];
+      const lost: [yugaType.Yuga<Id>, Partial<yugaType.RecurrenceRuleOverride<Id>>][] = [];
+      // NOTE: The dates that are gone from the new rule: the excluded and the moved ones.
+      const gone = new Set<number>();
 
-      for (const own of changing) {
-        const { date, start: at, duration } = own;
+      for (const own of entries) {
+        const date = own.date!;
         const there = named.get(date.$e);
+        const missing = !there && made.has(date.$e);
+        const day = there ?? move(date);
+        const moved = movers.has(own);
 
-        if (!there && made.has(date.$e)) lost.push([move(at), own]);
+        // NOTE: The date of one that is lost, or names no occurrence, stays out unless its moment
+        // is another's.
+        const theirs = !there && !extra.has(date.$e) && taken.has(day.$e);
+
+        if ((excluded.has(date.$e) || (missing && moved)) && !theirs) {
+          out.push(day);
+          gone.add(day.$e);
+        }
+
+        if (!own.start) continue;
+
+        if (moved) gone.add(day.$e);
+
+        if (missing) lost.push([moved ? move(own.start) : day, own]);
         else {
-          const day = there ?? move(date);
+          const entry = {
+            date: day,
+            start: moved ? move(own.start) : day,
+            duration: own.duration!,
+          };
 
-          const entry = { date: day, start: movers.has(own) ? move(at) : day, duration };
-
-          if (movers.has(own)) movers.add(entry);
+          if (moved) movers.add(entry);
 
           kept.set(day.$e, entry);
         }
       }
 
-      const added = lost.map(([target]) => target);
-      const alone = new Set(added.map((date) => date.$e));
+      const added: yugaType.Yuga<Id>[] = [];
 
       for (const [target, own] of lost) {
-        const { date, duration } = own;
+        // NOTE: A moved start stays whatever else is there, a length alone doesn't bring a date back.
+        if (!movers.has(own) && gone.has(target.$e)) continue;
 
-        if (movers.has(own)) out.push(move(date));
+        // NOTE: Another entry has its occurrence: it moves there from its old moment instead.
+        if (movers.has(own) && (kept.has(target.$e) || gone.has(target.$e))) {
+          const from = move(own.date!);
 
-        if (duration !== null && !kept.has(target.$e))
-          kept.set(target.$e, { date: target, duration });
+          if (!kept.has(from.$e) && !extras.has(from.$e)) {
+            const entry = { date: from, start: target, duration: own.duration! };
+
+            movers.add(entry);
+            kept.set(from.$e, entry);
+            added.push(from);
+            continue;
+          }
+        }
+
+        added.push(target);
+
+        const other = kept.get(target.$e);
+
+        // NOTE: A moved one wins over one in place, which it had hidden.
+        if (own.duration && (!other || (movers.has(own) && !movers.has(other))))
+          kept.set(target.$e, { date: target, duration: own.duration });
       }
+
+      const alone = new Set(added.map((date) => date.$e));
 
       return {
         dates: [...changed.dates, ...added],
