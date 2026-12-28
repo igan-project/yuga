@@ -1250,3 +1250,81 @@ describe("Across a clock change at midnight", () => {
     }
   });
 });
+
+describe("Months, quarters and years around a clock change at midnight", () => {
+  it.each([
+    [1, "month", "2009-06-19T22:30:00+06:00"],
+    // NOTE: July 19 is a Sunday, it doesn't count.
+    [2, "month", "2009-08-19T23:30:00+07:00"],
+  ] as const)("adds %i %s to the date of 2009-05-19 in Dhaka", (n, unit, expected) => {
+    const start = yuga.tz("2009-05-19T23:30", "Asia/Dhaka");
+
+    expect(start.businessAdd(n, unit).format()).toBe(expected);
+    expect(start.businessSubtract(-n, unit).format()).toBe(expected);
+  });
+
+  it.each(midnightZones)("ends on the date stepped to in %s, %i", (zone, year) => {
+    const exists = (date: Oracle.PlainDate) =>
+      date.toZonedDateTime({ timeZone: zone, plainTime: "12:00" }).toPlainDate().equals(date);
+    const wrong: string[] = [];
+
+    for (const change of changesOf(zone, year))
+      for (const [unit, key, size] of [
+        ["month", "months", 1],
+        ["quarter", "months", 3],
+        ["year", "years", 1],
+      ] as const)
+        for (const n of [-3, -2, -1, 1, 2, 3])
+          for (const offset of [-1, 0, 1])
+            for (const time of ["00:30", "23:30"]) {
+              const from = change.add({ [key]: -n * size }).add({ days: offset });
+              const start = yuga.tz(`${from.toString()}T${time}`, zone);
+              let date = Oracle.PlainDate.from(start.format("YYYY-MM-DD"));
+
+              for (let left = Math.abs(n); left;) {
+                date = date.add({ [key]: Math.sign(n) * size });
+                // NOTE: A day the zone skipped is the next one, as `add`.
+                if (!exists(date)) date = date.add({ days: 1 });
+                if (isWeekday(date)) left--;
+              }
+
+              const at = date.toPlainDateTime(start.format("HH:mm"));
+              let expected = at.toZonedDateTime(zone);
+
+              if (!expected.toPlainDate().equals(date))
+                expected = at.toZonedDateTime(zone, { disambiguation: "earlier" });
+
+              const moved = start.businessAdd(n, unit).format("YYYY-MM-DDTHH:mm");
+
+              if (moved !== expected.toPlainDateTime().toString().slice(0, 16))
+                wrong.push(`${start.format()} ${n} ${unit}: ${moved}, not ${expected.toString()}`);
+            }
+
+    expect(wrong).toEqual([]);
+  });
+
+  it("counts dates as days where the clocks skipped midnight", () => {
+    const start = yuga.tz("2009-06-18T23:30", "Asia/Dhaka");
+
+    expect(start.businessAdd(1, "date").format()).toBe(start.businessAdd(1).format());
+  });
+
+  it("asks a holiday function at the wall clock of the instance", () => {
+    const seen: string[] = [];
+    const start = yuga.tz("2024-01-15T09:05", "Europe/London").locale(
+      withConfig({
+        holidays: (i) => (seen.push((<Formatted>i).format("HH:mm")), false),
+      })
+    );
+
+    start.businessAdd(3, "month");
+
+    expect(new Set(seen)).toEqual(new Set(["09:05"]));
+  });
+
+  it("moves from the last day of the range of dates", () => {
+    const start = yuga.utc("+275760-09-12T00:00:00Z").add(1, "day");
+
+    expect(start.businessAdd(-1, "month").toISOString()).toBe("+275760-08-13T00:00:00.000Z");
+  });
+});
