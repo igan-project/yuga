@@ -769,9 +769,7 @@ describe("an added amount from a repeated hour", () => {
 // NOTE: The two passes of a repeated wall time are an hour apart, a part of a month, as Temporal's
 // `until` (`PT1H`) and Moment.js count it, not equal.
 it("should count the hour between the passes of a repeated wall time as a part of a month", () => {
-  const first = yuga(
-    Temporal.ZonedDateTime.from("2017-02-18T23:59:00-02:00[America/Sao_Paulo]")
-  );
+  const first = yuga(Temporal.ZonedDateTime.from("2017-02-18T23:59:00-02:00[America/Sao_Paulo]"));
   const second = first.add(1, "hour");
 
   // NOTE: The month from the first pass to 2017-03-18 23:59 is 673 hours.
