@@ -3928,13 +3928,13 @@ describe("the length of an interval under a millisecond", () => {
 describe("An interval to the end of a unit", () => {
   const whole = olderCore.with(olderInterval, bounds);
   const date = whole.utc("2024-05-15T10:20:30");
-  const day = whole.interval(date.startOf("day"), date.endOf("day"));
+  const span = whole.interval(date.startOf("day"), date.endOf("day"));
 
   it("should end at the last nanosecond", () => {
-    expect(day.toString()).toBe("2024-05-15T00:00:00.000Z/2024-05-15T23:59:59.999999999Z");
-    expect(day.count()).toBe(86400000);
-    expect(day.count("day")).toBe(1);
-    expect(day.contains(date.endOf("day").subtract(1, "ns"))).toBe(true);
-    expect(day.contains(date.endOf("day"))).toBe(false);
+    expect(span.toString()).toBe("2024-05-15T00:00:00.000Z/2024-05-15T23:59:59.999999999Z");
+    expect(span.count()).toBe(86400000);
+    expect(span.count("day")).toBe(1);
+    expect(span.contains(date.endOf("day").subtract(1, "ns"))).toBe(true);
+    expect(span.contains(date.endOf("day"))).toBe(false);
   });
 });

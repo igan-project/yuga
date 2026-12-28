@@ -36,9 +36,9 @@ const moments = fc
   )
   .map(([[zone, change], offset]) => {
     const far = offset > 3n * 86_400n * 10n ** 9n || offset < -(3n * 86_400n * 10n ** 9n);
-    const base = far ? 0n : BigInt(Date.parse(change)) * 1_000_000n;
+    const from = far ? 0n : BigInt(Date.parse(change)) * 1_000_000n;
 
-    return new Temporal.ZonedDateTime(base + offset, zone);
+    return new Temporal.ZonedDateTime(from + offset, zone);
   });
 
 /**
@@ -124,14 +124,14 @@ describe("The bounds addon", () => {
   });
 });
 
-describe("The end of a unit", () => {
-  const exact = (date: { toTemporal: () => unknown }) =>
-    (<Temporal.ZonedDateTime>date.toTemporal()).epochNanoseconds;
-  const dateOf = (moment: Temporal.ZonedDateTime) =>
-    inCalendar
-      .tz(moment.epochMilliseconds, moment.timeZoneId)
-      .add(Number(((moment.epochNanoseconds % 1_000_000n) + 1_000_000n) % 1_000_000n), "ns");
+const exact = (date: { toTemporal: () => Temporal.ZonedDateTime | null }) =>
+  date.toTemporal()!.epochNanoseconds;
+const dateOf = (moment: Temporal.ZonedDateTime) =>
+  inCalendar
+    .tz(moment.epochMilliseconds, moment.timeZoneId)
+    .add(Number(((moment.epochNanoseconds % 1_000_000n) + 1_000_000n) % 1_000_000n), "ns");
 
+describe("The end of a unit", () => {
   test.prop([moments], { numRuns: 300 })(
     "should be 1 ns before the next day, week, month, quarter and year, as Temporal's",
     (moment) => {
