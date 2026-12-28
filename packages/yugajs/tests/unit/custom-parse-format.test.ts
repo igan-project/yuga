@@ -776,3 +776,32 @@ describe("A list of formats and text after a format", () => {
     expect(zoned.valueOf()).toBe(Date.UTC(2024, 0, 1, 5));
   });
 });
+
+describe("The year -000000", () => {
+  it.each([
+    ["-000000-01-01", "YYYY-MM-DD"],
+    ["-000000-01-01", "Y-MM-DD"],
+    ["-0-01-01", "Y-MM-DD"],
+  ])("is invalid in %s as %s", (text, format) => {
+    expect(yuga.utc(text, format).isValid()).toBe(false);
+    expect(yuga.utc(text, format, true).isValid()).toBe(false);
+  });
+});
+
+describe("Strict parsing with a locale defined under another key than its name", () => {
+  it("uses the locale of the key", async () => {
+    const months = "Uno Dos Tres Cuatro Cinco Seis Siete Ocho Nueve Diez Once Doce".split(" ");
+    const local = yuga.with(locales);
+
+    local.define({ locales: { "strict-key": <never>{ ...local.locales["en"], months } } });
+
+    const text = "15 Nueve 2024";
+
+    expect(local(text, "D MMMM YYYY", "strict-key", true).isValid()).toBe(true);
+    expect(local(text, ["D MMM", "D MMMM YYYY"], "strict-key", true).isValid()).toBe(true);
+
+    const own = await local.locale("strict-key");
+
+    expect(own(text, "D MMMM YYYY", true).isValid()).toBe(true);
+  });
+});
