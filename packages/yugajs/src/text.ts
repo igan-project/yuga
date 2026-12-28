@@ -15,6 +15,13 @@ export const pad = (value: number, length = 2): string =>
   String(value).padStart(length, "0");
 
 /**
+ * The digits of nanoseconds past the milliseconds (1 to 999,999) after the milliseconds of a
+ * time, without trailing zeros.
+ */
+export const nanoDigits = (nanoseconds: number): string =>
+  pad(nanoseconds, 6).replace(/0+$/, "");
+
+/**
  * A year as ISO 8601 writes it (and `Date#toISOString`, Temporal's `toString`): 4 digits for
  * 0-9999, otherwise a sign and at least 6 digits (`-000001`, `+010000`).
  */

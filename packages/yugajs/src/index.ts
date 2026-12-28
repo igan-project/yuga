@@ -23,7 +23,7 @@ import {
 import { valueOfAdd } from "./manipulate.js";
 import { coreMethods, defined, onFactory } from "./methods.js";
 import { dateYear, dayName, monthName } from "./date-text.js";
-import { isoYear, offsetString, pad } from "./text.js";
+import { isoYear, nanoDigits, offsetString, pad } from "./text.js";
 import { createUtils, defaultZone, type Settings } from "./utils.js";
 
 /**
@@ -81,6 +81,12 @@ const utcString = (epoch: number, offset = "Z"): string => {
 
   return `${isoHead}${pad((t / 1e3) | 0)}.${pad(t % 1e3, 3)}${offset}`;
 };
+
+/**
+ * An instance's nanoseconds past the milliseconds as they are printed, before the offset.
+ */
+const finer = (instance: yuga.Yuga, offset: string): string =>
+  instance.$n ? nanoDigits(instance.$n) + offset : offset;
 
 /**
  * The same moment, or wall clock, in a time zone (`undefined` is the system's) and the locale and
@@ -558,10 +564,10 @@ export class Yuga {
         isoOffset = offsetString(minutes, ":");
       }
 
-      return utcString(this.$e + minutes * 6e4, isoOffset);
+      return utcString(this.$e + minutes * 6e4, finer(this, isoOffset));
     }
 
-    return utcString(this.$e);
+    return utcString(this.$e, finer(this, "Z"));
   }
 
   toJSON(): string | null {
@@ -597,7 +603,7 @@ try {
     ] = function (this: yuga.Yuga) {
       const [y, M, D, h, m, s, ms] = fieldsOf(this);
 
-      return `Yuga<${this.$v ? `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}.${pad(ms!, 3)}${offsetString(this.utcOffset(), ":")}` : "Invalid Date"} ${this.tz()}>`;
+      return `Yuga<${this.$v ? `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}.${pad(ms!, 3)}${finer(this, offsetString(this.utcOffset(), ":"))}` : "Invalid Date"} ${this.tz()}>`;
     };
 } catch {}
 
@@ -1123,7 +1129,9 @@ declare namespace yuga {
      * - `w` and `d` (or `D`) move the wall clock by whole days, keeping the time of day across DST.
      * - A fraction of those units is an invalid instance, the same as Temporal.
      * - `h`, `m`, `s` and `ms` are absolute time (an hour across DST is 60 minutes later), fractions
-     *   are kept.
+     *   are kept to the millisecond.
+     * - `us` and `ns` (`microsecond`, `nanosecond`) are absolute time too, a fraction finer than a
+     *   nanosecond is dropped.
      *
      * NOTE: Units are case-insensitive. Lowercase `q` is a quarter (Day.js adds milliseconds). An
      * unknown unit (Day.js adds milliseconds), or a value that isn't a number (a bigint is its
@@ -1210,7 +1218,8 @@ declare namespace yuga {
     toDate(): Date;
 
     /**
-     * The `Temporal.ZonedDateTime` of the instance (its time zone, the system's when it has none).
+     * The `Temporal.ZonedDateTime` of the instance (its time zone, the system's when it has none),
+     * exact to the nanosecond.
      *
      * NOTE: `null` when invalid. Two calls give equal values, not always the same object.
      */
@@ -1228,8 +1237,11 @@ declare namespace yuga {
      * the instance's own offset with `keepOffset` (`"2024-05-15T12:00:00.000+02:00"`, Moment.js's
      * `toISOString(true)`).
      *
-     * NOTE: Equivalent to `yuga().toDate().toISOString()`, `"Invalid Date"` when invalid (`Date`
-     * and Day.js throw a `RangeError`). For the time zone too, RFC 9557's
+     * A date with microseconds or nanoseconds has their digits too, without trailing zeros
+     * (`"2024-05-15T10:00:00.000000001Z"`).
+     *
+     * NOTE: Otherwise equivalent to `yuga().toDate().toISOString()`, `"Invalid Date"` when invalid
+     * (`Date` and Day.js throw a `RangeError`). For the time zone too, RFC 9557's
      * `"2024-05-15T12:00:00+02:00[Europe/Paris]"`, use `toTemporal().toString()`: `yuga()` of a
      * factory with `yugajs/addons/iso` parses it back to the same moment and time zone, for the
      * years 0000 to 9999. The calendar of `yugajs/addons/chronology` and the locale aren't in the
