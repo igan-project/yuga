@@ -315,9 +315,10 @@ const merge = (base: yuga.Locale, partial: Partial<yuga.Locale>): yuga.Locale =>
     ...Object.getOwnPropertyDescriptors({ ...partial, name: base.name }),
   });
 
-const english = (name: string): yuga.Locale =>
-  Object.defineProperties(Object.create(Object.getPrototypeOf(en)), {
-    ...Object.getOwnPropertyDescriptors(en),
+// NOTE: A copy of a locale under another name.
+const renamed = (from: yuga.Locale, name: string): yuga.Locale =>
+  Object.defineProperties(Object.create(Object.getPrototypeOf(from)), {
+    ...Object.getOwnPropertyDescriptors(from),
     name: { value: name, enumerable: true },
   });
 
@@ -362,10 +363,7 @@ const inherit = (name: string, current?: yuga.Locale): yuga.Locale => {
   const made = merge(
     keys
       ? merge(current!, Object.fromEntries(keys.map((key) => [key, from[<keyof typeof from>key]])))
-      : Object.defineProperties(Object.create(Object.getPrototypeOf(from)), {
-          ...Object.getOwnPropertyDescriptors(from),
-          name: { value: name, enumerable: true },
-        }),
+      : renamed(from, name),
     exact.get(name) ?? {}
   );
   const had = definedKeys.get(current!);
@@ -526,7 +524,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       const base =
         object == null
           ? lookup()
-          : isPlain(object) && (lookup() ?? (hasIntlData(name) ? undefined : english(name)));
+          : isPlain(object) && (lookup() ?? (hasIntlData(name) ? undefined : renamed(en, name)));
       let resolved = base;
 
       if (base && object) {
