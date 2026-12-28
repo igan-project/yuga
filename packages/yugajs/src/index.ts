@@ -1261,8 +1261,9 @@ declare namespace yuga {
     parsable?: Parsable | undefined;
     /**
      * The format of a string parsable (`"DD/MM/YYYY HH:mm"`), or a list of formats where the first
-     * that parses wins. Needs `yugajs/addons/custom-parse-format`, strings with a format are
-     * invalid without it (see `yuga.$.parseFormatted`).
+     * that reads the whole text, else the first that parses, wins. Needs
+     * `yugajs/addons/custom-parse-format`, strings with a format are invalid without it (see
+     * `yuga.$.parseFormatted`).
      */
     format?: string | readonly string[] | undefined;
     /**

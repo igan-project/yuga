@@ -16,8 +16,8 @@ declare module "yugajs" {
          */
         Options: {
           /**
-           * The format of a string parsable (`"DD/MM/YYYY HH:mm"`), or a list of formats where the
-           * first that parses wins.
+           * The format of a string parsable (`"DD/MM/YYYY HH:mm"`), or a list of formats where one
+           * that reads the whole text wins over one that reads only its start.
            */
           format?: string | readonly string[] | undefined;
           /**
@@ -40,9 +40,10 @@ declare module "yugajs" {
            * without, the day is the 1st and the time is midnight, strings that don't match are
            * invalid, and so are unknown weekday and month names.
            *
-           * A list of formats tries each in order and keeps the first valid result. Strict parsing
-           * (`true` as the last argument) makes strings that don't format back to themselves
-           * invalid: overflowing values (`"2024-02-30"`) and weekdays that don't match the date.
+           * A list of formats keeps the first that reads the whole text, else the first that parses
+           * (with strict parsing, the first that parses). Strict parsing (`true` as the last
+           * argument) makes strings that don't format back to themselves invalid: overflowing
+           * values (`"2024-02-30"`) and weekdays that don't match the date.
            *
            * @example
            *   yuga("15/05/2024", "DD/MM/YYYY");
@@ -446,6 +447,16 @@ const tokenIndexes: Record<string, number> = {
 let written: string | undefined;
 
 /**
+ * Whether the format `parseOne` last matched read all of the text, surrounding whitespace aside.
+ */
+let whole = false;
+
+/**
+ * Whether the last name `fromMatch` read left words of its capture unread (`"PM UTC"`).
+ */
+let dropped = false;
+
+/**
  * Reads the epoch milliseconds out of a matched format, `NaN` when a value is invalid.
  *
  * Fields the format doesn't have default the same as Day.js's `customParseFormat` (and Moment.js):
@@ -463,6 +474,7 @@ const fromMatch = (
   const wall: (number | undefined)[] = [];
 
   written = undefined;
+  dropped = false;
 
   let later: [apply: NonNullable<Parser[3][number]>, raw: string][] | undefined;
   let pm: boolean | undefined;
@@ -496,6 +508,7 @@ const fromMatch = (
       );
 
       if (name === undefined) return NaN;
+      dropped ||= name !== raw;
       pm = isAfternoon(name, localeData, token === "a");
     } else if (token === "Z" || token === "ZZ") {
       written = raw;
@@ -509,11 +522,12 @@ const fromMatch = (
       // NOTE: The weekday doesn't set the date, strict parsing checks it against the date.
       const localeData = (locale ??= $.localeOf(config));
 
-      if (
-        token[1] &&
-        nameOf(raw, ends && !tokens[index + 1], (text) => isWeekday(text, localeData)) === undefined
-      )
-        return NaN;
+      if (token[1]) {
+        const name = nameOf(raw, ends && !tokens[index + 1], (text) => isWeekday(text, localeData));
+
+        if (name === undefined) return NaN;
+        dropped ||= name !== raw;
+      }
     } else if (token === "S" || token === "SS") {
       // NOTE: "5" is 500ms and "05" is 50ms.
       wall[6] = value * (token === "S" ? 100 : 10);
@@ -626,6 +640,8 @@ const parseOne = (
   // NOTE: The offset of a format that read a date, a format that fails on a name after its `Z`
   // leaves none. Set before the strict check: `yugajs/addons/parse-zone` checks again at it.
   if (epoch === epoch) $.offset = written;
+  whole = !dropped && !input.slice(match[0].length).trim();
+
   if (!config.strict || epoch !== epoch) return epoch;
 
   let at = 0;
@@ -646,8 +662,8 @@ type Id = "customParseFormat" | "format" | "locales";
 
 /**
  * Day.js's `customParseFormat`: strings in a format, `yuga(string, format, locale?, strict?)`, a
- * list of formats (the first that parses wins), and the same in `yuga.utc` and `yuga.tz(string,
- * format, zone)`. Strings with a format are invalid without it.
+ * list of formats, and the same in `yuga.utc` and `yuga.tz(string, format, zone)`. Strings with a
+ * format are invalid without it.
  *
  * - Tokens: `Y YYYY YY M MM MMM MMMM D DD Do d dd ddd dddd H HH h hh m mm s ss S SS SSS A a Q Z ZZ X
  *   x` (`w ww` with `yugajs/addons/weeks`), text in brackets is literal. Month, weekday and
@@ -656,6 +672,9 @@ type Id = "customParseFormat" | "format" | "locales";
  *   meridiem reads at most 5 words of at most 64 UTF-16 code units each (the longest of `Intl` and
  *   Day.js are 3 words and 24 units): a registered locale with longer ones doesn't parse them. Text
  *   after the format is ignored, after a name too (`"10:00 AM UTC"` in `"hh:mm A"`).
+ * - In a list of formats, the first that reads the whole text (surrounding whitespace aside) wins
+ *   over one that reads only its start, else the first that parses. Day.js takes the first that
+ *   parses. With strict parsing it is the first that parses.
  * - Missing fields default the same as Day.js: a string without a year, month and day is today,
  *   otherwise the year is the current one, the month is January when the string has a year and the
  *   current one without, the day is the 1st and the time is midnight, strings that don't match are
@@ -693,17 +712,29 @@ export const customParseFormat: Addon<undefined, Id> = defineAddon<undefined, Id
 
         if (typeof format === "string") return parseOne(input, format, config, timeZone, context);
 
-        // NOTE: The first format that parses (strictly, when asked), none is invalid (an empty list
-        // too). No format (`undefined`) reads nothing, the same as core without the addon.
+        // NOTE: The first format that reads the whole text, else the first that parses, none is
+        // invalid (an empty list too). Strict parsing takes the first that parses. No format
+        // (`undefined`) reads nothing, the same as core without the addon.
+        let first = NaN;
+        let offset: typeof $.offset;
+
         if (Array.isArray(format)) {
           for (const item of format) {
             const epoch = parseOne(input, item, config, timeZone, context);
 
-            if (epoch === epoch) return epoch;
+            if (epoch !== epoch) continue;
+            if (config.strict || whole) return epoch;
+
+            if (first !== first) {
+              first = epoch;
+              offset = $.offset;
+            }
           }
         }
 
-        return NaN;
+        if (first === first) $.offset = offset;
+
+        return first;
       },
     });
   },
