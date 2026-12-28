@@ -906,7 +906,7 @@ declare module "yugajs" {
        * `TZID` or a `Z` are in the default time zone, the same as strings without an offset.
        *
        * - The rule's duration is the event's `DURATION`, or the time from `DTSTART` to `DTEND` (whole
-       *   days for dates).
+       *   days for dates, one day when `DTEND` is the day of `DTSTART`).
        * - Other properties (`UID`, `SUMMARY`, `DTSTAMP`…) and other components (`VALARM`,
        *   `VTIMEZONE`: a `TZID` is looked up by its name) are left out.
        * - Events with a `RECURRENCE-ID`, next to the one with the rule and with its `UID`, change its
