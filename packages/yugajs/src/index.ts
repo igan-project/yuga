@@ -112,22 +112,16 @@ const derive = (instance: yuga.Yuga, epoch: number, nanoseconds?: number): yuga.
   classOf(instance).create(epoch, instance.$z, instance.$l, instance.$k, nanoseconds);
 
 /**
- * A valid instance moved by a number of a unit (`add` and `subtract`).
+ * A valid instance moved by microseconds or nanoseconds, invalid for any other unit: what
+ * `valueOfAdd` doesn't move (it gives `NaN`).
  *
- * NOTE: perf, microseconds and nanoseconds aren't units of `valueOfAdd`: it gives `NaN` for them,
- * the other units pay nothing for them.
+ * NOTE: perf, out of `add` and `subtract` so the other units pay nothing for these two.
  */
-const added = (
+const addFiner = (
   instance: yuga.Yuga,
-  value: number | bigint,
-  uglyUnit: yuga.Unit | undefined,
-  sign: 1 | -1
+  value: number,
+  uglyUnit: yuga.Unit | undefined
 ): yuga.Yuga => {
-  const number = sign * toNumber(value);
-  const epoch = valueOfAdd(instance, number, uglyUnit);
-
-  if (epoch === epoch) return derive(instance, epoch, instance.$n);
-
   const unit = shortUnit(uglyUnit);
 
   if (unit !== "us" && unit !== "ns") return derive(instance, NaN);
@@ -135,10 +129,10 @@ const added = (
   // NOTE: How many of the unit a millisecond has. The remainder is exact for any number, a fraction
   // of the unit finer than a nanosecond is dropped.
   const size = unit === "us" ? 1e3 : 1e6;
-  const rest = number % size;
+  const rest = value % size;
   const nanoseconds = instance.$n + Math.trunc(rest * (1e6 / size));
   const carry = Math.floor(nanoseconds / 1e6);
-  const moved = timeClip(instance.$e + (number - rest) / size + carry);
+  const moved = timeClip(instance.$e + (value - rest) / size + carry);
   const left = nanoseconds - carry * 1e6;
 
   return derive(instance, moved === 8.64e15 && left ? NaN : moved, left);
@@ -482,19 +476,21 @@ export class Yuga {
   // NOTE: perf, numbers pay one `typeof`, objects go through `shiftBy`.
   add(value: number | bigint, unit?: yuga.Unit): yuga.Yuga {
     // NOTE: perf, an invalid instance is immutable and every result is invalid, the same as `set`.
-    return !this.$v
-      ? this
-      : typeof value === "object"
-        ? shiftBy(this, value, unit, 1)
-        : added(this, value, unit, 1);
+    if (!this.$v) return this;
+    if (typeof value === "object") return shiftBy(this, value, unit, 1);
+
+    const epoch = valueOfAdd(this, value, unit);
+
+    return epoch === epoch ? derive(this, epoch, this.$n) : addFiner(this, toNumber(value), unit);
   }
 
   subtract(value: number | bigint, unit?: yuga.Unit): yuga.Yuga {
-    return !this.$v
-      ? this
-      : typeof value === "object"
-        ? shiftBy(this, value, unit, -1)
-        : added(this, value, unit, -1);
+    if (!this.$v) return this;
+    if (typeof value === "object") return shiftBy(this, value, unit, -1);
+
+    const epoch = valueOfAdd(this, -toNumber(value), unit);
+
+    return epoch === epoch ? derive(this, epoch, this.$n) : addFiner(this, -toNumber(value), unit);
   }
 
   isValid(): this is yuga.Yuga.Valid {

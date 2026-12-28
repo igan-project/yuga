@@ -163,7 +163,8 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
       this: yuga.Yuga,
       unit: yuga.Unit | "isoWeek"
     ): yuga.Yuga<"bounds"> {
-      return derive(this, boundsOfUnit(this, unit, 1)[0], nanosAt(this, unit, 1));
+      // NOTE: perf, a start has no nanoseconds past those of the instance, none to read for most.
+      return derive(this, boundsOfUnit(this, unit, 1)[0], this.$n && nanosAt(this, unit, 1));
     };
 
     prototype.endOf = function (this: yuga.Yuga, unit: yuga.Unit | "isoWeek"): yuga.Yuga<"bounds"> {
