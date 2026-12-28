@@ -455,8 +455,8 @@ let written: string | undefined;
 let whole = false;
 
 /**
- * Whether `fromMatch` took text it did not read: words after a name (`"PM UTC"`), a month name
- * after `Do`.
+ * Whether `fromMatch` took text it did not read: words after a name (`"PM UTC"`), a month or
+ * weekday name after `Do`.
  */
 let dropped = false;
 
@@ -491,12 +491,12 @@ const fromMatch = (
     const apply = applies[index];
     const at = tokenIndexes[token];
 
-    // NOTE: A month name `Do` takes ("15-May") isn't read, for a list of formats. Not a weekday's:
-    // the shortest ones are ordinals too ("4th").
+    // NOTE: A month or weekday name `Do` takes ("15-May") isn't read, for a list of formats.
     if (token === "Do") {
+      const localeData = (locale ??= $.localeOf(config));
       const name = raw.replace(/^\P{L}+/u, "");
 
-      dropped ||= monthIndexOf(name, "MMM", (locale ??= $.localeOf(config))) >= 0;
+      dropped ||= monthIndexOf(name, "MMM", localeData) >= 0 || isWeekday(name, localeData);
     }
 
     if (apply) {
