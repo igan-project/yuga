@@ -106,6 +106,15 @@ declare module "yugajs" {
              * `en-x-u123` too), another tag is unknown after that. Locales registered with
              * `yuga.define({ locales })` aren't limited.
              *
+             * A date given to the factory returned, and to the ones made from it, takes its locale,
+             * also a locale chosen with `.locale()` on the date, and also when the tag is `"en"`. A
+             * `locale` option in the call still wins. A factory whose locale was never chosen keeps
+             * the date's, and the methods of a date keep its own.
+             *
+             * @example
+             *   const he = yuga.locale("he");
+             *   he(yuga("2026-05-15")).format("MMMM"); // "מאי"
+             *
              * @example
              *   const fr = yuga.locale("fr");
              *   fr("2024-05-15").format("dddd"); // "mercredi" (the engine's text)
@@ -158,8 +167,9 @@ declare module "yugajs" {
         Options: {
           /**
            * The locale of the instance, a name (see `yuga.locale`; `yuga.define({ locales })`
-           * registers a locale of your own). The factory's locale by default, or the locale of a
-           * parsed instance. A calendar in the name (`"he-u-ca-hebrew"`) is the chronology of
+           * registers a locale of your own). By default the locale of a parsed instance, or the
+           * factory's: a locale chosen on the factory (`yuga.locale(tag)`) wins over the
+           * instance's. A calendar in the name (`"he-u-ca-hebrew"`) is the chronology of
            * `yugajs/addons/chronology`, ignored without it.
            */
           locale?: string | undefined;
@@ -219,6 +229,15 @@ const definedKeys = new WeakMap<yuga.Locale, string[]>();
 // NOTE: What `yuga.define` gave a tag with an extension itself, which wins over what its plain tag
 // has.
 const exact = new Map<string, object>();
+
+// NOTE: The tables of the `"en"` factories, chosen or not: one for the factories of one family, time
+// zone, chronology and layer under it, so a chosen `"en"` reads and writes the table of the factory
+// that never chose.
+const tables = new WeakMap<object, Map<string, Record<string, yuga.Locale>>>();
+
+// NOTE: What was merged into a table or found nothing to merge into, each with the registry's object
+// of then: `yuga.define` replaces that one, and the name is merged again.
+const mergedOf = new WeakMap<object, WeakMap<yuga.Locale, yuga.Locale | null>>();
 
 // NOTE: CLDR's parents named by the packs a factory's layer was made with (and those of the layers
 // under it), by the key of the tag they were given for: what each pack serves and its tag.
@@ -513,7 +532,16 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
     // NOTE: The locales of this factory: the ones it loaded packs for, over the registry every
     // factory shares (`settings.p` is the layer of the factory it was made from, see
     // `yuga.$.derive`), and the objects its own instances and configs registered.
-    const own: Record<string, yuga.Locale> = Object.create(settings.p ?? registry);
+    const fresh = (): Record<string, yuga.Locale> => Object.create(settings.p ?? registry);
+    let own: Record<string, yuga.Locale>;
+
+    if (settings.l === "en") {
+      const family = $.family!;
+      const shared = tables.get(family) ?? tables.set(family, new Map()).get(family)!;
+      const key = `${settings.z}|${$.calendar.id}|${idOf(settings.p ?? registry)}`;
+
+      own = shared.get(key) ?? shared.set(key, fresh()).get(key)!;
+    } else own = fresh();
 
     const resolve = (
       key: string,
@@ -548,15 +576,19 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       return resolved ? [name, resolved] : undefined;
     };
 
+    // NOTE: `!`, first in the packs setting, marks a factory whose locale was chosen with
+    // `yuga.locale(x)`, also `"en"`: it's part of what a factory is, so every factory derived from it
+    // has it too.
+    const chosen = settings.i?.split(";") ?? [];
+
+    $.hasOwnLocale = chosen.includes("!");
     $.resolveLocale = resolve;
     // NOTE: A config's locale: its own, resolved and registered (core falls back to the locale of
     // the instance it parses, or the factory's).
     // NOTE: An object isn't registered globally, it is this factory's (the name of a factory is
     // never changed otherwise, only a name nothing else uses is added).
     const held = packsOf.get(settings.p!);
-    // NOTE: What this factory merged or found nothing to merge into, each with the registry's object
-    // of then: `yuga.define` replaces that one, and the name is merged again.
-    const merged = new WeakMap<yuga.Locale, yuga.Locale | null>();
+    const merged = mergedOf.get(own) ?? mergedOf.set(own, new WeakMap()).get(own)!;
     // NOTE: A factory with packs merges them when a name is read: the packs of its own tag, else
     // those of its key (`iw` has `he`'s, `az-Latn` has `az`'s), over the locale of the name, kept
     // in this factory's table. The registry's object stays as it is, so other factories aren't
@@ -848,7 +880,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
     // tags are kept (a program that makes them from user input).
     const made = new Map<string, { l: string; factory: yuga.Factory }>();
 
-    const derive = (l: string, tag: string, all: Found): yuga.Factory => {
+    const derive = (l: string, tag: string, all: Found, mark: string[]): yuga.Factory => {
       // NOTE: Only the packs of the tag's language (`fr` for `fr-CA`): a pack of another language
       // would replace the names of this one, unless it lists this tag (`serves`).
       const names = new Set([tag.toLowerCase()]);
@@ -887,11 +919,13 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
           keyOf(entry[0]) === keyOf(tag)
       );
 
-      if (!found.length) return $.derive({ l });
+      const tagged = new Set([...mark, ...chosen]);
+
+      // NOTE: Without a mark (an unknown tag) nothing is chosen.
+      if (!found.length) return $.derive(mark.length ? { l, i: [...tagged].join(";") } : { l });
 
       // NOTE: One layer over the factory's (references, not copies).
       const layer: Record<string, yuga.Locale> = Object.create(settings.p ?? registry);
-      const tagged = new Set(settings.i?.split(";"));
 
       tagged.add(tag.toLowerCase());
       for (const [name] of found) tagged.add(name.toLowerCase());
@@ -947,12 +981,15 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         // NOTE: Not a tag, nor a pack of one: nothing to choose.
         if (typeof tag !== "string") return factory;
 
-        const l = locale(resolve, tag, undefined, own) ?? settings.l;
+        const resolved = locale(resolve, tag, undefined, own);
+        const l = resolved ?? settings.l;
         const known = made.get(tag);
 
         if (!pack && !packs && known && known.l === l) return known.factory;
 
-        const result = derive(l, tag, foundIn(pack ? pack.packs : (packs ?? [])));
+        // NOTE: An unknown tag chooses nothing.
+        const found = foundIn(pack ? pack.packs : (packs ?? []));
+        const result = derive(l, tag, found, resolved ? ["!"] : []);
 
         if (!pack && !packs && made.size < 512) made.set(tag, { l, factory: result });
 
