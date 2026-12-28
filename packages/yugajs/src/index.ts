@@ -258,10 +258,20 @@ const initialize = (
   const { $, s } = classOf(instance);
 
   if (typeof config === "number") {
-    instance.$e = config;
-    // NOTE: 0 when invalid. At the end of the range there is no room for them.
-    // NOTE: perf, most are created without them, one comparison then.
-    instance.$n = nanoseconds !== undefined && config < 8.64e15 ? nanoseconds : 0;
+    let epoch = config;
+    let finer = 0;
+
+    // NOTE: Anything but an integer from 0 to 999,999 is an invalid instance (`create` takes them
+    // from outside), and so is any but 0 at the last millisecond of the range, there is no time past
+    // it. perf, most are created without them, two comparisons then.
+    if (nanoseconds !== undefined && nanoseconds !== 0) {
+      if (nanoseconds >>> 0 === nanoseconds && nanoseconds < (config < 8.64e15 ? 1e6 : 1)) {
+        finer = nanoseconds;
+      } else epoch = NaN;
+    }
+
+    instance.$e = epoch;
+    instance.$n = finer;
     instance.$z = zone;
     instance.$l = localeName ?? s.l;
     instance.$k = chronology ?? $.calendar.id;
@@ -800,16 +810,8 @@ const make = (
   Class.f = yuga;
   Class.a = [];
   classes.set(yuga, Class);
-  // NOTE: Anything but an integer from 0 to 999,999 is an invalid date, and so is any but 0 at the
-  // last millisecond of the range, there is no time past it. `| 0` for `-0`.
-  Class.create = (epoch, zone, localeName, chronology, nanoseconds = 0) =>
-    new Class(
-      nanoseconds >>> 0 === nanoseconds && nanoseconds < (epoch < 8.64e15 ? 1e6 : 1) ? epoch : NaN,
-      zone,
-      localeName,
-      chronology,
-      nanoseconds | 0
-    );
+  Class.create = (epoch, zone, localeName, chronology, nanoseconds) =>
+    new Class(epoch, zone, localeName, chronology, nanoseconds);
 
   // NOTE: The method an addon wraps. Core's is one holder for every factory, and it holds core's own
   // method: `augment` changes the outermost method of each class once, so a wrapper that calls
