@@ -188,9 +188,9 @@ const initialize = (
   // reads the config's (see `yuga.$.calendar`).
   instance.$k = $.calendar.id;
   instance.$h = new Cache();
-  // NOTE: Without `Temporal`, creating an instance from a value throws here: a time zone would read
-  // as unknown below it (`zoneIdOf`).
-  void Temporal.ZonedDateTime;
+  // NOTE: Without `Temporal` every time zone reads as unknown (`zoneIdOf`): an invalid instance
+  // throws rather than hide it. perf, only the invalid ones, the read costs 1 ns.
+  if (instance.$e !== instance.$e) void Temporal;
   instance.$c = $.calendar.fields?.(instance, config);
 };
 

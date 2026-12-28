@@ -7,7 +7,7 @@ import { addons, run } from "./helpers.js";
 //
 // NOTE: Not every instance needs it, the hot paths don't: `yuga()` and `yuga(0)` (the system's clock
 // and an epoch) don't build a `Temporal.ZonedDateTime` until something asks for one (`$T`, `add`,
-// `utc()`, a time zone, parsing a string). So `yuga()` itself doesn't throw, what follows does.
+// a time zone, `yuga(null)`). So `yuga()` itself doesn't throw, what follows does.
 
 const entries = ["yugajs", "yugajs/addons", ...addons.map((name) => `yugajs/addons/${name}`)];
 
@@ -47,7 +47,7 @@ const execute = (): Output => <Output>run(`
     attempt("null", () => yuga(null), results);
     attempt("date", () => yuga(new Date(0)).$T, results);
     attempt("add", () => yuga().add(1, "day"), results);
-    attempt("utc", () => yuga.utc("2024-05-15"), results);
+    attempt("utc", () => yuga.utc("2024-05-15").valueOf(), results);
     attempt("tz", () => yuga.tz(0, "Asia/Tokyo").format(), results);
     attempt("toTemporal", () => yuga().toTemporal(), results);
     attempt("now", () => typeof yuga().valueOf(), results);
@@ -77,7 +77,6 @@ describe("Without Temporal", () => {
       null: message,
       date: message,
       add: message,
-      utc: message,
       tz: message,
       toTemporal: message,
     });
@@ -86,6 +85,11 @@ describe("Without Temporal", () => {
   it("should keep working where it doesn't", () => {
     const { works } = result();
 
-    expect(works).toEqual({ now: "number", epoch: 0, isYuga: true });
+    expect(works).toEqual({
+      now: "number",
+      epoch: 0,
+      isYuga: true,
+      utc: Date.UTC(2024, 4, 15),
+    });
   });
 });
