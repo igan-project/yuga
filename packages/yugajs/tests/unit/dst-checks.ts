@@ -404,14 +404,24 @@ const checkSet = (
 const diffUnits = ["day", "month", "hour"] as const;
 
 /**
- * Moment.js's (and Day.js's) month difference with Temporal's `add`, see `src/diff.ts`.
+ * Moment.js's (and Day.js's) month difference with Temporal's `add`, see `src/diff.ts`. A `b` in
+ * the second pass of a repeated hour, at the wall time of the anchor whole months from `a`, is the
+ * anchor, as `monthsBetween` in `diff.test.ts`.
  */
 const monthDiff = (a: Temporal.ZonedDateTime, b: Temporal.ZonedDateTime): number => {
   if (a.day < b.day) return -monthDiff(b, a);
 
   const whole = (b.year - a.year) * 12 + (b.month - a.month);
   const anchorOf = (months: number) => a.add({ months }).epochMilliseconds;
-  const anchor = anchorOf(whole);
+  let anchor = anchorOf(whole);
+
+  if (
+    whole !== 0 &&
+    b.epochMilliseconds > anchor &&
+    b.toPlainDateTime().equals(a.add({ months: whole }).toPlainDateTime())
+  )
+    anchor = b.epochMilliseconds;
+
   const behind = b.epochMilliseconds < anchor;
   const anchor2 = anchorOf(whole + (behind ? -1 : 1));
 
@@ -524,6 +534,16 @@ export const defineDstSuite = (context: Context, enter: (zone: Zone) => void): v
           checkParse(context, zone, transition, minutes, 0);
       }
     });
+  });
+
+  // NOTE: `b` is in the second pass of a repeated hour, at the wall time 3 months before `a`: a whole
+  // month difference, which the properties reach on rare seeds only.
+  it("should diff whole months to the second pass of a repeated hour", () => {
+    const zone = "America/Santiago";
+    const a = Temporal.ZonedDateTime.from("2016-08-14T23:45:00-03:00[America/Santiago]");
+
+    enter(zone);
+    checkDiff(context, zone, a.epochMilliseconds, "month", -132_420);
   });
 
   describe("properties", () => {

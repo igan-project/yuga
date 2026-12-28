@@ -5,7 +5,7 @@ import {
   type CustomChronology,
   type CustomChronologyDate,
 } from "@/addons/custom-chronology/index.js";
-import { yuga as core } from "@/index.js";
+import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { duration as durations } from "@/addons/duration/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
@@ -764,6 +764,53 @@ const plainPair = (pair: Pair) => ({
   a: idOf(pair.a),
   b: idOf(pair.b),
   ...plain(pair),
+});
+
+const inNewYork = (input: string) => yuga.tz(input, "America/New_York");
+const weeklyHour = (options: Partial<yugaType.RecurrenceOptions> = {}) =>
+  yuga.recurrence(
+    { frequency: "weekly", duration: "PT1H", ...options },
+    inNewYork("2024-03-04 09:00")
+  );
+describe("conflicts of rules with cancelled and moved occurrences", () => {
+  const ends: Partial<yugaType.RecurrenceOptions>[] = [
+    {},
+    { count: 6 },
+    { until: inNewYork("2024-04-08 09:00") },
+  ];
+
+  it.each(ends)("should see the moved occurrence and not the old one (%o)", (end) => {
+    const rule = weeklyHour(end);
+    const moved = rule.move(inNewYork("2024-03-11 09:00"), inNewYork("2024-05-22 14:00"));
+    const probe = (start: string) =>
+      yuga.recurrence({ frequency: "daily", count: 1, duration: "PT1H" }, inNewYork(start));
+
+    for (const [start, shared] of [
+      ["2024-03-11 09:00", false],
+      ["2024-05-22 14:30", true],
+    ] as const) {
+      expect(bothWays(moved, probe(start)).map((result) => result.conflict)).toEqual([
+        shared,
+        shared,
+      ]);
+    }
+
+    const cancelled = rule.cancel(inNewYork("2024-03-11 09:00"));
+
+    for (const other of [moved, cancelled, rule]) {
+      const [calculated, generated] = bothWays(cancelled, other);
+
+      expect(calculated.conflict).toBe(true);
+      expect(generated.conflict).toBe(true);
+    }
+  });
+
+  it("should not conflict once every shared occurrence is cancelled", () => {
+    const rule = weeklyHour({ count: 2 }).cancel(inNewYork("2024-03-04 09:00"));
+    const other = weeklyHour({ count: 2 }).cancel(inNewYork("2024-03-11 09:00"));
+
+    expect(bothWays(rule, other).map((result) => result.conflict)).toEqual([false, false]);
+  });
 });
 
 describe("conflicts of lists", () => {

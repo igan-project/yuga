@@ -1239,7 +1239,12 @@ declare module "yugajs" {
             contains(date: yuga$1.Parsable<Ids>, unit?: yuga$1.Unit | "isoWeek"): boolean;
             count(): number;
             with<M extends number = RecurrenceMonth, H extends number = RecurrenceHour, I extends number = RecurrenceSixty, S extends number = RecurrenceSixty>(options: Partial<RecurrenceOptions<M, H, I, S, Ids>>): Recurrence<Ids>;
+            cancel(date: yuga$1.Parsable<Ids>): Recurrence<Ids>;
+            move(from: yuga$1.Parsable<Ids>, to: yuga$1.Parsable<Ids>): Recurrence<Ids>;
             tz(zone: string, keepLocalTime?: boolean): Recurrence<Ids>;
+            utc(keepLocalTime?: boolean): Recurrence<Ids>;
+            local(keepLocalTime?: boolean): Recurrence<Ids>;
+            readonly timeZoneId: string;
             locale(): string;
             locale(preset: string | yuga$1.Locale<Ids>): Recurrence<Ids>;
             toString(): string;

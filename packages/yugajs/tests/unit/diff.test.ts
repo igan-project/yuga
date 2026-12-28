@@ -42,7 +42,7 @@ const dayOffset = (value: Temporal.ZonedDateTime) =>
  * next to the anchor), with the anchors added by Temporal in the time zone, which moves a date out
  * of a DST gap or a skipped day the Temporal way. A `b` in the second pass of a repeated hour, at
  * the wall time of the anchor (in the first pass), is the anchor: a whole month, as Temporal's
- * `until` counts from that side.
+ * `until` counts from that side. Not with no whole month, the anchor is then `a` itself.
  */
 const monthsBetween = (a: Temporal.ZonedDateTime, b: Temporal.ZonedDateTime): number => {
   if (a.day < b.day) return -monthsBetween(b, a);
@@ -51,6 +51,7 @@ const monthsBetween = (a: Temporal.ZonedDateTime, b: Temporal.ZonedDateTime): nu
   let anchor = a.add({ months: whole });
 
   if (
+    whole !== 0 &&
     b.epochMilliseconds > anchor.epochMilliseconds &&
     b.toPlainDateTime().equals(anchor.toPlainDateTime())
   )
@@ -763,6 +764,20 @@ describe("an added amount from a repeated hour", () => {
     expect(added.diff(start, unit)).toBe(amount);
     expect(start.diff(added, unit)).toBe(-amount);
   });
+});
+
+// NOTE: The two passes of a repeated wall time are apart by the change of the clock (an hour here),
+// a part of a month, as Temporal's `until` (`PT1H`) and Moment.js count it, not equal.
+it("should count the hour between the passes of a repeated wall time as a part of a month", () => {
+  const first = yuga(Temporal.ZonedDateTime.from("2017-02-18T23:59:00-02:00[America/Sao_Paulo]"));
+  const second = first.add(1, "hour");
+
+  // NOTE: The month from the first pass to 2017-03-18 23:59 is 673 hours.
+  expect(first.diff(second, "month", true)).toBeCloseTo(-1 / 673, 12);
+  expect(first.diff(second, "quarter", true)).toBeCloseTo(-1 / 673 / 3, 12);
+  expect(first.diff(second, "year", true)).toBeCloseTo(-1 / 673 / 12, 12);
+  expect(second.diff(first, "month", true)).toBeGreaterThan(0);
+  expect(first.diff(second, "month")).toBe(0);
 });
 
 // NOTE: A start in the second pass of a repeated hour is a whole month, quarter or year before the

@@ -191,13 +191,12 @@ describe("One entry of every addon", () => {
       `import { recurrence } from ${JSON.stringify(join(output, "addons/recurrence/index.js"))};\nconsole.log(recurrence);\n`
     );
 
-    // NOTE: A few bytes, the names the minifier gives. Without tree shaking the barrel is the size of
-    // all 37 addons.
+    // NOTE: A few bytes, the names the minifier gives (they can make the barrel the smaller one).
+    // Without tree shaking the barrel is the size of all 37 addons.
     expect(direct, "the entry of the addon").toBeGreaterThan(10_000);
-    expect(
-      Math.abs(barrel - direct),
-      `${barrel} B through yugajs/addons, ${direct} B`
-    ).toBeLessThanOrEqual(100);
+    expect(barrel - direct, `${barrel} B through yugajs/addons, ${direct} B`).toBeLessThanOrEqual(
+      100
+    );
   });
 
   // NOTE: The packs are imported by the app (`yugajs/locale/<tag>`), no addon holds one or loads one:
