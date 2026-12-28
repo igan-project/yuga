@@ -1,5 +1,5 @@
-// cspell:ignore gener nothing tháng marzo
-// cspell:ignore pagi siang malam
+// cspell:ignore Cuatro Cinco Seis Siete Ocho Nueve Diez Doce gener nothing tháng marzo
+// cspell:ignore Cuatro Cinco Seis Siete Ocho Nueve Diez Doce pagi siang malam
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { weeks } from "@/addons/weeks/index.js";
