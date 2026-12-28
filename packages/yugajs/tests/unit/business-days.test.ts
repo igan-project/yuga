@@ -1328,3 +1328,30 @@ describe("Months, quarters and years around a clock change at midnight", () => {
     expect(start.businessAdd(-1, "month").toISOString()).toBe("+275760-08-13T00:00:00.000Z");
   });
 });
+
+describe("Steps by a calendar unit that end where they start", () => {
+  it.each(["month", "quarter", "year", "date"] as const)("keep the wall clock, 0 %s", (unit) => {
+    const start = yuga.utc("2024-05-15T09:30");
+
+    for (const n of [0, -0, 0.5]) {
+      expect(start.businessAdd(n, unit).toISOString()).toBe("2024-05-15T09:30:00.000Z");
+      expect(start.businessSubtract(n, unit).toISOString()).toBe("2024-05-15T09:30:00.000Z");
+    }
+  });
+
+  it("keep the wall clock past a day the zone skipped", () => {
+    const start = yuga
+      .tz("2011-12-31T22:30", "Pacific/Apia")
+      .locale(withConfig({ workingDays: [6] }));
+
+    expect(start.businessAdd(-3, "date").format()).toBe(start.format());
+  });
+
+  it("reach the last instant of the range of dates", () => {
+    const start = yuga
+      .utc("+275760-08-13T00:00:00Z")
+      .locale(withConfig({ workingDays: [0, 1, 2, 3, 4, 5, 6] }));
+
+    expect(start.businessAdd(1, "month").toISOString()).toBe("+275760-09-13T00:00:00.000Z");
+  });
+});

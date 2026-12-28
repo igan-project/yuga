@@ -443,7 +443,12 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
 
               next = onDay(next, end, this);
             }
-          } else next = moved.add(step, uglyUnit);
+          } else {
+            next = moved.add(step, uglyUnit);
+
+            // NOTE: The last day of the range of dates has no noon, its start is stepped to.
+            if (dates && !next.isValid()) next = moved.startOf("day").add(step, uglyUnit);
+          }
 
           moved = next;
 
@@ -455,7 +460,9 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
           } else if (isWorking(moved)) left--;
         }
 
-        return at === now || !moved.isValid() ? moved : onDay(this.add(at - now, "day"), at, this);
+        if (!dates || !moved.isValid()) return moved;
+
+        return at === now ? this : onDay(this.add(at - now, "day"), at, this);
       }
 
       let day = now;
