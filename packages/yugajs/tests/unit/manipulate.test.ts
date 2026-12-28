@@ -267,7 +267,8 @@ describe("Manipulate", () => {
       "Year",
     ];
 
-    // NOTE: Temporal is the oracle of the calendar units, a fraction of one is a `RangeError` there.
+    // NOTE: Temporal is the oracle of the calendar units, for whole amounts (a fraction of one is a
+    // `RangeError` there, see "should add a fraction of a calendar unit as time").
     const calendarUnits: Record<string, keyof Temporal.DurationLikeObject> = {
       d: "days",
       day: "days",
@@ -286,13 +287,12 @@ describe("Manipulate", () => {
         const wall = Temporal.PlainDateTime.from(value.replace(" ", "T"));
 
         for (const amount of amounts) {
+          if (calendarUnits[unit] && !Number.isInteger(amount)) continue;
+
           const moved = (sign: number) => {
             const key = calendarUnits[unit];
 
             if (!key) return +dayjs(value).add(sign * amount, loose(unit));
-            // NOTE: A fraction, see "should be invalid for a fraction of a calendar unit".
-            if (!Number.isInteger(amount)) return NaN;
-
             // NOTE: Temporal is the oracle where the system zone moves the wall clock (a DST gap, a
             // day it skipped, local mean time).
             return wall.toZonedDateTime(Temporal.Now.timeZoneId()).add({ [key]: sign * amount })
@@ -304,6 +304,34 @@ describe("Manipulate", () => {
         }
       }
     );
+
+    it.each([
+      [1.5, "day", "2024-03-31T22:00:00.000Z"],
+      [1.5, "week", "2024-04-09T22:00:00.000Z"],
+      [1.5, "month", "2024-05-15T10:00:00.000Z"],
+      [1.5, "quarter", "2024-08-14T10:00:00.000Z"],
+      [1.5, "year", "2025-09-28T22:00:00.000Z"],
+      [-1.5, "day", "2024-03-28T23:00:00.000Z"],
+    ] as const)("should add a fraction of a calendar unit as time: %d %s", (amount, unit, end) => {
+      // NOTE: Noon in Paris, the day before the clocks go forward.
+      const start = yuga("2024-03-30T11:00:00Z").tz("Europe/Paris");
+
+      expect(start.add(amount, unit).toISOString()).toBe(end);
+      expect(start.subtract(-amount, unit).toISOString()).toBe(end);
+    });
+
+    it("should round a fraction of a calendar unit to the nearest millisecond", () => {
+      const start = yuga.utc("2024-05-15");
+
+      expect(+start.add(1 / 7, "day") - +start).toBe(Math.round(864e5 / 7));
+      expect(+start.add(-1 / 7, "day") - +start).toBe(-Math.round(864e5 / 7));
+    });
+
+    it("should be invalid for an amount that is no number or out of range", () => {
+      for (const unit of ["day", "week", "month", "quarter", "year"] as const)
+        for (const amount of [NaN, Infinity, -Infinity, 1e15 + 0.5])
+          expect(yuga("2024-05-15").add(amount, unit).isValid()).toBe(false);
+    });
 
     it("should clamp months and years to the end of the month", () => {
       expect(+yuga("2024-01-31").add(1, "M")).toBe(+dayjs("2024-01-31").add(1, "M"));
@@ -690,24 +718,25 @@ describe("Manipulate", () => {
       expect(newYork("2024-02-15").endOf("q").toISOString()).toBe("2024-04-01T03:59:59.999Z");
     });
 
-    it("should be invalid for a fraction of a calendar unit, as Temporal throws", () => {
-      const units = [
-        ["d", "days"],
-        ["D", "days"],
-        ["w", "weeks"],
-        ["M", "months"],
-        ["y", "years"],
-      ] as const;
+    it("should add a fraction of a calendar unit that Temporal refuses", () => {
       const plain = Temporal.PlainDate.from("2024-05-15");
 
-      for (const amount of [0.5, -0.5, 1.5, -1.9, 1 / 7]) {
-        for (const [unit, key] of units) {
+      for (const [unit, key, whole, size] of [
+        ["d", "days", "d", 1],
+        ["D", "days", "d", 1],
+        ["w", "weeks", "w", 7],
+        ["M", "months", "M", 30],
+        ["y", "years", "y", 365],
+      ] as const) {
+        for (const amount of [0.5, -0.5, 1.5, -1.9, 1 / 7]) {
           expect(() => plain.add({ [key]: amount })).toThrow(RangeError);
-          expect(yuga("2024-05-15").add(amount, unit).isValid()).toBe(false);
-          expect(yuga("2024-05-15").subtract(amount, unit).isValid()).toBe(false);
-        }
 
-        expect(yuga("2024-05-15").add(amount, "q").isValid()).toBe(false);
+          const rest = Math.round((amount % 1) * size * 864e5);
+          const expected = +yuga("2024-05-15").add(Math.trunc(amount), whole) + rest;
+
+          expect(+yuga("2024-05-15").add(amount, unit)).toBe(expected);
+          expect(+yuga("2024-05-15").subtract(-amount, unit)).toBe(expected);
+        }
       }
     });
 

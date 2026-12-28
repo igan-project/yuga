@@ -239,8 +239,9 @@ declare module "yugajs" {
            * A duration is added to the start (or subtracted from the end) the same as Luxon's
            * `plus`: whole years, months, weeks and days on the wall clock in its time zone,
            * resolved once at the new date, then the rest as time (half a day is 12 hours, a
-           * fraction of a month counts 30 days), where `instance.add(duration)` is invalid for a
-           * part of a day or a larger unit. A number is exact milliseconds.
+           * fraction of a month counts 30 days), the same as `instance.add(duration)`, except that
+           * a part of a millisecond in time alone is rounded here and cut there. A number is exact
+           * milliseconds.
            *
            * NOTE: The interval is in the time zone, locale and chronology of its start, the end is
            * moved into them.
@@ -485,7 +486,7 @@ const listOf = (values: readonly Interval[], factory: Factory): Interval[] =>
 
 /**
  * The length of each part of a duration, in the order they're added. A fraction of a year, a month,
- * a week or a day is added as time with Luxon's lengths (365 days, 30 days, 7 days, 24 hours).
+ * a week or a day is time with Luxon's lengths (365 days, 30 days, 7 days, 24 hours).
  */
 const lengths: Parts = {
   y: day * 365,
@@ -532,37 +533,39 @@ const partsOf = (
 };
 
 /**
- * An instance moved by n times the parts (`-1` subtracts them): the whole years, months, weeks and
- * days on the wall clock, resolved once at the new date, then the rest as time, Luxon's `plus`
- * (`instance.add(duration)` is invalid for a part of a day or a larger unit). Invalid without
- * parts.
+ * An instance moved by n times the parts (`-1` subtracts them), a duration's `add`: the whole
+ * years, months, weeks and days on the wall clock, resolved once at the new date, then the rest as
+ * time, Luxon's `plus`. Invalid without parts.
  */
 const shift = (
   instance: yugaType.Yuga<Id>,
   parts: Parts | undefined,
   n: number
 ): yugaType.Yuga<Id> => {
-  const factory = factoryOf(instance);
   if (!parts) return at(instance, NaN);
 
   let time = 0;
-  let calendar: Parts | undefined;
+  let fraction = 0;
+  let span: Parts | undefined;
 
   for (const key in lengths) {
     const value = (parts[key] ?? 0) * n;
-    const whole = lengths[key]! < day ? 0 : Math.trunc(value);
 
-    if (whole) (calendar ??= {})[key] = whole;
-    time += (value - whole) * lengths[key]!;
+    if (lengths[key]! < day) time += value * lengths[key]!;
+    else if (value !== 0) {
+      (span ??= {})[key] = value;
+      fraction ||= value % 1;
+    }
   }
 
-  // NOTE: The calendar parts in one duration, its `add` moves the date once (a DST gap on the way
-  // doesn't move the wall clock for the parts after it).
-  const result = calendar ? moved(instance, "add", factory.duration(calendar)) : instance;
+  // NOTE: Time alone is to the nearest millisecond (Luxon's `plus`), `add` cuts it.
+  if (!fraction) time = Math.round(time);
+  // NOTE: perf, time alone needs no duration, and nothing at all is the instance itself.
+  if (!span) return time === 0 ? instance : moved(instance, "add", time);
 
-  // NOTE: perf, a whole number of calendar units has no time left to add (`NaN` is added).
-  // NOTE: `result` made by the call above is a new instance nobody subscribed to.
-  return time === 0 ? result : (calendar ? through : moved)(result, "add", Math.round(time));
+  span["ms"] = time;
+
+  return moved(instance, "add", factoryOf(instance).duration(span));
 };
 
 /**

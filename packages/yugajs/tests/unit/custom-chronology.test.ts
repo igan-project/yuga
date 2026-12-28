@@ -308,7 +308,7 @@ describe("customChronology", () => {
       expect(at("2024-12-29").add(1, "month").format("YYYY-MM-DD")).toBe("2025-01-28");
       expect(at("2024-12-29").add(1, "year").format("YYYY-MM-DD")).toBe("2025-12-35");
       expect(last.add(0, "month").format("YYYY-MM-DD")).toBe("2024-03-35");
-      expect(last.add(1.9, "month").isValid()).toBe(false);
+      expect(+last.add(1.9, "month")).toBe(+last.add(1, "month") + 27 * 864e5);
       expect(last.add(NaN, "month").isValid()).toBe(false);
       expect(last.add(1e12, "month").isValid()).toBe(false);
     });
@@ -838,12 +838,21 @@ describe("customChronology edge cases", () => {
     expect(invalid.isLeapYear()).toBe(false);
   });
 
-  it("should be invalid for a fractional add, set truncates the landing year and month", () => {
+  it("should add a fraction as days after the whole months, set truncates the landing", () => {
     const own = yuga.utc("2024-08-12").chronology("fiscal-445");
 
     for (const value of [0.5, -0.5, 1.5, -2.9])
-      for (const unit of ["year", "quarter", "month"] as const)
-        expect(own.add(value, unit).isValid()).toBe(false);
+      for (const [unit, months, days] of [
+        ["year", 12, 365],
+        ["quarter", 3, 30],
+        ["month", 1, 30],
+      ] as const) {
+        const amount = unit === "quarter" ? value * 3 : value;
+        const whole = Math.trunc(amount);
+        const moved = own.add(unit === "quarter" ? whole : whole * months, "month");
+
+        expect(+own.add(value, unit)).toBe(+moved + Math.round((amount - whole) * days * 864e5));
+      }
 
     expect(own.set("month", own.month() + 0.5).month()).toBe(own.month());
     expect(own.set("month", own.month() - 0.5).month() - own.month()).toBe(-1);
