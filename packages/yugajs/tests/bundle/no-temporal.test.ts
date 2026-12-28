@@ -48,6 +48,8 @@ const execute = (): Output => <Output>run(`
     attempt("date", () => yuga(new Date(0)).$T, results);
     attempt("add", () => yuga().add(1, "day"), results);
     attempt("utc", () => yuga.utc("2024-05-15").valueOf(), results);
+    const { chronology } = await import("yugajs/addons/chronology");
+    attempt("calendar", () => yuga.with(chronology).utc("2024-05-15Z").chronology("hebrew").year(), results);
     attempt("tz", () => yuga.tz(0, "Asia/Tokyo").format(), results);
     attempt("toTemporal", () => yuga().toTemporal(), results);
     attempt("now", () => typeof yuga().valueOf(), results);
@@ -76,6 +78,7 @@ describe("Without Temporal", () => {
       string: message,
       date: message,
       add: message,
+      calendar: message,
       tz: message,
       toTemporal: message,
     });
