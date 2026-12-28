@@ -206,6 +206,12 @@ jobs:
           name: Nightly Preview 🌙
           working_directory: packages/yugajs
           command: ../../.circleci/pr-nightly.sh
+      - run:
+          name: Fixtures Match Node.js 🟢
+          working_directory: packages/yugajs
+          # NOTE: The nightly compares every engine's text with these fixtures. A change that prints
+          # another text updates them in its own pull request (`pnpm engine-text:update`).
+          command: pnpm vitest run --config vitest.engines.config.ts --project="engines (node)"
       - store_test_results:
           path: packages/yugajs/test-results
           when: always
