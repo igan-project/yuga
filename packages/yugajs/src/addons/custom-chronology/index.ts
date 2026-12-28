@@ -355,6 +355,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         hooks.chronology!(<yuga.Config>{ chronology: parsable.$k }) !== parsable.$k
       ) {
         writable.$e = NaN;
+        writable.$n = 0;
         writable.$c = undefined;
 
         return undefined;
@@ -377,6 +378,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       if (!date) {
         // NOTE: A date the calendar can't give is an invalid instance.
         writable.$e = NaN;
+        writable.$n = 0;
         writable.$c = undefined;
 
         return undefined;

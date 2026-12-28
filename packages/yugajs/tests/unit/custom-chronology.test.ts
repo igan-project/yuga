@@ -419,6 +419,16 @@ describe("customChronology", () => {
       ).toBe(false);
     });
 
+    it("should have no nanoseconds when the calendar can't read the date", () => {
+      late.fail = true;
+
+      const date = yuga("2024-08-12T03:00:00.000000500Z", { chronology: <never>"fiscal-late" });
+
+      late.fail = false;
+      expect(date.isValid()).toBe(false);
+      expect(date.$n).toBe(0);
+    });
+
     it("should name a month by its number and no era when names are empty", () => {
       const date = make("2024-08-12", undefined, "fiscal-names");
 
