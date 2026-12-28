@@ -85,18 +85,21 @@ export const iso: Addon<undefined, "iso"> = defineAddon<undefined, "iso">((_, __
         if (!match) return previous?.(input, config, timeZone);
         if (/u-ca=(?!iso8601])/i.test(match[5]!)) return NaN;
 
+        // NOTE: Outside the `try`: without `Temporal` it throws, it doesn't give an invalid date.
+        const { ZonedDateTime, Instant, PlainDateTime } = Temporal;
+
         try {
           return match[4]
-            ? Temporal.ZonedDateTime.from(input).epochMilliseconds
+            ? ZonedDateTime.from(input).epochMilliseconds
             : match[3]
               ? // NOTE: The offset as written, see `yuga.$.offset`.
-                ((this.offset = match[3]), Temporal.Instant.from(input).epochMilliseconds)
+                ((this.offset = match[3]), Instant.from(input).epochMilliseconds)
               : // NOTE: Normalized (basic format, a `,` fraction, annotations) for core's wall-clock
                 // regex, which reads it in the instance's time zone. 3 digits, it reads `.5` as 5 ms.
                 this.parse(
                   {
                     ...config,
-                    parsable: Temporal.PlainDateTime.from(input).toString({
+                    parsable: PlainDateTime.from(input).toString({
                       fractionalSecondDigits: 3,
                     }),
                   },
