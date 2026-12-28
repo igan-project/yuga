@@ -1342,6 +1342,8 @@ declare module "yugajs" {
         export interface AddonKinds<Ids extends string> {
             setters: {
                 Yuga: {
+                    nanosecond(value: number): yuga.Yuga<Ids>;
+                    microsecond(value: number): yuga.Yuga<Ids>;
                     millisecond(value: number): yuga.Yuga<Ids>;
                     second(value: number): yuga.Yuga<Ids>;
                     minute(value: number): yuga.Yuga<Ids>;

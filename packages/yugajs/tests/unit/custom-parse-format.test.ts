@@ -1,6 +1,5 @@
 // cspell:ignore gener nothing tháng marzo
 // cspell:ignore pagi siang malam
-import { yuga as base } from "@/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { weeks } from "@/addons/weeks/index.js";
@@ -779,7 +778,7 @@ describe("A list of formats and text after a format", () => {
 });
 
 describe("fractions of up to nine digits", () => {
-  const nano = base.with(customParseFormat, format);
+  const nano = plain.with(customParseFormat, formatAddon);
 
   it.each([4, 5, 6, 7, 8, 9])("should read and write %i digits", (digits) => {
     const fraction = "123456789".slice(0, digits);

@@ -1,4 +1,3 @@
-import { yuga as base } from "@/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
@@ -1881,7 +1880,7 @@ describe("toISOString without an exponent", () => {
 });
 
 describe("durations under a millisecond", () => {
-  const nano = base.with(duration);
+  const nano = core.with(duration);
 
   it("should move a date the same way forward and back", () => {
     const date = nano.utc(0);

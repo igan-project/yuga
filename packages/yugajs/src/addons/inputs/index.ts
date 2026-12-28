@@ -88,7 +88,8 @@ const each = (
   apply: (instance: Instance, value: number, unit: yugaType.Unit) => Instance,
   sign: 1 | -1
 ): Instance => {
-  let chain = that;
+  // NOTE: A serialized Firestore timestamp (`{ seconds, nanoseconds }`), no values by unit.
+  let chain = "seconds" in values && "nanoseconds" in values ? that.add(NaN) : that;
 
   for (const key of <yugaType.Unit[]>Object.keys(values)) {
     chain = apply(chain, values[key]! * sign, key);
@@ -262,10 +263,7 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
       // unit setter) doesn't pay for objects, and the order addons are installed in can't matter.
       set: (instance, values: yugaType.AllUnitValues) =>
         values &&
-        // NOTE: A Firestore timestamp again, see `parse`.
-        ("seconds" in values && "nanoseconds" in values
-          ? (<Instance>instance).add(NaN)
-          : each(<Instance>instance, values, (chain, number, key) => chain.set(key, number), 1)),
+        each(<Instance>instance, values, (chain, number, key) => chain.set(key, number), 1),
     });
   },
   [setters]
