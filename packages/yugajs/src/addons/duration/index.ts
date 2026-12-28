@@ -394,6 +394,9 @@ const normalized = (ms: number, ns: number): [ms: number, ns: number] => {
 const exactOf = (parts: Parts): [ms: number, ns: number] => {
   let ms = 0;
   let rest = 0;
+  // NOTE: How far off the nanoseconds of the fractions can be, a number holds `82447.329377174`
+  // seconds to a hundredth of a nanosecond.
+  let noise = 1e-6;
 
   for (const key in parts) {
     if (key === "ns") continue;
@@ -403,10 +406,14 @@ const exactOf = (parts: Parts): [ms: number, ns: number] => {
 
     ms += whole;
     rest += value - whole;
+    if (value !== whole) noise += Math.abs(value) * Number.EPSILON * 1e6;
   }
 
-  // NOTE: To a millionth of a nanosecond, `1e-9` seconds are one, not 1.0000000000000002.
-  return normalized(ms, Math.round(rest * 1e12) / 1e6 + (parts["ns"] ?? 0));
+  const ns = rest * 1e6;
+  const near = Math.round(ns);
+
+  // NOTE: A fraction of a nanosecond is kept, a third of a second has one.
+  return normalized(ms, (Math.abs(ns - near) <= noise ? near : ns) + (parts["ns"] ?? 0));
 };
 
 // NOTE: The end of an ISO 8601 text with seconds of seven digits and more and a fraction, a number
