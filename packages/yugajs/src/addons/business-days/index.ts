@@ -97,9 +97,10 @@ declare module "yugajs" {
            * working day (`moment-business-days`'s). Invalid stays invalid.
            *
            * NOTE: Days are counted by weekday arithmetic, a calendar day that a time zone skipped
-           * (Apia's 2011-12-30) counts as a day, and `add` moves past it. From a non-working day, a
-           * unit that keeps the weekday (`"week"`) never lands on a working day: it goes on to the
-           * end of the range, and the result is invalid.
+           * (Apia's 2011-12-30) counts as a day, and a result that would be that day is the next
+           * working day on, the way it moves. From a non-working day, a unit that keeps the weekday
+           * (`"week"`) never lands on a working day: it goes on to the end of the range, and the
+           * result is invalid.
            *
            * @example
            *   yuga("2024-05-17").businessAdd(1); // Friday to Monday, 2024-05-20
@@ -362,7 +363,15 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
         // NOTE: The steps are capped (from a Saturday, `1, "ms"` is 1.7e8 of them), `add(NaN)` is
         // invalid.
         for (let left = wanted, budget = 1e5; left && moved.isValid();) {
-          moved = moved.add(budget-- > 0 ? sign : NaN, uglyUnit);
+          const step = budget-- > 0 ? sign : NaN;
+          let next = moved.add(step, uglyUnit);
+
+          // NOTE: A week that ends on a day the zone skipped lands on the next weekday, the week
+          // after it keeps the weekday.
+          if (unit === "w" && next.isValid() && next.d !== moved.d)
+            next = moved.add(2 * step, uglyUnit);
+
+          moved = next;
 
           if (isWorking(moved)) left--;
         }
@@ -403,7 +412,10 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
         if (have !== have) return this.add(NaN, "day");
       }
 
-      return this.add(day - now, "day");
+      const moved = this.add(day - now, "day");
+
+      // NOTE: A day that the zone skipped isn't there to end on, it is one more working day on.
+      return !moved.isValid() || dayOf(moved) === day ? moved : this.businessAdd(n + sign);
     };
 
     prototype.businessSubtract = function (this: Instance, n, unit) {
@@ -469,7 +481,9 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
       for (let at = 0, day = start; day.M === start.M; day = start.add(++at, "day")) {
         const number = dayOf(day);
 
-        if (isBusinessDay(result, day, number)) days.push([day, number]);
+        // NOTE: A day that the zone skipped lands on the next one, which is listed once.
+        if (days.at(-1)?.[1] !== number && isBusinessDay(result, day, number))
+          days.push([day, number]);
       }
 
       return days;

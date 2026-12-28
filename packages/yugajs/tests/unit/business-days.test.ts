@@ -1039,3 +1039,36 @@ describe.runIf(isNode)("Engines without getWeekInfo", () => {
     });
   });
 });
+
+const apia = (value: string) => yuga.tz(`${value}T12:00`, "Pacific/Apia");
+
+describe("Across a calendar day a time zone skipped (Apia had no 2011-12-30)", () => {
+  const all = withConfig({ workingDays: [0, 1, 2, 3, 4, 5, 6], holidays: [] });
+
+  it.each([
+    ["2011-12-31", -1, "2011-12-29"],
+    ["2012-01-01", -1, "2011-12-29"],
+    ["2012-01-02", -1, "2011-12-29"],
+    ["2011-12-29", 1, "2012-01-02"],
+  ])("should move from %s by %i to a working day", (from, count, to) => {
+    expect(apia(from).businessAdd(count).format("YYYY-MM-DD")).toBe(to);
+  });
+
+  it("should move back past it when every day is a working day", () => {
+    expect(apia("2011-12-31").locale(all).previousBusinessDay().format("D")).toBe("29");
+  });
+
+  it("should move by weeks past it", () => {
+    expect(apia("2011-12-23").businessAdd(1, "week").format("MM-DD")).toBe("01-06");
+    expect(apia("2012-01-06").businessSubtract(1, "week").format("MM-DD")).toBe("12-23");
+  });
+
+  it("should list each working day of the month once", () => {
+    const list = apia("2011-12-15").locale(all).monthBusinessDays();
+
+    expect(list.map((value) => value.D)).toEqual([
+      ...Array.from({ length: 29 }, (_, i) => i + 1),
+      31,
+    ]);
+  });
+});
