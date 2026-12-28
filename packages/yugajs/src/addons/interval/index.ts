@@ -532,7 +532,8 @@ const partsOf = (
 /**
  * An instance moved by n times the parts (`-1` subtracts them): the whole years, months, weeks and
  * days on the wall clock, resolved once at the new date, then the rest as time, Luxon's `plus`
- * (`instance.add(duration)` is invalid for a part of a day or a larger unit). Invalid without parts.
+ * (`instance.add(duration)` is invalid for a part of a day or a larger unit). Invalid without
+ * parts.
  */
 const shift = (
   instance: yugaType.Yuga<Id>,
