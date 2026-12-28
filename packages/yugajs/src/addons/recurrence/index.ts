@@ -829,7 +829,9 @@ declare module "yugajs" {
        */
       count(): number;
       /**
-       * A new rule with some options changed (`undefined` or `null` removes one).
+       * A new rule with some options changed (`undefined` or `null` removes one). An override whose
+       * occurrence the change leaves out (a smaller `count`, an earlier `until`, other parts) is
+       * dropped. `overrides` given in the call are checked as `yuga.recurrence` checks them.
        */
       with<
         M extends number = RecurrenceMonth,
@@ -845,8 +847,8 @@ declare module "yugajs" {
        * cancelled by the date it is at now. The date is read as `dates` and `exclude` are: in the
        * rule's time zone, and as a day for an all-day rule. A date that isn't an occurrence changes
        * nothing, an invalid one makes an invalid rule. A cancelled occurrence still counts toward
-       * `count`. A rule in the system's zone reads date strings in the factory's default zone when
-       * it has one.
+       * `count`, and stays cancelled in another time zone (see `tz`). A rule in the system's zone
+       * reads date strings in the factory's default zone when it has one.
        *
        * @example
        *   yuga
@@ -862,7 +864,7 @@ declare module "yugajs" {
        * rule's length removes the override. Moving it onto another occurrence makes one of the two.
        * The rule is invalid when `from` isn't an occurrence, or a date or the `duration` is
        * invalid. Both dates are read as `cancel` reads its date. `count` and `until` don't limit
-       * `to`.
+       * `to`, and `tz` keeps the moment of `to`.
        *
        * @example
        *   yuga
@@ -878,16 +880,20 @@ declare module "yugajs" {
       /**
        * The same rule in another time zone: the same moments (`start.tz(zone)`), so a 09:00 rule in
        * New York is a 15:00 rule in Paris. An all-day rule keeps its dates. Later occurrences and
-       * by-parts follow the new zone's clock changes, so an `exclude` date can stop matching its
-       * occurrence: set the zone first, then exclude dates.
+       * by-parts follow the new zone's clock changes.
+       *
+       * An `exclude` date or the date of an override stays on its occurrence, which is then
+       * cancelled, moved or resized in the new zone too. A moved start and the dates of `dates`
+       * keep their moment. Where the pattern itself changes, so that the occurrence no longer
+       * exists (a rule on the 31st that the change takes to the 30th), its original moment stays
+       * excluded and a moved or resized occurrence stays as one of `dates`.
        *
        * @param keepLocalTime - Keep the wall clock of every date (a 09:00 rule stays at 09:00).
        */
       tz(zone: string, keepLocalTime?: boolean): Recurrence<Ids>;
       /**
        * The same rule in UTC, `tz("UTC", keepLocalTime)`. Later occurrences and by-parts follow the
-       * new zone's clock changes, so an `exclude` date can stop matching its occurrence: set the
-       * zone first, then exclude dates.
+       * new zone's clock changes, `exclude` and `overrides` stay on their occurrences.
        *
        * @example
        *   yuga
@@ -901,8 +907,8 @@ declare module "yugajs" {
       /**
        * The same rule in the system's time zone, as `tz` moves it to another. A rule in the
        * system's zone reads date strings as `yuga(string)` does: in the factory's default zone when
-       * it has one. Later occurrences and by-parts follow the new zone's clock changes, so an
-       * `exclude` date can stop matching its occurrence: set the zone first, then exclude dates.
+       * it has one. Later occurrences and by-parts follow the new zone's clock changes, `exclude`
+       * and `overrides` stay on their occurrences, as with `tz`.
        *
        * @example
        *   yuga
