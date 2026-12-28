@@ -74,6 +74,13 @@ export type Compiled = {
   startInstance: yugaType.Yuga<Id>;
   dates: readonly yugaType.Yuga<Id>[];
   exclude: Set<number>;
+  // NOTE: With overrides only: the one that puts an occurrence at each start (`targets`), the
+  // moments of their dates and starts the pattern makes (`made`), and the lengths (days and
+  // milliseconds) of the occurrences with their own. `dates` and `exclude` above are then those of
+  // the occurrences.
+  targets?: Map<number, yugaType.RecurrenceRuleOverride<Id>> | undefined;
+  made?: Set<number> | undefined;
+  lengths?: Map<number, [number, number]> | undefined;
 };
 
 /**
@@ -87,6 +94,8 @@ export type Rule = yugaType.RecurrenceMembers<Id> & {
   // NOTE: Whether the expansion of a rule with a `count` ended at a safety cap.
   $capped(): boolean;
   $s: boolean;
+  // NOTE: The end of the window of an occurrence (excluded).
+  $f(instance: yugaType.Yuga<Id>): number;
 };
 
 /**

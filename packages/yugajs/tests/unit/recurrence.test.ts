@@ -687,7 +687,7 @@ describe("Parsing", () => {
       "FREQ=DAILY;BYHOUR=a",
       "FREQ=SOMETIMES",
       "DTSTART;TZID=Nowhere/Never:20240101T090000\nRRULE:FREQ=DAILY",
-      "RDATE;VALUE=PERIOD:20240101T090000Z/PT1H\nRRULE:FREQ=DAILY",
+      "RDATE;VALUE=PERIOD:20240101T090000Z/P1Y\nRRULE:FREQ=DAILY",
       "BEGIN:VEVENT\nRRULE:FREQ=DAILY",
       "FREQ=DAILY;COUNT=3;UNTIL=20250101T000000Z",
       "FREQ=YEARLY;BYWEEKNO=1;BYDAY=1MO",
@@ -2229,13 +2229,14 @@ describe("cancel and move", () => {
     expect(dayTimes(cancelled)).toEqual(["05-15 09:00", "05-17 09:00", "05-18 09:00"]);
     expect(cancelled.options.dates).toEqual([]);
     expect(cancelled.options.exclude).toHaveLength(1);
-    // The pattern makes it: it doesn't go back into `dates`.
+    // Moved back, the rule is as it was.
     const back = rule
       .move("2024-05-16 09:00", "2024-05-16 14:00")
       .move("2024-05-16 14:00", "2024-05-16 09:00");
 
     expect(dayTimes(back)).toEqual(original);
-    expect(bothLists(back)).toEqual([[], []]);
+    expect(bothLists(back)).toEqual(bothLists(rule));
+    expect(back.options.overrides).toEqual([]);
   });
 
   it("should change nothing for a date that isn't an occurrence", () => {
@@ -2256,7 +2257,9 @@ describe("cancel and move", () => {
       .move("2024-06-01 09:00", "2024-07-01 09:00");
 
     expect(dayTimes(moved)).toEqual(["07-01 09:00"]);
-    expect(moved.options.dates).toHaveLength(1);
+    // The two are one: one override, and the other occurrence is skipped.
+    expect(moved.options.overrides).toHaveLength(1);
+    expect(moved.options.exclude).toHaveLength(1);
     expect(dayTimes(mayDaily().move("2024-05-17 09:00", "2024-05-01 09:00"))[0]).toBe(
       "05-01 09:00"
     );
@@ -2414,6 +2417,519 @@ describe("cancel and move", () => {
       }
     }
   });
+});
+
+type Edited = ReturnType<typeof mayDaily>;
+const lengths = (rule: Edited) =>
+  rule
+    .all()
+    .map((date) => [date.format("MM-DD HH:mm"), String(rule.duration(date) ?? null)] as const);
+const half = (overrides: yugaType.RecurrenceOptions["overrides"]) =>
+  mayDaily({ duration: "PT30M", overrides });
+
+const stamps = (value: Edited) => value.all().map((date) => date.format("MM-DD HH:mm"));
+const manyOverrides = (size: number) => {
+  const start = yuga.utc("2024-01-01 09:00");
+  const overrides = Array.from({ length: size }, (_, at) => ({
+    date: start.add(at, "day"),
+    start: start.add(at, "day").add(1, "hour"),
+    duration: "PT1H" as const,
+  }));
+
+  return () => {
+    for (const count of [null, size]) {
+      const rule = yuga.recurrence({ frequency: "daily", count, overrides }, start);
+
+      rule.all();
+      rule.previous(start.add(size, "day"));
+      rule.contains(start.add(size, "day"));
+      rule.toString();
+    }
+  };
+};
+
+const seen = (rule: Edited, size: number, unit: "day" | "hour") =>
+  rule.all(size).map((date) => {
+    const text = String(rule.duration(date));
+    const length = yuga.duration(text);
+
+    return [date.valueOf(), unit === "day" ? length.asDays() : length.asHours()];
+  });
+
+describe("overrides", () => {
+  it("should move and resize occurrences, the issue's example", () => {
+    const rule = yuga.recurrence(
+      {
+        frequency: "weekly",
+        duration: "PT30M",
+        count: 4,
+        overrides: [
+          { date: "2024-05-22 09:00", duration: "PT1H" },
+          { date: "2024-05-29 09:00", start: "2024-05-30 14:00" },
+        ],
+      },
+      "2024-05-15 09:00"
+    );
+
+    expect(lengths(rule)).toEqual([
+      ["05-15 09:00", "PT30M"],
+      ["05-22 09:00", "PT1H"],
+      ["05-30 14:00", "PT30M"],
+      ["06-05 09:00", "PT30M"],
+    ]);
+    expect(String(rule.duration())).toBe("PT30M");
+    expect(rule.duration("2024-05-29 09:00")).toBeNull();
+    expect(rule.duration("nope")).toBeNull();
+    expect(yuga.recurrence("nope").duration("2024-05-29")).toBeNull();
+    expect(rule.options.overrides.map(({ duration }) => duration)).toEqual(["PT1H", null]);
+    expect(rule.options.overrides[1]!.start.format("MM-DD HH:mm")).toBe("05-30 14:00");
+    expect(rule.options.overrides[0]!.start.valueOf()).toBe(
+      rule.options.overrides[0]!.date.valueOf()
+    );
+  });
+
+  it("should apply all of them to the rule as written, in any order", () => {
+    const swapped = [
+      { date: "2024-05-15 09:00", start: "2024-05-16 09:00", duration: "PT1H" },
+      { date: "2024-05-16 09:00", start: "2024-05-15 09:00" },
+    ] as const;
+    const chain = [
+      { date: "2024-05-16 09:00", start: "2024-05-17 09:00" },
+      { date: "2024-05-17 09:00", start: "2024-05-20 09:00" },
+    ];
+
+    for (const list of [swapped, swapped.toReversed()]) {
+      expect(lengths(half(list)).slice(0, 2)).toEqual([
+        ["05-15 09:00", "PT30M"],
+        ["05-16 09:00", "PT1H"],
+      ]);
+    }
+    for (const list of [chain, chain.toReversed()]) {
+      expect(lengths(half(list)).map(([start]) => start)).toEqual([
+        "05-15 09:00",
+        "05-17 09:00",
+        "05-18 09:00",
+        "05-20 09:00",
+      ]);
+    }
+  });
+
+  it("should make one of two on one start, with the override's length", () => {
+    const onto = half([{ date: "2024-05-15 09:00", start: "2024-05-16 09:00", duration: "PT2H" }]);
+
+    expect(lengths(onto)).toEqual([
+      ["05-16 09:00", "PT2H"],
+      ["05-17 09:00", "PT30M"],
+      ["05-18 09:00", "PT30M"],
+    ]);
+
+    // NOTE: A moved one wins over one in place, then the later date.
+    const inPlace = half([
+      { date: "2024-05-17 09:00", duration: "PT4H" },
+      { date: "2024-05-15 09:00", start: "2024-05-17 09:00", duration: "PT2H" },
+      { date: "2024-05-16 09:00", start: "2024-05-17 09:00", duration: "PT3H" },
+    ]);
+
+    expect(lengths(inPlace)).toEqual([
+      ["05-17 09:00", "PT3H"],
+      ["05-18 09:00", "PT30M"],
+    ]);
+  });
+
+  it("should count an overridden occurrence, past count and until too", () => {
+    const rule = half([{ date: "2024-05-18 09:00", start: "2024-07-01 09:00" }]);
+
+    expect(rule.count()).toBe(4);
+    expect(lengths(rule).at(-1)![0]).toBe("07-01 09:00");
+    expect(rule.next("2024-05-17 09:00")!.format("MM-DD")).toBe("07-01");
+    expect(rule.previous("2024-08-01")!.format("MM-DD")).toBe("07-01");
+    expect(rule.between("2024-06-01", "2024-08-01")).toHaveLength(1);
+  });
+
+  it("should apply to dates, the start of includeStart and excluded dates", () => {
+    const rule = mayDaily({
+      duration: "PT30M",
+      dates: ["2024-06-01 09:00"],
+      exclude: ["2024-05-16 09:00"],
+      overrides: [
+        { date: "2024-06-01 09:00", duration: "PT1H" },
+        { date: "2024-05-16 09:00", start: "2024-05-16 10:00" },
+      ],
+    });
+
+    expect(lengths(rule).map(([start]) => start)).toEqual([
+      "05-15 09:00",
+      "05-16 10:00",
+      "05-17 09:00",
+      "05-18 09:00",
+      "06-01 09:00",
+    ]);
+
+    const included = yuga.recurrence(
+      {
+        frequency: "weekly",
+        byDay: ["monday"],
+        count: 2,
+        includeStart: true,
+        overrides: [{ date: "2024-05-15 09:00", start: "2024-05-14 09:00" }],
+      },
+      "2024-05-15 09:00"
+    );
+
+    expect(included.all().map((date) => date.format("MM-DD"))).toEqual(["05-14", "05-20"]);
+    // NOTE: An entry with neither changes nothing, an excluded date stays excluded.
+    expect(
+      mayDaily({ exclude: ["2024-05-16 09:00"], overrides: [{ date: "2024-05-16 09:00" }] }).count()
+    ).toBe(3);
+  });
+
+  it("should be invalid for a date that isn't an occurrence, one twice and what can't be read", () => {
+    const date = "2024-05-16 09:00";
+
+    for (const overrides of [
+      [{ date: "2024-05-16 10:00", duration: "PT1H" }],
+      [{ date: "2024-05-20 09:00" }],
+      [{ date }, { date, duration: "PT1H" }],
+      [{ date: "nope" }],
+      [{ date, start: "nope" }],
+      [{ date, duration: "P1Y" }],
+      [{ date, duration: -1 }],
+    ] as const) {
+      expect(half(overrides).isValid()).toBe(false);
+    }
+
+    expect(mayDaily({ overrides: <never>[null] }).isValid()).toBe(false);
+    expect(mayDaily({ overrides: <never>{} }).isValid()).toBe(false);
+    expect(mayDaily({ overrides: <never>null }).isValid()).toBe(true);
+  });
+
+  it("should add an override in move, and change the length", () => {
+    const rule = half([]);
+    const moved = rule.move("2024-05-16 09:00", "2024-05-16 14:00");
+    const resized = moved.move("2024-05-16 14:00", "2024-05-16 14:00", { duration: "PT1H" });
+    const again = resized.move("2024-05-16 14:00", "2024-05-19 14:00");
+
+    expect(moved.options.overrides).toHaveLength(1);
+    expect(moved.options.exclude).toEqual([]);
+    expect(String(resized.duration("2024-05-16 14:00"))).toBe("PT1H");
+    expect(String(again.duration("2024-05-19 14:00"))).toBe("PT1H");
+    expect(again.options.overrides).toHaveLength(1);
+    expect(again.options.overrides[0]!.date.format("DD HH")).toBe("16 09");
+
+    // NOTE: Back to its start with the rule's length, the override goes.
+    const kept = again.move("2024-05-19 14:00", "2024-05-16 09:00");
+    const back = kept.move("2024-05-16 09:00", "2024-05-16 09:00", { duration: { minutes: 30 } });
+
+    expect(lengths(kept)[1]).toEqual(["05-16 09:00", "PT1H"]);
+    expect(back.options.overrides).toEqual([]);
+    expect(lengths(back)).toEqual(lengths(rule));
+    expect(rule.move("2024-05-16 09:00", "2024-05-16 09:00", {}).options.overrides).toEqual([]);
+    expect(
+      rule.move("2024-05-16 09:00", "2024-05-17 09:00", { duration: "nope" as never }).isValid()
+    ).toBe(false);
+    expect(resized.move("2024-05-16 09:00", "2024-05-17 09:00").isValid()).toBe(false);
+  });
+
+  it("should cancel and move by the date an occurrence is at now", () => {
+    const moved = half([]).move("2024-05-16 09:00", "2024-05-17 09:00", { duration: "PT1H" });
+    const cancelled = moved.cancel("2024-05-17 09:00");
+
+    expect(lengths(cancelled).map(([start]) => start)).toEqual(["05-15 09:00", "05-18 09:00"]);
+    expect(cancelled.options.overrides).toEqual([]);
+    expect(moved.cancel("2024-05-16 09:00").all()).toEqual(moved.all());
+  });
+
+  it("should use an occurrence's own length in contains", () => {
+    const rule = half([
+      { date: "2024-05-15 09:00", duration: "P2DT2H" },
+      { date: "2024-05-18 09:00", duration: "PT0S" },
+    ]);
+
+    expect(rule.contains("2024-05-17 10:59")).toBe(true);
+    expect(rule.contains("2024-05-17 11:00")).toBe(false);
+    expect(rule.contains("2024-05-18 09:00")).toBe(true);
+    expect(rule.contains("2024-05-18 09:15")).toBe(false);
+    expect(rule.contains("2024-05-17", "day")).toBe(true);
+
+    const instants = mayDaily({ overrides: [{ date: "2024-05-16 09:00", duration: "PT1H" }] });
+
+    expect(instants.contains("2024-05-16 09:30")).toBe(true);
+    expect(instants.contains("2024-05-15 09:30")).toBe(false);
+    expect(instants.duration()).toBeNull();
+    expect(instants.duration("2024-05-15 09:00")).toBeNull();
+  });
+
+  it("should carry over to tz, utc, local, with, locale and JSON", () => {
+    const rule = half([{ date: "2024-05-16 09:00", start: "2024-05-16 14:00", duration: "PT1H" }]);
+
+    for (const [other, hours] of [
+      [rule.tz("Asia/Tokyo", true), "14:00"],
+      [rule.utc(true), "14:00"],
+      [rule.local(true), "14:00"],
+      [rule.with({ interval: 1 }), "14:00"],
+      [rule.locale("en"), "14:00"],
+      [yuga.recurrence(JSON.parse(JSON.stringify(rule))), "14:00"],
+    ] as const) {
+      expect(stamps(other)[1]).toBe(`05-16 ${hours}`);
+      expect(String(other.duration(`2024-05-16 ${hours}`))).toBe("PT1H");
+    }
+
+    // NOTE: A change that leaves no occurrence at an override's date makes the rule invalid.
+    expect(rule.with({ count: 1 }).isValid()).toBe(false);
+  });
+
+  it("should write them as dates, periods and excluded dates", () => {
+    const rule = yuga.recurrence(
+      {
+        frequency: "daily",
+        count: 5,
+        duration: "PT30M",
+        overrides: [
+          { date: "2024-05-16 09:00", duration: "PT1H" },
+          { date: "2024-05-17 09:00", start: "2024-05-17 14:00" },
+          { date: "2024-05-18 09:00", start: "2024-05-21 09:00", duration: "PT2H" },
+        ],
+      },
+      yuga.utc("2024-05-15 09:00")
+    );
+
+    expect(rule.toString()).toBe(
+      [
+        "DTSTART:20240515T090000Z",
+        "RRULE:FREQ=DAILY;COUNT=5",
+        "RDATE:20240517T140000Z",
+        "RDATE;VALUE=PERIOD:20240516T090000Z/PT1H,20240521T090000Z/PT2H",
+        "EXDATE:20240517T090000Z,20240518T090000Z",
+        "DURATION:PT30M",
+      ].join("\n")
+    );
+
+    for (const strict of [false, true]) {
+      const read = yuga.recurrence(rule.toString(), undefined, strict);
+
+      expect(read.all()).toEqual(rule.all());
+      expect(read.all().map((date) => String(read.duration(date)))).toEqual(
+        rule.all().map((date) => String(rule.duration(date)))
+      );
+      expect(read.toString()).toBe(rule.toString());
+    }
+  });
+
+  it("should read periods, in place or as dates of their own", () => {
+    const read = (...lines: string[]) =>
+      yuga.recurrence(
+        ["DTSTART:20240515T090000Z", "RRULE:FREQ=DAILY;COUNT=2", "DURATION:PT30M", ...lines].join(
+          "\n"
+        )
+      );
+    const rule = read(
+      "RDATE;VALUE=PERIOD:20240516T090000Z/20240516T100000Z,20240520T090000Z/P1D",
+      "RDATE;VALUE=PERIOD:20240521T090000Z/PT30M",
+      "RDATE;TZID=Europe/Paris;VALUE=PERIOD:20240522T110000/20240522T120000",
+      "EXDATE:20240523T090000Z",
+      "RDATE;VALUE=PERIOD:20240523T090000Z/PT5H"
+    );
+
+    expect(lengths(rule)).toEqual([
+      ["05-15 09:00", "PT30M"],
+      ["05-16 09:00", "PT1H"],
+      ["05-20 09:00", "P1D"],
+      ["05-21 09:00", "PT30M"],
+      ["05-22 09:00", "PT1H"],
+    ]);
+    expect(rule.options.overrides).toHaveLength(3);
+    expect(rule.options.dates).toHaveLength(3);
+    expect(read("RDATE;VALUE=PERIOD:20240516T090000Z/PT30M").options.overrides).toEqual([]);
+    expect(read("RDATE;VALUE=PERIOD:20240516T090000Z/PT1H,20240516T090000Z/PT1H").isValid()).toBe(
+      true
+    );
+
+    for (const value of [
+      "20240516T090000Z",
+      "20240516T090000Z/",
+      "20240516T090000Z/PT1H/PT1H",
+      "20240516T090000Z/20240516T080000Z",
+      "20240516/P1D",
+      "20240516T090000Z/20240517",
+      "20240516T090000Z/P1Y",
+      "20240516T090000Z/PT1H,20240516T090000Z/PT2H",
+    ]) {
+      expect(read(`RDATE;VALUE=PERIOD:${value}`).isValid()).toBe(false);
+    }
+
+    for (const value of [
+      "20240230T090000Z/PT1H",
+      "20240516T090000Z/20240230T090000Z",
+      "20240516T090000Z/PT1M1H",
+      "20240516T090000Z/-PT1H",
+    ]) {
+      expect(
+        yuga
+          .recurrence(
+            `DTSTART:20240515T090000Z\nRRULE:FREQ=DAILY\nRDATE;VALUE=PERIOD:${value}`,
+            undefined,
+            true
+          )
+          .isValid()
+      ).toBe(false);
+    }
+
+    expect(
+      yuga.recurrence("RRULE:FREQ=DAILY\nEXDATE;VALUE=PERIOD:20240516T090000Z/PT1H").isValid()
+    ).toBe(false);
+  });
+
+  it("should read a changed event with another length as an override", () => {
+    const rule = yuga.recurrence(
+      `BEGIN:VEVENT
+UID:a
+DTSTART:20240515T090000Z
+DTEND:20240515T093000Z
+RRULE:FREQ=DAILY;COUNT=3
+RDATE;VALUE=PERIOD:20240516T090000Z/PT3H
+END:VEVENT
+BEGIN:VEVENT
+UID:a
+RECURRENCE-ID:20240516T090000Z
+DTSTART:20240516T090000Z
+DTEND:20240516T100000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:a
+RECURRENCE-ID:20240517T090000Z
+DTSTART:20240520T090000Z
+DURATION:PT2H
+END:VEVENT`
+    );
+
+    expect(lengths(rule)).toEqual([
+      ["05-15 09:00", "PT30M"],
+      ["05-16 09:00", "PT1H"],
+      ["05-20 09:00", "PT2H"],
+    ]);
+  });
+
+  it("should humanize moved occurrences as before, and say nothing of lengths", () => {
+    const moved = mayDaily().move("2024-05-16 09:00", "2024-05-16 14:00");
+    const lists = mayDaily({ dates: ["2024-05-16 14:00"], exclude: ["2024-05-16 09:00"] });
+    const resized = half([{ date: "2024-05-16 09:00", duration: "PT1H" }]);
+
+    expect(moved.humanize()).toBe(lists.humanize());
+    expect(resized.humanize()).toBe(half([]).humanize());
+  });
+
+  it("should not take quadratic time for thousands", () => {
+    // NOTE: Ten times as many are about ten times as slow, a hundred times when quadratic.
+    checkRatio(manyOverrides(10_000), manyOverrides(1000), 30);
+  });
+
+  // NOTE: The model is a list of starts with their lengths in minutes, changed one by one.
+  const zones = ["UTC", "America/New_York", "Australia/Lord_Howe", "Europe/Paris"];
+  const rules = fc.record({
+    zone: fc.constantFrom(...zones),
+    allDay: fc.boolean(),
+    calendar: fc.constantFrom(undefined, "hebrew"),
+    counted: fc.boolean(),
+    from: fc.constantFrom("2024-03-08", "2024-03-29", "2024-10-30"),
+  });
+  const steps = fc.array(
+    fc.record({
+      kind: fc.constantFrom("cancel", "move", "resize"),
+      at: fc.nat(20),
+      day: fc.integer({ min: 0, max: 14 }),
+      hour: fc.integer({ min: 8, max: 17 }),
+      length: fc.integer({ min: 1, max: 40 }),
+    }),
+    { maxLength: 8 }
+  );
+  const built = (
+    { zone, allDay: days, calendar, counted, from }: Parameters<Parameters<typeof rules.map>[0]>[0],
+    changes: Parameters<Parameters<typeof steps.map>[0]>[0]
+  ) => {
+    const start = yuga.tz(`${from} ${days ? "00:00" : "09:00"}`, zone);
+    const unit: "day" | "hour" = days ? "day" : "hour";
+    const standard = days ? 1 : 2;
+    let rule = yuga.recurrence(
+      {
+        frequency: "daily",
+        allDay: days,
+        calendar,
+        count: counted ? 10 : null,
+        duration: days ? { days: standard } : { hours: standard },
+      },
+      start
+    );
+    let list = new Map(
+      (counted ? rule.all() : rule.all(10)).map((date) => [date.valueOf(), standard])
+    );
+
+    for (const change of changes) {
+      const known = [...list.keys()];
+
+      if (!known.length) break;
+
+      const at = known[change.at % known.length]!;
+      const day = start.add(change.day, "day");
+      const to = (days ? day : day.hour(change.hour)).valueOf();
+
+      if (change.kind === "cancel") {
+        rule = rule.cancel(at);
+        list.delete(at);
+      } else {
+        const length = change.kind === "resize" ? change.length : list.get(at)!;
+        const target = change.kind === "resize" ? at : to;
+
+        rule = rule.move(
+          at,
+          target,
+          change.kind === "resize"
+            ? { duration: days ? { days: length } : { hours: length } }
+            : undefined
+        );
+        list.delete(at);
+        list.set(target, length);
+      }
+    }
+
+    list = new Map([...list].toSorted(([a], [b]) => a - b));
+
+    return { rule, list, unit, start };
+  };
+  test.prop([rules, steps], { numRuns: 60 })(
+    "should edit as a list of starts and lengths is edited",
+    (options, changes) => {
+      const { rule, list, unit, start } = built(options, changes);
+
+      expect(rule.isValid()).toBe(true);
+
+      // NOTE: A rule without a `count` goes on, the model has its first ten.
+      const horizon = start.add(9, "day").valueOf();
+      const all = seen(rule, 40, unit).filter(([at]) => options.counted || at! <= horizon);
+      const expected = [...list].filter(([at]) => options.counted || at <= horizon);
+
+      expect(all).toEqual(expected);
+
+      // NOTE: Text and JSON give the same occurrences and lengths.
+      for (const read of [
+        yuga.recurrence(rule.toString()),
+        yuga.recurrence(rule.toString(), undefined, true),
+        yuga.recurrence(<string>JSON.parse(JSON.stringify(rule))),
+      ]) {
+        expect(seen(read, 40, unit)).toEqual(seen(rule, 40, unit));
+      }
+
+      for (let hour = 0; hour < 24 * 16; hour += 7) {
+        const moment = start.add(hour, "hour");
+        const inside = seen(rule, 60, unit).some(([at, length]) => {
+          const begin = yuga.tz(at, start.tz());
+
+          return !moment.isBefore(begin) && moment.isBefore(begin.add(length!, unit));
+        });
+
+        expect(rule.contains(moment)).toBe(inside);
+      }
+    }
+  );
 });
 
 describe("Dates and exceptions in the rule's time zone (RFC 5545 RDATE and EXDATE)", () => {
@@ -9039,8 +9555,15 @@ describe("reading an iCalendar event", () => {
       expect(startsOf(`${master}\n${moved(16, 20, ...lines)}`)).toEqual(mayTimes(15, 17, 18, 20));
     }
 
-    for (const lines of [["DURATION:PT2H"], ["DTEND:20240520T090000Z"]]) {
-      expect(startsOf(`${master}\n${moved(16, 20, ...lines)}`)).toBeNull();
+    for (const [lines, length] of [
+      [["DURATION:PT2H"], "PT2H"],
+      [["DTEND:20240520T090000Z"], "P0D"],
+    ] as const) {
+      const rule = yuga.recurrence(`${master}\n${moved(16, 20, ...lines)}`);
+
+      expect(startsOf(`${master}\n${moved(16, 20, ...lines)}`)).toEqual(mayTimes(15, 17, 18, 20));
+      expect(rule.options.overrides).toHaveLength(1);
+      expect(String(rule.duration("2024-05-20T09:00Z"))).toBe(length);
     }
 
     const days = vevent("DTSTART;VALUE=DATE:20240515", daily);
@@ -9051,7 +9574,9 @@ describe("reading an iCalendar event", () => {
       expect(yuga.recurrence(`${days}\n${day(...lines)}`).all()).toHaveLength(4);
     }
 
-    expect(startsOf(`${days}\n${day("DTEND;VALUE=DATE:20240522")}`)).toBeNull();
+    const longer = yuga.recurrence(`${days}\n${day("DTEND;VALUE=DATE:20240522")}`);
+
+    expect(String(longer.duration("2024-05-20"))).toBe("P2D");
 
     // NOTE: A day of the master's is 23 hours over a DST change.
     const nominal = vevent(
@@ -9066,8 +9591,11 @@ describe("reading an iCalendar event", () => {
         `DTEND;TZID=America/New_York:${end}`
       );
 
-    expect(startsOf(`${nominal}\n${across("20240310T120000")}`)).not.toBeNull();
-    expect(startsOf(`${nominal}\n${across("20240310T130000")}`)).toBeNull();
+    const overrides = (end: string) =>
+      yuga.recurrence(`${nominal}\n${across(end)}`).options.overrides;
+
+    expect(overrides("20240310T120000")[0]!.duration).toBeNull();
+    expect(overrides("20240310T130000")[0]!.duration).toBe("PT24H");
   });
 
   it("is invalid for changes it can't apply", () => {

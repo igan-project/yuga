@@ -3197,6 +3197,29 @@ describe("Recurrence rules with durations (#302)", () => {
     );
   });
 
+  it("should use an override's own length", () => {
+    const list = nightly({
+      overrides: [
+        { date: yuga.tz("2024-05-15 23:00", "Europe/Paris"), duration: "P3D" },
+        { date: yuga.tz("2024-05-17 23:00", "Europe/Paris"), duration: "PT30M" },
+      ],
+    }).intervals("2024-05-17T12:00+02:00", "2024-05-18T00:00+02:00");
+
+    // NOTE: The long one from before the look-back goes first.
+    expect(list.map((item) => [format(item.start), format(item.end)])).toEqual([
+      ["2024-05-15 23:00+02:00", "2024-05-18 23:00+02:00"],
+      ["2024-05-17 23:00+02:00", "2024-05-17 23:30+02:00"],
+    ]);
+
+    // NOTE: Without a duration of its own, the rule's occurrences have no interval.
+    const single = nightly({
+      duration: undefined,
+      overrides: [{ date: yuga.tz("2024-05-16 23:00", "Europe/Paris"), duration: "PT2H" }],
+    });
+
+    expect(starts(single)).toEqual(["2024-05-16 23:00+02:00"]);
+  });
+
   it("should have none without a duration, and for a range it can't read", () => {
     const bare = rule.with({ duration: null });
 
