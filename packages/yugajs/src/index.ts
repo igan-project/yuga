@@ -10,7 +10,6 @@ import {
   isYuga,
   stringObjectValue,
   isUndefined,
-  nanosOf,
   shortUnit,
   systemZoneId,
   timeClip,
@@ -181,8 +180,10 @@ const shiftBy = (
   );
 };
 
-// NOTE: perf, apart from `initialize`: together they are too large for V8 to inline, which made
-// every instance created from an epoch slower.
+// NOTE: perf, apart from `initialize`, and too large for V8 to inline (more than 460 bytes of
+// bytecode, the nanoseconds are read here for that too). Inlined, the constructor was too large to be
+// inlined itself once a config had been read, and every instance took up to 40% longer to create.
+// `node --trace-turbo-inlining` says "exceeds bytecode limit" for it.
 const initializeFrom = (instance: Writable, config: yuga.Config): void => {
   const { $, s } = classOf(instance);
 
@@ -197,7 +198,38 @@ const initializeFrom = (instance: Writable, config: yuga.Config): void => {
   // NOTE: The fields are assigned in the same order everywhere, instances share a single shape. An
   // unknown time zone (`""`, see `zoneIdOf`) is an invalid instance in the default one.
   instance.$e = zone === "" ? NaN : $.parse(config, zone);
-  instance.$n = instance.$e < 8.64e15 ? nanosOf(parsable, config.format) : 0;
+  // NOTE: The nanoseconds past the milliseconds (0 to 999,999): an instance's, a
+  // `Temporal.ZonedDateTime`'s or `Instant`'s, or the digits 4 to 9 of the fraction of the time of a
+  // date and time string. None for anything else, a string read by a format, or an invalid date.
+  let nanoseconds = 0;
+
+  if (!(instance.$e < 8.64e15)) {
+    // NOTE: None, see `create`.
+  } else if (typeof parsable === "string") {
+    // NOTE: Only the time after the date the string starts with (extended or basic), which the parser
+    // reads: not one in a comment (RFC 2822), nor in text read by `Date`.
+    // NOTE: perf, a `YYYY-MM-DD` string with 4 digits of a fraction is at least 24 characters, the
+    // shortest of the others (`2024136T102030.1234`) 19.
+    const fraction =
+      parsable.length > 18 &&
+      (parsable.length > 23 || parsable.charCodeAt(7) !== 45) &&
+      !config.format &&
+      /^(?:[+-]\d\d)?\d{4}[-/\dw]*[t\s]+\d\d:?\d\d:?\d\d[.,]\d{3}(\d{1,6})/i.exec(parsable);
+
+    if (fraction) nanoseconds = +fraction[1]!.padEnd(6, "0");
+  } else if (typeof parsable !== "object" || parsable === null) {
+    // NOTE: perf, a number (`yuga.utc(epoch)`) stops here.
+  } else if (isYuga(parsable)) {
+    // NOTE: An instance of an older copy of the library has none.
+    nanoseconds = parsable.$n || 0;
+  } else if (parsable instanceof Temporal.ZonedDateTime || parsable instanceof Temporal.Instant) {
+    // NOTE: `epochMilliseconds` is floored, the rest is positive before 1970 too.
+    const rest = Number(parsable.epochNanoseconds % 1_000_000n);
+
+    nanoseconds = rest < 0 ? rest + 1e6 : rest;
+  }
+
+  instance.$n = nanoseconds;
   instance.$z = zone === "" ? s.z : zone;
   // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`),
   // else a date's own, unless the factory's was chosen.

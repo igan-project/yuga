@@ -1,6 +1,6 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { boundsOf } from "./bounds.js";
-import { fieldsAt, hasCalendar, nanosOf, shortUnit, weekStartOf } from "../../internal.js";
+import { fieldsAt, hasCalendar, shortUnit, weekStartOf } from "../../internal.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -109,7 +109,8 @@ const nanosAt = (
  * NOTE: Without it, an instance can only be compared by `valueOf()`.
  */
 export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds">(
-  (_, { prototype, create }, { $ }) => {
+  (_, { prototype, create }, factory) => {
+    const { $ } = factory;
     /**
      * The start (`which` 1), the end (2) or both (3) of a unit of an instance, in its time zone and
      * locale. Without a unit both are the epoch itself.
@@ -156,7 +157,8 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
 
       return unit && short !== "us" && short !== "ns"
         ? 0
-        : nanosAt(instance, unit, which) - nanosOf(that);
+        : // NOTE: An instance has the nanoseconds of the parsable, as the factory reads it.
+          nanosAt(instance, unit, which) - (factory.isYuga(that) ? that.$n || 0 : factory(that).$n);
     };
 
     prototype.startOf = function (

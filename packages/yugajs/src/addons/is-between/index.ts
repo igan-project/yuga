@@ -1,6 +1,5 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
-import { nanosOf } from "../../internal.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -36,11 +35,11 @@ type Id = "isBetween" | "bounds";
  * Day.js's `isBetween` plugin.
  */
 export const isBetween: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, Class, { $ }) => {
+  (_, Class, factory) => {
     // NOTE: The same as Day.js's `isBetween`: `(` is "after / before" the bound, `[` is "same or
-    // after / same or before" (so the bound itself counts). The bounds are parsed once (as epochs,
-    // the way `isBefore` reads them: strings in the default time zone) and tried in both orders, the
-    // result doesn't depend on which one is lower.
+    // after / same or before" (so the bound itself counts). The bounds are parsed once (as instances,
+    // which keep nanoseconds, the way `isBefore` reads them: strings in the default time zone) and
+    // tried in both orders, the result doesn't depend on which one is lower.
     //
     // NOTE: Every comparison is false with an invalid side or an unknown unit, so this is too. Day.js
     // reads `[` as `!isBefore` / `!isAfter`, true for some invalid dates.
@@ -55,9 +54,11 @@ export const isBetween: Addon<undefined, Id> = defineAddon<undefined, Id>(
         open ? this.isAfter(x, unit) : this.isSameOrAfter(x, unit);
       const below = (x: yugaType.Parsable<Id>, open: boolean) =>
         open ? this.isBefore(x, unit) : this.isSameOrBefore(x, unit);
-      // NOTE: One with nanoseconds is kept as it is, its epoch would lose them.
-      const from = nanosOf(a) ? a : $.epoch(a);
-      const to = nanosOf(b) ? b : $.epoch(b);
+      // NOTE: A number has no nanoseconds, an instance has its own.
+      const read = (x: yugaType.Parsable<Id>) =>
+        typeof x === "number" || factory.isYuga(x) ? x : factory(x);
+      const from = read(a);
+      const to = read(b);
       const openFrom = inclusivity[0] === "(";
       const openTo = inclusivity[1] === ")";
 
