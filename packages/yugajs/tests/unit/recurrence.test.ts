@@ -2088,11 +2088,12 @@ describe("utc, local and timeZoneId", () => {
 
     expect(moved.timeZoneId).toBe("UTC");
     expect(moved.options.start.valueOf()).toBe(newYorkRule().options.start.valueOf());
-    // A 14:00 UTC rule, which doesn't follow New York's clock change.
+    // A 14:00 UTC rule, which doesn't follow New York's clock change. The excluded occurrence
+    // stays excluded.
     expect(zoneWalls(moved).slice(0, 3)).toEqual([
       "2024-03-08 14:00",
       "2024-03-09 14:00",
-      "2024-03-10 14:00",
+      "2024-03-11 14:00",
     ]);
     expect(moved.toString()).toBe(newYorkRule().tz("UTC").toString());
   });
@@ -10004,7 +10005,7 @@ describe("overrides past the cap of maximumOccurrences", () => {
         .recurrence({ ...options, overrides: [] }, start())
         .move("2024-01-08 09:00", "2024-01-08 15:00"),
     ]) {
-      const at = (date: yugaType.Yuga | null) => date?.utc().format("DD HH") ?? null;
+      const at = (date: yugaType.Yuga | null) => (date ? yuga.utc(date).format("DD HH") : null);
 
       expect(rule.contains("2024-01-08T09:00:00Z")).toBe(false);
       expect(rule.contains("2024-01-08T15:00:00Z")).toBe(true);
@@ -10013,6 +10014,98 @@ describe("overrides past the cap of maximumOccurrences", () => {
       expect(rule.between("2024-01-08T00:00:00Z", "2024-01-08T23:00:00Z").map(at)).toEqual([
         "08 15",
       ]);
+    }
+  });
+});
+
+describe("overrides and exclude in another time zone", () => {
+  const zones = ["America/New_York", "UTC", "Asia/Tokyo", "Pacific/Auckland", "Europe/London"];
+  const weeks = Array.from({ length: 52 }, (_, week) => week);
+  const at = (date: yugaType.Yuga) => date.valueOf();
+  const sorted = (dates: number[]) => dates.toSorted((a, b) => a - b);
+
+  // NOTE: The model: the occurrences of the plain rule in the new zone, the one at the index of the
+  // edited occurrence cancelled, moved or with its own length.
+  describe.each(<const>["weekly", "daily", "monthly"])("%s", (frequency) => {
+    it.each(["09:00", "15:00", "23:30"])("keeps the edited occurrences, starting %s", (time) => {
+      for (const week of weeks) {
+        const start = yuga.tz(`2024-01-03 ${time}`, "Europe/Paris").add(week, "week");
+
+        // NOTE: A day a month doesn't have would change the pattern with the day.
+        if (frequency === "monthly" && (start.date() < 2 || start.date() > 27)) continue;
+
+        const rule = yuga.recurrence({ frequency, count: 12, duration: "PT30M" }, start);
+        const own = rule.all();
+        const [cancelled, excluded, moved, longer] = [2, 4, 6, 8];
+        const later = own[moved]!.add(1, "hour");
+        const edited = rule
+          .cancel(own[cancelled]!)
+          .with({ exclude: [own[cancelled]!, own[excluded]!] })
+          .move(own[moved]!, later)
+          .move(own[longer]!, own[longer]!, { duration: "PT2H" });
+
+        for (const zone of zones) {
+          const there = edited.tz(zone);
+          const plain = rule.tz(zone).all();
+          const expected = plain.map(at);
+
+          expected[moved] = at(later);
+
+          expect(there.isValid(), `${zone} ${week}`).toBe(true);
+          expect(there.all().map(at), `${zone} ${week}`).toEqual(
+            sorted(expected.filter((_, index) => index !== cancelled && index !== excluded))
+          );
+          expect(there.duration(plain[longer]!)?.toString()).toBe("PT2H");
+          expect(there.duration(later)?.toString()).toBe("PT30M");
+        }
+      }
+    });
+  });
+
+  it("works for utc, local and keepLocalTime", () => {
+    for (const week of weeks) {
+      const start = yuga.tz("2024-01-03 15:00", "Europe/Paris").add(week, "week");
+      const rule = yuga.recurrence({ frequency: "weekly", count: 30 }, start);
+      const own = rule.all();
+      const edited = rule.cancel(own[3]!).move(own[20]!, own[20]!.add(1, "hour"));
+
+      for (const there of [edited.utc(), edited.local(), edited.tz("Asia/Tokyo", true)]) {
+        expect(there.isValid(), String(week)).toBe(true);
+        expect(there.count(), String(week)).toBe(29);
+      }
+    }
+  });
+
+  it("keeps an occurrence that a gap moves", () => {
+    const rule = yuga.recurrence(
+      { frequency: "daily", count: 5 },
+      yuga.tz("2024-03-29 02:30", "Europe/Paris")
+    );
+    const own = rule.all();
+    const there = rule.cancel(own[2]!).tz("Europe/Paris", true);
+
+    expect(there.all().map(at)).toEqual([own[0]!, own[1]!, own[3]!, own[4]!].map(at));
+    expect(rule.move(own[2]!, own[2]!.add(1, "hour")).tz("Asia/Tokyo").count()).toBe(5);
+  });
+
+  it("keeps a moved occurrence whose pattern occurrence the zone doesn't have", () => {
+    // NOTE: The 31st at 00:30 in Paris is the 30th in New York, whose months with a 30th are others.
+    const start = yuga.tz("2024-01-31 00:30", "Europe/Paris");
+    const rule = yuga.recurrence({ frequency: "monthly", count: 7, duration: "PT30M" }, start);
+    const own = rule.all();
+
+    for (let index = 0; index < own.length; index++) {
+      const date = own[index]!;
+      const later = date.add(1, "hour");
+      const moved = rule.move(date, later, { duration: "PT2H" }).tz("America/New_York");
+      const cancelled = rule.cancel(date).tz("America/New_York");
+
+      expect(moved.isValid()).toBe(true);
+      expect(moved.contains(later.add(90, "minute"))).toBe(true);
+      expect(moved.duration(later)?.toString()).toBe("PT2H");
+      expect(moved.contains(date)).toBe(false);
+      expect(cancelled.isValid()).toBe(true);
+      expect(cancelled.contains(date)).toBe(false);
     }
   });
 });
