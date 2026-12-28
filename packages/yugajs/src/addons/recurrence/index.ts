@@ -2666,7 +2666,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       $q(date: yugaType.Parsable<Id> | undefined, up?: boolean): number {
         if (!this.$r) return NaN;
 
-        const moment = factory.tz(date, this.options.start.$z);
+        // NOTE: perf, an instance is its own moment.
+        const moment = factory.isYuga(date) ? date : factory.tz(date, this.options.start.$z);
 
         return moment.$e + (up && moment.$n ? 1 : 0);
       }
@@ -2869,7 +2870,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       contains(date: yugaType.Parsable<Id>, unit?: yugaType.Unit | "isoWeek"): boolean {
         if (!this.$r) return false;
 
-        const moment = factory.tz(date, this.options.start.$z);
+        const moment = factory.isYuga(date) ? date : factory.tz(date, this.options.start.$z);
         const epoch = moment.$e;
 
         if (epoch !== epoch) return false;

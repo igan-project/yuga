@@ -545,10 +545,13 @@ class Duration {
     // different signs keep their own, so the text reads back as the same duration.
     const d = (+this.$d["d"]! || 0) + w * 7;
     let s = this.$d["s"] || 0;
-    // NOTE: The digits of the seconds without the sign.
-    let seconds = s ? plain(Math.abs(s)) : "";
+    // NOTE: The digits of the seconds without the sign, of those a number doesn't hold.
+    let seconds: string | undefined;
 
-    if (ms || ns) {
+    // NOTE: perf, whole milliseconds are one number.
+    if (ms && !ns && (ms | 0) === ms && (s | 0) === s) {
+      s = Math.round((s + ms / 1e3) * 1e3) / 1e3;
+    } else if (ms || ns) {
       // NOTE: Whole seconds and nanoseconds apart, one number would lose the last digits.
       let whole = Math.trunc(s) + Math.trunc(ms / 1e3);
       let rest = Math.round((s % 1) * 1e9 + (ms % 1e3) * 1e6 + ns);
@@ -576,7 +579,9 @@ class Duration {
     const time =
       isoPart(h, "H", flip) +
       isoPart(m, "M", flip) +
-      (seconds && `${s < 0 === flip ? "" : "-"}${seconds}S`);
+      (seconds === undefined
+        ? isoPart(s, "S", flip)
+        : seconds && `${s < 0 === flip ? "" : "-"}${seconds}S`);
     const result = `${flip ? "-" : ""}P${isoPart(y, "Y", flip)}${isoPart(M, "M", flip)}${isoPart(d, "D", flip)}${time && "T"}${time}`;
 
     return result === "P" ? "P0D" : result;

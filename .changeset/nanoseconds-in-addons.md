@@ -2,6 +2,15 @@
 "yugajs": minor
 ---
 
-The addons keep microseconds and nanoseconds too. Setters and `set` (with `microsecond` and `nanosecond`, and the new `microsecond(value)` and `nanosecond(value)`), another calendar or periods, `toInstant`, `parseZone`, `Temporal.PlainDateTime` and object input, and `round`, `floor` and `ceil` keep them. A duration takes microseconds and nanoseconds, and adding or subtracting it moves a date by exactly that much.
+The addons keep microseconds and nanoseconds too.
 
-`format` and custom parse formats read and write 4 to 9 digits of a second's fraction (`SSSS` to `SSSSSSSSS`). **Breaking:** `format("SSSS")` used to write the milliseconds followed by `S`.
+- Setters and `set` keep them, with the new `microsecond(value)` and `nanosecond(value)`. So do another calendar or periods, `toInstant`, `parseZone`, `Temporal.PlainDateTime` and object input.
+- `diff`, `preciseDiff`, intervals, business days and recurrence queries are exact to the nanosecond, and `from` and `to` tell past from future within a millisecond. `diff`, interval steps, `preciseDiff`, `round`, `floor` and `ceil` take the units `microsecond` (`us`) and `nanosecond` (`ns`). The dates of a recurrence rule are still whole seconds.
+- A duration takes microseconds and nanoseconds, `as` totals in them, `add` and `subtract` take a number of them, and adding a duration to a date moves it by exactly that much. The difference of two dates (`preciseDiff`, an interval's `duration()`) prints every digit and adds back exactly.
+- `format` and custom parse formats read and write 4 to 9 digits of a second's fraction (`SSSS` to `SSSSSSSSS`).
+
+**Breaking:**
+
+- `format("SSSS")` to `format("SSSSSSSSS")` used to write the milliseconds followed by `S`.
+- A duration's `toISOString()`, `toJSON()` and `toString()` write its part below a millisecond: `duration(1.5)` is `"PT0.0015S"`, it was rounded to the millisecond.
+- An interval made from a duration with a part below a millisecond (`{ start, duration: 1.5 }`) ends exactly that much later, it was rounded to the millisecond.

@@ -583,6 +583,8 @@ const shift = (
   if (!parts) return at(instance, NaN);
 
   let time = 0;
+  // NOTE: The time of the fractions of calendar parts, rounded to whole milliseconds.
+  let fractions = 0;
   // NOTE: Microseconds and nanoseconds are counted apart, a fraction of a millisecond would round.
   let nanoseconds = 0;
   let calendar: Parts | undefined;
@@ -598,14 +600,17 @@ const shift = (
     const whole = lengths[key]! < day ? 0 : Math.trunc(value);
 
     if (whole) (calendar ??= {})[key] = whole;
-    time += (value - whole) * lengths[key]!;
+    if (lengths[key]! < day) time += value * lengths[key]!;
+    else fractions += (value - whole) * lengths[key]!;
   }
+
+  time += Math.round(fractions);
 
   // NOTE: The calendar parts in one duration, its `add` moves the date once (a DST gap on the way
   // doesn't move the wall clock for the parts after it).
   const result = calendar ? moved(instance, "add", factory.duration(calendar)) : instance;
 
-  // NOTE: Under a millisecond is added in nanoseconds, the same as `add` of a duration.
+  // NOTE: Under a millisecond of the time is added in nanoseconds, the same as `add` of a duration.
   const whole = Math.trunc(time);
 
   nanoseconds += Math.round((time - whole) * 1e6) || 0;
@@ -810,11 +815,7 @@ class Interval {
     const borrow = ns < 0 ? 1 : 0;
 
     return factoryOf(start).duration(
-      this.isValid()
-        ? ns
-          ? { ms: ms - borrow, ns: ns + borrow * 1e6 }
-          : { ms: this.length("ms") }
-        : NaN
+      this.isValid() ? (ns ? { ms: ms - borrow, ns: ns + borrow * 1e6 } : { ms }) : NaN
     );
   }
 
@@ -855,6 +856,12 @@ class Interval {
   contains(date: yugaType.Parsable<Id>, unit?: yugaType.Unit | "isoWeek"): boolean {
     const factory = factoryOf(this.start);
     const [start, end] = bounds(this, unit);
+    const epoch = factory.$.epoch(date);
+
+    // NOTE: perf, the milliseconds decide anywhere but in the millisecond of a bound.
+    if (start.$e < epoch && epoch < end.$e) return true;
+    if (epoch < start.$e || epoch > end.$e) return false;
+
     const moment = momentOf(factory, date);
 
     return order(start, moment) <= 0 && order(moment, end) < 0;
