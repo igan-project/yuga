@@ -240,7 +240,7 @@ describe("main", () => {
   test.each([
     ["a test folder", "test", "src"],
     ["a compiled folder kept from a build", "out", "scripts"],
-  ])("main writes its own module rather than import one of %s", async (name, other, later) => {
+  ])("main writes its own module rather than import one of %s", async (_name, other, later) => {
     const root = `${folder}/unrelated-${other}`;
     write(root, "package.json", `{ "type": "module" }\n`);
     write(root, `${other}/a.js`, dayjsFile());
