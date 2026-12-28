@@ -81,7 +81,7 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
 
       // NOTE: `b` in the second pass of a repeated hour at the anchor's wall time is the anchor, the
       // gap between them is the change of offset. Not with no whole month: the anchor is then `a`, and
-      // `b` is an hour after it, not equal to it. perf, only an instant within 2 hours after it.
+      // `b` is later, not equal to it. perf, only an instant within 2 hours after it.
       if (
         whole &&
         gap > 0 &&
