@@ -1063,6 +1063,32 @@ describe("Across a calendar day a time zone skipped (Apia had no 2011-12-30)", (
     expect(apia("2012-01-06").businessSubtract(1, "week").format("MM-DD")).toBe("12-23");
   });
 
+  it.each([
+    ["2011-12-23", 2, "2012-01-06"],
+    ["2011-12-23", 3, "2012-01-13"],
+    ["2012-01-06", -2, "2011-12-23"],
+    ["2012-01-13", -3, "2011-12-23"],
+  ])("should count the skipped week as a step, from %s by %i weeks", (from, count, to) => {
+    expect(apia(from).businessAdd(count, "week").format("YYYY-MM-DD")).toBe(to);
+  });
+
+  it("should not count a holiday on the skipped day as a week", () => {
+    const locale = withConfig({ holidays: ["2011-12-30"] });
+
+    expect(apia("2011-12-23").locale(locale).businessAdd(2, "week").format("MM-DD")).toBe("01-13");
+  });
+
+  it.each(<const>["day", "week"])(
+    "should keep where `add` lands by %s when a clock change over midnight moves the date",
+    (unit) => {
+      // NOTE: Dhaka had no 23:30 on 2009-06-19, it is 00:30 on the 20th.
+      const start = yuga.tz("2009-06-12T23:30", "Asia/Dhaka").locale(all);
+      const count = unit === "day" ? 7 : 1;
+
+      expect(start.businessAdd(count, unit).format("MM-DD HH:mm")).toBe("06-20 00:30");
+    }
+  );
+
   it("should list each working day of the month once", () => {
     const list = apia("2011-12-15").locale(all).monthBusinessDays();
 
