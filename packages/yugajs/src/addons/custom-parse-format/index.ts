@@ -286,6 +286,9 @@ const compile = (format: string, context: Context, months = "", weekdays = ""): 
 
       if (pattern === undefined) return (literal ?? part).replace(REGEX_SPECIAL, "\\$&");
 
+      // NOTE: With the text after its digits in the group, to see a name it takes.
+      if (part === "Do") pattern = `${pattern.replace(")", "")})`;
+
       tokens.push(part);
       applies.push(own?.[1]);
 
@@ -452,7 +455,8 @@ let written: string | undefined;
 let whole = false;
 
 /**
- * Whether the last name `fromMatch` read left words of its capture unread (`"PM UTC"`).
+ * Whether `fromMatch` took text it did not read: words after a name (`"PM UTC"`), a month or
+ * weekday name after `Do`.
  */
 let dropped = false;
 
@@ -486,6 +490,14 @@ const fromMatch = (
     const value = parseInt(raw, 10);
     const apply = applies[index];
     const at = tokenIndexes[token];
+
+    // NOTE: A month or weekday name `Do` takes ("15-May") isn't read, for a list of formats.
+    if (token === "Do") {
+      const localeData = (locale ??= $.localeOf(config));
+      const name = raw.replace(/^\P{L}+/u, "");
+
+      dropped ||= monthIndexOf(name, "MMM", localeData) >= 0 || isWeekday(name, localeData);
+    }
 
     if (apply) {
       (later ??= []).push([apply, raw]);
