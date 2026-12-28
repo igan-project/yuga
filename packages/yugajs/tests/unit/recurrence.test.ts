@@ -2117,15 +2117,25 @@ describe("utc, local and timeZoneId", () => {
     }
   });
 
-  it("should read date strings in the system's zone after local(), with a default zone", () => {
-    const tokyo = yuga.tz.default("Asia/Tokyo");
-    const system = tokyo
-      .recurrence({ frequency: "daily" }, tokyo.tz("2024-05-15 09:00", "Europe/Paris"))
-      .local(true);
+  it("should read date strings of the other season in a system zone without a name", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-15T12:00:00Z") });
+    const unnamed = vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue("Etc/Unknown");
 
-    expect(system.contains("2024-05-16 09:00")).toBe(true);
-    expect(system.next("2024-05-16 09:00", true)!.format("DD HH:mm")).toBe("16 09:00");
-    expect(system.with({ exclude: ["2024-05-16 09:00"] }).contains("2024-05-16 09:00")).toBe(false);
+    try {
+      const rule = yuga.recurrence(
+        { frequency: "daily", exclude: ["2026-07-11 09:00"] },
+        yuga("2026-07-10 09:00")
+      );
+
+      expect(rule.all(2).map((date) => date.format("MM-DD HH:mm"))).toEqual([
+        "07-10 09:00",
+        "07-12 09:00",
+      ]);
+      expect(rule.contains("2026-07-12 09:00")).toBe(true);
+    } finally {
+      unnamed.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("should give the id tz() gives on the start", () => {
