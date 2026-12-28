@@ -239,8 +239,9 @@ declare module "yugajs" {
            * A duration is added to the start (or subtracted from the end) the same as Luxon's
            * `plus`: whole years, months, weeks and days on the wall clock in its time zone,
            * resolved once at the new date, then the rest as time (half a day is 12 hours, a
-           * fraction of a month counts 30 days), the same as `instance.add(duration)`. A number is
-           * exact milliseconds.
+           * fraction of a month counts 30 days), the same as `instance.add(duration)`, except that
+           * a part of a millisecond in time alone is rounded here and cut there. A number is exact
+           * milliseconds.
            *
            * NOTE: The interval is in the time zone, locale and chronology of its start, the end is
            * moved into them.
