@@ -3,7 +3,7 @@ import { recurrence as olderRecurrence } from "@/addons/recurrence/index.js";
 import { inOlder, parentPack, isNode } from "./helpers.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
-// cspell:ignore ومايو BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS
+// cspell:ignore ومايو BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS APPT BUSYSTATUS CALNAME CALSCALE PARTSTAT PRODID SUMM TZOFFSETFROM TZOFFSETTO
 import { chronology } from "@/addons/chronology/index.js";
 import {
   customChronology,
@@ -8756,4 +8756,596 @@ describe("the locale of a rule's dates (#723)", () => {
 
     expect(localesOf(rule.all())).toEqual(["fr", "fr"]);
   });
+});
+
+// NOTE: An event of iCalendar text, its lines and the components around it.
+const vevent = (...lines: string[]) => ["BEGIN:VEVENT", ...lines, "END:VEVENT"].join("\n");
+const vcalendar = (...parts: string[]) =>
+  ["BEGIN:VCALENDAR", "VERSION:2.0", ...parts, "END:VCALENDAR"].join("\r\n");
+const startsOf = (text: string) => {
+  const rule = yuga.recurrence(text);
+
+  return rule.isValid() ? iso(rule.all()) : null;
+};
+
+// NOTE: 09:00 UTC of days of May 2024, as `iso` writes them.
+const mayTimes = (...days: number[]) => days.map((day) => `2024-05-${day}T09:00:00+00:00`);
+// NOTE: `text` repeated to `length` characters.
+const fill = (text: string, length = 1e6) => text.repeat(Math.ceil(length / text.length));
+// NOTE: An iCalendar date-time, minutes after 2024.
+const minuteStamp = (minute: number) =>
+  yuga.utc("2024-01-01").add(minute, "minute").format("YYYYMMDD[T]HHmmss[Z]");
+
+// NOTE: Hostile texts of `size` characters, some after an ordinary event.
+const series =
+  "BEGIN:VEVENT\nUID:a\nDTSTART:20240515T090000Z\nRRULE:FREQ=DAILY;COUNT=4\nEND:VEVENT";
+const change =
+  "BEGIN:VEVENT\nUID:a\nRECURRENCE-ID:20240516T090000Z\nDTSTART:20240517T090000Z\nEND:VEVENT";
+const hostile = (size: number) => [
+  fill("BEGIN:X\n", size),
+  fill("BEGIN:VEVENT\nEND:VEVENT\n", size),
+  fill("A:\n ", size),
+  fill("A".repeat(100), size),
+  `${series}\nX-A;${fill(";TZID=+00", size)}`,
+  `${series}\nSUMMARY:${fill(":;=\u2028", size)}`,
+  `${series}\nDTEND;${fill('TZID="', size)}:1`,
+  `${series}\nDTEND:${fill(" ", size)}x`,
+  `${series}\n${fill("RECURRENCE-ID:1\n", size)}`,
+  fill(`${change}\n`, size),
+  `DTSTART:20240515T090000Z\nRRULE:FREQ=DAILY;COUNT=4;${fill("BYDAY=MO,", size)}`,
+];
+const london = (day: number) => `TZID=Europe/London:202403${day}T100000`;
+const googleEvent = (...lines: string[]) =>
+  vevent(
+    ...lines,
+    "DTSTAMP:20240301T120000Z",
+    "UID:4k2j9example@google.com",
+    "CREATED:20240227T090000Z",
+    "LAST-MODIFIED:20240301T110000Z",
+    "SEQUENCE:0",
+    "SUMMARY:Team sync",
+    "TRANSP:OPAQUE",
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "DESCRIPTION:This is an event reminder",
+    "TRIGGER:-P0DT0H10M0S",
+    "END:VALARM"
+  );
+
+describe("reading an iCalendar event", () => {
+  const start = "DTSTART:20240515T090000Z";
+  const daily = "RRULE:FREQ=DAILY;COUNT=4";
+  const master = vevent("UID:a", start, daily, "DURATION:PT1H");
+  const changed = (id: number, ...lines: string[]) =>
+    vevent("UID:a", `RECURRENCE-ID:202405${id}T090000Z`, ...lines);
+  const moved = (id: number, to: number, ...lines: string[]) =>
+    changed(id, `DTSTART:202405${to}T090000Z`, ...lines);
+  const cancelled = (id: number, ...lines: string[]) => changed(id, "STATUS:CANCELLED", ...lines);
+  const orders = <T>(list: T[]): T[][] =>
+    list.length < 2
+      ? [list]
+      : list.flatMap((item, index) =>
+          orders(list.toSpliced(index, 1)).map((rest) => [item].concat(rest))
+        );
+
+  it("reads an event with or without its components, its other properties left out", () => {
+    const lines = [
+      "UID:a@example.com",
+      "DTSTAMP:20240101T000000Z",
+      "SUMMARY:Standup: daily\u2028notes",
+      'ORGANIZER;CN="Dana: Lee;;":mailto:dana@example.com',
+      "X-SOMETHING;A=1:2",
+      start,
+      daily,
+      "DTEND:20240515T093000Z",
+    ];
+
+    for (const text of [
+      lines.join("\n"),
+      vevent(...lines),
+      vcalendar("PRODID:-//x", vevent(...lines)),
+      vevent(...lines)
+        .replaceAll("\n", "\r\n")
+        .toLowerCase(),
+    ]) {
+      expect(startsOf(text)).toEqual(mayTimes(15, 16, 17, 18));
+      expect(yuga.recurrence(text).options.duration).toBe("PT30M");
+    }
+
+    expect(
+      startsOf(vevent("SUMM", " ARY:folded", "DTSTART:2024", "\t0515T090000Z", daily))
+    ).toEqual(mayTimes(15, 16, 17, 18));
+  });
+
+  it("leaves out other components, with their lines", () => {
+    const reminder = "BEGIN:VALARM\nBEGIN:X-A\nDURATION:PT9H\nRRULE:x\nEND:X-A\nEND:VALARM";
+    const zone =
+      "BEGIN:VTIMEZONE\nTZID:Europe/Paris\nBEGIN:STANDARD\nDTSTART:19701025T030000\nRRULE:FREQ=YEARLY;BYMONTH=10\nEND:STANDARD\nEND:VTIMEZONE";
+    const todo = "BEGIN:VTODO\nRRULE:FREQ=WEEKLY\nEND:VTODO";
+    const event = vevent(start, daily, reminder, todo);
+
+    for (const text of [event, vcalendar(zone, todo, event), `${todo}\n${event}\n${zone}`]) {
+      expect(startsOf(text)).toEqual(mayTimes(15, 16, 17, 18));
+      expect(yuga.recurrence(text).options.duration).toBeNull();
+    }
+
+    // NOTE: Without an event, only an alarm is left out.
+    expect(startsOf(`${start}\n${daily}\n${todo}`)).toBeNull();
+    expect(startsOf(`${start}\n${daily}\n${zone}`)).toBeNull();
+    expect(startsOf(`${start}\n${daily}\n${reminder}`)).toEqual(mayTimes(15, 16, 17, 18));
+  });
+
+  it("takes the length from DTEND, the exact time, or whole days for dates", () => {
+    const length = (...lines: string[]) =>
+      yuga.recurrence(vevent("RRULE:FREQ=DAILY;COUNT=2", ...lines)).options.duration;
+
+    expect(length(start, "DTEND:20240517T100000Z")).toBe("PT49H");
+    expect(length(start, "DTEND:20240515T090000Z")).toBe("PT0S");
+    expect(
+      length("DTSTART;TZID=Europe/Paris:20240515T090000", "DTEND;TZID=Asia/Tokyo:20240515T180000")
+    ).toBe("PT2H");
+    // NOTE: A day with a DST change is 23 hours.
+    expect(
+      length(
+        "DTSTART;TZID=America/New_York:20240309T120000",
+        "DTEND;TZID=America/New_York:20240310T120000"
+      )
+    ).toBe("PT23H");
+    expect(length("DTSTART;VALUE=DATE:20240515", "DTEND;VALUE=DATE:20240516")).toBe("P1D");
+    expect(length("DTSTART;VALUE=DATE:20240310", "DTEND;VALUE=DATE:20240317")).toBe("P1W");
+    // NOTE: A `start` in place of the text's keeps the length.
+    const other = yuga.recurrence(
+      vevent(daily, start, "DTEND:20240515T100000Z"),
+      yuga.utc("2024-06-01 12:00")
+    );
+
+    expect([iso(other.all())[0], other.options.duration]).toEqual([
+      "2024-06-01T12:00:00+00:00",
+      "PT1H",
+    ]);
+  });
+
+  it("is invalid for an event it can't read", () => {
+    const rule = [start, daily];
+
+    for (const text of [
+      vevent(...rule, "DTEND:20240515T100000Z", "DURATION:PT1H"),
+      vevent(...rule, "DTEND:20240515T080000Z"),
+      vevent(...rule, "DTEND;VALUE=DATE:20240516"),
+      vevent(...rule, "DTEND:nope"),
+      vevent(...rule, "DTEND;;:20240515T100000Z"),
+      vevent(...rule, "DTEND;VALUE=PERIOD:20240515T100000Z"),
+      vevent(...rule, "DTEND;TZID=Nope/Nope:20240515T100000"),
+      vevent(...rule, "DTEND:20240515T100000Z", "DTEND:20240515T100000Z"),
+      vevent(daily, "DTEND:20240515T100000Z"),
+      vevent(...rule, "EXRULE:FREQ=WEEKLY"),
+      vevent(...rule, daily),
+      vevent(...rule, "EXDATE:nope"),
+      vevent(...rule, "STATUS:CANCELLED"),
+      vevent(...rule, "not a line"),
+      vevent("DTSTART;TZID=Nope/Nope:20240515T090000", daily),
+      vevent(start),
+      "BEGIN:VCALENDAR\nEND:VCALENDAR",
+      vcalendar(...rule),
+      vcalendar(vevent(...rule), start),
+      `${vcalendar(vevent(...rule))}\nUID:a`,
+      vcalendar(vcalendar(vevent(...rule))),
+      `${start}\n${vevent(daily)}`,
+      `${daily}\n${vevent(...rule)}`,
+      vevent(...rule, vevent(...rule)),
+      vevent(...rule, "BEGIN:VALARM", "END:VTODO"),
+      `BEGIN:VCALENDAR\n${vevent(...rule)}`,
+      `${vevent(...rule)}\nEND:VCALENDAR`,
+    ]) {
+      expect([text, startsOf(text)]).toEqual([text, null]);
+    }
+  });
+
+  it("applies the events that change occurrences, in any order", () => {
+    for (const events of [
+      [moved(16, 17), moved(17, 18)],
+      // NOTE: Two that swap.
+      [moved(16, 17), moved(17, 16)],
+    ]) {
+      for (const order of orders([master, ...events])) {
+        expect(startsOf(vcalendar(...order))).toEqual(
+          events[1] === moved(17, 18) ? mayTimes(15, 17, 18) : mayTimes(15, 16, 17, 18)
+        );
+      }
+    }
+
+    for (const order of orders([master, moved(16, 17), cancelled(17)])) {
+      expect(startsOf(order.join("\n"))).toEqual(mayTimes(15, 17, 18));
+    }
+
+    expect(startsOf(`${master}\n${cancelled(16)}\n${moved(18, 25)}`)).toEqual(mayTimes(15, 17, 25));
+    expect(startsOf(`${master}\n${moved(16, 16)}`)).toEqual(mayTimes(15, 16, 17, 18));
+    // NOTE: The lines of a master without components, then its changes: no component is theirs.
+    expect(startsOf(`${start}\n${daily}\n${cancelled(16)}`)).toBeNull();
+  });
+
+  it("asks for an occurrence of the master without its EXDATE", () => {
+    const excluding = vevent("UID:a", start, daily, "DURATION:PT1H", "EXDATE:20240516T090000Z");
+
+    expect(startsOf(`${excluding}\n${moved(16, 20)}`)).toEqual(mayTimes(15, 17, 18, 20));
+    expect(startsOf(`${excluding}\n${cancelled(16)}`)).toEqual(mayTimes(15, 17, 18));
+    expect(startsOf(`${excluding}\n${moved(16, 16)}`)).toEqual(mayTimes(15, 17, 18));
+    expect(startsOf(`${excluding}\n${moved(17, 16)}`)).toEqual(mayTimes(15, 16, 18));
+
+    const extra = vevent("UID:a", start, daily, "DURATION:PT1H", "RDATE:20240525T090000Z");
+
+    expect(startsOf(`${extra}\n${moved(25, 26)}`)).toEqual(mayTimes(15, 16, 17, 18, 26));
+    expect(startsOf(`${extra}\n${cancelled(25)}`)).toEqual(mayTimes(15, 16, 17, 18));
+  });
+
+  it("counts the change with the higher SEQUENCE", () => {
+    for (const order of orders([
+      moved(16, 20),
+      moved(16, 21, "SEQUENCE:2"),
+      cancelled(16, "SEQUENCE:1"),
+    ])) {
+      expect(startsOf([master, ...order].join("\n"))).toEqual(mayTimes(15, 17, 18, 21));
+    }
+
+    expect(startsOf([master, moved(16, 20), moved(16, 20, "DURATION:PT1H")].join("\n"))).toEqual(
+      mayTimes(15, 17, 18, 20)
+    );
+    expect(startsOf([master, cancelled(16), cancelled(16)].join("\n"))).toEqual(
+      mayTimes(15, 17, 18)
+    );
+    // NOTE: A higher `SEQUENCE` settles two lower ones that differ.
+    expect(
+      startsOf([master, moved(16, 20), moved(16, 21), moved(16, 22, "SEQUENCE:1")].join("\n"))
+    ).toEqual(mayTimes(15, 17, 18, 22));
+
+    for (const other of [
+      moved(16, 21),
+      cancelled(16),
+      moved(16, 20, "DURATION:PT2H"),
+      moved(16, 20, "SEQUENCE:x"),
+    ]) {
+      expect(startsOf([master, moved(16, 20), other].join("\n"))).toBeNull();
+    }
+  });
+
+  it("asks a changed event for the master's length, however it is written", () => {
+    for (const lines of [
+      [],
+      ["DURATION:PT1H"],
+      ["DURATION:PT60M"],
+      ["DTEND:20240520T100000Z"],
+      ["DTEND;TZID=Europe/Paris:20240520T120000"],
+    ]) {
+      expect(startsOf(`${master}\n${moved(16, 20, ...lines)}`)).toEqual(mayTimes(15, 17, 18, 20));
+    }
+
+    for (const lines of [["DURATION:PT2H"], ["DTEND:20240520T090000Z"]]) {
+      expect(startsOf(`${master}\n${moved(16, 20, ...lines)}`)).toBeNull();
+    }
+
+    const days = vevent("DTSTART;VALUE=DATE:20240515", daily);
+    const day = (...lines: string[]) =>
+      vevent("RECURRENCE-ID;VALUE=DATE:20240516", "DTSTART;VALUE=DATE:20240520", ...lines);
+
+    for (const lines of [[], ["DURATION:P1D"], ["DTEND;VALUE=DATE:20240521"]]) {
+      expect(yuga.recurrence(`${days}\n${day(...lines)}`).all()).toHaveLength(4);
+    }
+
+    expect(startsOf(`${days}\n${day("DTEND;VALUE=DATE:20240522")}`)).toBeNull();
+
+    // NOTE: A day of the master's is 23 hours over a DST change.
+    const nominal = vevent(
+      "DTSTART;TZID=America/New_York:20240308T120000",
+      "RRULE:FREQ=DAILY;COUNT=2",
+      "DURATION:P1D"
+    );
+    const across = (end: string) =>
+      vevent(
+        "RECURRENCE-ID;TZID=America/New_York:20240308T120000",
+        "DTSTART;TZID=America/New_York:20240309T120000",
+        `DTEND;TZID=America/New_York:${end}`
+      );
+
+    expect(startsOf(`${nominal}\n${across("20240310T120000")}`)).not.toBeNull();
+    expect(startsOf(`${nominal}\n${across("20240310T130000")}`)).toBeNull();
+  });
+
+  it("is invalid for changes it can't apply", () => {
+    for (const text of [
+      moved(16, 17),
+      `${master}\n${master}`,
+      `${master}\n${moved(16, 17).replace("UID:a", "UID:b")}`,
+      `${master}\n${moved(19, 20)}`,
+      `${master}\n${moved(16, 17).replace("RECURRENCE-ID", "RECURRENCE-ID;RANGE=THISANDFUTURE")}`,
+      `${master}\n${changed(16)}`,
+      `${master}\n${changed(16, "DTSTART:nope")}`,
+      `${master}\n${changed(16, "DTSTART;VALUE=DATE:20240520")}`,
+      `${master}\n${moved(16, 17, "RRULE:FREQ=DAILY")}`,
+      `${master}\n${moved(16, 17, "EXDATE:20240517T090000Z")}`,
+      `${master}\n${moved(16, 17, "DTEND:20240517T100000Z", "DURATION:PT1H")}`,
+      `${master}\n${moved(16, 17, "RECURRENCE-ID:20240517T090000Z")}`,
+      `${master}\n${cancelled(16, "DTEND:20240517T100000Z")}`,
+      `${master}\n${vevent("UID:a", "RECURRENCE-ID:nope", "STATUS:CANCELLED")}`,
+    ]) {
+      expect([text, startsOf(text)]).toEqual([text, null]);
+    }
+  });
+
+  it("finds the occurrences many changes name, far apart and with a count", () => {
+    const cancel = (minute: number) =>
+      vevent(`RECURRENCE-ID:${minuteStamp(minute)}`, "STATUS:CANCELLED");
+
+    for (const rrule of ["FREQ=MINUTELY", "FREQ=MINUTELY;COUNT=600000"]) {
+      const rule = yuga.recurrence(
+        [vevent(`DTSTART:${minuteStamp(0)}`, `RRULE:${rrule}`), cancel(3), cancel(500_000)].join(
+          "\n"
+        )
+      );
+
+      expect(rule.options.exclude.map((date) => date.diff(rule.options.start, "minute"))).toEqual([
+        3, 500_000,
+      ]);
+    }
+
+    const many = [vevent(`DTSTART:${minuteStamp(0)}`, "RRULE:FREQ=MINUTELY;COUNT=20000")];
+
+    for (let minute = 0; minute < 20_000; minute += 2) many.push(cancel(minute));
+
+    expect(yuga.recurrence(many.join("\n")).all()).toHaveLength(10_000);
+  });
+
+  it("is not read strictly", () => {
+    for (const text of [
+      vevent(start, daily),
+      `${start}\n${daily}\nUID:a`,
+      `${start}\n${daily}\nDTEND:20240515T100000Z`,
+    ]) {
+      expect(yuga.recurrence(text).isValid()).toBe(true);
+      expect(yuga.recurrence(text, undefined, true).isValid()).toBe(false);
+    }
+  });
+
+  it("reads 1 MB of hostile text in linear time, and never throws", { timeout: 60_000 }, () => {
+    const large = hostile(1e6);
+    const small = hostile(1e5);
+
+    for (const [index, text] of large.entries()) {
+      expect(typeof yuga.recurrence(text).isValid()).toBe("boolean");
+      // NOTE: Ten times the text takes about ten times as long, not a hundred.
+      checkRatio(
+        () => yuga.recurrence(text),
+        () => yuga.recurrence(small[index]!),
+        40
+      );
+    }
+  });
+
+  const fragments = [
+    "BEGIN:VCALENDAR",
+    "END:VCALENDAR",
+    "BEGIN:VEVENT",
+    "END:VEVENT",
+    "BEGIN:VALARM",
+    "END:VALARM",
+    "BEGIN:VTODO",
+    "END:VTODO",
+    "DTSTART:20240515T090000Z",
+    "DTSTART;VALUE=DATE:20240515",
+    "DTEND:20240515T100000Z",
+    "DTEND;VALUE=DATE:20240516",
+    "DURATION:PT1H",
+    "RRULE:FREQ=DAILY;COUNT=4",
+    "RDATE:20240520T090000Z",
+    "EXDATE:20240516T090000Z",
+    "RECURRENCE-ID:20240516T090000Z",
+    "RECURRENCE-ID;VALUE=DATE:20240516",
+    "STATUS:CANCELLED",
+    "SEQUENCE:1",
+    "UID:a",
+    "X-YUGA-TZID:Asia/Tokyo",
+    " folded",
+  ];
+
+  test.prop([fc.array(fc.oneof(fc.constantFrom(...fragments), fc.string()), { maxLength: 30 })], {
+    numRuns: 500,
+  })("never throws on any lines", (lines) => {
+    const rule = yuga.recurrence(lines.join("\n"));
+
+    expect(rule.all(10).every((date) => date.isValid())).toBe(true);
+    expect(typeof rule.toString()).toBe("string");
+    expect(rule.options).toBeTypeOf("object");
+  });
+
+  // NOTE: Real exports' shapes, the names made up.
+  it("reads an export of Google Calendar", () => {
+    const rule = yuga.recurrence(
+      vcalendar(
+        "PRODID:-//Google Inc//Google Calendar 70.9054//EN",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        "X-WR-CALNAME:dana@example.com",
+        "X-WR-TIMEZONE:Europe/London",
+        "BEGIN:VTIMEZONE",
+        "TZID:Europe/London",
+        "BEGIN:DAYLIGHT",
+        "DTSTART:19700329T010000",
+        "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU",
+        "END:DAYLIGHT",
+        "END:VTIMEZONE",
+        googleEvent(
+          `DTSTART;${london(11)}`,
+          "DTEND;TZID=Europe/London:20240311T103000",
+          "RRULE:FREQ=WEEKLY;WKST=SU;COUNT=5;BYDAY=MO",
+          `EXDATE;${london(18)}`,
+          "STATUS:CONFIRMED"
+        ),
+        googleEvent(
+          "DTSTART;TZID=Europe/London:20240326T140000",
+          "DTEND;TZID=Europe/London:20240326T143000",
+          `RECURRENCE-ID;${london(25)}`,
+          "STATUS:CONFIRMED"
+        ),
+        googleEvent(
+          `DTSTART;TZID=Europe/London:20240401T100000`,
+          "DTEND;TZID=Europe/London:20240401T103000",
+          "RECURRENCE-ID;TZID=Europe/London:20240401T100000",
+          "STATUS:CANCELLED"
+        )
+      )
+    );
+
+    expect(rule.all().map((date) => date.format("MM-DD HH:mm"))).toEqual([
+      "03-11 10:00",
+      "03-26 14:00",
+      "04-08 10:00",
+    ]);
+    expect([rule.timeZoneId, rule.options.duration]).toEqual(["Europe/London", "PT30M"]);
+  });
+
+  it("reads an export of Outlook", () => {
+    const rule = yuga.recurrence(
+      vcalendar(
+        "METHOD:REQUEST",
+        "PRODID:Microsoft Exchange Server 2010",
+        "BEGIN:VTIMEZONE",
+        "TZID:America/New_York",
+        "BEGIN:STANDARD",
+        "DTSTART:16010101T020000",
+        "TZOFFSETFROM:-0400",
+        "TZOFFSETTO:-0500",
+        "RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=1SU;BYMONTH=11",
+        "END:STANDARD",
+        "END:VTIMEZONE",
+        vevent(
+          "ORGANIZER;CN=Sam Rivera:mailto:sam@example.com",
+          "ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;CN=Jo Park:mail\r\n to:jo@example.com",
+          "DESCRIPTION;LANGUAGE=en-US:Agenda:\\n1. Status\\n",
+          "RRULE:FREQ=MONTHLY;UNTIL=20240930T130000Z;INTERVAL=1;BYDAY=2TU",
+          "EXDATE;TZID=America/New_York:20240611T090000",
+          "UID:040000008200E00074C5B7101A82E008000000000000000000000000000000000000",
+          "SUMMARY;LANGUAGE=en-US:Planning",
+          'DTSTART;TZID="America/New_York":20240514T090000',
+          "DTEND;TZID=America/New_York:20240514T100000",
+          "CLASS:PUBLIC",
+          "PRIORITY:5",
+          "DTSTAMP:20240501T120000Z",
+          "TRANSP:OPAQUE",
+          "STATUS:CONFIRMED",
+          "SEQUENCE:0",
+          "LOCATION;LANGUAGE=en-US:Room 4",
+          "X-MICROSOFT-CDO-APPT-SEQUENCE:0",
+          "X-MICROSOFT-CDO-BUSYSTATUS:TENTATIVE",
+          "BEGIN:VALARM",
+          "DESCRIPTION:REMINDER",
+          "TRIGGER;RELATED=START:-PT15M",
+          "ACTION:DISPLAY",
+          "END:VALARM"
+        )
+      )
+    );
+
+    expect(rule.all().map((date) => date.format("MM-DD HH:mm"))).toEqual([
+      "05-14 09:00",
+      "07-09 09:00",
+      "08-13 09:00",
+      "09-10 09:00",
+    ]);
+    expect([rule.timeZoneId, rule.options.duration]).toEqual(["America/New_York", "PT1H"]);
+  });
+
+  it("reads an export of Apple Calendar", () => {
+    const rule = yuga.recurrence(
+      vcalendar(
+        "CALSCALE:GREGORIAN",
+        "PRODID:-//Apple Inc.//macOS 14.4//EN",
+        vevent(
+          "CREATED:20240301T101500Z",
+          "DTEND;VALUE=DATE:20240403",
+          "DTSTAMP:20240301T101500Z",
+          "DTSTART;VALUE=DATE:20240402",
+          "LAST-MODIFIED:20240301T101500Z",
+          "RRULE:FREQ=WEEKLY;COUNT=3",
+          "SEQUENCE:0",
+          "SUMMARY:Bins",
+          "TRANSP:TRANSPARENT",
+          "UID:9B1F0C52-1111-2222-3333-EXAMPLE",
+          "X-APPLE-TRAVEL-ADVISORY-BEHAVIOR:AUTOMATIC"
+        ),
+        vevent(
+          "DTEND;VALUE=DATE:20240411",
+          "DTSTART;VALUE=DATE:20240410",
+          "RECURRENCE-ID;VALUE=DATE:20240409",
+          "SEQUENCE:1",
+          "UID:9B1F0C52-1111-2222-3333-EXAMPLE"
+        )
+      )
+    );
+
+    expect(rule.all().map((date) => date.format("MM-DD"))).toEqual(["04-02", "04-10", "04-16"]);
+    expect([rule.options.allDay, rule.options.duration]).toEqual([true, "P1D"]);
+  });
+
+  test.prop(
+    [
+      fc.constantFrom("UTC", "America/New_York", "Australia/Lord_Howe", "Pacific/Apia"),
+      fc.boolean(),
+      fc.uniqueArray(
+        fc.record({
+          nth: fc.nat(11),
+          to: fc.option(fc.integer({ min: -5, max: 30 })),
+        }),
+        { selector: (edit) => edit.nth, maxLength: 8 }
+      ),
+      fc.boolean(),
+    ],
+    { numRuns: 200 }
+  )(
+    "reads back a rule's cancels and moves written as events",
+    (zone, wholeDays, edits, reversed) => {
+      const rule = yuga.recurrence(
+        { frequency: "daily", count: 12, allDay: wholeDays },
+        yuga.tz("2011-12-24 02:15", zone)
+      );
+      const dates = rule.all();
+      const written = (date: (typeof dates)[number]) =>
+        wholeDays
+          ? `;VALUE=DATE:${date.format("YYYYMMDD")}`
+          : `;TZID=${zone}:${date.format("YYYYMMDD[T]HHmmss")}`;
+      // NOTE: A day skipped (Apia, 2011-12-30) leaves two occurrences at one moment, listed once.
+      const applied = edits.filter((edit) => edit.nth < dates.length);
+      const events = applied.map((edit) =>
+        vevent(
+          `RECURRENCE-ID${written(dates[edit.nth]!)}`,
+          ...(edit.to === null
+            ? ["STATUS:CANCELLED"]
+            : [`DTSTART${written(dates[0]!.add(edit.to, "day"))}`])
+        )
+      );
+      const whole = vevent(`DTSTART${written(dates[0]!)}`, "RRULE:FREQ=DAILY;COUNT=12").replace(
+        "\nEND",
+        wholeDays ? `\nX-YUGA-TZID:${zone}\nEND` : "\nEND"
+      );
+      const text = [whole, ...(reversed ? events.toReversed() : events)].join("\n");
+      const gone = new Set<number>();
+      const added: number[] = [];
+
+      for (const edit of applied) {
+        const from = dates[edit.nth]!.valueOf();
+        const target = edit.to === null ? null : dates[0]!.add(edit.to, "day").valueOf();
+
+        if (target !== from) gone.add(from);
+        if (target !== null && target !== from) added.push(target);
+      }
+
+      const kept = dates.map((date) => date.valueOf()).filter((value) => !gone.has(value));
+      const expected = new Set(kept.concat(added));
+
+      expect(
+        yuga
+          .recurrence(text)
+          .all()
+          .map((date) => date.valueOf())
+      ).toEqual([...expected].toSorted((a, b) => a - b));
+    }
+  );
 });
