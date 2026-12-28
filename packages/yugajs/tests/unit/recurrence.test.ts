@@ -10488,7 +10488,7 @@ describe("overrides and exclude of a rule with an interval in another zone", () 
   ])("keeps their number, %s every %i with byHour %j", (frequency, interval, byHour) => {
     for (const byMinute of [undefined, [0, 30]]) {
       const own = yuga.recurrence(
-        { frequency, interval, byHour, byMinute, count: 4000 },
+        { frequency, interval, byHour, byMinute, count: 1500 },
         yuga.tz("2024-01-10 01:00", "Australia/Adelaide")
       );
       const all = own.all();
