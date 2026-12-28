@@ -1289,6 +1289,31 @@ describe("Nanoseconds", () => {
     expect(last.subtract(1, "ns").toISOString()).toBe("+275760-09-12T23:59:59.999999999Z");
   });
 
+  it("should be invalid past the last moment, by any unit", () => {
+    const last = nano("+275760-09-12T23:59:59.999999999Z");
+
+    for (const moved of [last.add(1, "ms"), last.add({ ms: 1 }), last.subtract(-1, "ms")]) {
+      expect(moved.isValid()).toBe(false);
+    }
+  });
+
+  it("should create from nanoseconds within the millisecond only", () => {
+    const create = (epoch: number, nanoseconds: number) =>
+      nano(0).constructor.create(epoch, "UTC", undefined, undefined, nanoseconds);
+
+    expect(create(0, 999_999).toISOString()).toBe("1970-01-01T00:00:00.000999999Z");
+    expect(create(0, -0).nanosecond()).toBe(0);
+    expect(create(8.64e15, 0).isValid()).toBe(true);
+    expect(create(8.64e15, 1).isValid()).toBe(false);
+
+    for (const nanoseconds of [NaN, 1.5, -1, 1e6, 1e9, Infinity, 2 ** 32]) {
+      const instance = create(0, nanoseconds);
+
+      expect(instance.isValid()).toBe(false);
+      expect(instance.toTemporal()).toBeNull();
+    }
+  });
+
   it("should add fractions down to a nanosecond", () => {
     const instance = nano("2024-05-15T00:00:00Z");
 
