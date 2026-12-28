@@ -1899,3 +1899,28 @@ describe("durations under a millisecond", () => {
     );
   });
 });
+
+describe("totals and arithmetic under a millisecond", () => {
+  const nano = core.with(duration);
+
+  it("should total them as Temporal", () => {
+    for (const sign of [1, -1]) {
+      const input = { milliseconds: sign, microseconds: 2 * sign, nanoseconds: 3 * sign };
+      const value = nano.duration(input);
+      const temporal = Temporal.Duration.from(input);
+
+      for (const unit of ["microseconds", "nanoseconds"] as const)
+        expect(value.as(unit)).toBe(temporal.total(unit));
+      expect(value.as("us")).toBe(1002.003 * sign);
+      expect(value.as("ns")).toBe(1_002_003 * sign);
+    }
+    expect(nano.duration(Number.NaN).as("ns")).toBeNaN();
+  });
+
+  it("should add and subtract a number of them", () => {
+    const value = nano.duration(1, "ms").add(2, "us").subtract(1, "ns");
+
+    expect(value.as("ns")).toBe(1_001_999);
+    expect(value.subtract(Number.NaN, "ns").isValid()).toBe(false);
+  });
+});

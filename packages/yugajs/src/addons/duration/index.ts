@@ -465,7 +465,12 @@ class Duration {
   }
 
   as(unit: yugaType.Unit): number {
-    return this.$ms / lengthOf(unit, this.$f);
+    const short = this.$f.$.unit(unit);
+
+    // NOTE: From whole nanoseconds, 1.002003 milliseconds times 1000 is 1002.0029999999999.
+    return short === "us" || short === "ns"
+      ? Math.round(this.$ms * 1e6) / (short === "us" ? 1e3 : 1)
+      : this.$ms / lengthOf(unit, this.$f);
   }
 
   valueOf(): number {
@@ -479,7 +484,10 @@ class Duration {
     let nominal: number;
 
     // NOTE: perf, a number of a unit (the common case) is read without the duration it makes.
-    if (unit != null) {
+    const short = unit != null && this.$f.$.unit(unit);
+
+    // NOTE: The constructor reads microseconds and nanoseconds, as for another input below.
+    if (unit != null && short !== "us" && short !== "ns") {
       const scale = scaled(input, unitOf(unit, this.$f), this.$f);
 
       ms = scale - scale === 0 ? scale : NaN;
