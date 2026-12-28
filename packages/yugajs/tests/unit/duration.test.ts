@@ -2061,6 +2061,14 @@ describe("the nanoseconds of a duration of any length", () => {
   });
 });
 
+const abs = (value: bigint): bigint => (value < 0n ? -value : value);
+
+// NOTE: Whole milliseconds and nanoseconds of one sign, both exact as numbers.
+const apart = (value: bigint): [number, number] => [
+  Number(value / 1_000_000n),
+  Number(value % 1_000_000n),
+];
+
 describe("durations against bigint nanoseconds", () => {
   const nano = core.with(duration, conversions);
   const msPerDay = 86_400_000n;
@@ -2073,7 +2081,6 @@ describe("durations against bigint nanoseconds", () => {
     m: 60_000_000_000n,
     S: 1_000_000_000n,
   };
-  const abs = (value: bigint): bigint => (value < 0n ? -value : value);
   // NOTE: ISO 8601 text of one sign for all parts, or a sign per part.
   const read = (text: string): bigint => {
     const [, lead, date = "", time = ""] = /^(-?)P([^T]*)(?:T(.*))?$/.exec(text)!;
@@ -2103,11 +2110,6 @@ describe("durations against bigint nanoseconds", () => {
       size % 1_000_000_000n
     ).padStart(9, "0")}S`;
   };
-  // NOTE: Whole milliseconds and nanoseconds of one sign, both exact as numbers.
-  const apart = (value: bigint): [number, number] => [
-    Number(value / 1_000_000n),
-    Number(value % 1_000_000n),
-  ];
   const century = 100n * 365n * msPerDay * 1_000_000n;
   // NOTE: From a nanosecond to 100,000 years, of either sign.
   const amount = fc

@@ -505,7 +505,7 @@ class Duration {
       if (key === null) exact = finerParts(input, factory.$.unit(unit));
 
       input = exact ? 0 : scaled(input, key, factory);
-      nominal = exact ? 0 : nominalOf(key, <number>input);
+      nominal = exact ? 0 : nominalOf(key, input);
     }
     // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
     else if (isDuration(input)) {
