@@ -1653,6 +1653,8 @@ declare module "yugajs" {
                 readonly valueOf: () => number;
             }) => number;
             localeName?: (preset: string, object?: Locale) => string | null;
+            hasOwnLocale?: boolean;
+            family?: object;
             previous: <K extends MethodName<Yuga<Ids>>>(name: K) => {
                 readonly f: Yuga<Ids>[K] | undefined;
             };
