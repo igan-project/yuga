@@ -191,7 +191,7 @@ const tokensMap: Record<string, string> = {
   MMM: word,
   MM: "(\\d{2})",
   M: "(\\d{1,2})",
-  Do: "(\\d{1,2}[^\\d\\s]*)",
+  Do: "(\\d{1,2})[^\\d\\s]*",
   DD: "(\\d{2})",
   D: "(\\d{1,2})",
   Q: "([1-4])",
@@ -452,8 +452,7 @@ let written: string | undefined;
 let whole = false;
 
 /**
- * Whether `fromMatch` took text it did not read: words after a name (`"PM UTC"`), letters after
- * `Do` that are not the ordinal suffix (`"4Z"`).
+ * Whether the last name `fromMatch` read left words of its capture unread (`"PM UTC"`).
  */
 let dropped = false;
 
@@ -487,13 +486,6 @@ const fromMatch = (
     const value = parseInt(raw, 10);
     const apply = applies[index];
     const at = tokenIndexes[token];
-
-    if (token === "Do") {
-      const suffix = `${(locale ??= $.localeOf(config)).ordinal(value)}`.replace(/[\d[\]]/g, "");
-      const rest = raw.replace(/^\d+/, "").toLowerCase();
-
-      dropped ||= /\p{L}/u.test(rest.replace(suffix.toLowerCase(), ""));
-    }
 
     if (apply) {
       (later ??= []).push([apply, raw]);

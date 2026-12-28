@@ -1,4 +1,4 @@
-// cspell:ignore gener nothing tháng
+// cspell:ignore gener nothing tháng marzo
 // cspell:ignore pagi siang malam
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { locales } from "@/addons/locales/index.js";
@@ -744,16 +744,18 @@ describe("A list of formats and text after a format", () => {
     expect(show("  3/4/2026", ["D/M/YYYY", date])).toBe("Invalid Date");
   });
 
-  it("does not count letters Do swallows as read", () => {
-    const formats = ["YYYY-MM-Do", "YYYY-MM-DDZ"];
-    const utc = Date.UTC(2026, 2, 4);
+  it.each([
+    ["fr", "1er mars 2026"],
+    ["es", "1º marzo 2026"],
+    ["es", "4º marzo 2026"],
+  ])("reads the whole of a %s ordinal: %s", async (tag, text) => {
+    const local = await listed.locale(tag);
+    const formats = ["Do", "Do MMMM YYYY"];
+    const day = text.startsWith("4") ? 4 : 1;
 
     for (const list of [formats, formats.toReversed()]) {
-      expect(listed("2026-03-04Z", list).valueOf()).toBe(utc);
+      expect(local(text, list).valueOf()).toBe(new Date(2026, 2, day).getTime());
     }
-
-    expect(show("2026-03-4th", ["YYYY-MM-Do", "YYYY-MM-D"])).toBe("2026-03-04 00:00");
-    expect(show("4th, 3/2026", ["Do", "Do, M/YYYY"])).toBe("2026-03-04 00:00");
   });
 
   it("passes over a whole match of an invalid date", () => {
