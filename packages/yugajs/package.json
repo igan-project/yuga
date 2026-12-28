@@ -127,7 +127,7 @@
     "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-v8": "5.1.2",
     "@vitest/ui": "5.1.2",
-    "cldr-core": "48.2.0",
+    "cldr-core": "49.1.0",
     "date-fns": "^4.4.0",
     "dayjs": "1.11.23",
     "dayjs-plugin-round": "0.0.6",

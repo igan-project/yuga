@@ -1,5 +1,5 @@
 // NOTE: Makes `src/shared/parent-locales.ts`, CLDR's parent locales (`supplemental/parentLocales.json` of
-// `cldr-core`, the version of the CLDR in Node.js) that aren't a truncation of the locale: `en-AU` is
+// `cldr-core`) that aren't a truncation of the locale: `en-AU` is
 // `en-001`'s child, not `en`'s (`yuga.locale(tag)` and the range packs follow the chain, see
 // `src/shared/locale-chain.ts`).
 //

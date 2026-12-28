@@ -12,7 +12,15 @@ import type { Api, Entry } from "./samples.js";
 
 // NOTE: The APIs whose text is `Intl`'s without a pack (the others are written out of the words of a pack).
 const intlApis: Api[] = ["format", "relative-time", "duration-format", "interval"];
-const tags = Intl.DateTimeFormat.supportedLocalesOf(available.availableLocales.full);
+// NOTE: CLDR 49 lists these no more, Node.js still has them.
+// cspell:ignore Nkoo Dsrt Mtei
+const unlisted =
+  "az-Arab az-Arab-IQ az-Arab-TR bm-Nkoo en-Dsrt en-Shaw ha-Arab ha-Arab-SD ku-Arab ku-Arab-IR mn-Mong mn-Mong-MN mni-Mtei ms-Arab ms-Arab-BN sat-Deva zh-Latn".split(
+    " "
+  );
+const tags = Intl.DateTimeFormat.supportedLocalesOf([
+  ...new Set([...available.availableLocales.full, ...unlisted]),
+]);
 const chunk = 80;
 
 /**

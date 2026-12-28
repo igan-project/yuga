@@ -17,11 +17,6 @@
       "enabled": false
     },
     {
-      "description": "The CLDR of Node.js (`process.versions.cldr`), which the tests compare it with: raise the version here with Node.js's.",
-      "matchPackageNames": ["cldr-core"],
-      "allowedVersions": "48.x"
-    },
-    {
       "description": "The codemod types the tree of jscodeshift's parser with it, which is Babel 7.",
       "matchPackageNames": ["@babel/types"],
       "allowedVersions": "<8"
