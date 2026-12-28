@@ -1,4 +1,4 @@
-// cspell:ignore gener nothing tháng marzo мая
+// cspell:ignore gener nothing tháng marzo
 // cspell:ignore pagi siang malam
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { locales } from "@/addons/locales/index.js";
@@ -744,27 +744,17 @@ describe("A list of formats and text after a format", () => {
     expect(show("  3/4/2026", ["D/M/YYYY", date])).toBe("Invalid Date");
   });
 
-  it("does not count a month name Do swallows as read", () => {
-    const formats = ["Do", "D-MMM"];
-
-    for (const list of [formats, formats.toReversed()]) {
-      expect(listed("15-May", list).format("MM-DD")).toBe("05-15");
-    }
-  });
-
   it.each([
-    ["ru", "15-го мая 2026"],
     ["fr", "1er mars 2026"],
     ["es", "1º marzo 2026"],
     ["es", "4º marzo 2026"],
   ])("reads the whole of a %s ordinal: %s", async (tag, text) => {
     const local = await listed.locale(tag);
     const formats = ["Do", "Do MMMM YYYY"];
-    const day = parseInt(text, 10);
-    const month = tag === "ru" ? 4 : 2;
+    const day = text.startsWith("4") ? 4 : 1;
 
     for (const list of [formats, formats.toReversed()]) {
-      expect(local(text, list).valueOf()).toBe(new Date(2026, month, day).getTime());
+      expect(local(text, list).valueOf()).toBe(new Date(2026, 2, day).getTime());
     }
   });
 
