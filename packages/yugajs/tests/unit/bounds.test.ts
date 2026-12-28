@@ -61,11 +61,12 @@ const nextStart = (
             : // NOTE: The fourth quarter has every month from the 10th, it ends with the year.
               date.month > 9
               ? date.with({ month: 1, day: 1 }).add({ years: 1 })
-              : date.with({ month: date.month - ((date.month - 1) % 3), day: 1 }).add({ months: 3 });
+              : date
+                  .with({ month: date.month - ((date.month - 1) % 3), day: 1 })
+                  .add({ months: 3 });
 
   return next.toZonedDateTime(moment.timeZoneId);
 };
-
 
 const methods = [
   "startOf",
@@ -127,10 +128,9 @@ describe("The end of a unit", () => {
   const exact = (date: { toTemporal: () => unknown }) =>
     (<Temporal.ZonedDateTime>date.toTemporal()).epochNanoseconds;
   const dateOf = (moment: Temporal.ZonedDateTime) =>
-    inCalendar.tz(moment.epochMilliseconds, moment.timeZoneId).add(
-      Number(((moment.epochNanoseconds % 1_000_000n) + 1_000_000n) % 1_000_000n),
-      "ns"
-    );
+    inCalendar
+      .tz(moment.epochMilliseconds, moment.timeZoneId)
+      .add(Number(((moment.epochNanoseconds % 1_000_000n) + 1_000_000n) % 1_000_000n), "ns");
 
   test.prop([moments], { numRuns: 300 })(
     "should be 1 ns before the next day, week, month, quarter and year, as Temporal's",
@@ -218,7 +218,12 @@ describe("The end of a unit", () => {
     expect(last.endOf("day").isValid()).toBe(false);
     expect(last.endOf("millisecond").isValid()).toBe(false);
     expect(last.endOf("nanosecond").valueOf()).toBe(8.64e15);
-    expect(yuga.utc(8.64e15 - 1).endOf("millisecond").isValid()).toBe(true);
+    expect(
+      yuga
+        .utc(8.64e15 - 1)
+        .endOf("millisecond")
+        .isValid()
+    ).toBe(true);
     expect(yuga.utc(NaN).endOf("day").isValid()).toBe(false);
   });
 });
