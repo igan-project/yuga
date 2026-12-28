@@ -167,8 +167,9 @@ declare module "yugajs" {
         Options: {
           /**
            * The locale of the instance, a name (see `yuga.locale`; `yuga.define({ locales })`
-           * registers a locale of your own). The factory's locale by default, or the locale of a
-           * parsed instance. A calendar in the name (`"he-u-ca-hebrew"`) is the chronology of
+           * registers a locale of your own). By default the locale of a parsed instance, or the
+           * factory's: a locale chosen on the factory (`yuga.locale(tag)`) wins over the
+           * instance's. A calendar in the name (`"he-u-ca-hebrew"`) is the chronology of
            * `yugajs/addons/chronology`, ignored without it.
            */
           locale?: string | undefined;

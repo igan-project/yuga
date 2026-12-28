@@ -24,6 +24,7 @@ import fiPack from "@/locale/fi.js";
 import frDuration from "@/locale/duration/fr.js";
 import elPack from "@/locale/el.js";
 import frPack from "@/locale/fr.js";
+import huPack from "@/locale/hu.js";
 import frRange from "@/locale/range/fr.js";
 import frRecurrence from "@/locale/recurrence/fr.js";
 import mrPack from "@/locale/mr.js";
@@ -3175,17 +3176,17 @@ describe('a chosen "en" of a factory with packs (#723)', () => {
 
   it("should see a `define` after it was read", () => {
     const factory = withData();
-    const english = factory.locale(rwPack).locale("en");
-    const start = () => english("2024-05-15").locale("rw").startOf("week").format("DD");
-    const registered = locales["rw"];
+    const english = factory.locale(huPack).locale("en");
+    const start = () => english("2024-05-15").locale("hu").startOf("week").format("DD");
+    const registered = locales["hu"];
 
     try {
       expect(start()).toBe("13");
-      factory.define({ locales: { rw: { weekStart: 3 } } });
+      factory.define({ locales: { hu: { weekStart: 3 } } });
       expect(start()).toBe("15");
     } finally {
-      if (registered) locales["rw"] = registered;
-      else delete locales["rw"];
+      if (registered) locales["hu"] = registered;
+      else delete locales["hu"];
     }
   });
 });
