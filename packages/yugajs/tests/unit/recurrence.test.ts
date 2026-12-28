@@ -10256,3 +10256,166 @@ describe("periods and lengths in iCalendar text", () => {
     });
   });
 });
+
+describe("overrides and exclude of a dense rule in another zone", () => {
+  const instant = (date: yugaType.Yuga) => date.valueOf();
+
+  // NOTE: Every few days of a year, the weeks where one zone has changed its clocks among them.
+  const days = Array.from({ length: 73 }, (_, at) => at * 5);
+
+  describe.each(<const>[
+    ["hourly", 1, undefined],
+    ["minutely", 30, undefined],
+    ["hourly", 1, [9, 10, 11, 12, 13, 14, 15]],
+    ["minutely", 30, [9, 10, 11, 12, 13, 14, 15]],
+  ])("%s every %i with byHour %j", (frequency, interval, byHour) => {
+    it.each(["UTC", "Europe/Paris", "Australia/Lord_Howe"])("keeps their moments in %s", (zone) => {
+      const rule = yuga.recurrence(
+        { frequency, interval, byHour },
+        yuga.tz("2024-01-02 09:00", "America/New_York")
+      );
+      const dates = days.map((day) =>
+        yuga.tz("2024-01-03 10:00", "America/New_York").add(day, "d")
+      );
+      const later = (date: yugaType.Yuga) => date.add(3, "hour").add(10, "minute");
+      const there = rule
+        .with({
+          exclude: dates,
+          overrides: dates.map((date) => ({
+            date: date.add(1, "hour"),
+            start: later(date),
+          })),
+        })
+        .tz(zone);
+      const plain = rule.tz(zone);
+
+      expect(there.isValid()).toBe(true);
+
+      for (const date of dates) {
+        // NOTE: An hour the new zone's pattern doesn't have (`byHour`, half an hour) has nothing
+        // to keep.
+        if (!plain.contains(date) || !plain.contains(date.add(1, "hour"))) continue;
+
+        expect(there.contains(date), date.toISOString()).toBe(false);
+        expect(there.contains(date.add(1, "hour")), date.toISOString()).toBe(false);
+        expect(there.contains(later(date)), date.toISOString()).toBe(true);
+      }
+    });
+  });
+
+  // NOTE: The model: a chain of zones back to the start's gives the same occurrences.
+  describe.each(<const>[
+    ["hourly", 24 * 7],
+    ["minutely", 7 * 24 * 60],
+    ["daily", 7],
+    ["weekly", 1],
+    ["monthly", 1],
+  ])("%s", (frequency, interval) => {
+    const chains = [
+      ["Europe/Paris", "America/Havana"],
+      ["UTC", "America/Havana"],
+      ["Europe/Paris", "Europe/London", "America/Havana"],
+      ["Europe/London", "Europe/Paris", "America/Havana"],
+    ];
+
+    it.each([-1, 1])("gives a move of %i hours back after a round trip", (hours) => {
+      const count = frequency === "monthly" ? 12 : 53;
+      const rule = yuga.recurrence(
+        { frequency, interval: frequency === "monthly" ? 1 : interval, count },
+        yuga.tz("2024-01-04 09:00", "America/Havana")
+      );
+      const own = rule.all();
+      let edited = rule;
+
+      for (let index = 1; index < own.length; index += 2) {
+        edited = edited.move(own[index], own[index]!.add(hours, "hour"));
+      }
+
+      // NOTE: A moved one that `exclude` lists too, the override wins.
+      edited = edited.with({ exclude: [own[1]!, own[2]!] });
+
+      for (const chain of chains) {
+        let there = edited;
+
+        for (const zone of chain) {
+          there = there.tz(zone);
+          expect(there.count(), zone).toBe(count - 1);
+
+          for (let index = 1; index < own.length; index += 2) {
+            expect(there.contains(own[index]!.add(hours, "hour")), `${zone} ${index}`).toBe(true);
+          }
+        }
+
+        expect(there.all().map(instant), chain.join()).toEqual(edited.all().map(instant));
+      }
+    });
+  });
+
+  it("keeps a moved occurrence that stays when its length changes", () => {
+    const rule = yuga.recurrence(
+      { frequency: "weekly", count: 12, duration: "PT30M" },
+      yuga.tz("2024-03-28 09:00", "America/Havana")
+    );
+    const date = yuga.tz("2024-06-06 09:00", "America/Havana");
+    const moved = rule.move(date, date.subtract(1, "hour")).tz("Europe/Paris");
+    const longer = moved.move(date.subtract(1, "hour"), date.subtract(1, "hour"), {
+      duration: "PT1H",
+    });
+    const back = longer.tz("America/Havana");
+
+    expect(back.contains(date.subtract(1, "hour"))).toBe(true);
+    expect(String(back.duration(date.subtract(1, "hour")))).toBe("PT1H");
+    expect(back.count()).toBe(12);
+  });
+
+  it("drops an override that changes nothing, its date stays excluded", () => {
+    const date = yuga.tz("2024-04-30 18:30", "America/New_York");
+
+    for (const own of [{ date }, { date, start: date }, { date, duration: <const>"PT30M" }]) {
+      const there = yuga
+        .recurrence(
+          { frequency: "monthly", count: 5, duration: "PT30M", exclude: [date], overrides: [own] },
+          yuga.tz("2024-01-30 18:30", "America/New_York")
+        )
+        .tz("Europe/Paris");
+
+      expect(there.isValid()).toBe(true);
+      expect(there.contains(date)).toBe(false);
+    }
+  });
+});
+
+describe("iCalendar text whose periods are excluded", () => {
+  const excluded = (frequency: string) =>
+    `DTSTART:20240101T090000Z\nRRULE:FREQ=${frequency}\nRDATE;VALUE=PERIOD:20240105T090000Z/PT1H\nEXDATE:20240105T090000Z`;
+
+  // NOTE: A walk of a minutely rule to its end would take minutes.
+  it("is read at once", { timeout: 2000 }, () => {
+    const rule = yuga.recurrence(excluded("MINUTELY"));
+
+    expect(rule.isValid()).toBe(true);
+    expect(rule.contains("2024-01-05T09:00:00Z")).toBe(false);
+  });
+
+  it("has the changed event of one", () => {
+    const changed = (lines: string) =>
+      yuga.recurrence(
+        [
+          "BEGIN:VCALENDAR",
+          "BEGIN:VEVENT\nUID:a\nDTSTART:20240101T090000Z\nRRULE:FREQ=DAILY;COUNT=2\nRDATE;VALUE=PERIOD:20240105T090000Z/PT1H\nEXDATE:20240105T090000Z\nEND:VEVENT",
+          `BEGIN:VEVENT\nUID:a\nRECURRENCE-ID:20240105T090000Z\n${lines}\nEND:VEVENT`,
+          "END:VCALENDAR",
+        ].join("\n")
+      );
+
+    for (const [lines, date] of [
+      ["DTSTART:20240106T090000Z", "2024-01-06T09:00:00Z"],
+      ["DTSTART:20240105T090000Z", "2024-01-05T09:00:00Z"],
+    ] as const) {
+      expect(changed(lines).count()).toBe(3);
+      expect(changed(lines).contains(date)).toBe(true);
+    }
+
+    expect(changed("DTSTART:20240105T090000Z\nSTATUS:CANCELLED").count()).toBe(2);
+  });
+});

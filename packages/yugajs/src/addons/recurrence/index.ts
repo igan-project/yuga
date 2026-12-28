@@ -299,13 +299,14 @@ declare module "yugajs" {
     /**
      * An occurrence of a rule that happens differently, a changed event of iCalendar (RFC 5545's
      * `RECURRENCE-ID`): at another time, or with another length. An entry with neither `start` nor
-     * `duration` changes nothing.
+     * `duration`, or with those the occurrence has, changes nothing.
      */
     export interface RecurrenceOverride<Ids extends string = never> {
       /**
        * The start the occurrence has in the rule as written: from its pattern, from `dates`, or the
        * one `includeStart` adds. It is read as `dates` are. A date that isn't an occurrence, or the
-       * same one twice, makes an invalid rule. It can be in `exclude` too, the override wins.
+       * same one twice, makes an invalid rule. It can be in `exclude` too: an override that changes
+       * something wins, one that changes nothing leaves it excluded.
        */
       date: yugaType.Parsable<Ids>;
       /**
@@ -320,7 +321,8 @@ declare module "yugajs" {
 
     /**
      * An override as a rule reads it: `start` is the `date` for one that doesn't move, `duration`
-     * is `null` for one with the rule's length.
+     * is `null` for one with the rule's length. A moved one stays moved where a change of time zone
+     * makes its `start` the moment of its `date`.
      */
     export interface RecurrenceRuleOverride<Ids extends string = never> {
       readonly date: yugaType.Yuga<Ids>;
@@ -1265,6 +1267,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return writeDuration([days, ms]);
     };
+
+    /**
+     * The length of a rule's occurrences as an override writes it: a timed rule without a duration
+     * has none (RFC 5545 has no period of no length), the day of an all-day one is a default.
+     */
+    const lengthOf = ({ duration, allDay }: yugaType.RecurrenceRule<Id>) =>
+      duration ?? (allDay ? null : "PT0S");
 
     /**
      * An ISO 8601 duration of days (weeks when they are whole) and milliseconds (`P1DT2H`).
@@ -2645,15 +2654,19 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       options.dates = dates(input.dates);
       options.exclude = dates(input.exclude);
       options.overrides = (input.overrides ?? [])
-        .map(({ date, start: moved, duration }) => {
+        .map((given) => {
+          const { date, start: moved, duration } = given;
           const at = instance(date, inZone);
-
-          return {
+          const own = {
             date: at,
             start: moved === undefined ? at : instance(moved, inZone),
             duration:
               duration == null ? null : <yugaType.RecurrenceIsoDuration>durationOf(duration),
           };
+
+          if (movers.has(given) || own.start.$e !== at.$e) movers.add(own);
+
+          return own;
         })
         .toSorted((a, b) => a.date.$e - b.date.$e);
 
@@ -2686,13 +2699,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       options.duration =
         input.duration == null ? null : <yugaType.RecurrenceIsoDuration>durationOf(input.duration);
 
-      // NOTE: A timed rule without a duration has occurrences of no length, one of an override is
-      // the rule's (RFC 5545 has no period of no length).
-      if (!options.duration && !options.allDay) {
-        options.overrides = options.overrides.map((own) =>
-          own.duration === "PT0S" ? { ...own, duration: null } : own
-        );
-      }
+      // NOTE: An override's length that is the rule's changes nothing.
+      const same = lengthOf(options);
+
+      options.overrides.forEach((own) => {
+        if (own.duration === same) (<Mutable<typeof own>>own).duration = null;
+      });
 
       return [options, f];
     };
@@ -3203,13 +3215,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const origin = <yugaType.Yuga<Id>>own?.date ?? source;
         let duration = given == null ? (own?.duration ?? null) : read.options.duration;
 
-        if (duration !== null) {
-          const [days, ms] = unpack(duration);
-          // NOTE: The day of an all-day rule without a duration is a default, not its length.
-          const length = this.$u ?? (this.options.allDay ? null : [0, 0]);
-
-          if (length && days === length[0] && ms === length[1]) duration = null;
-        }
+        if (duration === lengthOf(this.options)) duration = null;
 
         const [dates, exclude, overrides] = this.$x(source, origin.$e);
         // NOTE: The occurrences moved to `to` become one with this one, an override in place there
@@ -3221,7 +3227,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
           return false;
         });
-        const back = target.$e === origin.$e && duration === null;
+        // NOTE: One that stays where it is stays moved.
+        const still = !!own && source.$e === target.$e && movers.has(own);
+        const back = !still && target.$e === origin.$e && duration === null;
+        const entry = { date: origin, start: target, duration };
+
+        if (still) movers.add(entry);
 
         return this.with({
           dates: dates.filter((date) => !merged.has(date.$e)),
@@ -3229,7 +3240,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             ...exclude.filter((date) => !back || date.$e !== origin.$e),
             ...[...merged.values()].filter((date) => makes(this, date.$e)),
           ],
-          overrides: back ? rest : [...rest, { date: origin, start: target, duration }],
+          overrides: back ? rest : [...rest, entry],
         });
       }
 
@@ -3554,6 +3565,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
     >();
     const uncappedRules = new WeakMap<Recurrence, Recurrence>();
+    // NOTE: The overrides that move their occurrence. In another time zone the start of one can be
+    // the moment of its date, it is moved all the same.
+    const movers = new WeakSet<object>();
 
     /**
      * The occurrence of a rule with a `count` at an index, `undefined` past the last one.
@@ -5463,6 +5477,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       required: ReadonlySet<number>,
       lenient?: boolean
     ): Set<number> => {
+      // NOTE: A search from no moment would walk the whole rule.
+      if (!moments.length) return new Set();
+
       const rule = uncapped(recurrence);
       // NOTE: A rule with a `count` expands from its start, each moment further on in one reading.
       const jumps = rule.$r.count === null;
@@ -5567,7 +5584,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           ? Yuga.create(from, start.$z, start.$l, "iso8601").startOf("day").$e
           : from;
 
-        if (excluded.has(at)) continue;
+        // NOTE: One a changed event names is that event's, `EXDATE` or not.
+        if (excluded.has(at) && !named.has(at)) continue;
+
+        excluded.delete(at);
 
         const end = after(at, period);
 
@@ -5614,7 +5634,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return master.with({
         dates: [...dates.map((date) => date.$e), ...added].filter((at) => !removed.has(at)),
-        exclude: [...exclude.map((date) => date.$e), ...[...removed].filter((id) => made.has(id))],
+        exclude: [...excluded, ...[...removed].filter((id) => made.has(id))],
         overrides: [...overrides.values()],
       });
     };
@@ -5650,14 +5670,14 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       for (const own of overrides) {
         const { date, start, duration } = own;
-        const shifted = date.$e !== start.$e;
+        const shifted = movers.has(own);
 
         if (shifted) moved.add(date.$e);
 
         if (shifted || duration !== null) {
           const other = targets.get(start.$e);
 
-          if (!other || shifted || other.date.$e === other.start.$e) targets.set(start.$e, own);
+          if (!other || shifted || !movers.has(other)) targets.set(start.$e, own);
         }
       }
 
@@ -5726,9 +5746,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * The moments, among some in any order, that a valid rule makes from its frequency and parts.
      */
     const madeOf = (recurrence: Recurrence, moments: number[]): Set<number> =>
-      moments.length
-        ? madeAmong(recurrence, moments.toSorted(ascending), new Set(moments), true)
-        : new Set();
+      madeAmong(recurrence, moments.toSorted(ascending), new Set(moments), true);
 
     /**
      * The `exclude`, `overrides` and `dates` of a rule that moves to another zone (`to`): a date
@@ -5764,7 +5782,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const shifted = (date: yugaType.Yuga<Id>, at: number) =>
         to(Yuga.create(at + shift, "UTC", date.$l, "iso8601"), true);
       const extra = new Set(dates.map((date) => date.$e));
-      const listed = [...exclude, ...overrides.map(({ date }) => date)].filter(
+      // NOTE: An override that changes nothing is dropped, so an `exclude` of its date holds.
+      const changing = overrides.filter((own) => own.duration !== null || movers.has(own));
+      const listed = [...exclude, ...changing.map(({ date }) => date)].filter(
         (date) => !extra.has(date.$e)
       );
       const made = madeOf(
@@ -5772,42 +5792,42 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         listed.map((date) => date.$e)
       );
       const named = new Map<number, yugaType.Yuga<Id>>();
-      let pending = listed
-        .filter((date) => made.has(date.$e))
-        .map((date) => <const>[date.$e, shifted(date, wall(date))]);
-      let retried = false;
+      // NOTE: An hourly or faster rule keeps the moment where the new pattern has it, the wall clock
+      // decides otherwise. With `byHour` its hours aren't the converted ones, so it doesn't.
+      const dense = !keep && recurrence.$r.f > 3;
+      const byWall = [
+        (date: yugaType.Yuga<Id>) => [shifted(date, wall(date))],
+        // NOTE: A wall clock a gap skips is read past it: the pattern has the skipped one.
+        (date: yugaType.Yuga<Id>) =>
+          [36e5, 18e5, 72e5, 864e5]
+            .filter(
+              (gap) => factory.$.fromWall(wallOf(wall(date) - gap), recurrence.$r.zone) === date.$e
+            )
+            .map((gap) => shifted(date, wall(date) - gap)),
+      ];
 
-      while (pending.length) {
-        const there = madeOf(
+      for (const candidates of [
+        ...(dense ? [(date: yugaType.Yuga<Id>) => [move(date)]] : []),
+        ...(dense && recurrence.options.byHour ? [] : byWall),
+      ]) {
+        const pending = listed
+          .filter((date) => made.has(date.$e) && !named.has(date.$e))
+          .flatMap((date) => candidates(date).map((there) => <const>[date.$e, there]));
+        const has = madeOf(
           pattern,
           pending.map(([, date]) => date.$e)
         );
 
         for (const [from, date] of pending) {
-          if (there.has(date.$e) && !named.has(from)) named.set(from, date);
+          if (has.has(date.$e) && !named.has(from)) named.set(from, date);
         }
-
-        if (retried) break;
-
-        retried = true;
-        // NOTE: A wall clock a gap skips is read past it: the pattern has the skipped one.
-        pending = listed
-          .filter((date) => made.has(date.$e) && !named.has(date.$e))
-          .flatMap((date) =>
-            [36e5, 18e5, 72e5, 864e5]
-              .filter(
-                (gap) =>
-                  factory.$.fromWall(wallOf(wall(date) - gap), recurrence.$r.zone) === date.$e
-              )
-              .map((gap) => <const>[date.$e, shifted(date, wall(date) - gap)])
-          );
       }
 
       const kept = new Map<number, yugaType.RecurrenceOverride<Id>>();
       const lost: [yugaType.Yuga<Id>, yugaType.RecurrenceRuleOverride<Id>][] = [];
       const out = exclude.map((date) => named.get(date.$e) ?? move(date));
 
-      for (const own of overrides) {
+      for (const own of changing) {
         const { date, start: at, duration } = own;
         const there = named.get(date.$e);
 
@@ -5815,19 +5835,21 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         else {
           const day = there ?? move(date);
 
-          kept.set(day.$e, {
-            date: day,
-            start: at.$e === date.$e ? day : move(at),
-            duration,
-          });
+          const entry = { date: day, start: movers.has(own) ? move(at) : day, duration };
+
+          if (movers.has(own)) movers.add(entry);
+
+          kept.set(day.$e, entry);
         }
       }
 
       const added = lost.map(([target]) => target);
       const alone = new Set(added.map((date) => date.$e));
 
-      for (const [target, { date, start: at, duration }] of lost) {
-        if (at.$e !== date.$e) out.push(move(date));
+      for (const [target, own] of lost) {
+        const { date, duration } = own;
+
+        if (movers.has(own)) out.push(move(date));
 
         if (duration !== null && !kept.has(target.$e))
           kept.set(target.$e, { date: target, duration });
