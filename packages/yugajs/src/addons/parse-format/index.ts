@@ -43,6 +43,9 @@ declare module "yugajs" {
            *   `yugajs/addons/advanced-format` writes, core's `format` does not.
            * - A fraction of 1 or 2 digits is `S` or `SS`: `custom-parse-format` reads them, but
            *   `format` only writes `SSS`, so those strings do not round-trip.
+           * - `null` too when a word stands between the numbers of a date and there is no month name
+           *   (`"4 März 2026"` in English, `"2026-W14-2"`), other than the words of the locale's
+           *   own long and medium dates (Spanish "de").
            * - Leftover numbers after a date are the hour, minutes and seconds in turn (`14h30` is
            *   `H[h]mm`).
            *
@@ -113,6 +116,11 @@ const dateOf = (letters: string, numbers: string[], separator: string) =>
     })
     .join(separator);
 
+/**
+ * Whether a part of a format is the number of a year, month or day.
+ */
+const isDate = (part: string) => /^[YMD]/.test(part);
+
 type Id = "parseFormat" | "locales";
 
 /**
@@ -128,6 +136,10 @@ type Id = "parseFormat" | "locales";
  */
 export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, yuga) => {
+    // NOTE: perf, the words of a locale's own long and medium dates, built once, and only for a
+    // word between the numbers of a date.
+    const cache = new WeakMap<object, string[]>();
+
     yuga.parseFormat = (input, options) => {
       const { preferredOrder, locale } = options ?? {};
       const text = `${input}`;
@@ -161,10 +173,15 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
       let last = 0;
       let match;
 
+      // NOTE: The parts `Intl` writes 1970-01-01 in, in the locale.
+      const partsOf = (dateStyle?: "long" | "medium") =>
+        new Intl.DateTimeFormat(intlName(intlTag(data)), {
+          calendar: "gregory",
+          dateStyle,
+        }).formatToParts(0);
       // NOTE: perf, the order of the locale is only built for the dates that need it.
       const orderOf = (): string =>
-        (order ??= new Intl.DateTimeFormat(intlName(intlTag(data)), { calendar: "gregory" })
-          .formatToParts(0)
+        (order ??= partsOf()
           .map(({ type }) => ({ year: "Y", month: "M", day: "D" })[<"day">type] ?? "")
           .join(""));
       // NOTE: The token and length of the name (of a month, a weekday or a meridiem) the text has at
@@ -430,6 +447,41 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         // NOTE: Minutes and seconds have 2 digits.
         if (letter) parts[at] = letter === "Y" ? "YY" : pad(digits, letter, letter > "a");
+      }
+
+      // NOTE: A word between the numbers of a date with no month name can be a month of another
+      // language or a unit ("4 März 2026", "2026-W14-2"), the numbers would be read wrong.
+      const words =
+        named < 0 &&
+        parts
+          .slice(parts.findIndex(isDate), parts.findLastIndex(isDate))
+          .join("")
+          .match(/(?<=\[)\p{L}+/gu);
+
+      if (words) {
+        let known = cache.get(data);
+
+        if (!known) {
+          // NOTE: `formats` is typed by `localized-format`, which this addon doesn't need.
+          const { formats } = <{ formats?: { LL?: string; ll?: string } }>data;
+          // NOTE: A month's name is left out (the names are read on their own, one of the sample
+          // month would pass as a word), a month written with a number isn't (Korean "1월").
+          const written = (["long", "medium"] as const).map((dateStyle) =>
+            partsOf(dateStyle)
+              .map(({ type, value }) => (type === "month" && !/\d/.test(value) ? " " : value))
+              .join("")
+          );
+
+          known =
+            [formats?.LL, formats?.ll, ...written]
+              .join(" ")
+              .replace(/[YMD]+/g, " ")
+              .toLowerCase()
+              .match(/\p{L}+/gu) ?? [];
+          cache.set(data, known);
+        }
+
+        if (words.some((word) => !known.includes(word.toLowerCase()))) return null;
       }
 
       const format = parts.join("");
