@@ -627,3 +627,22 @@ describe("plain objects of another realm", () => {
     expect(factory("2024-05-15T00:00:00").set(unit, 9).hour()).toBe(9);
   });
 });
+
+describe("nanoseconds of inputs", () => {
+  const nano = base.with(inputs);
+
+  it("should be read from Temporal.PlainDateTime and objects", () => {
+    const text = "2024-05-15T10:00:00.123456789";
+
+    expect(nano.utc(Temporal.PlainDateTime.from(text)).toISOString()).toBe(`${text}Z`);
+    expect(nano.utc({ year: 2024, microsecond: 1001, ns: 2 }).toISOString()).toBe(
+      "2024-01-01T00:00:00.001001002Z"
+    );
+    expect(nano.utc(text).set({ hour: 1, nanosecond: 2 }).toISOString()).toBe(
+      "2024-05-15T01:00:00.123456002Z"
+    );
+    expect(nano.utc(text).add({ microseconds: 1 }).toISOString()).toBe(
+      "2024-05-15T10:00:00.123457789Z"
+    );
+  });
+});

@@ -776,3 +776,21 @@ describe("A list of formats and text after a format", () => {
     expect(zoned.valueOf()).toBe(Date.UTC(2024, 0, 1, 5));
   });
 });
+
+describe("fractions of up to nine digits", () => {
+  const nano = plain.with(customParseFormat, formatAddon);
+
+  it.each([4, 5, 6, 7, 8, 9])("should read and write %i digits", (digits) => {
+    const fraction = "123456789".slice(0, digits);
+    const template = `YYYY-MM-DD HH:mm:ss.${"S".repeat(digits)}`;
+    const text = `2024-05-15 10:00:00.${fraction}`;
+    const date = nano.utc(text, template, true);
+
+    expect(date.format(template)).toBe(text);
+    expect(date.toISOString()).toBe(`2024-05-15T10:00:00.${fraction.replace(/0+$/, "")}Z`);
+  });
+
+  it("should keep those of the format that is taken", () => {
+    expect(nano.utc("10:00:00.1234", ["HH:mm:ss.SSSS", "HH"]).microsecond()).toBe(400);
+  });
+});

@@ -56,6 +56,14 @@ const baseTokens: Record<string, Token> = {
   a: (instance, locale) => meridiem(instance, locale, true),
   A: (instance, locale) => meridiem(instance, locale, false),
   SSS: ({ ms }) => pad(ms, 3),
+  // NOTE: The first 4 to 9 digits of the fraction of the second, the rest dropped (as Day.js's and
+  // Luxon's).
+  ...Object.fromEntries(
+    [4, 5, 6, 7, 8, 9].map((digits): [string, Token] => [
+      "S".repeat(digits),
+      ({ ms, $n }) => (pad(ms, 3) + pad($n || 0, 6)).slice(0, digits),
+    ])
+  ),
   Z: (instance) => offset(instance, ":"),
   ZZ: (instance) => offset(instance, ""),
   Q: ({ q }) => q,

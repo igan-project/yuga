@@ -27,6 +27,8 @@ declare module "yugajs" {
            *
            * NOTE: Equivalent to `set(unit, value)`.
            */
+          nanosecond(value: number): yuga.Yuga<Ids>;
+          microsecond(value: number): yuga.Yuga<Ids>;
           millisecond(value: number): yuga.Yuga<Ids>;
           second(value: number): yuga.Yuga<Ids>;
           minute(value: number): yuga.Yuga<Ids>;
@@ -99,8 +101,11 @@ const setBy = (instance: yuga.Yuga, values: object | null): yuga.Yuga | undefine
  */
 export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "setters">(
   (_, { prototype, create }, { $: { previous } }) => {
+    // NOTE: A setter keeps the fields below its own, as Temporal's `with`: none of them sets the part
+    // below the millisecond but `us` and `ns`, which add to it.
+    // NOTE: A setter keeps the fields below its own, as Temporal's `with`.
     const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga<"setters"> =>
-      create(epoch, instance.$z, instance.$l, instance.$k);
+      create(epoch, instance.$z, instance.$l, instance.$k, instance.$n);
 
     // NOTE: The value is optional for the object form addons add (`set({ hour: 1 })`).
     const set = function (
@@ -122,11 +127,19 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
           ? null
           : shortUnit(uglyUnit);
 
-      // NOTE: An unknown unit, and the two units below a millisecond, which `set` doesn't have.
-      if (!unit || unit === "us" || unit === "ns") return derive(this, NaN);
+      // NOTE: An unknown unit.
+      if (!unit) return derive(this, NaN);
 
       // NOTE: A bigint is its number.
       value = toNumber(value);
+
+      // NOTE: Past 999 these carry into the larger fields, as every other setter. A fraction is
+      // dropped, as `ms` drops one.
+      if (unit === "us" || unit === "ns") {
+        const by = Math.trunc(value) - this[unit];
+
+        return <yuga.Yuga<"setters">>(Number.isFinite(by) ? this.add(by, unit) : derive(this, NaN));
+      }
 
       // NOTE: Moving by the difference is the same as setting: fractional weeks are rounded the same
       // as Day.js's `add` (and Moment.js's above 0), months and years are truncated the same as
@@ -183,6 +196,8 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
     // a quarter is read from the instance).
     const accessors: [
       name:
+        | "nanosecond"
+        | "microsecond"
         | "millisecond"
         | "second"
         | "minute"
@@ -195,6 +210,8 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       unit: yuga.Unit,
       field?: number,
     ][] = [
+      ["nanosecond", "ns"],
+      ["microsecond", "us"],
       ["millisecond", "ms", 6],
       ["second", "s", 5],
       ["minute", "m", 4],

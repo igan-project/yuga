@@ -940,3 +940,14 @@ describe("word packs of relative words (#444)", () => {
     }
   );
 });
+
+describe("nanoseconds in relative time", () => {
+  const nano = root.with(relativeTime);
+
+  it("should tell the past from the future within a millisecond", () => {
+    const date = nano.utc("2024-05-15T10:00:00.000000500Z");
+
+    expect(date.from("2024-05-15T10:00:00Z")).toBe("in a few seconds");
+    expect(nano.utc("2024-05-15T10:00:00Z").from(date)).toBe("a few seconds ago");
+  });
+});

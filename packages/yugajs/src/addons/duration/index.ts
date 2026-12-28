@@ -424,7 +424,15 @@ class Duration {
     // NOTE: A number of a unit is a number of milliseconds (`NaN` for an unknown unit), so is a
     // bigint.
     if (unit != null) {
-      const key = unitOf(unit, factory);
+      let key = unitOf(unit, factory);
+
+      // NOTE: A duration is milliseconds, with a fraction: microseconds and nanoseconds are one.
+      const finer = key === null && factory.$.unit(unit);
+
+      if (finer === "us" || finer === "ns") {
+        input = Number(input) / (finer === "us" ? 1e3 : 1e6);
+        key = "ms";
+      }
 
       input = scaled(input, key, factory);
       nominal = nominalOf(key, input);
@@ -457,7 +465,12 @@ class Duration {
   }
 
   as(unit: yugaType.Unit): number {
-    return this.$ms / lengthOf(unit, this.$f);
+    const short = this.$f.$.unit(unit);
+
+    // NOTE: From whole nanoseconds, 1.002003 milliseconds times 1000 is 1002.0029999999999.
+    return short === "us" || short === "ns"
+      ? Math.round(this.$ms * 1e6) / (short === "us" ? 1e3 : 1)
+      : this.$ms / lengthOf(unit, this.$f);
   }
 
   valueOf(): number {
@@ -470,8 +483,11 @@ class Duration {
     let ms: number;
     let nominal: number;
 
-    // NOTE: perf, a number of a unit (the common case) is read without the duration it makes.
-    if (unit != null) {
+    const short = unit != null && this.$f.$.unit(unit);
+
+    // NOTE: perf, a number of a unit (the common case) is read without the duration it makes. The
+    // constructor reads microseconds and nanoseconds, as for another input below.
+    if (unit != null && short !== "us" && short !== "ns") {
       const scale = scaled(input, unitOf(unit, this.$f), this.$f);
 
       ms = scale - scale === 0 ? scale : NaN;
@@ -823,6 +839,7 @@ const partsOf = (
   if (typeof input === "object" && input) {
     const parts: Parts = {};
     let quarters: number | undefined;
+    let finer: number | undefined;
 
     // NOTE: Each value as a number (a bigint is its number). An `undefined` one is left out, the
     // parts are added up key by key (`yugajs/addons/interval`).
@@ -834,12 +851,18 @@ const partsOf = (
       const short = unitOf(key, factory);
       const number = factory.$.number(value);
 
-      if (short !== "q") parts[short ?? key] = number;
+      // NOTE: Microseconds and nanoseconds are a fraction of the milliseconds.
+      const below = short === null && factory.$.unit(key);
+
+      if (below === "us" || below === "ns")
+        finer = (finer ?? 0) + number / (below === "us" ? 1e3 : 1e6);
+      else if (short !== "q") parts[short ?? key] = number;
       else quarters = (quarters ?? 0) + number;
     }
 
     // NOTE: Added last, in whatever order the object names the months and the quarters.
     if (quarters !== undefined) parts["M"] = (parts["M"] ?? 0) + 3 * quarters;
+    if (finer !== undefined) parts["ms"] = (parts["ms"] ?? 0) + finer;
 
     return parts;
   }
@@ -1048,7 +1071,12 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: A fraction of a calendar part is invalid, the same as `add(0.5, "d")`.
         if (y % 1 || M % 1 || w % 1 || days % 1) return instance.add(NaN);
 
-        return moveDate(instance, y, M, w * 7 + days).add(time);
+        const moved = moveDate(instance, y, M, w * 7 + days);
+        // NOTE: Under a millisecond is added in nanoseconds, and truncated toward zero the same for
+        // `add` and `subtract` (core floors an epoch with a fraction).
+        const nanoseconds = Math.round((time % 1) * 1e6);
+
+        return nanoseconds ? moved.add(Math.trunc(time)).add(nanoseconds, "ns") : moved.add(time);
       },
     });
   },

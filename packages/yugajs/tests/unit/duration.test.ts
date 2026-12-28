@@ -1878,3 +1878,49 @@ describe("toISOString without an exponent", () => {
     expect(yuga.duration({ seconds: 1e-7 }).format("s")).toBe("0.0000001");
   });
 });
+
+describe("durations under a millisecond", () => {
+  const nano = core.with(duration);
+
+  it("should move a date the same way forward and back", () => {
+    const date = nano.utc(0);
+
+    for (const value of [
+      nano.duration(0.001, "ms"),
+      nano.duration(1, "us"),
+      nano.duration({ microseconds: 1 }),
+    ]) {
+      expect(date.add(value).toISOString()).toBe("1970-01-01T00:00:00.000001Z");
+      expect(date.subtract(value).toISOString()).toBe("1969-12-31T23:59:59.999999Z");
+    }
+
+    expect(date.add(nano.duration("PT1.000000001S")).toISOString()).toBe(
+      "1970-01-01T00:00:01.000000001Z"
+    );
+  });
+});
+
+describe("totals and arithmetic under a millisecond", () => {
+  const nano = core.with(duration);
+
+  it("should total them as Temporal", () => {
+    for (const sign of [1, -1]) {
+      const input = { milliseconds: sign, microseconds: 2 * sign, nanoseconds: 3 * sign };
+      const value = nano.duration(input);
+      const temporal = Temporal.Duration.from(input);
+
+      for (const unit of ["microseconds", "nanoseconds"] as const)
+        expect(value.as(unit)).toBe(temporal.total(unit));
+      expect(value.as("us")).toBe(1002.003 * sign);
+      expect(value.as("ns")).toBe(1_002_003 * sign);
+    }
+    expect(nano.duration(Number.NaN).as("ns")).toBeNaN();
+  });
+
+  it("should add and subtract a number of them", () => {
+    const value = nano.duration(1, "ms").add(2, "us").subtract(1, "ns");
+
+    expect(value.as("ns")).toBe(1_001_999);
+    expect(value.subtract(Number.NaN, "ns").isValid()).toBe(false);
+  });
+});
