@@ -30,8 +30,8 @@ declare module "yugajs" {
      * 8601 string, a parsable up to now), an invalid one is `false`, `null` or none.
      *
      * NOTE: `splitBy` and `divideEqually` make none past 100,000 parts (millions would take seconds
-     * and as much memory), `iterate` is lazy. A step under a millisecond is none (instances are
-     * whole milliseconds).
+     * and as much memory), `iterate` is lazy. A step under a millisecond is none, unless it is a
+     * duration or in microseconds or nanoseconds.
      */
     export interface IntervalMembers<Ids extends string = never> {
       readonly start: yugaType.Yuga<Ids>;
@@ -383,7 +383,8 @@ const later = (a: Moment, b: Moment): Moment => {
 
 // NOTE: perf, a number isn't made into a date.
 const momentOf = (factory: Factory, date: yugaType.Parsable<Id>): Moment =>
-  factory.isYuga(date)
+  // NOTE: An instance of an older copy of the library has no `$n`, the factory gives it one.
+  factory.isYuga(date) && date.$n !== undefined
     ? date
     : typeof date === "number" || date instanceof Date
       ? { $e: factory.$.epoch(date), $n: 0 }
@@ -998,15 +999,32 @@ class Interval {
     const parts = partsOf(value, unit, factoryOf(start));
     let current = start;
     let total = 0;
+    // NOTE: The fractions of calendar parts, which move by whole milliseconds (see `shift`).
+    let fractions = 0;
 
     // NOTE: An unknown key is a `NaN` duration, `partsOf` has none of it.
-    for (const key in parts) total += parts[key]! * lengths[key]!;
+    for (const key in parts) {
+      const count = parts[key]!;
+      const length = lengths[key]!;
+      const whole = length < day ? count : Math.trunc(count);
+
+      total += whole * length;
+      fractions += (count - whole) * length;
+    }
+
+    total += Math.round(fractions);
 
     // NOTE: A step that doesn't move forward a millisecond (zero, negative or invalid) would land on
     // the same instant (or never reach the end). Each step is then about `total`, every moment
     // comes after a few loops.
-    // NOTE: A step is at least a millisecond, or a nanosecond with smaller units in it.
-    if (!(total >= (parts && ("us" in parts || "ns" in parts) ? 1e-6 : 1))) return;
+    // NOTE: A step is at least a millisecond, or a nanosecond for a duration and for smaller units.
+    const fine =
+      factoryOf(start).isDuration(value) ||
+      typeof value === "string" ||
+      value instanceof Temporal.Duration ||
+      (parts && ("us" in parts || "ns" in parts));
+
+    if (!(total >= (fine ? 1e-6 : 1))) return;
 
     // NOTE: perf, the n-th step is from the start (the parts multiplied by n) rather than from the
     // last one, so month ends don't drift (Jan 31, Feb 29, Mar 31 rather than Mar 29). The loop is

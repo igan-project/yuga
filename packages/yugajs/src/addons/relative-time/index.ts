@@ -79,7 +79,8 @@ const wordsOf = (
 ): string => {
   // NOTE: Within one millisecond the nanoseconds tell the past from the future.
   const gap = from.$e - to.$e;
-  const ms = gap === 0 ? (from.$n - to.$n) / 1e6 : gap;
+  // NOTE: An instance of an older copy of the library has no `$n`.
+  const ms = gap === 0 ? ((from.$n || 0) - (to.$n || 0)) / 1e6 : gap;
   const between = (unit: yuga.Unit) => (<yuga.Yuga<"diff">>from).diff(to, unit, true);
   const settings = typeof withoutSuffix === "object" && withoutSuffix ? withoutSuffix : undefined;
   let months: number | undefined;

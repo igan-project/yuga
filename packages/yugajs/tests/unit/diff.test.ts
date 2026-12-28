@@ -877,3 +877,16 @@ describe("A difference between the start and the end of a unit", () => {
     expect(date.endOf("day").diff(date.startOf("day"))).toBe(86399999);
   });
 });
+
+describe("an instance without nanoseconds, of an older copy of the library", () => {
+  it("should count as one with none", () => {
+    const older = base.with(diff);
+    const start = older.utc("2024-01-01T00:00:00Z");
+    const later = older.utc("2024-03-02T00:00:00Z");
+    const old = older.utc("2024-03-02T00:00:00Z");
+
+    Reflect.deleteProperty(old, "$n");
+    for (const unit of ["month", "day", "ms", "ns"] as const)
+      expect(start.diff(old, unit, true)).toBe(start.diff(later, unit, true));
+  });
+});

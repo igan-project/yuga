@@ -134,7 +134,6 @@ export const round: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const how = ["ceil", "floor", "round"].indexOf(direction);
 
       // NOTE: An invalid instance where Temporal throws.
-      // NOTE: Microseconds and nanoseconds aren't units of rounding.
       if (
         !unit ||
         how < 0 ||

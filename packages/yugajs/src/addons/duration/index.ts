@@ -311,6 +311,8 @@ for (const [key, letter] of <const>[
 // NOTE: The same as Day.js's pattern, `P1Y2M3W4DT5H6M7S` with decimals and signs.
 const isoPattern =
   /^(-|\+)?P(?:([-+]?[0-9,.]*)Y)?(?:([-+]?[0-9,.]*)M)?(?:([-+]?[0-9,.]*)W)?(?:([-+]?[0-9,.]*)D)?(?:T(?:([-+]?[0-9,.]*)H)?(?:([-+]?[0-9,.]*)M)?(?:([-+]?[0-9,.]*)S)?)?$/;
+// NOTE: Seconds of seven digits and more with a fraction below a millisecond.
+const longSeconds = /^([-+]?)(\d{7,})[,.](\d{4,9})$/;
 const formatPattern = /\[([^\]]{1,256})]|YYYY|YY|Y|M{1,2}|D{1,2}|H{1,2}|m{1,2}|s{1,2}|SSS/g;
 /**
  * Rounds toward zero, `0` for `-0.5` (not `-0`).
@@ -352,10 +354,6 @@ const lengthOf = (unit: string, factory: yugaType.Factory): number => {
   return short ? lengths[short]! : NaN;
 };
 
-/**
- * The milliseconds of a number of a unit of `length` milliseconds. A result a rounding error away
- * from a whole number is that number: `1.005` seconds are 1005 ms, not `1004.9999999999999`.
- */
 // NOTE: Milliseconds, microseconds and nanoseconds as milliseconds and the nanoseconds left (`ns`).
 const split = (ms: number, us: number, ns: number): Parts => {
   const rest = (us % 1e3) * 1e3 + (ns % 1e6);
@@ -365,6 +363,10 @@ const split = (ms: number, us: number, ns: number): Parts => {
   return left ? { ms: whole, ns: left } : { ms: whole };
 };
 
+/**
+ * The milliseconds of a number of a unit of `length` milliseconds. A result a rounding error away
+ * from a whole number is that number: `1.005` seconds are 1005 ms, not `1004.9999999999999`.
+ */
 const msOf = (value: number, length: number): number => {
   const ms = value * length;
   const whole = Math.round(ms);
@@ -379,6 +381,44 @@ const msOf = (value: number, length: number): number => {
  * NOTE: perf, out of the constructor, which stays small enough to inline, and it takes the unit as
  * `unitOf` reads it, once.
  */
+// NOTE: Whole milliseconds and nanoseconds as `split`'s, both of one sign.
+const normalized = (ms: number, ns: number): [ms: number, ns: number] => {
+  let whole = ms + Math.trunc(ns / 1e6);
+  let rest = ns % 1e6;
+
+  if (whole * rest < 0) {
+    const sign = Math.sign(whole);
+
+    whole -= sign;
+    rest += sign * 1e6;
+  }
+
+  return [whole, rest];
+};
+
+// NOTE: The length of a valid duration's parts as whole milliseconds and nanoseconds: one number
+// loses the nanoseconds past 104 days.
+const exactOf = (parts: Parts): [ms: number, ns: number] => {
+  let ms = 0;
+  let rest = 0;
+
+  for (const key in parts) {
+    if (key === "ns") continue;
+
+    const value = msOf(parts[key] ?? 0, <number>lengths[key]);
+    const whole = Math.trunc(value);
+
+    ms += whole;
+    rest += value - whole;
+  }
+
+  return normalized(ms, Math.round(rest * 1e6) + (parts["ns"] ?? 0));
+};
+
+// NOTE: Whether a length is read from the parts (see `exactOf`): one of nanoseconds apart, or too
+// long for a number of milliseconds to hold them.
+const long = 2 ** 32;
+
 const scaled = (
   value: yugaType.DurationInput | undefined,
   key: string | null,
@@ -430,6 +470,8 @@ class Duration {
     this.$locale = locale;
 
     let nominal = 0;
+    // NOTE: The nanoseconds below a millisecond of a copied duration, which its number can't hold.
+    let below = 0;
 
     // NOTE: A number of a unit is a number of milliseconds (`NaN` for an unknown unit), so is a
     // bigint.
@@ -450,7 +492,16 @@ class Duration {
     // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
     else if (isDuration(input)) {
       nominal = input.$n;
-      input = input.$ms;
+
+      if (
+        Number.isFinite(input.$ms) &&
+        (input.$d["ns"] !== undefined || Math.abs(input.$ms) >= long)
+      ) {
+        const [ms, ns] = exactOf(input.$d);
+
+        input = ms;
+        below = ns;
+      } else input = input.$ms;
     } else if (typeof input === "bigint") input = Number(input);
 
     // NOTE: perf, the other inputs are parsed outside, a small constructor is inlined (and its
@@ -463,6 +514,11 @@ class Duration {
       assign(this, parts);
       nominal =
         parts && !parts["y"] && !parts["M"] ? (parts["w"] || 0) * 7 + (parts["d"] || 0) : NaN;
+    }
+
+    if (below) {
+      this.$d["ns"] = below;
+      this.$ms += below / 1e6;
     }
 
     this.$n = nominal;
@@ -492,6 +548,8 @@ class Duration {
     const sign = isSubtract ? -1 : 1;
     let ms: number;
     let nominal: number;
+    // NOTE: The parts of the added duration.
+    let parts: Parts | undefined;
 
     const short = unit != null && this.$f.$.unit(unit);
 
@@ -507,9 +565,28 @@ class Duration {
 
       ms = other.$ms;
       nominal = other.$n;
+      parts = other.$d;
     }
 
-    const result = new Own(this.$ms + ms * sign, undefined, this.$locale, this.$f);
+    let total = this.$ms + ms * sign;
+    let below = 0;
+
+    if (
+      Number.isFinite(total) &&
+      (this.$d["ns"] !== undefined || parts?.["ns"] !== undefined || Math.abs(total) >= long)
+    ) {
+      const [own, rest] = exactOf(this.$d);
+      const [added, more] = exactOf(parts ?? { ms });
+
+      [total, below] = normalized(own + added * sign, rest + more * sign);
+    }
+
+    const result = new Own(total, undefined, this.$locale, this.$f);
+
+    if (below) {
+      result.$d["ns"] = below;
+      result.$ms += below / 1e6;
+    }
 
     result.$n = this.$n + nominal * sign;
 
@@ -921,7 +998,7 @@ const partsOf = (
     match[index] ? Number(match[index].replace(",", ".")) * sign + 0 : 0;
 
   // NOTE: perf, one object literal (one shape, no keyed stores).
-  return {
+  const parts: Parts = {
     y: at(2),
     M: at(3),
     w: at(4),
@@ -930,6 +1007,18 @@ const partsOf = (
     m: at(7),
     s: at(8),
   };
+  // NOTE: A number holds no nanoseconds of this many seconds, their digits are read apart.
+  const precise = match[8] && longSeconds.exec(match[8]);
+
+  if (precise) {
+    const own = precise[1] === "-" ? -sign : sign;
+    const digits = precise[3]!.padEnd(9, "0");
+
+    parts["s"] = own * Number(precise[2]);
+    Object.assign(parts, split(own * Number(digits.slice(0, 3)), 0, own * Number(digits.slice(3))));
+  }
+
+  return parts;
 };
 
 /**

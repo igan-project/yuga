@@ -557,7 +557,8 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
         if (!exact || !unit || !"dwMqy".includes(unit))
           return inheritedDiff.f!.call(this, that, uglyUnit, options);
 
-        const other = factory.isYuga(that) ? that : factory(that);
+        // NOTE: An instance of an older copy of the library has no `$n`, the factory gives it one.
+        const other = factory.isYuga(that) && that.$n !== undefined ? that : factory(that);
         // NOTE: In the zone and chronology of this one.
         const from =
           other.$z === this.$z && other.$k === this.$k
