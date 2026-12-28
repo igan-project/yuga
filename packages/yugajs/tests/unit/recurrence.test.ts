@@ -10257,11 +10257,11 @@ describe("periods and lengths in iCalendar text", () => {
   });
 });
 
-describe("overrides and exclude of a dense rule in another zone", () => {
-  const instant = (date: yugaType.Yuga) => date.valueOf();
+const muchLater = (date: yugaType.Yuga) => date.add(3, "hour").add(10, "minute");
 
+describe("overrides and exclude of a dense rule in another zone", () => {
   // NOTE: Every few days of a year, the weeks where one zone has changed its clocks among them.
-  const days = Array.from({ length: 73 }, (_, at) => at * 5);
+  const days = Array.from({ length: 73 }, (_, step) => step * 5);
 
   describe.each(<const>[
     ["hourly", 1, undefined],
@@ -10277,13 +10277,12 @@ describe("overrides and exclude of a dense rule in another zone", () => {
       const dates = days.map((day) =>
         yuga.tz("2024-01-03 10:00", "America/New_York").add(day, "d")
       );
-      const later = (date: yugaType.Yuga) => date.add(3, "hour").add(10, "minute");
       const there = rule
         .with({
           exclude: dates,
           overrides: dates.map((date) => ({
             date: date.add(1, "hour"),
-            start: later(date),
+            start: muchLater(date),
           })),
         })
         .tz(zone);
@@ -10296,9 +10295,9 @@ describe("overrides and exclude of a dense rule in another zone", () => {
         // to keep.
         if (!plain.contains(date) || !plain.contains(date.add(1, "hour"))) continue;
 
-        expect(there.contains(date), date.toISOString()).toBe(false);
-        expect(there.contains(date.add(1, "hour")), date.toISOString()).toBe(false);
-        expect(there.contains(later(date)), date.toISOString()).toBe(true);
+        expect(there.contains(date), `${date.toISOString()}`).toBe(false);
+        expect(there.contains(date.add(1, "hour")), `${date.toISOString()}`).toBe(false);
+        expect(there.contains(muchLater(date)), `${date.toISOString()}`).toBe(true);
       }
     });
   });
@@ -10339,14 +10338,14 @@ describe("overrides and exclude of a dense rule in another zone", () => {
 
         for (const zone of chain) {
           there = there.tz(zone);
-          expect(there.count(), zone).toBe(count - 1);
+          expect(there.count(), `${zone}`).toBe(count - 1);
 
           for (let index = 1; index < own.length; index += 2) {
             expect(there.contains(own[index]!.add(hours, "hour")), `${zone} ${index}`).toBe(true);
           }
         }
 
-        expect(there.all().map(instant), chain.join()).toEqual(edited.all().map(instant));
+        expect(there.all().map(epoch), `${chain.join()}`).toEqual(edited.all().map(epoch));
       }
     });
   });
@@ -10385,37 +10384,36 @@ describe("overrides and exclude of a dense rule in another zone", () => {
   });
 });
 
-describe("iCalendar text whose periods are excluded", () => {
-  const excluded = (frequency: string) =>
-    `DTSTART:20240101T090000Z\nRRULE:FREQ=${frequency}\nRDATE;VALUE=PERIOD:20240105T090000Z/PT1H\nEXDATE:20240105T090000Z`;
+const excludedPeriod = (frequency: string) =>
+  `DTSTART:20240101T090000Z\nRRULE:FREQ=${frequency}\nRDATE;VALUE=PERIOD:20240105T090000Z/PT1H\nEXDATE:20240105T090000Z`;
+const changedPeriod = (lines: string) =>
+  yuga.recurrence(
+    [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT\nUID:a\nDTSTART:20240101T090000Z\nRRULE:FREQ=DAILY;COUNT=2\nRDATE;VALUE=PERIOD:20240105T090000Z/PT1H\nEXDATE:20240105T090000Z\nEND:VEVENT",
+      `BEGIN:VEVENT\nUID:a\nRECURRENCE-ID:20240105T090000Z\n${lines}\nEND:VEVENT`,
+      "END:VCALENDAR",
+    ].join("\n")
+  );
 
+describe("iCalendar text whose periods are excluded", () => {
   // NOTE: A walk of a minutely rule to its end would take minutes.
   it("is read at once", { timeout: 2000 }, () => {
-    const rule = yuga.recurrence(excluded("MINUTELY"));
+    const rule = yuga.recurrence(excludedPeriod("MINUTELY"));
 
     expect(rule.isValid()).toBe(true);
     expect(rule.contains("2024-01-05T09:00:00Z")).toBe(false);
   });
 
   it("has the changed event of one", () => {
-    const changed = (lines: string) =>
-      yuga.recurrence(
-        [
-          "BEGIN:VCALENDAR",
-          "BEGIN:VEVENT\nUID:a\nDTSTART:20240101T090000Z\nRRULE:FREQ=DAILY;COUNT=2\nRDATE;VALUE=PERIOD:20240105T090000Z/PT1H\nEXDATE:20240105T090000Z\nEND:VEVENT",
-          `BEGIN:VEVENT\nUID:a\nRECURRENCE-ID:20240105T090000Z\n${lines}\nEND:VEVENT`,
-          "END:VCALENDAR",
-        ].join("\n")
-      );
-
     for (const [lines, date] of [
       ["DTSTART:20240106T090000Z", "2024-01-06T09:00:00Z"],
       ["DTSTART:20240105T090000Z", "2024-01-05T09:00:00Z"],
     ] as const) {
-      expect(changed(lines).count()).toBe(3);
-      expect(changed(lines).contains(date)).toBe(true);
+      expect(changedPeriod(lines).count()).toBe(3);
+      expect(changedPeriod(lines).contains(date)).toBe(true);
     }
 
-    expect(changed("DTSTART:20240105T090000Z\nSTATUS:CANCELLED").count()).toBe(2);
+    expect(changedPeriod("DTSTART:20240105T090000Z\nSTATUS:CANCELLED").count()).toBe(2);
   });
 });

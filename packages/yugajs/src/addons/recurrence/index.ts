@@ -5813,13 +5813,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const pending = listed
           .filter((date) => made.has(date.$e) && !named.has(date.$e))
           .flatMap((date) => candidates(date).map((there) => <const>[date.$e, there]));
-        const has = madeOf(
+        const there = madeOf(
           pattern,
           pending.map(([, date]) => date.$e)
         );
 
         for (const [from, date] of pending) {
-          if (has.has(date.$e) && !named.has(from)) named.set(from, date);
+          if (there.has(date.$e) && !named.has(from)) named.set(from, date);
         }
       }
 
