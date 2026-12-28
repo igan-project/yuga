@@ -422,7 +422,7 @@ describe("customChronology", () => {
     it("should have no nanoseconds when the calendar can't read the date", () => {
       late.fail = true;
 
-      const date = yuga("2024-08-12T03:00:00.000000500Z", { chronology: <never>"fiscal-late" });
+      const date = yuga("2024-08-12T03:00:00.000000500Z", { chronology: "fiscal-late" });
 
       late.fail = false;
       expect(date.isValid()).toBe(false);
