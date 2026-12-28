@@ -9369,3 +9369,93 @@ describe("reading an iCalendar event", () => {
     }
   );
 });
+
+// NOTE: A week can have days in two calendar years (2024-12-30 is in week 1 of 2025), a rule with
+// `BYWEEKNO` finds them in both.
+const dayStamps = (list: readonly core.Yuga[]) =>
+  list.map((date) => date.toISOString().slice(0, 10));
+const queries = (rule: ReturnType<typeof yuga.recurrence>, limit: number) => {
+  const all = rule.all(limit);
+
+  return all.map((date, index) => [
+    rule.contains(date),
+    rule.next(date, true)?.valueOf(),
+    rule.previous(date, true)?.valueOf(),
+    rule.between(date, date, true).length,
+    index + 1 < all.length ? rule.next(date)?.valueOf() : null,
+    index ? rule.previous(date)?.valueOf() : null,
+  ]);
+};
+const listed = (rule: ReturnType<typeof yuga.recurrence>, limit: number) => {
+  const all = rule.all(limit);
+
+  return all.map((date, index) => [
+    true,
+    date.valueOf(),
+    date.valueOf(),
+    1,
+    all[index + 1]?.valueOf() ?? null,
+    all[index - 1]?.valueOf() ?? null,
+  ]);
+};
+
+describe("BYWEEKNO at the turn of the year", () => {
+  it("should find the days of a week in the year before or after its own", () => {
+    const rule = yuga.recurrence(
+      "DTSTART:20240401T042200Z\nRRULE:FREQ=YEARLY;BYWEEKNO=1,53;BYDAY=MO"
+    );
+
+    expect(dayStamps(rule.all(3))).toEqual(["2024-12-30", "2025-12-29", "2026-12-28"]);
+    expect(queries(rule, 12)).toEqual(listed(rule, 12));
+  });
+
+  // NOTE: Singapore skipped the last half hour of 1981 and Kiritimati all of 1994-12-31: a date there
+  // is the time past the gap, on January 1.
+  it.each([
+    ["Asia/Singapore:19761230T234500", "BYWEEKNO=53;BYDAY=TH", "1981-12-31T16:15:00.000Z"],
+    ["Asia/Singapore:19761231T234500", "BYYEARDAY=-1", "1981-12-31T16:15:00.000Z"],
+    ["Asia/Singapore:19761231T234500", "BYMONTH=12;BYMONTHDAY=31", "1981-12-31T16:15:00.000Z"],
+    ["Pacific/Kiritimati:19860104T090000", "BYWEEKNO=-1,1;WKST=MO", "1994-12-31T19:00:00.000Z"],
+  ])("should find a date that a gap moves to the next year (%s, %s)", (start, parts, moved) => {
+    const rule = yuga.recurrence(`DTSTART;TZID=${start}\nRRULE:FREQ=YEARLY;${parts}`);
+
+    expect(rule.all(40).map((date) => date.toISOString())).toContain(moved);
+    expect(rule.contains(moved)).toBe(true);
+    expect(queries(rule, 40)).toEqual(listed(rule, 40));
+  });
+
+  it.each(["MONTHLY;BYMONTHDAY=-1", "WEEKLY;WKST=FR;BYDAY=TH", "DAILY", "DAILY;INTERVAL=61"])(
+    "should find a date that a gap moves to the next month, week or day (%s)",
+    (parts) => {
+      const rule = yuga.recurrence(
+        `DTSTART;TZID=Asia/Singapore:19811031T234500\nRRULE:FREQ=${parts};COUNT=70`
+      );
+
+      expect(rule.contains("1981-12-31T16:15:00.000Z")).toBe(true);
+      expect(queries(rule, 70)).toEqual(listed(rule, 70));
+    }
+  );
+
+  test.prop(
+    [
+      fc.uniqueArray(fc.constantFrom(1, 2, 52, 53, -1, -2, -53), { minLength: 1, maxLength: 3 }),
+      fc.constantFrom("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"),
+      fc.subarray(["monday", "wednesday", "thursday", "sunday"] as const, { minLength: 1 }),
+      fc.integer({ min: 1, max: 3 }),
+      fc.integer({ min: 0, max: 9000 }),
+    ],
+    { numRuns: 100 }
+  )("should answer as all() lists", (byWeekNumber, weekStart, byDay, interval, after) => {
+    const rule = yuga.recurrence(
+      { frequency: "yearly", byWeekNumber, byDay, interval, weekStart },
+      yuga.utc("2015-01-01 09:00").add(after, "day")
+    );
+    const all = rule.all(10);
+
+    expect(queries(rule, 10)).toEqual(listed(rule, 10));
+
+    if (all.length) {
+      expect(dayStamps(rule.between(all[0], all.at(-1), true))).toEqual(dayStamps(all));
+    }
+  });
+});
