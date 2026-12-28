@@ -9424,13 +9424,17 @@ describe("BYWEEKNO at the turn of the year", () => {
     expect(queries(rule, 40)).toEqual(listed(rule, 40));
   });
 
-  it("should find a date that a gap moves to the next month", () => {
-    const rule = yuga.recurrence(
-      "DTSTART;TZID=Asia/Singapore:19811031T234500\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-1"
-    );
+  it.each(["MONTHLY;BYMONTHDAY=-1", "WEEKLY;WKST=FR;BYDAY=TH", "DAILY", "DAILY;INTERVAL=61"])(
+    "should find a date that a gap moves to the next month, week or day (%s)",
+    (parts) => {
+      const rule = yuga.recurrence(
+        `DTSTART;TZID=Asia/Singapore:19811031T234500\nRRULE:FREQ=${parts};COUNT=70`
+      );
 
-    expect(queries(rule, 5)).toEqual(listed(rule, 5));
-  });
+      expect(rule.contains("1981-12-31T16:15:00.000Z")).toBe(true);
+      expect(queries(rule, 70)).toEqual(listed(rule, 70));
+    }
+  );
 
   test.prop(
     [
