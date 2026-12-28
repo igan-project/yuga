@@ -739,8 +739,21 @@ describe("A list of formats and text after a format", () => {
     expect(listed("10:00 AM UTC", ["hh:mm A", "hh:mm A [UTC]"]).format("HH:mm")).toBe("10:00");
   });
 
-  it("ignores surrounding whitespace", () => {
+  it("ignores trailing whitespace, leading whitespace doesn't parse", () => {
     expect(show("3/4/2026  \n", ["D/M/YYYY", date])).toBe("2026-04-03 00:00");
+    expect(show("  3/4/2026", ["D/M/YYYY", date])).toBe("Invalid Date");
+  });
+
+  it("does not count letters Do swallows as read", () => {
+    const formats = ["YYYY-MM-Do", "YYYY-MM-DDZ"];
+    const utc = Date.UTC(2026, 2, 4);
+
+    for (const list of [formats, formats.toReversed()]) {
+      expect(listed("2026-03-04Z", list).valueOf()).toBe(utc);
+    }
+
+    expect(show("2026-03-4th", ["YYYY-MM-Do", "YYYY-MM-D"])).toBe("2026-03-04 00:00");
+    expect(show("4th, 3/2026", ["Do", "Do, M/YYYY"])).toBe("2026-03-04 00:00");
   });
 
   it("passes over a whole match of an invalid date", () => {

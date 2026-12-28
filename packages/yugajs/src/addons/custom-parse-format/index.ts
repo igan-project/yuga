@@ -191,7 +191,7 @@ const tokensMap: Record<string, string> = {
   MMM: word,
   MM: "(\\d{2})",
   M: "(\\d{1,2})",
-  Do: "(\\d{1,2})[^\\d\\s]*",
+  Do: "(\\d{1,2}[^\\d\\s]*)",
   DD: "(\\d{2})",
   D: "(\\d{1,2})",
   Q: "([1-4])",
@@ -447,12 +447,13 @@ const tokenIndexes: Record<string, number> = {
 let written: string | undefined;
 
 /**
- * Whether the format `parseOne` last matched read all of the text, surrounding whitespace aside.
+ * Whether the format `parseOne` last matched read all of the text, trailing whitespace aside.
  */
 let whole = false;
 
 /**
- * Whether the last name `fromMatch` read left words of its capture unread (`"PM UTC"`).
+ * Whether `fromMatch` took text it did not read: words after a name (`"PM UTC"`), letters after
+ * `Do` that are not the ordinal suffix (`"4Z"`).
  */
 let dropped = false;
 
@@ -486,6 +487,13 @@ const fromMatch = (
     const value = parseInt(raw, 10);
     const apply = applies[index];
     const at = tokenIndexes[token];
+
+    if (token === "Do") {
+      const suffix = `${(locale ??= $.localeOf(config)).ordinal(value)}`.replace(/[\d[\]]/g, "");
+      const rest = raw.replace(/^\d+/, "").toLowerCase();
+
+      dropped ||= /\p{L}/u.test(rest.replace(suffix.toLowerCase(), ""));
+    }
 
     if (apply) {
       (later ??= []).push([apply, raw]);
@@ -672,9 +680,9 @@ type Id = "customParseFormat" | "format" | "locales";
  *   meridiem reads at most 5 words of at most 64 UTF-16 code units each (the longest of `Intl` and
  *   Day.js are 3 words and 24 units): a registered locale with longer ones doesn't parse them. Text
  *   after the format is ignored, after a name too (`"10:00 AM UTC"` in `"hh:mm A"`).
- * - In a list of formats, the first that reads the whole text (surrounding whitespace aside) wins
- *   over one that reads only its start, else the first that parses. Day.js takes the first that
- *   parses. With strict parsing it is the first that parses.
+ * - In a list of formats, the first that reads the whole text (trailing whitespace aside) wins over
+ *   one that reads only its start, else the first that parses. Day.js takes the first that parses.
+ *   With strict parsing it is the first that parses.
  * - Missing fields default the same as Day.js: a string without a year, month and day is today,
  *   otherwise the year is the current one, the month is January when the string has a year and the
  *   current one without, the day is the 1st and the time is midnight, strings that don't match are
