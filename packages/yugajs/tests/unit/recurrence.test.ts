@@ -10163,3 +10163,86 @@ describe("overrides a changed rule carries along", () => {
     expect(mayDaily({ count: 3, overrides: given }).isValid()).toBe(false);
   });
 });
+
+describe("periods and lengths in iCalendar text", () => {
+  const allDay =
+    "DTSTART;VALUE=DATE:20240101\nRRULE:FREQ=DAILY;COUNT=5\nEXDATE;VALUE=DATE:20240103";
+
+  it("reads a period of an all-day rule as of its day", () => {
+    const back = yuga.recurrence(`${allDay}\nRDATE;VALUE=PERIOD:20240103T100000/P2D`);
+
+    expect(back.isValid()).toBe(true);
+    expect(back.all()).toHaveLength(4);
+    expect(back.duration("2024-01-03")).toBeNull();
+
+    const twice = yuga.recurrence(
+      "DTSTART;VALUE=DATE:20240101\nRRULE:FREQ=DAILY;COUNT=5\nRDATE;VALUE=PERIOD:20240103T100000/P2D,20240103T000000/P2D"
+    );
+
+    expect(String(twice.duration("2024-01-03"))).toBe("P2D");
+  });
+
+  it("takes changed events that end at the same moment as one", () => {
+    const event = (lines: string) =>
+      `BEGIN:VEVENT\nUID:a\nRECURRENCE-ID:20240102T090000Z\nDTSTART:20240102T090000Z\n${lines}\nEND:VEVENT`;
+    const master =
+      "BEGIN:VEVENT\nUID:a\nDTSTART:20240101T090000Z\nRRULE:FREQ=DAILY;COUNT=3\nEND:VEVENT";
+    const read = (end: string) =>
+      yuga.recurrence(
+        ["BEGIN:VCALENDAR", master, event("DURATION:P1D"), event(end), "END:VCALENDAR"].join("\n")
+      );
+
+    expect(read("DTEND:20240103T090000Z").isValid()).toBe(true);
+    expect(read("DTEND:20240103T100000Z").isValid()).toBe(false);
+  });
+
+  describe("a length of no time", () => {
+    const length = (rule: ReturnType<typeof yuga.recurrence>, date: yugaType.Parsable) =>
+      rule.duration(date)?.toString() ?? null;
+
+    it("is none for a timed rule without a duration, however it is given", () => {
+      const start = yuga.utc("2024-05-15T09:00:00Z");
+      const rule = yuga.recurrence({ frequency: "daily", count: 3 }, start);
+
+      for (const zero of [
+        yuga.recurrence(
+          { frequency: "daily", count: 3, overrides: [{ date: start, duration: "PT0S" }] },
+          start
+        ),
+        rule.move(start, start, { duration: "PT0S" }),
+        yuga.recurrence(
+          "DTSTART:20240515T090000Z\nRRULE:FREQ=DAILY;COUNT=3\nRDATE;VALUE=PERIOD:20240515T090000Z/PT0S"
+        ),
+      ]) {
+        expect(zero.isValid()).toBe(true);
+        expect(length(zero, start)).toBeNull();
+        expect(zero.toString()).toBe(rule.toString());
+      }
+    });
+
+    it("stays on a rule with a duration and an all-day one, through text", () => {
+      for (const [options, start] of [
+        [{ frequency: "daily", count: 3, duration: "PT1H" }, "2024-05-15T09:00:00Z"],
+        [{ frequency: "daily", count: 3, allDay: true }, "2024-05-15"],
+      ] as const) {
+        const zero = yuga.recurrence(options, start).move(start, start, { duration: "PT0S" });
+
+        for (const own of [
+          zero,
+          yuga.recurrence(zero.toString()),
+          yuga.recurrence(zero.toString(), undefined, true),
+        ]) {
+          expect(length(own, start)).toBe("P0D");
+        }
+      }
+    });
+
+    it("leaves a day of an all-day rule without a duration as a length of its own", () => {
+      const rule = yuga.recurrence({ frequency: "daily", count: 3, allDay: true }, "2024-05-15");
+      const own = rule.move("2024-05-15", "2024-05-15", { duration: "P1D" });
+
+      expect(length(own, "2024-05-15")).toBe("P1D");
+      expect(length(yuga.recurrence(own.toString()), "2024-05-15")).toBe("P1D");
+    });
+  });
+});

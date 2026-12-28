@@ -2680,6 +2680,14 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       options.duration =
         input.duration == null ? null : <yugaType.RecurrenceIsoDuration>durationOf(input.duration);
 
+      // NOTE: A timed rule without a duration has occurrences of no length, one of an override is
+      // the rule's (RFC 5545 has no period of no length).
+      if (!options.duration && !options.allDay) {
+        options.overrides = options.overrides.map((own) =>
+          own.duration === "PT0S" ? { ...own, duration: null } : own
+        );
+      }
+
       return [options, f];
     };
 
@@ -3191,9 +3199,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         if (duration !== null) {
           const [days, ms] = unpack(duration);
-          const [ruleDays, ruleMs] = this.$a ?? [0, 0];
+          // NOTE: The day of an all-day rule without a duration is a default, not its length.
+          const length = this.$u ?? (this.options.allDay ? null : [0, 0]);
 
-          if (days === ruleDays && ms === ruleMs) duration = null;
+          if (length && days === length[0] && ms === length[1]) duration = null;
         }
 
         const [dates, exclude, overrides] = this.$x(source, origin.$e);
@@ -5503,6 +5512,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: The text of a length from a moment, `null` for one that ends where the rule's does.
       const own = (from: number, other: [number, number]) =>
         after(from, other) === after(from, length) ? null : writeDuration(other);
+      // NOTE: A period is the length it says in an all-day rule without a duration too, whose own
+      // day is a default.
+      const rules = master.$u ?? (allDay ? null : length);
       const named = new Map<
         number,
         {
@@ -5510,6 +5522,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           cancelled: boolean;
           to: number;
           duration: string | null;
+          end: number;
           clash: boolean;
         }
       >();
@@ -5526,27 +5539,36 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         } else if (change.length) duration = own(to, change.length);
 
         const other = named.get(id);
+        // NOTE: Lengths of one end are the same, however they are written.
+        const end =
+          typeof change.length === "number" ? change.length : after(to, change.length ?? length);
 
         if (!other || sequence > other.sequence) {
-          named.set(id, { sequence, cancelled, to, duration, clash: false });
+          named.set(id, { sequence, cancelled, to, duration, end, clash: false });
         } else if (sequence === other.sequence) {
-          other.clash ||=
-            cancelled !== other.cancelled || to !== other.to || duration !== other.duration;
+          other.clash ||= cancelled !== other.cancelled || to !== other.to || end !== other.end;
         }
       }
 
       const excluded = new Set(exclude.map((date) => date.$e));
       const lengths = new Map<number, string | null>();
+      const ends = new Map<number, number>();
 
-      // NOTE: A period that `EXDATE` excludes is none (RFC 5545 3.8.5).
-      for (const [at, period] of periods) {
+      // NOTE: A period that `EXDATE` excludes is none (RFC 5545 3.8.5). The start of one is a day
+      // in an all-day rule, as its other dates are.
+      for (const [from, period] of periods) {
+        const at = allDay
+          ? Yuga.create(from, start.$z, start.$l, "iso8601").startOf("day").$e
+          : from;
+
         if (excluded.has(at)) continue;
 
-        const duration = own(at, period);
+        const end = after(at, period);
 
-        if (lengths.has(at) && lengths.get(at) !== duration) fail();
+        if (ends.has(at) && ends.get(at) !== end) fail();
 
-        lengths.set(at, duration);
+        ends.set(at, end);
+        lengths.set(at, rules && end === after(at, rules) ? null : writeDuration(period));
       }
 
       const moments = [...lengths.keys(), ...[...named].flatMap(([id, { to }]) => [id, to])];

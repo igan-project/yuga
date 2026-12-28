@@ -3239,6 +3239,17 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(sparse.intervals(start, start.add(1, "day"), true)).toHaveLength(2);
   });
 
+  it("should have none for a length of no time on a rule without a duration", () => {
+    const start = yuga.tz("2024-01-01 09:00", "Europe/Paris");
+    const zero = yuga.recurrence(
+      { frequency: "daily", count: 3, overrides: [{ date: start, duration: "PT0S" }] },
+      start
+    );
+
+    expect(zero.isValid()).toBe(true);
+    expect(zero.intervals("2024-01-01", "2024-02-01")).toEqual([]);
+  });
+
   it("should have none without a duration, and for a range it can't read", () => {
     const bare = rule.with({ duration: null });
 
