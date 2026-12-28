@@ -483,10 +483,10 @@ class Duration {
     let ms: number;
     let nominal: number;
 
-    // NOTE: perf, a number of a unit (the common case) is read without the duration it makes.
     const short = unit != null && this.$f.$.unit(unit);
 
-    // NOTE: The constructor reads microseconds and nanoseconds, as for another input below.
+    // NOTE: perf, a number of a unit (the common case) is read without the duration it makes. The
+    // constructor reads microseconds and nanoseconds, as for another input below.
     if (unit != null && short !== "us" && short !== "ns") {
       const scale = scaled(input, unitOf(unit, this.$f), this.$f);
 
