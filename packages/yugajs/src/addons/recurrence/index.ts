@@ -948,7 +948,9 @@ declare module "yugajs" {
        * Overrides are written as the dates they amount to: a moved occurrence is an `EXDATE` and an
        * `RDATE`, and one with a length of its own an `RDATE` with `VALUE=PERIOD` (date-times in an
        * all-day rule too, which RFC 5545 has no dates for). The occurrences stay the same, the link
-       * of a moved one to its original date is lost.
+       * of a moved one to its original date is lost. RFC 5545 can't say that an occurrence was
+       * moved onto its own start (by a change of time zone), so a rule read back treats it as a
+       * plain one when its zone changes again.
        */
       toString(): string;
       /**
@@ -5587,8 +5589,6 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: One a changed event names is that event's, `EXDATE` or not.
         if (excluded.has(at) && !named.has(at)) continue;
 
-        excluded.delete(at);
-
         const end = after(at, period);
 
         if (ends.has(at) && ends.get(at) !== end) fail();
@@ -5623,8 +5623,15 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: A changed event replaces the period of its occurrence.
         overrides.delete(id);
 
-        if (cancelled) removed.add(id);
-        else if (to !== id || duration !== null)
+        if (cancelled) {
+          removed.add(id);
+          continue;
+        }
+
+        // NOTE: An event at an occurrence means it takes place, `EXDATE` or not.
+        excluded.delete(id);
+
+        if (to !== id || duration !== null)
           overrides.set(id, {
             date: id,
             start: to,
@@ -5795,6 +5802,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: An hourly or faster rule keeps the moment where the new pattern has it, the wall clock
       // decides otherwise. With `byHour` its hours aren't the converted ones, so it doesn't.
       const dense = !keep && recurrence.$r.f > 3;
+      // NOTE: The moments of the new zone that have their date, no two dates come onto one.
+      const taken = new Set(
+        [...exclude, ...changing.map(({ date }) => date)]
+          .filter((date) => extra.has(date.$e))
+          .map((date) => move(date).$e)
+      );
       const byWall = [
         (date: yugaType.Yuga<Id>) => [shifted(date, wall(date))],
         // NOTE: A wall clock a gap skips is read past it: the pattern has the skipped one.
@@ -5819,7 +5832,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         );
 
         for (const [from, date] of pending) {
-          if (there.has(date.$e) && !named.has(from)) named.set(from, date);
+          if (there.has(date.$e) && !named.has(from) && !taken.has(date.$e)) {
+            named.set(from, date);
+            taken.add(date.$e);
+          }
         }
       }
 

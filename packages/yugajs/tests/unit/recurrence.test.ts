@@ -9506,7 +9506,7 @@ describe("reading an iCalendar event", () => {
 
     expect(startsOf(`${excluding}\n${moved(16, 20)}`)).toEqual(mayTimes(15, 17, 18, 20));
     expect(startsOf(`${excluding}\n${cancelled(16)}`)).toEqual(mayTimes(15, 17, 18));
-    expect(startsOf(`${excluding}\n${moved(16, 16)}`)).toEqual(mayTimes(15, 17, 18));
+    expect(startsOf(`${excluding}\n${moved(16, 16)}`)).toEqual(mayTimes(15, 16, 17, 18));
     expect(startsOf(`${excluding}\n${moved(17, 16)}`)).toEqual(mayTimes(15, 16, 18));
 
     const extra = vevent("UID:a", start, daily, "DURATION:PT1H", "RDATE:20240525T090000Z");
@@ -10415,5 +10415,99 @@ describe("iCalendar text whose periods are excluded", () => {
     }
 
     expect(changedPeriod("DTSTART:20240105T090000Z\nSTATUS:CANCELLED").count()).toBe(2);
+  });
+});
+
+const excludedEvent = (master: string, event: string, day = false) => {
+  const on = (date: number) => (day ? `;VALUE=DATE:202401${date}` : `:202401${date}T090000Z`);
+
+  return yuga.recurrence(
+    [
+      "BEGIN:VCALENDAR",
+      `BEGIN:VEVENT\nUID:a\nDTSTART${on(10)}\nRRULE:FREQ=DAILY;COUNT=3\nEXDATE${on(11)}${master}\nEND:VEVENT`,
+      `BEGIN:VEVENT\nUID:a\nRECURRENCE-ID${on(11)}\nDTSTART${on(11)}${event}\nSUMMARY:b\nEND:VEVENT`,
+      "END:VCALENDAR",
+    ].join("\n")
+  );
+};
+
+describe("events at excluded dates", () => {
+  it("takes place at the same time and length, unless cancelled", () => {
+    for (const [master, event, day] of [
+      ["\nDTEND:20240110T100000Z", "\nDTEND:20240111T100000Z", false],
+      ["\nDURATION:PT1H", "\nDURATION:PT1H", false],
+      ["\nDTEND:20240110T100000Z", "\nDURATION:PT1H", false],
+      ["", "", false],
+      ["\nDTEND;VALUE=DATE:20240111", "\nDTEND;VALUE=DATE:20240112", true],
+      ["\nDURATION:P1D", "\nDURATION:P1D", true],
+      ["", "", true],
+    ] as const) {
+      expect(excludedEvent(master, event, day).count(), `${master}${event}`).toBe(3);
+      expect(excludedEvent(master, `${event}\nSTATUS:CANCELLED`, day).count(), `${event}`).toBe(2);
+    }
+  });
+});
+
+const everyTwoHours = () =>
+  yuga.recurrence(
+    { frequency: "hourly", interval: 2, until: "2024-12-01T00:00:00Z" },
+    yuga.tz("2024-01-10 09:00", "Australia/Adelaide")
+  );
+const gapPair = () =>
+  ["2024-10-06 01:00", "2024-10-06 03:00"].map((date) => yuga.tz(date, "Australia/Adelaide"));
+
+describe("overrides and exclude of a rule with an interval in another zone", () => {
+  it.each(["America/New_York", "Europe/Paris", "Europe/London"])("merges none in %s", (zone) => {
+    const [first, second] = gapPair();
+    const resized = everyTwoHours()
+      .with({
+        overrides: [
+          { date: first!, duration: "PT5M" },
+          { date: second!, duration: "PT9M" },
+        ],
+      })
+      .tz(zone);
+
+    expect(resized.options.overrides.map(({ duration }) => duration).toSorted()).toEqual([
+      "PT5M",
+      "PT9M",
+    ]);
+    expect(
+      everyTwoHours()
+        .with({ exclude: [first!, second!] })
+        .tz(zone).options.exclude
+    ).toHaveLength(2);
+  });
+
+  it.each(<const>[
+    ["hourly", 2, undefined],
+    ["hourly", 5, undefined],
+    ["minutely", 45, undefined],
+    ["hourly", 2, [1, 2, 3, 4]],
+    ["minutely", 90, [1, 2, 3, 4]],
+  ])("keeps their number, %s every %i with byHour %j", (frequency, interval, byHour) => {
+    for (const byMinute of [undefined, [0, 30]]) {
+      const own = yuga.recurrence(
+        { frequency, interval, byHour, byMinute, count: 4000 },
+        yuga.tz("2024-01-10 01:00", "Australia/Adelaide")
+      );
+      const all = own.all();
+      // NOTE: Neighbours all year, the ones around the clock changes among them.
+      const dates = all.filter((_, index) => index % 7 < 2);
+      const edited = own.with({
+        exclude: all.filter((_, index) => index % 7 === 4),
+        overrides: dates.map((date) => ({ date, duration: <const>"PT5M" })),
+      });
+
+      for (const zone of ["America/New_York", "Europe/London", "Australia/Lord_Howe", "UTC"]) {
+        const there = edited.tz(zone);
+
+        expect(there.isValid(), `${zone}`).toBe(true);
+        expect(there.options.overrides.length, `${zone}`).toBe(edited.options.overrides.length);
+        expect(new Set(there.options.exclude.map((date) => date.valueOf())).size, `${zone}`).toBe(
+          edited.options.exclude.length
+        );
+      }
+    }
   });
 });
