@@ -28,6 +28,16 @@ moment.locale("en");
 // scanner leaves it alone (a date alone gets a trailing `t`, the regex ignores it).
 const slow = (value: string) => (/[T ]/.test(value) ? value.replace(/[T ]/, "t") : value + "t");
 
+const exists = (date: string) => {
+  try {
+    Temporal.PlainDate.from(date);
+
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 describe.concurrent("Parsing", () => {
   it("should compile formats with unclosed brackets in linear time", () => {
     // NOTE: 8 times the brackets take 8 times as long, 64 when each `[` scans to the end.
@@ -686,8 +696,10 @@ describe("Strings", () => {
     it("should read the same as the regex for every shape, in the system's time zone", () => {
       for (const value of strings) {
         const actual = yuga(value);
-        // NOTE: A date alone with a "t" after it is not ISO 8601, `lenient-parse` rolls it over.
-        const expected = /[T ]/.test(value) || actual.isValid() ? yuga(slow(value)) : yuga(NaN);
+        // NOTE: A date alone with a "t" after it is not ISO 8601, `lenient-parse` rolls it over:
+        // Temporal says which dates don't exist.
+        const rejected = /^\d{4}-\d\d-\d\d$/.test(value) && !exists(value);
+        const expected = rejected ? yuga(NaN) : yuga(slow(value));
 
         expect([value, Object.is(+actual, +expected), actual.isValid()]).toEqual([
           value,

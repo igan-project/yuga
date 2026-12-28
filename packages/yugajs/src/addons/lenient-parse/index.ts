@@ -15,8 +15,8 @@ const REGEX_PARSE =
  * `"2024/05/15 10:00 +01:00"`), as Day.js falls back to `new Date(string)`.
  * `yugajs/addons/lenient-parse`.
  *
- * NOTE: Text that core reads as ISO 8601 follows core's rule: `2026-02-30` is invalid. A loose form
- * of the same day (`20260230`, `2026/02/30`) rolls over to March, as in Day.js.
+ * NOTE: Text in the shapes core reads follows core's rule: `2026-02-30Z` is invalid. A shape only
+ * this addon reads rolls over to March, as in Day.js: `20260230`.
  *
  * NOTE: Without it only ISO 8601 shapes (`2024-05-15`, `2024-05-15T10:20:30.5+02:00`…) are read by
  * core, any other string is invalid, the same in every engine. What `Date` reads differs by engine,

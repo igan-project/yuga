@@ -51,7 +51,7 @@ export const defaultZone = (settings: Settings, zone: string | null): string | n
  * (`2024/05/15`, `20240515`, `2024-5-5`) are `yugajs/addons/lenient-parse`'s.
  */
 const REGEX_ISO =
-  /^([+-]\d{6}|\d{4})(?:-(\d\d)(?:-(\d\d))?)?(?:[t\s](\d\d)(?::(\d\d)(?::(\d\d)(?:\.(\d+))?)?)?)?(Z|[+-]\d\d:?\d\d)?$/i;
+  /^([+-]\d{6}|\d{4})(?:-(\d\d)(?:-(\d\d))?)?(?:[t\s](\d\d)(?::(\d\d)(?::(\d\d)(?:\.(\d+))?)?)?)?(Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/i;
 
 /**
  * Whether a match of `REGEX_ISO` names a date or a time that doesn't exist, which Temporal rejects

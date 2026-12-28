@@ -133,6 +133,18 @@ describe("dates and times that don't exist", () => {
     }
   });
 
+  it.each(["+24:00", "+99:99", "-05:60", "+0560", "+23:59", "-00:59"])(
+    "should read the offset %s of an expanded year as Temporal does",
+    (offset) => {
+      const text = `+010000-01-01T00:00${offset}`;
+      // NOTE: `Instant`, a date and time with an offset.
+      const read = () => Temporal.Instant.from(text).epochMilliseconds;
+      const expected = /23:59|00:59/.test(offset) ? read() : NaN;
+
+      expect(base(text).valueOf()).toBe(expected);
+    }
+  );
+
   it.each(["2024-02-30", "2024-13-01 10:00", "2024-03-08 25:00", "2024-02-30T10:00:00Z"])(
     "should read %s as invalid in UTC and in a time zone",
     (text) => {
