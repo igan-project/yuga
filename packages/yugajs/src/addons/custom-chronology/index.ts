@@ -639,20 +639,20 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         (how && typeof how === "object" ? how : { float: how })
       );
       // NOTE: Read once, a missing one is the current time.
-      const other = factory.isYuga(that) ? that : factory(that);
+      const end = factory.isYuga(that) ? that : factory(that);
       // NOTE: The milliseconds from the other instance, `NaN` for an invalid pair.
       const gap =
         !!pick(this.$k) && !exact && factory.$.unit(unit ?? "") === "y"
-          ? inheritedDiff.f!.call(this, other, "millisecond")
+          ? inheritedDiff.f!.call(this, end, "millisecond")
           : NaN;
 
-      if (gap !== gap) return inheritedDiff.f!.call(this, other, unit, how);
+      if (gap !== gap) return inheritedDiff.f!.call(this, end, unit, how);
 
-      const from = Yuga.create(other.$e, this.$z, this.$l, this.$k, other.$n);
+      const from = Yuga.create(end.$e, this.$z, this.$l, this.$k, end.$n);
       // NOTE: The milliseconds between the microseconds and nanoseconds of the two, which the anchors
       // have from `other`.
-      const past = (this.$n - other.$n) / 1e6;
-      const sign = this.$e - other.$e + past < 0 ? -1 : 1;
+      const past = (this.$n - end.$n) / 1e6;
+      const sign = this.$e - end.$e + past < 0 ? -1 : 1;
       const anchor = (years: number) => from.add(years, "year").$e;
       // NOTE: The whole years elapsed: the calendar years apart, a year fewer when `other`'s date in
       // that year is past this instance.
@@ -665,7 +665,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       const next = anchor(years + sign);
 
       // NOTE: Past the range of dates, as core's `monthDiff` falls back.
-      if (start !== start || next !== next) return inheritedDiff.f!.call(this, other, unit, how);
+      if (start !== start || next !== next) return inheritedDiff.f!.call(this, end, unit, how);
 
       return (float ? years + (sign * (this.$e - start + past)) / (next - start) : years) + 0;
     };
