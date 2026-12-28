@@ -1240,6 +1240,9 @@ declare module "yugajs" {
             count(): number;
             with<M extends number = RecurrenceMonth, H extends number = RecurrenceHour, I extends number = RecurrenceSixty, S extends number = RecurrenceSixty>(options: Partial<RecurrenceOptions<M, H, I, S, Ids>>): Recurrence<Ids>;
             tz(zone: string, keepLocalTime?: boolean): Recurrence<Ids>;
+            utc(keepLocalTime?: boolean): Recurrence<Ids>;
+            local(keepLocalTime?: boolean): Recurrence<Ids>;
+            readonly timeZoneId: string;
             locale(): string;
             locale(preset: string | yuga$1.Locale<Ids>): Recurrence<Ids>;
             toString(): string;

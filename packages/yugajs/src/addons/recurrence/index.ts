@@ -798,6 +798,37 @@ declare module "yugajs" {
        */
       tz(zone: string, keepLocalTime?: boolean): Recurrence<Ids>;
       /**
+       * The same rule in UTC, `tz("UTC", keepLocalTime)`.
+       *
+       * @example
+       *   yuga
+       *     .recurrence({ frequency: "daily" }, yuga.tz("2024-05-15 09:00", "Europe/Paris"))
+       *     .utc();
+       *   // at 07:00 UTC
+       *
+       * @param keepLocalTime - Keep the wall clock of every date.
+       */
+      utc(keepLocalTime?: boolean): Recurrence<Ids>;
+      /**
+       * The same rule in the system's time zone, as `tz` moves it to another.
+       *
+       * @example
+       *   yuga
+       *     .recurrence({ frequency: "daily" }, yuga.tz("2024-05-15 09:00", "Asia/Tokyo"))
+       *     .local(true);
+       *   // at 09:00 where the system is
+       *
+       * @param keepLocalTime - Keep the wall clock of every date.
+       */
+      local(keepLocalTime?: boolean): Recurrence<Ids>;
+      /**
+       * The id of the rule's time zone, the start's (Temporal's `timeZoneId`).
+       *
+       * @example
+       *   yuga.recurrence({ frequency: "daily" }, yuga.tz("2024-05-15", "Asia/Tokyo")).timeZoneId; // "Asia/Tokyo"
+       */
+      readonly timeZoneId: string;
+      /**
        * The name of the locale of the occurrences.
        */
       locale(): string;
@@ -2830,12 +2861,15 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return this.$r ? new Recurrence({ ...this.options, ...options }, undefined, this.$s) : this;
       }
 
-      tz(zone: string, keepLocalTime?: boolean): Recurrence {
+      // NOTE: The rule with every date of its options moved by `to`, an all-day one keeps its dates.
+      $m(
+        to: (date: yugaType.Yuga<Id>, keepLocalTime: boolean) => yugaType.Yuga<Id>,
+        keepLocalTime?: boolean
+      ): Recurrence {
         if (!this.$r) return this;
 
         const { start, until, dates, exclude, allDay } = this.options;
-        // NOTE: An all-day rule keeps its dates.
-        const move = (date: yugaType.Yuga<Id>) => date.tz(zone, keepLocalTime || allDay);
+        const move = (date: yugaType.Yuga<Id>) => to(date, keepLocalTime || allDay);
 
         return this.with({
           start: move(start),
@@ -2843,6 +2877,23 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           dates: dates.map(move),
           exclude: exclude.map(move),
         });
+      }
+
+      tz(zone: string, keepLocalTime?: boolean): Recurrence {
+        return this.$m((date, keep) => date.tz(zone, keep), keepLocalTime);
+      }
+
+      utc(keepLocalTime?: boolean): Recurrence {
+        return this.tz("UTC", keepLocalTime);
+      }
+
+      local(keepLocalTime?: boolean): Recurrence {
+        return this.$m((date, keep) => date.local(keep), keepLocalTime);
+      }
+
+      get timeZoneId(): string {
+        // NOTE: An invalid rule's is that of an invalid date, the same as an invalid interval's.
+        return (this.$r ? this.options.start : factory(NaN)).tz();
       }
 
       locale(): string;

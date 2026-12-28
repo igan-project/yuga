@@ -288,6 +288,9 @@ const expectInvalid = (rule: Rule) => {
   expect(rule.locale()).toBe(yuga.locale());
   expect(rule.locale("fr")).toBe(rule);
   expect(rule.tz("Europe/Paris")).toBe(rule);
+  expect(rule.utc()).toBe(rule);
+  expect(rule.local(true)).toBe(rule);
+  expect(rule.timeZoneId).toBe(yuga("x").tz());
   expect(rule.with({ frequency: "daily", start: "2024-01-01" }).isValid()).toBe(false);
 };
 
@@ -2049,6 +2052,78 @@ const epochIn = (text: string, zone = "UTC") =>
 const rdateRule = (options: Partial<core.RecurrenceOptions>, start: core.Yuga) =>
   yuga.recurrence({ frequency: "yearly", count: 1, ...options }, start);
 const epochList = (list: readonly core.Yuga[]) => list.map(Number);
+
+/**
+ * A rule across New York's clock change.
+ */
+const newYorkRule = () =>
+  yuga.recurrence(
+    {
+      frequency: "daily",
+      until: yuga.tz("2024-03-12 09:00", "America/New_York"),
+      dates: [yuga.tz("2024-03-20 09:00", "America/New_York")],
+      exclude: [yuga.tz("2024-03-10 09:00", "America/New_York")],
+    },
+    yuga.tz("2024-03-08 09:00", "America/New_York")
+  );
+
+const zoneWalls = (value: ReturnType<typeof newYorkRule>) =>
+  value.all().map((date) => date.format("YYYY-MM-DD HH:mm"));
+
+describe("utc, local and timeZoneId", () => {
+  it("should move a rule to UTC, the same moments, as an interval does", () => {
+    const moved = newYorkRule().utc();
+
+    expect(moved.timeZoneId).toBe("UTC");
+    expect(moved.options.start.valueOf()).toBe(newYorkRule().options.start.valueOf());
+    // A 14:00 UTC rule, which doesn't follow New York's clock change.
+    expect(zoneWalls(moved).slice(0, 3)).toEqual([
+      "2024-03-08 14:00",
+      "2024-03-09 14:00",
+      "2024-03-10 14:00",
+    ]);
+    expect(moved.toString()).toBe(newYorkRule().tz("UTC").toString());
+  });
+
+  it("should keep the wall clocks in UTC with keepLocalTime", () => {
+    const moved = newYorkRule().utc(true);
+
+    expect(moved.timeZoneId).toBe("UTC");
+    expect(zoneWalls(moved)).toEqual(zoneWalls(newYorkRule()));
+  });
+
+  it("should move a rule to the system's time zone", () => {
+    const tokyo = newYorkRule().tz("Asia/Tokyo");
+    const moved = tokyo.local();
+
+    expect(moved.timeZoneId).toBe(yuga().tz());
+    expect(moved.options.start.valueOf()).toBe(tokyo.options.start.valueOf());
+    expect(moved.options.start.format()).toBe(tokyo.options.start.local().format());
+    expect(moved.toString()).not.toContain("TZID");
+    expect(zoneWalls(tokyo.local(true))).toEqual(zoneWalls(tokyo));
+  });
+
+  it("should keep the dates of an all-day rule", () => {
+    const days = yuga.recurrence(
+      { frequency: "daily", count: 2, allDay: true },
+      yuga.tz("2024-05-15", "Pacific/Auckland")
+    );
+
+    for (const moved of [days.utc(), days.local()]) {
+      expect(moved.all().map((date) => date.format("YYYY-MM-DD"))).toEqual([
+        "2024-05-15",
+        "2024-05-16",
+      ]);
+    }
+  });
+
+  it("should give the id tz() gives on the start", () => {
+    expect(newYorkRule().timeZoneId).toBe("America/New_York");
+    expect(newYorkRule().tz("+03:00").timeZoneId).toBe(yuga.tz("2024-01-01", "+03:00").tz());
+    expect(yuga.recurrence({ frequency: "daily" }, "2024-05-15").timeZoneId).toBe(yuga().tz());
+    expect(newYorkRule().tz("Nowhere/City").timeZoneId).toBe(yuga("x").tz());
+  });
+});
 
 describe("Dates and exceptions in the rule's time zone (RFC 5545 RDATE and EXDATE)", () => {
   it("should read a string in a UTC rule's zone, whatever the system's", () => {
