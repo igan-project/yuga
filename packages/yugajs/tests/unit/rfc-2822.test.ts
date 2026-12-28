@@ -291,4 +291,10 @@ describe("The rfc2822 addon", () => {
     expect(date.isValid()).toBe(true);
     expect(yuga("Tue, 15 May 2024 10:20:30 +0200").isValid()).toBe(false);
   });
+
+  it("should read no fraction from a comment", () => {
+    const date = yuga.utc("Wed, 15 May 2024 10:00:00 +0000 (at 12:00:00.123456)");
+
+    expect(date.toISOString()).toBe("2024-05-15T10:00:00.000Z");
+  });
 });

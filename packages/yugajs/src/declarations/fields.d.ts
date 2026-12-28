@@ -21,6 +21,11 @@ declare module "yugajs" {
       export type Epoch = "$e";
 
       /**
+       * The nanoseconds past `$e`, 0 to 999,999 (0 when invalid).
+       */
+      export type Nanoseconds = "$n";
+
+      /**
        * The IANA time zone, `undefined` is the system's (followed the same as `Date` does).
        *
        * NOTE: `undefined`, not `null` like the public API: it is the optional argument of every
@@ -70,6 +75,7 @@ declare module "yugajs" {
     export interface Internals extends Readonly<
       Record<Fields.Marker, true> &
         Record<Fields.Epoch, number> &
+        Record<Fields.Nanoseconds, number> &
         Record<Fields.Zone, string | undefined> &
         Record<Fields.Locale, string> &
         Record<Fields.Chronology, string> &

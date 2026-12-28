@@ -122,8 +122,8 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
           ? null
           : shortUnit(uglyUnit);
 
-      // NOTE: An unknown unit.
-      if (!unit) return derive(this, NaN);
+      // NOTE: An unknown unit, and the two units below a millisecond, which `set` doesn't have.
+      if (!unit || unit === "us" || unit === "ns") return derive(this, NaN);
 
       // NOTE: A bigint is its number.
       value = toNumber(value);

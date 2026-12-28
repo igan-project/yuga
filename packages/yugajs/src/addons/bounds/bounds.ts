@@ -132,6 +132,9 @@ export const boundsOf = (
   const epoch = instance.$e;
   const size = unit ? lengths[unit]! : NaN;
 
+  // NOTE: In milliseconds, microseconds and nanoseconds are the epoch.
+  if (unit === "us" || unit === "ns") return [epoch, epoch];
+
   // NOTE: Units shorter than a day are absolute time while the offset doesn't change.
   if (size < 864e5) {
     const $z = instance.$z;

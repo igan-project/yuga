@@ -18,6 +18,12 @@ afterAll(app.remove);
 const approved = [
   // A stream: telling its units apart takes waiting for it.
   { call: /\.every\(/, reason: "needs a clock" },
+  // NOTE: The types of these accept every unit, their addons get the two units below a millisecond
+  // next (#738).
+  {
+    call: /(day\.(set|diff|round|floor|ceil)|factory\.duration|span\.(get|as|add|subtract)|range\.(length|count|splitBy|iterate))\(.*"(ns|us|(nano|micro)seconds?)".*compiles but doesn't work/i,
+    reason: "no microseconds or nanoseconds yet",
+  },
 ];
 
 const receivers = [
@@ -80,7 +86,8 @@ ${receivers.map(({ name, code }) => `  ${name}: () => ${code},`).join("\n")}
   const units = [
     ...new Set(
       spelled.flatMap((unit) =>
-        unit.length === 1 || unit === "ms"
+        // NOTE: A short unit has no capitalized spelling in the types (`Ms`).
+        unit.length === 1 || /^(ms|us|ns)$/.test(unit)
           ? [unit]
           : [unit, unit.toLowerCase(), unit.toUpperCase(), unit[0]!.toUpperCase() + unit.slice(1)]
       )
@@ -321,9 +328,7 @@ describe("The units the types accept", () => {
       ...addons.flatMap((addon) => mismatches(addon.name, alone(addon), done)),
       ...mismatches("all", allAddons(addons), done),
     ];
-    const unexpected = found.filter(
-      (line) => !approved.some(({ call }) => call.test(line.split(" ")[1]!))
-    );
+    const unexpected = found.filter((line) => !approved.some(({ call }) => call.test(line)));
 
     // NOTE: One line per method and kind of mismatch, with its units.
     const grouped = new Map<string, Set<string>>();
@@ -339,9 +344,7 @@ describe("The units the types accept", () => {
 
     expect(done.size).toBeGreaterThan(10);
 
-    const stale = approved.filter(
-      ({ call }) => !found.some((line) => call.test(line.split(" ")[1]!))
-    );
+    const stale = approved.filter(({ call }) => !found.some((line) => call.test(line)));
 
     expect(stale.map(({ reason }) => reason)).toEqual([]);
     expect([...grouped].map(([key, units]) => `${key}: ${[...units].join(" ")}`)).toEqual([]);

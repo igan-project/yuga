@@ -536,6 +536,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
           if (writable.$k === "iso8601" || writable.$k === "gregory") writable.$k = parsable.$k;
           else {
             writable.$e = NaN;
+            writable.$n = 0;
 
             return undefined;
           }

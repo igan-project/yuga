@@ -78,6 +78,10 @@ describe("The lenientParse addon", () => {
     expect(yuga(value).millisecond()).toBe(millisecond);
   });
 
+  it("should read no fraction from text that only Date reads", () => {
+    expect(yuga.utc("May 15 2024 10:00:00 (10:00:00.123456)").microsecond()).toBe(0);
+  });
+
   it("should read the loose forms passed to map", () => {
     const values = ["20240101", "2024-2-2", "2024/03/03"];
 

@@ -1349,7 +1349,7 @@ describe("Inspect", () => {
   });
 
   it("should not be an own property", () => {
-    expect(Object.keys(yuga())).toEqual(["$e", "$z", "$l", "$k", "$h", "$c"]);
+    expect(Object.keys(yuga())).toEqual(["$e", "$n", "$z", "$l", "$k", "$h", "$c"]);
   });
 });
 

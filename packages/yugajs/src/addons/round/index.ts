@@ -132,8 +132,11 @@ export const round: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const how = ["ceil", "floor", "round"].indexOf(direction);
 
       // NOTE: An invalid instance where Temporal throws.
+      // NOTE: Microseconds and nanoseconds aren't units of rounding.
       if (
         !unit ||
+        unit === "us" ||
+        unit === "ns" ||
         how < 0 ||
         !(short ? step > 0 && step < short[1] && !(short[1] % step) : step === 1)
       )
@@ -161,8 +164,10 @@ export const round: Addon<undefined, Id> = defineAddon<undefined, Id>(
           [, , rest, size] = boundsOf(instance.add($e > 0 ? -400 : 400, "y"), uglyUnit);
       }
 
-      // NOTE: Up from any rest, or from a half.
-      const up = rest > 0 && (how ? how > 1 && rest * 2 >= size : 1);
+      // NOTE: Up from any rest, or from a half. The nanoseconds are part of the time past the start,
+      // the result has none.
+      const past = rest + instance.$n / 1e6;
+      const up = past > 0 && (how ? how > 1 && past * 2 >= size : 1);
 
       // NOTE: Units shorter than a day move the wall clock the same as `set`, which keeps the
       // instance's offset when it's valid (Temporal's `round` too) and moves a skipped time forward.
