@@ -208,11 +208,12 @@ const initializeFrom = (instance: Writable, config: yuga.Config): void => {
   } else if (typeof parsable === "string") {
     // NOTE: Only the time after the date the string starts with (extended or basic), which the parser
     // reads: not one in a comment (RFC 2822), nor in text read by `Date`.
-    // NOTE: perf, a `YYYY-MM-DD` string with 4 digits of a fraction is at least 24 characters, the
-    // shortest of the others (`2024136T102030.1234`) 19.
+    // NOTE: perf, no regex for most. A `YYYY-MM-DD` string (`-` at 7) with 4 digits of a fraction has
+    // a digit at 23 (`toISOString`'s `Z` is there), the shortest of the others
+    // (`2024136T102030.1234`) is 19 characters.
     const fraction =
       parsable.length > 18 &&
-      (parsable.length > 23 || parsable.charCodeAt(7) !== 45) &&
+      (parsable.charCodeAt(7) !== 45 || (parsable.charCodeAt(23) ^ 48) < 10) &&
       !config.format &&
       /^(?:[+-]\d\d)?\d{4}[-/\dw]*[t\s]+\d\d:?\d\d:?\d\d[.,]\d{3}(\d{1,6})/i.exec(parsable);
 

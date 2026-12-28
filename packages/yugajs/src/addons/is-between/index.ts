@@ -35,11 +35,11 @@ type Id = "isBetween" | "bounds";
  * Day.js's `isBetween` plugin.
  */
 export const isBetween: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, Class, factory) => {
+  (_, Class, { $ }) => {
     // NOTE: The same as Day.js's `isBetween`: `(` is "after / before" the bound, `[` is "same or
-    // after / same or before" (so the bound itself counts). The bounds are parsed once (as instances,
-    // which keep nanoseconds, the way `isBefore` reads them: strings in the default time zone) and
-    // tried in both orders, the result doesn't depend on which one is lower.
+    // after / same or before" (so the bound itself counts). The bounds are parsed once (as epochs,
+    // the way `isBefore` reads them: strings in the default time zone) and tried in both orders, the
+    // result doesn't depend on which one is lower.
     //
     // NOTE: Every comparison is false with an invalid side or an unknown unit, so this is too. Day.js
     // reads `[` as `!isBefore` / `!isAfter`, true for some invalid dates.
@@ -54,9 +54,13 @@ export const isBetween: Addon<undefined, Id> = defineAddon<undefined, Id>(
         open ? this.isAfter(x, unit) : this.isSameOrAfter(x, unit);
       const below = (x: yugaType.Parsable<Id>, open: boolean) =>
         open ? this.isBefore(x, unit) : this.isSameOrBefore(x, unit);
-      // NOTE: A number has no nanoseconds, an instance has its own.
-      const read = (x: yugaType.Parsable<Id>) =>
-        typeof x === "number" || factory.isYuga(x) ? x : factory(x);
+      // NOTE: Nanoseconds only matter for a bound in the same millisecond, that one is kept as
+      // given (its epoch would lose them). `undefined` is now, read once.
+      const read = (x: yugaType.Parsable<Id>) => {
+        const epoch = $.epoch(x);
+
+        return epoch === this.$e && x !== undefined ? x : epoch;
+      };
       const from = read(a);
       const to = read(b);
       const openFrom = inclusivity[0] === "(";
