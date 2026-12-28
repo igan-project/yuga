@@ -8905,6 +8905,26 @@ describe("reading an iCalendar event", () => {
     ]);
   });
 
+  it("reads an all-day event that ends on its start's day as one day", () => {
+    const event = (...lines: string[]) =>
+      vevent("DTSTART;VALUE=DATE:20240515", "RRULE:FREQ=DAILY;COUNT=2", ...lines);
+    const same = yuga.recurrence(event("DTEND;VALUE=DATE:20240515"));
+
+    expect(same.toString()).toBe(yuga.recurrence(event()).toString());
+    expect(same.contains("2024-05-15 12:00")).toBe(true);
+
+    // NOTE: A changed one too, it has the master's length.
+    const moved = vevent(
+      "RECURRENCE-ID;VALUE=DATE:20240516",
+      "DTSTART;VALUE=DATE:20240520",
+      "DTEND;VALUE=DATE:20240520"
+    );
+    const two = event("DTEND;VALUE=DATE:20240517");
+
+    expect(yuga.recurrence(`${event()}\n${moved}`).all()).toHaveLength(2);
+    expect(yuga.recurrence(`${two}\n${moved}`).all()).toHaveLength(2);
+  });
+
   it("is invalid for an event it can't read", () => {
     const rule = [start, daily];
 

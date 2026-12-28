@@ -194,6 +194,7 @@ describe("One entry of every addon", () => {
     // NOTE: A few bytes, the names the minifier gives (they can make the barrel the smaller one).
     // Without tree shaking the barrel is the size of all 37 addons.
     expect(direct, "the entry of the addon").toBeGreaterThan(10_000);
+    expect(barrel, "through yugajs/addons").toBeGreaterThan(10_000);
     expect(barrel - direct, `${barrel} B through yugajs/addons, ${direct} B`).toBeLessThanOrEqual(
       100
     );

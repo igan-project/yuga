@@ -4647,8 +4647,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     };
 
     /**
-     * An event of iCalendar text: the lines the rule is read from, and the first line of each other
-     * property that concerns it, by name.
+     * An event of iCalendar text: the lines the rule is read from, and the line of each other
+     * property that concerns it, by name (the last one of a repeated property).
      */
     type Event = { lines: string[]; props: Map<string, string> };
 
@@ -4816,7 +4816,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     /**
      * The start and end of an event's `DTSTART` and `DTEND`, as the length between them: the exact
-     * time, whole days for dates.
+     * time, whole days for dates. `null` for dates on the same day, which RFC 5545 has no length
+     * for: such an event is read as one without a `DTEND`.
      *
      * @throws { RangeError } When they aren't dates of the same form, or the end is before.
      */
@@ -4824,7 +4825,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       start: string,
       end: string,
       zone: string | undefined
-    ): number | [number, number] => {
+    ): number | [number, number] | null => {
       const [value, own, day] = dateLine(start);
       const zoneIn = own ?? zone;
       // NOTE: Days are counted in UTC, where each has the same length.
@@ -4833,7 +4834,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (!(length >= 0)) fail();
 
-      return day ? [mathRound(length / 864e5), 0] : length;
+      return day ? (length ? [mathRound(length / 864e5), 0] : null) : length;
     };
 
     /**
@@ -5142,7 +5143,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           startLine![2] ?? (startLine![1].trim().slice(-1).toLowerCase() === "z" ? "UTC" : floating)
         );
 
-        options["duration"] = typeof length === "number" ? length : `P${length[0]}D`;
+        if (length !== null)
+          options["duration"] = typeof length === "number" ? length : `P${length[0]}D`;
       }
 
       const allDay = !!options["allDay"];
