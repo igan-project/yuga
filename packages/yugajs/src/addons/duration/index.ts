@@ -1,5 +1,4 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
-import { hasCalendar } from "../../internal.js";
 import { locales } from "yugajs/addons/locales";
 import {
   relativeWords,
@@ -7,6 +6,7 @@ import {
   unitWords,
   type RelativeTimeNumeric,
 } from "../../shared/relative-words.js";
+import { moveParts, msOf } from "../../shared/move-parts.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -252,6 +252,11 @@ declare module "yugajs" {
            * skips doesn't move the result: Santiago's 1971-01-30 00:00 plus 2 years 8 months and 28
            * days is 1973-10-28 00:00, though 1973-09-30 00:00 was skipped.
            *
+           * A fraction of a year, month, week or day is added with the time, after the whole parts
+           * (half a day is 12 hours, a month 30 days, a year 365), the same as Luxon and
+           * `yugajs/addons/interval`, where Temporal throws. With a fraction the time is to the
+           * nearest millisecond.
+           *
            * NOTE: Day.js drops a duration's weeks, yugajs adds them. Day.js also clamps after the
            * years and again after the months: February 29, 2020 plus 1 year and 1 month is March
            * 28, 2021 there, March 29 here.
@@ -349,17 +354,6 @@ const lengthOf = (unit: string, factory: yugaType.Factory): number => {
   const short = unitOf(unit, factory);
 
   return short ? lengths[short]! : NaN;
-};
-
-/**
- * The milliseconds of a number of a unit of `length` milliseconds. A result a rounding error away
- * from a whole number is that number: `1.005` seconds are 1005 ms, not `1004.9999999999999`.
- */
-const msOf = (value: number, length: number): number => {
-  const ms = value * length;
-  const whole = Math.round(ms);
-
-  return Math.abs(ms - whole) <= Math.abs(ms) * Number.EPSILON ? whole : ms;
 };
 
 /**
@@ -892,67 +886,6 @@ for (const [key, plural] of units) {
   };
 }
 
-/**
- * The number of the day of a date (0-indexed month, overflowing into the year), from 1970-01-01.
- *
- * NOTE: Plain arithmetic for any year (H. Hinnant's `days_from_civil`), `Date.UTC` reads years 0 to
- * 99 as 1900 to 1999 and is `NaN` past its range, which a wall clock can be when its instant
- * isn't.
- */
-const dayCount = (year: number, month: number, date: number): number => {
-  const years = year + Math.floor(month / 12) - (month - Math.floor(month / 12) * 12 < 2 ? 1 : 0);
-  const era = Math.floor(years / 400);
-  const ofEra = years - era * 400;
-  // NOTE: The year starts in March, its leap day last.
-  const ofYear =
-    Math.floor((153 * ((month - Math.floor(month / 12) * 12 + 10) % 12) + 2) / 5) + date - 1;
-
-  return (
-    era * 146_097 + ofEra * 365 + Math.floor(ofEra / 4) - Math.floor(ofEra / 100) + ofYear - 719_468
-  );
-};
-
-/**
- * An instance moved by years, months and days, its wall clock resolved once at the new date.
- *
- * NOTE: The date is clamped to the end of the month once, after the years and months, the same as
- * Temporal (February 29 minus 5 years and 1 month is January 29, Day.js's January 28 clamps after
- * the years too). A date of another calendar (`yugajs/addons/chronology`) moves its years and
- * months in a copy in UTC, its months aren't ISO's.
- */
-const moveDate = (
-  instance: yugaType.Yuga,
-  years: number,
-  months: number,
-  days: number
-): yugaType.Yuga => {
-  if (years || months) {
-    // NOTE: perf, years or months alone are one move of the instance, already resolved once.
-    if (!days && !years !== !months)
-      return years ? instance.add(years, "y") : instance.add(months, "M");
-
-    if (hasCalendar(instance)) {
-      const wall = instance.utc(true);
-      let moved = wall.add(years, "y").add(months, "M");
-
-      if (years && months && moved.D < wall.D)
-        moved = moved.add(Math.min(wall.D, moved.daysInMonth()) - moved.D, "d");
-      days += Math.round((moved.valueOf() - wall.valueOf()) / 864e5);
-    } else {
-      const year = instance.year();
-      const month = instance.month();
-      const date = instance.date();
-      const target = (year + years) * 12 + month + months;
-      const last = dayCount(0, target + 1, 1) - dayCount(0, target, 1);
-
-      days += dayCount(0, target, Math.min(date, last)) - dayCount(year, month, date);
-    }
-  }
-
-  // NOTE: `NaN` days (an invalid instance or duration) make the instance invalid.
-  return days === 0 ? instance : instance.add(days, "d");
-};
-
 type Id = "duration" | "locales";
 
 /**
@@ -1019,37 +952,8 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
       };
     }
 
-    /**
-     * The instance moved by the parts of a duration: the date by the years, months, weeks and days,
-     * the wall clock resolved once at the new date (Temporal's `add`), then the time as one
-     * absolute amount.
-     *
-     * NOTE: The years and months move the date fields (`dayCount`), not the instance: moved in its
-     * time zone, a date whose time a DST gap skips would move the wall clock forward for the parts
-     * after it. The days between the two dates are then added to the instance, the one resolve.
-     *
-     * NOTE: Raw parts rather than the getters, `weeks()` is the total's weeks (a duration of 10
-     * days has 1) and `milliseconds()` is the total modulo 1000. perf, no temporary arrays or
-     * copies.
-     */
     yuga.$.handlers.set(Own, {
-      add(instance, { $d: d }: Duration, sign) {
-        const time =
-          (msOf(d["h"] || 0, 36e5) +
-            msOf(d["m"] || 0, 6e4) +
-            msOf(d["s"] || 0, 1e3) +
-            (d["ms"] || 0)) *
-          sign;
-        const y = (d["y"] || 0) * sign;
-        const M = (d["M"] || 0) * sign;
-        const w = (d["w"] || 0) * sign;
-        const days = (d["d"] || 0) * sign;
-
-        // NOTE: A fraction of a calendar part is invalid, the same as `add(0.5, "d")`.
-        if (y % 1 || M % 1 || w % 1 || days % 1) return instance.add(NaN);
-
-        return moveDate(instance, y, M, w * 7 + days).add(time);
-      },
+      add: (instance, { $d }: Duration, sign) => moveParts(instance, $d, sign),
     });
   },
   [locales]
