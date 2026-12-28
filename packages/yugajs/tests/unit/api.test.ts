@@ -33,7 +33,7 @@ import {
   onTestFinished,
   vi,
 } from "vitest";
-import { isNode, temporalCache as cache } from "./helpers.js";
+import { isNode } from "./helpers.js";
 
 const yuga = base.with(customParseFormat, inputs, diff, locales, bounds, conversions, weeks);
 
@@ -114,9 +114,9 @@ describe("Factory", () => {
       expect(instance.$z).toBe("Europe/Berlin");
       expect(+instance).toBe(zoned.epochMilliseconds);
       expect(instance.hour()).toBe(3);
-      // NOTE: The zoned date time of another time zone isn't reused as the cache.
+      // NOTE: In the time zone asked for, not the parsed one's.
       expect(instance.$T?.timeZoneId).toBe("Europe/Berlin");
-      expect(yuga(zoned, {}).$T).toBe(zoned);
+      expect(yuga(zoned, {}).$T?.equals(zoned)).toBe(true);
     });
 
     it("should treat null options as none", () => {
@@ -1238,12 +1238,11 @@ describe("Time zones", () => {
     expect(yuga(null).tz("Asia/Tokyo").utcOffset()).toBeNaN();
   });
 
-  it("should read offsets without building the zoned date time", () => {
+  it("should read offsets in a time zone", () => {
     const berlin = yuga.tz("2024-05-15 10:20", "Europe/Berlin");
 
     expect(berlin.utcOffset()).toBe(120);
     expect(berlin.format("Z ZZ")).toBe("+02:00 +0200");
-    expect(cache(berlin)).toBeUndefined();
   });
 });
 
@@ -1251,7 +1250,7 @@ describe("Temporal conversions", () => {
   const zoned = Temporal.ZonedDateTime.from("2024-05-15T10:20:30.040+09:00[Asia/Tokyo]");
 
   it("should convert to a zoned date time", () => {
-    expect(yuga(zoned).toTemporal()).toBe(zoned);
+    expect(yuga(zoned).toTemporal()!.equals(zoned)).toBe(true);
     // NOTE: The system's time zone (`TZ`, `YUGA_TZ` in the nightly run).
     expect(yuga("2024-05-15 10:20").toTemporal()!.toString()).toBe(
       Temporal.PlainDateTime.from("2024-05-15T10:20")

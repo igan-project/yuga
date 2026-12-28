@@ -25,7 +25,7 @@ const optional = defineAddon<AddonConfig | undefined>((config, Yuga) => {
 // NOTE: An addon is given the class, then the factory: it needs no import of `yugajs`.
 const targets = defineAddon<undefined>((_, yugaClass, factory) => {
   const created: yuga.Yuga = yugaClass.create(0, undefined);
-  const zoned: yuga.Yuga = yugaClass.create(0, "UTC", "en", "iso8601", null);
+  const zoned: yuga.Yuga = yugaClass.create(0, "UTC", "en", "iso8601");
   const built: yuga.Yuga = new yugaClass({ parsable: 0 });
   const proto: yuga.Yuga = yugaClass.prototype;
   const same: yuga.Factory = factory;

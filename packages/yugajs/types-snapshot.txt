@@ -1951,7 +1951,7 @@ export declare class Yuga {
     readonly quarter: yuga.Yuga["quarter"];
     readonly year: yuga.Yuga["year"];
     constructor(config: yuga.Config);
-    static create: (epoch: number, zone: string | undefined, localeName?: string, chronology?: string, temporal?: Temporal.ZonedDateTime | null) => yuga.Yuga;
+    static create: (epoch: number, zone: string | undefined, localeName?: string, chronology?: string) => yuga.Yuga;
     clone(): yuga.Yuga;
     add(value: number | bigint, unit?: yuga.Unit): yuga.Yuga;
     subtract(value: number | bigint, unit?: yuga.Unit): yuga.Yuga;
@@ -2019,7 +2019,7 @@ declare namespace yuga {
         new (config: yuga.Config): yuga.Yuga<Ids>;
         readonly prototype: yuga.Yuga<Ids>;
         readonly f: yuga.Factory<Ids>;
-        create(epoch: number, zone: string | undefined, localeName?: string, chronology?: string, temporal?: Temporal.ZonedDateTime | null): yuga.Yuga<Ids>;
+        create(epoch: number, zone: string | undefined, localeName?: string, chronology?: string): yuga.Yuga<Ids>;
     }
     export interface Config {
         parsable?: Parsable | undefined;
