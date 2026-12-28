@@ -795,7 +795,8 @@ declare module "yugajs" {
        * when the rule's frequency and parts make it. The date is read as `dates` and `exclude` are:
        * in the rule's time zone, and as a day for an all-day rule. A date that isn't an occurrence
        * changes nothing, an invalid one makes an invalid rule. A cancelled occurrence still counts
-       * toward `count`.
+       * toward `count`. A rule in the system's zone reads date strings in the factory's default
+       * zone when it has one.
        *
        * @example
        *   yuga
