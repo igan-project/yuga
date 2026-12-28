@@ -1183,9 +1183,9 @@ declare namespace yuga {
      * - `w` and `d` (or `D`) move the wall clock by whole days, keeping the time of day across DST.
      * - A fraction of those units is absolute time after the whole amount (`1.5` months is a month,
      *   then 15 days of 24 hours), with a day of 24 hours, a week of 7 days, a month of 30 days and
-     *   a year of 365 days, the same as `yugajs/addons/interval`. A quarter is 3 months, a half of it
-     *   a month and 15 days, where Luxon's fraction of a quarter is of 91 days. Temporal throws for a
-     *   fraction.
+     *   a year of 365 days, the same as `yugajs/addons/interval`. A quarter is 3 months, a half of
+     *   it a month and 15 days, where Luxon's fraction of a quarter is of 91 days. Temporal throws
+     *   for a fraction.
      * - `h`, `m`, `s` and `ms` are absolute time (an hour across DST is 60 minutes later), fractions
      *   are kept to the millisecond.
      * - `us` and `ns` (`microsecond`, `nanosecond`) are absolute time too, a fraction finer than a
