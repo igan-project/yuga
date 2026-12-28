@@ -167,10 +167,10 @@ describe("Moment parity", () => {
       );
     });
 
-    it("should truncate fractional quarters (Moment rounds them)", () => {
-      // NOTE: Deviation, 1.5 quarters is 4.5 months, yuga truncates it to 4 the same as Day.js
-      // truncates fractional months, Moment rounds it to 5.
-      expect(yuga("2024-05-15").add(1.5, "Q").month()).toBe(8);
+    it("should give an invalid date for fractional quarters (Moment rounds them)", () => {
+      // NOTE: Deviation, 1.5 quarters is 4.5 months, which Moment rounds to 5. Temporal throws for a
+      // part of a month.
+      expect(yuga("2024-05-15").add(1.5, "Q").isValid()).toBe(false);
       expect(moment("2024-05-15").add(1.5, "Q").month()).toBe(9);
     });
   });
