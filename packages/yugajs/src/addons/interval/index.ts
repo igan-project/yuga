@@ -30,8 +30,7 @@ declare module "yugajs" {
      * 8601 string, a parsable up to now), an invalid one is `false`, `null` or none.
      *
      * NOTE: `splitBy` and `divideEqually` make none past 100,000 parts (millions would take seconds
-     * and as much memory), `iterate` is lazy. A step under a millisecond is none, unless it is a
-     * duration or in microseconds or nanoseconds.
+     * and as much memory), `iterate` is lazy. A step under a nanosecond is none.
      */
     export interface IntervalMembers<Ids extends string = never> {
       readonly start: yugaType.Yuga<Ids>;
@@ -566,7 +565,12 @@ const partsOf = (
 
   // NOTE: `NaN` is the only value not equal to itself. The raw parts of the duration addon
   // (`yuga.Duration` doesn't expose them).
-  return +span === +span ? (<{ $d?: Parts }>span).$d : undefined;
+  if (+span !== +span) return;
+
+  // NOTE: `$e` are the exact parts of a duration with something below a millisecond.
+  const { $d, $e } = <{ $d?: Parts; $e?: Parts }>span;
+
+  return $e ?? $d;
 };
 
 /**
@@ -586,12 +590,17 @@ const shift = (
   let time = 0;
   // NOTE: The time of the fractions of calendar parts, rounded to whole milliseconds.
   let fractions = 0;
-  // NOTE: Microseconds and nanoseconds are counted apart, a fraction of a millisecond would round.
+  // NOTE: Microseconds, nanoseconds and fractions of a millisecond are counted apart, one number
+  // with the milliseconds would round them.
   let nanoseconds = 0;
+  let below = 0;
   let calendar: Parts | undefined;
 
   for (const key in lengths) {
     const value = (parts[key] ?? 0) * n;
+
+    // NOTE: perf, most parts are missing or zero.
+    if (value === 0) continue;
 
     if (key === "us" || key === "ns") {
       nanoseconds += key === "us" ? value * 1e3 : value;
@@ -601,24 +610,24 @@ const shift = (
     const whole = lengths[key]! < day ? 0 : Math.trunc(value);
 
     if (whole) (calendar ??= {})[key] = whole;
-    if (lengths[key]! < day) time += value * lengths[key]!;
-    else fractions += (value - whole) * lengths[key]!;
+    if (lengths[key]! < day) {
+      const ms = value * lengths[key]!;
+
+      time += Math.trunc(ms);
+      below += ms - Math.trunc(ms);
+    } else fractions += (value - whole) * lengths[key]!;
   }
 
   time += Math.round(fractions);
+  nanoseconds += Math.round(below * 1e6) || 0;
 
   // NOTE: The calendar parts in one duration, its `add` moves the date once (a DST gap on the way
   // doesn't move the wall clock for the parts after it).
   const result = calendar ? moved(instance, "add", factory.duration(calendar)) : instance;
 
-  // NOTE: Under a millisecond of the time is added in nanoseconds, the same as `add` of a duration.
-  const whole = Math.trunc(time);
-
-  nanoseconds += Math.round((time - whole) * 1e6) || 0;
-
   // NOTE: perf, a whole number of calendar units has no time left to add (`NaN` is added).
   // NOTE: `result` made by the call above is a new instance nobody subscribed to.
-  const timed = whole === 0 ? result : (calendar ? through : moved)(result, "add", whole);
+  const timed = time === 0 ? result : (calendar ? through : moved)(result, "add", time);
 
   return nanoseconds === 0
     ? timed
@@ -1014,17 +1023,10 @@ class Interval {
 
     total += Math.round(fractions);
 
-    // NOTE: A step that doesn't move forward a millisecond (zero, negative or invalid) would land on
+    // NOTE: A step that doesn't move forward a nanosecond (zero, negative or invalid) would land on
     // the same instant (or never reach the end). Each step is then about `total`, every moment
     // comes after a few loops.
-    // NOTE: A step is at least a millisecond, or a nanosecond for a duration and for smaller units.
-    const fine =
-      factoryOf(start).isDuration(value) ||
-      typeof value === "string" ||
-      value instanceof Temporal.Duration ||
-      (parts && ("us" in parts || "ns" in parts));
-
-    if (!(total >= (fine ? 1e-6 : 1))) return;
+    if (!(total >= 1e-6)) return;
 
     // NOTE: perf, the n-th step is from the start (the parts multiplied by n) rather than from the
     // last one, so month ends don't drift (Jan 31, Feb 29, Mar 31 rather than Mar 29). The loop is

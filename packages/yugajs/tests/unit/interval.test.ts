@@ -2695,9 +2695,7 @@ describe("Bad input", () => {
     });
 
     it.each([
-      ["iterate(0.4, 'ms')", () => [...months.iterate(0.4, "ms")]],
       ["iterate(1e-300, 'ms')", () => [...months.iterate(1e-300, "ms")]],
-      ["iterate({ ms: 0.1 })", () => [...months.iterate({ ms: 0.1 })]],
       ["splitBy({ ms: 0.1 })", () => months.splitBy({ ms: 0.1 })],
       ["splitBy(1, 'ms')", () => months.splitBy(1, "ms")],
       ["splitBy(1, 'second')", () => months.splitBy(1, "second")],
@@ -3943,7 +3941,31 @@ describe("steps of a duration under a millisecond", () => {
     }
     expect(span.splitBy(500, "us")).toHaveLength(4);
     expect(span.splitBy(nano.duration(0))).toEqual([]);
-    expect(span.splitBy({ days: 1e-12 })).toEqual([]);
+    expect(span.splitBy({ days: 1e-15 })).toEqual([]);
+  });
+
+  it("should cut the same however the step is spelled", () => {
+    for (const parts of [
+      span.splitBy(0.5),
+      span.splitBy(0.5, "ms"),
+      span.splitBy({ ms: 0.5 }),
+      span.splitBy({ milliseconds: 0.5 }),
+      span.splitBy({ seconds: 0.0005 }),
+      span.splitBy(nano.duration(0.5)),
+    ])
+      expect(parts.map(String)).toEqual(span.splitBy(500, "us").map(String));
+
+    expect([...span.iterate(0.5)]).toHaveLength(4);
+    expect(span.splitBy(1.5)).toHaveLength(2);
+    expect(span.splitBy(1e-7)).toEqual([]);
+  });
+
+  it("should step by the nanosecond of a long duration", () => {
+    for (const step of [
+      nano.duration("PT100000H0.000000001S"),
+      nano.duration({ hours: 100_000, nanoseconds: 1 }),
+    ])
+      expect(nano.interval({ start, duration: step }).end.nanosecond()).toBe(1);
   });
 
   it("should take an instance without nanoseconds, of an older copy of the library", () => {

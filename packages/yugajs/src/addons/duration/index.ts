@@ -311,8 +311,6 @@ for (const [key, letter] of <const>[
 // NOTE: The same as Day.js's pattern, `P1Y2M3W4DT5H6M7S` with decimals and signs.
 const isoPattern =
   /^(-|\+)?P(?:([-+]?[0-9,.]*)Y)?(?:([-+]?[0-9,.]*)M)?(?:([-+]?[0-9,.]*)W)?(?:([-+]?[0-9,.]*)D)?(?:T(?:([-+]?[0-9,.]*)H)?(?:([-+]?[0-9,.]*)M)?(?:([-+]?[0-9,.]*)S)?)?$/;
-// NOTE: Seconds of seven digits and more with a fraction below a millisecond.
-const longSeconds = /^([-+]?)(\d{7,})[,.](\d{4,9})$/;
 const formatPattern = /\[([^\]]{1,256})]|YYYY|YY|Y|M{1,2}|D{1,2}|H{1,2}|m{1,2}|s{1,2}|SSS/g;
 /**
  * Rounds toward zero, `0` for `-0.5` (not `-0`).
@@ -337,6 +335,8 @@ const plain = (value: number | string): string =>
 
 // NOTE: Parts by short unit (`y M w d h m s ms`), and `ns`: the nanoseconds below a millisecond of a
 // duration given microseconds or nanoseconds. A sum with `ms` would lose them in a long one.
+// A length below a millisecond is exact as whole milliseconds and nanoseconds (see `exactOf`), never
+// as one number.
 type Parts = Partial<Record<string, number>>;
 
 // NOTE: The short unit of any spelling (`"Days"`). A duration's days are what `"date"` spells.
@@ -374,13 +374,6 @@ const msOf = (value: number, length: number): number => {
   return Math.abs(ms - whole) <= Math.abs(ms) * Number.EPSILON ? whole : ms;
 };
 
-/**
- * The milliseconds of a number of a unit (`NaN` for an unknown unit, `null` and a boolean, a bigint
- * is its number).
- *
- * NOTE: perf, out of the constructor, which stays small enough to inline, and it takes the unit as
- * `unitOf` reads it, once.
- */
 // NOTE: Whole milliseconds and nanoseconds as `split`'s, both of one sign.
 const normalized = (ms: number, ns: number): [ms: number, ns: number] => {
   let whole = ms + Math.trunc(ns / 1e6);
@@ -412,13 +405,40 @@ const exactOf = (parts: Parts): [ms: number, ns: number] => {
     rest += value - whole;
   }
 
-  return normalized(ms, Math.round(rest * 1e6) + (parts["ns"] ?? 0));
+  // NOTE: To a millionth of a nanosecond, `1e-9` seconds are one, not 1.0000000000000002.
+  return normalized(ms, Math.round(rest * 1e12) / 1e6 + (parts["ns"] ?? 0));
 };
 
-// NOTE: Whether a length is read from the parts (see `exactOf`): one of nanoseconds apart, or too
-// long for a number of milliseconds to hold them.
-const long = 2 ** 32;
+// NOTE: The end of an ISO 8601 text with seconds of seven digits and more and a fraction, a number
+// holds no nanoseconds of this many seconds.
+const longSeconds = /(\d{7,})[,.](\d{1,9})S$/;
 
+/**
+ * The parts of such a text with its seconds' digits read apart, nothing for another one.
+ */
+const exactSeconds = (text: string, parts: Parts): Parts | undefined => {
+  // NOTE: perf, a shorter text has no such seconds.
+  const match = text.length > 11 && longSeconds.exec(text);
+
+  if (!match) return;
+
+  const sign = Math.sign(parts["s"]!);
+  const digits = match[2]!.padEnd(9, "0");
+
+  return {
+    ...parts,
+    s: sign * Number(match[1]),
+    ...split(sign * Number(digits.slice(0, 3)), 0, sign * Number(digits.slice(3))),
+  };
+};
+
+/**
+ * The milliseconds of a number of a unit (`NaN` for an unknown unit, `null` and a boolean, a bigint
+ * is its number).
+ *
+ * NOTE: perf, out of the constructor, which stays small enough to inline, and it takes the unit as
+ * `unitOf` reads it, once.
+ */
 const scaled = (
   value: yugaType.DurationInput | undefined,
   key: string | null,
@@ -450,6 +470,9 @@ class Duration {
   // NOTE: perf, set once by `balance` or `assign` (no initial empty object).
   declare $ms: number;
   declare $d: Parts;
+  // NOTE: The parts that are exact, of a duration with something below a millisecond: `$d`, or
+  // `$d` with the digits of long seconds apart. `undefined` for whole milliseconds, then `$ms` is.
+  declare $e: Parts | undefined;
   // NOTE: The nominal (calendar) days, for the recurrence addon: `d` and `w` of a unit, parts or
   // ISO text, 0 for exact time, `NaN` when years or months are involved (no fixed length).
   declare $n: number;
@@ -470,56 +493,33 @@ class Duration {
     this.$locale = locale;
 
     let nominal = 0;
-    // NOTE: The nanoseconds below a millisecond of a copied duration, which its number can't hold.
-    let below = 0;
+    // NOTE: The parts of an amount one number of milliseconds can't hold.
+    let exact: Parts | undefined;
 
     // NOTE: A number of a unit is a number of milliseconds (`NaN` for an unknown unit), so is a
     // bigint.
     if (unit != null) {
-      let key = unitOf(unit, factory);
+      const key = unitOf(unit, factory);
 
-      // NOTE: A duration is milliseconds, with a fraction: microseconds and nanoseconds are one.
-      const finer = key === null && factory.$.unit(unit);
+      // NOTE: A duration has no microseconds or nanoseconds parts, they are milliseconds.
+      if (key === null) exact = finerParts(input, factory.$.unit(unit));
 
-      if (finer === "us" || finer === "ns") {
-        input = Number(input) / (finer === "us" ? 1e3 : 1e6);
-        key = "ms";
-      }
-
-      input = scaled(input, key, factory);
-      nominal = nominalOf(key, input);
+      input = exact ? 0 : scaled(input, key, factory);
+      nominal = exact ? 0 : nominalOf(key, <number>input);
     }
     // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
     else if (isDuration(input)) {
       nominal = input.$n;
-
-      if (
-        Number.isFinite(input.$ms) &&
-        (input.$d["ns"] !== undefined || Math.abs(input.$ms) >= long)
-      ) {
-        const [ms, ns] = exactOf(input.$d);
-
-        input = ms;
-        below = ns;
-      } else input = input.$ms;
+      exact = input.$e;
+      input = input.$ms;
     } else if (typeof input === "bigint") input = Number(input);
 
-    // NOTE: perf, the other inputs are parsed outside, a small constructor is inlined (and its
-    // object optimized away when unused).
-    if (input === undefined || typeof input === "number")
+    // NOTE: perf, the other inputs are parsed and the exact amounts balanced outside, a small
+    // constructor is inlined (and its object optimized away when unused).
+    if (input === undefined || typeof input === "number") {
       balance(this, input === undefined ? 0 : input);
-    else {
-      const parts = partsOf(input, factory);
-
-      assign(this, parts);
-      nominal =
-        parts && !parts["y"] && !parts["M"] ? (parts["w"] || 0) * 7 + (parts["d"] || 0) : NaN;
-    }
-
-    if (below) {
-      this.$d["ns"] = below;
-      this.$ms += below / 1e6;
-    }
+      if (exact) balanceExact(this, exact);
+    } else nominal = read(this, input, factory);
 
     this.$n = nominal;
   }
@@ -534,9 +534,10 @@ class Duration {
     const short = this.$f.$.unit(unit);
 
     // NOTE: From whole nanoseconds, 1.002003 milliseconds times 1000 is 1002.0029999999999.
-    return short === "us" || short === "ns"
-      ? Math.round(this.$ms * 1e6) / (short === "us" ? 1e3 : 1)
-      : this.$ms / lengthOf(unit, this.$f);
+    if (short === "us" || short === "ns")
+      return Math.round(this.$ms * 1e6) / (short === "us" ? 1e3 : 1);
+
+    return this.$ms / <number>lengths[short === "D" ? "d" : short!];
   }
 
   valueOf(): number {
@@ -548,45 +549,42 @@ class Duration {
     const sign = isSubtract ? -1 : 1;
     let ms: number;
     let nominal: number;
-    // NOTE: The parts of the added duration.
-    let parts: Parts | undefined;
+    // NOTE: The exact parts of the added amount, when it has something below a millisecond.
+    let fine: Parts | undefined;
 
-    const short = unit != null && this.$f.$.unit(unit);
+    // NOTE: perf, the unit read once. `null` for microseconds, nanoseconds and an unknown one.
+    const key = unit != null && unitOf(unit, this.$f);
 
     // NOTE: perf, a number of a unit (the common case) is read without the duration it makes. The
-    // constructor reads microseconds and nanoseconds, as for another input below.
-    if (unit != null && short !== "us" && short !== "ns") {
-      const scale = scaled(input, unitOf(unit, this.$f), this.$f);
+    // constructor reads the other units, as another input below.
+    if (key) {
+      const scale = scaled(input, key, this.$f);
 
       ms = scale - scale === 0 ? scale : NaN;
-      nominal = nominalOf(unitOf(unit, this.$f), scale);
+      nominal = nominalOf(key, scale);
+      if (Math.trunc(ms) !== ms) fine = { ms };
     } else {
       const other = new Own(input, unit, this.$locale, this.$f);
 
       ms = other.$ms;
       nominal = other.$n;
-      parts = other.$d;
+      fine = other.$e;
     }
 
     let total = this.$ms + ms * sign;
     let below = 0;
 
-    if (
-      Number.isFinite(total) &&
-      (this.$d["ns"] !== undefined || parts?.["ns"] !== undefined || Math.abs(total) >= long)
-    ) {
-      const [own, rest] = exactOf(this.$d);
-      const [added, more] = exactOf(parts ?? { ms });
+    // NOTE: Whole milliseconds are exact as numbers, the rest is added apart.
+    if ((this.$e || fine) && Number.isFinite(total)) {
+      const [own, rest] = exactOf(this.$e ?? this.$d);
+      const [added, more] = exactOf(fine ?? { ms });
 
       [total, below] = normalized(own + added * sign, rest + more * sign);
     }
 
     const result = new Own(total, undefined, this.$locale, this.$f);
 
-    if (below) {
-      result.$d["ns"] = below;
-      result.$ms += below / 1e6;
-    }
+    if (below) addNanoseconds(result, total, below);
 
     result.$n = this.$n + nominal * sign;
 
@@ -616,12 +614,13 @@ class Duration {
   toISOString(): string {
     if (!this.isValid()) return invalid;
 
-    const { y = 0, M = 0, w = 0, h = 0, m = 0, ms = 0, ns = 0 } = this.$d;
+    const parts = this.$e ?? this.$d;
+    const { y = 0, M = 0, w = 0, h = 0, m = 0, ms = 0, ns = 0 } = parts;
     // NOTE: Day.js's rules: weeks are days, zero parts are left out, milliseconds are decimals of
     // the seconds (to the nanosecond, the same as Temporal; Day.js rounds to the millisecond), and the sign leads the text when no part is positive. Unlike Day.js, parts of
     // different signs keep their own, so the text reads back as the same duration.
-    const d = (+this.$d["d"]! || 0) + w * 7;
-    let s = this.$d["s"] || 0;
+    const d = (+parts["d"]! || 0) + w * 7;
+    let s = parts["s"] || 0;
     // NOTE: The digits of the seconds without the sign, of those a number doesn't hold.
     let seconds: string | undefined;
 
@@ -697,7 +696,7 @@ class Duration {
   toTemporal(): Temporal.Duration | null {
     if (!this.isValid()) return null;
 
-    const { $d: d } = this;
+    const d = this.$e ?? this.$d;
     // NOTE: Numbers, a string part (`{ hours: "1" }`) would be concatenated with the spill.
     const time = [d["h"], d["m"], d["s"], d["ms"]].map((value) => +value! || 0);
     // NOTE: A fraction of hours, minutes, seconds or milliseconds spills into the next smaller part
@@ -850,6 +849,9 @@ try {
     };
 } catch {}
 
+// NOTE: From here (50 days) a number of milliseconds doesn't hold a nanosecond.
+const long = 2 ** 32;
+
 /**
  * Sets the parts as given, the total is each part's length (`NaN` for an unknown unit). No parts is
  * an invalid duration: `NaN` milliseconds.
@@ -861,9 +863,15 @@ const assign = (duration: Duration, parts: Parts | undefined): void => {
   for (const key in parts)
     total += key === "ns" ? parts[key]! / 1e6 : msOf(parts[key] ?? 0, <number>lengths[key]);
 
-  // NOTE: perf, `$ms` before `$d` the same as `balance`, one shape for every duration.
+  // NOTE: perf, `$ms`, `$d` and `$e` in the same order as `balance`, one shape for every duration.
   duration.$ms = total - total === 0 ? total : NaN;
   duration.$d = parts ?? {};
+  // NOTE: perf, a short whole number of milliseconds has nothing below one, the parts aren't read
+  // again.
+  duration.$e =
+    parts && (Math.trunc(total) !== total || Math.abs(total) >= long) && exactOf(parts)[1]
+      ? parts
+      : undefined;
 };
 
 /**
@@ -893,10 +901,16 @@ const balance = (duration: Duration, ms: number): void => {
       s: ((rest % 6e4) / 1e3) | 0,
       ms: rest % 1e3,
     };
+    duration.$e = undefined;
+  } else balanceLong(duration, ms);
+};
 
-    return;
-  }
-
+/**
+ * `balance` past 24 days or with a fraction of a millisecond.
+ *
+ * NOTE: perf, apart so `balance` is small enough to inline.
+ */
+const balanceLong = (duration: Duration, ms: number): void => {
   const y = truncate(ms / <number>lengths["y"]);
   ms %= <number>lengths["y"];
   const M = truncate(ms / <number>lengths["M"]);
@@ -910,6 +924,55 @@ const balance = (duration: Duration, ms: number): void => {
   const s = truncate(ms / 1e3);
 
   duration.$d = { y, M, d, h, m, s, ms: ms % 1e3 };
+  duration.$e =
+    Math.trunc(duration.$ms) !== duration.$ms && exactOf(duration.$d)[1] ? duration.$d : undefined;
+};
+
+// NOTE: The nanoseconds of a balanced duration of `ms` whole milliseconds, in its `ms` part, which
+// is under a second and so holds them.
+const addNanoseconds = (duration: Duration, ms: number, ns: number): void => {
+  const parts = duration.$d;
+
+  parts["ms"] = (parts["ms"] ?? 0) + ns / 1e6;
+  duration.$ms = ms + ns / 1e6;
+  duration.$e = parts;
+};
+
+// NOTE: Balances the length of exact parts, one number of milliseconds can't hold it.
+const balanceExact = (duration: Duration, parts: Parts): void => {
+  const [ms, ns] = exactOf(parts);
+
+  balance(duration, ms);
+  if (ns) addNanoseconds(duration, ms, ns);
+};
+
+// NOTE: The exact parts of a number of microseconds or nanoseconds, nothing for another unit.
+const finerParts = (
+  input: yugaType.DurationInput | undefined,
+  unit: string | null | undefined
+): Parts | undefined => {
+  if (unit !== "us" && unit !== "ns") return;
+
+  const number = Number(input);
+  const per = unit === "us" ? 1e3 : 1e6;
+
+  return { ms: Math.trunc(number / per), ns: Math.round((number % per) * (1e6 / per)) };
+};
+
+/**
+ * Sets the parts of an object, a string or a `Temporal.Duration`, gives its nominal days.
+ */
+const read = (
+  duration: Duration,
+  input: yugaType.DurationInput,
+  factory: yugaType.Factory
+): number => {
+  const parts = partsOf(input, factory);
+
+  assign(duration, parts);
+  if (parts && typeof input === "string") duration.$e = exactSeconds(input, parts) ?? duration.$e;
+
+  return parts && !parts["y"] && !parts["M"] ? (parts["w"] || 0) * 7 + (parts["d"] || 0) : NaN;
 };
 
 /**
@@ -1007,17 +1070,6 @@ const partsOf = (
     m: at(7),
     s: at(8),
   };
-  // NOTE: A number holds no nanoseconds of this many seconds, their digits are read apart.
-  const precise = match[8] && longSeconds.exec(match[8]);
-
-  if (precise) {
-    const own = precise[1] === "-" ? -sign : sign;
-    const digits = precise[3]!.padEnd(9, "0");
-
-    parts["s"] = own * Number(precise[2]);
-    Object.assign(parts, split(own * Number(digits.slice(0, 3)), 0, own * Number(digits.slice(3))));
-  }
-
   return parts;
 };
 
@@ -1156,6 +1208,7 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
           : Object.assign(Object.create(Own.prototype), {
               $ms: value.$ms,
               $d: value.$d,
+              $e: value.$e,
               $n: value.$n,
               $locale: value.$locale,
             });
@@ -1187,13 +1240,15 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * copies.
      */
     yuga.$.handlers.set(Own, {
-      add(instance, { $d: d }: Duration, sign) {
-        const time =
+      add(instance, { $d, $e }: Duration, sign) {
+        const d = $e ?? $d;
+        let time =
           (msOf(d["h"] || 0, 36e5) +
             msOf(d["m"] || 0, 6e4) +
             msOf(d["s"] || 0, 1e3) +
             (d["ms"] || 0)) *
           sign;
+        let nanoseconds = 0;
         const y = (d["y"] || 0) * sign;
         const M = (d["M"] || 0) * sign;
         const w = (d["w"] || 0) * sign;
@@ -1203,11 +1258,18 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
         if (y % 1 || M % 1 || w % 1 || days % 1) return instance.add(NaN);
 
         const moved = moveDate(instance, y, M, w * 7 + days);
-        // NOTE: Under a millisecond is added in nanoseconds, and truncated toward zero the same for
-        // `add` and `subtract` (core floors an epoch with a fraction).
-        const nanoseconds = Math.round((time % 1) * 1e6) + (d["ns"] || 0) * sign;
 
-        return nanoseconds ? moved.add(Math.trunc(time)).add(nanoseconds, "ns") : moved.add(time);
+        // NOTE: Under a millisecond is added in nanoseconds, apart from the whole milliseconds, the
+        // same for `add` and `subtract` (core floors an epoch with a fraction).
+        if ($e) {
+          const { h, m, s, ms, ns } = <Record<string, number>>d;
+          const [whole, rest] = exactOf({ h, m, s, ms, ns });
+
+          time = whole * sign;
+          nanoseconds = Math.round(rest) * sign;
+        }
+
+        return nanoseconds ? moved.add(time).add(nanoseconds, "ns") : moved.add(time);
       },
     });
   },

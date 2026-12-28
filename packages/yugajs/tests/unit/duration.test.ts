@@ -7,6 +7,7 @@ import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { lengths } from "@/internal.js";
 import { duration } from "@/addons/duration/index.js";
 import { setters } from "@/addons/setters/index.js";
+import { conversions } from "@/addons/conversions/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import dayjs from "dayjs";
 import dayjsDuration from "dayjs/plugin/duration.js";
@@ -2006,5 +2007,183 @@ describe("a date moved by a duration with a fraction of a millisecond", () => {
     const nano = core.with(duration);
 
     expect(nano.utc(0).add(nano.duration(1.5)).toISOString()).toBe("1970-01-01T00:00:00.0015Z");
+  });
+});
+
+describe("the nanoseconds of a duration of any length", () => {
+  const nano = core.with(duration);
+  const long = nano.duration("P1000DT0.000000001S");
+
+  it("should stay when long amounts cancel", () => {
+    for (const left of [
+      long.subtract(1000, "day"),
+      long.subtract({ days: 1000 }),
+      long.add(nano.duration({ days: -1000 })),
+      long.clone().subtract(1000, "day"),
+      long.locale("fr").subtract(1000, "day"),
+    ]) {
+      expect(left.toISOString()).toBe("PT0.000000001S");
+      expect(left.as("ns")).toBe(1);
+    }
+
+    expect(nano.duration("P100DT0.0000001S").subtract(100, "day").toISOString()).toBe(
+      "PT0.0000001S"
+    );
+  });
+
+  it("should move a date by them", () => {
+    for (const value of [
+      nano.duration("PT100000H0.000000001S"),
+      nano.duration({ hours: 100_000, nanoseconds: 1 }),
+      nano.duration("PT100000H0.000000001S").clone(),
+    ]) {
+      expect(nano.utc(0).add(value).nanosecond()).toBe(1);
+      expect(nano.utc(0).subtract(value).nanosecond()).toBe(999);
+    }
+  });
+
+  // NOTE: The getters and tokens read the parts, as a number holds them.
+  it("should read the parts of long seconds as before", () => {
+    for (const [text, seconds] of <const>[
+      ["PT1234567.123S", 1_234_567.123],
+      ["PT1234567.1234S", 1_234_567.1234],
+      ["-PT1234567.123456789S", -1_234_567.123_456_789],
+    ]) {
+      const value = nano.duration(text);
+
+      expect(value.seconds()).toBe(seconds);
+      expect(value.format("s SSS")).toBe(`${seconds} 000`);
+      expect(value.toISOString()).toBe(text);
+      expect(value.clone().toISOString()).toContain(text.slice(text.indexOf(".")));
+    }
+
+    expect(nano.duration("PT1234567.1234S").milliseconds()).toBeCloseTo(123.4, 6);
+  });
+});
+
+describe("durations against bigint nanoseconds", () => {
+  const nano = core.with(duration, conversions);
+  const msPerDay = 86_400_000n;
+  // NOTE: The fixed lengths of the parts of a duration, in nanoseconds.
+  const sizes: Record<string, bigint> = {
+    Y: 365n * msPerDay * 1_000_000n,
+    M: 2_628_000_000n * 1_000_000n,
+    D: msPerDay * 1_000_000n,
+    H: 3_600_000_000_000n,
+    m: 60_000_000_000n,
+    S: 1_000_000_000n,
+  };
+  const abs = (value: bigint): bigint => (value < 0n ? -value : value);
+  // NOTE: ISO 8601 text of one sign for all parts, or a sign per part.
+  const read = (text: string): bigint => {
+    const [, lead, date = "", time = ""] = /^(-?)P([^T]*)(?:T(.*))?$/.exec(text)!;
+    let total = 0n;
+
+    for (const [part, unit] of [
+      ...[...date.matchAll(/(-?[\d.]+)([YMD])/g)].map((match) => <const>[match[1]!, match[2]!]),
+      ...[...time.matchAll(/(-?[\d.]+)([HMS])/g)].map(
+        (match) => <const>[match[1]!, match[2] === "M" ? "m" : match[2]!]
+      ),
+    ]) {
+      const [whole, fraction = ""] = part.replace("-", "").split(".");
+      const value =
+        BigInt(whole!) * sizes[unit]! +
+        (BigInt(fraction.padEnd(9, "0")) * sizes[unit]!) / 1_000_000_000n;
+
+      total += part.startsWith("-") ? -value : value;
+    }
+
+    return lead ? -total : total;
+  };
+  const text = (value: bigint): string => {
+    const size = abs(value);
+    const day = sizes["D"]!;
+
+    return `${value < 0n ? "-" : ""}P${size / day}DT${(size % day) / 1_000_000_000n}.${String(
+      size % 1_000_000_000n
+    ).padStart(9, "0")}S`;
+  };
+  // NOTE: Whole milliseconds and nanoseconds of one sign, both exact as numbers.
+  const apart = (value: bigint): [number, number] => [
+    Number(value / 1_000_000n),
+    Number(value % 1_000_000n),
+  ];
+  const century = 100n * 365n * msPerDay * 1_000_000n;
+  // NOTE: From a nanosecond to 100,000 years, of either sign.
+  const amount = fc
+    .tuple(
+      fc.constantFrom(
+        1000n,
+        1_000_000n,
+        1_000_000_000n,
+        sizes["D"]!,
+        century / 100n,
+        century,
+        century * 1000n
+      ),
+      fc.bigInt({ min: -1_000_000_000_000n, max: 1_000_000_000_000n })
+    )
+    .map(([scale, value]) => (scale * value) / 1_000_000_000_000n);
+  const made = fc
+    .tuple(amount, fc.constantFrom("object", "text", "seconds"))
+    .map(([value, way]) => {
+      const [milliseconds, nanoseconds] = apart(value);
+
+      if (way === "object") return <const>[value, nano.duration({ milliseconds, nanoseconds })];
+      if (way === "text") return <const>[value, nano.duration(text(value))];
+
+      const size = abs(value);
+      const sign = value < 0n ? "-" : "";
+
+      return <const>[
+        value,
+        nano.duration(
+          `${sign}PT${size / 1_000_000_000n}.${String(size % 1_000_000_000n).padStart(9, "0")}S`
+        ),
+      ];
+    });
+
+  const same = (result: yugaType.Duration<"duration">, value: bigint): void => {
+    expect(read(result.toISOString())).toBe(value);
+    expect(read(result.toJSON()!)).toBe(value);
+    expect(read(nano.duration(result.toISOString()).toISOString())).toBe(value);
+    expect(read(result.clone().locale("fr").toISOString())).toBe(value);
+
+    for (const [unit, size] of <const>[
+      ["ns", 1],
+      ["us", 1e3],
+      ["ms", 1e6],
+      ["d", 864e11],
+    ]) {
+      const expected = Number(value) / size;
+
+      expect(Math.abs(result.as(unit) - expected)).toBeLessThanOrEqual(Math.abs(expected) * 1e-14);
+    }
+  };
+
+  test.prop([made, made], { numRuns: 500 })(
+    "should add, subtract and compare exactly",
+    ([a, first], [b, second]) => {
+      same(first, a);
+      same(first.add(second), a + b);
+      same(first.subtract(second), a - b);
+      same(first.add(second).subtract(first), b);
+      same(first.subtract(first).add(second), b);
+
+      const [milliseconds, nanoseconds] = apart(b);
+
+      same(first.add({ milliseconds, nanoseconds }), a + b);
+      same(first.add(nanoseconds, "ns").add(milliseconds, "ms"), a + b);
+      expect(
+        first.valueOf() < second.valueOf() ? a <= b : first.valueOf() === second.valueOf() || a >= b
+      ).toBe(true);
+    }
+  );
+
+  test.prop([made], { numRuns: 500 })("should move a date exactly", ([value, span]) => {
+    const start = nano.utc(0);
+
+    expect(start.add(span).toInstant()!.epochNanoseconds).toBe(value);
+    expect(start.subtract(span).toInstant()!.epochNanoseconds).toBe(-value);
   });
 });
