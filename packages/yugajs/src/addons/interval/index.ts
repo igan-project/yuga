@@ -1365,20 +1365,20 @@ const wire = (rule: object): void => {
 
       // NOTE: Not before the earliest date, a look-back of the longest duration would be unreadable.
       const back = Math.max(-8.64e15, start - ms - (days ? (days + 1) * day : 0));
-      const list = this.iterate(back);
-      // NOTE: The longer ones from before the look-back go first.
-      const instances = own
-        ? (function* () {
-            yield* occurrences.$o(back, least);
-            yield* list;
-          })()
-        : list;
+      // NOTE: The longer ones from before the look-back go first. A rule without a duration has
+      // intervals for the occurrences with their own length only, a walk over the others could be
+      // endless.
+      const instances = !span
+        ? occurrences.$o(end + 1, least)
+        : own
+          ? (function* (list) {
+              yield* occurrences.$o(back, least);
+              yield* list;
+            })(this.iterate(back))
+          : this.iterate(back);
 
       for (const instance of instances) {
         if (instance.$e > end || (instance.$e === end && !inclusive)) break;
-        // NOTE: A rule without a duration has intervals for the occurrences with their own only.
-        if (!span && !own!.has(instance.$e)) continue;
-
         // NOTE: Not past the latest date, the end of a long duration is the end of time.
         const finish = Math.min(occurrences.$f(<yugaType.Yuga<Id>>instance), 8.64e15);
 

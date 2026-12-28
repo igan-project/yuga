@@ -3220,6 +3220,25 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(starts(single)).toEqual(["2024-05-16 23:00+02:00"]);
   });
 
+  it("should read only the overridden occurrences of a rule without a duration", () => {
+    const start = yuga.tz("2024-01-01 09:00", "Europe/Paris");
+    const sparse = yuga.recurrence(
+      {
+        frequency: "secondly",
+        overrides: [
+          { date: start.add(1, "second"), duration: "PT1H" },
+          { date: start.add(1, "day"), duration: "PT1H" },
+        ],
+      },
+      start
+    );
+
+    // NOTE: A walk over every second to the year 9999 would take days.
+    expect(sparse.intervals(start, "9999-01-01")).toHaveLength(2);
+    expect(sparse.intervals(start, start.add(1, "day"))).toHaveLength(1);
+    expect(sparse.intervals(start, start.add(1, "day"), true)).toHaveLength(2);
+  });
+
   it("should have none without a duration, and for a range it can't read", () => {
     const bare = rule.with({ duration: null });
 
