@@ -29,7 +29,7 @@
   "addons/localized-format": 1300,
   "addons/min-max": 290,
   "addons/observable": 1750,
-  "addons/parse-format": 2550,
+  "addons/parse-format": 2850,
   "addons/parse-zone": 500,
   "addons/pre-parse-post-format": 190,
   "addons/precise-diff": 2000,

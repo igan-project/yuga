@@ -597,7 +597,7 @@ describe("parseFormat", () => {
       ["a[]b 2024-01-15", "[a][[]][b] YYYY-MM-DD"],
       ["14h30", "H[h]mm", "fr"],
       ["12h05", "H[h]mm", "fr"],
-      ["3月15", "H[月]mm", "ja"],
+      ["3月15", "M[月]D", "ja"],
       ["2024-01-15 14 30", "YYYY-MM-DD H mm"],
       ["2024-01-15 14 05 09", "YYYY-MM-DD H mm ss"],
       ["2024-01-15 1 2 3 4", "YYYY-MM-DD H m s 4"],
@@ -1016,5 +1016,55 @@ describe("The words of a locale's own long and medium dates", () => {
     await yuga.locale("he");
 
     expect(yuga.parseFormat("4 בינואר 2026", { locale: "he" })).toBeNull();
+  });
+});
+
+describe("Dates whose numbers are followed by 年, 月 and 日", () => {
+  const marked = yuga.with(localizedFormat);
+  const days = Array.from({ length: 366 }, (_, day) =>
+    new Date(Date.UTC(2024, 0, 1 + day)).toISOString().slice(0, 10)
+  );
+
+  it.each([
+    "zh-CN",
+    "zh-TW",
+    "zh-HK",
+    "zh-MO",
+    "zh-Hant-HK",
+    "zh-Hans-HK",
+    "zh-Hant-MO",
+    "ja",
+    "ko",
+  ])("reads every day of a year back from LL in %s", async (tag) => {
+    const local = await marked.locale(tag);
+    const wrong = days.filter((day) => {
+      const text = local.utc(day).format("LL");
+      const format = local.parseFormat(text);
+
+      return format === null || local.utc(text, format).format("YYYY-MM-DD") !== day;
+    });
+
+    expect(wrong).toEqual([]);
+  });
+
+  it.each([
+    ["2024年1月4日", "YYYY[年]M[月]D[日]"],
+    ["2024 年 1 月 4 日", "YYYY [年] M [月] D [日]"],
+    ["2024年10月11号", "YYYY[年]M[月]D[号]"],
+    ["1月4日", "M[月]D[日]"],
+    ["24年1月4日", "YY[年]M[月]D[日]"],
+    ["2024年1月", "YYYY[年]M[月]"],
+    ["4日 09:05", "D[日] HH:mm"],
+  ])("reads %s the same in every order", async (text, format) => {
+    const local = await marked.locale("zh-HK");
+
+    for (const preferredOrder of ["MDY", "DMY", "YMD"] as const)
+      expect(local.parseFormat(text, { preferredOrder })).toBe(format);
+  });
+
+  it("keeps the locale's order for dates with slashes", async () => {
+    const local = await marked.locale("zh-HK");
+
+    expect(local.parseFormat("4/1/2024")).toBe("D/M/YYYY");
   });
 });

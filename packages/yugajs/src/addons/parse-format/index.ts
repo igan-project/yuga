@@ -37,6 +37,8 @@ declare module "yugajs" {
            * - Numbers are guessed from their size and place, `"2014-09-04"` is `YYYY-MM-DD` and
            *   `"31/12/2013"` is `DD/MM/YYYY`. Dates that could be either order (`"03/04/2024"`)
            *   follow `options.preferredOrder`, the locale's order by default.
+           * - A number with 年, 月 or 日 (or 号, 년, 월, 일) after it is that part, whatever the order
+           *   (`"2024年1月4日"` is `YYYY[年]M[月]D[日]`).
            * - Other words are literals in brackets (`"Thursday at 9:20pm"` is `dddd [at] h:mma`), `T`
            *   between a date and a time stays as is.
            * - A number of 10 or 13 digits (with its `-`) is `X` or `x`, which
@@ -84,6 +86,12 @@ const REACH = /\P{Case_Ignorable}/gu;
  * A number right before a position (spaces, commas and dots between).
  */
 const AFTER_NUMBER = /(?<=\d[\s,.]*)/y;
+
+/**
+ * The character after a number that says what it is in Chinese, Japanese and Korean: a year (the
+ * 1st group), a month (the 2nd) or a day, with one space at most.
+ */
+const MARK = /\s?(?:([年년])|([月월])|[日号號일])/y;
 
 /**
  * Text between the parts, a `[` is a literal in brackets (`"[[]"`), the format has no other way.
@@ -160,6 +168,8 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
       let reach: RegExpExecArray | null = null;
       let reachFrom = Infinity;
       let named = -1;
+      // NOTE: A number that is a month by the character after it.
+      let numbered = -1;
       let year = -1;
       let day = false;
       let dated = false;
@@ -367,6 +377,8 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
           const ordinal = `${data.ordinal(+all!)}`.replace(/^\[|]$/g, "");
           const suffix = ordinal.slice(`${+all!}`.length);
           const meridian = meridiem(end);
+          MARK.lastIndex = end;
+          const mark = all!.length < 3 ? MARK.exec(text) : null;
 
           if (all!.length === 4 || (quote && all!.length === 2)) {
             part = all!.length === 4 ? "YYYY" : "YY";
@@ -380,6 +392,15 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
             part = "Do";
             day = true;
             regex.lastIndex = end + suffix.length;
+          } else if (mark?.[2]) {
+            part = pad(all!, "M");
+            numbered = parts.length;
+          } else if (mark && !mark[1]) {
+            part = pad(all!, "D");
+            day = dated = true;
+          } else if (mark && all!.length === 2) {
+            part = "YY";
+            year = parts.length;
           } else if (all!.length < 3 && meridian) {
             part = pad(all!, "h") + meridian[0];
             regex.lastIndex = end + meridian[1];
@@ -389,8 +410,12 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
             after = true;
           }
         } else {
-          // NOTE: A name right after a number is a unit (Japanese "5月", "15日"), not a name.
-          const found = /\d/.test(text[match.index - 1] ?? "") ? undefined : nameAt(match.index);
+          // NOTE: A name right after a number is a unit (Japanese "5月", "15日"), not a name, and a
+          // lone mark of a month or a day after a space too ("4 日").
+          const unit =
+            /\d$/.test(text.slice(match.index - 1, match.index)) ||
+            (/^[月日월일]$/.test(all!) && /\d\s$/.test(text.slice(match.index - 2, match.index)));
+          const found = unit ? undefined : nameAt(match.index);
 
           if (
             found &&
@@ -420,6 +445,9 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       parts.push(literal(text.slice(last)));
 
+      // NOTE: A month by its number places the other numbers as a month name does.
+      const monthAt = named > -1 ? named : numbered;
+
       // NOTE: The numbers left, with what is known now. After a complete date, an hour. With a month
       // name the day (before it, or the first after it when more follows, a year or not), then the
       // year, and an hour for the rest. Without one, a year with the month (`05 2015`) and an hour.
@@ -427,10 +455,18 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const digits = parts[at]!;
         let letter: string | undefined;
 
-        if (dated || (named > -1 && day && year > -1)) {
+        if (dated || (monthAt > -1 && day && year > -1)) {
           letter = "Hms"[clock++];
-        } else if (named > -1) {
-          if (!day && (at < named || n < free.length - 1 || year > at || digits.length < 2)) {
+        } else if (monthAt > -1) {
+          // NOTE: After a month by its number, what can be a day is one ("3月15").
+          if (
+            !day &&
+            (at < monthAt ||
+              n < free.length - 1 ||
+              year > at ||
+              digits.length < 2 ||
+              (named < 0 && +digits < 32))
+          ) {
             letter = "D";
             day = true;
           } else if (year < 0 && digits.length > 1) {
