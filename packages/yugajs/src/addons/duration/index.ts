@@ -340,7 +340,8 @@ type Parts = Partial<Record<string, number>>;
 const unitOf = (unit: string, factory: yugaType.Factory): string | null => {
   const short = factory.$.unit(unit);
 
-  return short === "D" ? "d" : short;
+  // NOTE: A duration has no microseconds or nanoseconds.
+  return short === "D" ? "d" : short === "us" || short === "ns" ? null : short;
 };
 
 // NOTE: The length of any spelling of a unit, normalized the same as the methods'.

@@ -470,9 +470,7 @@ export class Yuga {
 
   clone(): yuga.Yuga {
     // NOTE: Copying the caches skips the cascade, instances are immutable so they still match.
-    const instance = <Writable>(
-      classOf(this).create(this.$e, this.$z, this.$l, this.$k, this.$n)
-    );
+    const instance = <Writable>classOf(this).create(this.$e, this.$z, this.$l, this.$k, this.$n);
 
     instance.$c = (<Writable>(<yuga.Yuga>this)).$c;
     // NOTE: Instances are immutable, a clone has the same caches.

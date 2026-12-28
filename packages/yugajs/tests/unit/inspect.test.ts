@@ -109,3 +109,11 @@ describe("Inspect in production", () => {
     expect(inspect(full.recurrence("FREQ=DAILY"))).toMatch(/^Recurrence</);
   });
 });
+
+describe("Inspect of a date with nanoseconds", () => {
+  it("should print the digits it has", () => {
+    expect(inspect(yuga.utc("2024-05-15T10:20:30.040000500Z"))).toBe(
+      "Yuga<2024-05-15T10:20:30.0400005+00:00 UTC>"
+    );
+  });
+});
