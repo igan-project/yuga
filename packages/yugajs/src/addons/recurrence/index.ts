@@ -2656,8 +2656,15 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: The moment of a date a query takes: a wall-clock value (a string without an offset) is
       // read in the rule's time zone, the start's, as `dates`, `exclude` and `until` are. `NaN` for a
       // date it can't read, and for an invalid rule. The interval addon's `intervals` reads through it.
-      $q(date: yugaType.Parsable<Id> | undefined): number {
-        return this.$r ? epochIn(date, this.options.start.$z) : NaN;
+      // NOTE: Occurrences are whole seconds, so a moment with microseconds or nanoseconds is between
+      // two milliseconds: `up` gives the one after it, for a bound that is at or after it (`>=`,
+      // or `<` as its end), without it the one before.
+      $q(date: yugaType.Parsable<Id> | undefined, up?: boolean): number {
+        if (!this.$r) return NaN;
+
+        const moment = factory.tz(date, this.options.start.$z);
+
+        return moment.$e + (up && moment.$n ? 1 : 0);
       }
 
       duration(): yugaType.RuleDuration<Id> | null {
@@ -2693,7 +2700,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         inclusive?: boolean,
         options?: { decided?: boolean | undefined }
       ): yugaType.Yuga<Id> | null | yugaType.RecurrenceFind<Id> {
-        const from = this.$q(after);
+        const from = this.$q(after, inclusive);
         let date: yugaType.Yuga<Id> | null = null;
 
         retry(this, (rule) => {
@@ -2729,7 +2736,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         options?: { decided?: boolean | undefined }
       ): yugaType.Yuga<Id> | null | yugaType.RecurrenceFind<Id> {
         // NOTE: The last occurrence before `to` (excluded).
-        const to = this.$q(before) + +!!inclusive;
+        const to = this.$q(before, !inclusive) + +!!inclusive;
         let result: yugaType.Yuga<Id> | undefined;
 
         cut = false;
@@ -2800,8 +2807,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         startIncluded: boolean,
         endIncluded: boolean
       ): yugaType.Yuga<Id>[] {
-        const start = this.$q(from);
-        const end = this.$q(to);
+        const start = this.$q(from, startIncluded);
+        const end = this.$q(to, !endIncluded);
         const result: yugaType.Yuga<Id>[] = [];
 
         cut = false;
@@ -2848,7 +2855,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       iterate(from?: yugaType.Parsable<Id>): Generator<yugaType.Yuga<Id>, void, undefined> {
-        return stream(this, from === undefined ? -Infinity : this.$q(from));
+        return stream(this, from === undefined ? -Infinity : this.$q(from, true));
       }
 
       [Symbol.iterator](): Generator<yugaType.Yuga<Id>, void, undefined> {
@@ -2856,7 +2863,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       contains(date: yugaType.Parsable<Id>, unit?: yugaType.Unit | "isoWeek"): boolean {
-        const epoch = this.$q(date);
+        if (!this.$r) return false;
+
+        const moment = factory.tz(date, this.options.start.$z);
+        const epoch = moment.$e;
 
         if (epoch !== epoch) return false;
 
@@ -2864,13 +2874,17 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         let first = epoch;
         let last = epoch;
+        // NOTE: The microseconds and nanoseconds left of the moment, or of the start of its unit.
+        let rest = moment.$n;
 
         if (unit != null) {
           // NOTE: The unit of the date in the rule's time zone and locale (`NaN` for a unit it can't
           // read).
-          const day = Yuga.create(epoch, $z, $l, "iso8601");
+          const day = Yuga.create(epoch, $z, $l, "iso8601", moment.$n);
+          const unitStart = day.startOf(unit);
 
-          first = day.startOf(unit).$e;
+          first = unitStart.$e;
+          rest = unitStart.$n;
           last = day.endOf(unit).$e;
 
           if (first !== first || last !== last) return false;
@@ -2882,7 +2896,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: Occurrences of no length: the first one at or after the start of the unit is in it
         // when it isn't after its end (or at the date itself, without a unit).
         if (!days && !ms) {
-          for (const instance of stream(rule, first)) return instance.$e <= last;
+          for (const instance of stream(rule, rest ? first + 1 : first)) return instance.$e <= last;
 
           return false;
         }

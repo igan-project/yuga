@@ -1476,3 +1476,35 @@ describe("diff(…, { exact: true }) against Temporal's total", () => {
     }
   });
 });
+
+describe("microseconds and nanoseconds", () => {
+  const a = yuga.utc("2024-05-15T10:00:00.000Z");
+  const b = yuga.utc("2024-05-15T10:00:01.000000001Z");
+
+  it("should round them by the rounding mode, not drop them", () => {
+    const milliseconds = (roundingMode: "ceil" | "trunc") =>
+      b.preciseDiff(a, { smallest: "millisecond", roundingMode }).as("ms");
+
+    expect(milliseconds("ceil")).toBe(1001);
+    expect(milliseconds("trunc")).toBe(1000);
+    expect(b.preciseDiff(a, { smallest: "second", roundingMode: "ceil" }).as("ms")).toBe(2000);
+  });
+
+  it("should give whole seconds of the exact difference in the object", () => {
+    const x = yuga.utc("2024-05-15T10:00:01.000Z");
+    const w = yuga.utc("2024-05-15T10:00:00.000999999Z");
+
+    expect(x.preciseDiff(w, true)).toMatchObject({ seconds: 0, firstDateWasLater: true });
+    expect(w.preciseDiff(x, true)).toMatchObject({ seconds: 0, firstDateWasLater: false });
+  });
+
+  it("should count whole days and months to the nanosecond in the exact diff", () => {
+    const from = yuga.utc("2024-05-15T10:00:00.000000100Z");
+    const short = yuga.utc("3024-05-15T10:00:00.000000099Z");
+
+    expect(short.diff(from, "M", { exact: true })).toBe(11_999);
+    expect(from.add(3, "d").subtract(1, "ns").diff(from, "d", { exact: true })).toBe(2);
+    expect(from.add(3, "d").diff(from, "d", { exact: true })).toBe(3);
+    expect(from.subtract(1, "ns").diff(from, "d", { exact: true, float: true })).toBeLessThan(0);
+  });
+});

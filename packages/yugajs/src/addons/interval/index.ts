@@ -337,7 +337,12 @@ type Id = "interval" | "duration" | "diff" | "bounds" | "format" | "locales";
 
 type Factory = yugaType.Factory<Id>;
 
-type Bounds = [start: number, end: number];
+/**
+ * A moment: a date, or its two fields.
+ */
+type Moment = { readonly $e: number; readonly $n: number };
+
+type Bounds = [start: Moment, end: Moment];
 
 // NOTE: The parts of a duration by short unit (`y M w d h m s ms`).
 type Parts = Record<string, number>;
@@ -351,8 +356,38 @@ const factoryOf = (instance: yugaType.Yuga<Id>): Factory => instance.constructor
 /**
  * An instance at an epoch in the time zone, locale and chronology of another.
  */
-const at = ({ $z, $l, $k, constructor }: yugaType.Yuga<Id>, epoch: number): yugaType.Yuga<Id> =>
-  constructor.create(epoch, $z, $l, $k);
+const at = (
+  { $z, $l, $k, constructor }: yugaType.Yuga<Id>,
+  epoch: number,
+  nanoseconds?: number
+): yugaType.Yuga<Id> => constructor.create(epoch, $z, $l, $k, nanoseconds);
+
+const never: Moment = { $e: NaN, $n: 0 };
+
+/**
+ * Negative, 0 or positive as `a` is before, at or after `b`, `NaN` with an invalid one.
+ */
+const order = (a: Moment, b: Moment): number => (a.$e === b.$e ? a.$n - b.$n : a.$e - b.$e);
+
+const earlier = (a: Moment, b: Moment): Moment => {
+  const apart = order(a, b);
+
+  return apart <= 0 ? a : apart > 0 ? b : never;
+};
+
+const later = (a: Moment, b: Moment): Moment => {
+  const apart = order(a, b);
+
+  return apart >= 0 ? a : apart < 0 ? b : never;
+};
+
+// NOTE: perf, a number isn't made into a date.
+const momentOf = (factory: Factory, date: yugaType.Parsable<Id>): Moment =>
+  factory.isYuga(date)
+    ? date
+    : typeof date === "number" || date instanceof Date
+      ? { $e: factory.$.epoch(date), $n: 0 }
+      : factory(date);
 
 /**
  * The instance in a factory: one of its own is kept, an instance of another factory (or anything
@@ -392,7 +427,8 @@ const day = 864e5;
  */
 const hoursOf = ({ start, end }: Interval): number | undefined => {
   const from = start.$e;
-  const to = end.$e;
+  // NOTE: An end with microseconds or nanoseconds is inside the millisecond, which counts.
+  const to = end.$n ? end.$e + 1 : end.$e;
 
   // NOTE: Probes a day apart (more for a long interval, up to 1e4) find the transitions, no two
   // are less than two days apart. Past a week of stride (190 years) the count is the elapsed one.
@@ -495,6 +531,8 @@ const lengths: Parts = {
   m: 6e4,
   s: 1e3,
   ms: 1,
+  us: 1e-3,
+  ns: 1e-6,
 };
 
 /**
@@ -515,7 +553,7 @@ const partsOf = (
 
     // NOTE: A quarter is 3 months, a date a day (Day.js's `add`). An unknown unit is none.
     // NOTE: A duration has no microseconds or nanoseconds, they are unknown here.
-    return key && key !== "us" && key !== "ns"
+    return key
       ? key === "q"
         ? { M: number * 3 }
         : { [key === "D" ? "d" : key]: number }
@@ -545,10 +583,18 @@ const shift = (
   if (!parts) return at(instance, NaN);
 
   let time = 0;
+  // NOTE: Microseconds and nanoseconds are counted apart, a fraction of a millisecond would round.
+  let nanoseconds = 0;
   let calendar: Parts | undefined;
 
   for (const key in lengths) {
     const value = (parts[key] ?? 0) * n;
+
+    if (key === "us" || key === "ns") {
+      nanoseconds += key === "us" ? value * 1e3 : value;
+      continue;
+    }
+
     const whole = lengths[key]! < day ? 0 : Math.trunc(value);
 
     if (whole) (calendar ??= {})[key] = whole;
@@ -561,7 +607,11 @@ const shift = (
 
   // NOTE: perf, a whole number of calendar units has no time left to add (`NaN` is added).
   // NOTE: `result` made by the call above is a new instance nobody subscribed to.
-  return time === 0 ? result : (calendar ? through : moved)(result, "add", Math.round(time));
+  const timed = time === 0 ? result : (calendar ? through : moved)(result, "add", Math.round(time));
+
+  return nanoseconds === 0
+    ? timed
+    : (timed === instance ? moved : through)(timed, "add", nanoseconds, "ns");
 };
 
 /**
@@ -658,28 +708,35 @@ const bounds = (
   unit?: yugaType.Unit | "isoWeek",
   reference = start
 ): Bounds => {
-  if (!(start.$e <= end.$e)) return [NaN, NaN];
-  if (unit == null) return [start.$e, end.$e];
+  if (!(order(start, end) <= 0)) return [never, never];
+  if (unit == null) return [start, end];
 
   // NOTE: Units are in the zone and locale of the interval compared against, the same as `isSame`.
   if (reference.$z !== start.$z || reference.$l !== start.$l || reference.$k !== start.$k) {
-    start = at(reference, start.$e);
-    end = at(reference, end.$e);
+    start = at(reference, start.$e, start.$n);
+    end = at(reference, end.$e, end.$n);
   }
 
   // NOTE: Through the prototype, so an `observable` instance the caller passed in isn't notified of values
   // it never asked for.
-  const last = through(end, "startOf", unit).$e;
+  const last = through(end, "startOf", unit);
 
   return [
-    through(start, "startOf", unit).$e,
-    last === end.$e ? last : through(end, "endOf", unit).$e + 1,
+    through(start, "startOf", unit),
+    order(last, end) === 0 ? last : following(end, last, unit),
   ];
 };
 
-/**
- * The bounds of two intervals (see `bounds`), both in the time zone and locale of the first.
- */
+// NOTE: Where the unit after the one of `date` begins. `endOf` stops at `.999`, a millisecond short
+// of it, and a microsecond or nanosecond is added to its start.
+const following = (date: yugaType.Yuga<Id>, start: yugaType.Yuga<Id>, unit: string): Moment => {
+  const short = factoryOf(date).$.unit(unit);
+
+  return short === "us" || short === "ns"
+    ? through(start, "add", 1, short)
+    : { $e: through(date, "endOf", unit).$e + 1, $n: 0 };
+};
+
 const boundsOfBoth = (
   interval: Interval,
   other: Interval,
@@ -690,14 +747,14 @@ const boundsOfBoth = (
   // none, so no comparison holds.
   ...(isInterval(other) || typeof other === "string"
     ? bounds(intervalOf(other, factoryOf(interval.start)), unit, interval.start)
-    : <Bounds>[NaN, NaN]),
+    : <Bounds>[never, never]),
 ];
 
 /**
  * An interval between two epochs in the time zone and locale of an instance.
  */
-const between = (reference: yugaType.Yuga<Id>, start: number, end: number): Interval =>
-  new Interval(at(reference, start), at(reference, end));
+const between = (reference: yugaType.Yuga<Id>, start: Moment, end: Moment): Interval =>
+  new Interval(at(reference, start.$e, start.$n), at(reference, end.$e, end.$n));
 
 /**
  * Consecutive intervals between instances.
@@ -726,7 +783,9 @@ class Interval {
   constructor(start: yugaType.Yuga<Id>, end: yugaType.Yuga<Id>) {
     this.start = start;
     this.end =
-      end.$z === start.$z && end.$l === start.$l && end.$k === start.$k ? end : at(start, end.$e);
+      end.$z === start.$z && end.$l === start.$l && end.$k === start.$k
+        ? end
+        : at(start, end.$e, end.$n);
     // NOTE: Immutable at runtime too, not only in the types.
     Object.freeze(this);
   }
@@ -738,31 +797,37 @@ class Interval {
   duration(): yugaType.Duration<Id> {
     // NOTE: An object keeps its milliseconds, a number would be balanced into months. `NaN` in an
     // object is a part of 0, the invalid duration is `NaN` itself.
-    return factoryOf(this.start).duration(this.isValid() ? { ms: this.length() } : NaN);
+    // NOTE: The fraction of a millisecond is there with microseconds or nanoseconds.
+    return factoryOf(this.start).duration(
+      this.isValid() ? { ms: this.length("ms", this.start.$n !== this.end.$n) } : NaN
+    );
   }
 
   isValid(): this is yugaType.Interval.Valid<Id> {
     // NOTE: `false` with `NaN` on either side.
-    return this.start.$e <= this.end.$e;
+    return order(this.start, this.end) <= 0;
   }
 
   isEmpty(): boolean {
-    return this.start.$e === this.end.$e;
+    return order(this.start, this.end) === 0;
   }
 
   count(unit?: yugaType.Unit | "isoWeek"): number {
     const factory = factoryOf(this.start);
-    const [start, end] = bounds(this, unit);
+    // NOTE: With no unit, milliseconds are counted by their bounds, a date inside one counts it whole.
+    const [start, end] = bounds(this, unit ?? (this.start.$n || this.end.$n ? "ms" : undefined));
     const hours =
-      unit != null && start <= end && factory.$.unit(unit) === "h" ? hoursOf(this) : undefined;
+      unit != null && order(start, end) <= 0 && factory.$.unit(unit) === "h"
+        ? hoursOf(this)
+        : undefined;
 
     if (hours !== undefined) return hours;
     // NOTE: The ISO week is a week long, the date's is a day. A unit the core doesn't know is
     // `diff`'s (an addon's `"decade"`), an unknown one is `NaN` there.
     const key = factory.$.unit(unit ?? "ms") ?? unit;
 
-    const from = at(this.start, start);
-    const to = at(this.start, end);
+    const from = at(this.start, start.$e, start.$n);
+    const to = at(this.start, end.$e, end.$n);
 
     // NOTE: A year has four quarters, whatever its months (another calendar's can have 13, a third
     // more than `diff`'s 3 months each).
@@ -775,57 +840,62 @@ class Interval {
   contains(date: yugaType.Parsable<Id>, unit?: yugaType.Unit | "isoWeek"): boolean {
     const factory = factoryOf(this.start);
     const [start, end] = bounds(this, unit);
-    const epoch = factory.$.epoch(date);
+    const moment = momentOf(factory, date);
 
-    return start <= epoch && epoch < end;
+    return order(start, moment) <= 0 && order(moment, end) < 0;
   }
 
   isBefore(date: yugaType.Parsable<Id>): boolean {
     const factory = factoryOf(this.start);
-    return bounds(this)[1] <= factory.$.epoch(date);
+    return order(bounds(this)[1], momentOf(factory, date)) <= 0;
   }
 
   isAfter(date: yugaType.Parsable<Id>): boolean {
     const factory = factoryOf(this.start);
-    return factory.$.epoch(date) < bounds(this)[0];
+    return order(momentOf(factory, date), bounds(this)[0]) < 0;
   }
 
   overlaps(other: Interval, unit?: yugaType.Unit | "isoWeek"): boolean {
     const [start, end, otherStart, otherEnd] = boundsOfBoth(this, other, unit);
 
-    return start < end && otherStart < otherEnd && start < otherEnd && otherStart < end;
+    return (
+      order(start, end) < 0 &&
+      order(otherStart, otherEnd) < 0 &&
+      order(start, otherEnd) < 0 &&
+      order(otherStart, end) < 0
+    );
   }
 
   abuts(other: Interval): boolean {
     const [start, end, otherStart, otherEnd] = boundsOfBoth(this, other);
 
-    return end === otherStart || otherEnd === start;
+    return order(end, otherStart) === 0 || order(otherEnd, start) === 0;
   }
 
   engulfs(other: Interval): boolean {
     const [start, end, otherStart, otherEnd] = boundsOfBoth(this, other);
 
-    return start <= otherStart && otherEnd <= end;
+    return order(start, otherStart) <= 0 && order(otherEnd, end) <= 0;
   }
 
   isSame(other: Interval, unit?: yugaType.Unit | "isoWeek"): boolean {
     const [start, end, otherStart, otherEnd] = boundsOfBoth(this, other, unit);
 
-    return start === otherStart && end === otherEnd;
+    return order(start, otherStart) === 0 && order(end, otherEnd) === 0;
   }
 
   intersection(other: Interval): Interval | null {
     const [start, end, otherStart, otherEnd] = boundsOfBoth(this, other);
-    const first = Math.max(start, otherStart);
-    const last = Math.min(end, otherEnd);
+    const first = later(start, otherStart);
+    const last = earlier(end, otherEnd);
 
-    return first < last ? between(this.start, first, last) : null;
+    return order(first, last) < 0 ? between(this.start, first, last) : null;
   }
 
   union(other: Interval): Interval {
     const [start, end, otherStart, otherEnd] = boundsOfBoth(this, other);
 
-    return between(this.start, Math.min(start, otherStart), Math.max(end, otherEnd));
+    return between(this.start, earlier(start, otherStart), later(end, otherEnd));
   }
 
   difference(...others: Interval[]): Interval[] {
@@ -854,13 +924,16 @@ class Interval {
     const factory = factoryOf(this.start);
     const [start, end] = bounds(this);
     const cuts = dates
-      .map((date) => factory.$.epoch(date))
-      .filter((epoch) => start < epoch && epoch < end)
-      .toSorted((a, b) => a - b);
+      .map((date) => momentOf(factory, date))
+      .filter((cut) => order(start, cut) < 0 && order(cut, end) < 0)
+      .toSorted(order);
 
-    // NOTE: A `Set` drops a moment given twice and keeps the order.
-    return start < end
-      ? chain([...new Set([start, ...cuts, end])].map((epoch) => at(this.start, epoch)))
+    return order(start, end) < 0
+      ? chain(
+          [start, ...cuts, end]
+            .filter((point, index, points) => !index || order(points[index - 1]!, point) !== 0)
+            .map((point) => at(this.start, point.$e, point.$n))
+        )
       : [];
   }
 
@@ -870,14 +943,27 @@ class Interval {
     const number = factory.$.number(parts);
     // NOTE: At most one part per millisecond, so none is empty, and none for `Infinity` (or `NaN`)
     // or past `maxParts`.
-    const count = number < Infinity ? Math.min(Math.floor(number), end - start) : 0;
+    // NOTE: The length in milliseconds, and the nanoseconds past them. A part is at least a
+    // millisecond long, or a nanosecond with microseconds or nanoseconds in the bounds.
+    const length = end.$e - start.$e;
+    const rest = end.$n - start.$n;
+    const fine = !!(start.$n || end.$n);
+    const count =
+      number < Infinity ? Math.min(Math.floor(number), fine ? length * 1e6 + rest : length) : 0;
+    const point = (index: number): yugaType.Yuga<Id> => {
+      if (!fine) return at(this.start, start.$e + Math.round((length * index) / count));
+
+      // NOTE: The whole milliseconds apart, a long length in nanoseconds is past 2^53.
+      const offset = (length * index) / count;
+      const whole = Math.floor(offset);
+      const nanoseconds = start.$n + Math.round((offset - whole) * 1e6 + (rest * index) / count);
+      const carry = Math.floor(nanoseconds / 1e6);
+
+      return at(this.start, start.$e + whole + carry, nanoseconds - carry * 1e6);
+    };
 
     return count >= 1 && count <= maxParts
-      ? chain(
-          Array.from({ length: count + 1 }, (_, index) =>
-            at(this.start, start + Math.round(((end - start) * index) / count))
-          )
-        )
+      ? chain(Array.from({ length: count + 1 }, (_, index) => point(index)))
       : [];
   }
 
@@ -886,7 +972,7 @@ class Interval {
     unit?: yugaType.Unit
   ): Generator<yugaType.Yuga<Id>, void> {
     const { start } = this;
-    const end = this.end.$e;
+    const { end } = this;
     const parts = partsOf(value, unit, factoryOf(start));
     let current = start;
     let total = 0;
@@ -897,12 +983,13 @@ class Interval {
     // NOTE: A step that doesn't move forward a millisecond (zero, negative or invalid) would land on
     // the same instant (or never reach the end). Each step is then about `total`, every moment
     // comes after a few loops.
-    if (!(total >= 1)) return;
+    // NOTE: A step is at least a millisecond, or a nanosecond with smaller units in it.
+    if (!(total >= (parts && ("us" in parts || "ns" in parts) ? 1e-6 : 1))) return;
 
     // NOTE: perf, the n-th step is from the start (the parts multiplied by n) rather than from the
     // last one, so month ends don't drift (Jan 31, Feb 29, Mar 31 rather than Mar 29). The loop is
     // `false` with `NaN` and from a start after the end.
-    for (let n = 1; current.$e < end; n++) {
+    for (let n = 1; order(current, end) < 0; n++) {
       const next = shift(start, parts, n);
 
       // NOTE: Past the range of dates the steps are invalid, the last one goes to the end.
@@ -912,7 +999,7 @@ class Interval {
       }
       // NOTE: A step that lands where the last one did (a day a time zone skipped, Apia's
       // 2011-12-30) is left out, the next one moves on.
-      if (next.$e > current.$e) {
+      if (order(next, current) > 0) {
         yield current;
         current = next;
       }
@@ -1233,21 +1320,21 @@ const settingsOf = (
 const merge = (factory: Factory, intervals: readonly Interval[]): Interval[] => {
   const result: Interval[] = [];
   let first: Interval | undefined;
-  let end = 0;
+  let end = never;
 
   for (const item of listOf(intervals, factory)
     .filter((value) => value.isValid())
-    .toSorted((a, b) => a.start.$e - b.start.$e)) {
-    if (first && item.start.$e <= end) {
-      end = Math.max(end, item.end.$e);
+    .toSorted((a, b) => order(a.start, b.start))) {
+    if (first && order(item.start, end) <= 0) {
+      end = later(end, item.end);
     } else {
-      if (first) result.push(between(first.start, first.start.$e, end));
+      if (first) result.push(between(first.start, first.start, end));
       first = item;
-      end = item.end.$e;
+      end = item.end;
     }
   }
 
-  if (first) result.push(between(first.start, first.start.$e, end));
+  if (first) result.push(between(first.start, first.start, end));
 
   return result;
 };
@@ -1262,17 +1349,17 @@ const xor = (factory: Factory, intervals: readonly Interval[]): Interval[] => {
   const result: Interval[] = [];
   const events = listOf(intervals, factory)
     .flatMap((item) =>
-      item.isValid() ? [<const>[item.start.$e, 1, item], <const>[item.end.$e, -1, item]] : []
+      item.isValid() ? [<const>[item.start, 1, item], <const>[item.end, -1, item]] : []
     )
-    .toSorted((a, b) => a[0] - b[0] || b[1] - a[1]);
+    .toSorted((a, b) => order(a[0], b[0]) || b[1] - a[1]);
   const active: Interval[] = [];
-  let last = 0;
+  let last = never;
 
   for (const event of events) {
     // NOTE: The interval left covering from the last event, not one that has just ended.
     const [only] = active;
 
-    if (only && active.length === 1 && last < event[0]) {
+    if (only && active.length === 1 && order(last, event[0]) < 0) {
       result.push(between(only.start, last, event[0]));
     }
 
@@ -1336,9 +1423,13 @@ const wire = (rule: object): void => {
       c?: boolean
     ) {
       const [from, to, inclusive] = rangeOf(a, b, c);
-      const query = <yugaType.Recurrence & { $q: (date: yugaType.Parsable<Id>) => number }>this;
-      const start = query.$q(from);
-      const end = query.$q(to);
+      const query = <
+        yugaType.Recurrence & { $q: (date: yugaType.Parsable<Id>, up?: boolean) => number }
+      >this;
+      // NOTE: The bounds in whole milliseconds, a date with microseconds or nanoseconds is between
+      // two, `$q` gives the one the bound takes.
+      const start = query.$q(from, inclusive);
+      const end = query.$q(to, !inclusive);
       const { $a: span, $u: set } = <
         yugaType.Recurrence & {
           $a: [number, number] | null;
@@ -1351,7 +1442,7 @@ const wire = (rule: object): void => {
       // `inclusive`) and starts before its end, so the first occurrence that can is one duration
       // before the range, and a day more when it has days (they are nominal: a DST change or a
       // skipped day makes them longer than 24 hours). `NaN` (a date it can't read) ends it at once.
-      if (!span || !(start <= end)) return result;
+      if (!span || !(query.$q(from) <= query.$q(to))) return result;
 
       const [days, ms] = span;
       // NOTE: Only compared with the end of an interval, never read as a date.
