@@ -15,6 +15,9 @@ const REGEX_PARSE =
  * `"2024/05/15 10:00 +01:00"`), as Day.js falls back to `new Date(string)`.
  * `yugajs/addons/lenient-parse`.
  *
+ * NOTE: Text that core reads as ISO 8601 follows core's rule: `2026-02-30` is invalid. A loose form
+ * of the same day (`20260230`, `2026/02/30`) rolls over to March, as in Day.js.
+ *
  * NOTE: Without it only ISO 8601 shapes (`2024-05-15`, `2024-05-15T10:20:30.5+02:00`…) are read by
  * core, any other string is invalid, the same in every engine. What `Date` reads differs by engine,
  * so it does with this addon too, for the strings the loose shape doesn't cover (`202405` is May
@@ -29,7 +32,7 @@ export const lenientParse: Addon<undefined, "lenientParse"> = defineAddon<
   $.lenient = (text, timeZone) => {
     const match = REGEX_PARSE.exec(text);
 
-    // NOTE: Same as Day.js, local time, "00" is a valid (overflowing) date and only the first 3
+    // NOTE: Same as Day.js, local time, a field out of range overflows ("2024/05/00") and only the first 3
     // digits of the fraction are read as is ("5" is 5ms), with an offset as ISO 8601 (500ms).
     if (match && (!match[8] || text.charCodeAt(0) < 48)) return wallOfMatch(match, timeZone, $);
 

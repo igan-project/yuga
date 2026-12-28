@@ -1326,10 +1326,12 @@ declare namespace yuga {
 
     /**
      * Create an instance, now by default (see `Parsable`). Strings without a format are ISO 8601
-     * and Day.js's loose `YYYY-MM-DD HH:mm:ss.SSS` in the system's time zone.
+     * and Day.js's loose `YYYY-MM-DD HH:mm:ss.SSS` in the system's time zone. An ISO 8601 date or
+     * time that doesn't exist (`2026-02-30`, `24:00`) is invalid, where Day.js rolls it over.
      *
      * @example
      *   yuga("2024-05-15 10:20");
+     *   yuga("2026-02-30").isValid(); // false
      */
     (parsable?: Parsable<Ids>): Yuga<Ids>;
     /**
