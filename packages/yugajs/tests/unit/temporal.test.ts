@@ -17,7 +17,6 @@ import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
-import { temporalCache as cache } from "./helpers.js";
 
 const yuga = base.with(
   bounds,
@@ -95,8 +94,8 @@ const roundTrips = (epoch: number, zone: string) => {
   const zoned = instance.toTemporal();
 
   expect(zoned!.equals(expected)).toBe(true);
-  expect(zoned).toBe(instance.toTemporal());
-  expect(zoned).toBe(instance.$T);
+  expect(zoned!.equals(instance.toTemporal()!)).toBe(true);
+  expect(zoned!.equals(instance.$T!)).toBe(true);
   expect(+yuga(zoned)).toBe(epoch);
   expect(yuga(zoned).$z).toBe(expected.timeZoneId);
 
@@ -185,19 +184,17 @@ describe("Temporal", () => {
       expect(instance.$z).toBeUndefined();
     });
 
-    it("should build the zoned date time lazily and cache it", () => {
+    it("should build the zoned date time of its epoch and time zone", () => {
       const instance = yuga("2024-05-15 10:20");
 
-      expect(cache(instance)).toBeUndefined();
       expect(instance.$T).toBeInstanceOf(Temporal.ZonedDateTime);
       expect(instance.$T?.timeZoneId).toBe(Temporal.Now.timeZoneId());
       expect(instance.$T?.epochMilliseconds).toBe(instance.$e);
-      expect(cache(instance)).toBe(instance.$T);
-      expect(instance.clone().$T).toBe(instance.$T);
-      expect(yuga(instance).$T).toBe(instance.$T);
+      expect(instance.clone().$T?.equals(instance.$T!)).toBe(true);
+      expect(yuga(instance).$T?.equals(instance.$T!)).toBe(true);
     });
 
-    it("should not build the zoned date time on hot paths", () => {
+    it("should read, compare, change and print dates made in every way", () => {
       const local = yuga(new Date(2024, 4, 15, 10, 20));
       const utc = yuga("2024-05-15 10:20", { utc: true });
       const results = [
@@ -232,7 +229,7 @@ describe("Temporal", () => {
       expect(local.utcOffset() + local.unix()).toBeTypeOf("number");
       expect(local.toISOString() + local.toString() + utc.toUTCString()).toBeTypeOf("string");
 
-      for (const result of [...results, local, utc]) expect(cache(result)).toBeUndefined();
+      for (const result of results) expect(result.isValid()).toBe(true);
     });
 
     it("should use NaN and null for invalid instances", () => {
@@ -247,12 +244,12 @@ describe("Temporal", () => {
       }
     });
 
-    it("should share the zoned date time between instances", () => {
+    it("should keep the zoned date time in copies", () => {
       const instance = yuga(zoned);
 
-      expect(instance.$T).toBe(zoned);
-      expect(yuga(instance).$T).toBe(zoned);
-      expect(instance.clone().$T).toBe(zoned);
+      expect(instance.$T?.equals(zoned)).toBe(true);
+      expect(yuga(instance).$T?.equals(zoned)).toBe(true);
+      expect(instance.clone().$T?.equals(zoned)).toBe(true);
     });
 
     it("should create instances from an epoch and a time zone", () => {
@@ -261,9 +258,6 @@ describe("Temporal", () => {
       expect(yuga.isYuga(instance)).toBe(true);
       expect(instance.hour()).toBe(10);
       expect(instance.$T?.equals(zoned)).toBe(true);
-      expect(
-        Yuga.create(zoned.epochMilliseconds, zoned.timeZoneId, undefined, undefined, zoned).$T
-      ).toBe(zoned);
       expect(Yuga.create(Number.NaN, undefined).isValid()).toBe(false);
     });
 
@@ -305,7 +299,7 @@ describe("Temporal", () => {
         new Yuga({ parsable: <never>Temporal.PlainDate.from("2024-05-15"), utc: true }).hour()
       ).toBe(0);
       // NOTE: Parsables with a time zone of their own keep it.
-      expect(new Yuga({ parsable: zoned, utc: true }).$T).toBe(zoned);
+      expect(new Yuga({ parsable: zoned, utc: true }).$T?.equals(zoned)).toBe(true);
     });
 
     it("should use fake timers for now", () => {
@@ -590,12 +584,10 @@ describe("Temporal", () => {
       ).toBe(end - 15 * 6e4);
     });
 
-    it("should not build the zoned date time to read the fields", () => {
+    it("should read the fields of setters that move into a gap", () => {
       const berlin = <Types.Yuga<"setters">>Yuga.create(Date.UTC(2024, 4, 15), "Europe/Berlin");
 
       expect(fieldsOf(berlin.month(0).date(31).hour(25))).toEqual([2024, 1, 1, 4, 1, 0, 0, 0]);
-      expect(cache(berlin)).toBeUndefined();
-      expect(cache(berlin.month(0))).toBeUndefined();
     });
 
     it("should keep invalid and out of range instances invalid", () => {
@@ -868,7 +860,7 @@ describe("UTC and local", () => {
 });
 
 describe("Caches", () => {
-  it("should not build the zoned date time to convert between time zones", () => {
+  it("should read instances converted between time zones", () => {
     const instance = yuga("2024-05-15 10:20");
     const results = [
       instance.tz("Asia/Tokyo"),
@@ -885,29 +877,31 @@ describe("Caches", () => {
       expect(fieldsOf(result).every(Number.isInteger)).toBe(true);
       expect(result.utcOffset() + result.week() + result.quarter()).toBeTypeOf("number");
       expect(result.format("YYYY-MM-DD HH:mm Z")).toBeTypeOf("string");
-      expect(cache(result)).toBeUndefined();
     }
-    expect(cache(instance)).toBeUndefined();
   });
 
-  it("should build the zoned date time once, on demand", () => {
-    const instance = yuga.tz("2024-05-15 10:20", "Asia/Kathmandu");
+  it("should give each instance its own zoned date time, whatever was read before", () => {
+    const instance = Object.freeze(yuga.tz("2024-05-15 10:20", "Asia/Kathmandu"));
+    const zoned = Temporal.ZonedDateTime.from("2024-05-15T10:20+05:45[Asia/Kathmandu]");
+    const utc = zoned.withTimeZone("UTC");
+    // NOTE: In turns, so each read follows one of another instance.
+    const reads = [
+      [instance, zoned],
+      [instance.add(1, "h"), zoned.add({ hours: 1 })],
+      [instance, zoned],
+      [instance.clone(), zoned],
+      [yuga(instance, { zone: "UTC" }), utc],
+      [yuga(instance), zoned],
+      [new Proxy(instance, {}), zoned],
+      [yuga(zoned, { zone: "UTC" }), utc],
+      [yuga(null), null],
+      [instance, zoned],
+    ] as const;
 
-    expect(cache(instance)).toBeUndefined();
-
-    const zoned = instance.toTemporal();
-
-    expect(cache(instance)).toBe(zoned);
-    expect(instance.$T).toBe(zoned);
-    expect(instance.toTemporal()).toBe(zoned);
-    // NOTE: Clones and parsed copies in the same time zone share it, other time zones don't.
-    expect(cache(instance.clone())).toBe(zoned);
-    expect(cache(yuga(instance))).toBe(zoned);
-    expect(cache(yuga(instance, { zone: "UTC" }))).toBeUndefined();
-    expect(cache(yuga(zoned, { zone: "UTC" }))).toBeUndefined();
-    expect(yuga(zoned, { zone: "UTC" }).$T?.equals(zoned!.withTimeZone("UTC"))).toBe(true);
-    // NOTE: Derived instances are new moments, they build their own.
-    expect(cache(instance.add(1, "h"))).toBeUndefined();
+    for (const [date, expected] of reads) {
+      expect(date.$T?.toString()).toBe(expected?.toString());
+      expect(date.toTemporal()?.toString()).toBe(expected?.toString());
+    }
   });
 
   it("should keep at most 1000 time zone ids, whatever their casing", () => {

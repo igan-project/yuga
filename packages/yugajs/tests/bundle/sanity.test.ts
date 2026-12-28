@@ -102,7 +102,7 @@ describe("Public API", () => {
   it("Should convert to Temporal", () => {
     const zoned = Temporal.ZonedDateTime.from("2024-05-15T10:20+09:00[Asia/Tokyo]");
 
-    expect(yuga(zoned).toTemporal()).toBe(zoned);
+    expect(yuga(zoned).toTemporal()!.equals(zoned)).toBe(true);
     expect(yuga.with(conversions)(zoned).toInstant().equals(zoned.toInstant())).toBe(true);
     expect(yuga.with(conversions)(zoned).toPlainDate().equals(zoned.toPlainDate())).toBe(true);
   });

@@ -2432,7 +2432,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       if (!base.isValid()) fail();
 
       const { $z: zone } = base;
-      const locale = base.$l;
+      // NOTE: A start of another factory takes a chosen locale, as any date given to this one. The
+      // rule's own start (`with`, `locale`) keeps its own.
+      const locale = (input.start instanceof Yuga ? base : factory(base)).$l;
       // NOTE: Every date is in the rule's time zone and locale, to the second (at its start of day in an
       // all-day rule).
       const instance = (parsable: yugaType.Parsable<Id>, read = epochOf) => {

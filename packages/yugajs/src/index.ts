@@ -3,6 +3,7 @@ import {
   daysInMonth,
   fieldsAt,
   Cache,
+  zonedDateTimeOf,
   fieldsOf,
   isDate,
   timeOf,
@@ -153,8 +154,7 @@ const initialize = (
   config: yuga.Config | number,
   zone?: string,
   localeName?: string,
-  chronology?: string,
-  temporal?: Temporal.ZonedDateTime | null
+  chronology?: string
 ): void => {
   const { $, s } = classOf(instance);
 
@@ -163,7 +163,7 @@ const initialize = (
     instance.$z = zone;
     instance.$l = localeName ?? s.l;
     instance.$k = chronology ?? $.calendar.id;
-    instance.$h = new Cache(temporal);
+    instance.$h = new Cache();
     instance.$c = $.calendar.fields?.(instance);
 
     return;
@@ -181,27 +181,16 @@ const initialize = (
   // unknown time zone (`""`, see `zoneIdOf`) is an invalid instance in the default one.
   instance.$e = zone === "" ? NaN : $.parse(config, zone);
   instance.$z = zone === "" ? s.z : zone;
-  // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`).
+  // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`),
+  // else a date's own, unless the factory's was chosen.
   instance.$l =
-    (config.locale && $.localeName?.(config.locale)) || (isYuga(parsable) ? parsable.$l : s.l);
+    (config.locale && $.localeName?.(config.locale)) ||
+    (!$.hasOwnLocale && isYuga(parsable) && parsable.$l) ||
+    s.l;
   // NOTE: The factory's chronology, ISO without `yugajs/addons/chronology`, whose `fields` hook
   // reads the config's (see `yuga.$.calendar`).
   instance.$k = $.calendar.id;
-  // NOTE: A parsed zoned date time in the same time zone is its own cache, when it's the same
-  // value the cache would hold: ISO calendar, whole milliseconds.
-  instance.$h = new Cache(
-    isYuga(parsable)
-      ? parsable.$z === zone
-        ? Cache.built(parsable)
-        : undefined
-      : isZoned(parsable) &&
-          parsable.timeZoneId === zone &&
-          parsable.calendarId === "iso8601" &&
-          !parsable.microsecond &&
-          !parsable.nanosecond
-        ? parsable
-        : undefined
-  );
+  instance.$h = new Cache();
   instance.$c = $.calendar.fields?.(instance, config);
 };
 
@@ -276,13 +265,13 @@ export class Yuga {
   /**
    * The zoned date time of the instance, `null` when invalid.
    *
-   * NOTE: Built on first access and cached, the hot paths (parsing, getters, comparisons and most
-   * setters in the system's time zone or UTC) don't need it.
+   * NOTE: Built on access (the last one is kept, see `zonedDateTimeOf`), the hot paths (parsing,
+   * getters, comparisons and most setters in the system's time zone or UTC) don't need it.
    *
    * @internal
    */
   get $T(): Temporal.ZonedDateTime | null {
-    return Cache.zoned(this);
+    return zonedDateTimeOf(this);
   }
 
   // NOTE: The unit fields are computed together (`fieldsOf`) on the first read of any of them,
@@ -378,21 +367,14 @@ export class Yuga {
   /**
    * @internal
    */
-  constructor(
-    epoch: number,
-    zone: string | undefined,
-    localeName?: string,
-    chronology?: string,
-    temporal?: Temporal.ZonedDateTime | null
-  );
+  constructor(epoch: number, zone: string | undefined, localeName?: string, chronology?: string);
   constructor(
     config: yuga.Config | number,
     zone?: string,
     localeName?: string,
-    chronology?: string,
-    temporal?: Temporal.ZonedDateTime | null
+    chronology?: string
   ) {
-    initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology, temporal);
+    initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology);
   }
 
   /**
@@ -403,22 +385,17 @@ export class Yuga {
    * @param localeName - The name of a registered locale, the factory's locale by default.
    * @param chronology - The calendar (Temporal's id), the factory's chronology by default (ISO
    *   without `yugajs/addons/chronology`).
-   * @param temporal - The zoned date time of the same epoch and time zone if one was already built,
-   *   it becomes the `$T` cache.
    */
   declare static create: (
     epoch: number,
     zone: string | undefined,
     localeName?: string,
-    chronology?: string,
-    temporal?: Temporal.ZonedDateTime | null
+    chronology?: string
   ) => yuga.Yuga;
 
   clone(): yuga.Yuga {
     // NOTE: Copying the caches skips the cascade, instances are immutable so they still match.
-    const instance = <Writable>(
-      classOf(this).create(this.$e, this.$z, this.$l, this.$k, Cache.built(this))
-    );
+    const instance = <Writable>classOf(this).create(this.$e, this.$z, this.$l, this.$k);
 
     instance.$c = (<Writable>(<yuga.Yuga>this)).$c;
     // NOTE: Instances are immutable, a clone has the same caches.
@@ -581,13 +558,6 @@ prototype.year = function (this: yuga.Yuga) {
   return fieldsOf(this)[0];
 } as typeof prototype.year;
 
-// NOTE: Read outside the check, without `Temporal` it throws: an instance needs it, not a value.
-const isZoned = (value: yuga.Parsable | undefined): value is Temporal.ZonedDateTime => {
-  const { ZonedDateTime } = Temporal;
-
-  return value instanceof ZonedDateTime;
-};
-
 // NOTE: The time of a `Date`, `undefined` for anything else.
 const dateTime = (value: yuga.Parsable): number | undefined =>
   isDate(value) ? timeOf(value) : undefined;
@@ -710,8 +680,8 @@ const make = (
   Class.f = yuga;
   Class.a = [];
   classes.set(yuga, Class);
-  Class.create = (epoch, zone, localeName, chronology, temporal) =>
-    new Class(epoch, zone, localeName, chronology, temporal);
+  Class.create = (epoch, zone, localeName, chronology) =>
+    new Class(epoch, zone, localeName, chronology);
 
   // NOTE: The method an addon wraps. Core's is one holder for every factory, and it holds core's own
   // method: `augment` changes the outermost method of each class once, so a wrapper that calls
@@ -784,10 +754,9 @@ const make = (
         config: yuga.Config | number,
         zone?: string,
         localeName?: string,
-        chronology?: string,
-        temporal?: Temporal.ZonedDateTime | null
+        chronology?: string
       ) {
-        initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology, temporal);
+        initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology);
       },
     };
     const Child = <typeof made & typeof Yuga>made;
@@ -817,13 +786,15 @@ const make = (
   // factory itself when nothing differs.
   // NOTE: Once per settings (the same call gives the same factory, a factory is never changed), shared
   // by the factories made from one another by changing settings (`a.locale("fr").locale("en")` is
-  // `a`). One for each combination asked for: a locale, a zone and a chronology are asked for as
-  // needed, a program that makes them from user input has the one per value it gets.
+  // `a` when `"en"` was chosen for `a`). One for each combination asked for: a locale, a zone and a
+  // chronology are asked for as needed, a program that makes them from user input has the one per
+  // value it gets.
   const derived = family ?? new Map<string, yuga.Factory>();
 
   // NOTE: The packs loaded are part of what a factory is (`i` names them), two with different packs
   // are never one.
   derived.set(`${settings.l}|${settings.z}|${$.calendar.id}|${settings.i}`, yuga);
+  $.family = derived;
 
   $.derive = (patch) => {
     const l = patch.l ?? settings.l;
@@ -1154,7 +1125,7 @@ declare namespace yuga {
     /**
      * The `Temporal.ZonedDateTime` of the instance (its time zone, the system's when it has none).
      *
-     * NOTE: The same object as `$T`, built once. `null` when invalid.
+     * NOTE: `null` when invalid. Two calls give equal values, not always the same object.
      */
     toTemporal(): Temporal.ZonedDateTime | null;
 
@@ -1246,15 +1217,12 @@ declare namespace yuga {
      * @param localeName - The name of a registered locale, the factory's locale by default.
      * @param chronology - The calendar (Temporal's id, see `yugajs/addons/chronology`), the
      *   factory's chronology by default.
-     * @param temporal - The zoned date time of the same epoch and time zone if one was already
-     *   built, it becomes the instance's `$T`.
      */
     create(
       epoch: number,
       zone: string | undefined,
       localeName?: string,
-      chronology?: string,
-      temporal?: Temporal.ZonedDateTime | null
+      chronology?: string
     ): yuga.Yuga<Ids>;
   }
 
@@ -1284,9 +1252,10 @@ declare namespace yuga {
     zone?: string | undefined;
     /**
      * The locale of the instance, a name (see `yuga.locale` of `yugajs/addons/locales`, ignored
-     * without it; `yuga.define({ locales })` registers a locale of your own). The factory's locale
-     * by default, or the locale of a parsed instance. A calendar in the name (`"he-u-ca-hebrew"`)
-     * is the chronology of `yugajs/addons/chronology`, ignored without it.
+     * without it; `yuga.define({ locales })` registers a locale of your own). By default the locale
+     * of a parsed instance, or the factory's: a locale chosen on the factory (`yuga.locale(tag)`)
+     * wins over the instance's. A calendar in the name (`"he-u-ca-hebrew"`) is the chronology of
+     * `yugajs/addons/chronology`, ignored without it.
      */
     locale?: string | undefined;
   }

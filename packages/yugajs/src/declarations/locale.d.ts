@@ -376,7 +376,7 @@ declare module "yugajs" {
       /**
        * Month names used inside a date (`MMMM` of templates with a day before the month, such as `D
        * MMMM`), Russian's genitive "мая" next to the standalone "май" of `months`. `months` by
-       * default.
+       * default, also for a definition that gives `months` over a locale that has `$months`.
        *
        * NOTE: `Intl` locales have them when they differ from the standalone names, and there they
        * aren't enumerable (spreading one into a custom locale doesn't keep them). A custom locale
@@ -387,7 +387,8 @@ declare module "yugajs" {
 
       /**
        * Short month names used inside a date (`MMM` of templates with a day before the month),
-       * `monthsShort` by default. The same as `$months` otherwise.
+       * `monthsShort` by default, also for a definition that gives `monthsShort` over a locale that
+       * has `$monthsShort`. The same as `$months` otherwise.
        */
       $monthsShort?: readonly string[] | undefined;
 
