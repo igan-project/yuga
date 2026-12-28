@@ -874,7 +874,8 @@ export const wallOfMatch = (
 ): number =>
   fromWall(
     [
-      +match[1]!,
+      // NOTE: There is no year `-000000` (`Date.parse` and Temporal reject it).
+      match[1] === "-000000" ? NaN : +match[1]!,
       +(match[2] ?? 1) - 1,
       +(match[3] || 1),
       ~~match[4]!,
