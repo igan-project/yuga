@@ -308,7 +308,7 @@ describe("customChronology", () => {
       expect(at("2024-12-29").add(1, "month").format("YYYY-MM-DD")).toBe("2025-01-28");
       expect(at("2024-12-29").add(1, "year").format("YYYY-MM-DD")).toBe("2025-12-35");
       expect(last.add(0, "month").format("YYYY-MM-DD")).toBe("2024-03-35");
-      expect(last.add(1.9, "month").format("YYYY-MM-DD")).toBe("2024-04-28");
+      expect(last.add(1.9, "month").isValid()).toBe(false);
       expect(last.add(NaN, "month").isValid()).toBe(false);
       expect(last.add(1e12, "month").isValid()).toBe(false);
     });
@@ -828,21 +828,16 @@ describe("customChronology edge cases", () => {
     expect(invalid.isLeapYear()).toBe(false);
   });
 
-  it("should truncate the landing year and month of a fractional add as core does", () => {
+  it("should be invalid for a fractional add, set truncates the landing year and month", () => {
     const own = yuga.utc("2024-08-12").chronology("fiscal-445");
-    const core = yuga.utc("2024-08-12");
-    // NOTE: The months from the year 0 (both calendars have 12 a year), as core moves them.
-    const index = (value: typeof own) => value.year() * 12 + value.month();
 
-    for (const value of [0.5, -0.5, 1.5, -1.5, 2.9, -2.9])
+    for (const value of [0.5, -0.5, 1.5, -2.9])
       for (const unit of ["year", "quarter", "month"] as const)
-        expect(index(own.add(value, unit)) - index(own)).toBe(
-          index(core.add(value, unit)) - index(core)
-        );
+        expect(own.add(value, unit).isValid()).toBe(false);
 
-    expect(own.add(0.5, "quarter").month() - own.month()).toBe(1);
-    expect(own.add(-0.5, "month").month() - own.month()).toBe(-1);
-    expect(own.add(-0.5, "year").year() - own.year()).toBe(-1);
+    expect(own.set("month", own.month() + 0.5).month()).toBe(own.month());
+    expect(own.set("month", own.month() - 0.5).month() - own.month()).toBe(-1);
+    expect(own.set("year", own.year() - 0.5).year() - own.year()).toBe(-1);
   });
 });
 
@@ -1284,9 +1279,6 @@ describe("customChronology guards of what a calendar returns", () => {
     for (const [value, unit] of [
       [0, "month"],
       [0, "year"],
-      [0.4, "month"],
-      [0.3, "quarter"],
-      [0.5, "year"],
     ] as const) {
       expect(date.add(value, unit).isValid()).toBe(true);
       expect(date.add(value, unit).valueOf()).toBe(date.valueOf());

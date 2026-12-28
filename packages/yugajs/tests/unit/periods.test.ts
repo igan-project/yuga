@@ -1042,8 +1042,8 @@ describe("Periods mutation gaps", () => {
       expect(value.hour()).toBe(1);
       for (const unit of <const>["month", "quarter", "year", "day", "week"])
         expect(iso(value.add(0, unit))).toBe("2024-11-03T06:30:00.000Z");
-      expect(iso(value.add(0.4, "month"))).toBe("2024-11-03T06:30:00.000Z");
-      expect(iso(value.add(0.4, "day"))).toBe("2024-11-03T06:30:00.000Z");
+      expect(value.add(0.4, "month").isValid()).toBe(false);
+      expect(value.add(0.4, "day").isValid()).toBe(false);
     });
 
     it("should add dates and weeks as days of the custom calendar", () => {
@@ -1075,7 +1075,7 @@ describe("Periods mutation gaps", () => {
       expect(first.add(1e8, "day").valueOf()).toBe(8.64e15);
       expect(last.subtract(1, "week").valueOf()).toBe(8.64e15 - 7 * 864e5);
       expect(first.add(1e8, "week").isValid()).toBe(false);
-      expect(first.add(1e8 / 7, "week").isValid()).toBe(true);
+      expect(first.add(1e8 / 7, "week").isValid()).toBe(false);
     });
 
     it("should add an object as core does, whatever the unit", () => {

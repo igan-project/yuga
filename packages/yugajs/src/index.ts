@@ -1061,10 +1061,11 @@ declare namespace yuga {
      * Adds an amount of a unit (milliseconds by default), Day.js's `add`.
      *
      * - `y`, `Q` and `M` move the wall clock and clamp the date to the end of the month (Jan 31 + 1
-     *   month is Feb 29 in 2024), fractions are truncated.
-     * - `w` and `d` (or `D`) move the wall clock by whole days (fractions are rounded), keeping the
-     *   time of day across DST.
-     * - `h`, `m`, `s` and `ms` are absolute time (an hour across DST is 60 minutes later).
+     *   month is Feb 29 in 2024).
+     * - `w` and `d` (or `D`) move the wall clock by whole days, keeping the time of day across DST.
+     * - A fraction of those units is an invalid instance, the same as Temporal.
+     * - `h`, `m`, `s` and `ms` are absolute time (an hour across DST is 60 minutes later), fractions
+     *   are kept.
      *
      * NOTE: Units are case-insensitive. Lowercase `q` is a quarter (Day.js adds milliseconds). An
      * unknown unit (Day.js adds milliseconds), or a value that isn't a number (a bigint is its

@@ -321,7 +321,17 @@ const truncate = (value: number): number => Math.trunc(value) + 0;
  * A part of an ISO 8601 string (`"5H"`), nothing for zero.
  */
 const isoPart = (value: number, suffix: string, flip: boolean): string =>
-  value ? `${flip ? -value : value}${suffix}` : "";
+  value ? `${plain(flip ? -value : value)}${suffix}` : "";
+
+// NOTE: A number in plain digits, `String` writes under 1e-6 and from 1e21 with an exponent.
+const plain = (value: number | string): string =>
+  String(value).replace(
+    /(\d)(?:\.(\d+))?e([+-])(\d+)/,
+    (_, first: string, rest: string = "", sign: string, exponent: string) =>
+      sign === "-"
+        ? `0.${"0".repeat(+exponent - 1)}${first}${rest}`
+        : `${first}${rest}${"0".repeat(+exponent - rest.length)}`
+  );
 
 // NOTE: Parts by short unit (`y M w d h m s ms`).
 type Parts = Partial<Record<string, number>>;
@@ -495,7 +505,7 @@ class Duration {
 
       const [key, width] = tokens[match]!;
 
-      return String(this.$d[key] ?? 0).padStart(width, "0");
+      return plain(this.$d[key] ?? 0).padStart(width, "0");
     });
   }
 
@@ -904,10 +914,10 @@ const dayCount = (year: number, month: number, date: number): number => {
 /**
  * An instance moved by years, months and days, its wall clock resolved once at the new date.
  *
- * NOTE: The years and months are truncated and the date clamped to the end of the month once, after
- * both, the same as Temporal (February 29 minus 5 years and 1 month is January 29, Day.js's January
- * 28 clamps after the years too). A date of another calendar (`yugajs/addons/chronology`) moves its
- * years and months in a copy in UTC, its months aren't ISO's.
+ * NOTE: The date is clamped to the end of the month once, after the years and months, the same as
+ * Temporal (February 29 minus 5 years and 1 month is January 29, Day.js's January 28 clamps after
+ * the years too). A date of another calendar (`yugajs/addons/chronology`) moves its years and
+ * months in a copy in UTC, its months aren't ISO's.
  */
 const moveDate = (
   instance: yugaType.Yuga,
@@ -931,8 +941,7 @@ const moveDate = (
       const year = instance.year();
       const month = instance.month();
       const date = instance.date();
-      // NOTE: Truncated each the same as `add(years, "y")` and `add(months, "M")`.
-      const target = Math.trunc(year + years) * 12 + Math.trunc(month + months);
+      const target = (year + years) * 12 + month + months;
       const last = dayCount(0, target + 1, 1) - dayCount(0, target, 1);
 
       days += dayCount(0, target, Math.min(date, last)) - dayCount(year, month, date);
@@ -1030,10 +1039,15 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
             msOf(d["s"] || 0, 1e3) +
             (d["ms"] || 0)) *
           sign;
-        // NOTE: Rounded each the same as `add(weeks, "w")` and `add(days, "d")`.
-        const days = Math.round((d["w"] || 0) * sign * 7) + Math.round((d["d"] || 0) * sign);
+        const y = (d["y"] || 0) * sign;
+        const M = (d["M"] || 0) * sign;
+        const w = (d["w"] || 0) * sign;
+        const days = (d["d"] || 0) * sign;
 
-        return moveDate(instance, (d["y"] || 0) * sign, (d["M"] || 0) * sign, days).add(time);
+        // NOTE: A fraction of a calendar part is invalid, the same as `add(0.5, "d")`.
+        if (y % 1 || M % 1 || w % 1 || days % 1) return instance.add(NaN);
+
+        return moveDate(instance, y, M, w * 7 + days).add(time);
       },
     });
   },

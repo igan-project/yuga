@@ -17,8 +17,10 @@ import {
  * `Yuga#add`).
  *
  * - `y`, `q` and `M` move the wall clock and clamp the date to the end of the month (Jan 31 + 1 month
- *   is Feb 29 in 2024), fractions of the resulting month or year are truncated.
- * - `w` and `d` (or `D`) move the wall clock by whole days (rounded), keeping the time across DST.
+ *   is Feb 29 in 2024).
+ * - `w` and `d` (or `D`) move the wall clock by whole days, keeping the time across DST.
+ * - A fraction of those units is `NaN`, the same as Temporal. `set` keeps the rounding of `Date`'s
+ *   setters (whole days rounded, months and years truncated).
  * - `h`, `m`, `s` and `ms` (or a missing unit) are absolute time.
  * - An unknown unit, or a value that isn't a number (a bigint is its number), is `NaN`.
  *
@@ -42,6 +44,9 @@ export const valueOfAdd = (
 
   if (!isDays && unit !== "y" && unit !== "q" && unit !== "M")
     return timeClip(instance.$e + number * (lengths[unit!] ?? (uglyUnit == null ? 1 : NaN)));
+
+  // NOTE: `prefer` is `set`, which moves by the difference to a value that may have a fraction.
+  if (!prefer && number % 1) return NaN;
 
   const days = Math.round(number * (unit === "w" ? 7 : 1));
 
