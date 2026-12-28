@@ -62,10 +62,11 @@ declare module "yugajs" {
           set(unit: yuga.Unit.Of<Ids> | UnitValues<Ids>, value?: number): yuga.Yuga<Ids>;
 
           /**
-           * Adds several units in one move, the same as Temporal and a duration of them, in
-           * whatever order the object names them: the years, quarters and months, then the weeks
-           * and days, then the rest as time. A fraction of a calendar unit is time after the whole
-           * amounts, the same as `add(1.5, "day")`.
+           * Adds several units in one move, as Temporal and durations do, in whatever order the
+           * object names them: the years, quarters and months, then the weeks and days, then the
+           * rest as time. A fraction of a calendar unit is time after the whole amounts, the same
+           * as `add(1.5, "day")`. A unit named twice (`{ day: 1, days: 1 }`) adds up, and an
+           * `undefined` amount makes the date invalid: a duration keeps the last and ignores it.
            */
           add(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
 
@@ -83,8 +84,8 @@ declare module "yugajs" {
 type Instance = yugaType.Yuga<"setters" | "weeks">;
 
 /**
- * An object added (`sign` -1 subtracts it) in one move, the same as a duration of it: the years,
- * quarters and months, then the weeks and days, the wall clock resolved once, then the rest as time
+ * An object added (`sign` -1 subtracts it) in one move, as a duration of it is: the years, quarters
+ * and months, then the weeks and days, the wall clock resolved once, then the rest as time
  * (`moveParts`). The order of the keys doesn't matter.
  *
  * NOTE: A key that isn't a unit is invalid, and so are microseconds and nanoseconds, which aren't

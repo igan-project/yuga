@@ -100,7 +100,14 @@ export const moveParts = (
   // NOTE: A fraction of a calendar part is time with Luxon's lengths, the same as `add(0.5, "d")`.
   const rest = (y % 1) * 365 * day + (M % 1) * 30 * day + (w % 1) * 7 * day + (days % 1) * day;
 
-  return moveDate(instance, Math.trunc(y), Math.trunc(M), Math.trunc(w) * 7 + Math.trunc(days)).add(
-    rest ? Math.round(rest + time) : time
+  const moved = moveDate(
+    instance,
+    Math.trunc(y),
+    Math.trunc(M),
+    Math.trunc(w) * 7 + Math.trunc(days)
   );
+  const left = rest ? Math.round(rest + time) : time;
+
+  // NOTE: perf, no second instance without time to add. `NaN` isn't 0, it makes the instance invalid.
+  return left === 0 ? moved : moved.add(left);
 };
