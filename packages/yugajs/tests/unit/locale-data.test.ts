@@ -480,3 +480,20 @@ describe("a short month Intl writes as a number", () => {
     expect(bulgarian.localeData().monthsShort()[0]).toBe("яну");
   });
 });
+
+describe("updateLocale with the month names used in a date", () => {
+  const short = Array.from({ length: 12 }, (_, month) => `Sh${month + 1}`);
+  const inDate = Array.from({ length: 12 }, (_, month) => `Of${month + 1}`);
+
+  it.each([
+    { $monthsShort: inDate, monthsShort: short },
+    { monthsShort: short, $monthsShort: inDate },
+  ])("should keep both, whatever the order of the keys (%#)", (update) => {
+    const factory = make();
+
+    factory("2026-09-01").locale("ru");
+    factory.updateLocale("ru", update);
+
+    expect(factory("2026-09-01").locale("ru").format("D MMM")).toBe("1 Of9");
+  });
+});

@@ -2998,9 +2998,10 @@ describe("your own month names without the ones in a date (#722)", () => {
   it("should use them for a tag with an extension", () => {
     const own = withFormat();
 
-    own.define({ locales: { "ru-x-ext-u-nu-latn": { monthsShort: short } } });
+    own.define({ locales: { "ru-u-nu-latn": { monthsShort: short } } });
     own.define({ locales: { uk: { monthsShort: short } } });
 
+    expect(own("2026-09-01").locale("ru-u-nu-latn").format("D MMM")).toBe("1 Sh9");
     expect(own("2026-09-01").locale("uk-u-nu-latn").format("D MMM")).toBe("1 Sh9");
   });
 });
