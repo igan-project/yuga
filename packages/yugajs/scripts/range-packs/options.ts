@@ -1,4 +1,4 @@
-// cspell:ignore arabext
+// cspell:ignore arabext mdhm
 // NOTE: What the range pack generator asks the engines (`../range-packs.ts`): the options, the date pairs
 // and the locales with their pack chains.
 import locales from "./locales.json" with { type: "json" };

@@ -167,13 +167,13 @@ describe("Range packs of interval", () => {
       file.endsWith(".js")
     );
 
-    expect(packs).toHaveLength(289);
+    expect(packs).toHaveLength(288);
 
     const sizes = packs.map((file) => [file, sizeOf(`locale/range/${file}`)]);
 
     expect(sizes.filter(([, size]) => size! > packBudget)).toEqual([]);
-    // NOTE: All of them, 98 kB: an app pays for the ones it imports.
-    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(103500);
+    // NOTE: All of them, 103 kB: an app pays for the ones it imports.
+    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(103100);
   });
 });
 

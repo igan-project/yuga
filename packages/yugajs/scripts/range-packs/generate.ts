@@ -613,7 +613,19 @@ const packsOf = (
     const mine = ownOf(locale);
 
     for (const token of new Set([...Object.keys(mine), ...Object.keys(pack)]))
-      if (token.length === 1 && pack[token] !== mine[token]) return false;
+      if (token.length === 1 && pack[token] !== mine[token]) {
+        // NOTE: A parent's names of a month alone change nothing for a locale that needs none,
+        // when none of the texts they replace is one Node.js writes for it (`bn-IN` abbreviates
+        // its months another way than `bn`): no pack of its own.
+        const inert =
+          token === "9" &&
+          mine[token] === undefined &&
+          pack[token]!.split("|").every(
+            (pair) => !FP.node[locale]?.t["9"]?.includes(pair.split(">")[0]!)
+          );
+
+        if (!inert) return false;
+      }
 
     return true;
   };
