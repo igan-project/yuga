@@ -663,12 +663,15 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * Unknown ids aren't kept.
      */
     const canonical = (id: string | undefined): string => {
+      // NOTE: Read outside the `try`: without `Temporal` an id throws, rather than read as unknown.
+      const PlainDate = id ? Temporal.PlainDate : undefined;
+
       try {
         // NOTE: perf, nothing (most configs) isn't looked up, Temporal throws for it.
         return id
           ? calendars.known?.(id)
             ? id.toLowerCase()
-            : cached(canonicals, id, () => new Temporal.PlainDate(1970, 1, 1, id).calendarId)
+            : cached(canonicals, id, () => new PlainDate!(1970, 1, 1, id).calendarId)
           : "";
       } catch {
         // NOTE: `temporal-polyfill/global` has ISO and Gregorian only, a calendar it can't make
