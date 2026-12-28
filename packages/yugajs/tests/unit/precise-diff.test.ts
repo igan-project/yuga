@@ -1507,4 +1507,31 @@ describe("microseconds and nanoseconds", () => {
     expect(from.add(3, "d").diff(from, "d", { exact: true })).toBe(3);
     expect(from.subtract(1, "ns").diff(from, "d", { exact: true, float: true })).toBeLessThan(0);
   });
+
+  it("should print as Temporal and add back exactly", () => {
+    const from = core.with(preciseDiff).utc("2024-01-31T10:00:00.123456789Z");
+    const to = core.with(preciseDiff).utc("2026-03-01T09:00:00.000000001Z");
+
+    for (const largest of <const>[
+      "year",
+      "day",
+      "hour",
+      "second",
+      "millisecond",
+      "microsecond",
+      "nanosecond",
+    ]) {
+      const difference = to.preciseDiff(from, { largest });
+      // NOTE: Temporal rounds a count of nanoseconds this large, microseconds give the exact text.
+      const oracle = Oracle.Instant.from(from.toISOString())
+        .toZonedDateTimeISO("UTC")
+        .until(Oracle.Instant.from(to.toISOString()).toZonedDateTimeISO("UTC"), {
+          largestUnit: largest === "nanosecond" ? "microsecond" : largest,
+        });
+
+      expect(difference.toISOString()).toBe(oracle.toString());
+      expect(difference.toJSON()).toBe(oracle.toString());
+      expect(from.add(difference).toISOString()).toBe(to.toISOString());
+    }
+  });
 });

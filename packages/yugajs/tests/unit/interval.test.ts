@@ -3902,3 +3902,25 @@ describe("a rule's intervals in a range with nanoseconds", () => {
     );
   });
 });
+
+describe("the length of an interval under a millisecond", () => {
+  const nano = core.with(interval);
+
+  it("should print every nanosecond and add back exactly", () => {
+    const from = nano.utc("2024-01-31T10:00:00.123456789Z");
+    const to = nano.utc("2026-03-01T09:00:00.000000001Z");
+    const length = nano.interval(from, to).duration();
+
+    expect(length.toISOString()).toBe("PT65660399.876543212S");
+    expect(from.add(length).toISOString()).toBe(to.toISOString());
+  });
+
+  it("should take a duration under a millisecond", () => {
+    const start = nano.utc("2024-05-15T10:00:00Z");
+
+    for (const value of [nano.duration(500, "us"), nano.duration({ microseconds: 500 })])
+      expect(nano.interval({ start, duration: value }).end.toISOString()).toBe(
+        "2024-05-15T10:00:00.0005Z"
+      );
+  });
+});

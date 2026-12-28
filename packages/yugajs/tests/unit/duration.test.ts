@@ -301,8 +301,13 @@ describe("duration format and toISOString (against Day.js)", () => {
       .map((item) => [yd(...item).toISOString(), dj(...item).toISOString()])
       .filter(([text, other]) => text !== other);
 
-    // NOTE: Differs from Day.js on purpose for parts of different signs, see below.
-    expect(differing).toEqual([["P1.5DT-3H", "-P1.5DT3H"]]);
+    // NOTE: Differs from Day.js on purpose below a millisecond, which it rounds off, and for parts of
+    // different signs, see below.
+    expect(differing).toEqual([
+      ["PT0.123456S", "PT0.123S"],
+      ["-PT0.0005S", "P0D"],
+      ["P1.5DT-3H", "-P1.5DT3H"],
+    ]);
   });
 
   // NOTE: Differs from Day.js on purpose for parts of different signs: it drops each part's own sign
@@ -1922,5 +1927,41 @@ describe("totals and arithmetic under a millisecond", () => {
 
     expect(value.as("ns")).toBe(1_001_999);
     expect(value.subtract(Number.NaN, "ns").isValid()).toBe(false);
+  });
+});
+
+describe("toISOString and arithmetic under a millisecond", () => {
+  const nano = core.with(duration);
+
+  it("should write what it was given, as Temporal", () => {
+    expect(nano.duration(1.5).toISOString()).toBe("PT0.0015S");
+    expect(nano.duration(500, "us").toISOString()).toBe("PT0.0005S");
+    for (const input of [
+      { nanoseconds: 1 },
+      { milliseconds: 1, microseconds: 500 },
+      { hours: -5000, nanoseconds: -1 },
+      { seconds: 90, milliseconds: 1500, microseconds: 1500, nanoseconds: 1500 },
+    ]) {
+      const value = nano.duration(input);
+      const temporal = value.toTemporal()!;
+
+      expect(Temporal.Duration.compare(temporal, input)).toBe(0);
+      expect(nano.duration(value.toISOString()).toTemporal()!.total("nanoseconds")).toBe(
+        temporal.total("nanoseconds")
+      );
+    }
+    expect(nano.duration({ hours: 5000, nanoseconds: 1 }).toISOString()).toBe(
+      "PT5000H0.000000001S"
+    );
+    expect(nano.duration({ seconds: 1, nanoseconds: -1 }).toISOString()).toBe("PT0.999999999S");
+    expect(nano.duration({ milliseconds: 1, microseconds: 500 }).milliseconds()).toBe(1.5);
+    expect(nano.duration({ milliseconds: 1, microseconds: 500 }).format("SSS")).toBe("001");
+  });
+
+  it("should move a date by every nanosecond of a long one", () => {
+    const value = nano.duration({ milliseconds: 1e12, nanoseconds: 1 });
+
+    expect(nano.utc(0).add(value).subtract(value).toISOString()).toBe("1970-01-01T00:00:00.000Z");
+    expect(nano.utc(0).add(value).nanosecond()).toBe(1);
   });
 });

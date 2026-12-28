@@ -376,7 +376,9 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
           ]!;
         const mode = modes.test(roundingMode) ? roundingMode : "";
         const options = {
-          largestUnit: <"year">largestUnit,
+          // NOTE: A duration's nanoseconds are one number, inexact past 104 days: they are asked for
+          // in microseconds, the duration addon keeps both exact.
+          largestUnit: <"year">(largestUnit === "nanosecond" ? "microsecond" : largestUnit),
           smallestUnit: <"year">smallestUnit,
           roundingMode: <Mode>((!later && reverse[mode]) || mode),
         };

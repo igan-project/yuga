@@ -605,9 +605,14 @@ const shift = (
   // doesn't move the wall clock for the parts after it).
   const result = calendar ? moved(instance, "add", factory.duration(calendar)) : instance;
 
+  // NOTE: Under a millisecond is added in nanoseconds, the same as `add` of a duration.
+  const whole = Math.trunc(time);
+
+  nanoseconds += Math.round((time - whole) * 1e6) || 0;
+
   // NOTE: perf, a whole number of calendar units has no time left to add (`NaN` is added).
   // NOTE: `result` made by the call above is a new instance nobody subscribed to.
-  const timed = time === 0 ? result : (calendar ? through : moved)(result, "add", Math.round(time));
+  const timed = whole === 0 ? result : (calendar ? through : moved)(result, "add", whole);
 
   return nanoseconds === 0
     ? timed
@@ -797,9 +802,19 @@ class Interval {
   duration(): yugaType.Duration<Id> {
     // NOTE: An object keeps its milliseconds, a number would be balanced into months. `NaN` in an
     // object is a part of 0, the invalid duration is `NaN` itself.
-    // NOTE: The fraction of a millisecond is there with microseconds or nanoseconds.
-    return factoryOf(this.start).duration(
-      this.isValid() ? { ms: this.length("ms", this.start.$n !== this.end.$n) } : NaN
+    // NOTE: Microseconds and nanoseconds apart, a sum would lose them in a long one.
+    const { start, end } = this;
+    const ms = end.$e - start.$e;
+    const ns = end.$n - start.$n;
+    // NOTE: A millisecond is borrowed for negative ones, the parts have one sign.
+    const borrow = ns < 0 ? 1 : 0;
+
+    return factoryOf(start).duration(
+      this.isValid()
+        ? ns
+          ? { ms: ms - borrow, ns: ns + borrow * 1e6 }
+          : { ms: this.length("ms") }
+        : NaN
     );
   }
 
