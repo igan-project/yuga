@@ -11,7 +11,7 @@ dayjs.extend(buddhistEraPlugin);
 const yuga = base.with(buddhistEra);
 
 describe("buddhistEra", () => {
-  const dates = ["2024-05-15T10:20:30", "1999-12-31", "2457-02-29", "1970-01-01"];
+  const dates = ["2024-05-15T10:20:30", "1999-12-31", "2456-02-29", "1970-01-01"];
   const templates = [
     "BBBB",
     "BB",
