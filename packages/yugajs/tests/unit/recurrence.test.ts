@@ -9409,6 +9409,29 @@ describe("BYWEEKNO at the turn of the year", () => {
     expect(queries(rule, 12)).toEqual(listed(rule, 12));
   });
 
+  // NOTE: Singapore skipped the last half hour of 1981 and Kiritimati all of 1994-12-31: a date there
+  // is the time past the gap, on January 1.
+  it.each([
+    ["Asia/Singapore:19761230T234500", "BYWEEKNO=53;BYDAY=TH", "1981-12-31T16:15:00.000Z"],
+    ["Asia/Singapore:19761231T234500", "BYYEARDAY=-1", "1981-12-31T16:15:00.000Z"],
+    ["Asia/Singapore:19761231T234500", "BYMONTH=12;BYMONTHDAY=31", "1981-12-31T16:15:00.000Z"],
+    ["Pacific/Kiritimati:19860104T090000", "BYWEEKNO=-1,1;WKST=MO", "1994-12-31T19:00:00.000Z"],
+  ])("should find a date that a gap moves to the next year (%s, %s)", (start, parts, moved) => {
+    const rule = yuga.recurrence(`DTSTART;TZID=${start}\nRRULE:FREQ=YEARLY;${parts}`);
+
+    expect(rule.all(40).map((date) => date.toISOString())).toContain(moved);
+    expect(rule.contains(moved)).toBe(true);
+    expect(queries(rule, 40)).toEqual(listed(rule, 40));
+  });
+
+  it("should find a date that a gap moves to the next month", () => {
+    const rule = yuga.recurrence(
+      "DTSTART;TZID=Asia/Singapore:19811031T234500\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-1"
+    );
+
+    expect(queries(rule, 5)).toEqual(listed(rule, 5));
+  });
+
   test.prop(
     [
       fc.uniqueArray(fc.constantFrom(1, 2, 52, 53, -1, -2, -53), { minLength: 1, maxLength: 3 }),

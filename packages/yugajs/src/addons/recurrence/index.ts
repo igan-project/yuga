@@ -1536,7 +1536,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       if (!(epoch > rule.start)) return 0;
 
       const { f, interval } = rule;
-      const { y, M, D } = dateIn(rule, epoch);
+      // NOTE: A wall clock in a gap is the time past it, which can be in the next period (Singapore
+      // skipped the end of 1981): a search forward by days or longer starts from the day before.
+      const { y, M, D } = dateIn(rule, forward && f < 3 ? epoch - 864e5 : epoch);
       const offset = (at: number) => windowOf(rule, at)[2];
       // NOTE: How the offset changed in the last day and a bit, when the epoch is less than that after it.
       const shift = f > 3 ? offset(epoch) - offset(epoch - 936e5) : 0;
