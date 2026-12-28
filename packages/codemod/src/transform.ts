@@ -1,11 +1,13 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import type {
   API,
+  AssignmentExpression,
   ASTPath,
   BlockStatement,
   CallExpression,
   ExportAllDeclaration,
   ExportNamedDeclaration,
+  FunctionDeclaration,
   ExportSpecifier,
   FileInfo,
   Identifier,
@@ -35,6 +37,7 @@ import type {
 } from "jscodeshift";
 import { links, plugins, types } from "./mapping.ts";
 import { isAbsoluteSpecifier, specifierOf, type Install } from "./module.ts";
+import { annotatedDates } from "./dates.ts";
 import { importStyle, packageOf, resolveImport } from "./resolve.ts";
 import { exportsOf, isModule, suspectedWrapper, unwrap, type Wrappers } from "./wrappers.ts";
 
@@ -105,6 +108,25 @@ const dayjsSource = /^dayjs(\/esm)?$/;
 const pluginSource = /^dayjs\/(?:esm\/)?plugin\/([A-Za-z]+)(?:\.js)?$/;
 const jsdocImport = /import\((['"])dayjs(?:\/esm)?\1\)\.\w+/;
 const localeSource = /^dayjs\/(?:esm\/)?locale\/[\w-]+(?:\.js)?$/;
+
+/**
+ * What the sources of a run use of Day.js that changes how a format prints.
+ */
+export interface Usage {
+  advancedFormat: boolean;
+  otherLocales: boolean;
+}
+
+export const usageOf = (sources: string[]): Usage => ({
+  // NOTE: The plugin, or its addon in a module an earlier run wrote. A comment naming it isn't one.
+  advancedFormat: sources.some((source) =>
+    /plugin\/advancedFormat\b|\{[^}]*\badvancedFormat\b[^}]*\} from ["']yugajs/.test(source)
+  ),
+  // NOTE: A locale file of Day.js, or a locale switched to by name, other than English.
+  otherLocales: sources.some((source) =>
+    /dayjs\/(?:esm\/)?locale\/(?!en\b)[\w-]+|\.locale\(\s*["'`](?!en\b)[a-z]{2,3}\b/.test(source)
+  ),
+});
 
 const replacedBy = (plugin: string): string => {
   const mapping = plugins[plugin];
@@ -197,6 +219,56 @@ const chainHas = (node: AstNode, ...names: string[]): boolean => {
 };
 
 /**
+ * The fields of an expression that say whether it is a date.
+ */
+interface DateExpression {
+  type: string;
+  name?: string;
+  expression?: DateExpression;
+  object?: DateExpression;
+  callee?: DateExpression;
+  property?: DateExpression;
+}
+
+/**
+ * The binding of `name` at `path`. The scopes know no blocks: a `const` of a block is looked for in
+ * the blocks around the path first.
+ */
+const bindingOf = (path: ASTPath<Node>, name: string) => {
+  for (let current = path; current; current = current.parent) {
+    const { type } = current.node;
+    if (/Function|Method/.test(type)) {
+      // NOTE: A parameter of this name shadows the blocks further out.
+      const { params } = current.node as FunctionDeclaration;
+      if (params?.some((parameter) => idName(parameter) === name)) {
+        break;
+      }
+    }
+    if (type === "BlockStatement" || type === "Program") {
+      const { body } = current.node as BlockStatement;
+      for (const [index, statement] of body.entries()) {
+        if (statement.type !== "VariableDeclaration") {
+          continue;
+        }
+        const at = statement.declarations.findIndex(
+          (one) => one.type === "VariableDeclarator" && idName(one.id) === name
+        );
+        if (at !== -1) {
+          const parent = current.get("body", index, "declarations", at);
+          return { node: parent.node.id as object, parent: parent as ASTPath<Node> };
+        }
+      }
+    }
+  }
+  return path.scope.lookup(name)?.getBindings()[name]?.[0];
+};
+
+const rootedAt = (node: DateExpression, name: string): boolean => {
+  const next = node.callee ?? node.object;
+  return next ? rootedAt(next, name) : node.name === name;
+};
+
+/**
  * The specifiers a source imports, re-exports or requires, without parsing it.
  */
 export const specifiersOf = (source: string): string[] =>
@@ -231,8 +303,13 @@ export default function transform(
      * By package folder, the methods custom plugins of other packages add, where each is extended.
      */
     foreign?: Record<string, Record<string, string>>;
+    /**
+     * What the files of the run use, else what this file does.
+     */
+    usage?: Record<string, Usage>;
   } = {}
 ): string | undefined {
+  const usage = options.usage?.[packageOf(file.path)] ?? usageOf([file.source]);
   const configured = options.modules ? options.modules[packageOf(file.path)] : options.module;
   const cache: Wrappers = options.wrappers ?? {};
   /**
@@ -425,6 +502,8 @@ export default function transform(
       }
     });
   };
+  // NOTE: Read before any type is renamed.
+  const annotated = annotatedDates(root.find(j.Program).nodes()[0]!);
   collect();
 
   if (
@@ -1949,6 +2028,125 @@ export default function transform(
   /**
    * Whether `node` is a chain that starts at the factory: `yuga(…)`, `yuga.utc(…).add(…)`.
    */
+  // NOTE: What each variable is set to after its declaration, by its binding.
+  const reassigned = new Map<object, ASTPath<AssignmentExpression>[]>();
+  root.find(j.AssignmentExpression, { operator: "=" }).forEach((path) => {
+    const name = idName(path.node.left);
+    const binding = name === undefined ? undefined : bindingOf(path, name);
+    if (binding !== undefined) {
+      reassigned.set(binding.node, [...(reassigned.get(binding.node) ?? []), path]);
+    }
+  });
+
+  /**
+   * Whether `node` is known to be a date: a chain from the factory, or from what the file's types
+   * or one of its functions say is one. `calls` is off inside such a function.
+   */
+  const isDate = (
+    path: ASTPath<Node>,
+    node: DateExpression,
+    calls = true,
+    seen = new Set<object>()
+  ): boolean => {
+    // NOTE: A duration is made by the factory too.
+    if (
+      node.type === "CallExpression" &&
+      idName(node.callee!.property as AstNode | undefined) === "duration"
+    ) {
+      return false;
+    }
+    if (annotated.values.has(node) || fromYuga(path, node as AstNode)) {
+      return true;
+    }
+    switch (node.type) {
+      case "TSNonNullExpression":
+      case "ParenthesizedExpression":
+      case "TSAsExpression":
+        return isDate(path, node.expression!, calls, seen);
+      case "MemberExpression":
+      case "OptionalMemberExpression":
+        return isDate(path, node.object!, calls, seen);
+      case "CallExpression":
+      case "OptionalCallExpression":
+        return node.callee!.type === "Identifier"
+          ? calls && returnsDate(path, node.callee!.name!)
+          : isDate(path, node.callee!, calls, seen);
+      case "Identifier": {
+        const binding = bindingOf(path, node.name!);
+        if (binding === undefined || seen.has(binding.node)) {
+          return false;
+        }
+        seen.add(binding.node);
+        if (annotated.values.has(binding.node)) {
+          return true;
+        }
+        const declarator = binding.parent?.node;
+        return (
+          declarator?.type === "VariableDeclarator" &&
+          declarator.id === binding.node &&
+          declarator.init != null &&
+          isDate(binding.parent, declarator.init as DateExpression, calls, seen) &&
+          // NOTE: Not one that is set to something else later.
+          (reassigned.get(binding.node) ?? []).every(
+            (assigned) =>
+              isDate(assigned, assigned.node.right as DateExpression, calls, new Set(seen)) ||
+              rootedAt(assigned.node.right as DateExpression, node.name!)
+          )
+        );
+      }
+      default:
+        return false;
+    }
+  };
+
+  /**
+   * Whether the function of the file named `name` returns a date: by its type, else by every
+   * return.
+   */
+  const returnsDate = (path: ASTPath<Node>, name: string): boolean => {
+    const binding = path.scope.lookup(name)?.getBindings()[name]?.[0];
+    if (binding === undefined) {
+      return false;
+    }
+    if (annotated.functions.has(binding.node)) {
+      return true;
+    }
+    const parent = binding.parent as ASTPath<VariableDeclarator> | ASTPath<Node> | undefined;
+    const declarator = parent?.node as VariableDeclarator | undefined;
+    const fn = (
+      parent?.node.type === "FunctionDeclaration"
+        ? parent
+        : declarator?.type === "VariableDeclarator" &&
+            /^(Arrow)?FunctionExpression$/.test(declarator.init?.type ?? "")
+          ? parent!.get("init")
+          : undefined
+    ) as ASTPath<FunctionDeclaration> | undefined;
+    if (fn === undefined || fn.node.async || fn.node.generator) {
+      return false;
+    }
+    if (fn.node.body.type !== "BlockStatement") {
+      return isDate(fn.get("body"), fn.node.body, false);
+    }
+    const returns = j(fn)
+      .find(j.ReturnStatement)
+      .paths()
+      .filter((statement) => {
+        let current: ASTPath<Node> = statement.parent;
+        while (!/Function|Method/.test(current.node.type)) {
+          current = current.parent;
+        }
+        return current.node === fn.node;
+      });
+    return (
+      returns.length > 0 &&
+      returns.every(
+        (statement) =>
+          statement.node.argument != null &&
+          isDate(statement, statement.node.argument as DateExpression, false)
+      )
+    );
+  };
+
   const fromYuga = (path: ASTPath<Node>, node: AstNode): boolean => {
     let current: AstNode = node;
     let called = false;
@@ -1982,7 +2180,7 @@ export default function transform(
       const method = idName(member?.property);
       const rooted = member !== undefined && fromYuga(path, member.object);
       const onFactory = member?.object.type === "Identifier" && isFactory(path, member.object.name);
-      const on = (code: string, message: string, link = diffs): void =>
+      const on = (code: string, message: string, link: string = diffs): void =>
         flag(path, code, message, link);
 
       if (method === "diff") {
@@ -2159,6 +2357,43 @@ export default function transform(
           "longDateFormat of a non-localized token is undefined, Day.js throws."
         );
       }
+      // NOTE: On a value known to be a date, so not `formData.add(name, "date")`.
+      // NOTE: `d?.diff()` too, a date that may be missing is called that way.
+      const dated =
+        member ??
+        (callee.type === "OptionalMemberExpression" && !callee.computed ? callee : undefined);
+      const called = idName(dated?.property);
+      if (dated !== undefined && isDate(path, dated.object as DateExpression)) {
+        // NOTE: `add` and `subtract` count Day.js's unknown unit as milliseconds, `diff` too.
+        const unit =
+          called === "add" || called === "subtract" || called === "diff"
+            ? stringOf(args[1])
+            : undefined;
+        if (unit !== undefined && /^(D|[Dd][Aa][Tt][Ee][Ss]?)$/.test(unit)) {
+          on("date-unit", `"${unit}" is a day in ${called}(), Day.js counts it as milliseconds.`);
+        }
+        if (called === "format" && args.length > 0 && !chainHas(dated.object, "duration")) {
+          const tokens = stringOf(args[0])?.replaceAll(/\[[^\]]*\]/g, "") ?? "";
+          if (/Q/.test(tokens) && !usage.advancedFormat) {
+            on(
+              "format-quarter",
+              "Q in a format is the quarter, Day.js without advancedFormat prints the letter Q."
+            );
+          }
+          if (/Do/.test(tokens) && !usage.advancedFormat) {
+            on(
+              "format-ordinal",
+              "Do is the ordinal day, Day.js without advancedFormat prints the day and the letter o."
+            );
+          } else if (/Do/.test(tokens) && usage.otherLocales) {
+            on(
+              "format-ordinal",
+              "only English has ordinals: in other locales Do prints the day without one.",
+              links.locale
+            );
+          }
+        }
+      }
       if (!rooted) {
         return;
       }
@@ -2198,8 +2433,11 @@ export default function transform(
             "duration-format",
             "duration.format() prints 0 for a missing part, Day.js prints undefined."
           );
-        } else if (/q/.test(stringOf(args[0])?.replaceAll(/\[[^\]]*\]/g, "") ?? "")) {
-          on("format-q", "lowercase q in a format is the quarter, in Day.js it's milliseconds.");
+        } else {
+          const tokens = stringOf(args[0])?.replaceAll(/\[[^\]]*\]/g, "") ?? "";
+          if (/q/.test(tokens)) {
+            on("format-q", "lowercase q in a format is the quarter, in Day.js it's milliseconds.");
+          }
         }
       }
       if (

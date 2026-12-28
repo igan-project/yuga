@@ -13,7 +13,7 @@ declare module "yugajs" {
            * NOTE: Parsables are a yugajs addition, Day.js's `minMax` throws on non-instances.
            */
           min(...instances: yugaType.Parsable<Ids>[]): yugaType.Yuga<Ids> | null;
-          min(instances: yugaType.Parsable<Ids>[]): yugaType.Yuga<Ids> | null;
+          min(instances: readonly yugaType.Parsable<Ids>[]): yugaType.Yuga<Ids> | null;
 
           /**
            * The latest of the instances (or parsables), the same object that was passed in for an
@@ -21,7 +21,7 @@ declare module "yugajs" {
            * instance as soon as one input is invalid.
            */
           max(...instances: yugaType.Parsable<Ids>[]): yugaType.Yuga<Ids> | null;
-          max(instances: yugaType.Parsable<Ids>[]): yugaType.Yuga<Ids> | null;
+          max(instances: readonly yugaType.Parsable<Ids>[]): yugaType.Yuga<Ids> | null;
 
           /**
            * The middle instance by time, the same object that was passed in for an instance of the
@@ -31,14 +31,14 @@ declare module "yugajs" {
            * invalid instance as soon as one input is invalid.
            */
           median(...instances: yugaType.Parsable<Ids>[]): yugaType.Yuga<Ids> | null;
-          median(instances: yugaType.Parsable<Ids>[]): yugaType.Yuga<Ids> | null;
+          median(instances: readonly yugaType.Parsable<Ids>[]): yugaType.Yuga<Ids> | null;
         };
       };
     }
   }
 }
 
-type Args = (yugaType.Parsable<"minMax"> | yugaType.Parsable<"minMax">[])[];
+type Args = (yugaType.Parsable<"minMax"> | readonly yugaType.Parsable<"minMax">[])[];
 
 /**
  * The arguments as a list, spread or a single array.

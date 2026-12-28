@@ -40,18 +40,18 @@ declare module "yugajs" {
       /**
        * Add the "in" / "ago" (`"in 2 hours"`, `"2 hours ago"` when negative).
        */
-      withSuffix?: boolean;
+      withSuffix?: boolean | undefined;
       /**
        * Words or counts (`"a minute"`, `"1 minute"` or `"minutes"`), the one `relativeTime` was
        * installed with when omitted (see `RelativeTimeNumeric`).
        */
-      numeric?: RelativeTimeNumeric;
+      numeric?: RelativeTimeNumeric | undefined;
       /**
        * `false` skips the thresholds of `relativeTime`: the largest whole unit of the duration,
        * `"45 minutes"` rather than `"an hour"` (`{ hours: 1, minutes: 30 }` is `"an hour"`). Under
        * a second is `"a few seconds"` (`Intl` locales count it, `"0 seconds"`). `true` by default.
        */
-      round?: boolean;
+      round?: boolean | undefined;
     }
 
     /**
@@ -62,7 +62,7 @@ declare module "yugajs" {
      * with one is `NaN` milliseconds at runtime, the same as Day.js (see `DurationUnit`).
      */
     export type DurationObject = {
-      [K in yuga.Unit]?: number;
+      [K in yuga.Unit]?: number | undefined;
     };
 
     /**
@@ -367,8 +367,9 @@ const scaled = (
     typeof value === "number"
       ? value
       : // NOTE: `null` and a boolean aren't numbers here (core's `number` reads them as 0 and 1); a
-        // `DurationObject` has no number, which `Number` reads as `NaN` too.
-        value === null || typeof value === "boolean"
+        // `DurationObject` has no number, which `Number` reads as `NaN` too, but a
+        // `Temporal.Duration`'s `valueOf` throws.
+        value === null || typeof value === "boolean" || isTemporal(value)
         ? NaN
         : factory.$.number(<string | Duration | undefined>value),
     key ? lengths[key]! : NaN
@@ -812,15 +813,18 @@ const partsOf = (
     const parts: Parts = {};
     let quarters: number | undefined;
 
-    // NOTE: Each value as a number (a bigint is its number), a missing one stays.
+    // NOTE: Each value as a number (a bigint is its number). An `undefined` one is left out, the
+    // parts are added up key by key (`yugajs/addons/interval`).
     for (const key of Object.keys(input)) {
       const value = (<Parts>input)[key];
 
+      if (value === undefined) continue;
+
       const short = unitOf(key, factory);
-      const number = value === undefined ? value : factory.$.number(value);
+      const number = factory.$.number(value);
 
       if (short !== "q") parts[short ?? key] = number;
-      else if (number !== undefined) quarters = (quarters ?? 0) + number;
+      else quarters = (quarters ?? 0) + number;
     }
 
     // NOTE: Added last, in whatever order the object names the months and the quarters.

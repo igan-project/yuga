@@ -27,19 +27,19 @@ export interface CustomChronologyFields extends CustomChronologyDate {
   /**
    * The code of the era (`"ce"`), the key of `names(locale).eras`. For the era token `N`.
    */
-  era?: string;
+  era?: string | undefined;
 
   /**
    * The year within the era, for the era year token `yyyy` (the year by default).
    */
-  eraYear?: number;
+  eraYear?: number | undefined;
 
   /**
    * The code of the month (`"M01"`), the same in every year, for `monthCode()` (`"M"` and the
    * month's number by default). `add` of years keeps the month by it (a month the year lacks is its
    * base month, `"M05L"` is `"M05"`), and by its position without it.
    */
-  monthCode?: string;
+  monthCode?: string | undefined;
 }
 
 /**
@@ -54,12 +54,12 @@ export interface CustomChronologyNames {
   /**
    * The short names of the months (`MMM`), `months` by default.
    */
-  monthsShort?: string[];
+  monthsShort?: string[] | undefined;
 
   /**
    * The names of the eras by the era code `fieldsOf` returns (`N` and `NNNN`).
    */
-  eras?: Record<string, string>;
+  eras?: Record<string, string> | undefined;
 }
 
 /**
@@ -148,7 +148,7 @@ declare module "yugajs" {
        *     },
        *   });
        */
-      calendars?: Record<string, CustomChronology>;
+      calendars?: Record<string, CustomChronology> | undefined;
     }
   }
 }

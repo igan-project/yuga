@@ -753,7 +753,7 @@ describe("flags", () => {
     expect(flagged(`dayjs().toISOString(true);`)).toHaveLength(1);
     expect(flagged(`dayjs().toISOString();`)).toEqual([]);
     expect(flagged(`dayjs().format("YYYY q");`)).toHaveLength(1);
-    expect(flagged(`dayjs().format("YYYY [q] Q");`)).toEqual([]);
+    expect(flagged(`dayjs().format("YYYY [q] [Q]");`)).toEqual([]);
     expect(flagged(`other.toString();`)).toEqual([]);
   });
 
@@ -1966,5 +1966,200 @@ describe("transform, a second run", () => {
     `import { type Dayjs, type OpUnitType } from "dayjs";\nexport type { Dayjs, OpUnitType };\nexport * from "dayjs";\n`,
   ])("adds no TODO to %s", (source) => {
     expect(run(source).output).toContain("TODO(yuga):");
+  });
+});
+
+describe("units and formats that read differently", () => {
+  test.each(["date", "dates", "D", "Date"])("%s as a unit of diff, add and subtract", (unit) => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+export const a = dayjs().diff(dayjs(), "${unit}");
+export const b = dayjs().add(1, "${unit}");
+export const c = dayjs().subtract(1, "${unit}");
+`);
+    expect(todos(output)).toEqual(
+      ["diff", "add", "subtract"].map(
+        (method) => `"${unit}" is a day in ${method}(), Day.js counts it as milliseconds.`
+      )
+    );
+  });
+
+  test("other units and a unit that isn't a literal get no TODO", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+export const f = (unit) => [dayjs().diff(dayjs(), unit), dayjs().add(1, "day"), dayjs().add(1, "d")];
+`);
+    expect(todos(output)).toEqual([]);
+  });
+});
+
+describe("format tokens that need advancedFormat or a locale", () => {
+  const quarter =
+    "Q in a format is the quarter, Day.js without advancedFormat prints the letter Q.";
+  const ordinal = "only English has ordinals: in other locales Do prints the day without one.";
+
+  test("Q without advancedFormat, in brackets or with the plugin it gets no TODO", () => {
+    const format = `export const a = dayjs().format("[Q]Q YYYY");\nexport const b = dayjs().format("[Q] YYYY");\n`;
+    expect(todos(migrate(`import dayjs from "dayjs";\n${format}`))).toEqual([quarter]);
+    const extended = `import dayjs from "dayjs";\nimport advancedFormat from "dayjs/plugin/advancedFormat";\ndayjs.extend(advancedFormat);\n${format}`;
+    expect(todos(migrate(extended))).toEqual([]);
+  });
+
+  test.each([`import "dayjs/locale/es";`, `export const l = dayjs().locale("pt-br");`])(
+    "Do with %s",
+    (locale) => {
+      const output = migrate(
+        `import dayjs from "dayjs";\nimport advancedFormat from "dayjs/plugin/advancedFormat";\ndayjs.extend(advancedFormat);\n${locale}\nexport const a = dayjs().format("Do MMMM");\n`
+      );
+      expect(todos(output)).toContain(ordinal);
+    }
+  );
+
+  test("Do with only English gets no TODO", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+import "dayjs/locale/en-gb";
+export const a = dayjs().locale("en").format("Do MMMM");
+`);
+    expect(todos(output)).not.toContain(ordinal);
+  });
+});
+
+describe("units and formats on a value held in a variable", () => {
+  test("date as a unit and Q are flagged, another format is not", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+const a = dayjs();
+export const b = a.diff(a, "date");
+export const c = a.format("[Q]Q YYYY");
+export const d = messages.format("FAQ %s");
+`);
+    expect(todos(output)).toEqual([
+      `"date" is a day in diff(), Day.js counts it as milliseconds.`,
+      "Q in a format is the quarter, Day.js without advancedFormat prints the letter Q.",
+    ]);
+  });
+});
+
+describe("only dates get a date's TODOs", () => {
+  test("other add, diff and format calls get none", () => {
+    const output = migrate(code`
+import dayjs from "dayjs";
+export const a = [formData.add(name, "date"), schema.add("createdAt", "date"), repo.diff(row, "date")];
+export const b = [moment().format("Do"), numeral(n).format("0o Do"), dayjs()];
+`);
+    expect(todos(output)).toEqual([]);
+  });
+
+  test("Do without advancedFormat is flagged in English", () => {
+    const output = migrate(
+      `import dayjs from "dayjs";\nexport const a = dayjs().format("Do MMMM");\n`
+    );
+    expect(todos(output)).toEqual([
+      "Do is the ordinal day, Day.js without advancedFormat prints the day and the letter o.",
+    ]);
+  });
+});
+
+describe("a name that isn't the date it looks like", () => {
+  const quarter =
+    "Q in a format is the quarter, Day.js without advancedFormat prints the letter Q.";
+
+  test.each([
+    [
+      "a block's const of the same name",
+      `const d = dayjs();\nif (n) {\n  const d = numeral(n);\n  d.format("Q");\n  d.add(1, "date");\n}`,
+    ],
+    [
+      "a block's const, in a function of the block",
+      `const d = dayjs();\n{\n  const d = numeral(n);\n  export const f = () => d.format("Q");\n}`,
+    ],
+    ["a variable set to something else", `let v = dayjs();\nv = numeral(1);\nv.format("Q");`],
+    ["a duration", `const d = dayjs.duration(5);\nd.format("Q");\nd.add(1, "date");`],
+    ["a copy of a duration", `const d = dayjs.duration(5);\nconst e = d.add(x);\ne.format("Q");`],
+  ])("%s gets no TODO", (_, source) => {
+    expect(todos(migrate(`import dayjs from "dayjs";\n${source}\n`))).toEqual([]);
+  });
+
+  test.each([
+    [
+      "a variable set to another date",
+      `let v = dayjs();\nv = v.add(1, "day");\nv = dayjs(x);\nv.format("Q");`,
+    ],
+    [
+      "a block's date of the same name",
+      `const v = numeral(1);\n{\n  const v = dayjs();\n  v.format("Q");\n}`,
+    ],
+  ])("%s is still flagged", (_, source) => {
+    expect(todos(migrate(`import dayjs from "dayjs";\n${source}\n`))).toEqual([quarter]);
+  });
+});
+
+describe("dates known by what the file says", () => {
+  const todo = `"date" is a day in diff(), Day.js counts it as milliseconds.`;
+  const header = `import dayjs, { Dayjs, type Dayjs as Day } from "dayjs";\n`;
+
+  test.each([
+    ["a parameter", `export const f = (d: Dayjs) => d.diff(x, "date");`],
+    ["an alias and a union", `export const f = (d: Day | null | undefined) => d?.diff(x, "date");`],
+    [
+      "an optional parameter",
+      `export function f(d?: dayjs.Dayjs) {\n  return d!.diff(x, "date");\n}`,
+    ],
+    ["a variable", `declare const d: Dayjs;\nexport const n = d.diff(x, "date");`],
+    [
+      "a class property",
+      `export class C {\n  d: Dayjs;\n  f() {\n    return this.d.diff(x, "date");\n  }\n}`,
+    ],
+    [
+      "a parameter property",
+      `export class C {\n  constructor(private d: Dayjs) {}\n  f() {\n    return this.d.diff(x, "date");\n  }\n}`,
+    ],
+    [
+      "an interface property",
+      `interface R {\n  d: Dayjs;\n}\nexport const f = (r: R) => r.d.diff(x, "date");`,
+    ],
+    ["a cast", `export const n = (x as Dayjs).diff(y, "date");`],
+    [
+      "a return type",
+      `function g(): Dayjs {\n  return x;\n}\nexport const n = g().diff(y, "date");`,
+    ],
+    [
+      "every return",
+      `const from = (c) => dayjs(c);\nconst b = from(1).utc();\nexport const n = b.diff(y, "date");`,
+    ],
+    [
+      "every return of a block",
+      `function g(c) {\n  if (c) {\n    return dayjs(c);\n  }\n  return dayjs();\n}\nexport const n = g().diff(y, "date");`,
+    ],
+  ])("%s", (_form, body) => {
+    expect(todos(migrate(header + body + "\n"))).toContain(todo);
+  });
+
+  test("what the file doesn't show gets none", () => {
+    const output = migrate(`import dayjs, { Dayjs } from "dayjs";
+import { make } from "./make";
+function mixed(c) {
+  if (c) {
+    return dayjs(c);
+  }
+  return c;
+}
+const inner = () => dayjs();
+const outer = () => inner();
+export const f = (d: Date, day, form: FormData, schema: Schema, e: Dayjs | string) => [
+  formData.add(name, "date"),
+  form.add(name, "date"),
+  schema.add("createdAt", "date"),
+  repo.diff(row, "date"),
+  d.diff(x, "date"),
+  day.diff(x, "date"),
+  e.diff(x, "date"),
+  make().diff(x, "date"),
+  mixed(1).diff(x, "date"),
+  outer().diff(x, "date"),
+];
+`);
+    expect(todos(output)).not.toContain(todo);
   });
 });

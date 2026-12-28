@@ -939,6 +939,17 @@ describe("Splitting", () => {
     expect(value.divideEqually(Number.NaN)).toEqual([]);
   });
 
+  it("should leave out an undefined part of a step", () => {
+    const value = yuga.interval("2024-05-15", "2024-05-19");
+    const step = yuga.duration({ days: 2, hours: undefined });
+
+    expect(endsOf(value.splitBy({ days: 2, hours: undefined }))).toEqual(
+      endsOf(value.splitBy({ days: 2 }))
+    );
+    expect(endsOf(value.splitBy(step))).toEqual(endsOf(value.splitBy({ days: 2 })));
+    expect([...value.iterate({ weeks: undefined, days: 2 })]).toHaveLength(2);
+  });
+
   it("should divide into at most one part per millisecond", () => {
     expect(endsOf(yuga.interval(0, 3).divideEqually(10))).toEqual([
       [0, 1],

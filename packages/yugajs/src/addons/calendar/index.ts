@@ -49,12 +49,12 @@ export type CalendarFormat = string | ((this: yuga.Yuga, now: yuga.Yuga) => stri
  * ahead), `lastWeek` (2 to 6 days back) and `sameElse` (anything farther).
  */
 export interface CalendarFormats {
-  lastDay?: CalendarFormat;
-  sameDay?: CalendarFormat;
-  nextDay?: CalendarFormat;
-  nextWeek?: CalendarFormat;
-  lastWeek?: CalendarFormat;
-  sameElse?: CalendarFormat;
+  lastDay?: CalendarFormat | undefined;
+  sameDay?: CalendarFormat | undefined;
+  nextDay?: CalendarFormat | undefined;
+  nextWeek?: CalendarFormat | undefined;
+  lastWeek?: CalendarFormat | undefined;
+  sameElse?: CalendarFormat | undefined;
 }
 
 type Bucket = keyof CalendarFormats;

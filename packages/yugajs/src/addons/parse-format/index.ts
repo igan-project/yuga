@@ -9,13 +9,13 @@ declare module "yugajs" {
        * How to read the ambiguous numeric dates (`"03/04/2024"`): the order of the day, month and
        * year. The locale's own order by default (`Intl.DateTimeFormat#formatToParts`).
        */
-      preferredOrder?: "MDY" | "DMY" | "YMD";
+      preferredOrder?: "MDY" | "DMY" | "YMD" | undefined;
 
       /**
        * The locale of the month, weekday and meridiem names, a registered locale or any BCP 47 tag.
        * The factory's locale by default.
        */
-      locale?: string;
+      locale?: string | undefined;
     }
 
     /**
@@ -70,6 +70,17 @@ declare module "yugajs" {
  */
 const PARTS =
   /(?<!\d)(-?(?:\d{13}|\d{10}))(?!\d)|(?<!\d)(\d{1,4})([/.-])(\d{1,2})\3(\d{1,4})(?!\d)|(?<!\d)(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?|^(\d{1,2})([/. -])(\d{1,4})(?=\s|$)|(?<!\d)(\d{4})(\d{2})(\d{2})(?!\d)|(?<=\s)(\d{1,2})\.(\d{2})(?!\d)|[+-](?:0\d|1[0-4])(:?)[0-5]\d(?!\d)|\d+|\p{L}+/gu;
+
+/**
+ * The next character that may still change the lower case of the text before it (Greek's final
+ * sigma looks past dots and marks for a letter).
+ */
+const REACH = /\P{Case_Ignorable}/gu;
+
+/**
+ * A number right before a position (spaces, commas and dots between).
+ */
+const AFTER_NUMBER = /(?<=\d[\s,.]*)/y;
 
 /**
  * Text between the parts, a `[` is a literal in brackets (`"[[]"`), the format has no other way.
@@ -133,6 +144,9 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
           : undefined;
       let names: Map<string, string> | undefined;
       let longest: string[] = [];
+      // NOTE: The last search of `REACH` and where it started.
+      let reach: RegExpExecArray | null = null;
+      let reachFrom = Infinity;
       let named = -1;
       let year = -1;
       let day = false;
@@ -196,17 +210,27 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
           longest = [...map.keys()].toSorted((a, b) => b.length - a.length);
         }
 
+        // NOTE: perf, only as much text as a name and the character after it can reach (not half of
+        // it), and past the dots and marks only the character `REACH` finds, a copy of all the text
+        // for every part makes long text quadratic. The search is kept for the positions before what
+        // it found, a long run of marks is read once.
+        let to = at + (longest[0]?.length ?? 0) + 1;
+        if (text.codePointAt(to - 1)! > 0xffff) to++;
+        if (to < reachFrom || (reach && to > reach.index)) {
+          REACH.lastIndex = reachFrom = to;
+          reach = REACH.exec(text);
+        }
         // NOTE: Every kind of space is the same (`Intl` writes "p.\u00A0m." and "9:20\u202Fpm").
-        const rest = text.slice(at).toLowerCase().replace(/\s/g, " ");
+        const rest = (text.slice(at, to) + (reach?.[0] ?? "")).toLowerCase().replace(/\s/g, " ");
         const key = longest.find(
-          (name) => rest.startsWith(name) && !/\p{L}/u.test(rest[name.length] ?? "")
+          (name) => rest.startsWith(name) && !/^\p{L}/u.test(rest.slice(name.length))
         );
 
         return key === undefined ? undefined : [names.get(key)!, key.length];
       };
       // NOTE: Whether a number or a month name is right after a name (or a number right before it).
       const near = (at: number, length: number) =>
-        /\d[\s,.]*$/.test(text.slice(0, at)) ||
+        ((AFTER_NUMBER.lastIndex = at), AFTER_NUMBER.test(text)) ||
         /^[\s,.]*\d/.test(text.slice(at + length)) ||
         nameAt(at + length + /^[\s,.]*/.exec(text.slice(at + length))![0].length)?.[0][0] === "M";
       // NOTE: The meridiem after a position (and the space before it): what it is in the format and

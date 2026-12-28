@@ -30,9 +30,16 @@ npx @yugajs/codemod <paths...> --dry   # show what would change
 npx @yugajs/codemod <paths...>         # change it
 ```
 
-- `<paths>` are files or folders (`.js .jsx .ts .tsx .mjs .cjs .mts .cts`). `node_modules` is
-  skipped. Run it over the whole project at once: a local module that passes `dayjs` on is converted
+- `<paths>` are files or folders (`.js .jsx .ts .tsx .mjs .cjs .mts .cts`). In a folder,
+  `node_modules` and dot folders are skipped, and so are `dist`, `build` and `coverage` when git ignores
+  them (outside a git work tree, always). A skipped build folder that imports `dayjs` is named in the
+  output, pass it by name to convert it.
+  Run it over the whole project at once: a local module that passes `dayjs` on is converted
   with the files that import it.
+- A TODO about a date's units or format is only added where the file shows in a simple way that the
+  value is a Day.js one: a chain from `dayjs`, a variable set from one, or a name, cast, property or
+  function typed `Dayjs`. A value out of a destructuring, an array, a generic or function type or an
+  `await` gets none, check those yourself.
 - `--module <path>` (`-m`) chooses where the configured module is written.
 - `--dry` (`-d`) writes nothing.
 
@@ -84,8 +91,12 @@ export type Yuga = ReturnType<typeof yuga>;
   one in the module of each package that may share it.
 - The import of the module ends as the file's own relative imports do, else as its `tsconfig.json`
   needs: `./yuga.js` in an ES module of a `node16` or `nodenext` project, `./yuga` for a bundler.
-- A later run adds the missing addons to a module the codemod wrote. A module you wrote is never
-  changed: the run lists the addons to add and exits with 1.
+- A later run adds the missing addons to the module an earlier run wrote, when that module is in the
+  folder that holds all the files that will import it, or in one above it, up to the one with their
+  `package.json` (without one: up to the folder you name). A module elsewhere, such as in `test/`
+  next to `src/`, or in a skipped folder, isn't reused: the run writes its own.
+- A module you wrote is never changed: the run lists the addons to add and exits with 1. So does a
+  generated module you edited past adding to, which also gets a TODO naming them.
 - A plugin's config is copied as written. If it uses a local variable, import it in the module.
 
 ## What it rewrites

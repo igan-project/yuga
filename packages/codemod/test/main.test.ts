@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -7,6 +8,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -63,6 +65,14 @@ const write = (root: string, name: string, text: string): string => {
 
 const read = (path: string): string => readFileSync(path, "utf8");
 
+const runGit = (cwd: string, ...args: string[]): void => {
+  execFileSync(
+    "git",
+    ["-c", "protocol.file.allow=always", "-c", "user.name=t", "-c", "user.email=t@t", ...args],
+    { cwd, stdio: "pipe" }
+  );
+};
+
 describe("main", () => {
   // NOTE: jscodeshift's own progress goes to the console.
   beforeAll(() => {
@@ -83,6 +93,279 @@ describe("main", () => {
     });
     expect(await main(["--help"])).toBe(0);
     expect(written.join("")).toContain("Usage: npx @yugajs/codemod");
+  });
+
+  test("main leaves build output and dot folders of a folder alone", async () => {
+    const root = `${folder}/output`;
+    write(root, "package.json", `{ "type": "module" }\n`);
+    write(root, "tsconfig.json", `{}\n`);
+    const setup = write(root, "src/setup.ts", dayjsFile(["utc"]));
+    const built = ["dist", "build", "coverage", ".cache"].map((name) =>
+      write(root, `${name}/setup.js`, dayjsFile(["utc"]))
+    );
+    await codemod(root);
+    expect(built.map(read)).toEqual(built.map(() => dayjsFile(["utc"])));
+    expect(read(setup)).toContain(`from "./yuga"`);
+    expect(existsSync(`${root}/src/yuga.ts`)).toBe(true);
+  });
+
+  test("main converts a skipped folder that is named, and a project below one", async () => {
+    const root = `${folder}/named/build`;
+    const file = write(root, "app/a.js", dayjsFile());
+    const named = write(root, "app/dist/b.js", dayjsFile());
+    const single = write(root, "app/coverage/c.js", dayjsFile());
+    await codemod(`${root}/app`);
+    expect(read(file)).not.toContain("dayjs");
+    expect(read(named)).toContain("dayjs");
+    await codemod(`${root}/app/dist`, single);
+    expect(read(named)).not.toContain("dayjs");
+    expect(read(single)).not.toContain("dayjs");
+  });
+
+  test("main flags Do for a locale another file of the project imports", async () => {
+    const root = `${folder}/ordinal`;
+    write(root, "locale.js", `import "dayjs/locale/es";\n`);
+    write(root, "plugin.js", dayjsFile(["advancedFormat"]));
+    const file = write(
+      root,
+      "a.js",
+      `import dayjs from "dayjs";\nexport const a = dayjs().format("Do");\n`
+    );
+    await codemod(root);
+    expect(read(file).match(/only English has ordinals/g)).toHaveLength(1);
+  });
+
+  test("main flags Q when the module's own TODO names advancedFormat", async () => {
+    const root = `${folder}/quarter`;
+    write(root, "a.js", dayjsFile(["localizedFormat"]));
+    const file = write(
+      root,
+      "b.js",
+      `import dayjs from "dayjs";\nexport const q = dayjs().format("Q");\n`
+    );
+    await codemod(root);
+    expect(read(file)).toContain("Q in a format is the quarter");
+  });
+
+  const app = `import "./build/setup.js";\nimport dayjs from "dayjs";\nexport const d = dayjs().fromNow();\n`;
+  const repo = (name: string, git: boolean): string => {
+    const root = `${folder}/${name}`;
+    write(root, "package.json", `{ "type": "module" }\n`);
+    write(root, ".gitignore", "dist/\n");
+    write(root, "src/app.js", app);
+    write(root, "src/build/setup.js", dayjsFile(["relativeTime"]));
+    write(root, "dist/out.js", dayjsFile());
+    if (git) {
+      execFileSync("git", ["init", "-q"], { cwd: root });
+    }
+    return root;
+  };
+
+  test("main converts a source folder git doesn't ignore, and leaves the ignored one", async () => {
+    const root = repo("tracked", true);
+    const { out } = await codemod(root);
+    expect(read(`${root}/src/build/setup.js`)).not.toContain("dayjs/plugin");
+    expect(read(`${root}/src/build/yuga.js`)).toContain("relativeTime");
+    expect(read(`${root}/dist/out.js`)).toBe(dayjsFile());
+    expect(out.match(/Skipped .*dist \(build output\)/g)).toHaveLength(1);
+  });
+
+  test.each([
+    ["no git repository", false, process.env["PATH"]],
+    ["git not on PATH", true, ""],
+  ])("main skips build folders by name with %s, and says so", async (name, git, path) => {
+    const root = repo(name.replaceAll(" ", "-"), git);
+    vi.stubEnv("PATH", path);
+    const { out } = await codemod(root);
+    vi.unstubAllEnvs();
+    expect(read(`${root}/src/build/setup.js`)).toContain("dayjs/plugin");
+    expect(out).toMatch(/Skipped .*src\/build \(build output\), it imports dayjs: pass it by name/);
+  });
+
+  test("main asks git folder by folder when a submodule is in the way", async () => {
+    const library = `${folder}/library`;
+    write(library, ".gitignore", "build/\n");
+    write(library, "coverage/r.txt", "r\n");
+    runGit(library, "init", "-q");
+    runGit(library, "add", "-A");
+    runGit(library, "commit", "-qm", "i");
+    const root = repo("submodule", true);
+    runGit(root, "submodule", "add", "-q", library, "vendor");
+    const committed = write(root, "vendor/coverage/a.js", dayjsFile());
+    const ignored = write(root, "vendor/build/a.js", dayjsFile());
+    const nested = write(root, "nested/build/a.js", dayjsFile());
+    runGit(`${root}/nested`, "init", "-q");
+    const broken = write(root, "broken/build/a.js", dayjsFile());
+    // cspell:ignore gitdir
+    write(root, "broken/.git", "gitdir: /nowhere\n");
+    const { out } = await codemod(root);
+    expect(read(`${root}/src/build/setup.js`)).not.toContain("dayjs/plugin");
+    for (const file of [committed, nested, broken]) {
+      expect(read(file)).not.toContain(`from "dayjs"`);
+    }
+    expect(read(ignored)).toBe(dayjsFile());
+    expect(read(`${root}/dist/out.js`)).toBe(dayjsFile());
+    expect(out.match(/Skipped .*/g)).toHaveLength(2);
+  });
+
+  test.each([
+    ["both paths", ["src", "src/build"], `{ "type": "module" }\n`],
+    ["the skipped folder alone", ["src/build"], `{ "type": "module" }\n`],
+    ["both paths, no package.json", ["src", "src/build"], undefined],
+  ])("main adds to an earlier run's module when run again on %s", async (name, again, json) => {
+    const root = repo(`again ${name}`.replaceAll(/\W+/g, "-"), false);
+    rmSync(`${root}/package.json`);
+    if (json !== undefined) {
+      write(root, "package.json", json);
+    }
+    await codemod(`${root}/src`);
+    expect(read(`${root}/src/yuga.js`)).not.toContain("relativeTime");
+    const { out } = await codemod(...again.map((path) => `${root}/${path}`));
+    expect(out).not.toContain("Skipped");
+    expect(read(`${root}/src/yuga.js`)).toContain("relativeTime");
+    expect(existsSync(`${root}/src/build/yuga.js`)).toBe(false);
+    expect(read(`${root}/src/build/setup.js`)).toContain(`from "../yuga.js"`);
+  });
+
+  test("main doesn't reuse a module in a skipped folder, imported or not", async () => {
+    const root = repo("earlier-skipped", false);
+    await codemod(`${root}/src/build`);
+    const earlier = read(`${root}/src/build/yuga.js`);
+    write(root, "src/app.js", `import "./build/yuga.js";\n${dayjsFile(["duration"])}`);
+    await codemod(`${root}/src`);
+    expect(read(`${root}/src/yuga.js`)).toContain("duration");
+    expect(read(`${root}/src/build/yuga.js`)).toBe(earlier);
+  });
+
+  test.each([
+    ["a test folder", "test", "src"],
+    ["a compiled folder kept from a build", "out", "scripts"],
+  ])("main writes its own module rather than import one of %s", async (_name, other, later) => {
+    const root = `${folder}/unrelated-${other}`;
+    write(root, "package.json", `{ "type": "module" }\n`);
+    write(root, `${other}/a.js`, dayjsFile());
+    await codemod(`${root}/${other}`);
+    const earlier = read(`${root}/${other}/yuga.js`);
+    const file = write(root, `${later}/b.js`, dayjsFile(["duration"]));
+    await codemod(`${root}/${later}`);
+    expect(read(file)).toContain(`from "./yuga.js"`);
+    expect(read(`${root}/${later}/yuga.js`)).toContain("duration");
+    expect(read(`${root}/${other}/yuga.js`)).toBe(earlier);
+  });
+
+  test.each([
+    ["at the package's root", `{ "type": "module" }\n`, "a.js", "yuga.js", "../../yuga.js"],
+    ["in a parent folder", `{ "type": "module" }\n`, "src/a.js", "src/yuga.js", "../yuga.js"],
+    ["in the folder given, no package.json", undefined, "a.js", "yuga.js", "../../yuga.js"],
+  ])("main adds to an earlier module %s", async (name, json, first, module, specifier) => {
+    const root = `${folder}/${`parent ${name}`.replaceAll(/\W+/g, "-")}`;
+    write(root, first, dayjsFile());
+    if (json !== undefined) {
+      write(root, "package.json", json);
+    }
+    await codemod(root);
+    const file = write(root, "src/more/b.js", dayjsFile(["duration"]));
+    await codemod(json === undefined ? root : `${root}/src/more`);
+    expect(read(file)).toContain(`from "${specifier}"`);
+    expect(read(`${root}/${module}`)).toContain("duration");
+    expect(existsSync(`${root}/src/more/yuga.js`)).toBe(false);
+  });
+
+  test.each([
+    ["a sibling under an ancestor package", "siteA", "siteB", true],
+    ["a module above the package", ".", "site", false],
+  ])("main doesn't take %s", async (name, first, later, ancestor) => {
+    const root = `${folder}/${name.replaceAll(/\W+/g, "-")}`;
+    write(root, `${first}/a.js`, dayjsFile());
+    await codemod(`${root}/${first}`);
+    const earlier = read(`${root}/${first}/yuga.js`);
+    write(root, ancestor ? "package.json" : `${later}/package.json`, `{ "type": "module" }\n`);
+    const file = write(root, `${later}/b.js`, dayjsFile(["duration"]));
+    await codemod(`${root}/${later}`);
+    expect(read(file)).toContain(`from "./yuga.js"`);
+    expect(read(`${root}/${first}/yuga.js`)).toBe(earlier);
+  });
+
+  test("main looks no higher than the folder given without a package.json", async () => {
+    const root = `${folder}/bounded`;
+    write(root, "a.js", dayjsFile());
+    await codemod(root);
+    const earlier = read(`${root}/yuga.js`);
+    const file = write(root, "sub/b.js", dayjsFile(["duration"]));
+    await codemod(`${root}/sub`);
+    expect(read(file)).toContain(`from "./yuga.js"`);
+    expect(read(`${root}/yuga.js`)).toBe(earlier);
+  });
+
+  test("main looks for an earlier module past a folder it can't read", async () => {
+    const root = `${folder}/unreadable-sibling`;
+    write(root, "package.json", `{ "type": "module" }\n`);
+    write(root, "src/a.js", dayjsFile());
+    write(root, "locked/x.js", "");
+    chmodSync(`${root}/locked`, 0o000);
+    const status = await main([`${root}/src`], () => {});
+    chmodSync(`${root}/locked`, 0o755);
+    expect(status).toBe(0);
+    expect(existsSync(`${root}/src/yuga.js`)).toBe(true);
+  });
+
+  test("main extends the nearest of two earlier modules", async () => {
+    const root = `${folder}/two-modules`;
+    write(root, "package.json", `{ "type": "module" }\n`);
+    write(root, "a/x.js", dayjsFile());
+    await codemod(`${root}/a`, "--module", `${root}/a/yuga.js`);
+    write(root, "b/x.js", dayjsFile());
+    await codemod(`${root}/b`, "--module", `${root}/b/yuga.js`);
+    write(root, "b/new.js", dayjsFile(["duration"]));
+    await codemod(`${root}/b`);
+    expect(read(`${root}/b/yuga.js`)).toContain("duration");
+    expect(read(`${root}/a/yuga.js`)).not.toContain("duration");
+  });
+
+  test.each([
+    ["LF", "\n"],
+    ["CRLF", "\r\n"],
+  ])("main leaves an edited module and adds a TODO, %s", async (name, eol) => {
+    const root = `${folder}/edited-${name}`;
+    write(root, "a.js", dayjsFile(["duration"]));
+    const edit = [
+      "// mine",
+      header,
+      `import { yuga as base } from "yugajs";`,
+      "export const yuga = base;",
+      "",
+    ].join(eol);
+    const module = write(root, "yuga.js", edit);
+    const { out, status } = await codemod(root);
+    expect(status).toBe(1);
+    expect(out).toContain("was edited");
+    const added = read(module).split(eol);
+    expect(added[2]).toMatch(/^\/\/ TODO\(yuga\): add \.with\(.*duration\) to the yuga factory/);
+    expect(added.toSpliced(2, 1).join(eol)).toBe(edit);
+  });
+
+  test("main doesn't follow a link into build output", async () => {
+    const root = `${folder}/linked`;
+    write(root, "src/a.js", dayjsFile());
+    const built = write(root, "dist/out.js", dayjsFile());
+    symlinkSync(`${root}/dist`, `${root}/src/out`);
+    await codemod(root);
+    expect(read(built)).toBe(dayjsFile());
+  });
+
+  test("main decides Q by the package that imports", async () => {
+    const root = `${folder}/per-package`;
+    write(root, "package.json", `{ "workspaces": ["p/*"] }\n`);
+    write(root, "p/a/package.json", `{ "name": "a" }\n`);
+    write(root, "p/a/a.js", dayjsFile(["advancedFormat"]));
+    write(root, "p/b/package.json", `{ "name": "b" }\n`);
+    const file = write(
+      root,
+      "p/b/b.js",
+      `import dayjs from "dayjs";\nexport const q = dayjs().format("Q");\n`
+    );
+    await codemod(root);
+    expect(read(file)).toContain("Q in a format is the quarter");
   });
 
   test("main skips node_modules and other file types, and counts one TODO as a comment", async () => {
@@ -325,8 +608,8 @@ export const c = dayjs().toISOString(true);
     const { out, status } = await codemod(root);
     expect(status).toBe(1);
     expect(out).toContain("lacks diff, bounds");
-    expect(out).toContain("duration)");
-    expect(read(`${root}/yuga.ts`)).toBe(spread);
+    expect(read(`${root}/yuga.ts`)).toContain("duration) to the yuga factory");
+    expect(read(`${root}/yuga.ts`).replace(/\/\/ TODO.*\n/, "")).toBe(spread);
   });
 
   test("mergeModule keeps a BOM", () => {
@@ -343,21 +626,21 @@ export const c = dayjs().toISOString(true);
     expect(mergeModule(source, new Map([["duration", undefined]]))).toBeUndefined();
   });
 
-  test("main treats a module it can't parse as hand-written", async () => {
+  test("main only adds a TODO to its module when it can't parse it", async () => {
     const root = `${folder}/unparsable`;
     write(root, "a.ts", dayjsFile(["duration"]));
     const text = `${header}\nexport const yuga = = ;\n`;
     const module = write(root, "yuga.ts", text);
     const { out, status } = await codemod(root);
     expect(status).toBe(1);
-    expect(out).toContain("left untouched");
+    expect(out).toContain("left as it is");
     expect(out).toContain("lacks");
-    expect(read(module)).toBe(text);
+    expect(read(module).replace(/\/\/ TODO.*\n/, "")).toBe(text);
     const other = `${folder}/not-a-chain`;
     write(other, "a.ts", dayjsFile(["duration"]));
     const odd = write(other, "yuga.ts", `${header}\nexport const yuga = base;\n`);
-    expect((await codemod(other)).out).toContain("left untouched");
-    expect(read(odd)).toBe(`${header}\nexport const yuga = base;\n`);
+    expect((await codemod(other)).out).toContain("left as it is");
+    expect(read(odd)).toContain(`duration) to the yuga factory`);
   });
 
   test("main writes no module when the code doesn't use Day.js", async () => {
@@ -853,6 +1136,20 @@ describe("main, a module for each package", () => {
     await codemod(`${root}/packages/a`, `${root}/packages/b`);
     expect(read(`${root}/packages/c/yuga.ts`)).toContain("duration");
     expect(existsSync(`${root}/packages/a/yuga.ts`)).toBe(false);
+  });
+
+  test("a later run over a folder of a package adds to that package's module", async () => {
+    const root = workspace("per-package-folder", {
+      "packages/a/src/index.ts": plain("dayjs()"),
+      "packages/b/src/index.ts": plain("dayjs()"),
+    });
+    await codemod(`${root}/packages`);
+    const other = read(`${root}/packages/a/src/yuga.ts`);
+    write(root, "packages/b/src/more/x.ts", `${plugin("duration")}export const x = dayjs();\n`);
+    await codemod(`${root}/packages/b/src/more`);
+    expect(read(`${root}/packages/b/src/yuga.ts`)).toContain("duration");
+    expect(read(`${root}/packages/a/src/yuga.ts`)).toBe(other);
+    expect(existsSync(`${root}/packages/b/src/more/yuga.ts`)).toBe(false);
   });
 
   test("--module is its own package's module only", async () => {

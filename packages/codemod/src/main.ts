@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
   existsSync,
@@ -5,17 +6,18 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, extname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { addonsOf, mergeModule } from "./merge.ts";
-import { buildModule, defaultModule, elsewhereNote, type Install } from "./module.ts";
+import { buildModule, defaultModule, elsewhereNote, header, type Install } from "./module.ts";
 import {
   borrowed,
   importsDayjs,
@@ -25,7 +27,7 @@ import {
   type Provider,
 } from "./packages.ts";
 import { foldersUp, packageOf, resolveImport, workspaceOf } from "./resolve.ts";
-import transform, { specifiersOf } from "./transform.ts";
+import transform, { specifiersOf, usageOf, type Usage } from "./transform.ts";
 import { exportsOf, type Wrappers } from "./wrappers.ts";
 
 const usage = `Usage: npx @yugajs/codemod <paths...> [--module <path>] [--dry]
@@ -33,7 +35,8 @@ const usage = `Usage: npx @yugajs/codemod <paths...> [--module <path>] [--dry]
 Moves Day.js code to yugajs: rewrites the imports, the plugin setup and the types, and leaves
 "// TODO(yuga): ..." where the behavior differs.
 
-  <paths>      Files or folders (.js .jsx .ts .tsx .mjs .cjs .mts .cts), node_modules is skipped.
+  <paths>      Files or folders (.js .jsx .ts .tsx .mjs .cjs .mts .cts). In a folder, node_modules, dot folders and ignored
+               dist, build and coverage are skipped, name one to convert it.
   --module, -m Where to write the configured module (default: yuga.ts in a TypeScript project, else
                yuga.js, next to the first dayjs.extend call, else the first file that uses Day.js).
                The extend calls move into it, and every dayjs import imports it. In a run over
@@ -44,28 +47,159 @@ Moves Day.js code to yugajs: rewrites the imports, the plugin setup and the type
 
 const extensions = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 
+// NOTE: Always skipped, and the folders that are skipped when they hold build output.
+const hidden = /^(node_modules|\..*)$/;
+const outputs = /^(dist|build|coverage)$/;
+
+const checkIgnore = (folder: string, paths: string[]) =>
+  spawnSync("git", ["-C", folder, "check-ignore", "-z", "--stdin"], {
+    encoding: "utf8",
+    input: paths.map((path) => `${path}\0`).join(""),
+  });
+
+// NOTE: 0 is some ignored, 1 none, anything else is no answer.
+const answered = ({ status }: { status: number | null }): boolean => status === 0 || status === 1;
+
+// NOTE: With a submodule in the way every walk asks folder by folder: each answer is kept for the run.
+const ignoredPaths = new Map<string, boolean | undefined>();
+
 /**
- * The files under the paths the codemod reads, in a stable order, `node_modules` skipped.
+ * Whether git ignores `path`, asked of its repository and then of its parent folder, which is a
+ * submodule's own for a path inside one. `undefined` when neither answers.
  */
-const filesOf = (paths: string[], skipped = /^node_modules$/): string[] => {
-  const files: string[] = [];
-  const visit = (path: string): void => {
-    if (!existsSync(path)) {
-      return;
-    }
-    if (statSync(path).isDirectory()) {
-      for (const name of readdirSync(path).toSorted()) {
-        if (!skipped.test(name)) {
-          visit(join(path, name));
+const isIgnored = (root: string, path: string): boolean | undefined => {
+  const key = join(root, path);
+  if (ignoredPaths.has(key)) {
+    return ignoredPaths.get(key);
+  }
+  let git = checkIgnore(root, [path]);
+  if (!answered(git)) {
+    git = checkIgnore(dirname(join(root, path)), [basename(path)]);
+  }
+  ignoredPaths.set(key, answered(git) ? git.status === 0 : undefined);
+  return ignoredPaths.get(key);
+};
+
+/**
+ * The folders below `root` named like build output that are one: in a git work tree those git
+ * ignores, outside one (or without git) all of them.
+ */
+const outputsBelow = (root: string): Set<string> => {
+  const candidates: string[] = [];
+  const find = (folder: string): void => {
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      if (entry.isDirectory() && !hidden.test(entry.name)) {
+        const path = join(folder, entry.name);
+        if (outputs.test(entry.name)) {
+          candidates.push(relative(root, path));
         }
+        find(path);
       }
-    } else if (extensions.test(path)) {
-      files.push(resolve(path));
     }
   };
-  paths.forEach(visit);
+  find(root);
+  if (candidates.length === 0) {
+    return new Set();
+  }
+  const git = checkIgnore(root, candidates);
+  // NOTE: One path git can't answer for (inside a submodule) fails the whole call: each is asked on
+  // its own then, and only one that still has no answer goes by its name.
+  const ignored = answered(git)
+    ? git.stdout.split("\0").filter(Boolean)
+    : candidates.filter((path) => isIgnored(root, path) ?? true);
+  return new Set(ignored.map((path) => join(root, path)));
+};
+
+/**
+ * The files under the paths the codemod reads, in a stable order. Below a path, `node_modules`, dot
+ * folders and build output are left out, the last are added to `left`. A path named itself is read,
+ * whatever its name.
+ */
+const filesOf = (paths: string[], left = new Set<string>()): string[] => {
+  const files: string[] = [];
+  for (const named of paths) {
+    if (!existsSync(named)) {
+      continue;
+    }
+    if (!statSync(named).isDirectory()) {
+      if (extensions.test(named)) {
+        files.push(resolve(named));
+      }
+      continue;
+    }
+    const root = realpathSync(named);
+    const output = outputsBelow(root);
+    const visit = (path: string): void => {
+      for (const entry of readdirSync(path, { withFileTypes: true }).toSorted((x, y) =>
+        x.name < y.name ? -1 : 1
+      )) {
+        const child = join(path, entry.name);
+        if (entry.isSymbolicLink()) {
+          // NOTE: A link into the folder names what the walk reads or skips at its own place, one
+          // into another folder's output is left alone.
+          const target = existsSync(child) ? realpathSync(child) : undefined;
+          if (
+            target === undefined ||
+            !relative(root, target).startsWith("..") ||
+            /[\\/](node_modules|dist|build|coverage)([\\/]|$)/.test(target)
+          ) {
+            continue;
+          }
+        }
+        if (statSync(child).isDirectory()) {
+          if (output.has(join(root, relative(resolve(named), child)))) {
+            left.add(child);
+          } else if (!hidden.test(entry.name)) {
+            visit(child);
+          }
+        } else if (extensions.test(child)) {
+          files.push(child);
+        }
+      }
+    };
+    visit(resolve(named));
+  }
   return files;
 };
+
+/**
+ * A line for each skipped folder with files that import Day.js.
+ */
+const leftLines = (left: Set<string>): string[] =>
+  [...left]
+    .toSorted()
+    .filter((folder) =>
+      sourcesOf(filesOf([folder])).some((source) =>
+        specifiersOf(source).some((specifier) => /^dayjs(\/|$)/.test(specifier))
+      )
+    )
+    .map(
+      (folder) =>
+        `Skipped ${argument(folder)} (build output), it imports dayjs: pass it by name to convert it.`
+    );
+
+/**
+ * The text of the files that can be read, the run reports the others.
+ */
+const sourcesOf = (files: string[]): string[] =>
+  files.flatMap((file) => {
+    try {
+      return [readFileSync(file, "utf8")];
+    } catch {
+      return [];
+    }
+  });
+
+/**
+ * What each package of the run uses of Day.js, by its folder.
+ */
+const usagesOf = (files: string[]): Record<string, Usage> =>
+  Object.fromEntries(
+    Object.entries(Object.groupBy(files, packageOf)).map(([folder, own]) => [
+      folder,
+      usageOf(sourcesOf(own!)),
+    ])
+  );
 
 /**
  * Where the module goes by default: next to the first `extend` call (else the first file that uses
@@ -87,7 +221,8 @@ const noop = (): void => {};
 
 const installsOf = (
   files: string[],
-  module: string | undefined
+  module: string | undefined,
+  printing: Record<string, Usage>
 ): { installs: Install[]; users: Install[]; wrappers: Wrappers } => {
   const jscodeshift: typeof import("jscodeshift") = createRequire(import.meta.url)("jscodeshift");
   const api = {
@@ -109,7 +244,13 @@ const installsOf = (
     const own: Install[] = [];
     try {
       const source = readFileSync(path, "utf8");
-      const output = transform({ path, source }, api, { collect: own, wrappers, files, module });
+      const output = transform({ path, source }, api, {
+        collect: own,
+        wrappers,
+        files,
+        module,
+        usage: printing,
+      });
       collect.push(...own);
       // NOTE: A file that only imports a wrapper doesn't place the module.
       if (output !== undefined && source.includes("dayjs")) {
@@ -128,12 +269,10 @@ const typescriptSource = /(?<!\.d)\.[cm]?tsx?$/;
  * Whether there is a TypeScript file under `folder`, build output and dependencies skipped.
  */
 const hasTypescript = (folder: string): boolean =>
-  readdirSync(folder, { withFileTypes: true }).some((entry) =>
-    entry.isDirectory()
-      ? !/^(node_modules|dist|build|coverage|\..*)$/.test(entry.name) &&
-        hasTypescript(join(folder, entry.name))
-      : typescriptSource.test(entry.name) &&
-        !/\.config(\.[^.]+)?$/.test(entry.name.slice(0, -extname(entry.name).length))
+  filesOf([folder]).some(
+    (path) =>
+      typescriptSource.test(path) &&
+      !/\.config(\.[^.]+)?$/.test(basename(path).slice(0, -extname(path).length))
   );
 
 /**
@@ -179,6 +318,54 @@ const summarize = (log: string): string[] => {
   ];
 };
 
+const isGenerated = (file: string): boolean => {
+  const [source] = sourcesOf([file]);
+  return source !== undefined && source.split("\n").some((line) => line.trim() === header);
+};
+
+const isWithin = (path: string, folder: string): boolean => path.startsWith(join(folder, sep));
+
+/**
+ * The files of `folder` itself that are modules the codemod wrote, by name.
+ */
+const generatedIn = (folder: string): string[] => {
+  let names: string[];
+  try {
+    names = readdirSync(folder);
+  } catch {
+    return [];
+  }
+  return names
+    .toSorted()
+    .map((name) => join(folder, name))
+    .filter((path) => extensions.test(path) && isGenerated(path));
+};
+
+/**
+ * The module an earlier run wrote that `importers` can share: in the folder that holds them all, or
+ * the nearest one above it, up to their package's (without a `package.json`: up to the folder of
+ * `paths` that holds them). Other folders aren't looked into: a module there belongs to other code
+ * (tests, compiled copies, another project).
+ */
+const earlierModule = (importers: string[], paths: string[]): string | undefined => {
+  const folders = foldersUp(dirname(importers[0]!));
+  const common = folders.find((folder) => importers.every((file) => isWithin(file, folder)))!;
+  const top =
+    packageOf(join(common, "package.json")) ||
+    (paths
+      .map((path) => resolve(path))
+      .filter((path) => isWithin(common, path))
+      .toSorted()[0] ??
+      common);
+  for (const folder of foldersUp(common)) {
+    const [module] = generatedIn(folder);
+    if (module !== undefined || folder === top) {
+      return module;
+    }
+  }
+  return undefined;
+};
+
 /**
  * The default module next to `file`. A `yuga.js` an earlier run wrote stays the module.
  */
@@ -203,10 +390,9 @@ const outsideImporters = (files: string[], wrappers: Wrappers, module?: string):
         foldersUp(dirname(file)).find((folder) => existsSync(join(folder, "package.json")))
     )
   );
-  const others = filesOf(
-    [...projects].filter((folder) => folder !== undefined),
-    /^(node_modules|dist|build|coverage|\..*)$/
-  ).filter((file) => !inRun.has(file) && file !== module);
+  const others = filesOf([...projects].filter((folder) => folder !== undefined)).filter(
+    (file) => !inRun.has(file) && file !== module
+  );
   const found = new Set<string>();
   // NOTE: A file outside that passes it on again makes its importers count too.
   for (let size = -1; size < found.size;) {
@@ -269,7 +455,8 @@ const perPackage = (
   installs: readonly Install[],
   users: readonly Install[],
   wrappers: Wrappers,
-  given: string | undefined
+  given: string | undefined,
+  paths: string[]
 ): {
   plans: Plan[];
   modules: Record<string, string>;
@@ -319,14 +506,19 @@ const perPackage = (
     if (first === undefined) {
       continue;
     }
+    const importers = [
+      ...mine(users.filter(({ file }) => direct.has(file))),
+      ...mine(installs.filter(({ needed }) => !needed)),
+    ].map(({ file }) => file);
     const module =
       given !== undefined && packageOf(given) === home
         ? given
-        : placeOf(
+        : (earlierModule(importers.length > 0 ? importers : [first.file], paths) ??
+          placeOf(
             first.file,
             files.filter((file) => packageOf(file) === home),
             home
-          );
+          ));
     modules[home] = module;
     plans.push({ module, installs: all });
   }
@@ -377,7 +569,7 @@ const perPackage = (
  */
 interface Written {
   module: string;
-  outcome: "write" | "update" | "unchanged" | "hand-written";
+  outcome: "write" | "update" | "unchanged" | "hand-written" | "edited";
   source: string;
   added: string[];
   missing: [name: string, config: string | undefined][];
@@ -385,8 +577,32 @@ interface Written {
 }
 
 /**
+ * The addons as arguments of `with(...)`.
+ */
+const argumentsOf = (addons: Written["missing"]): string =>
+  addons.map(([name, config]) => (config === undefined ? name : `[${name}, ${config}]`)).join(", ");
+
+/**
+ * A module of an earlier run with a TODO under its header that names the addons it lacks.
+ */
+const withTodo = (
+  text: string,
+  missing: Written["missing"]
+): Pick<Written, "outcome" | "source"> => {
+  const names = argumentsOf(missing).replaceAll(/\s+/g, " ");
+  const todo = `// TODO(yuga): add .with(${names}) to the yuga factory (import from "yugajs/addons"), the codemod couldn't.`;
+  if (missing.length === 0 || text.includes(todo)) {
+    return { outcome: "edited", source: text };
+  }
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const at = text.indexOf(header) + header.length;
+  return { outcome: "edited", source: `${text.slice(0, at)}${eol}${todo}${text.slice(at)}` };
+};
+
+/**
  * What happens to a module: a new one is written, one the codemod wrote earlier gets the addons it
- * lacks, a hand-written one (or one that can't be read or parsed) is left alone.
+ * lacks (a TODO naming them when it was edited past adding to), a hand-written one (or one that
+ * can't be read) is left alone.
  */
 const planned = ({ module, installs }: Plan): Written => {
   const built = buildModule(installs, module);
@@ -412,11 +628,12 @@ const planned = ({ module, installs }: Plan): Written => {
     // NOTE: Named in a `with(...)` call and imported from "yugajs/addons": comments and
     // strings don't count. Unreadable or unparsable: every addon is missing.
     const present = text === undefined ? undefined : addonsOf(text);
-    return {
-      ...written,
-      outcome: "hand-written",
-      missing: [...built.addons].filter(([name]) => !present?.has(name)),
-    };
+    const missing = [...built.addons].filter(([name]) => !present?.has(name));
+    // NOTE: One the codemod wrote and can't add to any more gets a TODO, its code stays.
+    if (text !== undefined && isGenerated(module)) {
+      return { ...written, ...withTodo(text, missing), missing };
+    }
+    return { ...written, outcome: "hand-written", missing };
   }
   return {
     ...written,
@@ -440,9 +657,16 @@ const moduleLines = ({ module, outcome, added, missing }: Written, dry: boolean)
       return [
         `${module} already exists and wasn't written by the codemod: left untouched.`,
         missing.length > 0
-          ? `Warning: the converted files import it, and it lacks ${missing.map(([name]) => name).join(", ")}. Add to its yuga factory: .with(${missing.map(([name, config]) => (config === undefined ? name : `[${name}, ${config}]`)).join(", ")}) (import them from "yugajs/addons").`
+          ? `Warning: the converted files import it, and it lacks ${missing.map(([name]) => name).join(", ")}. Add to its yuga factory: .with(${argumentsOf(missing)}) (import them from "yugajs/addons").`
           : "It already has every addon the code needs.",
       ];
+    case "edited":
+      return missing.length > 0
+        ? [
+            `${module} was edited and can't be added to: its code is left as it is.`,
+            `Warning: it lacks ${missing.map(([name]) => name).join(", ")}, ${dry ? "a TODO would be added" : "see the TODO"} at its top.`,
+          ]
+        : [`${module} was edited, it has every addon the code needs.`];
   }
 };
 
@@ -463,9 +687,20 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
 
   // NOTE: The module is next to the first `extend` call, or where `--module` says. With no `extend`
   // it is next to the first file that uses Day.js: Day.js's core methods are addons in yugajs.
-  const files = filesOf(positionals);
+  ignoredPaths.clear();
+  const left = new Set<string>();
+  const files = filesOf(positionals, left);
+  // NOTE: One passed by name too was read.
+  for (const named of positionals) {
+    left.delete(resolve(named));
+  }
+  for (const line of leftLines(left)) {
+    write(`${line}\n`);
+  }
   const given = values.module === undefined ? undefined : resolve(values.module);
-  const { installs, users, wrappers } = installsOf(files, given);
+  // NOTE: Read before the run writes anything.
+  const printing = usagesOf(files);
+  const { installs, users, wrappers } = installsOf(files, given, printing);
   // NOTE: A run that finds no Day.js use writes no module, even with `--module`.
   const uses = installs.length > 0 || users.length > 0;
   const several =
@@ -475,11 +710,21 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
   let foreign: Record<string, Record<string, string>> | undefined;
   let module: string | undefined;
   if (several) {
-    ({ plans, modules, foreign } = perPackage(files, installs, users, wrappers, given));
+    ({ plans, modules, foreign } = perPackage(
+      files,
+      installs,
+      users,
+      wrappers,
+      given,
+      positionals
+    ));
     module = plans.length === 1 ? plans[0]!.module : undefined;
   } else if (uses) {
-    const first = firstInstall(installs.filter(({ needed }) => !needed)) ?? firstInstall(users);
-    module = given ?? (first && placeOf(first.file, files));
+    const extending = installs.filter(({ needed }) => !needed);
+    const first = firstInstall(extending) ?? firstInstall(users);
+    const importers = [...extending, ...users].map(({ file }) => file);
+    module =
+      given ?? (first && (earlierModule(importers, positionals) ?? placeOf(first.file, files)));
     if (module !== undefined) {
       plans = [{ module, installs }];
     }
@@ -495,8 +740,13 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
   }
   const written = plans.map(planned);
   // NOTE: Written first: when one can't be, no file of the run was changed.
-  for (const { module: path, outcome, source } of written) {
-    if ((outcome === "write" || outcome === "update") && !values.dry) {
+  for (const { module: path, outcome, source, missing } of written) {
+    if (
+      (outcome === "write" ||
+        outcome === "update" ||
+        (outcome === "edited" && missing.length > 0)) &&
+      !values.dry
+    ) {
       try {
         mkdirSync(dirname(path), { recursive: true });
         writeFileSync(path, source);
@@ -528,7 +778,8 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
       fileURLToPath(
         new URL(`./transform.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`, import.meta.url)
       ),
-      positionals,
+      // NOTE: Listed again: the module just written is one of them.
+      filesOf(positionals),
       {
         parser: "tsx",
         extensions: "js,jsx,ts,tsx,mjs,cjs,mts,cts",
@@ -539,6 +790,7 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
         foreign,
         wrappers,
         files,
+        usage: printing,
         // NOTE: Node.js loads the transform itself (`require` of an ES module, types stripped in a
         // checkout), Babel's require hook isn't needed.
         babel: false,
@@ -594,7 +846,8 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
   );
   // NOTE: A hand-written module that lacks addons needs attention: the converted files import it.
   const lacking = written.some(
-    ({ outcome, missing }) => outcome === "hand-written" && missing.length > 0
+    ({ outcome, missing }) =>
+      (outcome === "hand-written" || outcome === "edited") && missing.length > 0
   );
   return result.error > 0 || lacking ? 1 : 0;
 };

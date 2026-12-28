@@ -85,7 +85,7 @@ describe("end to end", () => {
       collect,
     });
     expect(output).toBeDefined();
-    expect(output).not.toContain("dayjs");
+    expect(output).not.toMatch(/["']dayjs/);
     expect(output).toContain(`from "./yuga.mjs"`);
 
     mkdirSync(`${folder}node_modules`, { recursive: true });

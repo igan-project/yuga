@@ -23,7 +23,7 @@ declare module "yugajs" {
             readonly $addon?: never;
         };
         export interface AugmentOptions {
-            quiet?: boolean | readonly string[];
+            quiet?: boolean | readonly string[] | undefined;
         }
         export interface AddonKinds<Ids extends string> {
             augment: {
@@ -79,8 +79,8 @@ import "yugajs/addons/locales";
 import { Addon, yuga } from "yugajs";
 type Id = "businessDays" | "bounds" | "locales";
 export interface BusinessDaysConfig<W extends number = number, Ids extends string = never> {
-    workingDays?: readonly (number extends W ? number : W extends yuga.Weekday ? W : yuga.Weekday)[];
-    holidays?: readonly yuga.Parsable<Ids>[] | ((instance: yuga.Yuga<Ids>) => boolean);
+    workingDays?: readonly (number extends W ? number : W extends yuga.Weekday ? W : yuga.Weekday)[] | undefined;
+    holidays?: readonly yuga.Parsable<Ids>[] | ((instance: yuga.Yuga<Ids>) => boolean) | undefined;
 }
 declare module "yugajs" {
     namespace yuga {
@@ -129,12 +129,12 @@ declare module "yugajs" {
 }
 export type CalendarFormat = string | ((this: yuga.Yuga, now: yuga.Yuga) => string);
 export interface CalendarFormats {
-    lastDay?: CalendarFormat;
-    sameDay?: CalendarFormat;
-    nextDay?: CalendarFormat;
-    nextWeek?: CalendarFormat;
-    lastWeek?: CalendarFormat;
-    sameElse?: CalendarFormat;
+    lastDay?: CalendarFormat | undefined;
+    sameDay?: CalendarFormat | undefined;
+    nextDay?: CalendarFormat | undefined;
+    nextWeek?: CalendarFormat | undefined;
+    lastWeek?: CalendarFormat | undefined;
+    sameElse?: CalendarFormat | undefined;
 }
 type Id = "calendar" | "format" | "locales";
 export declare const calendar: Addon<undefined, Id>;
@@ -180,7 +180,7 @@ declare module "yugajs" {
                     chronology(id: Chronology): Factory<Ids>;
                 };
                 Options: {
-                    chronology?: Chronology;
+                    chronology?: Chronology | undefined;
                 };
             };
         }
@@ -223,14 +223,14 @@ export interface CustomChronologyDate {
     day: number;
 }
 export interface CustomChronologyFields extends CustomChronologyDate {
-    era?: string;
-    eraYear?: number;
-    monthCode?: string;
+    era?: string | undefined;
+    eraYear?: number | undefined;
+    monthCode?: string | undefined;
 }
 export interface CustomChronologyNames {
     months: string[];
-    monthsShort?: string[];
-    eras?: Record<string, string>;
+    monthsShort?: string[] | undefined;
+    eras?: Record<string, string> | undefined;
 }
 export interface CustomChronology {
     fieldsOf(iso: CustomChronologyDate): CustomChronologyFields;
@@ -249,7 +249,7 @@ declare module "yugajs" {
             };
         }
         export interface Definitions<Ids extends string = never, W extends number = number, Y extends number = number> {
-            calendars?: Record<string, CustomChronology>;
+            calendars?: Record<string, CustomChronology> | undefined;
         }
     }
 }
@@ -265,8 +265,8 @@ declare module "yugajs" {
             customParseFormat: {
                 Requires: Id;
                 Options: {
-                    format?: string | readonly string[];
-                    strict?: boolean;
+                    format?: string | readonly string[] | undefined;
+                    strict?: boolean | undefined;
                 };
                 Factory: {
                     (parsable: yuga.Parsable<Ids>, format: string | readonly string[], locale?: string, strict?: boolean): yuga.Yuga<Ids>;
@@ -307,7 +307,7 @@ import { Addon } from "yugajs";
 declare module "yugajs" {
     namespace yuga {
         export interface DiffOptions {
-            float?: boolean;
+            float?: boolean | undefined;
         }
         export interface AddonKinds<Ids extends string> {
             diff: {
@@ -346,20 +346,20 @@ declare module "yugajs" {
         }
         export type DurationTrim = "large" | "small" | "both" | "mid" | "final" | "all";
         export interface DurationFormatSettings<P extends number = number, T extends string = string, Ids extends string = never> {
-            template?: string | ((this: DurationFormatSettings<number, string, Ids>) => string);
-            precision?: number extends P ? number : P extends DurationPrecision ? P : DurationPrecision;
-            roundingMode?: "ceil" | "floor" | "expand" | "trunc" | "halfCeil" | "halfFloor" | "halfExpand" | "halfTrunc" | "halfEven";
-            trim?: boolean | null | (T & TrimOf<T>) | readonly (T & TrimOf<T>)[];
-            stopTrim?: string | string[] | null;
-            largest?: number | null;
-            minValue?: number | null;
-            maxValue?: number | null;
-            useGrouping?: boolean;
-            usePlural?: boolean;
-            useLeftUnits?: boolean;
-            forceLength?: boolean | null;
-            userLocale?: string | null;
-            readonly duration?: Duration;
+            template?: string | ((this: DurationFormatSettings<number, string, Ids>) => string) | undefined;
+            precision?: (number extends P ? number : P extends DurationPrecision ? P : DurationPrecision) | undefined;
+            roundingMode?: "ceil" | "floor" | "expand" | "trunc" | "halfCeil" | "halfFloor" | "halfExpand" | "halfTrunc" | "halfEven" | undefined;
+            trim?: boolean | null | (T & TrimOf<T>) | readonly (T & TrimOf<T>)[] | undefined;
+            stopTrim?: string | string[] | null | undefined;
+            largest?: number | null | undefined;
+            minValue?: number | null | undefined;
+            maxValue?: number | null | undefined;
+            useGrouping?: boolean | undefined;
+            usePlural?: boolean | undefined;
+            useLeftUnits?: boolean | undefined;
+            forceLength?: boolean | null | undefined;
+            userLocale?: string | null | undefined;
+            readonly duration?: Duration | undefined;
         }
         export interface AddonKinds<Ids extends string> {
             durationFormat: {
@@ -393,12 +393,12 @@ declare module "yugajs" {
             export type Plural = `${Long}s`;
         }
         export interface HumanizeOptions {
-            withSuffix?: boolean;
-            numeric?: RelativeTimeNumeric;
-            round?: boolean;
+            withSuffix?: boolean | undefined;
+            numeric?: RelativeTimeNumeric | undefined;
+            round?: boolean | undefined;
         }
         export type DurationObject = {
-            [K in yuga.Unit]?: number;
+            [K in yuga.Unit]?: number | undefined;
         };
         export type DurationInput<Ids extends string = never> = number | string | DurationObject | Temporal.Duration | Duration;
         export interface DurationMembers<Ids extends string = never> {
@@ -856,11 +856,15 @@ export declare const localeData: Addon<undefined, Id>;
 export {};
 
 // dist/addons/locales/index.d.ts
-import { Addon } from "yugajs";
+import { Addon, yuga } from "yugajs";
+type Definable<W extends number, Y extends number, Ids extends string> = Omit<yuga.LocalePartial<W, Y, Ids>, "weekStart" | "yearStart"> & {
+    weekStart?: (number extends W ? number : W extends yuga.Weekday ? W : yuga.Weekday) | undefined;
+    yearStart?: (number extends Y ? number : Y extends 1 | 2 | 3 | 4 | 5 | 6 | 7 ? Y : 1 | 2 | 3 | 4 | 5 | 6 | 7) | undefined;
+};
 declare module "yugajs" {
     namespace yuga {
         export interface Definitions<Ids extends string = never, W extends number = number, Y extends number = number> {
-            locales?: Record<string, LocaleInput<W, Y, Ids> | LocalePartial<W, Y, Ids>>;
+            locales?: Record<string, LocaleInput<W, Y, Ids> | Definable<W, Y, Ids>> | undefined;
         }
         export interface AddonKinds<Ids extends string> {
             locales: {
@@ -882,7 +886,7 @@ declare module "yugajs" {
                     en: Locale<Ids>;
                 };
                 Options: {
-                    locale?: string;
+                    locale?: string | undefined;
                 };
                 Utils: {
                     localeOf: (that: Yuga | Config) => Locale;
@@ -897,6 +901,7 @@ declare module "yugajs" {
     }
 }
 export declare const locales: Addon<undefined, "locales">;
+export {};
 
 // dist/addons/localized-format/index.d.ts
 import "yugajs/addons/format";
@@ -926,11 +931,11 @@ declare module "yugajs" {
             minMax: {
                 Factory: {
                     min(...instances: yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | null;
-                    min(instances: yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | null;
+                    min(instances: readonly yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | null;
                     max(...instances: yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | null;
-                    max(instances: yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | null;
+                    max(instances: readonly yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | null;
                     median(...instances: yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | null;
-                    median(instances: yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | null;
+                    median(instances: readonly yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | null;
                 };
             };
         }
@@ -949,8 +954,8 @@ import { Addon, yuga } from "yugajs";
 declare module "yugajs" {
     namespace yuga {
         export interface ParseFormatOptions<Ids extends string = never> {
-            preferredOrder?: "MDY" | "DMY" | "YMD";
-            locale?: string;
+            preferredOrder?: "MDY" | "DMY" | "YMD" | undefined;
+            locale?: string | undefined;
         }
         export interface AddonKinds<Ids extends string> {
             parseFormat: {
@@ -994,10 +999,10 @@ declare module "yugajs" {
     namespace yuga {
         export type DayOfMonth = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31;
         export interface Periods<M extends number = number, W extends number = number> {
-            year?: string;
-            month?: number extends M ? number : M extends DayOfMonth ? M : DayOfMonth;
-            day?: string;
-            week?: number extends W ? number : W extends Weekday ? W : Weekday;
+            year?: string | undefined;
+            month?: (number extends M ? number : M extends DayOfMonth ? M : DayOfMonth) | undefined;
+            day?: string | undefined;
+            week?: (number extends W ? number : W extends Weekday ? W : Weekday) | undefined;
         }
         export interface AddonKinds<Ids extends string> {
             periods: {
@@ -1047,13 +1052,13 @@ import { Addon } from "yugajs";
 declare module "yugajs" {
     namespace yuga {
         export interface PreciseDiffExactOptions extends DiffOptions {
-            exact?: boolean;
+            exact?: boolean | undefined;
         }
         export type PreciseUnit = Exclude<yuga.Unit, "q" | "Q" | "quarter" | "quarters" | Capitalize<"quarter" | "quarters"> | Uppercase<"quarter" | "quarters">>;
         export interface PreciseDiffOptions {
-            largest?: yuga.PreciseUnit;
-            smallest?: yuga.PreciseUnit;
-            roundingMode?: "ceil" | "floor" | "expand" | "trunc" | "halfCeil" | "halfFloor" | "halfExpand" | "halfTrunc" | "halfEven";
+            largest?: yuga.PreciseUnit | undefined;
+            smallest?: yuga.PreciseUnit | undefined;
+            roundingMode?: "ceil" | "floor" | "expand" | "trunc" | "halfCeil" | "halfFloor" | "halfExpand" | "halfTrunc" | "halfEven" | undefined;
         }
         export interface PreciseDiffObject {
             years: number;
@@ -1097,8 +1102,8 @@ import { Addon, yuga as yuga$1 } from "yugajs";
 declare module "yugajs" {
     namespace yuga {
         export interface RecurrenceHumanizeOptions {
-            start?: boolean;
-            zone?: boolean;
+            start?: boolean | undefined;
+            zone?: boolean | undefined;
         }
         export type RecurrenceFrequency = "yearly" | "monthly" | "weekly" | "daily" | "hourly" | "minutely" | "secondly";
         export type RecurrenceFrequencyWord = RecurrenceFrequency | Capitalize<RecurrenceFrequency> | Uppercase<RecurrenceFrequency>;
@@ -1107,7 +1112,7 @@ declare module "yugajs" {
         export type RecurrenceUnitName<Name extends string> = Name | `${Name}s` | Capitalize<Name | `${Name}s`> | Uppercase<Name | `${Name}s`>;
         export type RecurrenceIsoDuration = `${"+" | ""}${"P" | "p"}${string}`;
         export type RecurrenceDurationParts = {
-            readonly [K in "w" | "W" | "d" | "h" | "H" | "m" | "s" | "S" | "ms" | yuga.Unit.Week | RecurrenceUnitName<"day" | "hour" | "minute" | "second" | "millisecond">]?: number;
+            readonly [K in "w" | "W" | "d" | "h" | "H" | "m" | "s" | "S" | "ms" | yuga.Unit.Week | RecurrenceUnitName<"day" | "hour" | "minute" | "second" | "millisecond">]?: number | undefined;
         };
         export type RecurrenceDurationInput<Ids extends string = never> = number | RecurrenceIsoDuration | RecurrenceDurationParts | RecurrenceDurationLike<Ids>;
         export type RecurrenceDurationLike<Ids extends string> = "duration" extends Ids ? {
@@ -1117,7 +1122,7 @@ declare module "yugajs" {
         export type RecurrenceMonth = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
         export interface RecurrenceLeapMonth {
             month: number;
-            leap?: boolean;
+            leap?: boolean | undefined;
         }
         export type RecurrenceSkip = "omit" | "backward" | "forward";
         export type RecurrenceHour = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23;
@@ -1125,7 +1130,7 @@ declare module "yugajs" {
         export type RecurrenceRanged<N extends number, Range extends number> = number extends N ? number : N extends Range ? N : Range;
         export type RecurrenceDay = RecurrenceWeekday | {
             weekday: RecurrenceWeekday;
-            nth?: number;
+            nth?: number | undefined;
         };
         export type RecurrenceNormalDay = RecurrenceWeekday | {
             weekday: RecurrenceWeekday;
@@ -1133,30 +1138,30 @@ declare module "yugajs" {
         };
         export interface RecurrenceOptions<M extends number = number, H extends number = number, I extends number = number, S extends number = number, Ids extends string = never> {
             frequency: RecurrenceFrequencyInput;
-            start?: yuga$1.Parsable<Ids>;
-            interval?: number;
-            count?: number | null;
-            until?: yuga$1.Parsable<Ids>;
-            byMonth?: RecurrenceRanged<M, RecurrenceMonth> | readonly RecurrenceRanged<M, RecurrenceMonth>[] | RecurrenceLeapMonth | readonly (RecurrenceMonth | 13 | RecurrenceLeapMonth)[] | null;
-            calendar?: string | null;
-            skip?: RecurrenceSkip | null;
-            byWeekNumber?: number | readonly number[] | null;
-            byYearDay?: number | readonly number[] | null;
-            byMonthDay?: number | readonly number[] | null;
-            byDay?: RecurrenceDay | readonly RecurrenceDay[] | null;
-            byHour?: RecurrenceRanged<H, RecurrenceHour> | readonly RecurrenceRanged<H, RecurrenceHour>[] | null;
-            byMinute?: RecurrenceRanged<I, RecurrenceSixty> | readonly RecurrenceRanged<I, RecurrenceSixty>[] | null;
-            bySecond?: RecurrenceRanged<S, RecurrenceSixty> | readonly RecurrenceRanged<S, RecurrenceSixty>[] | null;
-            byPosition?: number | readonly number[] | null;
-            weekStart?: RecurrenceWeekday;
-            dates?: readonly yuga$1.Parsable<Ids>[];
-            exclude?: readonly yuga$1.Parsable<Ids>[];
-            includeStart?: boolean;
-            allDay?: boolean;
-            maximumIterations?: number;
-            maximumCandidates?: number;
-            maximumOccurrences?: number;
-            duration?: RecurrenceDurationInput<Ids> | null;
+            start?: yuga$1.Parsable<Ids> | undefined;
+            interval?: number | undefined;
+            count?: number | null | undefined;
+            until?: yuga$1.Parsable<Ids> | undefined;
+            byMonth?: RecurrenceRanged<M, RecurrenceMonth> | readonly RecurrenceRanged<M, RecurrenceMonth>[] | RecurrenceLeapMonth | readonly (RecurrenceMonth | 13 | RecurrenceLeapMonth)[] | null | undefined;
+            calendar?: string | null | undefined;
+            skip?: RecurrenceSkip | null | undefined;
+            byWeekNumber?: number | readonly number[] | null | undefined;
+            byYearDay?: number | readonly number[] | null | undefined;
+            byMonthDay?: number | readonly number[] | null | undefined;
+            byDay?: RecurrenceDay | readonly RecurrenceDay[] | null | undefined;
+            byHour?: RecurrenceRanged<H, RecurrenceHour> | readonly RecurrenceRanged<H, RecurrenceHour>[] | null | undefined;
+            byMinute?: RecurrenceRanged<I, RecurrenceSixty> | readonly RecurrenceRanged<I, RecurrenceSixty>[] | null | undefined;
+            bySecond?: RecurrenceRanged<S, RecurrenceSixty> | readonly RecurrenceRanged<S, RecurrenceSixty>[] | null | undefined;
+            byPosition?: number | readonly number[] | null | undefined;
+            weekStart?: RecurrenceWeekday | undefined;
+            dates?: readonly yuga$1.Parsable<Ids>[] | undefined;
+            exclude?: readonly yuga$1.Parsable<Ids>[] | undefined;
+            includeStart?: boolean | undefined;
+            allDay?: boolean | undefined;
+            maximumIterations?: number | undefined;
+            maximumCandidates?: number | undefined;
+            maximumOccurrences?: number | undefined;
+            duration?: RecurrenceDurationInput<Ids> | null | undefined;
         }
         export interface RecurrenceRule<Ids extends string = never> {
             readonly frequency: RecurrenceFrequency;
@@ -1202,31 +1207,31 @@ declare module "yugajs" {
             duration(): RuleDuration<Ids> | null;
             isValid(): this is Recurrence.Valid<Ids>;
             next(after?: yuga$1.Parsable<Ids>, inclusive?: boolean, options?: {
-                decided?: false;
+                decided?: false | undefined;
             }): yuga$1.Yuga<Ids> | null;
             next(after: yuga$1.Parsable<Ids> | undefined, inclusive: boolean | undefined, options: {
                 decided: true;
             }): RecurrenceFind<Ids>;
             next(after?: yuga$1.Parsable<Ids>, inclusive?: boolean, options?: {
-                decided?: boolean;
+                decided?: boolean | undefined;
             }): yuga$1.Yuga<Ids> | null | RecurrenceFind<Ids>;
             previous(before?: yuga$1.Parsable<Ids>, inclusive?: boolean, options?: {
-                decided?: false;
+                decided?: false | undefined;
             }): yuga$1.Yuga<Ids> | null;
             previous(before: yuga$1.Parsable<Ids> | undefined, inclusive: boolean | undefined, options: {
                 decided: true;
             }): RecurrenceFind<Ids>;
             previous(before?: yuga$1.Parsable<Ids>, inclusive?: boolean, options?: {
-                decided?: boolean;
+                decided?: boolean | undefined;
             }): yuga$1.Yuga<Ids> | null | RecurrenceFind<Ids>;
             between(from: yuga$1.Parsable<Ids>, to: yuga$1.Parsable<Ids>, inclusive?: boolean, options?: {
-                decided?: false;
+                decided?: false | undefined;
             }): yuga$1.Yuga<Ids>[];
             between(from: yuga$1.Parsable<Ids>, to: yuga$1.Parsable<Ids>, inclusive: boolean | undefined, options: {
                 decided: true;
             }): RecurrenceFindAll<Ids>;
             between(from: yuga$1.Parsable<Ids>, to: yuga$1.Parsable<Ids>, inclusive?: boolean, options?: {
-                decided?: boolean;
+                decided?: boolean | undefined;
             }): yuga$1.Yuga<Ids>[] | RecurrenceFindAll<Ids>;
             all(limit?: number): yuga$1.Yuga<Ids>[];
             iterate(from?: yuga$1.Parsable<Ids>): Generator<yuga$1.Yuga<Ids>, void, undefined>;
@@ -1747,12 +1752,12 @@ declare module "yugajs" {
             [Symbol.asyncIterator](): AsyncIterableIterator<T>;
         }
         export interface EveryOptions {
-            zone?: string;
-            immediate?: boolean;
-            signal?: AbortSignalLike;
+            zone?: string | undefined;
+            immediate?: boolean | undefined;
+            signal?: AbortSignalLike | undefined;
         }
         export interface ObserveOptions {
-            signal?: AbortSignalLike;
+            signal?: AbortSignalLike | undefined;
         }
         export interface AddonKinds<Ids extends string> {
             observable: {
@@ -1767,7 +1772,7 @@ declare module "yugajs" {
                     subscribe(callback: ((next: yuga.Yuga<Ids>, previous: yuga.Yuga<Ids>) => void) | {
                         next?(next: yuga.Yuga<Ids>): void;
                     }, options?: {
-                        deep?: boolean;
+                        deep?: boolean | undefined;
                     }): Stop;
                     "@@observable"(): {
                         subscribe(observer: {
@@ -2015,12 +2020,12 @@ declare namespace yuga {
         create(epoch: number, zone: string | undefined, localeName?: string, chronology?: string, temporal?: Temporal.ZonedDateTime | null): yuga.Yuga<Ids>;
     }
     export interface Config {
-        parsable?: Parsable;
-        format?: string | readonly string[];
-        strict?: boolean;
-        utc?: boolean;
-        zone?: string;
-        locale?: string;
+        parsable?: Parsable | undefined;
+        format?: string | readonly string[] | undefined;
+        strict?: boolean | undefined;
+        utc?: boolean | undefined;
+        zone?: string | undefined;
+        locale?: string | undefined;
     }
     export type Options<Ids extends string = never> = Omit<Config, "parsable" | "chronology" | "locale" | "format" | "strict"> & Kinds<Ids, "Options">;
     export interface Definitions<Ids extends string = never, W extends number = number, Y extends number = number> {
@@ -2182,18 +2187,18 @@ export interface RelativeTimeStrings {
 }
 export type RelativeTimeNumeric = "auto" | "always" | "never";
 export interface RelativeTimeOptions {
-    withoutSuffix?: boolean;
-    numeric?: RelativeTimeNumeric;
+    withoutSuffix?: boolean | undefined;
+    numeric?: RelativeTimeNumeric | undefined;
 }
 export interface RelativeTimeThreshold {
     l: string;
-    r?: number;
-    d?: yuga.Unit;
+    r?: number | undefined;
+    d?: yuga.Unit | undefined;
 }
 export interface RelativeTimeConfig {
-    thresholds?: readonly RelativeTimeThreshold[];
-    rounding?: (value: number) => number;
-    numeric?: RelativeTimeNumeric;
+    thresholds?: readonly RelativeTimeThreshold[] | undefined;
+    rounding?: ((value: number) => number) | undefined;
+    numeric?: RelativeTimeNumeric | undefined;
 }
 
 // locale packs
