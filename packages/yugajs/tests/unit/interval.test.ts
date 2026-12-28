@@ -3953,7 +3953,7 @@ describe("steps of a duration under a millisecond", () => {
       nano.duration({ microseconds: 500 }),
     ]) {
       expect(span.splitBy(step).map(String)).toEqual(span.splitBy(500, "us").map(String));
-      expect([...range.iterate(step)]).toHaveLength(4);
+      expect([...span.iterate(step)]).toHaveLength(4);
     }
     expect(span.splitBy(500, "us")).toHaveLength(4);
     expect(span.splitBy(nano.duration(0))).toEqual([]);
