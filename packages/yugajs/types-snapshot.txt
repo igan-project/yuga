@@ -1472,6 +1472,7 @@ declare module "yugajs" {
             export type Marker = "$isYugaClass";
             export type Valid = "$v";
             export type Epoch = "$e";
+            export type Nanoseconds = "$n";
             export type Zone = "$z";
             export type Locale = "$l";
             export type Chronology = "$k";
@@ -1480,7 +1481,7 @@ declare module "yugajs" {
             export type Values = Record<Exclude<Unit.Short, Week>, number>;
             export type Accessors = Record<Exclude<Unit.Long, "week">, () => number>;
         }
-        export interface Internals extends Readonly<Record<Fields.Marker, true> & Record<Fields.Epoch, number> & Record<Fields.Zone, string | undefined> & Record<Fields.Locale, string> & Record<Fields.Chronology, string> & Record<Fields.Temporal, globalThis.Temporal.ZonedDateTime | null> & Record<Fields.Valid, boolean> & Fields.Values & Partial<Record<Fields.Week, number>>> {
+        export interface Internals extends Readonly<Record<Fields.Marker, true> & Record<Fields.Epoch, number> & Record<Fields.Nanoseconds, number> & Record<Fields.Zone, string | undefined> & Record<Fields.Locale, string> & Record<Fields.Chronology, string> & Record<Fields.Temporal, globalThis.Temporal.ZonedDateTime | null> & Record<Fields.Valid, boolean> & Fields.Values & Partial<Record<Fields.Week, number>>> {
         }
         export interface Fields<Ids extends string = never> extends Readonly<Fields.Accessors> {
         }
@@ -1939,6 +1940,8 @@ export interface Yuga extends yuga.Yuga {
 }
 export declare class Yuga {
     static f: yuga.Factory;
+    readonly nanosecond: yuga.Yuga["nanosecond"];
+    readonly microsecond: yuga.Yuga["microsecond"];
     readonly millisecond: yuga.Yuga["millisecond"];
     readonly second: yuga.Yuga["second"];
     readonly minute: yuga.Yuga["minute"];
@@ -1949,7 +1952,7 @@ export declare class Yuga {
     readonly quarter: yuga.Yuga["quarter"];
     readonly year: yuga.Yuga["year"];
     constructor(config: yuga.Config);
-    static create: (epoch: number, zone: string | undefined, localeName?: string, chronology?: string) => yuga.Yuga;
+    static create: (epoch: number, zone: string | undefined, localeName?: string, chronology?: string, nanoseconds?: number) => yuga.Yuga;
     clone(): yuga.Yuga;
     add(value: number | bigint, unit?: yuga.Unit): yuga.Yuga;
     subtract(value: number | bigint, unit?: yuga.Unit): yuga.Yuga;
@@ -1978,6 +1981,8 @@ declare namespace yuga {
     export interface YugaMembers<Ids extends string = never> extends Fields<Ids> {
         readonly [idsOf]?: IdsOf<Ids>;
         readonly constructor: YugaClass<Ids>;
+        nanosecond(): number;
+        microsecond(): number;
         millisecond(): number;
         second(): number;
         minute(): number;
@@ -2017,7 +2022,7 @@ declare namespace yuga {
         new (config: yuga.Config): yuga.Yuga<Ids>;
         readonly prototype: yuga.Yuga<Ids>;
         readonly f: yuga.Factory<Ids>;
-        create(epoch: number, zone: string | undefined, localeName?: string, chronology?: string): yuga.Yuga<Ids>;
+        create(epoch: number, zone: string | undefined, localeName?: string, chronology?: string, nanoseconds?: number): yuga.Yuga<Ids>;
     }
     export interface Config {
         parsable?: Parsable | undefined;
@@ -2111,6 +2116,8 @@ declare namespace yuga {
     export type Unit = Unit.Short | Unit.Long | Unit.Plural | Unit.Loose | Unit.Week;
     export namespace Unit {
         export interface Map {
+            ns: "nanosecond";
+            us: "microsecond";
             ms: "millisecond";
             s: "second";
             m: "minute";
