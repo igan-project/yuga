@@ -9,6 +9,7 @@ import { locales } from "@/addons/locales/index.js";
 import { yuga as base, type yuga as yugaType } from "@/index.js";
 import { fc, test } from "@fast-check/vitest";
 import moment from "moment";
+import { Temporal as Oracle } from "temporal-polyfill/implementation";
 // @ts-expect-error -- Vite's `?raw` text import has no types here.
 import momentBusinessDays from "moment-business-days/index.js?raw";
 import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
@@ -1079,13 +1080,13 @@ describe("Across a calendar day a time zone skipped (Apia had no 2011-12-30)", (
   });
 
   it.each(<const>["day", "week"])(
-    "should keep where `add` lands by %s when a clock change over midnight moves the date",
+    "should stay on the day by %s when a clock change over midnight would move the date",
     (unit) => {
-      // NOTE: Dhaka had no 23:30 on 2009-06-19, it is 00:30 on the 20th.
+      // NOTE: Dhaka had no 23:30 on 2009-06-19, `add` lands at 00:30 on the 20th.
       const start = yuga.tz("2009-06-12T23:30", "Asia/Dhaka").locale(all);
       const count = unit === "day" ? 7 : 1;
 
-      expect(start.businessAdd(count, unit).format("MM-DD HH:mm")).toBe("06-20 00:30");
+      expect(start.businessAdd(count, unit).format("MM-DD HH:mm")).toBe("06-19 22:30");
     }
   );
 
@@ -1096,5 +1097,90 @@ describe("Across a calendar day a time zone skipped (Apia had no 2011-12-30)", (
       ...Array.from({ length: 29 }, (_, i) => i + 1),
       31,
     ]);
+  });
+});
+
+const isWeekday = (date: Oracle.PlainDate) => date.dayOfWeek < 6;
+
+describe("Across a clock change at midnight", () => {
+  it.each([
+    ["2009-06-20T23:30", -1, "2009-06-19T22:30:00+06:00"],
+    ["2009-06-18T23:30", 1, "2009-06-19T22:30:00+06:00"],
+  ])("moves %s by %i to the hour before the gap", (from, n, expected) => {
+    const start = yuga.tz(from, "Asia/Dhaka");
+
+    for (const moved of [
+      start.businessAdd(n),
+      start.businessSubtract(-n),
+      n > 0 ? start.nextBusinessDay() : start.previousBusinessDay(),
+    ])
+      expect(moved.format()).toBe(expected);
+  });
+
+  it("keeps the wall clock after a week where it was skipped", () => {
+    const start = yuga.tz("2009-06-12T23:30", "Asia/Dhaka");
+
+    expect(start.businessAdd(1, "week").format()).toBe("2009-06-19T22:30:00+06:00");
+    expect(start.businessAdd(2, "week").format()).toBe("2009-06-26T23:30:00+07:00");
+  });
+
+  it.each([
+    ["Asia/Dhaka", 2009],
+    ["America/Sao_Paulo", 2017],
+    ["Asia/Beirut", 2023],
+    ["America/Havana", 2023],
+    ["Africa/Cairo", 2023],
+    ["Asia/Amman", 2021],
+    ["America/Asuncion", 2023],
+    ["Pacific/Apia", 2011],
+  ])("ends on the working day counted by date in %s, %i", (zone, year) => {
+    // NOTE: The calendar days of the clock changes of the year.
+    const changes: Oracle.PlainDate[] = [];
+    let at: Oracle.ZonedDateTime | null = Oracle.ZonedDateTime.from(`${year}-01-01T00:00[${zone}]`);
+
+    while ((at = at.getTimeZoneTransition("next")) && at.year === year)
+      changes.push(at.toPlainDate());
+
+    const exists = (date: Oracle.PlainDate) =>
+      date.toZonedDateTime({ timeZone: zone, plainTime: "12:00" }).toPlainDate().equals(date);
+    const counted = (from: Oracle.PlainDate, n: number): Oracle.PlainDate => {
+      let date = from;
+
+      for (let left = Math.abs(n); left;) {
+        date = date.add({ days: Math.sign(n) });
+
+        if (isWeekday(date)) left--;
+      }
+
+      return exists(date) ? date : counted(from, n + Math.sign(n));
+    };
+    const wrong: string[] = [];
+
+    expect(changes.length).toBeGreaterThan(0);
+
+    for (const change of changes)
+      for (const offset of [-7, -5, -3, -2, -1, 0, 1, 2, 3, 5, 7])
+        for (const time of ["00:30", "23:30"]) {
+          const start = yuga.tz(`${change.add({ days: offset }).toString()}T${time}`, zone);
+          const from = Oracle.PlainDate.from(start.format("YYYY-MM-DD"));
+          const plainTime = start.format("HH:mm");
+
+          for (const n of [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5]) {
+            const date = counted(from, n);
+            let expected = date.toPlainDateTime(plainTime).toZonedDateTime(zone);
+
+            if (!expected.toPlainDate().equals(date))
+              expected = date
+                .toPlainDateTime(plainTime)
+                .toZonedDateTime(zone, { disambiguation: "earlier" });
+
+            const moved = start.businessAdd(n).format("YYYY-MM-DDTHH:mm");
+
+            if (moved !== expected.toPlainDateTime().toString().slice(0, 16))
+              wrong.push(`${start.format()} ${n}: ${moved}, not ${expected.toString()}`);
+          }
+        }
+
+    expect(wrong).toEqual([]);
   });
 });
