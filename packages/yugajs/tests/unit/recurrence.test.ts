@@ -9989,8 +9989,10 @@ describe("BYWEEKNO at the turn of the year", () => {
   });
 });
 
+const capStart = () => yuga.utc("2024-01-01T09:00:00Z");
+const utcHour = (date: yugaType.Yuga | null) => (date ? yuga.utc(date).format("DD HH") : null);
+
 describe("overrides past the cap of maximumOccurrences", () => {
-  const start = () => yuga.utc("2024-01-01T09:00:00Z");
   const options: yugaType.RecurrenceOptions = {
     frequency: "daily",
     count: 10,
@@ -10000,78 +10002,80 @@ describe("overrides past the cap of maximumOccurrences", () => {
 
   it("counts them in every search", () => {
     for (const rule of [
-      yuga.recurrence(options, start()),
+      yuga.recurrence(options, capStart()),
       yuga
-        .recurrence({ ...options, overrides: [] }, start())
+        .recurrence({ ...options, overrides: [] }, capStart())
         .move("2024-01-08 09:00", "2024-01-08 15:00"),
     ]) {
-      const at = (date: yugaType.Yuga | null) => (date ? yuga.utc(date).format("DD HH") : null);
-
       expect(rule.contains("2024-01-08T09:00:00Z")).toBe(false);
       expect(rule.contains("2024-01-08T15:00:00Z")).toBe(true);
-      expect(at(rule.next("2024-01-07T10:00:00Z"))).toBe("08 15");
-      expect(at(rule.previous("2024-01-08T16:00:00Z"))).toBe("08 15");
-      expect(rule.between("2024-01-08T00:00:00Z", "2024-01-08T23:00:00Z").map(at)).toEqual([
+      expect(utcHour(rule.next("2024-01-07T10:00:00Z"))).toBe("08 15");
+      expect(utcHour(rule.previous("2024-01-08T16:00:00Z"))).toBe("08 15");
+      expect(rule.between("2024-01-08T00:00:00Z", "2024-01-08T23:00:00Z").map(utcHour)).toEqual([
         "08 15",
       ]);
     }
   });
 });
 
+const epoch = (date: yugaType.Yuga) => date.valueOf();
+const inOrder = (dates: number[]) => dates.toSorted((a, b) => a - b);
+
 describe("overrides and exclude in another time zone", () => {
   const zones = ["America/New_York", "UTC", "Asia/Tokyo", "Pacific/Auckland", "Europe/London"];
-  const weeks = Array.from({ length: 52 }, (_, week) => week);
-  const at = (date: yugaType.Yuga) => date.valueOf();
-  const sorted = (dates: number[]) => dates.toSorted((a, b) => a - b);
+  const everyWeek = Array.from({ length: 52 }, (_, week) => week);
 
   // NOTE: The model: the occurrences of the plain rule in the new zone, the one at the index of the
   // edited occurrence cancelled, moved or with its own length.
   describe.each(<const>["weekly", "daily", "monthly"])("%s", (frequency) => {
-    it.each(["09:00", "15:00", "23:30"])("keeps the edited occurrences, starting %s", (time) => {
-      for (const week of weeks) {
-        const start = yuga.tz(`2024-01-03 ${time}`, "Europe/Paris").add(week, "week");
+    it.each(["09:00", "15:00", "23:30"])(
+      "keeps the edited occurrences, starting %s",
+      (wallClock) => {
+        for (const week of everyWeek) {
+          const start = yuga.tz(`2024-01-03 ${wallClock}`, "Europe/Paris").add(week, "week");
 
-        // NOTE: A day a month doesn't have would change the pattern with the day.
-        if (frequency === "monthly" && (start.date() < 2 || start.date() > 27)) continue;
+          // NOTE: A day a month doesn't have would change the pattern with the day.
+          if (frequency === "monthly" && (start.date() < 2 || start.date() > 27)) continue;
 
-        const rule = yuga.recurrence({ frequency, count: 12, duration: "PT30M" }, start);
-        const own = rule.all();
-        const [cancelled, excluded, moved, longer] = [2, 4, 6, 8];
-        const later = own[moved]!.add(1, "hour");
-        const edited = rule
-          .cancel(own[cancelled]!)
-          .with({ exclude: [own[cancelled]!, own[excluded]!] })
-          .move(own[moved]!, later)
-          .move(own[longer]!, own[longer]!, { duration: "PT2H" });
+          const rule = yuga.recurrence({ frequency, count: 12, duration: "PT30M" }, start);
+          const own = rule.all();
+          const [cancelled, excluded, moved, longer] = [2, 4, 6, 8];
+          const later = own[moved]!.add(1, "hour");
+          const edited = rule
+            .cancel(own[cancelled])
+            .with({ exclude: [own[cancelled]!, own[excluded]!] })
+            .move(own[moved], later)
+            .move(own[longer], own[longer], { duration: "PT2H" });
 
-        for (const zone of zones) {
-          const there = edited.tz(zone);
-          const plain = rule.tz(zone).all();
-          const expected = plain.map(at);
+          for (const zone of zones) {
+            const there = edited.tz(zone);
+            const plain = rule.tz(zone).all();
+            const expected = plain.map(epoch);
 
-          expected[moved] = at(later);
+            expected[moved] = epoch(later);
 
-          expect(there.isValid(), `${zone} ${week}`).toBe(true);
-          expect(there.all().map(at), `${zone} ${week}`).toEqual(
-            sorted(expected.filter((_, index) => index !== cancelled && index !== excluded))
-          );
-          expect(there.duration(plain[longer]!)?.toString()).toBe("PT2H");
-          expect(there.duration(later)?.toString()).toBe("PT30M");
+            expect(there.isValid(), `${zone} ${week}`).toBe(true);
+            expect(there.all().map(epoch), `${zone} ${week}`).toEqual(
+              inOrder(expected.filter((_, index) => index !== cancelled && index !== excluded))
+            );
+            expect(there.duration(plain[longer])?.toString()).toBe("PT2H");
+            expect(there.duration(later)?.toString()).toBe("PT30M");
+          }
         }
       }
-    });
+    );
   });
 
   it("works for utc, local and keepLocalTime", () => {
-    for (const week of weeks) {
+    for (const week of everyWeek) {
       const start = yuga.tz("2024-01-03 15:00", "Europe/Paris").add(week, "week");
       const rule = yuga.recurrence({ frequency: "weekly", count: 30 }, start);
       const own = rule.all();
-      const edited = rule.cancel(own[3]!).move(own[20]!, own[20]!.add(1, "hour"));
+      const edited = rule.cancel(own[3]).move(own[20], own[20]!.add(1, "hour"));
 
       for (const there of [edited.utc(), edited.local(), edited.tz("Asia/Tokyo", true)]) {
-        expect(there.isValid(), String(week)).toBe(true);
-        expect(there.count(), String(week)).toBe(29);
+        expect(there.isValid(), `${week}`).toBe(true);
+        expect(there.count(), `${week}`).toBe(29);
       }
     }
   });
@@ -10082,10 +10086,10 @@ describe("overrides and exclude in another time zone", () => {
       yuga.tz("2024-03-29 02:30", "Europe/Paris")
     );
     const own = rule.all();
-    const there = rule.cancel(own[2]!).tz("Europe/Paris", true);
+    const there = rule.cancel(own[2]).tz("Europe/Paris", true);
 
-    expect(there.all().map(at)).toEqual([own[0]!, own[1]!, own[3]!, own[4]!].map(at));
-    expect(rule.move(own[2]!, own[2]!.add(1, "hour")).tz("Asia/Tokyo").count()).toBe(5);
+    expect(there.all().map(epoch)).toEqual([own[0]!, own[1]!, own[3]!, own[4]!].map(epoch));
+    expect(rule.move(own[2], own[2]!.add(1, "hour")).tz("Asia/Tokyo").count()).toBe(5);
   });
 
   it("keeps a moved occurrence whose pattern occurrence the zone doesn't have", () => {
@@ -10110,32 +10114,32 @@ describe("overrides and exclude in another time zone", () => {
   });
 });
 
-describe("overrides a changed rule carries along", () => {
-  const rule = () =>
-    mayDaily({
-      count: 10,
-      overrides: [
-        { date: "2024-05-16 09:00", duration: "PT1H" },
-        { date: "2024-05-20 09:00", start: "2024-05-30 09:00" },
-      ],
-    });
-  const dates = (value: ReturnType<typeof rule>) =>
-    value.options.overrides.map(({ date }) => date.date());
+const twoOverridden = () =>
+  mayDaily({
+    count: 10,
+    overrides: [
+      { date: "2024-05-16 09:00", duration: "PT1H" },
+      { date: "2024-05-20 09:00", start: "2024-05-30 09:00" },
+    ],
+  });
+const overridden = (value: ReturnType<typeof twoOverridden>) =>
+  value.options.overrides.map(({ date }) => date.date());
 
+describe("overrides a changed rule carries along", () => {
   it("drops those whose occurrence is gone", () => {
     for (const changed of [
-      rule().with({ count: 3 }),
-      rule().with({ count: null, until: "2024-05-17 09:00" }),
+      twoOverridden().with({ count: 3 }),
+      twoOverridden().with({ count: null, until: "2024-05-17 09:00" }),
     ]) {
       expect(changed.isValid()).toBe(true);
       expect(changed.all().map((date) => date.date())).toEqual([15, 16, 17]);
-      expect(dates(changed)).toEqual([16]);
+      expect(overridden(changed)).toEqual([16]);
     }
 
-    expect(dates(rule().with({ byHour: 10 }))).toEqual([]);
-    expect(rule().with({ byHour: 10 }).count()).toBe(10);
-    expect(dates(rule().with({ duration: "PT5M" }))).toEqual([16, 20]);
-    expect(rule().with({ count: 1 }).with({ count: 10 }).options.overrides).toEqual([]);
+    expect(overridden(twoOverridden().with({ byHour: 10 }))).toEqual([]);
+    expect(twoOverridden().with({ byHour: 10 }).count()).toBe(10);
+    expect(overridden(twoOverridden().with({ duration: "PT5M" }))).toEqual([16, 20]);
+    expect(twoOverridden().with({ count: 1 }).with({ count: 10 }).options.overrides).toEqual([]);
   });
 
   it("keeps one of two that come onto one date", () => {
@@ -10159,17 +10163,22 @@ describe("overrides a changed rule carries along", () => {
   it("checks the overrides given in the call", () => {
     const given = [{ date: "2024-05-20 09:00" }];
 
-    expect(rule().with({ count: 3, overrides: given }).isValid()).toBe(false);
+    expect(twoOverridden().with({ count: 3, overrides: given }).isValid()).toBe(false);
     expect(mayDaily({ count: 3, overrides: given }).isValid()).toBe(false);
   });
 });
 
+const changedEvent = (lines: string) =>
+  `BEGIN:VEVENT\nUID:a\nRECURRENCE-ID:20240102T090000Z\nDTSTART:20240102T090000Z\n${lines}\nEND:VEVENT`;
+const lengthAt = (rule: ReturnType<typeof yuga.recurrence>, date: yugaType.Parsable) =>
+  rule.duration(date)?.toString() ?? null;
+
 describe("periods and lengths in iCalendar text", () => {
-  const allDay =
+  const allDayText =
     "DTSTART;VALUE=DATE:20240101\nRRULE:FREQ=DAILY;COUNT=5\nEXDATE;VALUE=DATE:20240103";
 
   it("reads a period of an all-day rule as of its day", () => {
-    const back = yuga.recurrence(`${allDay}\nRDATE;VALUE=PERIOD:20240103T100000/P2D`);
+    const back = yuga.recurrence(`${allDayText}\nRDATE;VALUE=PERIOD:20240103T100000/P2D`);
 
     expect(back.isValid()).toBe(true);
     expect(back.all()).toHaveLength(4);
@@ -10183,13 +10192,17 @@ describe("periods and lengths in iCalendar text", () => {
   });
 
   it("takes changed events that end at the same moment as one", () => {
-    const event = (lines: string) =>
-      `BEGIN:VEVENT\nUID:a\nRECURRENCE-ID:20240102T090000Z\nDTSTART:20240102T090000Z\n${lines}\nEND:VEVENT`;
     const master =
       "BEGIN:VEVENT\nUID:a\nDTSTART:20240101T090000Z\nRRULE:FREQ=DAILY;COUNT=3\nEND:VEVENT";
     const read = (end: string) =>
       yuga.recurrence(
-        ["BEGIN:VCALENDAR", master, event("DURATION:P1D"), event(end), "END:VCALENDAR"].join("\n")
+        [
+          "BEGIN:VCALENDAR",
+          master,
+          changedEvent("DURATION:P1D"),
+          changedEvent(end),
+          "END:VCALENDAR",
+        ].join("\n")
       );
 
     expect(read("DTEND:20240103T090000Z").isValid()).toBe(true);
@@ -10197,9 +10210,6 @@ describe("periods and lengths in iCalendar text", () => {
   });
 
   describe("a length of no time", () => {
-    const length = (rule: ReturnType<typeof yuga.recurrence>, date: yugaType.Parsable) =>
-      rule.duration(date)?.toString() ?? null;
-
     it("is none for a timed rule without a duration, however it is given", () => {
       const start = yuga.utc("2024-05-15T09:00:00Z");
       const rule = yuga.recurrence({ frequency: "daily", count: 3 }, start);
@@ -10215,7 +10225,7 @@ describe("periods and lengths in iCalendar text", () => {
         ),
       ]) {
         expect(zero.isValid()).toBe(true);
-        expect(length(zero, start)).toBeNull();
+        expect(lengthAt(zero, start)).toBeNull();
         expect(zero.toString()).toBe(rule.toString());
       }
     });
@@ -10232,7 +10242,7 @@ describe("periods and lengths in iCalendar text", () => {
           yuga.recurrence(zero.toString()),
           yuga.recurrence(zero.toString(), undefined, true),
         ]) {
-          expect(length(own, start)).toBe("P0D");
+          expect(lengthAt(own, start)).toBe("P0D");
         }
       }
     });
@@ -10241,8 +10251,8 @@ describe("periods and lengths in iCalendar text", () => {
       const rule = yuga.recurrence({ frequency: "daily", count: 3, allDay: true }, "2024-05-15");
       const own = rule.move("2024-05-15", "2024-05-15", { duration: "P1D" });
 
-      expect(length(own, "2024-05-15")).toBe("P1D");
-      expect(length(yuga.recurrence(own.toString()), "2024-05-15")).toBe("P1D");
+      expect(lengthAt(own, "2024-05-15")).toBe("P1D");
+      expect(lengthAt(yuga.recurrence(own.toString()), "2024-05-15")).toBe("P1D");
     });
   });
 });
