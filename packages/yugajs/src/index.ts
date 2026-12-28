@@ -208,14 +208,16 @@ const initializeFrom = (instance: Writable, config: yuga.Config): void => {
   } else if (typeof parsable === "string") {
     // NOTE: Only the time after the date the string starts with (extended or basic), which the parser
     // reads: not one in a comment (RFC 2822), nor in text read by `Date`.
-    // NOTE: perf, no regex for most. A `YYYY-MM-DD` string (`-` at 7) with 4 digits of a fraction has
-    // a digit at 23 (`toISOString`'s `Z` is there), the shortest of the others
+    // They're read from what `parse` read, the string after `preparse`.
+    const read = $.preparse?.(parsable, config) ?? parsable;
+    // NOTE: perf, no regex for most. A `YYYY-MM-DDTHH:mm` string (`:` at 13) with 4 digits of a
+    // fraction has a digit at 23 (`toISOString`'s `Z` is there), the shortest of the others
     // (`2024136T102030.1234`) is 19 characters.
     const fraction =
-      parsable.length > 18 &&
-      (parsable.charCodeAt(7) !== 45 || (parsable.charCodeAt(23) ^ 48) < 10) &&
+      read.length > 18 &&
+      (read.charCodeAt(13) !== 58 || (read.charCodeAt(23) ^ 48) < 10) &&
       !config.format &&
-      /^(?:[+-]\d\d)?\d{4}[-/\dw]*[t\s]+\d\d:?\d\d:?\d\d[.,]\d{3}(\d{1,6})/i.exec(parsable);
+      /^(?:[+-]\d\d)?\d{4}[-/\dw]*[t\s]+\d\d:?\d\d:?\d\d[.,]\d{3}(\d{1,6})/i.exec(read);
 
     if (fraction) nanoseconds = +fraction[1]!.padEnd(6, "0");
   } else if (typeof parsable !== "object" || parsable === null) {
