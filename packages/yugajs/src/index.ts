@@ -10,6 +10,7 @@ import {
   isYuga,
   stringObjectValue,
   isUndefined,
+  nanosOf,
   systemZoneId,
   timeClip,
   toNumber,
@@ -93,14 +94,15 @@ const move = (instance: yuga.Yuga, zone: string | undefined, keepLocalTime?: boo
       : instance.$e,
     zone,
     instance.$l,
-    instance.$k
+    instance.$k,
+    instance.$n
   );
 
 /**
  * A new instance at an epoch, in the time zone, locale and chronology of another.
  */
-const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga =>
-  classOf(instance).create(epoch, instance.$z, instance.$l, instance.$k);
+const derive = (instance: yuga.Yuga, epoch: number, nanoseconds?: number): yuga.Yuga =>
+  classOf(instance).create(epoch, instance.$z, instance.$l, instance.$k, nanoseconds);
 
 /**
  * The config of a call with options: the options and the parsable, `undefined` for a list (the
@@ -154,12 +156,15 @@ const initialize = (
   config: yuga.Config | number,
   zone?: string,
   localeName?: string,
-  chronology?: string
+  chronology?: string,
+  nanoseconds?: number
 ): void => {
   const { $, s } = classOf(instance);
 
   if (typeof config === "number") {
     instance.$e = config;
+    // NOTE: 0 when invalid. At the end of the range there is no room for them.
+    instance.$n = (config < 8.64e15 && nanoseconds) || 0;
     instance.$z = zone;
     instance.$l = localeName ?? s.l;
     instance.$k = chronology ?? $.calendar.id;
@@ -180,6 +185,7 @@ const initialize = (
   // NOTE: The fields are assigned in the same order everywhere, instances share a single shape. An
   // unknown time zone (`""`, see `zoneIdOf`) is an invalid instance in the default one.
   instance.$e = zone === "" ? NaN : $.parse(config, zone);
+  instance.$n = instance.$e < 8.64e15 ? nanosOf(parsable, config.format) : 0;
   instance.$z = zone === "" ? s.z : zone;
   // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`).
   instance.$l =
@@ -234,6 +240,14 @@ export class Yuga {
    * @internal
    */
   declare readonly $e: number;
+
+  /**
+   * The nanoseconds past `$e`, an integer from 0 to 999,999 (0 when invalid). `$e` is floored, so
+   * they are positive before 1970 too.
+   *
+   * @internal
+   */
+  declare readonly $n: number;
 
   /**
    * The IANA time zone of the instance, `undefined` is the system's (which `Date` follows).
@@ -364,14 +378,21 @@ export class Yuga {
   /**
    * @internal
    */
-  constructor(epoch: number, zone: string | undefined, localeName?: string, chronology?: string);
+  constructor(
+    epoch: number,
+    zone: string | undefined,
+    localeName?: string,
+    chronology?: string,
+    nanoseconds?: number
+  );
   constructor(
     config: yuga.Config | number,
     zone?: string,
     localeName?: string,
-    chronology?: string
+    chronology?: string,
+    nanoseconds?: number
   ) {
-    initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology);
+    initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology, nanoseconds);
   }
 
   /**
@@ -387,12 +408,15 @@ export class Yuga {
     epoch: number,
     zone: string | undefined,
     localeName?: string,
-    chronology?: string
+    chronology?: string,
+    nanoseconds?: number
   ) => yuga.Yuga;
 
   clone(): yuga.Yuga {
     // NOTE: Copying the caches skips the cascade, instances are immutable so they still match.
-    const instance = <Writable>classOf(this).create(this.$e, this.$z, this.$l, this.$k);
+    const instance = <Writable>(
+      classOf(this).create(this.$e, this.$z, this.$l, this.$k, this.$n)
+    );
 
     instance.$c = (<Writable>(<yuga.Yuga>this)).$c;
     // NOTE: Instances are immutable, a clone has the same caches.
@@ -677,8 +701,8 @@ const make = (
   Class.f = yuga;
   Class.a = [];
   classes.set(yuga, Class);
-  Class.create = (epoch, zone, localeName, chronology) =>
-    new Class(epoch, zone, localeName, chronology);
+  Class.create = (epoch, zone, localeName, chronology, nanoseconds) =>
+    new Class(epoch, zone, localeName, chronology, nanoseconds);
 
   // NOTE: The method an addon wraps. Core's is one holder for every factory, and it holds core's own
   // method: `augment` changes the outermost method of each class once, so a wrapper that calls
@@ -751,9 +775,10 @@ const make = (
         config: yuga.Config | number,
         zone?: string,
         localeName?: string,
-        chronology?: string
+        chronology?: string,
+        nanoseconds?: number
       ) {
-        initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology);
+        initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology, nanoseconds);
       },
     };
     const Child = <typeof made & typeof Yuga>made;

@@ -881,6 +881,33 @@ export const wallOfMatch = (
   );
 
 /**
+ * The nanoseconds past the milliseconds (0 to 999,999) of a parsable core reads: an instance's, a
+ * `Temporal.ZonedDateTime`'s or `Instant`'s, or the digits 4 to 9 of the fraction of a time in a
+ * string. 0 for anything else, and for a string read by a format.
+ */
+export const nanosOf = (parsable: yuga.Parsable, format?: yuga.Config["format"]): number => {
+  if (typeof parsable === "string") {
+    // NOTE: perf, a time with 4 digits of a fraction is at least 24 characters.
+    const fraction =
+      parsable.length > 23 && !format && /:\d\d:\d\d[.,]\d{3}(\d{1,6})/.exec(parsable);
+
+    return fraction ? +fraction[1]!.padEnd(6, "0") : 0;
+  }
+
+  if (typeof parsable !== "object" || parsable === null) return 0;
+  if (isYuga(parsable)) return parsable.$n || 0;
+
+  if (parsable instanceof Temporal.ZonedDateTime || parsable instanceof Temporal.Instant) {
+    // NOTE: `epochMilliseconds` is floored, the rest is positive before 1970 too.
+    const rest = Number(parsable.epochNanoseconds % 1_000_000n);
+
+    return rest < 0 ? rest + 1e6 : rest;
+  }
+
+  return 0;
+};
+
+/**
  * The string of a `String` object (`new String("2024-05-15")`), `null` for anything else. A brand
  * check that no override of `valueOf`, `toString` or `Symbol.toStringTag` can fool or make throw.
  */
