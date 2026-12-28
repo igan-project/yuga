@@ -9,5 +9,6 @@
 - To get the end of 0.5.1, use `date.endOf(unit).startOf("millisecond")`.
 - `preciseDiff` between the start and the end of a unit ends in `.999999999S`, and `diff` with a fraction is closer to the whole unit. Truncated to whole units it is the same as before.
 - An interval you make from `startOf` to `endOf` ends 999,999 ns later: its text has nine digits, and `count()` without a unit counts one more millisecond (86,400,000 for a day).
-- `round`, `ceil` and `floor` to `us` or `ns` round an end of a unit up to the start of the next one, not to `.999`.
+- `round("us")` and `ceil("us")` of an end of a unit give the start of the next one, not `.999`.
+- `isSame`, `isAfter`, `isBefore`, `yuga.max` and the like give other results against a stored value that ends in `.999`: `date.endOf("day").isSame("2024-05-15T23:59:59.999Z")` was `true` and is `false`.
 - The end of a millisecond or microsecond of the last date JavaScript has is invalid.

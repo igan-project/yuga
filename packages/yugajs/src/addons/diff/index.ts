@@ -98,14 +98,15 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
       const anchor2 = anchorOf(whole + (behind ? -1 : 1));
       let result = -(whole + rest / (behind ? anchor - anchor2 : anchor2 - anchor)) + 0;
 
-      // NOTE: Nanoseconds short of a whole number of months round to it (`endOf("year")` is 12 months
-      // past `startOf("year")` as a float, 11 truncated), keep it under: short of the month after
-      // `whole`, or of `whole` itself. perf, only for dates with nanoseconds.
+      // NOTE: Nanoseconds short of the next whole number of months round to it (`endOf("year")` is 12
+      // months past `startOf("year")` as a float, 11 truncated), keep it under. The exact difference is
+      // between `whole` and the month `rest` goes to: only the one of the two further from zero is
+      // wrong truncated. perf, only for dates with nanoseconds.
       if (
         past &&
-        Number.isInteger(result) &&
+        rest &&
         Math.abs(rest) < Math.abs(anchor - anchor2) &&
-        (result !== -whole || (rest && rest < 0 === whole > 0))
+        Math.abs(result) === Math.abs(whole) + (whole && rest < 0 === whole > 0 ? 0 : 1)
       )
         result *= 1 - Number.EPSILON;
 
