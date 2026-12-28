@@ -86,7 +86,6 @@ describe("ISO 8601 in core", () => {
       "2024-05-15T10:20:30.5+0200",
       "20240515",
       "2024-5-15 10:20",
-      "2024-13-06",
       "2024-1365",
       "May 15, 2024 10:20",
     ]) {
@@ -157,6 +156,28 @@ describe("toISOString(keepOffset)", () => {
       if (instance.toTemporal()!.offsetNanoseconds % 9e11 === 0) {
         expect(output).toBe(instance.format("YYYY-MM-DDTHH:mm:ss.SSSZ"));
       }
+    }
+  );
+});
+
+describe("dates that don't exist with iso and lenient-parse", () => {
+  const withBoth = yuga.with(isoAddon);
+
+  it.each([
+    "2026-02-30",
+    "2026-02-30T10:00[Europe/Paris]",
+    "2026-02-30T10:00:00+01:00",
+    "2024-W53-1",
+    "2023-366",
+  ])("should read %s as invalid", (value) => {
+    expect(withBoth(value).isValid()).toBe(false);
+    expect(base.with(isoAddon)(value).isValid()).toBe(false);
+  });
+
+  it.each(["2026/02/30", "20260230", "2026-2-30"])(
+    "should roll %s over as Day.js does",
+    (value) => {
+      expect(yuga(value).valueOf()).toBe(dayjs(value).valueOf());
     }
   );
 });

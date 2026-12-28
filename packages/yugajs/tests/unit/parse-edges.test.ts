@@ -60,28 +60,96 @@ describe("expanded years at the limits of the range", () => {
   });
 });
 
-describe("nonexistent days in UTC or with an offset", () => {
+const pad = (value: number) => String(value).padStart(2, "0");
+// NOTE: Temporal is the oracle, it rejects a string with a field out of range.
+const exists = (text: string) => {
+  try {
+    Temporal.PlainDateTime.from(text);
+
+    return true;
+  } catch {
+    return false;
+  }
+};
+// NOTE: Every suffix is a different way core reads a string. A date alone takes no offset.
+const forms = (date: string) => [
+  date,
+  `${date} 10:20`,
+  `${date}t10:20:30`,
+  `${date}T10:20:30.123Z`,
+  `${date}T10:20:30+02:00`,
+  `${date}Z`,
+];
+
+describe("dates and times that don't exist", () => {
+  it.each(["1900", "2000", "2023", "2024", "2100", "2400", "+010000", "-000004"])(
+    "should read every day of every month of %s as Temporal does",
+    (year) => {
+      for (const core of [base, yuga]) {
+        for (let month = 0; month <= 13; month++) {
+          for (let day = 0; day <= 32; day++) {
+            const date = `${year}-${pad(month)}-${pad(day)}`;
+
+            for (const text of forms(date)) {
+              // NOTE: A date alone with `Z` is not ISO 8601, so it's invalid without an addon (core
+              // reads an expanded year at any offset).
+              const zulu = text === `${date}Z` && /^\d/.test(date);
+
+              if (zulu && core === yuga) continue;
+              expect([text, core(text).isValid()]).toEqual([text, !zulu && exists(date)]);
+            }
+          }
+        }
+      }
+    }
+  );
+
   it.each([
-    ["2024-02-30T00:00:00Z", Date.UTC(2024, 2, 1)],
-    ["2024-02-31T00:00:00Z", Date.UTC(2024, 2, 2)],
-    ["2023-02-29T00:00:00Z", Date.UTC(2023, 2, 1)],
-    ["2024-04-31T10:00:00+02:00", Date.UTC(2024, 4, 1, 8)],
-    ["2024-04-31 10:00:00.500-02:00", Date.UTC(2024, 4, 1, 12, 0, 0, 500)],
-    ["2024-02-30t00:00:00z", Date.UTC(2024, 2, 1)],
-  ])("should overflow %s to the next month like the local form", (value, expected) => {
-    expect(yuga(value).$e).toBe(expected);
+    "00:00",
+    "23:59:59",
+    "23:59:60",
+    "24",
+    "24:00",
+    "24:00:00.000",
+    "25:00",
+    "99:00",
+    "10:60",
+    "10:99",
+    "10:20:61",
+    "10:20:99.000",
+  ])("should read the time %s as Temporal does", (time) => {
+    const expected = exists(`2024-05-15T${time}`);
+
+    for (const core of [base, yuga]) {
+      for (const text of [`2024-05-15T${time}`, `2024-05-15 ${time}`]) {
+        expect([text, core(text).isValid()]).toEqual([text, expected]);
+      }
+      // NOTE: An offset after an hour alone is a shape core doesn't read.
+      const zoned = time.length > 2 ? [`2024-05-15T${time}Z`, `2024-05-15T${time}+02:00`] : [];
+
+      for (const text of zoned) {
+        expect([text, core(text).isValid()]).toEqual([text, expected]);
+      }
+    }
   });
 
-  it("should read the same as the local form", () => {
-    expect(yuga("2024-02-30T00:00:00Z").$e).toBe(yuga.utc("2024-02-30T00:00:00").$e);
-  });
+  it.each(["+24:00", "+99:99", "-05:60", "+0560", "+23:59", "-00:59"])(
+    "should read the offset %s of an expanded year as Temporal does",
+    (offset) => {
+      const text = `+010000-01-01T00:00${offset}`;
+      // NOTE: `Instant`, a date and time with an offset.
+      const read = () => Temporal.Instant.from(text).epochMilliseconds;
+      const expected = /23:59|00:59/.test(offset) ? read() : NaN;
 
-  it.each([
-    ["2024-02-29T00:00:00Z", Date.UTC(2024, 1, 29)],
-    ["2024-01-31T00:00:00Z", Date.UTC(2024, 0, 31)],
-    ["2024-13-30T00:00:00Z", NaN],
-    ["2024-05-32T00:00:00Z", NaN],
-  ])("should keep %s as it is", (value, expected) => {
-    expect(yuga(value).$e).toBe(expected);
-  });
+      expect(base(text).valueOf()).toBe(expected);
+    }
+  );
+
+  it.each(["2024-02-30", "2024-13-01 10:00", "2024-03-08 25:00", "2024-02-30T10:00:00Z"])(
+    "should read %s as invalid in UTC and in a time zone",
+    (text) => {
+      expect(base.utc(text).isValid()).toBe(false);
+      expect(base.tz(text, "Europe/Paris").isValid()).toBe(false);
+    }
+  );
 });
