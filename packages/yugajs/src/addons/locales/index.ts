@@ -316,10 +316,19 @@ const keyOf = (tag: string): string => {
   return key.toLowerCase();
 };
 
-// NOTE: A copy of a partial locale without its `undefined` values, which count as absent (as in
-// `updateLocale`): copied over a locale they would take its names away.
-const withoutUndefined = (partial: Partial<yuga.Locale>): Partial<yuga.Locale> =>
-  Object.fromEntries(Object.entries(partial).filter(([, value]) => value !== undefined));
+// NOTE: A copy of a partial locale of the app without its `undefined` values, which count as absent
+// (as in `updateLocale`): copied over a locale they would take its names away. Month names given
+// without the ones used in a date are used there too, so those of the locale under it are cleared.
+const definitionOf = (partial: Partial<yuga.Locale>): Partial<yuga.Locale> => {
+  const given = <Partial<Record<string, yuga.Locale[keyof yuga.Locale]>>>(
+    Object.fromEntries(Object.entries(partial).filter(([, value]) => value !== undefined))
+  );
+
+  for (const key of ["months", "monthsShort"])
+    if (key in given && !(`$${key}` in given)) given[`$${key}`] = undefined;
+
+  return given;
+};
 
 /**
  * A copy of a locale with the own properties of a partial one over it, without its `name`.
@@ -558,7 +567,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       if (base && object) {
         const keys = definedKeys.get(base);
 
-        const partial = withoutUndefined(object);
+        const partial = definitionOf(object);
 
         resolved = merge(base, partial);
         if (keys) definedKeys.set(resolved, keys.concat(Object.keys(partial)));
@@ -749,7 +758,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         const registered = registry[tag];
 
         if (plain(tag) !== tag)
-          exact.set(tag, { ...exact.get(tag), ...(object && withoutUndefined(object)) });
+          exact.set(tag, { ...exact.get(tag), ...(object && definitionOf(object)) });
         else
           // NOTE: The tags with an extension built already have the plain tag's new ones too.
           for (const extended of built)

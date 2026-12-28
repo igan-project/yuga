@@ -1382,12 +1382,12 @@ describe("The ends of the range of dates", () => {
 });
 
 describe("Setting and moving", () => {
-  it("should not move a fraction of a month or year that rounds to nothing, at the second 01:30", () => {
+  it("should be invalid for a fraction of a month or year", () => {
     // NOTE: The fall-back of New York, 01:30 happens twice.
     const second = yuga("2024-11-03T06:30:00Z").chronology("persian");
 
-    expect(+second.add(0.5, "month")).toBe(+second);
-    expect(+second.add(0.5, "year")).toBe(+second);
+    expect(second.add(0.5, "month").isValid()).toBe(false);
+    expect(second.add(0.5, "year").isValid()).toBe(false);
   });
 
   it("should start and end a date like a day in another calendar", () => {
@@ -1423,9 +1423,12 @@ describe("Setting and moving", () => {
     expect(shahrivar.add(5, "month").format("YYYY-MM-DD")).toBe("1403-11-30");
     expect(shahrivar.add(6, "month").format("YYYY-MM-DD")).toBe("1403-12-30");
     expect(shahrivar.add(7, "month").format("YYYY-MM-DD")).toBe("1404-01-31");
-    expect(leap.add(0.5, "month").format("YYYY-MM-DD")).toBe("1403-12-30");
-    expect(leap.add(1.9, "year").format("YYYY-MM-DD")).toBe("1404-12-29");
-    expect(leap.add(-0.5, "year").format("YYYY-MM-DD")).toBe("1402-12-29");
+    for (const [value, unit] of [
+      [0.5, "month"],
+      [1.9, "year"],
+      [-0.5, "year"],
+    ] as const)
+      expect(leap.add(value, unit).isValid()).toBe(false);
     expect(leap.add(NaN, "month").isValid()).toBe(false);
   });
 

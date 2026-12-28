@@ -290,7 +290,12 @@ export const localeData: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         // NOTE: The month names used in a date (Russian's genitive) are `Intl`'s, new standalone names
         // are used there too.
-        if ((property === "months" || property === "monthsShort") && `$${property}` in updated) {
+        // Not when the update has its own, whatever the order of the keys.
+        if (
+          (property === "months" || property === "monthsShort") &&
+          `$${property}` in updated &&
+          !Object.keys(partial).includes(`$${property}`)
+        ) {
           Object.defineProperty(updated, `$${property}`, { value: undefined, writable: true });
         }
       }

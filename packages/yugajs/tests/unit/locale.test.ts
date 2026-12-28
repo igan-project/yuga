@@ -3190,3 +3190,63 @@ describe('a chosen "en" of a factory with packs (#723)', () => {
     }
   });
 });
+
+const namesOf = (prefix: string): string[] =>
+  Array.from({ length: 12 }, (_, month) => `${prefix}${month + 1}`);
+
+const septemberIn = (factory: Types.Factory<"locales" | "format">, tag: string): string =>
+  factory("2026-09-01").locale(tag).format("D MMM, MMM D, D MMMM, MMMM D");
+
+const withFormat = () => base.with(localesAddon, formatAddon);
+
+// cspell:ignore сентября
+describe("your own month names without the ones in a date (#722)", () => {
+  const long = namesOf("Long");
+  const short = namesOf("Sh");
+  const inDate = namesOf("Of");
+
+  it("should use them in every template", () => {
+    const own = withFormat();
+
+    own.define({ locales: { "en-x-own": { months: long, monthsShort: short } } });
+
+    expect(septemberIn(own, "en-x-own")).toBe("1 Sh9, Sh9 1, 1 Long9, Long9 1");
+  });
+
+  it("should use the `$` names given with them", () => {
+    const own = withFormat();
+
+    own.define({
+      locales: { "en-x-both": { months: long, monthsShort: short, $monthsShort: inDate } },
+    });
+
+    expect(septemberIn(own, "en-x-both")).toBe("1 Of9, Of9 1, 1 Long9, Long9 1");
+  });
+
+  it("should decide each list on its own, over a language with names of its own in a date", () => {
+    const own = withFormat();
+
+    own.define({ locales: { "ru-x-own": { monthsShort: short } } });
+
+    expect(septemberIn(own, "ru-x-own")).toBe("1 Sh9, Sh9 1, 1 сентября, сентября 1");
+  });
+
+  it("should replace the `$` names of an earlier definition", () => {
+    const own = withFormat();
+
+    own.define({ locales: { "en-x-twice": { months: long, $months: inDate } } });
+    own.define({ locales: { "en-x-twice": { months: short } } });
+
+    expect(own("2026-09-01").locale("en-x-twice").format("D MMMM")).toBe("1 Sh9");
+  });
+
+  it("should use them for a tag with an extension", () => {
+    const own = withFormat();
+
+    own.define({ locales: { "ru-u-nu-latn": { monthsShort: short } } });
+    own.define({ locales: { sl: { monthsShort: short } } });
+
+    expect(own("2026-09-01").locale("ru-u-nu-latn").format("D MMM")).toBe("1 Sh9");
+    expect(own("2026-09-01").locale("sl-u-nu-latn").format("D MMM")).toBe("1 Sh9");
+  });
+});

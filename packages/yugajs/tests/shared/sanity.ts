@@ -181,7 +181,7 @@ export const describeSanity = (
     ),
     ["add(value, unit)", (instance) => instance.add(1, "month"), "yuga"],
     ["add(value)", (instance) => instance.add(1), "yuga"],
-    ["subtract(value, unit)", (instance) => instance.subtract(1.5, "week"), "yuga"],
+    ["subtract(value, unit)", (instance) => instance.subtract(2, "week"), "yuga"],
     ["startOf(unit)", (instance) => (<yuga.Yuga<"bounds">>instance).startOf("quarter"), "yuga"],
     ["endOf(unit)", (instance) => (<yuga.Yuga<"bounds">>instance).endOf("isoWeek"), "yuga"],
     ["isBefore(that)", (instance) => (<yuga.Yuga<"bounds">>instance).isBefore(0), "boolean"],

@@ -48,7 +48,7 @@ export const dayOfYear: Addon<undefined, "dayOfYear"> = defineAddon<undefined, "
           D +
           (M > 1 && ((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0) ? 1 : 0);
 
-      return value == null ? day : this.add($.number(value) - day, "day");
+      return value == null ? day : this.add(Math.round($.number(value) - day), "day");
     } as Instance["dayOfYear"];
   }
 );
