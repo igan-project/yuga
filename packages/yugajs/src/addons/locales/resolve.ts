@@ -23,6 +23,27 @@ const isLocale = (object: unknown): object is yuga.Locale =>
   Array.isArray((<yuga.Locale>object).weekdays) &&
   typeof (<yuga.Locale>object).ordinal === "function";
 
+// NOTE: What a partial locale gets (`definitionOf`), for a complete one that inherits
+// (`Object.create`, a class), which is registered as it is: month names it gives are used in a date too, over the names in a date of the
+// locale they're inherited from. The object is given that (hidden, a copy would break a class with
+// private fields), a frozen one keeps them.
+const ownDateNames = (locale: object): void => {
+  for (const key of ["months", "monthsShort"]) {
+    const inDate = `$${key}`;
+
+    for (
+      let level: object | null = locale;
+      level && !Object.hasOwn(level, inDate);
+      level = <object | null>Object.getPrototypeOf(level)
+    )
+      if (Object.hasOwn(level, key)) {
+        if (inDate in locale)
+          Reflect.defineProperty(locale, inDate, { value: undefined, configurable: true });
+        break;
+      }
+  }
+};
+
 /**
  * Resolves a locale (Day.js's `dayjs.locale`).
  *
@@ -66,7 +87,7 @@ export const locale = (
     // NOTE: A locale object is registered under the name as given (`"en-u-ca-hebrew"` isn't
     // `"en"`).
     const found: [string, yuga.Locale] | undefined = isLocale(object)
-      ? [key, object]
+      ? (ownDateNames(object), [key, object])
       : resolve(key, object, scope);
 
     // NOTE: Only a locale built out of `Intl` is new to the registry: one found in the scope (a

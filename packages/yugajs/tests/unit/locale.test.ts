@@ -757,6 +757,77 @@ describe("month names in a date", () => {
     expect(Object.keys({ ...custom })).toContain("$months");
   });
 
+  it("should use the own names of a locale that inherits from another, in any depth", () => {
+    locale("ru");
+
+    const russian = locales["ru"]!;
+    const months = [..."ABCDEFGHIJKL"];
+    const names = { value: months, enumerable: true };
+    const child = <Types.Locale>Object.create(russian, { months: names, monthsShort: names });
+    const grandchild = <Types.Locale>Object.create(Object.create(child) as object);
+
+    class Own {
+      readonly #months = months;
+
+      get months(): string[] {
+        return this.#months;
+      }
+
+      get monthsShort(): string[] {
+        return this.#months;
+      }
+    }
+
+    Object.setPrototypeOf(Own.prototype, russian);
+
+    for (const [name, object] of [
+      ["inherits-child", child],
+      ["inherits-grandchild", grandchild],
+      ["inherits-class", <Types.Locale>(<object>new Own())],
+    ] as const) {
+      yuga.define({ locales: { [name]: object } });
+
+      const day = yuga("2024-09-15").locale(name);
+
+      expect([day.format("D MMMM"), day.format("D MMM")]).toEqual(["15 I", "15 I"]);
+      expect(yuga("15 I 2024", "D MMMM YYYY", name).month()).toBe(8);
+    }
+
+    // NOTE: A list it doesn't give stays as inherited, both forms.
+    const short = <Types.Locale>Object.create(russian, { monthsShort: names });
+
+    yuga.define({ locales: { "inherits-short": short } });
+
+    const day = yuga("2024-09-15").locale("inherits-short");
+
+    expect([day.format("D MMM"), day.format("D MMMM")]).toEqual(["15 I", "15 сентября"]);
+
+    const plain = <Types.Locale>Object.create(russian);
+
+    yuga.define({ locales: { "inherits-nothing": plain } });
+
+    expect(yuga("2024-09-15").locale("inherits-nothing").format("D MMMM")).toBe("15 сентября");
+    expect(yuga("2024-09-15").locale("ru").format("D MMMM")).toBe("15 сентября");
+  });
+
+  it("should keep the names in a date that are given with or over the months", () => {
+    const months = Array.from({ length: 12 }, (_, at) => `m${at + 1}`);
+    const names = { value: months, enumerable: true };
+    const inDateNames = { value: months.map((name) => `of ${name}`), enumerable: true };
+    const root = <Types.Locale>(<object>{ name: "x", weekdays: yuga.en.weekdays, ordinal: String });
+    const both = <Types.Locale>Object.create(root, { months: names, $months: inDateNames });
+    const over = <Types.Locale>(
+      Object.create(Object.create(root, { months: names }), { $months: inDateNames })
+    );
+    const frozen = <Types.Locale>Object.freeze(Object.create(over, { months: names }));
+
+    yuga.define({ locales: { "dates-both": both, "dates-over": over, "dates-frozen": frozen } });
+
+    for (const name of ["dates-both", "dates-over", "dates-frozen"]) {
+      expect(yuga("2024-09-15").locale(name).format("D MMMM")).toBe("15 of m9");
+    }
+  });
+
   const inDate = ["D MMMM YYYY", "DD MMMM", "D [г.] MMMM", "MMMM", "MMMM D", "MMMM YYYY"];
   const withWeekday = [...inDate, "dddd, D MMMM YYYY, HH:mm"];
 
