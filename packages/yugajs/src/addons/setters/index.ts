@@ -103,7 +103,6 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
   (_, { prototype, create }, { $: { previous } }) => {
     // NOTE: A setter keeps the fields below its own, as Temporal's `with`: none of them sets the part
     // below the millisecond but `us` and `ns`, which add to it.
-    // NOTE: A setter keeps the fields below its own, as Temporal's `with`.
     const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga<"setters"> =>
       create(epoch, instance.$z, instance.$l, instance.$k, instance.$n);
 

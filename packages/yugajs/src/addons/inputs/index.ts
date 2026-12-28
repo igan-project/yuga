@@ -86,10 +86,12 @@ const each = (
   that: Instance,
   values: yugaType.AllUnitValues,
   apply: (instance: Instance, value: number, unit: yugaType.Unit) => Instance,
-  sign: 1 | -1
+  sign: 1 | -1,
+  added?: boolean
 ): Instance => {
-  // NOTE: A serialized Firestore timestamp (`{ seconds, nanoseconds }`), no values by unit.
-  let chain = "seconds" in values && "nanoseconds" in values ? that.add(NaN) : that;
+  // NOTE: A serialized Firestore timestamp (`{ seconds, nanoseconds }`), no values by unit. `add`
+  // and `subtract` take the two, as amounts they are no timestamp.
+  let chain = !added && "seconds" in values && "nanoseconds" in values ? that.add(NaN) : that;
 
   for (const key of <yugaType.Unit[]>Object.keys(values)) {
     chain = apply(chain, values[key]! * sign, key);
@@ -258,7 +260,13 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
       // NOTE: `values &&`: `null` has no constructor either, core reads it as a number.
       add: (instance, values: yugaType.AllUnitValues, sign) =>
         values &&
-        each(<Instance>instance, values, (chain, number, key) => chain.add(number, key), sign),
+        each(
+          <Instance>instance,
+          values,
+          (chain, number, key) => chain.add(number, key),
+          sign,
+          true
+        ),
       // NOTE: A handler rather than a wrapper of `Yuga.prototype.set`: a `set` of a unit (and every
       // unit setter) doesn't pay for objects, and the order addons are installed in can't matter.
       set: (instance, values: yugaType.AllUnitValues) =>

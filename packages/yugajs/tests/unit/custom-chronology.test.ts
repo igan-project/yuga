@@ -1396,3 +1396,13 @@ describe("a custom calendar with microseconds and nanoseconds", () => {
     expect(from.diff(next.subtract(1, "ns"), "year")).toBe(0);
   });
 });
+
+describe("an instance without nanoseconds, of an older copy of the library", () => {
+  it("should count in the years of a custom calendar", () => {
+    const start = make("2024-08-12", "UTC");
+    const old = start.add(1, "year");
+
+    Reflect.deleteProperty(old, "$n");
+    expect(start.diff(old, "year", true)).toBe(-1);
+  });
+});

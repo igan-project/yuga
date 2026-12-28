@@ -1965,3 +1965,46 @@ describe("toISOString and arithmetic under a millisecond", () => {
     expect(nano.utc(0).add(value).nanosecond()).toBe(1);
   });
 });
+
+describe("nanoseconds of a long duration", () => {
+  const nano = core.with(duration);
+  const year = nano.duration({ years: 1 });
+
+  it("should stay through add, clone and locale", () => {
+    const value = nano.duration({ milliseconds: 31_536_000_000, nanoseconds: 1 });
+
+    for (const copy of [
+      value,
+      value.clone(),
+      value.locale("fr"),
+      value.add(0, "ms"),
+      year.add(1, "ns"),
+      year.add(nano.duration(1, "ns")),
+    ])
+      expect(copy.toISOString().replace("P1Y", "PT31536000S")).toMatch(/\.000000001S$/);
+    expect(year.add(1, "ns").subtract(1, "ns").toISOString()).toBe("P1Y");
+    expect(nano.duration({ years: 24 }).add(1, "us").toISOString()).toBe("P24YT0.000001S");
+  });
+
+  it("should be read from their text", () => {
+    for (const text of ["PT31536000.000000001S", "PT9000000.000000001S", "-PT9000000.000000001S"]) {
+      const value = nano.duration(text);
+      const moved = nano.utc(0).add(value);
+
+      expect(value.toISOString()).toBe(text);
+      expect(moved.toTemporal()!.epochNanoseconds).toBe(
+        Temporal.Duration.from(text).total("nanoseconds") === 0
+          ? 0n
+          : BigInt(text.replace(/[^-\d]/g, ""))
+      );
+    }
+  });
+});
+
+describe("a date moved by a duration with a fraction of a millisecond", () => {
+  it("should move by it", () => {
+    const nano = core.with(duration);
+
+    expect(nano.utc(0).add(nano.duration(1.5)).toISOString()).toBe("1970-01-01T00:00:00.0015Z");
+  });
+});

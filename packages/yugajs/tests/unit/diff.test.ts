@@ -855,3 +855,16 @@ describe("microseconds and nanoseconds", () => {
     }
   );
 });
+
+describe("an instance without nanoseconds, of an older copy of the library", () => {
+  it("should count as one with none", () => {
+    const yuga = base.with(diff);
+    const start = yuga.utc("2024-01-01T00:00:00Z");
+    const later = yuga.utc("2024-03-02T00:00:00Z");
+    const old = yuga.utc("2024-03-02T00:00:00Z");
+
+    Reflect.deleteProperty(old, "$n");
+    for (const unit of ["month", "day", "ms", "ns"] as const)
+      expect(start.diff(old, unit, true)).toBe(start.diff(later, unit, true));
+  });
+});

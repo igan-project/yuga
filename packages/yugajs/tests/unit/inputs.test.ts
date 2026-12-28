@@ -458,6 +458,8 @@ describe("arrays and objects", () => {
           .set(object as never)
           .isValid()
       ).toBe(false);
+      // NOTE: As amounts, `seconds` and `nanoseconds` are units.
+      if ("seconds" in object) return;
       expect(
         yuga()
           .add(object as never)
@@ -644,5 +646,18 @@ describe("nanoseconds of inputs", () => {
     expect(nano.utc(text).add({ microseconds: 1 }).toISOString()).toBe(
       "2024-05-15T10:00:00.123457789Z"
     );
+  });
+});
+
+describe("adding seconds and nanoseconds together", () => {
+  const amounts = base.with(inputs);
+
+  it("should add and subtract them, as add of each does", () => {
+    const value = { seconds: 1, nanoseconds: 5 };
+
+    expect(amounts.utc(0).add(value).toISOString()).toBe("1970-01-01T00:00:01.000000005Z");
+    expect(amounts.utc(0).subtract(value).toISOString()).toBe("1969-12-31T23:59:58.999999995Z");
+    expect(amounts.utc(0).set(value).isValid()).toBe(false);
+    expect(amounts(value).isValid()).toBe(false);
   });
 });

@@ -13,4 +13,5 @@ The addons keep microseconds and nanoseconds too.
 
 - `format("SSSS")` to `format("SSSSSSSSS")` used to write the milliseconds followed by `S`.
 - A duration's `toISOString()`, `toJSON()` and `toString()` write its part below a millisecond: `duration(1.5)` is `"PT0.0015S"`, it was rounded to the millisecond.
-- An interval made from a duration with a part below a millisecond (`{ start, duration: 1.5 }`) ends exactly that much later, it was rounded to the millisecond.
+- Adding or subtracting a duration with a fraction of a millisecond moves a date by it: `date.add(duration(1.5))` is 1.5 milliseconds later.
+- An interval made from a duration with a part below a millisecond (`{ start, duration: 1.5 }`) ends exactly that much later, it was rounded to the millisecond. `splitBy` and `iterate` take a duration that short.
