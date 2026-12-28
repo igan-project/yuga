@@ -6,7 +6,7 @@ import type { Settings } from "../../utils.js";
 import { ancestorOf, has } from "./ancestor.js";
 import { useAncestor, weekOf } from "./intl-name.js";
 import { takePacks, takesPack } from "../../shared/packs.js";
-import { en, lazy, locales as registry } from "./registry.js";
+import { en, lazy, locales as registry, namesInDate } from "./registry.js";
 import { hasIntlData, locale } from "./resolve.js";
 
 /**
@@ -703,6 +703,11 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
       if (Object.keys(missing).length) {
         const packed = (own[name] = merge(current, missing));
+
+        // NOTE: A pack's names in a date, as the engine's (see `namesInDate`).
+        for (const part of ["$months", "$monthsShort"])
+          if (Array.isArray(missing[part]))
+            Object.defineProperty(packed, part, namesInDate(part, missing[part]));
 
         if (keys) {
           definedKeys.set(packed, keys);

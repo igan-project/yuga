@@ -828,6 +828,64 @@ describe("month names in a date", () => {
     }
   });
 
+  it("should write nothing to a locale that inherits, frozen or not", () => {
+    locale("ru");
+
+    const russian = locales["ru"]!;
+    const months = [..."ABCDEFGHIJKL"];
+    const names = { value: months, enumerable: true };
+    const nothing = <Types.Locale>Object.create(russian);
+    const frozen = <Types.Locale>Object.freeze(Object.create(russian, { months: names }));
+    const frozenNothing = <Types.Locale>Object.freeze(Object.create(russian));
+
+    yuga.define({
+      locales: { "w-nothing": nothing, "w-frozen": frozen, "w-frozen-nothing": frozenNothing },
+    });
+
+    const day = yuga("2024-09-15");
+
+    expect(day.locale("w-nothing").format("D MMMM")).toBe("15 сентября");
+    expect(day.locale("w-frozen-nothing").format("D MMMM")).toBe("15 сентября");
+    expect(day.locale("w-frozen").format("D MMMM")).toBe("15 I");
+    expect(Object.getOwnPropertyNames(nothing)).toEqual([]);
+  });
+
+  it("should let the names in a date be assigned, and keep a getter of them", () => {
+    locale("ru");
+
+    const russian = locales["ru"]!;
+    const months = [..."ABCDEFGHIJKL"];
+    const child = <Types.Mutable<Types.Locale>>(
+      Object.create(russian, { months: { value: months, enumerable: true } })
+    );
+
+    class Genitive {
+      months = months;
+
+      get $months(): string[] {
+        return this.months.map((name) => `of ${name}`);
+      }
+    }
+
+    Object.setPrototypeOf(Genitive.prototype, russian);
+    yuga.define({
+      locales: { "w-child": child, "w-class": <Types.Locale>(<object>new Genitive()) },
+    });
+
+    expect(yuga("2024-09-15").locale("w-class").format("D MMMM")).toBe("15 of I");
+
+    child.$months = months.map((name) => `x${name}`);
+
+    expect(yuga("2024-09-15").locale("w-child").format("D MMMM")).toBe("15 xI");
+
+    const grandchild = <Types.Mutable<Types.Locale>>Object.create(child);
+
+    grandchild.$months = months;
+    yuga.define({ locales: { "w-grandchild": grandchild } });
+
+    expect(yuga("2024-09-15").locale("w-grandchild").format("D MMMM")).toBe("15 I");
+  });
+
   const inDate = ["D MMMM YYYY", "DD MMMM", "D [г.] MMMM", "MMMM", "MMMM D", "MMMM YYYY"];
   const withWeekday = [...inDate, "dddd, D MMMM YYYY, HH:mm"];
 
