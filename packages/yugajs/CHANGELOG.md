@@ -1,5 +1,30 @@
 # yugajs
 
+## 0.5.2
+
+### Patch Changes
+
+<details>
+<summary>7 changes</summary>
+
+- a7d8c43: `startOf("month")` and `startOf("day")` are about 30% faster than in 0.5.1, `duration(number, unit)` about 10% and `format` about 3%.
+- 94fce29: `conflicts` of two rules without an end that never meet takes microseconds rather than milliseconds in a time zone with clock changes, when the rules are at other hours than the clock changes.
+- b374dc7: Business days now work across a calendar day that a time zone skipped (Apia had no 2011-12-30): `businessAdd`, `businessSubtract`, `nextBusinessDay` and `previousBusinessDay` move and end on a working day, by weeks too, and `monthBusinessDays` lists no day twice. The skipped weekday is still counted, as before.
+
+  English rule descriptions now put "the" before a numbered weekday: "every month on the last Friday", not "every month on last Friday".
+
+- 7fa01c6: `parseFormat` now takes time in proportion to the text's length, so long text no longer takes seconds. It also keeps a word whole when a letter outside the Basic Multilingual Plane follows a month, weekday or meridiem name in it (`May𠮷`). `relativeTime` (and a duration's `humanize`) with a `thresholds` list whose first steps have no `d` now skips them, instead of answering "a few seconds" for any distance.
+- 51ff0e8: With a language's range pack, more date ranges print the text of Node's `Intl` in Chromium, Firefox and WebKit: hours alone, a short month with a weekday, and hours at night and noon in Chinese. The Somali pack prints the right form of September in a range of months alone.
+- ac3fd50: With a language's range pack, date ranges with a short month (alone, with a year, or with a year and a day) print the text of Node's `Intl` in Firefox and WebKit too, and so do ranges of a single moment with hours, or hours and minutes.
+- 1b63b28: - A `Temporal.Duration` passed with a unit gives an invalid duration instead of throwing.
+  - `undefined` counts as left out in a locale given to `define` and in a part of a duration object (`{ hours: 1, minutes: undefined }`), also in recurrence rules, `splitBy` and `iterate`.
+  - With `exactOptionalPropertyTypes`, options, the parts of a duration object and `weekStart` and `yearStart` in `define` may be `undefined`.
+  - `min`, `max` and `median` take read-only lists.
+
+</details>
+
+<!-- -->
+
 ## 0.5.1
 
 ### Patch Changes
