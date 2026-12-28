@@ -1832,19 +1832,31 @@ describe("a Temporal.Duration with a unit", () => {
 });
 
 describe("fractions of calendar parts", () => {
-  it.each([
-    { years: 0.5 },
-    { months: 0.5 },
-    { weeks: 1.5 },
-    { days: 1.5 },
-    { months: 1, days: -0.5 },
-  ])("should give an invalid date for %o, as Temporal throws", (parts) => {
-    const date = yuga("2024-05-15");
+  const negated = (parts: Record<string, number>) =>
+    yuga.duration(Object.fromEntries(Object.entries(parts).map(([key, value]) => [key, -value])));
 
-    expect(() => Temporal.PlainDate.from("2024-05-15").add(parts)).toThrow(RangeError);
-    expect(date.add(yuga.duration(parts)).isValid()).toBe(false);
-    expect(date.subtract(yuga.duration(parts)).isValid()).toBe(false);
+  it.each([
+    [{ days: 1.5 }, "2024-03-31T22:00:00.000Z"],
+    [{ weeks: 1.5 }, "2024-04-09T22:00:00.000Z"],
+    [{ months: 1.5 }, "2024-05-15T10:00:00.000Z"],
+    [{ quarters: 1.5 }, "2024-08-14T10:00:00.000Z"],
+    [{ years: 1.5 }, "2025-09-28T22:00:00.000Z"],
+    [{ days: -1.5 }, "2024-03-28T23:00:00.000Z"],
+    [{ months: 1.5, days: 0.5 }, "2024-05-15T22:00:00.000Z"],
+  ])("should add %o: the whole parts on the wall clock, then the rest", (parts, end) => {
+    // NOTE: Noon in Paris, the day before the clocks go forward.
+    const start = yuga("2024-03-30T11:00:00Z").tz("Europe/Paris");
+
+    expect(start.add(yuga.duration(parts)).toISOString()).toBe(end);
+    expect(start.subtract(negated(parts)).toISOString()).toBe(end);
   });
+
+  it.each([{ days: NaN }, { months: Infinity }, { years: 1e9 + 0.5 }])(
+    "should give an invalid date for %o",
+    (parts) => {
+      expect(yuga("2024-05-15").add(yuga.duration(parts)).isValid()).toBe(false);
+    }
+  );
 
   it.each([
     ["36 hours", yuga.duration(36, "hours")],

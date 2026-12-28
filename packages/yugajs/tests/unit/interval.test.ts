@@ -3976,3 +3976,70 @@ describe("steps of a duration under a millisecond", () => {
     expect(span.isBefore(old)).toBe(false);
   });
 });
+
+describe("add, subtract and interval", () => {
+  const units = ["days", "weeks", "months", "quarters", "years"] as const;
+  const calendars = [
+    "iso8601",
+    "persian",
+    "hebrew",
+    "chinese",
+    "islamic-umalqura",
+    "ethiopic",
+    "japanese",
+    "indian",
+  ] as const;
+
+  test.prop(
+    [
+      fc.integer({ min: -2_000_000_000, max: 4_000_000_000 }),
+      fc.constantFrom(...zones),
+      fc.constantFrom(...calendars),
+      fc.constantFrom(...units),
+      fc.double({ min: -40, max: 40, noNaN: true }),
+    ],
+    { numRuns: 300 }
+  )("should give the same date", (seconds, zone, calendar, unit, amount) => {
+    const start = yuga(seconds * 1e3)
+      .tz(zone)
+      .chronology(calendar);
+    const end = +yuga.interval({ start, duration: { [unit]: amount } }).end;
+    const single = <"day">unit.slice(0, -1);
+
+    expect(+start.add(amount, single)).toBe(end);
+    expect(+start.subtract(-amount, single)).toBe(end);
+    expect(+start.add(yuga.duration({ [unit]: amount }))).toBe(end);
+    expect(+start.subtract(yuga.duration({ [unit]: -amount }))).toBe(end);
+  });
+
+  test.prop(
+    [
+      fc.integer({ min: -2_000_000_000, max: 4_000_000_000 }),
+      fc.constantFrom(...zones),
+      fc.constantFrom(...calendars),
+      fc.record(
+        {
+          years: fc.double({ min: -5, max: 5, noNaN: true }),
+          months: fc.double({ min: -30, max: 30, noNaN: true }),
+          weeks: fc.double({ min: -9, max: 9, noNaN: true }),
+          days: fc.double({ min: -50, max: 50, noNaN: true }),
+          hours: fc.integer({ min: -50, max: 50 }),
+          milliseconds: fc.double({ min: -5000, max: 5000, noNaN: true }),
+        },
+        { requiredKeys: ["months"] }
+      ),
+    ],
+    { numRuns: 300 }
+  )("should move by a duration of several parts alike", (seconds, zone, calendar, parts) => {
+    // NOTE: Time alone with a part of a millisecond is cut by `add` and rounded by an interval.
+    fc.pre(["years", "months", "weeks", "days"].some((key) => (<never>parts)[key] % 1));
+
+    const start = yuga(seconds * 1e3)
+      .tz(zone)
+      .chronology(calendar);
+    const duration = yuga.duration(parts);
+
+    expect(+start.add(duration)).toBe(+yuga.interval({ start, duration }).end);
+    expect(+start.subtract(duration)).toBe(+yuga.interval({ end: start, duration }).start);
+  });
+});

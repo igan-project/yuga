@@ -238,8 +238,9 @@ declare module "yugajs" {
            * A duration is added to the start (or subtracted from the end) the same as Luxon's
            * `plus`: whole years, months, weeks and days on the wall clock in its time zone,
            * resolved once at the new date, then the rest as time (half a day is 12 hours, a
-           * fraction of a month counts 30 days), where `instance.add(duration)` is invalid for a
-           * part of a day or a larger unit. A number is exact milliseconds.
+           * fraction of a month counts 30 days), the same as `instance.add(duration)`, except that
+           * a part of a millisecond in time alone is rounded here and cut there. A number is exact
+           * milliseconds.
            *
            * NOTE: The interval is in the time zone, locale and chronology of its start, the end is
            * moved into them.
@@ -520,7 +521,7 @@ const listOf = (values: readonly Interval[], factory: Factory): Interval[] =>
 
 /**
  * The length of each part of a duration, in the order they're added. A fraction of a year, a month,
- * a week or a day is added as time with Luxon's lengths (365 days, 30 days, 7 days, 24 hours).
+ * a week or a day is time with Luxon's lengths (365 days, 30 days, 7 days, 24 hours).
  */
 const lengths: Parts = {
   y: day * 365,
@@ -574,27 +575,22 @@ const partsOf = (
 };
 
 /**
- * An instance moved by n times the parts (`-1` subtracts them): the whole years, months, weeks and
- * days on the wall clock, resolved once at the new date, then the rest as time, Luxon's `plus`
- * (`instance.add(duration)` is invalid for a part of a day or a larger unit). Invalid without
- * parts.
+ * An instance moved by n times the parts (`-1` subtracts them), a duration's `add`: the whole
+ * years, months, weeks and days on the wall clock, resolved once at the new date, then the rest as
+ * time, Luxon's `plus`. Invalid without parts.
  */
 const shift = (
   instance: yugaType.Yuga<Id>,
   parts: Parts | undefined,
   n: number
 ): yugaType.Yuga<Id> => {
-  const factory = factoryOf(instance);
   if (!parts) return at(instance, NaN);
 
   let time = 0;
-  // NOTE: The time of the fractions of calendar parts, rounded to whole milliseconds.
-  let fractions = 0;
-  // NOTE: Microseconds, nanoseconds and fractions of a millisecond are counted apart, one number
-  // with the milliseconds would round them.
-  let nanoseconds = 0;
-  let below = 0;
-  let calendar: Parts | undefined;
+  let fraction = 0;
+  // NOTE: Amounts under a millisecond, the sum of the milliseconds can't hold them.
+  let finer = false;
+  let span: Parts | undefined;
 
   for (const key in lengths) {
     const value = (parts[key] ?? 0) * n;
@@ -602,36 +598,19 @@ const shift = (
     // NOTE: perf, most parts are missing or zero.
     if (value === 0) continue;
 
-    if (key === "us" || key === "ns") {
-      nanoseconds += key === "us" ? value * 1e3 : value;
-      continue;
-    }
+    (span ??= {})[key] = value;
 
-    const whole = lengths[key]! < day ? 0 : Math.trunc(value);
-
-    if (whole) (calendar ??= {})[key] = whole;
     if (lengths[key]! < day) {
-      const ms = value * lengths[key]!;
-
-      time += Math.trunc(ms);
-      below += ms - Math.trunc(ms);
-    } else fractions += (value - whole) * lengths[key]!;
+      time += value * lengths[key]!;
+      finer ||= key === "us" || key === "ns" || !Number.isInteger(value * lengths[key]!);
+    } else fraction ||= value % 1 || 2;
   }
 
-  time += Math.round(fractions);
-  nanoseconds += Math.round(below * 1e6) || 0;
+  // NOTE: perf, whole milliseconds of time alone need no duration, and nothing at all is the
+  // instance itself. The rest is added as its duration, exact to the nanosecond.
+  if (!fraction && !finer) return time === 0 ? instance : moved(instance, "add", time);
 
-  // NOTE: The calendar parts in one duration, its `add` moves the date once (a DST gap on the way
-  // doesn't move the wall clock for the parts after it).
-  const result = calendar ? moved(instance, "add", factory.duration(calendar)) : instance;
-
-  // NOTE: perf, a whole number of calendar units has no time left to add (`NaN` is added).
-  // NOTE: `result` made by the call above is a new instance nobody subscribed to.
-  const timed = time === 0 ? result : (calendar ? through : moved)(result, "add", time);
-
-  return nanoseconds === 0
-    ? timed
-    : (timed === instance ? moved : through)(timed, "add", nanoseconds, "ns");
+  return moved(instance, "add", factoryOf(instance).duration(span));
 };
 
 /**
