@@ -1292,7 +1292,7 @@ describe("Nanoseconds", () => {
   it("should be invalid past the last moment, by any unit", () => {
     const last = nano("+275760-09-12T23:59:59.999999999Z");
 
-    for (const moved of [last.add(1, "ms"), last.add({ ms: 1 }), last.subtract(-1, "ms")]) {
+    for (const moved of [last.add(1, "ms"), last.add(1, "day"), last.subtract(-1, "ms")]) {
       expect(moved.isValid()).toBe(false);
     }
   });
