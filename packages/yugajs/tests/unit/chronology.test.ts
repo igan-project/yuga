@@ -1382,12 +1382,12 @@ describe("The ends of the range of dates", () => {
 });
 
 describe("Setting and moving", () => {
-  it("should be invalid for a fraction of a month or year", () => {
+  it("should add a fraction of a month or year as days after the whole ones", () => {
     // NOTE: The fall-back of New York, 01:30 happens twice.
     const second = yuga("2024-11-03T06:30:00Z").chronology("persian");
 
-    expect(second.add(0.5, "month").isValid()).toBe(false);
-    expect(second.add(0.5, "year").isValid()).toBe(false);
+    expect(+second.add(0.5, "month")).toBe(+second + 15 * 864e5);
+    expect(+second.add(0.5, "year")).toBe(+second + 182.5 * 864e5);
   });
 
   it("should start and end a date like a day in another calendar", () => {
@@ -1423,12 +1423,9 @@ describe("Setting and moving", () => {
     expect(shahrivar.add(5, "month").format("YYYY-MM-DD")).toBe("1403-11-30");
     expect(shahrivar.add(6, "month").format("YYYY-MM-DD")).toBe("1403-12-30");
     expect(shahrivar.add(7, "month").format("YYYY-MM-DD")).toBe("1404-01-31");
-    for (const [value, unit] of [
-      [0.5, "month"],
-      [1.9, "year"],
-      [-0.5, "year"],
-    ] as const)
-      expect(leap.add(value, unit).isValid()).toBe(false);
+    expect(+leap.add(0.5, "month")).toBe(+leap + 15 * 864e5);
+    expect(+leap.add(1.9, "year")).toBe(+leap.add(1, "year") + Math.round(0.9 * 365 * 864e5));
+    expect(+leap.add(-0.5, "year")).toBe(+leap - 182.5 * 864e5);
     expect(leap.add(NaN, "month").isValid()).toBe(false);
   });
 

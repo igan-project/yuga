@@ -1181,7 +1181,10 @@ declare namespace yuga {
      * - `y`, `Q` and `M` move the wall clock and clamp the date to the end of the month (Jan 31 + 1
      *   month is Feb 29 in 2024).
      * - `w` and `d` (or `D`) move the wall clock by whole days, keeping the time of day across DST.
-     * - A fraction of those units is an invalid instance, the same as Temporal.
+     * - A fraction of those units is absolute time after the whole amount (`1.5` months is a month,
+     *   then 15 days of 24 hours), with a day of 24 hours, a week of 7 days, a month of 30 days and
+     *   a year of 365 days, the same as Luxon and `yugajs/addons/interval`. A quarter is 3 months.
+     *   Temporal throws for one.
      * - `h`, `m`, `s` and `ms` are absolute time (an hour across DST is 60 minutes later), fractions
      *   are kept to the millisecond.
      * - `us` and `ns` (`microsecond`, `nanosecond`) are absolute time too, a fraction finer than a

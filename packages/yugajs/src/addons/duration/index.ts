@@ -252,6 +252,11 @@ declare module "yugajs" {
            * skips doesn't move the result: Santiago's 1971-01-30 00:00 plus 2 years 8 months and 28
            * days is 1973-10-28 00:00, though 1973-09-30 00:00 was skipped.
            *
+           * A fraction of a year, month, week or day is added with the time, after the whole parts
+           * (half a day is 12 hours, a month 30 days, a year 365), the same as Luxon and
+           * `yugajs/addons/interval`, where Temporal throws. With a fraction the time is to the
+           * nearest millisecond.
+           *
            * NOTE: Day.js drops a duration's weeks, yugajs adds them. Day.js also clamps after the
            * years and again after the months: February 29, 2020 plus 1 year and 1 month is March
            * 28, 2021 there, March 29 here.
@@ -1020,9 +1025,10 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     }
 
     /**
-     * The instance moved by the parts of a duration: the date by the years, months, weeks and days,
-     * the wall clock resolved once at the new date (Temporal's `add`), then the time as one
-     * absolute amount.
+     * The instance moved by the parts of a duration: the date by the whole years, months, weeks and
+     * days, the wall clock resolved once at the new date (Temporal's `add`), then the time and the
+     * fractions of those as one absolute amount (to the nearest millisecond with a fraction),
+     * Luxon's `plus`. `yugajs/addons/interval` computes its ends with it.
      *
      * NOTE: The years and months move the date fields (`dayCount`), not the instance: moved in its
      * time zone, a date whose time a DST gap skips would move the wall clock forward for the parts
@@ -1045,10 +1051,19 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const w = (d["w"] || 0) * sign;
         const days = (d["d"] || 0) * sign;
 
-        // NOTE: A fraction of a calendar part is invalid, the same as `add(0.5, "d")`.
-        if (y % 1 || M % 1 || w % 1 || days % 1) return instance.add(NaN);
+        // NOTE: A fraction of a calendar part is time with Luxon's lengths, the same as `add(0.5, "d")`.
+        const rest =
+          (y % 1) * lengths["y"]! +
+          (M % 1) * 30 * day +
+          (w % 1) * lengths["w"]! +
+          (days % 1) * lengths["d"]!;
 
-        return moveDate(instance, y, M, w * 7 + days).add(time);
+        return moveDate(
+          instance,
+          Math.trunc(y),
+          Math.trunc(M),
+          Math.trunc(w) * 7 + Math.trunc(days)
+        ).add(rest ? Math.round(rest + time) : time);
       },
     });
   },

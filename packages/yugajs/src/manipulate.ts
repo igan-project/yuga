@@ -19,8 +19,9 @@ import {
  * - `y`, `q` and `M` move the wall clock and clamp the date to the end of the month (Jan 31 + 1 month
  *   is Feb 29 in 2024).
  * - `w` and `d` (or `D`) move the wall clock by whole days, keeping the time across DST.
- * - A fraction of those units is `NaN`, the same as Temporal. `set` keeps the rounding of `Date`'s
- *   setters (whole days rounded, months and years truncated).
+ * - The whole part of an amount of those units moves first, then a fraction of one is absolute time
+ *   with Luxon's lengths (365, 30 and 7 days, 24 hours), to the nearest millisecond. `set` keeps
+ *   the rounding of `Date`'s setters (whole days rounded, months and years truncated).
  * - `h`, `m`, `s` and `ms` (or a missing unit) are absolute time.
  * - An unknown unit, or a value that isn't a number (a bigint is its number), is `NaN`.
  *
@@ -46,7 +47,16 @@ export const valueOfAdd = (
     return timeClip(instance.$e + number * (lengths[unit!] ?? (uglyUnit == null ? 1 : NaN)));
 
   // NOTE: `prefer` is `set`, which moves by the difference to a value that may have a fraction.
-  if (!prefer && number % 1) return NaN;
+  if (!prefer && number % 1) {
+    const amount = unit === "q" ? number * 3 : number;
+    const rest = amount % 1;
+    const whole = amount - rest;
+    // NOTE: No whole amount is no move, a calendar of another addon may have none for the date.
+    const epoch = whole ? valueOfAdd(instance, whole, unit === "q" ? "M" : unit) : instance.$e;
+    const size = unit === "y" ? 365 : unit === "w" ? 7 : isDays ? 1 : 30;
+
+    return timeClip(epoch + Math.round(rest * size * 864e5));
+  }
 
   const days = Math.round(number * (unit === "w" ? 7 : 1));
 

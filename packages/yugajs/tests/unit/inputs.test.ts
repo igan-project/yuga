@@ -363,9 +363,10 @@ describe("arrays and objects", () => {
         );
       });
 
-      it("should be invalid for a fraction of a calendar unit", () => {
-        expect(yuga(start).add({ days: 0.5 }).isValid()).toBe(false);
-        expect(yuga(start).subtract({ months: 1.5 }).isValid()).toBe(false);
+      it("should add a fraction of a calendar unit as core does", () => {
+        expect(+yuga(start).add({ days: 0.5 })).toBe(+yuga(start).add(0.5, "day"));
+        expect(+yuga(start).subtract({ months: 1.5 })).toBe(+yuga(start).subtract(1.5, "month"));
+        expect(yuga(start).add({ days: 0.5 }).isValid()).toBe(true);
       });
 
       it.each(adds)("add(%j) and subtract(%j)", (values) => {
