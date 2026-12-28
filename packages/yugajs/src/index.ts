@@ -10,6 +10,7 @@ import {
   isYuga,
   stringObjectValue,
   isUndefined,
+  shortUnit,
   systemZoneId,
   timeClip,
   toNumber,
@@ -21,7 +22,7 @@ import {
 import { valueOfAdd } from "./manipulate.js";
 import { coreMethods, defined, onFactory } from "./methods.js";
 import { dateYear, dayName, monthName } from "./date-text.js";
-import { isoYear, offsetString, pad } from "./text.js";
+import { isoYear, nanoDigits, offsetString, pad } from "./text.js";
 import { createUtils, defaultZone, type Settings } from "./utils.js";
 
 /**
@@ -81,6 +82,12 @@ const utcString = (epoch: number, offset = "Z"): string => {
 };
 
 /**
+ * An instance's nanoseconds past the milliseconds as they are printed, before the offset.
+ */
+const finer = (instance: yuga.Yuga, offset: string): string =>
+  instance.$n ? nanoDigits(instance.$n) + offset : offset;
+
+/**
  * The same moment, or wall clock, in a time zone (`undefined` is the system's) and the locale and
  * chronology of an instance. The wall clock keeps the instance's offset when the time zone has it
  * there (the same as `set`), so its own time zone is a no-op in the repeated hour of a DST fall
@@ -93,14 +100,41 @@ const move = (instance: yuga.Yuga, zone: string | undefined, keepLocalTime?: boo
       : instance.$e,
     zone,
     instance.$l,
-    instance.$k
+    instance.$k,
+    instance.$n
   );
 
 /**
  * A new instance at an epoch, in the time zone, locale and chronology of another.
  */
-const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga =>
-  classOf(instance).create(epoch, instance.$z, instance.$l, instance.$k);
+const derive = (instance: yuga.Yuga, epoch: number, nanoseconds?: number): yuga.Yuga =>
+  classOf(instance).create(epoch, instance.$z, instance.$l, instance.$k, nanoseconds);
+
+/**
+ * A valid instance moved by microseconds or nanoseconds, invalid for any other unit: what
+ * `valueOfAdd` doesn't move (it gives `NaN`).
+ *
+ * NOTE: perf, out of `add` and `subtract` so the other units pay nothing for these two.
+ */
+const addFiner = (
+  instance: yuga.Yuga,
+  value: number,
+  uglyUnit: yuga.Unit | undefined
+): yuga.Yuga => {
+  const unit = shortUnit(uglyUnit);
+
+  if (unit !== "us" && unit !== "ns") return derive(instance, NaN);
+
+  // NOTE: How many of the unit a millisecond has. The remainder is exact for any number, a fraction
+  // of the unit finer than a nanosecond is dropped.
+  const size = unit === "us" ? 1e3 : 1e6;
+  const rest = value % size;
+  const nanoseconds = instance.$n + Math.trunc(rest * (1e6 / size));
+  const carry = Math.floor(nanoseconds / 1e6);
+  const moved = timeClip(instance.$e + (value - rest) / size + carry);
+
+  return derive(instance, moved, nanoseconds - carry * 1e6);
+};
 
 /**
  * The config of a call with options: the options and the parsable, `undefined` for a list (the
@@ -146,40 +180,61 @@ const shiftBy = (
   );
 };
 
-// NOTE: perf, the constructor's work is out of the class so the class of a factory made by `with`
-// can be a plain function that calls it: `new` of a derived class was 35% slower in every method
-// that creates an instance (`create` is `new Class`), a function is as fast as core's class.
-const initialize = (
-  instance: Writable,
-  config: yuga.Config | number,
-  zone?: string,
-  localeName?: string,
-  chronology?: string
-): void => {
+// NOTE: perf, apart from `initialize`, and too large for V8 to inline (more than 460 bytes of
+// bytecode, the nanoseconds are read here for that too). Inlined, the constructor was too large to be
+// inlined itself once a config had been read, and every instance took up to 40% longer to create.
+// `node --trace-turbo-inlining` says "exceeds bytecode limit" for it.
+const initializeFrom = (instance: Writable, config: yuga.Config): void => {
   const { $, s } = classOf(instance);
-
-  if (typeof config === "number") {
-    instance.$e = config;
-    instance.$z = zone;
-    instance.$l = localeName ?? s.l;
-    instance.$k = chronology ?? $.calendar.id;
-    instance.$h = new Cache();
-    instance.$c = $.calendar.fields?.(instance);
-
-    return;
-  }
 
   // NOTE: A `String` object is read as its string, by the same path (the zone of an annotation too).
   const text = stringObjectValue(config.parsable);
 
   if (text !== null) config = { ...config, parsable: text };
 
-  zone = $.zone(config);
+  const zone = $.zone(config);
   const { parsable } = config;
 
   // NOTE: The fields are assigned in the same order everywhere, instances share a single shape. An
   // unknown time zone (`""`, see `zoneIdOf`) is an invalid instance in the default one.
   instance.$e = zone === "" ? NaN : $.parse(config, zone);
+  // NOTE: The nanoseconds past the milliseconds (0 to 999,999): an instance's, a
+  // `Temporal.ZonedDateTime`'s or `Instant`'s, or the digits 4 to 9 of the fraction of the time of a
+  // date and time string. None for anything else, a string read by a format, or an invalid date.
+  let nanoseconds = 0;
+
+  if (!(instance.$e < 8.64e15)) {
+    // NOTE: None, see `create`.
+  } else if (typeof parsable === "string") {
+    // NOTE: Only the time after the date the string starts with (extended or basic), which the parser
+    // reads: not one in a comment (RFC 2822), nor in text read by `Date`.
+    // They're read from what `parse` read, the string after `preparse`.
+    const read = $.preparse?.(parsable, config) ?? parsable;
+    // NOTE: perf, no regex for most. A `YYYY-MM-DDTHH:mm:ss` string (`-` at 7, `:` at 16) with 4
+    // digits of a fraction has a digit at 23 (`toISOString`'s `Z` is there), the shortest of the
+    // others (`2024T10:20:30.1234`) is 18 characters.
+    const fraction =
+      read.length > 17 &&
+      (read.charCodeAt(7) !== 45 ||
+        read.charCodeAt(16) !== 58 ||
+        (read.charCodeAt(23) ^ 48) < 10) &&
+      !config.format &&
+      /^(?:[+-]\d\d)?\d{4}[-/\dw]*[t\s]+\d\d:?\d\d:?\d\d[.,]\d{3}(\d{1,6})/i.exec(read);
+
+    if (fraction) nanoseconds = +fraction[1]!.padEnd(6, "0");
+  } else if (typeof parsable !== "object" || parsable === null) {
+    // NOTE: perf, a number (`yuga.utc(epoch)`) stops here.
+  } else if (isYuga(parsable)) {
+    // NOTE: An instance of an older copy of the library has none.
+    nanoseconds = parsable.$n || 0;
+  } else if (parsable instanceof Temporal.ZonedDateTime || parsable instanceof Temporal.Instant) {
+    // NOTE: `epochMilliseconds` is floored, the rest is positive before 1970 too.
+    const rest = Number(parsable.epochNanoseconds % 1_000_000n);
+
+    nanoseconds = rest < 0 ? rest + 1e6 : rest;
+  }
+
+  instance.$n = nanoseconds;
   instance.$z = zone === "" ? s.z : zone;
   // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`),
   // else a date's own, unless the factory's was chosen.
@@ -192,6 +247,46 @@ const initialize = (
   instance.$k = $.calendar.id;
   instance.$h = new Cache();
   instance.$c = $.calendar.fields?.(instance, config);
+};
+
+// NOTE: perf, the constructor's work is out of the class so the class of a factory made by `with`
+// can be a plain function that calls it: `new` of a derived class was 35% slower in every method
+// that creates an instance (`create` is `new Class`), a function is as fast as core's class.
+const initialize = (
+  instance: Writable,
+  config: yuga.Config | number,
+  zone?: string,
+  localeName?: string,
+  chronology?: string,
+  nanoseconds?: number
+): void => {
+  const { $, s } = classOf(instance);
+
+  if (typeof config === "number") {
+    let epoch = config;
+    let past = 0;
+
+    // NOTE: Anything but an integer from 0 to 999,999 is an invalid instance (`create` takes them
+    // from outside), and so is any but 0 at the last millisecond of the range, there is no time past
+    // it. perf, most are created without them, two comparisons then.
+    if (nanoseconds !== undefined && nanoseconds !== 0) {
+      if (nanoseconds >>> 0 === nanoseconds && nanoseconds < (config < 8.64e15 ? 1e6 : 1)) {
+        past = nanoseconds;
+      } else epoch = NaN;
+    }
+
+    instance.$e = epoch;
+    instance.$n = past;
+    instance.$z = zone;
+    instance.$l = localeName ?? s.l;
+    instance.$k = chronology ?? $.calendar.id;
+    instance.$h = new Cache();
+    instance.$c = $.calendar.fields?.(instance);
+
+    return;
+  }
+
+  initializeFrom(instance, config);
 };
 
 // NOTE: Addons add methods to `yuga.Yuga` (see `yuga.with`), which the class itself doesn't
@@ -237,6 +332,14 @@ export class Yuga {
    * @internal
    */
   declare readonly $e: number;
+
+  /**
+   * The nanoseconds past `$e`, an integer from 0 to 999,999 (0 when invalid). `$e` is floored, so
+   * they are positive before 1970 too.
+   *
+   * @internal
+   */
+  declare readonly $n: number;
 
   /**
    * The IANA time zone of the instance, `undefined` is the system's (which `Date` follows).
@@ -336,7 +439,23 @@ export class Yuga {
     return fieldsOf(this)[7]!;
   }
 
+  /**
+   * @internal
+   */
+  get us(): number {
+    return this.$v ? ~~(this.$n / 1e3) : NaN;
+  }
+
+  /**
+   * @internal
+   */
+  get ns(): number {
+    return this.$v ? this.$n % 1e3 : NaN;
+  }
+
   // NOTE: The unit accessors are generated onto the prototype below the class.
+  declare readonly nanosecond: yuga.Yuga["nanosecond"];
+  declare readonly microsecond: yuga.Yuga["microsecond"];
   declare readonly millisecond: yuga.Yuga["millisecond"];
   declare readonly second: yuga.Yuga["second"];
   declare readonly minute: yuga.Yuga["minute"];
@@ -367,14 +486,21 @@ export class Yuga {
   /**
    * @internal
    */
-  constructor(epoch: number, zone: string | undefined, localeName?: string, chronology?: string);
+  constructor(
+    epoch: number,
+    zone: string | undefined,
+    localeName?: string,
+    chronology?: string,
+    nanoseconds?: number
+  );
   constructor(
     config: yuga.Config | number,
     zone?: string,
     localeName?: string,
-    chronology?: string
+    chronology?: string,
+    nanoseconds?: number
   ) {
-    initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology);
+    initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology, nanoseconds);
   }
 
   /**
@@ -390,12 +516,13 @@ export class Yuga {
     epoch: number,
     zone: string | undefined,
     localeName?: string,
-    chronology?: string
+    chronology?: string,
+    nanoseconds?: number
   ) => yuga.Yuga;
 
   clone(): yuga.Yuga {
     // NOTE: Copying the caches skips the cascade, instances are immutable so they still match.
-    const instance = <Writable>classOf(this).create(this.$e, this.$z, this.$l, this.$k);
+    const instance = <Writable>classOf(this).create(this.$e, this.$z, this.$l, this.$k, this.$n);
 
     instance.$c = (<Writable>(<yuga.Yuga>this)).$c;
     // NOTE: Instances are immutable, a clone has the same caches.
@@ -407,19 +534,21 @@ export class Yuga {
   // NOTE: perf, numbers pay one `typeof`, objects go through `shiftBy`.
   add(value: number | bigint, unit?: yuga.Unit): yuga.Yuga {
     // NOTE: perf, an invalid instance is immutable and every result is invalid, the same as `set`.
-    return !this.$v
-      ? this
-      : typeof value === "object"
-        ? shiftBy(this, value, unit, 1)
-        : derive(this, valueOfAdd(this, value, unit));
+    if (!this.$v) return this;
+    if (typeof value === "object") return shiftBy(this, value, unit, 1);
+
+    const epoch = valueOfAdd(this, value, unit);
+
+    return epoch === epoch ? derive(this, epoch, this.$n) : addFiner(this, toNumber(value), unit);
   }
 
   subtract(value: number | bigint, unit?: yuga.Unit): yuga.Yuga {
-    return !this.$v
-      ? this
-      : typeof value === "object"
-        ? shiftBy(this, value, unit, -1)
-        : derive(this, valueOfAdd(this, -toNumber(value), unit));
+    if (!this.$v) return this;
+    if (typeof value === "object") return shiftBy(this, value, unit, -1);
+
+    const epoch = valueOfAdd(this, -toNumber(value), unit);
+
+    return epoch === epoch ? derive(this, epoch, this.$n) : addFiner(this, -toNumber(value), unit);
   }
 
   isValid(): this is yuga.Yuga.Valid {
@@ -487,10 +616,10 @@ export class Yuga {
         isoOffset = offsetString(minutes, ":");
       }
 
-      return utcString(this.$e + minutes * 6e4, isoOffset);
+      return utcString(this.$e + minutes * 6e4, finer(this, isoOffset));
     }
 
-    return utcString(this.$e);
+    return utcString(this.$e, finer(this, "Z"));
   }
 
   toJSON(): string | null {
@@ -526,10 +655,16 @@ try {
     ] = function (this: yuga.Yuga) {
       const [y, M, D, h, m, s, ms] = fieldsOf(this);
 
-      return `Yuga<${this.$v ? `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}.${pad(ms!, 3)}${offsetString(this.utcOffset(), ":")}` : "Invalid Date"} ${this.tz()}>`;
+      return `Yuga<${this.$v ? `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}.${pad(ms!, 3)}${finer(this, offsetString(this.utcOffset(), ":"))}` : "Invalid Date"} ${this.tz()}>`;
     };
 } catch {}
 
+prototype.nanosecond = function (this: yuga.Yuga) {
+  return this.ns;
+};
+prototype.microsecond = function (this: yuga.Yuga) {
+  return this.us;
+};
 prototype.millisecond = function (this: yuga.Yuga) {
   return fieldsOf(this)[6];
 } as typeof prototype.millisecond;
@@ -680,8 +815,8 @@ const make = (
   Class.f = yuga;
   Class.a = [];
   classes.set(yuga, Class);
-  Class.create = (epoch, zone, localeName, chronology) =>
-    new Class(epoch, zone, localeName, chronology);
+  Class.create = (epoch, zone, localeName, chronology, nanoseconds) =>
+    new Class(epoch, zone, localeName, chronology, nanoseconds);
 
   // NOTE: The method an addon wraps. Core's is one holder for every factory, and it holds core's own
   // method: `augment` changes the outermost method of each class once, so a wrapper that calls
@@ -754,9 +889,10 @@ const make = (
         config: yuga.Config | number,
         zone?: string,
         localeName?: string,
-        chronology?: string
+        chronology?: string,
+        nanoseconds?: number
       ) {
-        initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology);
+        initialize(<Writable>(<yuga.Yuga>this), config, zone, localeName, chronology, nanoseconds);
       },
     };
     const Child = <typeof made & typeof Yuga>made;
@@ -999,6 +1135,17 @@ declare namespace yuga {
     readonly constructor: YugaClass<Ids>;
 
     /**
+     * The nanosecond within the microsecond, 0 to 999, the same as Temporal's (`NaN` when invalid).
+     */
+    nanosecond(): number;
+
+    /**
+     * The microsecond within the millisecond, 0 to 999, the same as Temporal's (`NaN` when
+     * invalid).
+     */
+    microsecond(): number;
+
+    /**
      * Get the current millisecond.
      */
     millisecond(): number;
@@ -1036,7 +1183,9 @@ declare namespace yuga {
      * - `w` and `d` (or `D`) move the wall clock by whole days, keeping the time of day across DST.
      * - A fraction of those units is an invalid instance, the same as Temporal.
      * - `h`, `m`, `s` and `ms` are absolute time (an hour across DST is 60 minutes later), fractions
-     *   are kept.
+     *   are kept to the millisecond.
+     * - `us` and `ns` (`microsecond`, `nanosecond`) are absolute time too, a fraction finer than a
+     *   nanosecond is dropped.
      *
      * NOTE: Units are case-insensitive. Lowercase `q` is a quarter (Day.js adds milliseconds). An
      * unknown unit (Day.js adds milliseconds), or a value that isn't a number (a bigint is its
@@ -1123,7 +1272,8 @@ declare namespace yuga {
     toDate(): Date;
 
     /**
-     * The `Temporal.ZonedDateTime` of the instance (its time zone, the system's when it has none).
+     * The `Temporal.ZonedDateTime` of the instance (its time zone, the system's when it has none),
+     * exact to the nanosecond.
      *
      * NOTE: `null` when invalid. Two calls give equal values, not always the same object.
      */
@@ -1141,8 +1291,11 @@ declare namespace yuga {
      * the instance's own offset with `keepOffset` (`"2024-05-15T12:00:00.000+02:00"`, Moment.js's
      * `toISOString(true)`).
      *
-     * NOTE: Equivalent to `yuga().toDate().toISOString()`, `"Invalid Date"` when invalid (`Date`
-     * and Day.js throw a `RangeError`). For the time zone too, RFC 9557's
+     * A date with microseconds or nanoseconds has their digits too, without trailing zeros
+     * (`"2024-05-15T10:00:00.000000001Z"`).
+     *
+     * NOTE: Otherwise equivalent to `yuga().toDate().toISOString()`, `"Invalid Date"` when invalid
+     * (`Date` and Day.js throw a `RangeError`). For the time zone too, RFC 9557's
      * `"2024-05-15T12:00:00+02:00[Europe/Paris]"`, use `toTemporal().toString()`: `yuga()` of a
      * factory with `yugajs/addons/iso` parses it back to the same moment and time zone, for the
      * years 0000 to 9999. The calendar of `yugajs/addons/chronology` and the locale aren't in the
@@ -1217,12 +1370,16 @@ declare namespace yuga {
      * @param localeName - The name of a registered locale, the factory's locale by default.
      * @param chronology - The calendar (Temporal's id, see `yugajs/addons/chronology`), the
      *   factory's chronology by default.
+     * @param nanoseconds - The nanoseconds past `epoch`, an integer from 0 to 999,999 (0 by
+     *   default). Anything else is an invalid instance, and so is any but 0 at the last millisecond
+     *   of the range (+8.64e15).
      */
     create(
       epoch: number,
       zone: string | undefined,
       localeName?: string,
-      chronology?: string
+      chronology?: string,
+      nanoseconds?: number
     ): yuga.Yuga<Ids>;
   }
 
@@ -1599,6 +1756,8 @@ declare namespace yuga {
 
   export namespace Unit {
     export interface Map {
+      ns: "nanosecond";
+      us: "microsecond";
       ms: "millisecond";
       s: "second";
       m: "minute";

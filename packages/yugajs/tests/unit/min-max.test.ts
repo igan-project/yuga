@@ -194,3 +194,15 @@ describe("min and max with instances of another factory", () => {
     expect(early.constructor).toBe(second().constructor);
   });
 });
+
+describe("Dates a nanosecond apart", () => {
+  const early = "2024-05-15T10:00:00.000000001Z";
+  const middle = "2024-05-15T10:00:00.000000002Z";
+  const late = "2024-05-15T10:00:00.000000003Z";
+
+  it("should be told apart", () => {
+    expect(yuga.min(late, early, middle)!.toISOString()).toBe(early);
+    expect(yuga.max(early, late, middle)!.toISOString()).toBe(late);
+    expect(yuga.median(late, early, middle)!.toISOString()).toBe(middle);
+  });
+});

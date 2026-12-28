@@ -89,6 +89,8 @@ export const timeOf = (date: Date): number => {
  * Every short unit and its long name, used to generate `shortUnits`.
  */
 const longUnits: yuga.Unit.Map = {
+  ns: "nanosecond",
+  us: "microsecond",
   ms: "millisecond",
   s: "second",
   m: "minute",
@@ -298,8 +300,16 @@ const readSystemZone = (): string => {
  *
  * NOTE: This is the only place instances build a `Temporal.ZonedDateTime`, see `Yuga#$T`.
  */
-export const fromEpoch = (epoch: number, timeZone: string | undefined): Temporal.ZonedDateTime =>
-  new Temporal.ZonedDateTime(BigInt(epoch) * 1_000_000n, timeZone ?? systemZoneId(epoch));
+export const fromEpoch = (
+  epoch: number,
+  timeZone: string | undefined,
+  nanoseconds?: number
+): Temporal.ZonedDateTime =>
+  // NOTE: An instance of an older copy of the library has none.
+  new Temporal.ZonedDateTime(
+    BigInt(epoch) * 1_000_000n + BigInt(nanoseconds || 0),
+    timeZone ?? systemZoneId(epoch)
+  );
 
 /**
  * The 400 years (146,097 days, a whole number of weeks) after which the calendar repeats itself, in
@@ -821,7 +831,7 @@ export const zonedDateTimeOf = (instance: yuga.Yuga): Temporal.ZonedDateTime | n
   if (instance.$e !== instance.$e) return null;
 
   if (instance !== lastInstance) {
-    lastZoned = fromEpoch(instance.$e, instance.$z);
+    lastZoned = fromEpoch(instance.$e, instance.$z, instance.$n);
     lastInstance = instance;
   }
 

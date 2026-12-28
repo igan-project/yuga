@@ -54,8 +54,15 @@ export const isBetween: Addon<undefined, Id> = defineAddon<undefined, Id>(
         open ? this.isAfter(x, unit) : this.isSameOrAfter(x, unit);
       const below = (x: yugaType.Parsable<Id>, open: boolean) =>
         open ? this.isBefore(x, unit) : this.isSameOrBefore(x, unit);
-      const from = $.epoch(a);
-      const to = $.epoch(b);
+      // NOTE: Nanoseconds only matter for a bound in the same millisecond, that one is kept as
+      // given (its epoch would lose them). `undefined` is now, read once.
+      const read = (x: yugaType.Parsable<Id>) => {
+        const epoch = $.epoch(x);
+
+        return epoch === this.$e && x !== undefined ? x : epoch;
+      };
+      const from = read(a);
+      const to = read(b);
       const openFrom = inclusivity[0] === "(";
       const openTo = inclusivity[1] === ")";
 

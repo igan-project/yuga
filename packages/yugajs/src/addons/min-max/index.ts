@@ -77,7 +77,7 @@ export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax
         // NOTE: `NaN` is the only value not equal to itself.
         if (instance.$e !== instance.$e) {
           invalid = instance;
-        } else if (!result || (instance.$e - result.$e) * sign > 0) {
+        } else if (!result || (instance.$e - result.$e || instance.$n - result.$n) * sign > 0) {
           result = instance;
         }
       }
@@ -95,7 +95,7 @@ export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax
       // NOTE: `toSorted` is stable, so equal instances keep their input order.
       return (
         instances.findLast((instance) => !instance.isValid()) ??
-        instances.toSorted((a, b) => a.$e - b.$e)[(instances.length - 1) >> 1] ??
+        instances.toSorted((a, b) => a.$e - b.$e || a.$n - b.$n)[(instances.length - 1) >> 1] ??
         null
       );
     };

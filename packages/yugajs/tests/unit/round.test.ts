@@ -633,3 +633,17 @@ describe("round", () => {
     });
   });
 });
+
+describe("Rounding a date with nanoseconds", () => {
+  const instance = base.with(round)("2024-05-15T10:20:30.000000005Z").utc();
+
+  it.each(["millisecond", "second"] as const)("should count them, to the %s", (unit) => {
+    const start = "2024-05-15T10:20:30.000Z";
+
+    expect(instance.floor(unit).toISOString()).toBe(start);
+    expect(instance.round(unit).toISOString()).toBe(start);
+    expect(instance.ceil(unit).valueOf()).toBe(
+      Temporal.Instant.from(start).epochMilliseconds + (unit === "second" ? 1000 : 1)
+    );
+  });
+});

@@ -606,6 +606,12 @@ describe("Calendars", () => {
     expect(value.chronology("persian").isValid()).toBe(false);
     expect(value.chronology("hebrew").year()).toBeNaN();
     expect(value.locale("he-u-ca-hebrew").isValid()).toBe(false);
+    // NOTE: An invalid date has no nanoseconds past its milliseconds.
+    const finer = value.add(500, "ns");
+
+    expect(yuga(finer, { locale: "fa-u-ca-persian" }).isValid()).toBe(false);
+    expect(yuga(finer, { locale: "fa-u-ca-persian" }).$n).toBe(0);
+    expect(yuga(finer, { chronology: "hebrew" }).$n).toBe(0);
     expect(yuga(value, { chronology: "hebrew" }).isValid()).toBe(false);
     expect(yuga(value, { locale: "fa-u-ca-persian" }).isValid()).toBe(false);
     expect(value.chronology(<never>"nope").year()).toBe(2025);

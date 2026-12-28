@@ -131,7 +131,8 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
       let result: number;
 
       // NOTE: An unknown unit is `NaN`, a missing one milliseconds.
-      if (!instance.$v || !other.$v || unit === null) return NaN;
+      // NOTE: Microseconds and nanoseconds aren't units of `diff`.
+      if (!instance.$v || !other.$v || unit === null || unit === "us" || unit === "ns") return NaN;
 
       if (unit === "M" || unit === "q" || unit === "y") {
         result = monthDiff(instance, other) / (unit === "M" ? 1 : unit === "q" ? 3 : 12);

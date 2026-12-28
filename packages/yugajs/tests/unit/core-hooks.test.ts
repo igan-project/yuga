@@ -455,8 +455,12 @@ describe("yuga.$.hook", () => {
     // NOTE: The other way around "first" would only become "second", an invalid date.
     expect(yuga("first").format("YYYY-MM-DD")).toBe("2024-05-15");
     expect(yuga("2024-05-16").format("YYYY-MM-DD")).toBe("2024-05-16");
-    // NOTE: The first hook has no previous one, and the config keeps the string as given.
-    expect(given).toEqual([undefined, "first", undefined, "2024-05-16"]);
+    // NOTE: The first hook has no previous one, and the config keeps the string as given. Each string
+    // is rewritten twice, for its epoch and for its nanoseconds.
+    const first = [undefined, "first"];
+    const second = [undefined, "2024-05-16"];
+
+    expect(given).toEqual([...first, ...first, ...second, ...second]);
   });
 
   it("should compose postformat, the newest rewrites the output of the previous one", () => {

@@ -7,6 +7,7 @@ import { diff } from "@/addons/diff/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { preciseDiff } from "@/addons/precise-diff/index.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
+import { iso } from "@/addons/iso/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { type yuga as Types, yuga as base } from "@/index.js";
@@ -1139,10 +1140,10 @@ describe("Other calendars", () => {
     );
   });
 
-  it("should drop the sub-millisecond part of zoned date times", () => {
-    const instance = yuga(zoned.add({ microseconds: 789, nanoseconds: 12 }));
+  it("should keep the sub-millisecond part of zoned date times", () => {
+    const precise = zoned.add({ microseconds: 789, nanoseconds: 12 });
 
-    expect(instance.toTemporal()!.equals(zoned)).toBe(true);
+    expect(yuga(precise).toTemporal()!.equals(precise)).toBe(true);
   });
 });
 
@@ -1200,4 +1201,198 @@ describe("offsets of several time zones in turn", () => {
       for (const zone of turns) checkFields(epoch, zone);
     }
   });
+});
+
+const exact = (instance: Types.Yuga) => instance.toTemporal()!.epochNanoseconds;
+
+describe("Nanoseconds", () => {
+  const nano = base.with(bounds, get, iso);
+
+  it("should read the digits of a string", () => {
+    const instance = nano("2024-05-15T10:20:30.123456789Z");
+
+    expect([instance.millisecond(), instance.microsecond(), instance.nanosecond()]).toEqual([
+      123, 456, 789,
+    ]);
+    expect(instance.get("microseconds")).toBe(456);
+    expect(instance.get("ns")).toBe(789);
+  });
+
+  it("should drop the digits after the ninth", () => {
+    expect(nano("2024-05-15T10:20:30.1234567899Z").toISOString()).toBe(
+      "2024-05-15T10:20:30.123456789Z"
+    );
+  });
+
+  it.each([
+    ["2024-05-15T10:20:30.1234Z", "2024-05-15T10:20:30.1234Z"],
+    ["2024-05-15T10:20:30.000000001Z", "2024-05-15T10:20:30.000000001Z"],
+    ["2024-05-15T10:20:30.120000+02:00", "2024-05-15T08:20:30.120Z"],
+    ["1969-12-31T23:59:59.999999999Z", "1969-12-31T23:59:59.999999999Z"],
+    ["-000001-01-01T00:00:00.0000015Z", "-000001-01-01T00:00:00.0000015Z"],
+    ["2024-12-31T23:59:60.5000001Z", "2024-12-31T23:59:59.5000001Z"],
+  ])("should print %s as %s", (text, expected) => {
+    expect(nano(text).toISOString()).toBe(expected);
+    expect(nano(text).toJSON()).toBe(expected);
+    expect(exact(nano(expected))).toBe(exact(nano(text)));
+  });
+
+  it("should print them at the offset", () => {
+    const instance = nano("2024-05-15T10:20:30.000001Z").tz("Asia/Kolkata");
+
+    expect(instance.toISOString(true)).toBe("2024-05-15T15:50:30.000001+05:30");
+  });
+
+  it("should keep them in every date made from another", () => {
+    const instance = nano("2024-05-15T10:20:30.123456789Z");
+    const copies = [
+      instance.clone(),
+      instance.utc(),
+      instance.local(),
+      instance.tz("Asia/Tokyo"),
+      instance.tz("Asia/Tokyo", true),
+      instance.add(1, "year"),
+      instance.add(1, "day"),
+      instance.subtract(5, "ms"),
+      nano(instance),
+      nano.tz(instance, "Asia/Tokyo"),
+      nano.utc(instance),
+    ];
+
+    expect(copies.map((copy) => [copy.microsecond(), copy.nanosecond()])).toEqual(
+      copies.map(() => [456, 789])
+    );
+  });
+
+  it("should read and give back Temporal values as they are", () => {
+    const zoned = Temporal.ZonedDateTime.from("1969-07-20T20:17:40.000000001+00:00[UTC]");
+
+    expect(nano(zoned).toTemporal()!.equals(zoned)).toBe(true);
+    expect(exact(nano(zoned.toInstant()))).toBe(zoned.epochNanoseconds);
+  });
+
+  it("should have none in numbers, dates and invalid instances", () => {
+    for (const instance of [nano(1.5), nano(new Date(1))]) {
+      expect([instance.microsecond(), instance.nanosecond()]).toEqual([0, 0]);
+    }
+
+    for (const instance of [nano("x"), nano("2024-05-15T10:20:30.1234567Z").add(NaN, "ns")]) {
+      expect([instance.microsecond(), instance.nanosecond()]).toEqual([NaN, NaN]);
+      expect(instance.toTemporal()).toBeNull();
+    }
+  });
+
+  it("should end at the last moment of the range", () => {
+    const last = nano(8.64e15);
+
+    expect(last.add(1, "ns").isValid()).toBe(false);
+    expect(last.subtract(1, "ns").toISOString()).toBe("+275760-09-12T23:59:59.999999999Z");
+  });
+
+  it("should be invalid past the last moment, by any unit", () => {
+    const last = nano("+275760-09-12T23:59:59.999999999Z");
+
+    for (const moved of [last.add(1, "ms"), last.add(1, "day"), last.subtract(-1, "ms")]) {
+      expect(moved.isValid()).toBe(false);
+    }
+  });
+
+  const create = (epoch: number, nanoseconds: number) =>
+    nano(0).constructor.create(epoch, "UTC", undefined, undefined, nanoseconds);
+
+  it("should create from nanoseconds within the millisecond only", () => {
+    expect(create(0, 999_999).toISOString()).toBe("1970-01-01T00:00:00.000999999Z");
+    expect(create(0, -0).nanosecond()).toBe(0);
+    expect(create(8.64e15, 0).isValid()).toBe(true);
+    expect(create(8.64e15, 1).isValid()).toBe(false);
+
+    for (const nanoseconds of [NaN, 1.5, -1, 1e6, 1e9, Infinity, 2 ** 32]) {
+      const instance = create(0, nanoseconds);
+
+      expect(instance.isValid()).toBe(false);
+      expect(instance.toTemporal()).toBeNull();
+    }
+  });
+
+  it("should add fractions down to a nanosecond", () => {
+    const instance = nano("2024-05-15T00:00:00Z");
+
+    expect(instance.add(1.5, "us").toISOString()).toBe("2024-05-15T00:00:00.0000015Z");
+    expect(instance.add(2.7, "ns").toISOString()).toBe("2024-05-15T00:00:00.000000002Z");
+    expect(instance.subtract(1n, "nanosecond").toISOString()).toBe(
+      "2024-05-14T23:59:59.999999999Z"
+    );
+  });
+
+  const zones = ["UTC", "America/New_York", "Australia/Lord_Howe", "Europe/Dublin", "Asia/Kolkata"];
+  // NOTE: Around the transitions of 2024 too, and before 1970.
+  const moment = fc.tuple(
+    fc.oneof(
+      fc.bigInt({ min: -2_000_000_000_000_000_000n, max: 4_000_000_000_000_000_000n }),
+      fc
+        .tuple(
+          fc.constantFrom(
+            "2024-03-10T07:00:00Z",
+            "2024-11-03T06:00:00Z",
+            "2024-04-06T15:00:00Z",
+            "1969-10-26T06:00:00Z"
+          ),
+          fc.bigInt({ min: -7_200_000_000_000n, max: 7_200_000_000_000n })
+        )
+        .map(([text, by]) => Temporal.Instant.from(text).epochNanoseconds + by)
+    ),
+    fc.constantFrom(...zones)
+  );
+
+  test.prop([moment, fc.integer({ min: -1e9, max: 1e9 })], { numRuns: 300 })(
+    "should read, add, compare, print and read back as Temporal does",
+    ([epochNanoseconds, zone], amount) => {
+      const expected = new Temporal.ZonedDateTime(epochNanoseconds, zone);
+      const instance = nano(expected);
+
+      expect(exact(instance)).toBe(epochNanoseconds);
+      expect([instance.millisecond(), instance.microsecond(), instance.nanosecond()]).toEqual([
+        expected.millisecond,
+        expected.microsecond,
+        expected.nanosecond,
+      ]);
+      expect(exact(nano(instance.toISOString()))).toBe(epochNanoseconds);
+      expect(exact(nano(instance.toISOString(true)))).toBe(epochNanoseconds);
+      expect(exact(nano(expected.toString()))).toBe(epochNanoseconds);
+
+      for (const [unit, duration] of [
+        ["ns", { nanoseconds: amount }],
+        ["us", { microseconds: amount }],
+      ] as const) {
+        const moved = instance.add(amount, unit);
+
+        expect(exact(moved)).toBe(expected.add(duration).epochNanoseconds);
+        expect(moved.isBefore(instance)).toBe(amount < 0);
+        expect(moved.isAfter(instance)).toBe(amount > 0);
+        expect(moved.isSame(instance)).toBe(amount === 0);
+        expect(moved.isSameOrBefore(expected)).toBe(amount <= 0);
+        expect(moved.isSameOrAfter(expected.toString())).toBe(amount >= 0);
+        expect(moved.isSame(instance, unit)).toBe(amount === 0);
+      }
+
+      const floor = expected.round({ smallestUnit: "microsecond", roundingMode: "floor" });
+
+      expect(exact(instance.startOf("us"))).toBe(floor.epochNanoseconds);
+      expect(exact(instance.endOf("us"))).toBe(floor.epochNanoseconds + 999n);
+      expect(exact(instance.startOf("ns"))).toBe(epochNanoseconds);
+
+      for (const unit of ["second", "minute", "hour", "day"] as const) {
+        const start = instance.startOf(unit);
+        const end = instance.endOf(unit);
+
+        expect(exact(start) % 1_000_000n).toBe(0n);
+        expect(exact(end) % 1_000_000n).toBe(0n);
+        expect(instance.isSame(start, unit)).toBe(true);
+        expect(start.isSameOrBefore(instance)).toBe(true);
+        // NOTE: The nanoseconds of the last millisecond are in the unit.
+        expect(end.add(999_999, "ns").isSame(instance, unit)).toBe(true);
+        expect(end.add(1, "ms").isAfter(instance, unit)).toBe(true);
+      }
+    }
+  );
 });

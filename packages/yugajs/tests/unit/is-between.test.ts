@@ -202,3 +202,16 @@ describe("isBetween with instances of another factory", () => {
     expect(day.isBetween(second("2024-05-15T10:00Z"), second("2024-05-16T10:00Z"))).toBe(false);
   });
 });
+
+const tenths = (digit: number) => `2024-05-15T10:00:00.000000${digit}00Z`;
+
+describe("isBetween within a millisecond", () => {
+  it("should compare the nanoseconds of the date and of both ends", () => {
+    expect(yuga(tenths(5)).isBetween(tenths(4), tenths(6))).toBe(true);
+    expect(yuga(tenths(5)).isBetween(yuga(tenths(6)), yuga(tenths(4)))).toBe(true);
+    expect(yuga(tenths(5)).isBetween(tenths(7), tenths(9))).toBe(false);
+    expect(yuga(tenths(5)).isBetween(tenths(5), tenths(9))).toBe(false);
+    expect(yuga(tenths(5)).isBetween(tenths(5), tenths(9), "ns", "[)")).toBe(true);
+    expect(yuga(tenths(5)).isBetween(tenths(7), tenths(9), "millisecond", "[]")).toBe(true);
+  });
+});

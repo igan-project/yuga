@@ -514,7 +514,8 @@ const partsOf = (
     const number = factory.$.number(value);
 
     // NOTE: A quarter is 3 months, a date a day (Day.js's `add`). An unknown unit is none.
-    return key
+    // NOTE: A duration has no microseconds or nanoseconds, they are unknown here.
+    return key && key !== "us" && key !== "ns"
       ? key === "q"
         ? { M: number * 3 }
         : { [key === "D" ? "d" : key]: number }

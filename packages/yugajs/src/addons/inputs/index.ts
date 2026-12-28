@@ -213,7 +213,9 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
           // NOTE: `day` and `d` are the date inside objects (Day.js renames `date` to `day`).
           const unit = factory.$.unit(key);
 
-          if (unit) values[unit === "d" ? "D" : unit] = (<Record<string, number>>parsable)[key];
+          // NOTE: Microseconds and nanoseconds aren't keys of an object, the same as another one.
+          if (unit && unit !== "us" && unit !== "ns")
+            values[unit === "d" ? "D" : unit] = (<Record<string, number>>parsable)[key];
           // NOTE: An object with another key is from somewhere else (a serialized Firestore
           // timestamp), reading a part of it would be a wrong date. Day.js ignores the key.
           else if ((<Record<string, number | undefined>>parsable)[key] !== undefined) return NaN;
@@ -242,7 +244,18 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
       // NOTE: `values &&`: `null` has no constructor either, core reads it as a number.
       add: (instance, values: yugaType.AllUnitValues, sign) =>
         values &&
-        each(<Instance>instance, values, (chain, number, key) => chain.add(number, key), sign),
+        each(
+          <Instance>instance,
+          values,
+          // NOTE: Microseconds and nanoseconds aren't keys of an object, the same as when one is
+          // read.
+          (chain, number, key) => {
+            const unit = factory.$.unit(key);
+
+            return chain.add(unit === "us" || unit === "ns" ? NaN : number, key);
+          },
+          sign
+        ),
       // NOTE: A handler rather than a wrapper of `Yuga.prototype.set`: a `set` of a unit (and every
       // unit setter) doesn't pay for objects, and the order addons are installed in can't matter.
       set: (instance, values: yugaType.AllUnitValues) =>

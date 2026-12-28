@@ -270,3 +270,12 @@ describe("utcOffset(offset, keepLocalTime?)", () => {
     expect(plain.utcOffset(-240)).toBe(0);
   });
 });
+
+describe("The units below a millisecond", () => {
+  it("should not be set", () => {
+    const instance = base.with(setters)("2024-05-15T10:20:30Z");
+
+    expect(instance.set("microsecond", 1).isValid()).toBe(false);
+    expect(instance.set("ns", 1).isValid()).toBe(false);
+  });
+});
