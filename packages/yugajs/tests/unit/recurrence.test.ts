@@ -9369,3 +9369,66 @@ describe("reading an iCalendar event", () => {
     }
   );
 });
+
+// NOTE: A week can have days in two calendar years (2024-12-30 is in week 1 of 2025), a rule with
+// `BYWEEKNO` finds them in both.
+describe("BYWEEKNO at the turn of the year", () => {
+  const stamps = (list: readonly core.Yuga[]) =>
+    list.map((date) => date.toISOString().slice(0, 10));
+  const queries = (rule: ReturnType<typeof yuga.recurrence>, limit: number) => {
+    const all = rule.all(limit);
+
+    return all.map((date, at) => [
+      rule.contains(date),
+      rule.next(date, true)?.valueOf(),
+      rule.previous(date, true)?.valueOf(),
+      rule.between(date, date, true).length,
+      at + 1 < all.length ? rule.next(date)?.valueOf() : null,
+      at ? rule.previous(date)?.valueOf() : null,
+    ]);
+  };
+  const listed = (rule: ReturnType<typeof yuga.recurrence>, limit: number) => {
+    const all = rule.all(limit);
+
+    return all.map((date, at) => [
+      true,
+      date.valueOf(),
+      date.valueOf(),
+      1,
+      all[at + 1]?.valueOf() ?? null,
+      all[at - 1]?.valueOf() ?? null,
+    ]);
+  };
+
+  it("should find the days of a week in the year before or after its own", () => {
+    const rule = yuga.recurrence(
+      "DTSTART:20240401T042200Z\nRRULE:FREQ=YEARLY;BYWEEKNO=1,53;BYDAY=MO"
+    );
+
+    expect(stamps(rule.all(3))).toEqual(["2024-12-30", "2025-12-29", "2026-12-28"]);
+    expect(queries(rule, 12)).toEqual(listed(rule, 12));
+  });
+
+  test.prop(
+    [
+      fc.uniqueArray(fc.constantFrom(1, 2, 52, 53, -1, -2, -53), { minLength: 1, maxLength: 3 }),
+      fc.constantFrom("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"),
+      fc.subarray(["monday", "wednesday", "thursday", "sunday"] as const, { minLength: 1 }),
+      fc.integer({ min: 1, max: 3 }),
+      fc.integer({ min: 0, max: 9000 }),
+    ],
+    { numRuns: 100 }
+  )("should answer as all() lists", (byWeekNumber, weekStart, byDay, interval, after) => {
+    const rule = yuga.recurrence(
+      { frequency: "yearly", byWeekNumber, byDay, interval, weekStart },
+      yuga.utc("2015-01-01 09:00").add(after, "day")
+    );
+    const all = rule.all(10);
+
+    expect(queries(rule, 10)).toEqual(listed(rule, 10));
+
+    if (all.length) {
+      expect(stamps(rule.between(all[0]!, all.at(-1)!, true))).toEqual(stamps(all));
+    }
+  });
+});

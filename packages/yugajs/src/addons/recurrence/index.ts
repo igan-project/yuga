@@ -1550,7 +1550,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           ? monthsFrom(rule, at[0], at[1])
           : at[0] - rule.calYear
         : f === 0
-          ? (rule.byWeekNumber ? dateOf(weekOf(day, rule.weekStart) + 3)[0] : y) - rule.year
+          ? // NOTE: The calendar year, also with `byWeekNumber`: `expand` reads the days of the
+            // calendar year in those weeks.
+            y - rule.year
           : f === 1
             ? (y - rule.year) * 12 + M - rule.month
             : f === 2
