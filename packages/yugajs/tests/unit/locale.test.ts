@@ -886,6 +886,14 @@ describe("month names in a date", () => {
     expect(yuga("2024-09-15").locale("w-grandchild").format("D MMMM")).toBe("15 I");
   });
 
+  it("should build the names of a frozen Intl locale once", () => {
+    locale("uk");
+
+    const frozen = <Types.Locale>Object.freeze(Object.create(locales["uk"]!));
+
+    expect(frozen.months).toBe(frozen.months);
+  });
+
   const inDate = ["D MMMM YYYY", "DD MMMM", "D [г.] MMMM", "MMMM", "MMMM D", "MMMM YYYY"];
   const withWeekday = [...inDate, "dddd, D MMMM YYYY, HH:mm"];
 

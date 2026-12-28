@@ -1111,3 +1111,19 @@ describe("A weekday and the marks of the numbers", () => {
     expect(local.parseFormat(text)).toBe(format);
   });
 });
+
+describe("A day mark without a month mark", () => {
+  it.each([
+    ["zh-CN", "2024 3 15号", "YYYY M D[号]"],
+    ["ko", "2024 3 15일", "YYYY M D[일]"],
+    ["ja", "2024 3 15日", "YYYY M D[日]"],
+    ["ja", "3 15日", "M D[日]"],
+    ["ja", "2024 3 15日 9 20", "YYYY M D[日] H mm"],
+    ["ja", "2024 15日 3", "YYYY D[日] M"],
+    ["ja", "1月4日 15时", "M[月]D[日] H[时]"],
+  ])("reads in %s %s", async (tag, text, format) => {
+    const local = await yuga.locale(tag);
+
+    expect(local.parseFormat(text)).toBe(format);
+  });
+});

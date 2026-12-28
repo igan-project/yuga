@@ -1355,3 +1355,19 @@ describe("Steps by a calendar unit that end where they start", () => {
     expect(start.businessAdd(1, "month").toISOString()).toBe("+275760-09-13T00:00:00.000Z");
   });
 });
+
+describe("A holidays function at the end of the range of dates", () => {
+  it("is not asked about an invalid instance", () => {
+    const seen: boolean[] = [];
+    const start = yuga.utc("+275760-06-13T23:00Z").locale(
+      withConfig({
+        workingDays: [0, 1, 2, 3, 4, 5, 6],
+        holidays: (i) => (seen.push(i.isValid()), true),
+      })
+    );
+
+    start.businessAdd(1, "month");
+
+    expect(seen).not.toContain(false);
+  });
+});

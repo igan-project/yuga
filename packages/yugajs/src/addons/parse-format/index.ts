@@ -172,6 +172,8 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
       let numbered = -1;
       // NOTE: Where a mark after a space is, it isn't read as a weekday ("4 日").
       let spaced = -1;
+      // NOTE: A day by the mark after it.
+      let dayAt = -1;
       let year = -1;
       let day = false;
       let dated = false;
@@ -406,7 +408,8 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
             numbered = parts.length;
           } else if (mark && !mark[1]) {
             part = pad(all!, "D");
-            day = dated = true;
+            day = true;
+            dayAt = parts.length;
           } else if (mark && all!.length === 2) {
             part = "YY";
             year = parts.length;
@@ -461,6 +464,10 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       parts.push(literal(text.slice(last)));
 
+      // NOTE: The date is whole with the day and a month that is known, the numbers left are a time.
+      // A day alone doesn't say so ("2024 3 15日").
+      dated ||= day && (numbered > -1 || (dayAt > -1 && named > -1));
+
       // NOTE: A month by its number places the other numbers as a month name does.
       const monthAt = named > -1 ? named : numbered;
 
@@ -471,7 +478,13 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const digits = parts[at]!;
         let letter: string | undefined;
 
-        if (dated || (monthAt > -1 && day && year > -1)) {
+        // NOTE: A number before an hour's mark is one ("3月 9時").
+        if (/^\s?[時时시点]/.test(parts[at + 1]!)) {
+          letter = "Hms"[clock++];
+        } else if (dayAt > -1 && monthAt < 0 && !dated) {
+          // NOTE: The day is known, the first number before it or next to the year is the month.
+          letter = !n && (at < dayAt || year > -1) ? "M" : "Hms"[clock++];
+        } else if (dated || (monthAt > -1 && day && year > -1)) {
           letter = "Hms"[clock++];
         } else if (monthAt > -1) {
           // NOTE: After a month by its number, what can be a day is one ("3月15").

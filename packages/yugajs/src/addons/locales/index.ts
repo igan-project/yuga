@@ -707,7 +707,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         // NOTE: A pack's names in a date, as the engine's (see `namesInDate`).
         for (const part of ["$months", "$monthsShort"])
           if (Array.isArray(missing[part]))
-            Object.defineProperty(packed, part, namesInDate(part, missing[part]));
+            Object.defineProperty(packed, part, namesInDate(part, missing[part], packed));
 
         if (keys) {
           definedKeys.set(packed, keys);

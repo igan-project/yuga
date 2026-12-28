@@ -80,11 +80,13 @@ function assign(this: object, key: string, value: yuga.Locale[keyof yuga.Locale]
  */
 export const namesInDate = (
   key: string,
-  value: yuga.Locale[keyof yuga.Locale]
+  value: yuga.Locale[keyof yuga.Locale],
+  holder?: object
 ): PropertyDescriptor => ({
   configurable: true,
+  // NOTE: perf, the locale that has it is checked first, it's what `format` reads.
   get(this: yuga.Locale) {
-    return overridden(this, key) ? undefined : value;
+    return this === holder || !overridden(this, key) ? value : undefined;
   },
   set(this: yuga.Locale, next: yuga.Locale[keyof yuga.Locale]) {
     assign.call(this, key, next);
@@ -112,10 +114,9 @@ export const lazy = (
     get(this: yuga.Locale) {
       const own = Object.hasOwn(this, key);
 
-      if (!own) {
-        if (inDate && overridden(this, key)) return undefined;
-        if (inherited.has(this)) return inherited.get(this);
-      }
+      if (!own && inDate && overridden(this, key)) return undefined;
+      // NOTE: Also a frozen locale's own, which can't be replaced by its value.
+      if (inherited.has(this)) return inherited.get(this);
 
       const value = read(this);
 
@@ -127,7 +128,7 @@ export const lazy = (
         !Reflect.defineProperty(
           this,
           key,
-          inDate ? namesInDate(key, value) : { value, writable: true }
+          inDate ? namesInDate(key, value, this) : { value, writable: true }
         )
       )
         inherited.set(this, value);

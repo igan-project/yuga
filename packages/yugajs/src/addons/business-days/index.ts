@@ -452,6 +452,10 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
 
           moved = next;
 
+          // NOTE: A holidays function isn't asked about a date past the range of dates.
+          if (dates && result.fn && !this.add(dayOf(moved) - now, "day").isValid())
+            moved = this.add(NaN, "day");
+
           if (dates && moved.isValid()) {
             at = dayOf(moved);
 
