@@ -21,7 +21,7 @@ declare module "yugajs" {
        * in it, `false` or absent warns for all. It doesn't silence the warning of a key already
        * applied with a different function.
        */
-      quiet?: boolean | readonly string[];
+      quiet?: boolean | readonly string[] | undefined;
     }
 
     /**

@@ -9,7 +9,7 @@ declare module "yugajs" {
       /**
        * Keep the fraction instead of truncating toward zero.
        */
-      float?: boolean;
+      float?: boolean | undefined;
     }
 
     /**

@@ -31,7 +31,9 @@ export interface BusinessDaysConfig<W extends number = number, Ids extends strin
    * any working day nothing is a business day: `businessAdd` is invalid (but for 0) and the counts
    * are 0.
    */
-  workingDays?: readonly (number extends W ? number : W extends yuga.Weekday ? W : yuga.Weekday)[];
+  workingDays?:
+    | readonly (number extends W ? number : W extends yuga.Weekday ? W : yuga.Weekday)[]
+    | undefined;
 
   /**
    * The days that are never working days, compared by calendar day in the time zone of the instance
@@ -46,7 +48,7 @@ export interface BusinessDaysConfig<W extends number = number, Ids extends strin
    *   It is called for every day counted, so a span of more than 100,000 days (about 270 years) is
    *   `NaN` (an invalid instance for `businessAdd`).
    */
-  holidays?: readonly yuga.Parsable<Ids>[] | ((instance: yuga.Yuga<Ids>) => boolean);
+  holidays?: readonly yuga.Parsable<Ids>[] | ((instance: yuga.Yuga<Ids>) => boolean) | undefined;
 }
 
 declare module "yugajs" {

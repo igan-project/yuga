@@ -72,13 +72,18 @@ declare module "yugajs" {
        * The template (when it isn't the first argument), or a function that returns it, called with
        * the settings as `this` (`this.duration` is the duration).
        */
-      template?: string | ((this: DurationFormatSettings<number, string, Ids>) => string);
+      template?:
+        | string
+        | ((this: DurationFormatSettings<number, string, Ids>) => string)
+        | undefined;
       /**
        * Decimal places of the last unit, an integer from 0 to 9 (`Intl.DurationFormat`'s
        * `fractionalDigits`), `0` by default; anything else is the default. Past them the number is
        * cut, or rounded by `roundingMode`.
        */
-      precision?: number extends P ? number : P extends DurationPrecision ? P : DurationPrecision;
+      precision?:
+        | (number extends P ? number : P extends DurationPrecision ? P : DurationPrecision)
+        | undefined;
       /**
        * How the last unit is rounded to `precision` (Temporal's): `"trunc"` (toward zero, the
        * default, `Intl.DurationFormat`'s), `"floor"` (toward -Infinity), `"ceil"` (toward
@@ -97,7 +102,8 @@ declare module "yugajs" {
         | "halfFloor"
         | "halfExpand"
         | "halfTrunc"
-        | "halfEven";
+        | "halfEven"
+        | undefined;
       /**
        * Which zero units to drop: `"large"` (the leading ones, the default), `"small"` (the
        * trailing ones), `"both"`, `"mid"` (the ones between), `"final"` (the last one, when it is
@@ -106,12 +112,12 @@ declare module "yugajs" {
        * (`DurationTrim`), split by spaces or commas (not checked in the first argument of
        * `format`); any `string` type-checks and an unknown word is none.
        */
-      trim?: boolean | null | (T & TrimOf<T>) | readonly (T & TrimOf<T>)[];
+      trim?: boolean | null | (T & TrimOf<T>) | readonly (T & TrimOf<T>)[] | undefined;
       /**
        * Tokens (`"h"`, `"d m"`) trimming stops at, the same as a `*` before them in the template.
        * Any string, as the tokens of a template are.
        */
-      stopTrim?: string | string[] | null;
+      stopTrim?: string | string[] | null | undefined;
       /**
        * Only the largest units: `largest: 2` of `"1 day, 2 hours, 3 minutes"` is `"1 day, 2
        * hours"`.
@@ -119,41 +125,41 @@ declare module "yugajs" {
        * NOTE: A count of units, moment-duration-format's. `largest` of `preciseDiff`
        * (`yugajs/addons/precise-diff`) is a unit instead (`"month"`).
        */
-      largest?: number | null;
+      largest?: number | null | undefined;
       /**
        * A duration under it is `"< 1 min"`: the value in the smallest unit.
        */
-      minValue?: number | null;
+      minValue?: number | null | undefined;
       /**
        * A duration over it is `"> 2 hrs"`: the value in the largest unit.
        */
-      maxValue?: number | null;
+      maxValue?: number | null | undefined;
       /**
        * The thousands separators of the locale. `true` by default.
        */
-      useGrouping?: boolean;
+      useGrouping?: boolean | undefined;
       /**
        * A unit name written in the template (`"[hrs]"`) agrees with the value (`"hr"` for one).
        * `true` by default.
        */
-      usePlural?: boolean;
+      usePlural?: boolean | undefined;
       /**
        * The text on the left of a token is its unit (`"hours: h"`), on the right by default.
        */
-      useLeftUnits?: boolean;
+      useLeftUnits?: boolean | undefined;
       /**
        * Pads the largest unit to the length of its token. By default it is its value's length,
        * unless the token is longer than one character.
        */
-      forceLength?: boolean | null;
+      forceLength?: boolean | null | undefined;
       /**
        * The locale of the numbers and the unit names, the duration's by default.
        */
-      userLocale?: string | null;
+      userLocale?: string | null | undefined;
       /**
        * The duration, set for a template function.
        */
-      readonly duration?: Duration;
+      readonly duration?: Duration | undefined;
     }
 
     /**

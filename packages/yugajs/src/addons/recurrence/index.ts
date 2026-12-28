@@ -28,11 +28,11 @@ declare module "yugajs" {
       /**
        * Add the date of the start (`"starting from January 6, 2025"`), `false` by default.
        */
-      start?: boolean;
+      start?: boolean | undefined;
       /**
        * Add the time zone's abbreviation after the times (`"at 9:30 AM EST"`), `true` by default.
        */
-      zone?: boolean;
+      zone?: boolean | undefined;
     }
 
     /**
@@ -114,7 +114,7 @@ declare module "yugajs" {
           | "ms"
           | yuga.Unit.Week
           | RecurrenceUnitName<"day" | "hour" | "minute" | "second" | "millisecond">
-      ]?: number;
+      ]?: number | undefined;
     };
 
     /**
@@ -164,7 +164,7 @@ declare module "yugajs" {
        * `true` for the leap month, `false` (or unset) is the regular month, the same as the plain
        * number.
        */
-      leap?: boolean;
+      leap?: boolean | undefined;
     }
 
     /**
@@ -285,7 +285,9 @@ declare module "yugajs" {
      * "monday", nth: 1 }` is the first Monday, `{ weekday: "friday", nth: -1 }` the last Friday).
      * In an object, `weekday` is the weekday and `nth` the nth one.
      */
-    export type RecurrenceDay = RecurrenceWeekday | { weekday: RecurrenceWeekday; nth?: number };
+    export type RecurrenceDay =
+      | RecurrenceWeekday
+      | { weekday: RecurrenceWeekday; nth?: number | undefined };
 
     /**
      * A day of `byDay` as a rule reads it: a weekday, or the nth one.
@@ -322,22 +324,22 @@ declare module "yugajs" {
        * and the locale of the occurrences, and the parts the rule leaves out (the time, the day of
        * the month of a monthly rule…). Read to the second, now by default.
        */
-      start?: yugaType.Parsable<Ids>;
+      start?: yugaType.Parsable<Ids> | undefined;
       /**
        * Every how many periods (`2` with `"weekly"` is every other week), 1 by default.
        */
-      interval?: number;
+      interval?: number | undefined;
       /**
        * How many occurrences the rule has, RFC 5545's `COUNT` (`null` is none, the same as unset).
        */
-      count?: number | null;
+      count?: number | null | undefined;
       /**
        * The last moment an occurrence can be at (inclusive), RFC 5545's `UNTIL` (`null` is none,
        * the same as unset). A string without an offset (or any wall-clock value) is read in the
        * start's time zone, not the system's; an instance, `Date`, number or string with an offset
        * keeps its moment.
        */
-      until?: yugaType.Parsable<Ids>;
+      until?: yugaType.Parsable<Ids> | undefined;
       /**
        * The months (1 to 12, 13 in a calendar that has it, a leap month is an object).
        */
@@ -346,7 +348,8 @@ declare module "yugajs" {
         | readonly RecurrenceRanged<M, RecurrenceMonth>[]
         | RecurrenceLeapMonth
         | readonly (RecurrenceMonth | 13 | RecurrenceLeapMonth)[]
-        | null;
+        | null
+        | undefined;
       /**
        * The calendar the months, days and years of the `by` parts are in, RFC 7529's `RSCALE`: a
        * chronology id of `yugajs/addons/chronology` (or `custom-chronology`), case-insensitive,
@@ -358,79 +361,82 @@ declare module "yugajs" {
        * in `byMonth` needs it, and months are numbered by month code (a number or leap month the
        * calendar never has is invalid).
        */
-      calendar?: string | null;
+      calendar?: string | null | undefined;
       /**
        * What to do with a date the `calendar` doesn't have (see `RecurrenceSkip`), `"omit"` by
        * default. Without `calendar` it is ignored, and invalid in a strict rule.
        */
-      skip?: RecurrenceSkip | null;
+      skip?: RecurrenceSkip | null | undefined;
       /**
        * The weeks of the year (1 to 53, -1 is the last one), weeks starting on `weekStart` whose
        * first week has at least 4 days of the year (ISO weeks with `"monday"`).
        */
-      byWeekNumber?: number | readonly number[] | null;
+      byWeekNumber?: number | readonly number[] | null | undefined;
       /**
        * The days of the year (1 to 366, -1 is the last one).
        */
-      byYearDay?: number | readonly number[] | null;
+      byYearDay?: number | readonly number[] | null | undefined;
       /**
        * The days of the month (1 to 31, -1 is the last one).
        */
-      byMonthDay?: number | readonly number[] | null;
+      byMonthDay?: number | readonly number[] | null | undefined;
       /**
        * The days of the week (`["monday", { weekday: "friday", nth: -1 }]`). The nth weekday is of
        * the month in a monthly rule (and in a yearly one with `byMonth`), of the year in a yearly
        * one, faster rules ignore the n.
        */
-      byDay?: RecurrenceDay | readonly RecurrenceDay[] | null;
+      byDay?: RecurrenceDay | readonly RecurrenceDay[] | null | undefined;
       /**
        * The hours (0 to 23).
        */
       byHour?:
         | RecurrenceRanged<H, RecurrenceHour>
         | readonly RecurrenceRanged<H, RecurrenceHour>[]
-        | null;
+        | null
+        | undefined;
       /**
        * The minutes (0 to 59).
        */
       byMinute?:
         | RecurrenceRanged<I, RecurrenceSixty>
         | readonly RecurrenceRanged<I, RecurrenceSixty>[]
-        | null;
+        | null
+        | undefined;
       /**
        * The seconds (0 to 59).
        */
       bySecond?:
         | RecurrenceRanged<S, RecurrenceSixty>
         | readonly RecurrenceRanged<S, RecurrenceSixty>[]
-        | null;
+        | null
+        | undefined;
       /**
        * The occurrences to keep within each period, once the other parts are applied (1 is the
        * first, -1 the last).
        */
-      byPosition?: number | readonly number[] | null;
+      byPosition?: number | readonly number[] | null | undefined;
       /**
        * The first day of the week, `"monday"` by default (RFC 5545's, not the locale's).
        */
-      weekStart?: RecurrenceWeekday;
+      weekStart?: RecurrenceWeekday | undefined;
       /**
        * Dates added to the rule's, RFC 5545's `RDATE`. A string without an offset (or any
        * wall-clock value) is read in the start's time zone, not the system's; an instance, `Date`,
        * number or string with an offset keeps its moment.
        */
-      dates?: readonly yugaType.Parsable<Ids>[];
+      dates?: readonly yugaType.Parsable<Ids>[] | undefined;
       /**
        * Dates removed from the rule's (at the same moment), RFC 5545's `EXDATE`. Read like `dates`:
        * a string without an offset is in the start's time zone.
        */
-      exclude?: readonly yugaType.Parsable<Ids>[];
+      exclude?: readonly yugaType.Parsable<Ids>[] | undefined;
       /**
        * The start is an occurrence even when it doesn't match the rule (it counts toward `count`),
        * rrule-temporal's `includeDtstart`. RFC 5545 has no part for it: `toString` writes it as the
        * experimental line `X-YUGA-INCLUDE-START:TRUE` (nothing when `false`): `yuga.recurrence`
        * reads it back, and other readers skip it.
        */
-      includeStart?: boolean;
+      includeStart?: boolean | undefined;
       /**
        * The dates are all-day ones (RFC 5545's `VALUE=DATE`): each one is its start of day (later
        * where the time zone skips midnight), and `toString` writes them without a time. Set when
@@ -443,7 +449,7 @@ declare module "yugajs" {
        * read in the system's zone), and reads it back. `DTSTART;VALUE=DATE;TZID=…` is read
        * leniently, strictly it is invalid.
        */
-      allDay?: boolean;
+      allDay?: boolean | undefined;
       /**
        * How many periods in a row a query scans without an occurrence before it stops: 200,000 by
        * default on the Gregorian calendar, where it is a guard (a rule's pattern repeats every 400
@@ -453,20 +459,20 @@ declare module "yugajs" {
        * `null` and iteration ends, `{ decided: true }` says `false`. Raise it for a sparse rule in
        * a calendar.
        */
-      maximumIterations?: number;
+      maximumIterations?: number | undefined;
       /**
        * How many days and times in a row a query evaluates without an occurrence before it stops:
        * 2,000,000 by default on the Gregorian calendar and 1,000,000 in another calendar
        * (rrule-temporal's `maxCandidateEvaluations`), at most 2,000,000. Like `maximumIterations`,
        * a search it stops is `decided: false`.
        */
-      maximumCandidates?: number;
+      maximumCandidates?: number | undefined;
       /**
        * How many occurrences `all()` and `count()` list at most, 100,000 by default: they stop
        * there, rather than running out of memory (`FREQ=SECONDLY;COUNT=999999999` counts 100,000).
        * `all()` of a rule without an end is its first `maximumOccurrences`.
        */
-      maximumOccurrences?: number;
+      maximumOccurrences?: number | undefined;
       /**
        * How long each occurrence lasts (`null` is none, the same as unset): milliseconds, an ISO
        * 8601 string (`"PT1H30M"`, `"P1DT2H"`, `"P2W"`) or a duration (`yuga.duration()` of the
@@ -489,7 +495,7 @@ declare module "yugajs" {
        * addon, `intervals()` reads the occurrences as `Interval`s of this duration (an all-day rule
        * without one has days).
        */
-      duration?: RecurrenceDurationInput<Ids> | null;
+      duration?: RecurrenceDurationInput<Ids> | null | undefined;
     }
 
     /**
@@ -673,7 +679,7 @@ declare module "yugajs" {
       next(
         after?: yugaType.Parsable<Ids>,
         inclusive?: boolean,
-        options?: { decided?: false }
+        options?: { decided?: false | undefined }
       ): yugaType.Yuga<Ids> | null;
       next(
         after: yugaType.Parsable<Ids> | undefined,
@@ -683,7 +689,7 @@ declare module "yugajs" {
       next(
         after?: yugaType.Parsable<Ids>,
         inclusive?: boolean,
-        options?: { decided?: boolean }
+        options?: { decided?: boolean | undefined }
       ): yugaType.Yuga<Ids> | null | RecurrenceFind<Ids>;
       /**
        * The last occurrence before a date (now by default). `null` means there is none, or the date
@@ -696,7 +702,7 @@ declare module "yugajs" {
       previous(
         before?: yugaType.Parsable<Ids>,
         inclusive?: boolean,
-        options?: { decided?: false }
+        options?: { decided?: false | undefined }
       ): yugaType.Yuga<Ids> | null;
       previous(
         before: yugaType.Parsable<Ids> | undefined,
@@ -706,7 +712,7 @@ declare module "yugajs" {
       previous(
         before?: yugaType.Parsable<Ids>,
         inclusive?: boolean,
-        options?: { decided?: boolean }
+        options?: { decided?: boolean | undefined }
       ): yugaType.Yuga<Ids> | null | RecurrenceFind<Ids>;
       /**
        * The occurrences between two dates, `maximumOccurrences` at most: a longer list is cut
@@ -722,7 +728,7 @@ declare module "yugajs" {
         from: yugaType.Parsable<Ids>,
         to: yugaType.Parsable<Ids>,
         inclusive?: boolean,
-        options?: { decided?: false }
+        options?: { decided?: false | undefined }
       ): yugaType.Yuga<Ids>[];
       between(
         from: yugaType.Parsable<Ids>,
@@ -734,7 +740,7 @@ declare module "yugajs" {
         from: yugaType.Parsable<Ids>,
         to: yugaType.Parsable<Ids>,
         inclusive?: boolean,
-        options?: { decided?: boolean }
+        options?: { decided?: boolean | undefined }
       ): yugaType.Yuga<Ids>[] | RecurrenceFindAll<Ids>;
       /**
        * Every occurrence, or the first `limit` ones, `maximumOccurrences` at most (100,000 by
@@ -1056,7 +1062,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (prototype && Object.getPrototypeOf(prototype)) return [NaN, NaN];
 
-      const entries = Object.entries(<typeof input & Record<string, number>>input);
+      // NOTE: A part that is `undefined` is absent, as in `yuga.duration`.
+      const entries = Object.entries(<typeof input & Record<string, number>>input).filter(
+        ([, value]) => value !== undefined
+      );
       let days = 0;
       let total = entries.length ? 0 : NaN;
 
@@ -2571,7 +2580,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       next(
         after?: yugaType.Parsable<Id>,
         inclusive?: boolean,
-        options?: { decided?: false }
+        options?: { decided?: false | undefined }
       ): yugaType.Yuga<Id> | null;
       next(
         after: yugaType.Parsable<Id> | undefined,
@@ -2581,12 +2590,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       next(
         after?: yugaType.Parsable<Id>,
         inclusive?: boolean,
-        options?: { decided?: boolean }
+        options?: { decided?: boolean | undefined }
       ): yugaType.Yuga<Id> | null | yugaType.RecurrenceFind<Id>;
       next(
         after?: yugaType.Parsable<Id>,
         inclusive?: boolean,
-        options?: { decided?: boolean }
+        options?: { decided?: boolean | undefined }
       ): yugaType.Yuga<Id> | null | yugaType.RecurrenceFind<Id> {
         const from = this.$q(after);
         let date: yugaType.Yuga<Id> | null = null;
@@ -2606,7 +2615,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       previous(
         before?: yugaType.Parsable<Id>,
         inclusive?: boolean,
-        options?: { decided?: false }
+        options?: { decided?: false | undefined }
       ): yugaType.Yuga<Id> | null;
       previous(
         before: yugaType.Parsable<Id> | undefined,
@@ -2616,12 +2625,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       previous(
         before?: yugaType.Parsable<Id>,
         inclusive?: boolean,
-        options?: { decided?: boolean }
+        options?: { decided?: boolean | undefined }
       ): yugaType.Yuga<Id> | null | yugaType.RecurrenceFind<Id>;
       previous(
         before?: yugaType.Parsable<Id>,
         inclusive?: boolean,
-        options?: { decided?: boolean }
+        options?: { decided?: boolean | undefined }
       ): yugaType.Yuga<Id> | null | yugaType.RecurrenceFind<Id> {
         // NOTE: The last occurrence before `to` (excluded).
         const to = this.$q(before) + +!!inclusive;
@@ -2662,7 +2671,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         from: yugaType.Parsable<Id>,
         to?: yugaType.Parsable<Id>,
         inclusive?: boolean,
-        options?: { decided?: false }
+        options?: { decided?: false | undefined }
       ): yugaType.Yuga<Id>[];
       between(
         from: yugaType.Parsable<Id>,
@@ -2674,13 +2683,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         from: yugaType.Parsable<Id>,
         to?: yugaType.Parsable<Id>,
         inclusive?: boolean,
-        options?: { decided?: boolean }
+        options?: { decided?: boolean | undefined }
       ): yugaType.Yuga<Id>[] | yugaType.RecurrenceFindAll<Id>;
       between(
         from: yugaType.Parsable<Id>,
         to?: yugaType.Parsable<Id>,
         inclusive?: boolean,
-        options?: { decided?: boolean }
+        options?: { decided?: boolean | undefined }
       ): yugaType.Yuga<Id>[] | yugaType.RecurrenceFindAll<Id> {
         const dates = this.$b(from, to, !!inclusive, !!inclusive);
 
@@ -3296,9 +3305,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * clock since the Unix Epoch, from the first one at or after the start), or `null` for a shape
      * that isn't calculated (it is generated): a time zone's offset turns each into one of epochs.
      *
-     * NOTE: Generated: `BYSETPOS`, a `COUNT` with an `UNTIL`, and a rule no day matches. A calendar
-     * rule (`wallsOf`) is a daily or slower one with a date part, an all-day rule is one at
-     * midnight.
+     * NOTE: Generated: `BYSETPOS`, and a rule no day matches. A calendar rule (`wallsOf`) is a
+     * daily or slower one with a date part, an all-day rule is one at midnight.
      */
     const progressions = (recurrence: Recurrence): Progressions | null => {
       const rule = recurrence.$r;

@@ -12,6 +12,7 @@ export default <yuga.RangePack>{
     ".Lm": "D 6, 1 এ H:N:S P – D 6, 1 এ H:N:S P|~|~|D 6, 1 H:N:S P – H:N:S P|~|~",
     ".Ls":
       "D 6, 1 এ H:N P – D 6, 1 এ H:N P|~|~|D 6, 1 H:N P – H:N P|D 6, 1 H:N–H:N P|~|D 6, 1 এ H:N P",
+    E3M3d1: "|||W D 5|~|~|~",
     E4M4d1: "X, D 6, 1 – X, D 6, 1|X, D 6 – X, D 6|~|X D 6|~|~|~",
     M4: "6 – 6|~|6|~|~|~|~",
     M4d1: "D 6, 1 – D 6, 1|D 6 – D 6|D–D 6|D 6|~|~|~",

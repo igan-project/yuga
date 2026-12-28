@@ -19,12 +19,12 @@ declare module "yugajs" {
            * The format of a string parsable (`"DD/MM/YYYY HH:mm"`), or a list of formats where the
            * first that parses wins.
            */
-          format?: string | readonly string[];
+          format?: string | readonly string[] | undefined;
           /**
            * Strict format parsing, a string that doesn't format back to itself is invalid (see
            * `format`).
            */
-          strict?: boolean;
+          strict?: boolean | undefined;
         };
 
         Factory: {

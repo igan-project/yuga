@@ -64,7 +64,7 @@ declare module "yugajs" {
        * August 1st 2024 to July 31st 2025 is the year 2025. `"02-29"` starts on February 28th in
        * common years.
        */
-      year?: string;
+      year?: string | undefined;
 
       /**
        * The day of the month a month starts on, an integer from 1 to 31 (`11` is the 11th to the
@@ -74,18 +74,18 @@ declare module "yugajs" {
        * line up with the `year`, the year starts on the first month start on or after it (`{ year:
        * "08-01", month: 11 }` starts on August 11th).
        */
-      month?: number extends M ? number : M extends DayOfMonth ? M : DayOfMonth;
+      month?: (number extends M ? number : M extends DayOfMonth ? M : DayOfMonth) | undefined;
 
       /**
        * The time of day a day starts at, `"HH:mm"` or `"HH:mm:ss"` (`"06:00"`).
        */
-      day?: string;
+      day?: string | undefined;
 
       /**
        * The weekday a week starts on, an integer from 0 (Sunday) to 6. The locale's `weekStart` by
        * default.
        */
-      week?: number extends W ? number : W extends Weekday ? W : Weekday;
+      week?: (number extends W ? number : W extends Weekday ? W : Weekday) | undefined;
     }
 
     /**

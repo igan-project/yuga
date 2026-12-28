@@ -10,7 +10,7 @@ declare module "yugajs" {
        * Day.js's algorithm: Jan 31 to Feb 29 is exactly 1 month. It is the `precise-diff` addon's,
        * `diff` takes it with the addon only.
        */
-      exact?: boolean;
+      exact?: boolean | undefined;
     }
 
     /**
@@ -36,13 +36,13 @@ declare module "yugajs" {
        * The largest unit of the duration, `"year"` by default: any spelling of a unit (`"M"`,
        * `"months"`), see `PreciseUnit`.
        */
-      largest?: yuga.PreciseUnit;
+      largest?: yuga.PreciseUnit | undefined;
 
       /**
        * The smallest unit, `"millisecond"` by default: the rest is rounded by `roundingMode`
        * (`"day"` for "1 year 2 months 3 days").
        */
-      smallest?: yuga.PreciseUnit;
+      smallest?: yuga.PreciseUnit | undefined;
 
       /**
        * How the smallest unit is rounded, Temporal's rounding modes of the signed duration:
@@ -57,7 +57,8 @@ declare module "yugajs" {
         | "halfFloor"
         | "halfExpand"
         | "halfTrunc"
-        | "halfEven";
+        | "halfEven"
+        | undefined;
     }
 
     /**
@@ -113,6 +114,10 @@ declare module "yugajs" {
            * `b.preciseDiff(a)` negated. Invalid instances give an invalid duration, and so do valid
            * ones when Temporal can't count calendar units without leaving the range of dates
            * (`largest: "hour"` or less always can, the same as `diff` gives `NaN`).
+           *
+           * On an instance of another calendar (the `chronology` addon) it counts ISO months, as
+           * `diff`'s `exact: true` does, and the earlier instance plus the duration, added in that
+           * calendar, need not be the later.
            *
            * The duration is in the instance's locale (`toLocaleString()` of `duration-format`).
            * Near the end of the range of dates, where Temporal can't count forward from the earlier

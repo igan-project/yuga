@@ -14,6 +14,7 @@ export default <yuga.RangePack>{
     E4M4d1: "|5 D, X – 5 D, X",
     M4: "5 – 5|~",
     M4d1: "|5 D – 5 D",
+    h1: "|||H P – H P|H–H P|H P|~",
     h1m2: "|||H:N P – H:N P|H:N–H:N P|~|H:N P",
     m2: "||||||O",
     y1M1d1: "3/D/1 – 3/D/1 G|~|~",

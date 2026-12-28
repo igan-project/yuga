@@ -8310,3 +8310,17 @@ describe("a duration option of another realm", () => {
     ).toHaveLength(2);
   });
 });
+
+const lasting = (duration: object) =>
+  yuga.recurrence({ frequency: "daily", start: "2024-01-01", duration });
+
+describe("a duration part that is undefined", () => {
+  it("should count as absent", () => {
+    expect(lasting({ h: 1, m: undefined }).duration()!.asMinutes()).toBe(60);
+  });
+
+  it("should leave an object of only undefined parts invalid, the same as an empty one", () => {
+    expect(lasting({ h: undefined }).isValid()).toBe(false);
+    expect(lasting({}).isValid()).toBe(false);
+  });
+});

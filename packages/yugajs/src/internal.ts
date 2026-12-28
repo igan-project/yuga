@@ -794,7 +794,15 @@ export class Cache {
     return #c in (cache || {}) ? cache : new Cache();
   }
 
+  // NOTE: perf, every unit getter runs this: only the read of computed fields is in it, small
+  // enough for the engine to inline where an instance is read many times (`startOf`).
   static fields(instance: yuga.Yuga): number[] {
+    const cache = (<Writable>instance).$h;
+
+    return (cache !== undefined && #c in cache ? cache.#c : undefined) ?? Cache.fill(instance);
+  }
+
+  private static fill(instance: yuga.Yuga): number[] {
     return (Cache.of(instance).#c ??= fieldsAt(instance.$e, instance.$z));
   }
 
