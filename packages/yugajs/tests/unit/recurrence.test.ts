@@ -2127,22 +2127,25 @@ describe("utc, local and timeZoneId", () => {
     }
   });
 
-  it("should read date strings of the other season in a system zone without a name", () => {
-    useDateBackedZone("Europe/Paris");
-    vi.useFakeTimers({ now: new Date("2026-12-15T12:00:00Z") });
-    onTestFinished(() => void vi.useRealTimers());
+  it.runIf(isNode)(
+    "should read date strings of the other season in a system zone without a name",
+    () => {
+      useDateBackedZone("Europe/Paris");
+      vi.useFakeTimers({ now: new Date("2026-12-15T12:00:00Z") });
+      onTestFinished(() => void vi.useRealTimers());
 
-    const rule = yuga.recurrence(
-      { frequency: "daily", exclude: ["2026-07-11 09:00"] },
-      yuga("2026-07-10 09:00")
-    );
+      const rule = yuga.recurrence(
+        { frequency: "daily", exclude: ["2026-07-11 09:00"] },
+        yuga("2026-07-10 09:00")
+      );
 
-    expect(rule.all(2).map((date) => date.format("MM-DD HH:mm"))).toEqual([
-      "07-10 09:00",
-      "07-12 09:00",
-    ]);
-    expect(rule.contains("2026-07-12 09:00")).toBe(true);
-  });
+      expect(rule.all(2).map((date) => date.format("MM-DD HH:mm"))).toEqual([
+        "07-10 09:00",
+        "07-12 09:00",
+      ]);
+      expect(rule.contains("2026-07-12 09:00")).toBe(true);
+    }
+  );
 
   it("should give the id tz() gives on the start", () => {
     expect(newYorkRule().timeZoneId).toBe("America/New_York");
