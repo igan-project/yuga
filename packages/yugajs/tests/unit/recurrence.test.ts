@@ -10492,7 +10492,7 @@ describe("overrides and exclude of a rule with an interval in another zone", () 
         yuga.tz("2024-01-10 01:00", "Australia/Adelaide")
       );
       const all = own.all();
-      // NOTE: Neighbours all year, the ones around the clock changes among them.
+      // NOTE: Dates next to each other all year, the ones around the clock changes among them.
       const dates = all.filter((_, index) => index % 7 < 2);
       const edited = own.with({
         exclude: all.filter((_, index) => index % 7 === 4),
