@@ -305,6 +305,10 @@ declare module "yugajs" {
      * `yuga.recurrence(options)` infers them from a literal, so that one out of range (`byHour:
      * 24`) is a type error. A wide `number` (a variable) is fine, and an invalid value is an
      * invalid rule at runtime.
+     *
+     * The dates of a rule are in whole seconds, as RFC 5545's: the milliseconds, microseconds and
+     * nanoseconds of `start`, `until`, `dates`, `exclude` and a moved or cancelled occurrence are
+     * dropped. A date a query takes (`contains`, `between`, `next`) is compared as it is.
      */
     export interface RecurrenceOptions<
       M extends number = number,

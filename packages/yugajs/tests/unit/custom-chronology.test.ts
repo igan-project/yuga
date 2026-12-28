@@ -1383,3 +1383,16 @@ describe("customChronology guards of what a calendar returns", () => {
     expect(of("2001-06-15", "fiscal").format("yyyy")).toBe("0001");
   });
 });
+
+describe("a custom calendar with microseconds and nanoseconds", () => {
+  it("should count its years to the nanosecond", () => {
+    const from = make("2024-08-12T10:00:00.000000500Z", "UTC");
+    const next = from.add(1, "year");
+
+    expect(next.diff(from, "year")).toBe(1);
+    expect(next.subtract(1, "ns").diff(from, "year")).toBe(0);
+    expect(next.add(1, "ns").diff(from, "year")).toBe(1);
+    expect(from.diff(next, "year")).toBe(-1);
+    expect(from.diff(next.subtract(1, "ns"), "year")).toBe(0);
+  });
+});

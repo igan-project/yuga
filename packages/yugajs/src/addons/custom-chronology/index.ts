@@ -638,31 +638,36 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       const { float, exact } = <{ float?: boolean; exact?: boolean }>(
         (how && typeof how === "object" ? how : { float: how })
       );
+      // NOTE: Read once, a missing one is the current time.
+      const other = factory.isYuga(that) ? that : factory(that);
       // NOTE: The milliseconds from the other instance, `NaN` for an invalid pair.
       const gap =
         !!pick(this.$k) && !exact && factory.$.unit(unit ?? "") === "y"
-          ? inheritedDiff.f!.call(this, that, "millisecond")
+          ? inheritedDiff.f!.call(this, other, "millisecond")
           : NaN;
 
-      if (gap !== gap) return inheritedDiff.f!.call(this, that, unit, how);
+      if (gap !== gap) return inheritedDiff.f!.call(this, other, unit, how);
 
-      const from = Yuga.create(this.$e - gap, this.$z, this.$l, this.$k);
-      const sign = gap < 0 ? -1 : 1;
+      const from = Yuga.create(other.$e, this.$z, this.$l, this.$k, other.$n);
+      // NOTE: The milliseconds between the microseconds and nanoseconds of the two, which the anchors
+      // have from `other`.
+      const past = (this.$n - other.$n) / 1e6;
+      const sign = this.$e - other.$e + past < 0 ? -1 : 1;
       const anchor = (years: number) => from.add(years, "year").$e;
       // NOTE: The whole years elapsed: the calendar years apart, a year fewer when `other`'s date in
       // that year is past this instance.
       let years = this.y - from.y;
 
-      if (anchor(years) * sign > this.$e * sign) years -= sign;
+      if ((this.$e - anchor(years) + past) * sign < 0) years -= sign;
 
       const start = anchor(years);
 
       const next = anchor(years + sign);
 
       // NOTE: Past the range of dates, as core's `monthDiff` falls back.
-      if (start !== start || next !== next) return inheritedDiff.f!.call(this, that, unit, how);
+      if (start !== start || next !== next) return inheritedDiff.f!.call(this, other, unit, how);
 
-      return (float ? years + (sign * (this.$e - start)) / (next - start) : years) + 0;
+      return (float ? years + (sign * (this.$e - start + past)) / (next - start) : years) + 0;
     };
   },
   [chronology, diff, formatAddon]
