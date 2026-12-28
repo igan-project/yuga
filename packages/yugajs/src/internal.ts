@@ -892,14 +892,20 @@ export const wallOfMatch = (
 
 /**
  * The nanoseconds past the milliseconds (0 to 999,999) of a parsable core reads: an instance's, a
- * `Temporal.ZonedDateTime`'s or `Instant`'s, or the digits 4 to 9 of the fraction of a time in a
- * string. 0 for anything else, and for a string read by a format.
+ * `Temporal.ZonedDateTime`'s or `Instant`'s, or the digits 4 to 9 of the fraction of the time of a
+ * date and time string. 0 for anything else, and for a string read by a format.
  */
 export const nanosOf = (parsable: yuga.Parsable, format?: yuga.Config["format"]): number => {
   if (typeof parsable === "string") {
-    // NOTE: perf, a time with 4 digits of a fraction is at least 24 characters.
+    // NOTE: Only the time after the date the string starts with (extended or basic), which the parser
+    // reads: not one in a comment (RFC 2822), nor in text read by `Date`.
+    // NOTE: perf, a `YYYY-MM-DD` string with 4 digits of a fraction is at least 24 characters, the
+    // shortest of the others (`2024136T102030.1234`) 19.
     const fraction =
-      parsable.length > 23 && !format && /:\d\d:\d\d[.,]\d{3}(\d{1,6})/.exec(parsable);
+      parsable.length > 18 &&
+      (parsable.length > 23 || parsable.charCodeAt(7) !== 45) &&
+      !format &&
+      /^(?:[+-]\d\d)?\d{4}[-/\dw]*[t\s]+\d\d:?\d\d:?\d\d[.,]\d{3}(\d{1,6})/i.exec(parsable);
 
     return fraction ? +fraction[1]!.padEnd(6, "0") : 0;
   }
