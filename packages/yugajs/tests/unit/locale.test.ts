@@ -855,7 +855,7 @@ describe("month names in a date", () => {
 
     const russian = locales["ru"]!;
     const months = [..."ABCDEFGHIJKL"];
-    const child = <Types.Mutable<Types.Locale>>(
+    const child = <Types.Locale>(
       Object.create(russian, { months: { value: months, enumerable: true } })
     );
 
@@ -874,13 +874,13 @@ describe("month names in a date", () => {
 
     expect(yuga("2024-09-15").locale("w-class").format("D MMMM")).toBe("15 of I");
 
-    child.$months = months.map((name) => `x${name}`);
+    Object.assign(child, { $months: months.map((name) => `x${name}`) });
 
     expect(yuga("2024-09-15").locale("w-child").format("D MMMM")).toBe("15 xI");
 
-    const grandchild = <Types.Mutable<Types.Locale>>Object.create(child);
+    const grandchild = <Types.Locale>Object.create(child);
 
-    grandchild.$months = months;
+    Object.assign(grandchild, { $months: months });
     yuga.define({ locales: { "w-grandchild": grandchild } });
 
     expect(yuga("2024-09-15").locale("w-grandchild").format("D MMMM")).toBe("15 I");
