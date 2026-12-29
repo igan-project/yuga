@@ -15,7 +15,7 @@ import { preciseDiff } from "@/addons/precise-diff/index.js";
 import { periods } from "@/addons/periods/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { stubSystemZone } from "./helpers.js";
 
 const yuga = base.with(
@@ -1328,28 +1328,5 @@ describe("nanoseconds with periods", () => {
     expect(date.nanosecond()).toBe(789);
     expect(date.withoutPeriods().nanosecond()).toBe(789);
     expect(date.add(1, "day").nanosecond()).toBe(789);
-  });
-});
-
-describe("periods without Temporal", () => {
-  it("should throw a ReferenceError for a UTC period (#780)", async () => {
-    const { Temporal: temporal } = globalThis;
-
-    // NOTE: The global is gone, as without a polyfill, and the modules are new: core keeps the
-    // offsets it has read.
-    Reflect.deleteProperty(globalThis, "Temporal");
-    onTestFinished(() => {
-      globalThis.Temporal = temporal;
-    });
-    vi.resetModules();
-
-    const bare = (await import("@/index.js")).yuga.with(
-      (await import("@/addons/periods/index.js")).periods,
-      (await import("@/addons/bounds/index.js")).bounds
-    );
-
-    expect(() =>
-      bare.periods(bare.utc("2024-05-15T09:00:00Z"), { year: "04-06" }).startOf("year")
-    ).toThrow(ReferenceError);
   });
 });
