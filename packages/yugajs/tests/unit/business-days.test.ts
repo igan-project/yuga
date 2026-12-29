@@ -397,7 +397,7 @@ describe("The weekend of the locale", () => {
         yuga.utc("2024-05-12").add(at, "day").locale(tag).isBusinessDay()
       );
 
-      expect(open.map((is, at) => is && at)).toEqual(
+      expect(open.map((is, index) => is && index + 1)).toEqual(
         [1, 2, 3, 4, 5, 6, 7].map((at) => (<readonly number[]>working).includes(at) && at)
       );
     }
