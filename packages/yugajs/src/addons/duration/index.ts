@@ -1155,8 +1155,8 @@ const getter = (name: string, get: (duration: Duration) => number): void => {
   });
 };
 
-getter("milliseconds", (duration) => fraction(duration)[0]);
 // NOTE: `+ 0` turns `-0` into `0`.
+getter("milliseconds", (duration) => fraction(duration)[0] + 0);
 getter("microseconds", (duration) => Math.trunc(fraction(duration)[1] / 1e3) + 0);
 getter("nanoseconds", (duration) => Math.trunc(fraction(duration)[1] % 1e3) + 0);
 

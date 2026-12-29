@@ -420,6 +420,33 @@ describe("quarter(value) from a 13th month", () => {
   });
 });
 
+describe("set() of fields that replace or contradict others", () => {
+  it("should not check the month of the year before when the day of the year is set", () => {
+    // NOTE: 5784 is a leap year, 5785 has no M05L, which plays no part.
+    const date = all.utc("2024-03-01").chronology("hebrew");
+
+    expect(date.monthCode).toBe("M05L");
+
+    for (const overflow of ["constrain", "reject"] as const) {
+      const set = date.set({ year: 5785, dayOfYear: 10 }, { overflow });
+
+      expect([set.year, set.dayOfYear]).toEqual([5785, 10]);
+    }
+  });
+
+  it("should refuse the weekday twice, with a week too", () => {
+    const date = all.utc("2024-03-05");
+
+    for (const values of [
+      { dayOfWeek: 1, localeDayOfWeek: 3 },
+      { localeWeek: 10, dayOfWeek: 1, localeDayOfWeek: 3 },
+      { weekOfYear: 10, dayOfWeek: 1, localeDayOfWeek: 3 },
+    ]) {
+      expect(date.set(values).isValid()).toBe(false);
+    }
+  });
+});
+
 describe("set of the week", () => {
   it("should be an invalid date without the weeks addon", () => {
     // @ts-expect-error -- the week is a unit of the weeks addon.

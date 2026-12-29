@@ -34,27 +34,26 @@ const hasAny = (values: Values, names: string): boolean =>
 /**
  * The date moved until a field of it is `value`, `step` days for each of the field's. Past the last
  * one of its year, the last one (`null` to reject it).
- *
- * @param max - No year has as many.
  */
 const moveTo = (
   date: yuga.Yuga,
   name: string,
   value: number,
   step: number,
-  max: number,
   reject: boolean
 ): yuga.Yuga | null => {
   const read = (of: yuga.Yuga): number => (<yuga.Yuga & Values>of)[name]!;
   const at = read(date);
   const moved = (to: number): yuga.Yuga => date.add((to - at) * step, "day");
-  let to = Math.min(value, max);
+  // NOTE: No year has as many, a larger value isn't walked back from.
+  let to = Math.min(value, 1e4);
+  let landed: number;
 
-  // NOTE: Past the last one is one of the next year, one less until it's the year's.
-  if (read(moved(to)) !== to) {
+  // NOTE: Past the last one is one of a later year, that many less, until it's the year's.
+  while (to > 1 && (landed = read(moved(to))) !== to) {
     if (reject) return null;
 
-    while (to > 1 && read(moved(to)) !== to) to--;
+    to -= landed < to ? landed : 1;
   }
 
   return moved(to);
@@ -66,7 +65,7 @@ const moveTo = (
 export const dayOfYearSetting: Setting = (date, value, values, reject) =>
   hasAny(values, "month monthCode day quarter dayOfWeek localeDayOfWeek weekOfYear localeWeek")
     ? null
-    : moveTo(date, "dayOfYear", value, 1, 400, reject);
+    : moveTo(date, "dayOfYear", value, 1, reject);
 
 /**
  * `weekOfYear`'s setting (`yugajs/addons/weeks` and `periods`).
@@ -74,7 +73,7 @@ export const dayOfYearSetting: Setting = (date, value, values, reject) =>
 export const weekOfYearSetting: Setting = (date, value, values, reject) =>
   hasAny(values, "month monthCode day quarter localeWeek localeDayOfWeek")
     ? null
-    : moveTo(date, "weekOfYear", value, 7, 60, reject);
+    : moveTo(date, "weekOfYear", value, 7, reject);
 
 /**
  * `localeWeek`'s setting (`yugajs/addons/weeks`): `dayOfWeek` with it is a day of the locale's
@@ -83,7 +82,7 @@ export const weekOfYearSetting: Setting = (date, value, values, reject) =>
 export const localeWeekSetting: Setting = (date, value, values, reject) => {
   if (hasAny(values, "month monthCode day quarter")) return null;
 
-  const week = moveTo(date, "localeWeek", value, 7, 60, reject);
+  const week = moveTo(date, "localeWeek", value, 7, reject);
   const { dayOfWeek } = values;
 
   if (!week || dayOfWeek === undefined) return week;

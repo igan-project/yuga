@@ -186,14 +186,18 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       // NOTE: Fields that name one part of the date twice. The addons check their own.
       if (
         (month !== undefined && quarter !== undefined) ||
-        (day !== undefined && v["dayOfWeek"] !== undefined)
+        (v["dayOfWeek"] !== undefined && (day ?? v["localeDayOfWeek"]) !== undefined)
       )
         return false;
 
       if (year !== undefined) {
         // NOTE: Another calendar's month keeps its code in another year (a leap month), as `add`
         // moves it.
-        if (calendar && (month ?? quarter ?? monthCode) === undefined && year !== y) {
+        if (
+          calendar &&
+          (month ?? quarter ?? monthCode ?? dayOfYear) === undefined &&
+          year !== y
+        ) {
           const moved = instance.add(year - y, "year");
 
           if (!moved.$v) return false;
@@ -228,12 +232,15 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       }
 
       // NOTE: The day of the year replaces the month and day, any day of the month will do.
-      if (dayOfYear !== undefined) D = day = 1;
+      if (dayOfYear !== undefined) {
+        M = 0;
+        D = day = 1;
+      }
 
       // NOTE: A date past the ends of the range has no month or year to measure, it isn't
-      // constrained. Every calendar has 12 months and its months 5 days.
+      // constrained. A custom calendar may have any number of months, every calendar has months of 5 days.
       if (M !== wall[1] || y !== wall[0] || day !== undefined) {
-        const months = calendar && M > 11 ? dateOn(instance, y + 1, 0, 0).month || Infinity : 12;
+        const months = calendar ? dateOn(instance, y + 1, 0, 0).month || Infinity : 12;
 
         M = limit(M + 1, 1, months, reject) - 1;
 
@@ -254,10 +261,20 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
 
         date ??= dateOn(instance, y, M, D);
 
-        const next: yuga.Yuga | null =
-          name === "dayOfWeek"
-            ? date.add(limit(v[name], 1, 7, reject) - date.dayOfWeek, "day")
-            : settings[name]!(date, v[name], v, reject);
+        let next: yuga.Yuga | null;
+
+        if (name === "dayOfWeek") {
+          const by = limit(v[name], 1, 7, reject) - date.dayOfWeek;
+
+          next = date.add(by, "day");
+
+          // NOTE: With a week given, the day of that week, which may not start on a Monday.
+          if (
+            v["weekOfYear"] !== undefined &&
+            (<yuga.Yuga & Values>next)["weekOfYear"] !== (<yuga.Yuga & Values>date)["weekOfYear"]
+          )
+            next = next.add(by > 0 ? -7 : 7, "day");
+        } else next = settings[name]!(date, v[name], v, reject);
 
         if (!next?.$v) return false;
 

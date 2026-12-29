@@ -1401,3 +1401,32 @@ describe("an instance without nanoseconds, of an older copy of the library", () 
     expect(start.diff(old, "year", true)).toBe(-1);
   });
 });
+
+describe("set in calendars of other lengths", () => {
+  const lib = library().with(dayOfYear);
+
+  lib.define({ calendars: { "ten-months": regular(10, 30), "long-years": regular(10, 50) } });
+
+  it("should have no month past the calendar's last", () => {
+    const date = lib.utc("2024-03-01").chronology("ten-months");
+
+    for (const month of [11, 12, 20]) {
+      expect(date.set("month", month).month).toBe(10);
+      expect(date.set("month", month, { overflow: "reject" }).isValid()).toBe(false);
+      expect(date.set({ month }, { overflow: "reject" }).isValid()).toBe(false);
+    }
+  });
+
+  it("should set any day of a year of 500 days", () => {
+    const date = lib.utc("2024-03-01").chronology("long-years");
+
+    for (const value of [1, 400, 401, 450, 500]) {
+      const set = date.set("dayOfYear", value, { overflow: "reject" });
+
+      expect([set.year, set.dayOfYear]).toEqual([date.year, value]);
+    }
+
+    expect(date.set("dayOfYear", 1000).dayOfYear).toBe(500);
+    expect(date.set("dayOfYear", 501, { overflow: "reject" }).isValid()).toBe(false);
+  });
+});

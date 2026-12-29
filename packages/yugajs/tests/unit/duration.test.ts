@@ -222,6 +222,27 @@ describe("duration constructors, getters and totals (against Day.js)", () => {
   });
 });
 
+describe("duration fields of a negative duration", () => {
+  it("should have no -0", () => {
+    for (const one of [yuga.duration(-1, "second"), yuga.duration(-1, "year"), yuga.duration(-1000)]) {
+      const fields = [
+        one.years,
+        one.months,
+        one.weeks,
+        one.days,
+        one.hours,
+        one.minutes,
+        one.seconds,
+        one.milliseconds,
+        one.microseconds,
+        one.nanoseconds,
+      ];
+
+      expect(fields.filter((value) => Object.is(value, -0))).toEqual([]);
+    }
+  });
+});
+
 describe("duration add / subtract (against Day.js)", () => {
   const values: [Input, Unit?][] = [
     [1000],

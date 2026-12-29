@@ -1360,6 +1360,23 @@ describe("nanoseconds with periods", () => {
   });
 });
 
+describe("set of the week and weekday together", () => {
+  const custom = base.with(setters, weeks, periods);
+
+  // NOTE: The week of the default periods starts on Sunday, its 7th ISO day is its first.
+  it.each([1, 3, 6, 7])("stays in the week with ISO weekday %i", (dayOfWeek) => {
+    for (const day of ["2024-03-10", "2024-03-13", "2024-03-16"]) {
+      const date = custom.periods(`${day}T10:00:00Z`, {}, { zone: "UTC" });
+
+      for (const weekOfYear of [10, 26, 40]) {
+        const set = date.set({ weekOfYear, dayOfWeek }, { overflow: "reject" });
+
+        expect([set.weekOfYear, set.dayOfWeek]).toEqual([weekOfYear, dayOfWeek]);
+      }
+    }
+  });
+});
+
 describe("set with a day start, around transitions", () => {
   const custom = base.with(setters, periods);
   const zones = [
