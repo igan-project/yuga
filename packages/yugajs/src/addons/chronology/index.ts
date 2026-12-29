@@ -102,6 +102,9 @@ declare module "yugajs" {
            */
           readonly monthCode: string | null;
         };
+        Valid: {
+          readonly monthCode: string;
+        };
         Factory: {
           /**
            * The chronology of the instances the factory makes that don't name one, ISO by default

@@ -333,6 +333,8 @@ declare module "yugajs" {
       export type Valid<Ids extends string = never> = {
         readonly start: yugaType.Yuga.Valid<Ids>;
         readonly end: yugaType.Yuga.Valid<Ids>;
+        readonly timeZoneId: string;
+        readonly localeName: string;
         toJSON(): string;
         // NOTE: The overrides first: they are the overloads a call tries first.
       } & Interval<Ids>;

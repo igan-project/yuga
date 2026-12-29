@@ -246,3 +246,13 @@ export const flags: boolean[] = [
 ];
 
 test("all types", () => {});
+// after `isValid()`, the texts of an instance, an interval and a rule are never `null`
+export const validTexts = (): string[] => {
+  const span = yuga.interval(day, "2024-06-01");
+  const rule = yuga.recurrence({ frequency: "weekly", byDay: "monday" }, day);
+  const hebrew = day.chronology("hebrew");
+
+  if (!span.isValid() || !rule.isValid() || !hebrew.isValid()) return [];
+
+  return [span.timeZoneId, span.localeName, rule.timeZoneId, rule.localeName, hebrew.monthCode];
+};

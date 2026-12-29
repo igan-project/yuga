@@ -1408,7 +1408,7 @@ describe("set in calendars of other lengths", () => {
   lib.define({ calendars: { "ten-months": regular(10, 30), "long-years": regular(10, 50) } });
 
   it("should have no month past the calendar's last", () => {
-    const date = lib.utc("2024-03-01").chronology("ten-months");
+    const date = lib.utc("2024-03-01").chronology(<never>"ten-months");
 
     for (const month of [11, 12, 20]) {
       expect(date.set("month", month).month).toBe(10);
@@ -1418,7 +1418,7 @@ describe("set in calendars of other lengths", () => {
   });
 
   it("should set any day of a year of 500 days", () => {
-    const date = lib.utc("2024-03-01").chronology("long-years");
+    const date = lib.utc("2024-03-01").chronology(<never>"long-years");
 
     for (const value of [1, 400, 401, 450, 500]) {
       const set = date.set("dayOfYear", value, { overflow: "reject" });

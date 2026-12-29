@@ -1116,6 +1116,8 @@ declare module "yugajs" {
        * A valid rule (`isValid()` narrows to it).
        */
       export type Valid<Ids extends string = never> = {
+        readonly timeZoneId: string;
+        readonly localeName: string;
         toJSON(): string;
         // NOTE: The override first: it is the overload a call tries first.
       } & Recurrence<Ids>;
