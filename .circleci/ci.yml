@@ -510,15 +510,14 @@ workflows:
   # NOTE: Nothing runs on the branch `changesets-ghcommit-temp/...` the release workflow pushes its
   # versions to (no pull request, it repeats the pipeline of the release branch), nor for a label
   # added to a pull request: that's `benchmarks`'.
+  # NOTE: Expressions, so `pipeline.event.action` is only read for a pull request event (`and` short
+  # circuits), as CircleCI's docs on GitHub trigger events ask. A value that is missing (`event.name`
+  # on an old kind of trigger) is undefined: the comparison is false, so `ci` runs and `benchmarks`
+  # doesn't (https://circleci.com/docs/reference/expressions-reference/#undefined-values).
   ci:
-    when:
-      and:
-        - not:
-            matches:
-              pattern: "^changesets-ghcommit-temp/.*"
-              value: << pipeline.git.branch >>
-        - not:
-            equal: [labeled, << pipeline.event.action >>]
+    when: >-
+      not (pipeline.git.branch starts-with "changesets-ghcommit-temp/")
+      and not (pipeline.event.name == "pull_request" and pipeline.event.action == "labeled")
     jobs:
       - analyze
       - build
@@ -617,12 +616,9 @@ workflows:
   # https://circleci.com/api/v3/triggers with `event_type` `pull_request`, `event_ref` `pr_head_ref`
   # and the rule `event.action == "labeled" and event.label.name == "benchmark"`.
   benchmarks:
-    when:
-      and:
-        # NOTE: First: the label's value only exists on pull request events.
-        - equal: [pull_request, << pipeline.event.name >>]
-        - equal: [labeled, << pipeline.event.action >>]
-        - equal: [benchmark, << pipeline.event.github.label.name >>]
+    # NOTE: Which label isn't checked here: the trigger's rule lets only `benchmark` start a pipeline
+    # for a label. The label's name has no value on other events, and naming it could fail them.
+    when: pipeline.event.name == "pull_request" and pipeline.event.action == "labeled"
     jobs:
       - build:
           name: build-on-demand

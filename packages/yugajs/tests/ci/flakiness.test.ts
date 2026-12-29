@@ -72,6 +72,12 @@ const required = (job: Record<string, Value> | undefined) =>
     typeof entry === "string" ? [entry] : Object.keys(entry)
   );
 
+/**
+ * A label added to a pull request. `event.action` is read only after the event's name, `and` stops
+ * there on other events.
+ */
+const LABELED = 'pipeline.event.name == "pull_request" and pipeline.event.action == "labeled"';
+
 describe("CI wiring", () => {
   it("should title every run that reports", () => {
     for (const file of [".circleci/ci.yml", ".circleci/nightly.yml"])
@@ -112,14 +118,9 @@ describe("CI wiring", () => {
   });
 
   it("should not run ci on the release's temporary branch, nor for a label", () => {
-    const temp = { pattern: "^changesets-ghcommit-temp/.*", value: "<< pipeline.git.branch >>" };
-
-    expect(config(".circleci/ci.yml").workflows["ci"]?.when).toEqual({
-      and: [
-        { not: { matches: temp } },
-        { not: { equal: ["labeled", "<< pipeline.event.action >>"] } },
-      ],
-    });
+    expect(config(".circleci/ci.yml").workflows["ci"]?.when).toBe(
+      `not (pipeline.git.branch starts-with "changesets-ghcommit-temp/") and not (${LABELED})`
+    );
   });
 
   it("should run the benchmarks on main, and on a pull request labeled benchmark", () => {
@@ -128,13 +129,10 @@ describe("CI wiring", () => {
     for (const name of ["benchmarks", "benchmarks-report", "deploy-benchmarks"])
       expect(ci[name]?.["filters"]).toEqual({ branches: { only: "main" } });
 
-    expect(config(".circleci/ci.yml").workflows["benchmarks"]?.when).toEqual({
-      and: [
-        { equal: ["pull_request", "<< pipeline.event.name >>"] },
-        { equal: ["labeled", "<< pipeline.event.action >>"] },
-        { equal: ["benchmark", "<< pipeline.event.github.label.name >>"] },
-      ],
-    });
+    expect(config(".circleci/ci.yml").workflows["benchmarks"]?.when).toBe(LABELED);
+    // NOTE: The label's name has no value on other events, naming it could fail every pipeline (the
+    // trigger's rule picks the label).
+    expect(read(".circleci/ci.yml")).not.toContain("pipeline.event.github.");
     expect(Object.keys(jobs("benchmarks"))).toEqual([
       "build-on-demand",
       "benchmarks-on-demand",
