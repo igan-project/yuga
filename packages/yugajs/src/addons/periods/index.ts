@@ -232,7 +232,7 @@ const nameOf = (p: Params, start: number): number =>
  */
 const monthOf = (p: Params, day: number): number => {
   const [year, month] = isoOf(day);
-  const index = year! * 12 + month! - 1;
+  const index = year * 12 + month - 1;
 
   return day < monthStart(p, index) ? index - 1 : index;
 };
@@ -433,7 +433,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return fromWall(
         [
           year!,
-          month! - 1,
+          month - 1,
           date!,
           floor(left / 36e5),
           floor(left / 6e4) % 60,
@@ -565,7 +565,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const [y, M, D] = isoOf(start);
 
       f[10] = y!;
-      f[11] = M! - 1;
+      f[11] = M - 1;
       f[12] = D!;
       f[13] = index - floor(index / 12) * 12;
       f[MONTH] = index;
