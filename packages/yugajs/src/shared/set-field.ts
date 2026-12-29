@@ -70,10 +70,32 @@ export const dayOfYearSetting: Setting = (date, value, values, reject) =>
 /**
  * `weekOfYear`'s setting (`yugajs/addons/weeks` and `periods`).
  */
-export const weekOfYearSetting: Setting = (date, value, values, reject) =>
-  hasAny(values, "month monthCode day quarter localeWeek localeDayOfWeek")
-    ? null
-    : moveTo(date, "weekOfYear", value, 7, reject);
+export const weekOfYearSetting: Setting = (date, value, values, reject) => {
+  if (hasAny(values, "month monthCode day quarter localeWeek localeDayOfWeek")) return null;
+
+  const { dayOfWeek } = values;
+
+  // NOTE: The week and weekday together: a week that isn't whole (`periods`) may lack the weekday
+  // of the date, so the date isn't moved to the week first. The weeks from the date's week, then a
+  // week either side where the count is off by one.
+  if (dayOfWeek !== undefined && !(dayOfWeek > 7 && reject)) {
+    const read = (of: yuga.Yuga): number => (<yuga.Yuga & Values>of)["weekOfYear"]!;
+    const days = (value - read(date)) * 7 + Math.min(dayOfWeek, 7) - date.dayOfWeek;
+
+    for (const off of [0, -7, 7]) {
+      const found = date.add(days + off, "day");
+
+      if (read(found) === value) {
+        delete values["dayOfWeek"];
+        return found;
+      }
+    }
+
+    if (reject) return null;
+  }
+
+  return moveTo(date, "weekOfYear", value, 7, reject);
+};
 
 /**
  * `localeWeek`'s setting (`yugajs/addons/weeks`): `dayOfWeek` with it is a day of the locale's
