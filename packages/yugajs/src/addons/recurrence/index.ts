@@ -7,7 +7,6 @@ import { format } from "yugajs/addons/format";
 import { type Calendar, calendarOf } from "./calendar.js";
 import { dateOf, dayNumber, mod } from "./days.js";
 import { takePacks } from "../../shared/packs.js";
-import { warnWithoutTemporal } from "../../shared/no-temporal.js";
 import { humanize, weekdayNames as weekdays } from "./humanize.js";
 import type { Calc, Compiled, Engine, Profile, Progressions, Shape } from "./types.js";
 
@@ -2797,7 +2796,19 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           if (this.$r) this.$r = <never>undefined;
           // NOTE: The options as given (an object, so reading an option of an invalid rule doesn't throw).
           this.options = <yugaType.RecurrenceRule<Id>>input;
-          warnWithoutTemporal("this rule");
+          // NOTE: In development, why it is invalid: a missing polyfill would pass unnoticed.
+          try {
+            if (
+              // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+              process.env.NODE_ENV !== "production" &&
+              typeof Temporal === "undefined"
+            ) {
+              // NOTE: Not `console.warn(`, the built code has no logging call of its own.
+              const { warn } = console;
+
+              warn("yugajs: this rule needs Temporal, load a polyfill such as temporal-polyfill.");
+            }
+          } catch {}
         }
       }
 

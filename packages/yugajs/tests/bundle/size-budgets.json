@@ -33,7 +33,7 @@
   "addons/parse-zone": 500,
   "addons/pre-parse-post-format": 190,
   "addons/precise-diff": 2000,
-  "addons/recurrence": 22350,
+  "addons/recurrence": 22700,
   "addons/recurrence-conflicts": 5700,
   "addons/relative-time": 2850,
   "addons/rfc2822": 660,

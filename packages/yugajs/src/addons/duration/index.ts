@@ -7,7 +7,6 @@ import {
   type RelativeTimeNumeric,
 } from "../../shared/relative-words.js";
 import { moveParts, msOf } from "../../shared/move-parts.js";
-import { warnWithoutTemporal } from "../../shared/no-temporal.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -635,7 +634,20 @@ class Duration {
       });
     } catch {
       // NOTE: Fractions of days or longer, parts of different signs or past Temporal's range.
-      warnWithoutTemporal("duration.toTemporal()");
+      try {
+        if (
+          // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+          process.env.NODE_ENV !== "production" &&
+          typeof Temporal === "undefined"
+        ) {
+          // NOTE: Not `console.warn(`, the built code has no logging call of its own.
+          const { warn } = console;
+
+          warn(
+            "yugajs: duration.toTemporal() needs Temporal, load a polyfill such as temporal-polyfill."
+          );
+        }
+      } catch {}
       return null;
     }
   }

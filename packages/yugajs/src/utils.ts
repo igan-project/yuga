@@ -20,7 +20,6 @@ import {
   wallIndex,
 } from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
-import { warnWithoutTemporal } from "./shared/no-temporal.js";
 
 /**
  * The settings of a factory, copied from its parent when it's made and never changed after that:
@@ -191,8 +190,23 @@ export const createUtils = (settings: Settings): yuga.Utils => {
 
         return [...offsetWindowOf(Math.trunc(epoch), timeZone)];
       } catch {
-        // NOTE: Not for UTC, its offset is 0 whatever is read here.
-        if (timeZone !== "UTC") warnWithoutTemporal(`offsetWindow of "${timeZone}"`);
+        // NOTE: In development, why it is invalid: a missing polyfill would pass unnoticed. Not for
+        // UTC, its offset is 0 whatever is read here.
+        try {
+          if (
+            // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+            process.env.NODE_ENV !== "production" &&
+            timeZone !== "UTC" &&
+            typeof Temporal === "undefined"
+          ) {
+            // NOTE: Not `console.warn(`, the built code has no logging call of its own.
+            const { warn } = console;
+
+            warn(
+              `yugajs: offsetWindow of "${timeZone}" needs Temporal, load a polyfill such as temporal-polyfill.`
+            );
+          }
+        } catch {}
 
         return [NaN, NaN, NaN];
       }
