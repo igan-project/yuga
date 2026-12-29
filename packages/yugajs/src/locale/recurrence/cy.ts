@@ -34,6 +34,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "(mae'r wythnos yn dechrau ar {day})",
     extraDates: "gyda {n} dyddiad ychwanegol",
     excludeDates: "ac eithrio {n} dyddiad",
+    movedDates: "gyda {n} dyddiad wedi’i symud",
     and: "",
     ordinal: { one: "{n}af", two: "{n}il", few: "{n}ydd", many: "{n}ed", other: "{n}fed" },
     onDays: [

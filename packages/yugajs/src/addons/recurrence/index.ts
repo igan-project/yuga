@@ -674,7 +674,9 @@ declare module "yugajs" {
      *   a list. The same query on the same rule always ends at the same place.
      * - Text or options it can't read make an invalid rule (`isValid()` is `false`, `toString()` is
      *   `"Invalid Recurrence"`), the same as an invalid date: it has no occurrences, and a rule
-     *   from it (`with`, `tz`, `locale`) is invalid too. Nothing throws.
+     *   from it (`with`, `tz`, `locale`) is invalid too. Nothing throws for text or options it
+     *   can't read. Without `Temporal` (no polyfill loaded), what needs it throws a
+     *   `ReferenceError`, as core does; rules in UTC work without it.
      */
     export interface RecurrenceMembers<Ids extends string = never> extends Iterable<
       yugaType.Yuga<Ids>
@@ -948,8 +950,13 @@ declare module "yugajs" {
        * and `X-YUGA-INCLUDE-START:TRUE` with `includeStart`), which `yuga.recurrence` reads back. A
        * time zone is a `TZID` (none for the system's, `Z` for UTC, but `TZID=UTC` for all-day
        * dates, which have no `Z`). A fixed offset is `TZID=+03:00`, which RFC 5545 has no zone for:
-       * `yuga.recurrence` reads it back, other readers may not. `"Invalid Recurrence"` for an
-       * invalid rule.
+       * `yuga.recurrence` reads it back, other readers may not. With a default zone set, a rule in
+       * the system's zone has `X-YUGA-LOCAL:TRUE`, so its floating times aren't read in the default
+       * zone. `"Invalid Recurrence"` for an invalid rule.
+       *
+       * The second time of a repeated hour is written in UTC (`Z`) in `RDATE`, `EXDATE` and
+       * periods. A start there, and an `until` of a rule with floating times, read back as the
+       * first: iCalendar has no local time for the second one.
        *
        * Overrides are written as the dates they amount to: a moved occurrence is an `EXDATE` and an
        * `RDATE`, and one with a length of its own an `RDATE` with `VALUE=PERIOD` (date-times in an
@@ -1615,7 +1622,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * The window of one offset of the rule's time zone at an epoch (core's `offsetWindow`).
      */
     const windowOf = (rule: Compiled, epoch: number) =>
-      factory.$.offsetWindow(epoch, rule.zone ?? factory.tz.guess());
+      windowAt(epoch, rule.zone ?? factory.tz.guess());
 
     /**
      * The index of the period (from the start's, 0) whose wall clock has an epoch, 0 before the
@@ -1733,7 +1740,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       for (const naive of clocks) {
         // NOTE: A system time zone rule (no `zone`) is core's to read, and the ends of the range too.
         if (zone && mathAbs(naive) < 8.63e15 && !(naive >= window[0]! && naive < window[1]!)) {
-          window = factory.$.offsetWindow(naive, zone);
+          window = windowAt(naive, zone);
         }
 
         const epoch =
@@ -1815,9 +1822,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: The transitions within `margin` of the period (the ends of the offset windows of core).
       for (
-        let window = factory.$.offsetWindow(first * 864e5 - margin, zone);
+        let window = windowAt(first * 864e5 - margin, zone);
         window[1] < last * 864e5 + 864e5 + margin;
-        window = factory.$.offsetWindow(window[1], zone)
+        window = windowAt(window[1], zone)
       )
         near.push(window[1]);
 
@@ -2282,6 +2289,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     /**
      * Epoch milliseconds read to the second (an RFC 5545 date-time).
      */
+    // NOTE: Without `Temporal` core gives `NaN` for UTC, whose rules work without it: its one window.
+    const windowAt = (epoch: number, zone: string): readonly [number, number, number] =>
+      zone === "UTC" && typeof Temporal === "undefined"
+        ? [-Infinity, Infinity, 0]
+        : factory.$.offsetWindow(epoch, zone);
+
     const toSecond = (epoch: number): number => epoch - mod(epoch, 1e3);
 
     /**
@@ -2294,12 +2307,28 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     };
 
     /**
+     * A parsable's date, its text read in `zone`.
+     */
+    const readIn = (parsable: yugaType.Parsable<Id> | undefined, zone: string | undefined) => {
+      // NOTE: The system's time zone is `undefined`, which a factory with a default zone reads as
+      // its own: one without it reads the text of such a rule.
+      const reader =
+        zone === undefined && factory.tz.default()
+          ? (system ??= factory.tz.default(null))
+          : factory;
+
+      // NOTE: Without `Temporal` only rules in UTC are valid, core reads their text with `utc`.
+      return zone === "UTC" && typeof Temporal === "undefined"
+        ? reader.utc(parsable)
+        : reader.tz(parsable, zone);
+    };
+
+    /**
      * The epoch milliseconds of a parsable, read the same as `isBefore` reads its argument.
-     *
-     * @throws { RangeError } When it is invalid.
      */
     const epochIn = (parsable: yugaType.Parsable<Id> | undefined, zone: string | undefined) =>
-      factory.$.epoch(factory.tz(parsable, zone));
+      factory.$.epoch(readIn(parsable, zone));
+    let system: yugaType.Factory<Id> | undefined;
 
     const readable = (epoch: number): number => (epoch === epoch ? epoch : fail());
     const epochOf = (parsable: yugaType.Parsable<Id>) => readable(factory.$.epoch(parsable));
@@ -2480,6 +2509,14 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return value;
     };
+
+    /**
+     * The time zone a text names. UTC needs no `Temporal`, so its rules read without it.
+     *
+     * @throws { RangeError } When it is unknown.
+     */
+    const textZone = (zone: string): string =>
+      zone.toUpperCase() === "UTC" ? "UTC" : factory.$.zone({ zone }) || fail();
 
     /**
      * An RFC 5545 date or date-time to epoch milliseconds: in UTC with a `Z`, otherwise in `zone`.
@@ -2780,7 +2817,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
             if (options.overrides.length) override(this, carried);
           }
-        } catch {
+        } catch (error) {
+          // NOTE: Without `Temporal` core's `ReferenceError` is thrown: a missing polyfill isn't the
+          // input's fault, and would pass unnoticed.
+          if (typeof Temporal === "undefined" && error instanceof ReferenceError) throw error;
+
           // NOTE: An override that names no occurrence is read on the compiled rule.
           if (this.$r) this.$r = <never>undefined;
           // NOTE: The options as given (an object, so reading an option of an invalid rule doesn't throw).
@@ -2809,7 +2850,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: perf, an instance is its own moment.
       $mt(date: yugaType.Parsable<Id> | undefined): yugaType.Yuga<Id> {
         return <yugaType.Yuga<Id>>(
-          (factory.isYuga(date) ? date : factory.tz(date, this.options.start.$z))
+          (factory.isYuga(date) ? date : readIn(date, this.options.start.$z))
         );
       }
 
@@ -3077,7 +3118,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       contains(date: yugaType.Parsable<Id>, unit?: yugaType.Unit | "isoWeek"): boolean {
         if (!this.$r) return false;
 
-        const moment = factory.isYuga(date) ? date : factory.tz(date, this.options.start.$z);
+        const moment = this.$mt(date);
         const epoch = moment.$e;
 
         if (epoch !== epoch) return false;
@@ -3327,10 +3368,21 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // no `TZID` (RFC 5545 3.2.19) and no `Z`: the zone of the days is `X-YUGA-TZID`, UTC too, without
         // it they are read in the system's zone.
         const params = allDay ? ";VALUE=DATE" : zone && zone !== "UTC" ? `;TZID=${zone}` : "";
-        const line = (name: string, list: readonly yugaType.Yuga<Id>[]) =>
-          list.length
-            ? `\n${name}${params}:${list.map((date) => icsDate(date, allDay)).join(",")}`
-            : "";
+        // NOTE: The second time of a repeated hour, its wall clock reads as the first: it is written
+        // in UTC (a `Z`), on a line of its own (a `TZID` is for local times, RFC 5545 3.2.19).
+        const later = ({ $e, y, M, D, h, m, s }: yugaType.Yuga<Id>): boolean =>
+          !allDay && zone !== "UTC" && factory.$.fromWall([y, M, D, h, m, s, 0], zone) !== $e;
+        const line = (name: string, list: readonly yugaType.Yuga<Id>[]) => {
+          const local = list.filter((date) => !later(date));
+          const utc = list.filter(later);
+
+          return (
+            (local.length
+              ? `\n${name}${params}:${local.map((date) => icsDate(date, allDay)).join(",")}`
+              : "") +
+            (utc.length ? `\n${name}:${utc.map((date) => icsDate(date.utc())).join(",")}` : "")
+          );
+        };
         const { calendar, skip } = options;
         let rule = `${calendar ? `RSCALE=${calendar === "gregory" ? "GREGORIAN" : calendar.toUpperCase()};` : ""}FREQ=${frequency.toUpperCase()}`;
 
@@ -3361,13 +3413,21 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // for an all-day rule too: RFC 5545 has no period of dates, they are read at the rule's zone.
         const periods = [...(lengths ?? [])]
           .toSorted(([a], [b]) => a - b)
-          .map(([at, own]) => `${icsDate(targets!.get(at)!.start)}/${writeDuration(own)}`);
-        const period = periods.length
-          ? `\nRDATE${allDay ? "" : params};VALUE=PERIOD:${periods.join(",")}`
-          : "";
+          .map(([at, own]) => [targets!.get(at)!.start, writeDuration(own)] as const);
+        const periodLine = (utc: boolean) => {
+          const own = periods
+            .filter(([date]) => later(date) === utc)
+            .map(([date, length]) => `${icsDate(utc ? date.utc() : date)}/${length}`);
+
+          return own.length
+            ? `\nRDATE${allDay || utc ? "" : params};VALUE=PERIOD:${own.join(",")}`
+            : "";
+        };
+        const period = periodLine(false) + periodLine(true);
         const plain = lengths ? dates.filter((date) => !lengths.has(date.$e)) : dates;
 
-        return `${line("DTSTART", [start]).slice(1)}\nRRULE:${rule}${line("RDATE", plain)}${period}${line("EXDATE", exclude)}${duration === null ? "" : `\nDURATION:${duration}`}${allDay && zone ? `\nX-YUGA-TZID:${zone}` : ""}${options.includeStart ? "\nX-YUGA-INCLUDE-START:TRUE" : ""}`;
+        // NOTE: The start keeps its `TZID`, which gives the rule its time zone.
+        return `DTSTART${params}:${icsDate(start, allDay)}\nRRULE:${rule}${line("RDATE", plain)}${period}${line("EXDATE", exclude)}${duration === null ? "" : `\nDURATION:${duration}`}${allDay && zone ? `\nX-YUGA-TZID:${zone}` : ""}${zone === undefined && factory.tz.default() ? "\nX-YUGA-LOCAL:TRUE" : ""}${options.includeStart ? "\nX-YUGA-INCLUDE-START:TRUE" : ""}`;
       }
 
       toJSON(): string | null {
@@ -3377,7 +3437,29 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       humanize(options?: yugaType.RecurrenceHumanizeOptions): string {
         if (!this.$r) return "Invalid Recurrence";
 
-        return humanize({ ...this.options, ...flat(this) }, options, this.$r.cal);
+        // NOTE: An occurrence moved to another time is said as that, not as the excluded date and
+        // the added one `flat` has for it.
+        const { targets, made } = this.$r;
+        const moved = this.options.overrides.filter(
+          (own) =>
+            own.date.$e !== own.start.$e &&
+            targets?.get(own.start.$e) === own &&
+            made!.has(own.date.$e)
+        );
+        const from = new Set(moved.map(({ date }) => date.$e));
+        const to = new Set(moved.map(({ start }) => start.$e));
+        const { dates, exclude } = flat(this);
+
+        return humanize(
+          {
+            ...this.options,
+            dates: dates.filter((date) => !to.has(date.$e)),
+            exclude: exclude.filter((date) => !from.has(date.$e)),
+          },
+          options,
+          this.$r.cal,
+          moved.length
+        );
       }
     }
 
@@ -3881,10 +3963,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       let covered = to;
 
       for (const zone of zones) {
-        let window = factory.$.offsetWindow(from - margin, zone);
+        let window = windowAt(from - margin, zone);
 
         while (window[1] <= to + margin) {
-          const next = factory.$.offsetWindow(window[1], zone);
+          const next = windowAt(window[1], zone);
           const near = mathAbs(next[2] - window[2]) + 3e5 + reach;
 
           if (found.push([window[1] - near, window[1] + near]) > 20000) {
@@ -4282,11 +4364,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: The offsets of the range, and of 2 days around it (a gap moves a wall clock by the
       // offset before it), say which wall clocks can be in it.
-      for (
-        let window = factory.$.offsetWindow(from - 1.728e8, zone);
-        ;
-        window = factory.$.offsetWindow(window[1], zone)
-      ) {
+      for (let window = windowAt(from - 1.728e8, zone); ; window = windowAt(window[1], zone)) {
         low = mathMin(low, window[2]);
         high = mathMax(high, window[2]);
 
@@ -4401,11 +4479,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const sizeKey = (zone: string, shape: Progressions, from: number, to: number): string => {
       const parts: number[] = [to - from];
 
-      for (
-        let window = factory.$.offsetWindow(from - 1.728e8, zone);
-        ;
-        window = factory.$.offsetWindow(window[1], zone)
-      ) {
+      for (let window = windowAt(from - 1.728e8, zone); ; window = windowAt(window[1], zone)) {
         parts.push(window[1] - from, window[2]);
 
         if (!(window[1] < to + 1.728e8)) break;
@@ -4484,7 +4558,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
               left -= found.length;
             } else {
-              const offset = factory.$.offsetWindow((start + end) / 2, zone)[2];
+              const offset = windowAt((start + end) / 2, zone)[2];
 
               if (!isList(shape)) {
                 const found = calendarIn(shape, rule, offset, start, end);
@@ -5089,7 +5163,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return [
         value.trim(),
-        tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail(),
+        tzid === undefined ? undefined : textZone(tzid),
         value.trim().length === 8,
       ];
     };
@@ -5225,6 +5299,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       let alarm = false;
       let starts = 0;
       let allDayZone: string | undefined;
+      // NOTE: `X-YUGA-LOCAL`, floating times are in the system's zone rather than the default one.
+      let local = false;
       const ours = new Set<string>();
       let source = unfold(text);
       let dtend: string | undefined;
@@ -5273,6 +5349,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             options["includeStart"] = flag === "TRUE";
           } else if (name === "X-YUGA-TZID") {
             allDayZone = value.trim();
+          } else if (name === "X-YUGA-LOCAL") {
+            local = value.trim().toUpperCase() === "TRUE";
+
+            if (strict && !local) fail();
           }
 
           continue;
@@ -5372,10 +5452,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             name,
             value,
             // NOTE: An unknown time zone is `""`, the rule is invalid.
-            tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail(),
+            tzid === undefined ? undefined : textZone(tzid),
           ]);
         } else if (name === "RDATE") {
-          const zoneIn = tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail();
+          const zoneIn = tzid === undefined ? undefined : textZone(tzid);
 
           for (const item of value.split(",")) {
             const [from = "", to = "", more] = item.trim().split("/");
@@ -5430,20 +5510,22 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         }
       }
 
-      // NOTE: Floating times are in the default time zone, the same as strings without an offset.
-      const floating = factory.$.zone({});
+      // NOTE: Floating times are in the default time zone, the same as strings without an offset. The
+      // ones of a rule in the system's zone, written with a default zone set, stay in the system's.
+      const floating = local ? undefined : factory.$.zone({});
       const startLine = lines.find(([name]) => name === "DTSTART");
       // NOTE: The rule's time zone is the start's: its `TZID`, UTC for a `Z`, or floating.
       const zone =
-        start === undefined
-          ? (startLine?.[2] ??
-            (options["allDay"] && allDayZone !== undefined
+        start !== undefined
+          ? factory(start).$z
+          : startLine?.[2] !== undefined
+            ? startLine[2]
+            : options["allDay"] && allDayZone !== undefined
               ? // NOTE: An unknown time zone is `""`, the rule is invalid.
-                factory.$.zone({ zone: allDayZone }) || fail()
+                textZone(allDayZone)
               : (startLine?.[1].trim().slice(-1) ?? "").toLowerCase() === "z"
                 ? "UTC"
-                : floating))
-          : factory(start).$z;
+                : floating;
       const read = (wanted: string) =>
         lines
           .filter(([name]) => name === wanted)
@@ -5752,7 +5834,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     /**
      * `dates` and `exclude` lists with the same occurrences as the rule's with its overrides, which
-     * `toString` and `humanize` write: a moved one is an excluded date and an extra one.
+     * `toString` writes (and `humanize`, but for the moved ones): a moved one is an excluded date
+     * and an extra one.
      */
     const flat = ({
       $r: rule,
@@ -5851,7 +5934,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const entries = [...byDate.values()].toSorted((a, b) => a.date!.$e - b.date!.$e);
       const made = madeOf(
         recurrence,
-        entries.map(({ date }) => date!.$e).filter((at) => !extra.has(at))
+        entries.map(({ date }) => date!.$e).filter((at) => !extra.has(at) || excluded.has(at))
       );
       const named = new Map<number, yugaType.Yuga<Id>>();
       // NOTE: The occurrences of the new pattern that have their entry, one at most.
@@ -5943,6 +6026,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
           kept.set(day.$e, entry);
         }
+      }
+
+      // NOTE: An excluded extra date keeps its moment, which stays out: its occurrence of the
+      // pattern, if it has one, is excluded above.
+      for (const date of exclude) {
+        if (extra.has(date.$e)) out.push(move(date));
       }
 
       const added: yugaType.Yuga<Id>[] = [];

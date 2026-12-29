@@ -26,6 +26,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "tuần bắt đầu vào {day}",
     extraDates: "thêm {n} ngày",
     excludeDates: "trừ {n} ngày",
+    movedDates: "có {n} ngày được dời",
     and: "",
     inMonths: [
       "tháng 1",

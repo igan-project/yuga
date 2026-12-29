@@ -1,3 +1,4 @@
+import { bounds } from "@/addons/bounds/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { format } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
@@ -854,6 +855,81 @@ describe("microseconds and nanoseconds", () => {
       expect(second.diff(first, "ms")).toBe(Number((a - b) / 1_000_000n) + 0);
     }
   );
+});
+
+describe("A difference between the start and the end of a unit", () => {
+  const whole = base.with(diff, bounds);
+  const date = whole.utc("2024-05-15T10:20:30");
+
+  it("should be 1 ns short of the unit, truncated to none", () => {
+    for (const unit of <const>["day", "week", "month", "quarter", "year"]) {
+      const start = date.startOf(unit);
+      const end = date.endOf(unit);
+
+      expect([unit, end.diff(start, unit), start.diff(end, unit)]).toEqual([unit, 0, 0]);
+      expect(end.diff(start, unit, true)).toBeLessThan(1);
+      expect(start.diff(end, unit, true)).toBeGreaterThan(-1);
+    }
+
+    expect(date.endOf("year").diff(date.startOf("year"), "month")).toBe(11);
+    expect(date.startOf("year").diff(date.endOf("year"), "month")).toBe(-11);
+    expect(date.endOf("year").add(1, "ns").diff(date.startOf("year"), "year")).toBe(1);
+    expect(date.endOf("day").diff(date.startOf("day"))).toBe(86399999);
+  });
+
+  it("should count the months to a date 1 ns past a whole number of them", () => {
+    const { utc } = whole;
+
+    expect(utc("2025-01-01").diff(utc("2024-01-31").endOf("month"), "month")).toBe(11);
+    expect(utc("2025-02-01").diff(utc("2024-01-31").endOf("day"), "year")).toBe(1);
+    expect(utc("2022-01-01").diff(utc("2024-01-31T23:59:59.999999999"), "month")).toBe(-24);
+  });
+
+  // NOTE: A date within a millisecond of the start of a unit (the one before it ends 1 ns earlier),
+  // and another one up to 40 units away.
+  const offset = fc.constantFrom(-1_000_000, -1000, -1, 0, 1, 1000, 1_000_000);
+
+  test.prop(
+    [
+      fc.integer({ min: 0, max: 2.5e12 }),
+      fc.constantFrom("UTC", "America/New_York", "America/Havana", "Pacific/Chatham"),
+      fc.constantFrom("month" as const, "quarter" as const, "year" as const),
+      fc.integer({ min: -40, max: 40 }),
+      offset,
+      offset,
+    ],
+    { numRuns: 500 }
+  )("should truncate near the ends of units as Temporal does", (epoch, zone, unit, k, x, y) => {
+    const start = whole.tz(epoch, zone).startOf(unit);
+    const first = start.add(x, "ns");
+    const second = start.add(k, unit).add(y, "ns");
+
+    for (const [a, b] of [
+      [first, second],
+      [second, first],
+    ]) {
+      const [to, from] = [a!.toTemporal()!, b!.toTemporal()!];
+      const day = Math.max(to.day, from.day);
+
+      const by = { largestUnit: "month", smallestUnit: "month" } as const;
+      const { months } = from.until(to, by);
+
+      // NOTE: The two differ where months don't move both ways alike, and only there: Temporal adds
+      // them to `b`, `diff` to the date later in its month (Day.js and Moment.js). A day that the
+      // other month lacks is clamped to its last one, a whole month for `diff` only, and a wall
+      // clock that a gap skips moves past the other date from one end only.
+      if (day > 28 && day > Math.min(to.daysInMonth, from.daysInMonth)) continue;
+      if (to.until(from, by).months + months !== 0) continue;
+
+      for (const [name, size] of [
+        ["month", 1],
+        ["quarter", 3],
+        ["year", 12],
+      ] as const) {
+        expect([name, a!.diff(b, name)]).toEqual([name, Math.trunc(months / size) + 0]);
+      }
+    }
+  });
 });
 
 describe("an instance without nanoseconds, of an older copy of the library", () => {

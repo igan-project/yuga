@@ -3,7 +3,7 @@ import { recurrence as olderRecurrence } from "@/addons/recurrence/index.js";
 import { inOlder, parentPack, isNode } from "./helpers.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
-// cspell:ignore ومايو BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS APPT BUSYSTATUS CALNAME CALSCALE PARTSTAT PRODID SUMM TZOFFSETFROM TZOFFSETTO
+// cspell:ignore ومايو BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS APPT BUSYSTATUS CALNAME CALSCALE PARTSTAT PRODID SUMM TZOFFSETFROM TZOFFSETTO avec déplacée
 import { chronology } from "@/addons/chronology/index.js";
 import {
   customChronology,
@@ -2362,12 +2362,10 @@ describe("cancel and move", () => {
     }
   });
 
-  it("should humanize as the same lists given as options", () => {
+  it("should humanize a moved occurrence as moved", () => {
     const moved = mayDaily().move("2024-05-16 09:00", "2024-05-16 14:00");
-    const same = mayDaily({ dates: ["2024-05-16 14:00"], exclude: ["2024-05-16 09:00"] });
 
-    expect(moved.humanize()).toBe(same.humanize());
-    expect(moved.humanize()).not.toBe(mayDaily().humanize());
+    expect(moved.humanize()).toBe(`${mayDaily().humanize()} with 1 moved date`);
   });
 
   it("should find the pattern's dates far from the start", () => {
@@ -2810,12 +2808,9 @@ END:VEVENT`
     ]);
   });
 
-  it("should humanize moved occurrences as before, and say nothing of lengths", () => {
-    const moved = mayDaily().move("2024-05-16 09:00", "2024-05-16 14:00");
-    const lists = mayDaily({ dates: ["2024-05-16 14:00"], exclude: ["2024-05-16 09:00"] });
+  it("should say nothing of lengths in humanize", () => {
     const resized = half([{ date: "2024-05-16 09:00", duration: "PT1H" }]);
 
-    expect(moved.humanize()).toBe(lists.humanize());
     expect(resized.humanize()).toBe(half([]).humanize());
   });
 
@@ -7873,7 +7868,7 @@ describe("humanize in the language packs (#491)", () => {
     );
   const required = [
     "every weekday on in monthDay yearDay weekNumber position skipBackward skipForward",
-    "at atMinute atSecond from until count nth last toLast weekStart extraDates excludeDates and",
+    "at atMinute atSecond from until count nth last toLast weekStart extraDates excludeDates movedDates and",
   ].flatMap((line) => line.split(" "));
 
   describe("without a pack", () => {
@@ -10677,6 +10672,270 @@ const changedRules = (cases: number) => {
 describe("changed occurrences through chains of zones", () => {
   it("neither merge nor disappear nor come back", () => {
     expect(changedRules(600)).toEqual([]);
+  });
+});
+
+type AnyRule = ReturnType<typeof yuga.recurrence>;
+
+const daysIn = (rule: AnyRule) => rule.all().map(({ D }) => D);
+const instantsOf = (rule: AnyRule) => rule.all().map((date) => date.toISOString());
+
+// NOTE: The global is gone, as without a polyfill: a stub of `undefined` would give a `TypeError`.
+const withoutTemporal = () => {
+  const { Temporal: temporal } = globalThis;
+
+  Reflect.deleteProperty(globalThis, "Temporal");
+  onTestFinished(() => {
+    globalThis.Temporal = temporal;
+  });
+};
+
+const on15 = (moved: AnyRule) =>
+  moved
+    .all()
+    .filter(({ M, D }) => M === 2 && D === 15)
+    .map((date) => [date.toISOString(), moved.duration(date)?.toISOString()]);
+
+describe("text dates of a rule in the system's zone, with a default zone", () => {
+  const east = yuga.tz.default("Pacific/Kiritimati");
+
+  it("should read them in the rule's zone", () => {
+    stubSystemZone("America/New_York");
+
+    const dates = east
+      .recurrence({ frequency: "daily", allDay: true, count: 4 }, "2024-05-14")
+      .local();
+
+    expect(daysIn(dates)).toEqual([14, 15, 16, 17]);
+    expect(daysIn(dates.cancel("2024-05-16"))).toEqual([14, 15, 17]);
+    expect(daysIn(dates.move("2024-05-16", "2024-05-20"))).toEqual([14, 15, 17, 20]);
+    expect(daysIn(dates.with({ exclude: ["2024-05-16"] }))).toEqual([14, 15, 17]);
+    expect(daysIn(dates.with({ until: "2024-05-16", count: null }))).toEqual([14, 15, 16]);
+    expect(dates.contains("2024-05-17")).toBe(true);
+    expect(dates.contains("2024-05-13")).toBe(false);
+
+    const start = east("2024-05-14T09:00:00-04:00").local();
+    const timed = east.recurrence({ frequency: "daily", count: 4 }, start);
+
+    expect(timed.contains("2024-05-15 09:00")).toBe(true);
+    expect(timed.next("2024-05-15 08:00")!.D).toBe(15);
+    expect(timed.between("2024-05-15 08:00", "2024-05-16 10:00").map(({ D }) => D)).toEqual([
+      15, 16,
+    ]);
+    // NOTE: Text with an offset keeps its moment.
+    expect(timed.contains("2024-05-15T13:00:00Z")).toBe(true);
+    // NOTE: To the nanosecond.
+    expect(timed.contains("2024-05-15T09:00:00.000000001")).toBe(false);
+    expect(timed.next("2024-05-15T09:00:00.000000001", true)!.D).toBe(16);
+    expect(timed.previous("2024-05-15T09:00:00.000000001")!.D).toBe(15);
+  });
+});
+
+describe("toString of a rule in the system's zone, with a default zone", () => {
+  const east = yuga.tz.default("Pacific/Kiritimati");
+
+  it("should read back as the same rule", () => {
+    stubSystemZone("America/New_York");
+
+    const start = east("2024-05-14T09:00:00-04:00").local();
+
+    for (const options of [
+      { frequency: "daily", count: 3 },
+      { frequency: "daily", allDay: true, count: 3 },
+      { frequency: "daily", until: "2024-05-18 09:00", exclude: ["2024-05-15 09:00"] },
+    ] as const) {
+      const rule = east.recurrence(options, start);
+      const text = rule.toString();
+
+      for (const back of [east.recurrence(text), east.recurrence(text, undefined, true)]) {
+        expect(instantsOf(back)).toEqual(instantsOf(rule));
+        expect(back.options.start.D).toBe(rule.options.start.D);
+        expect(back.toString()).toBe(text);
+      }
+    }
+  });
+
+  it("should write plain floating times without a default zone", () => {
+    expect(
+      yuga.recurrence({ frequency: "daily", count: 1 }, "2024-05-14").toString()
+    ).not.toContain("X-YUGA-LOCAL");
+  });
+});
+
+const keepsItsText = (rule: AnyRule) => {
+  const text = rule.toString();
+
+  for (const back of [yuga.recurrence(text), yuga.recurrence(text, undefined, true)]) {
+    expect(instantsOf(back)).toEqual(instantsOf(rule));
+    expect(back.toString()).toBe(text);
+  }
+};
+
+describe("toString of the second time of a repeated hour", () => {
+  // NOTE: London repeats 01:00 to 02:00 on 2024-10-27, 01:30Z is the second 01:30.
+  const zone = "Europe/London";
+  const second = "2024-10-27T01:30:00.000Z";
+
+  it("should keep the moment of an added date, an excluded one and an override's start", () => {
+    const start = yuga.tz("2024-10-26T12:00", zone);
+    const added = yuga.recurrence({ frequency: "daily", count: 1, dates: [second] }, start);
+
+    expect(instantsOf(added)[1]).toBe(second);
+    keepsItsText(added);
+
+    const hourly = yuga.recurrence(
+      { frequency: "secondly", interval: 1800, count: 8 },
+      yuga.tz("2024-10-27T00:00", zone)
+    );
+    // NOTE: It excludes nothing the pattern makes, the first 01:30 (00:30Z) stays.
+    const excluded = hourly.with({ exclude: [second] });
+
+    expect(instantsOf(excluded)).toContain("2024-10-27T00:30:00.000Z");
+    keepsItsText(excluded);
+
+    const daily = yuga.recurrence({ frequency: "daily", count: 3 }, start);
+    const moved = daily.move("2024-10-27 12:00", second);
+    const resized = daily.move("2024-10-27 12:00", second, { duration: "PT2H" });
+
+    for (const rule of [moved, resized]) {
+      expect(instantsOf(rule)).toContain(second);
+      keepsItsText(rule);
+    }
+  });
+});
+
+describe("humanize of moved occurrences", () => {
+  const rule = yuga.recurrence({ frequency: "weekly", count: 4 }, "2024-05-15 09:00");
+  const moved = rule.move("2024-05-22 09:00", "2024-05-23 14:00");
+
+  it("should say that an occurrence moved, not that a date was added and one excluded", () => {
+    expect(moved.humanize()).toBe(
+      "every week on Wednesday at 9:00 AM for 4 times with 1 moved date"
+    );
+    expect(moved.move("2024-05-29 09:00", "2024-05-30 09:00").humanize()).toBe(
+      "every week on Wednesday at 9:00 AM for 4 times with 2 moved dates"
+    );
+    expect(moved.cancel("2024-05-29 09:00").humanize()).toBe(
+      "every week on Wednesday at 9:00 AM for 4 times excluding 1 date with 1 moved date"
+    );
+  });
+
+  it("should say it in a locale's words", async () => {
+    const { default: pack } = await import("@/locale/recurrence/fr.js");
+    const french = core.with(recurrence).locale("fr", [pack]);
+
+    expect(french.recurrence(moved.options).humanize()).toContain("avec 1 date déplacée");
+  });
+});
+
+describe("without Temporal", () => {
+  it("should throw core's ReferenceError for a rule that needs it", () => {
+    const calendars = core.with(recurrence, chronology);
+    // NOTE: A year no other test reads, the calendar keeps the ones it has read.
+    const start = calendars.utc("2387-05-15 09:00");
+
+    withoutTemporal();
+
+    // NOTE: A casing no other test uses, core keeps the time zones it has read by their text.
+    expect(() =>
+      yuga.recurrence("DTSTART;TZID=aNtArCtIcA/tRoLl:20240515T090000\nRRULE:FREQ=DAILY;COUNT=2")
+    ).toThrow(ReferenceError);
+    expect(() =>
+      calendars.recurrence({ frequency: "monthly", count: 2, calendar: "persian" }, start)
+    ).toThrow(ReferenceError);
+  });
+
+  it("should keep a rule invalid anyway invalid", () => {
+    withoutTemporal();
+
+    expect(yuga.recurrence({ frequency: <never>"never" }).isValid()).toBe(false);
+    expect(yuga.recurrence("DTSTART:20240515T090000Z\nRRULE:FREQ=NEVER").isValid()).toBe(false);
+  });
+
+  it("should answer queries of a rule in UTC, with dates given as text", () => {
+    const rule = yuga.recurrence("DTSTART:20240515T090000Z\nRRULE:FREQ=DAILY;COUNT=3");
+
+    withoutTemporal();
+
+    expect(rule.contains("2024-05-16 09:00")).toBe(true);
+    expect(rule.next("2024-05-15 09:00")!.toISOString()).toBe("2024-05-16T09:00:00.000Z");
+    expect(rule.between("2024-05-15", "2024-05-30")).toHaveLength(3);
+  });
+});
+
+describe("a date in both dates and exclude that the pattern makes", () => {
+  it("should stay excluded in another zone, across a clock change", () => {
+    const day = "2024-03-15 09:00";
+    const rule = yuga.recurrence(
+      { frequency: "daily", count: 90, dates: [day], exclude: [day] },
+      yuga.tz("2024-01-01 09:00", "Europe/London")
+    );
+    const moved = rule.tz("America/Havana");
+
+    expect(rule.all().filter(({ M, D }) => M === 2 && D === 15)).toEqual([]);
+    expect(moved.all().filter(({ M, D }) => M === 2 && D === 15)).toEqual([]);
+    expect(moved.count()).toBe(rule.count());
+  });
+});
+
+describe("changed occurrences that land on another moment in a new zone", () => {
+  // NOTE: London daily at 09:00, New York's pattern is at 04:00: 08:00Z on 15 March, between their
+  // clock changes, and London's own offset is 0 then.
+  const rule = yuga.recurrence(
+    { frequency: "daily", count: 20 },
+    yuga.tz("2024-03-01 09:00", "Europe/London")
+  );
+  it("should keep a changed occurrence off an excluded moment that is no occurrence", () => {
+    const changed = rule
+      .move("2024-03-15 09:00", "2024-03-15 09:00", { duration: "PT2H" })
+      .with({ exclude: ["2024-03-15 08:00"] });
+
+    expect(on15(changed.tz("America/New_York"))).toEqual([["2024-03-15T09:00:00.000Z", "PT2H"]]);
+  });
+
+  it("should keep a length of its own where a moved start lands on the new occurrence", () => {
+    const changed = rule
+      .move("2024-03-15 09:00", "2024-03-15 09:00", { duration: "PT2H" })
+      .move("2024-03-13 09:00", "2024-03-15 08:00");
+
+    expect(on15(changed.tz("America/New_York"))).toContainEqual([
+      "2024-03-15T09:00:00.000Z",
+      "PT2H",
+    ]);
+  });
+});
+
+describe("without Temporal, rules in UTC", () => {
+  it("should read their own text, all-day ones too", () => {
+    const text = yuga
+      .recurrence({ frequency: "daily", allDay: true, count: 2 }, yuga.utc("2024-05-15"))
+      .toString();
+
+    expect(text).toContain("X-YUGA-TZID:UTC");
+    withoutTemporal();
+
+    for (const back of [yuga.recurrence(text), yuga.recurrence(text, undefined, true)]) {
+      expect(back.all().map((date) => date.toISOString())).toEqual([
+        "2024-05-15T00:00:00.000Z",
+        "2024-05-16T00:00:00.000Z",
+      ]);
+    }
+  });
+});
+
+describe("humanize of moved occurrences with a pack that has no phrase for them", () => {
+  it("should write what Intl gives, not English", async () => {
+    const { default: pack } = await import("@/locale/recurrence/fr.js");
+    const { movedDates: _, ...words } = pack.recurrence;
+    const french = core
+      .with(recurrence)
+      .locale("fr-x-x2", [<typeof pack>{ ...pack, tag: "fr-x-x2", recurrence: words }]);
+    const rule = french
+      .recurrence({ frequency: "weekly", count: 4 }, "2024-05-15 09:00")
+      .move("2024-05-22 09:00", "2024-05-23 14:00");
+
+    expect(rule.humanize()).toContain("↔1");
+    expect(rule.humanize()).not.toContain("moved");
   });
 });
 

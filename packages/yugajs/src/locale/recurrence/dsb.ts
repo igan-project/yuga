@@ -46,6 +46,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "tyźeń zachopijo se {day}",
     extraDates: "pśidatne datumy: {n}",
     excludeDates: "wuwześe datumy: {n}",
+    movedDates: "pśesunjone datumy: {n}",
     and: "",
     ordinal: {
       D: "{n}.",

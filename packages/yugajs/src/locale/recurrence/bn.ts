@@ -34,6 +34,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "সপ্তাহ শুরু হয় {day} থেকে",
     extraDates: "আরও {n}টি তারিখসহ",
     excludeDates: "{n}টি তারিখ বাদে",
+    movedDates: "{n}টি তারিখ সরানো হয়েছে",
     and: "",
     ordinal: { one: "{n}ম", two: "{n}য়", few: "{n}র্থ", many: "{n}ষ্ঠ", other: "{n}তম" },
     order:

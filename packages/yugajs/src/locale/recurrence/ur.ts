@@ -34,6 +34,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "ہفتہ {day} سے شروع ہوتا ہے",
     extraDates: "{n} اضافی تاریخ کے ساتھ",
     excludeDates: "{n} تاریخ کے علاوہ",
+    movedDates: { one: "{n} تاریخ منتقل کی گئی", other: "{n} تاریخیں منتقل کی گئیں" },
     and: "",
     ordinal: { D: "{n}", other: "{n}واں" },
   },

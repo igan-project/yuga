@@ -1591,6 +1591,7 @@ declare module "yugajs" {
             weekStart: string;
             extraDates: RecurrencePattern;
             excludeDates: RecurrencePattern;
+            movedDates: RecurrencePattern;
             and: string;
             ordinal?: RecurrencePattern;
             onDays?: readonly string[];

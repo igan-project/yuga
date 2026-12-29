@@ -58,6 +58,7 @@ export default <yuga.RecurrencePack>{
       other: "с {n} дополнительными датами",
     },
     excludeDates: { one: "кроме {n} даты", other: "кроме {n} дат" },
+    movedDates: { one: "с {n} перенесённой датой", other: "с {n} перенесёнными датами" },
     and: "",
     order:
       "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {position} {skip} {at} {from} {until} {count} {weekStart} {extra} {exclude}",

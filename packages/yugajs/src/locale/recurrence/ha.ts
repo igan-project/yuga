@@ -34,6 +34,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "mako yana farawa a ranar {day}",
     extraDates: "da ƙarin kwanan wata {n}",
     excludeDates: "ban da kwanan wata {n}",
+    movedDates: "an matsar da kwanan wata {n}",
     and: "",
     ordinal: "{n}",
   },

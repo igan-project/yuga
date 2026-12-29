@@ -34,6 +34,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "한 주의 시작은 {day}",
     extraDates: "추가 날짜 {n}개",
     excludeDates: "제외 날짜 {n}개",
+    movedDates: "이동한 날짜 {n}개",
     and: "",
     ordinal: { D: "{n}일", other: "{n}번째" },
   },

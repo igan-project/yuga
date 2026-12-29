@@ -26,6 +26,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "semanaqa {day} p’unchawpi qallarin",
     extraDates: "{n} huk p’unchawwan",
     excludeDates: "{n} p’unchawta mana yupaspa",
+    movedDates: "{n} p’unchaw astasqawan",
     and: "",
     ordinal: "{n} kaq",
   },

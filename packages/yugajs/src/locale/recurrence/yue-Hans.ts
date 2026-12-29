@@ -26,6 +26,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "每个星期由{day}开始",
     extraDates: "另加{n}个日期",
     excludeDates: "不包括{n}个日期",
+    movedDates: "改咗{n}个日期",
     and: "",
     ordinal: { D: "第{n}日", other: "第{n}个" },
   },

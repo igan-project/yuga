@@ -682,3 +682,18 @@ describe("nanoseconds in round", () => {
     expect(date[method](step, unit).toTemporal()!.epochNanoseconds).toBe(rounded.epochNanoseconds);
   });
 });
+
+describe("Rounding the end of a unit", () => {
+  const whole = base.with(round, format);
+
+  it("should be at the start of the next one", () => {
+    const end = whole.utc("2024-05-31T10:00:00Z").endOf("month");
+
+    for (const unit of <const>["month", "day", "second", "millisecond", "microsecond"]) {
+      expect([unit, end.ceil(unit).toISOString()]).toEqual([unit, "2024-06-01T00:00:00.000Z"]);
+    }
+
+    expect(end.round("month").toISOString()).toBe("2024-06-01T00:00:00.000Z");
+    expect(end.floor("month").toISOString()).toBe("2024-05-01T00:00:00.000Z");
+  });
+});

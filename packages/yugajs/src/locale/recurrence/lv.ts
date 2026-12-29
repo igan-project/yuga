@@ -65,6 +65,7 @@ export default <yuga.RecurrencePack>{
       other: "ar {n} papildu datumiem",
     },
     excludeDates: { one: "izņemot {n} datumu", other: "izņemot {n} datumus" },
+    movedDates: { one: "ar {n} pārceltu datumu", other: "ar {n} pārceltiem datumiem" },
     and: "",
     ordinal: "{n}.",
     onDays: [

@@ -34,6 +34,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "(Woche beginnt am {day})",
     extraDates: { one: "mit {n} zusätzlichem Datum", other: "mit {n} zusätzlichen Daten" },
     excludeDates: { one: "mit {n} Ausnahme", other: "mit {n} Ausnahmen" },
+    movedDates: { one: "mit {n} verschobenen Termin", other: "mit {n} verschobenen Terminen" },
     and: "",
     ordinal: "{n}.",
   },

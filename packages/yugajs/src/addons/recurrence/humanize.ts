@@ -28,6 +28,7 @@ const words: yugaType.RecurrenceWords = {
   weekStart: "week starts on {day}",
   extraDates: { one: "with {n} additional date", other: "with {n} additional dates" },
   excludeDates: { one: "excluding {n} date", other: "excluding {n} dates" },
+  movedDates: { one: "with {n} moved date", other: "with {n} moved dates" },
   and: "and",
 };
 // NOTE: What a locale has no pack for: only what `Intl` gives (names, unit nouns, lists, dates, times
@@ -56,11 +57,12 @@ const intlWords: yugaType.RecurrenceWords = {
   weekStart: "[{day}]",
   extraDates: "+{n}",
   excludeDates: "-{n}",
+  movedDates: "↔{n}",
   and: "",
   ordinal: "{n}",
 };
 const order =
-  "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {skip} {at} {from} {until} {count} {position} {weekStart} {extra} {exclude}";
+  "{every} {on} {in} {monthDay} {yearDay} {weekNumber} {skip} {at} {from} {until} {count} {position} {weekStart} {extra} {exclude} {moved}";
 
 const units = <const>{ yearly: "y", monthly: "M", weekly: "w", daily: "d", hourly: "h" };
 /**
@@ -108,7 +110,9 @@ const fill = (text: string, values: Record<string, string | number | undefined>)
 export const humanize = (
   rule: yugaType.RecurrenceRule,
   options: yugaType.RecurrenceHumanizeOptions | undefined,
-  cal?: Calendar
+  cal?: Calendar,
+  // NOTE: The occurrences at another time, none of them in `dates` or `exclude`.
+  moved = 0
 ): string => {
   const { frequency, interval, count, until, byMonth, byWeekNumber, byYearDay, byMonthDay, byDay } =
     rule;
@@ -129,6 +133,11 @@ export const humanize = (
 
   for (const [name, value] of Object.entries(locale.recurrence ?? {}))
     if (value != null) w[name] = value;
+
+  // NOTE: A locale of another language with no phrase for the moved ones takes the one of `Intl`,
+  // not an English one among its own.
+  if (!/^en\b/i.test(locale.name) && !locale.recurrence?.movedDates)
+    w.movedDates = intlWords.movedDates;
 
   // NOTE: A locale's name is any text it was registered with, English's rules for one `Intl` rejects.
   const intl = <T>(make: (tag: string) => T): T => {
@@ -341,9 +350,14 @@ export const humanize = (
       n: digits(exclude.length),
     });
 
+  if (moved) parts["moved"] = fill(pick(w.movedDates, plural.select(moved)), { n: digits(moved) });
+
   if (terse) return Object.values(parts).filter(Boolean).join(" · ");
 
-  return fill(w.order ?? order, parts)
+  // NOTE: A locale's own `order` may have no `{moved}`, it then comes last.
+  const template = w.order ?? order;
+
+  return fill(template.includes("{moved}") ? template : `${template} {moved}`, parts)
     .replace(/ {2,}/g, " ")
     .replace(/^ | $/g, "");
 };

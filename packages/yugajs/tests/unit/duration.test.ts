@@ -14,7 +14,7 @@ import dayjsDuration from "dayjs/plugin/duration.js";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { inspect, packed, isNode } from "./helpers.js";
 import { durationInput, durationObject, wallClock } from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
@@ -1894,6 +1894,28 @@ describe("toISOString without an exponent", () => {
     );
     expect(yuga.duration("-PT0.000000001S").toString()).toBe("-PT0.000000001S");
     expect(yuga.duration({ seconds: 1e-7 }).format("s")).toBe("0.0000001");
+  });
+});
+
+// NOTE: The global is gone, as without a polyfill: a stub of `undefined` would give a `TypeError`.
+const withoutTemporal = () => {
+  const { Temporal: temporal } = globalThis;
+
+  Reflect.deleteProperty(globalThis, "Temporal");
+  onTestFinished(() => {
+    globalThis.Temporal = temporal;
+  });
+};
+
+describe("toTemporal without Temporal", () => {
+  it("should throw a ReferenceError", () => {
+    const amount = yuga.duration(5, "day");
+    const invalid = yuga.duration(NaN, "day");
+
+    withoutTemporal();
+
+    expect(() => amount.toTemporal()).toThrow(ReferenceError);
+    expect(invalid.toTemporal()).toBeNull();
   });
 });
 

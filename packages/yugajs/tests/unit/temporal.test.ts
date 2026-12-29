@@ -1386,12 +1386,11 @@ describe("Nanoseconds", () => {
         const end = instance.endOf(unit);
 
         expect(exact(start) % 1_000_000n).toBe(0n);
-        expect(exact(end) % 1_000_000n).toBe(0n);
+        expect((exact(end) + 1n) % 1_000_000n).toBe(0n);
         expect(instance.isSame(start, unit)).toBe(true);
         expect(start.isSameOrBefore(instance)).toBe(true);
-        // NOTE: The nanoseconds of the last millisecond are in the unit.
-        expect(end.add(999_999, "ns").isSame(instance, unit)).toBe(true);
-        expect(end.add(1, "ms").isAfter(instance, unit)).toBe(true);
+        expect(end.isSame(instance, unit)).toBe(true);
+        expect(end.add(1, "ns").isAfter(instance, unit)).toBe(true);
       }
     }
   );

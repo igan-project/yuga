@@ -757,8 +757,11 @@ class Duration {
     );
     dayAdd = dayCarry ? up : 0;
 
+    // NOTE: Outside the `try`: without `Temporal` this throws, rather than giving `null`.
+    const temporal = Temporal.Duration;
+
     try {
-      return Temporal.Duration.from({
+      return temporal.from({
         years: d["y"] || 0,
         months: d["M"] || 0,
         weeks: d["w"] || 0,

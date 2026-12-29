@@ -42,6 +42,11 @@ export default <yuga.RecurrencePack>{
       other: "עם {n} תאריכים נוספים",
     },
     excludeDates: { one: "ללא תאריך אחד", two: "ללא שני תאריכים", other: "ללא {n} תאריכים" },
+    movedDates: {
+      one: "עם תאריך אחד שהוזז",
+      two: "עם שני תאריכים שהוזזו",
+      other: "עם {n} תאריכים שהוזזו",
+    },
     and: "",
     ordinal: { D: "{n}", other: "ה-{n}" },
   },

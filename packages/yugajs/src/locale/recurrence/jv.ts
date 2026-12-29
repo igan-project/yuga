@@ -26,6 +26,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "minggu diwiwiti ing dina {day}",
     extraDates: "kanthi {n} tanggal tambahan",
     excludeDates: "ora kalebu {n} tanggal",
+    movedDates: "kanthi {n} tanggal dipindhah",
     and: "",
     ordinal: { D: "dina kaping {n}", other: "kaping {n}" },
   },

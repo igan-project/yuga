@@ -726,8 +726,8 @@ const bounds = (
   ];
 };
 
-// NOTE: Where the unit after the one of `date` begins. `endOf` stops at `.999`, a millisecond short
-// of it, and a microsecond or nanosecond is added to its start.
+// NOTE: Where the unit after the one of `date` begins. The end's millisecond is the last one before
+// it, and a microsecond or nanosecond is added to its start.
 const following = (date: yugaType.Yuga<Id>, start: yugaType.Yuga<Id>, unit: string): Moment => {
   const short = factoryOf(date).$.unit(unit);
 

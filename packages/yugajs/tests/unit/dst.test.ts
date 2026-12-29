@@ -7,7 +7,7 @@ import { locales } from "@/addons/locales/index.js";
 import { preciseDiff } from "@/addons/precise-diff/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { yuga as base } from "@/index.js";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { defineDstSuite } from "./dst-checks.js";
 import { useSystemZone } from "./helpers.js";
 
@@ -151,15 +151,15 @@ describe("DST regressions", () => {
     // NOTE: UTC, not the offsets: `Z` rounds the offsets in seconds (+00:12:12 and +00:09:21).
     expect(before.format("HH:mm:ss.SSS")).toBe("23:59:59.999");
     expect(before.startOf("minute").toISOString()).toBe("1891-03-15T23:46:48.000Z");
-    expect(before.endOf("minute").toISOString()).toBe("1891-03-15T23:47:47.999Z");
+    expect(before.endOf("minute").toISOString()).toBe("1891-03-15T23:47:47.999999999Z");
     expect(after.format("HH:mm:ss.SSS")).toBe("23:57:39.000");
     expect(after.startOf("minute").toISOString()).toBe("1891-03-15T23:47:48.000Z");
     // NOTE: The second 23:57 ends 51 seconds after the transition (from 23:57:09).
-    expect(after.endOf("minute").toISOString()).toBe("1891-03-15T23:48:38.999Z");
+    expect(after.endOf("minute").toISOString()).toBe("1891-03-15T23:48:38.999999999Z");
     expect(after.startOf("minute").endOf("minute").valueOf()).toBe(after.endOf("minute").valueOf());
     // NOTE: The hour doesn't change: from 23:00 to the end of the second 23:59, 2 min 51 s longer.
     expect(after.startOf("hour").toISOString()).toBe("1891-03-15T22:47:48.000Z");
-    expect(after.endOf("hour").toISOString()).toBe("1891-03-15T23:50:38.999Z");
+    expect(after.endOf("hour").toISOString()).toBe("1891-03-15T23:50:38.999999999Z");
     expect(before.startOf("hour").valueOf()).toBe(after.startOf("hour").valueOf());
   });
 
@@ -188,7 +188,7 @@ describe("DST regressions", () => {
     expect(yuga.tz("1912-01-01T00:16:08Z", zone).startOf("minute").toISOString()).toBe(
       "1912-01-01T00:16:08.000Z"
     );
-    expect(before.endOf("hour").toISOString()).toBe("1912-01-01T00:16:07.999Z");
+    expect(before.endOf("hour").toISOString()).toBe("1912-01-01T00:16:07.999999999Z");
     expect(instance.isSame(before, "hour")).toBe(false);
   });
 
@@ -298,5 +298,24 @@ describe("yuga.$.offsetWindow", () => {
     for (let index = 0; index < 10; index++) yuga.$.offsetWindow(0, `Mars/${index}`);
     expect(set.mock.calls.filter(([key]) => String(key).startsWith("Mars/"))).toEqual([]);
     set.mockRestore();
+  });
+});
+
+// NOTE: The global is gone, as without a polyfill: a stub of `undefined` would give a `TypeError`.
+const withoutTemporal = () => {
+  const { Temporal: temporal } = globalThis;
+
+  Reflect.deleteProperty(globalThis, "Temporal");
+  onTestFinished(() => {
+    globalThis.Temporal = temporal;
+  });
+};
+
+describe("offsetWindow without Temporal", () => {
+  it("should throw a ReferenceError for a named time zone", () => {
+    withoutTemporal();
+
+    // NOTE: A casing no other test uses, core keeps the time zones it has read by their text.
+    expect(() => yuga.$.offsetWindow(0, "aNtArCtIcA/tRoLl")).toThrow(ReferenceError);
   });
 });

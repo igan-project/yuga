@@ -183,16 +183,20 @@ export const createUtils = (settings: Settings): yuga.Utils => {
     calendar: { id: "iso8601" },
     isoWallOf: <yuga.Utils["isoWallOf"]>isoWallOf,
     offsetWindow(epoch: number, timeZone: string): readonly [number, number, number] {
-      try {
-        // NOTE: A copy, core's windows are cached. Whole milliseconds, as core's epochs.
-        // NOTE: Not an empty id, core's key for a system zone `Temporal` doesn't read, whose windows
-        // are one millisecond wide (a walk of transitions would never end).
-        if (!timeZone) return [NaN, NaN, NaN];
+      // NOTE: `""` for an unknown time zone. Without `Temporal` a named one throws core's
+      // `ReferenceError` rather than giving `NaN`, the polyfill is missing. Not UTC, whose rules
+      // work without it.
+      // NOTE: Never an empty id to `offsetWindowOf`, core's key for a system zone `Temporal` doesn't
+      // read, whose windows are one millisecond wide (a walk of transitions would never end).
+      const id = timeZone == "UTC" || zoneIdOf(timeZone) ? timeZone : "";
 
-        return [...offsetWindowOf(Math.trunc(epoch), timeZone)];
-      } catch {
-        return [NaN, NaN, NaN];
-      }
+      if (id)
+        try {
+          // NOTE: A copy, core's windows are cached. Whole milliseconds, as core's epochs.
+          return [...offsetWindowOf(Math.trunc(epoch), id)];
+        } catch {}
+
+      return [NaN, NaN, NaN];
     },
     // NOTE: A `Map` typed per constructor (`yuga.Handlers`), the cast goes through `unknown`: a `Map` has
     // one value type for every key.

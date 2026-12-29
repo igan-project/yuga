@@ -38,6 +38,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "(tosaíonn an tseachtain {day})",
     extraDates: "le {n} dáta breise",
     excludeDates: "gan {n} dáta",
+    movedDates: "{n} dáta bogtha",
     and: "",
     ordinal: "{n}ú",
   },

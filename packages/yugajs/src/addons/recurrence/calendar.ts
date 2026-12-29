@@ -73,8 +73,9 @@ const keep = (owner: object, id: string, build: () => Calendar): Calendar => {
   return calendar;
 };
 
-// NOTE: `globalThis.Temporal` is read when called (a polyfill may arrive later), no type declares it.
-const PlainDate = () => (<{ Temporal: typeof Temporal }>globalThis).Temporal.PlainDate;
+// NOTE: `Temporal` is read when called (a polyfill may arrive later). Without it this is core's
+// `ReferenceError`, read outside the `try`s below.
+const PlainDate = () => Temporal.PlainDate;
 
 const dayOf = (instance: yugaType.Yuga) => Math.floor(instance.$e / 864e5);
 
@@ -129,9 +130,11 @@ export const calendarOf = (
         if (!(num >= 1 && num <= 13)) return false;
 
         if (temporal === undefined) {
+          const dates = PlainDate();
+
           try {
             // NOTE: Temporal knows the calendar, or throws for it (an id of a custom calendar).
-            PlainDate().from({ year: 2024, month: 1, day: 1, calendar: canonical });
+            dates.from({ year: 2024, month: 1, day: 1, calendar: canonical });
             temporal = true;
           } catch {
             temporal = false;
@@ -147,9 +150,11 @@ export const calendarOf = (
             found = false;
 
             // NOTE: Temporal rejects a month code the calendar never has, in the year it doesn't.
+            const dates = PlainDate();
+
             for (let year = 1600; !found && year <= 2400; year++) {
               try {
-                PlainDate().from(
+                dates.from(
                   { year, monthCode, day: 1, calendar: canonical },
                   { overflow: "reject" }
                 );

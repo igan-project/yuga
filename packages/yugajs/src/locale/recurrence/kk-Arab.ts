@@ -34,6 +34,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "اپتا {day} كۇنى باستالادى",
     extraDates: "{n} قوسىمشا كۇنمەن",
     excludeDates: "{n} كۇندى قوسپاعاندا",
+    movedDates: "{n} اۋىستىرىلعان كۇنمەن",
     and: "",
     ordinal: { many: "{n}-شى", other: "{n}-ءشى" },
   },
