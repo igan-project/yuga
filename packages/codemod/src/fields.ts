@@ -272,6 +272,7 @@ export const rewriteFields = ({
     // NOTE: A value read from the same field of a date is in its range.
     const same =
       field.set !== undefined &&
+      field.add !== "day" &&
       isMember(value) &&
       nameOf(value.property) === field.property &&
       field.read === undefined &&
@@ -389,42 +390,178 @@ export const rewriteFields = ({
   };
 
   /**
+   * The number `node` is known to be: a literal, a text of one, or a const of the file.
+   */
+  const known = (path: ASTPath<Node>, node: Loose): number | undefined => {
+    const text = textOf(node);
+    if (text !== undefined) {
+      return /^-?\d+$/.test(text) ? Number(text) : undefined;
+    }
+    if (node.type !== "Identifier") {
+      return numberOf(node);
+    }
+    const declarator = bindingOf(path, node.name)?.parent;
+    return declarator?.node.type === "VariableDeclarator" &&
+      declarator.parent.node.kind === "const" &&
+      declarator.node.init != null
+      ? numberOf(declarator.node.init)
+      : undefined;
+  };
+
+  /**
+   * Whether `value` is the field of a date as yugajs reads it.
+   */
+  const reads = (path: ASTPath<Node>, value: Loose, property: string): boolean =>
+    isMember(value) && nameOf(value.property) === property && isDate(path, value.object);
+
+  const clamped = (path: ASTPath<Node>, unit: string): void =>
+    flag(
+      path,
+      "field-range",
+      `Day.js rolls a ${unit} past its range over, yugajs clamps it (and a text is not added to): check this value.`
+    );
+
+  /**
+   * A month of Day.js's object or array, counted from 1.
+   */
+  const month = (path: ASTPath<Node>, value: Loose): { next: Loose; index?: number } => {
+    // NOTE: `d.month()` is `d.month - 1` by now.
+    if (
+      value.type === "BinaryExpression" &&
+      value.operator === "-" &&
+      numberOf(value.right) === 1 &&
+      reads(path, value.left, "month")
+    ) {
+      return { next: value.left };
+    }
+    const index = known(path, value);
+    const fits = index !== undefined && Number.isInteger(index) && index >= 0 && index <= 11;
+    if (!fits) {
+      clamped(path, "month");
+    }
+    const next = textOf(value) !== undefined && index !== undefined ? literal(index) : value;
+    return { next: plus(next, 1), index: fits ? index : undefined };
+  };
+
+  /**
+   * Flags a day of the month that is not in every month it can be in.
+   */
+  const day = (path: ASTPath<Node>, value: Loose, inMonth?: number, year?: number): void => {
+    const last =
+      inMonth === undefined
+        ? 28
+        : new Date(Date.UTC(year ?? 2023, inMonth + 1, 0)).getUTCDate();
+    const number = known(path, value);
+    const fits =
+      number === undefined
+        ? last === 31 && reads(path, value, "day")
+        : Number.isInteger(number) && number >= 1 && number <= last;
+    if (!fits) {
+      clamped(path, "day");
+    }
+  };
+
+  /**
    * The object Day.js's `objectSupport` reads, in yugajs's keys and months. `add` has no months to
    * shift.
    */
-  const keys = (path: ASTPath<Node>, object: Loose, amounts: boolean): void => {
+  const keys = (path: ASTPath<Node>, object: Loose, mode: "input" | "set" | "add"): void => {
+    const found: { property: Loose; key: string }[] = [];
     for (const property of object.properties) {
       if (!/^(Object)?Property$/.test(property.type) || property.computed) {
-        if (!amounts) {
+        if (mode !== "add") {
           flag(
             path,
             "field-object",
-            "months are 1 to 12 and the day of the month is `day` in yugajs's objects, check what is spread into this one."
+            "months are 1 to 12 and the day of the month is `day` in yugajs's objects, months from 0 in Day.js's: check what is spread into this one."
           );
         }
         continue;
       }
-      const key = nameOf(property.key) ?? textOf(property.key) ?? "";
-      const rename = (name: string): void => {
-        property.key = j.identifier(name);
-        property.shorthand = false;
-        change();
-      };
+      found.push({ property, key: nameOf(property.key) ?? textOf(property.key) ?? "" });
+    }
+    const rename = (property: Loose, name: string): void => {
+      property.key = j.identifier(name);
+      property.shorthand = false;
+      change();
+    };
+    if (mode === "add") {
+      if (found.some(({ key }) => dateKeys.has(key))) {
+        flag(
+          path,
+          "field-object",
+          'Day.js adds milliseconds for a "date" key, yugajs has no such unit: use `day` or `millisecond`, whichever is meant.'
+        );
+      }
+      return;
+    }
+    let inMonth: number | undefined;
+    let year: number | undefined;
+    for (const { property, key } of found) {
+      if (monthKeys.has(key)) {
+        const { next, index } = month(path, property.value);
+        inMonth = index;
+        rename(property, "month");
+        property.value = next;
+      } else if (/^(y|years?)$/.test(key)) {
+        year = known(path, property.value);
+      }
+    }
+    for (const { property, key } of found) {
+      const value = property.value;
+      const time = /^(hour|minute|second|millisecond|ms|[hms])s?$/.test(key)
+        ? fields[unitOf(key) ?? ""]
+        : undefined;
       if (dateKeys.has(key)) {
-        rename("day");
-      } else if (amounts) {
-        continue;
-      } else if (monthKeys.has(key)) {
-        const value = plus(property.value, 1);
-        rename("month");
-        property.value = value;
+        day(path, value, inMonth, year);
+        rename(property, "day");
       } else if (weekdayKeys.has(key)) {
         flag(
           path,
           "field-object",
           `"${key}" is the day of the month in yugajs's objects, the weekday in Day.js's set() (and nothing when parsing).`
         );
+      } else if (time !== undefined) {
+        // NOTE: Parsing rolls a time over in both, set() clamps it.
+        const number = numberOf(value);
+        const [min, max] = time.set as readonly [number, number];
+        if (
+          mode === "set" &&
+          !reads(path, value, time.property) &&
+          !(number !== undefined && number >= min && number <= max)
+        ) {
+          clamped(path, time.property);
+        }
+      } else if (key === "month" || monthKeys.has(key) || /^(y|years?)$/.test(key)) {
+        continue;
+      } else {
+        flag(
+          path,
+          "field-object",
+          `check the key "${key}": months are 1 to 12 and the day of the month is \`day\` in yugajs's objects.`
+        );
       }
+    }
+  };
+
+  /**
+   * An array of Day.js's `arraySupport`: the month is the second, the day the third.
+   */
+  const items = (path: ASTPath<Node>, array: Loose): void => {
+    const [year, value, third] = array.elements;
+    if (array.elements.some((item: Loose) => item?.type === "SpreadElement")) {
+      flag(path, "field-array", "yugajs's arrays have months from 1, Day.js's months from 0.");
+      return;
+    }
+    let inMonth: number | undefined;
+    if (value) {
+      const { next, index } = month(path, value);
+      inMonth = index;
+      array.elements[1] = next;
+      change();
+    }
+    if (third) {
+      day(path, third, inMonth, year ? known(path, year) : undefined);
     }
   };
 
@@ -440,15 +577,9 @@ export const rewriteFields = ({
       (isMember(callee) && nameOf(callee.property) === "utc" && onFactory(path, callee.object))
     ) {
       if (first?.type === "ObjectExpression") {
-        keys(path, first, false);
+        keys(path, first, "input");
       } else if (first?.type === "ArrayExpression") {
-        const month = first.elements[1];
-        if (first.elements.some((item: Loose) => item?.type === "SpreadElement")) {
-          flag(path, "field-array", "months are 1 to 12 in yugajs's arrays, from 0 in Day.js's.");
-        } else if (month) {
-          first.elements[1] = plus(month, 1);
-          change();
-        }
+        items(path, first);
       }
       continue;
     }
@@ -490,7 +621,7 @@ export const rewriteFields = ({
       (method === "add" || method === "subtract") &&
       first?.type === "ObjectExpression"
     ) {
-      keys(path, first, true);
+      keys(path, first, "add");
       continue;
     }
 
@@ -522,7 +653,7 @@ export const rewriteFields = ({
       values = args.slice(1);
     } else if (method === "set" && args.length === 1 && dated) {
       if (first.type === "ObjectExpression") {
-        keys(path, first, false);
+        keys(path, first, "set");
       } else {
         flag(
           path,
