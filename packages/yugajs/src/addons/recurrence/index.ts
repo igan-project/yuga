@@ -5876,7 +5876,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const entries = [...byDate.values()].toSorted((a, b) => a.date!.$e - b.date!.$e);
       const made = madeOf(
         recurrence,
-        entries.map(({ date }) => date!.$e).filter((at) => !extra.has(at))
+        entries.map(({ date }) => date!.$e).filter((at) => !extra.has(at) || excluded.has(at))
       );
       const named = new Map<number, yugaType.Yuga<Id>>();
       // NOTE: The occurrences of the new pattern that have their entry, one at most.
@@ -5968,6 +5968,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
           kept.set(day.$e, entry);
         }
+      }
+
+      // NOTE: An excluded extra date keeps its moment, which stays out: its occurrence of the
+      // pattern, if it has one, is excluded above.
+      for (const date of exclude) {
+        if (extra.has(date.$e)) out.push(move(date));
       }
 
       const added: yugaType.Yuga<Id>[] = [];

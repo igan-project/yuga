@@ -10809,3 +10809,18 @@ describe("without Temporal", () => {
     expect(rule.between("2024-05-15", "2024-05-30")).toHaveLength(3);
   });
 });
+
+describe("a date in both dates and exclude that the pattern makes", () => {
+  it("should stay excluded in another zone, across a clock change", () => {
+    const day = "2024-03-15 09:00";
+    const rule = yuga.recurrence(
+      { frequency: "daily", count: 90, dates: [day], exclude: [day] },
+      yuga.tz("2024-01-01 09:00", "Europe/London")
+    );
+    const moved = rule.tz("America/Havana");
+
+    expect(rule.all().filter(({ M, D }) => M === 2 && D === 15)).toEqual([]);
+    expect(moved.all().filter(({ M, D }) => M === 2 && D === 15)).toEqual([]);
+    expect(moved.count()).toBe(rule.count());
+  });
+});
