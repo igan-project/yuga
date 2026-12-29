@@ -10022,6 +10022,25 @@ const epoch = (date: yugaType.Yuga) => date.valueOf();
 const inOrder = (dates: number[]) => dates.toSorted((a, b) => a - b);
 
 describe("overrides and exclude in another time zone", () => {
+  it("should keep an excluded occurrence with its own length that the new zone's pattern loses", () => {
+    const rule = yuga
+      .recurrence(
+        {
+          frequency: "daily",
+          byMonthDay: [1],
+          count: 6,
+          exclude: ["2024-04-01 00:30"],
+          overrides: [{ date: "2024-04-01 00:30", duration: "PT2H" }],
+        },
+        yuga.tz("2024-01-01 00:30", "Europe/London")
+      )
+      .tz("America/Havana");
+    const day = yuga.tz("2024-04-01 00:30", "Europe/London");
+
+    expect(rule.contains(day)).toBe(true);
+    expect(rule.duration(day)?.toISOString()).toBe("PT2H");
+  });
+
   const zones = ["America/New_York", "UTC", "Asia/Tokyo", "Pacific/Auckland", "Europe/London"];
   const everyWeek = Array.from({ length: 52 }, (_, week) => week);
 

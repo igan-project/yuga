@@ -888,7 +888,9 @@ declare module "yugajs" {
        * cancelled, moved or resized in the new zone too. A moved start and the dates of `dates`
        * keep their moment. Where the pattern itself changes, so that the occurrence no longer
        * exists (a rule on the 31st that the change takes to the 30th), its original moment stays
-       * excluded and a moved or resized occurrence stays as one of `dates`.
+       * excluded and a moved or resized occurrence stays as one of `dates`. A length alone is
+       * dropped there if another occurrence is cancelled at that moment or has a length of its own.
+       * One of `dates` takes place even at the moment of a cancelled occurrence.
        *
        * @param keepLocalTime - Keep the wall clock of every date (a 09:00 rule stays at 09:00).
        */
@@ -5878,8 +5880,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const day = there ?? move(date);
         const moved = movers.has(own);
 
-        // NOTE: The date of one that is lost stays out, unless its moment is another's.
-        if ((excluded.has(date.$e) || (missing && moved)) && !(missing && taken.has(day.$e))) {
+        // NOTE: The date of one that is lost stays out, unless its moment is another's. One with a
+        // length of its own takes place, also when it's excluded.
+        if (missing ? (moved || !own.start) && !taken.has(day.$e) : excluded.has(date.$e)) {
           out.push(day);
           gone.add(day.$e);
         }
