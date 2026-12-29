@@ -846,3 +846,27 @@ describe("an object, its duration and the end of an interval of it", () => {
     expect(start.add({ days: 0, ns: 0 })).toBe(start);
   });
 });
+
+describe("half nanoseconds added to dates", () => {
+  const exact = base.with(inputs, duration);
+  const start = exact.utc("2024-05-15T10:00:00Z");
+
+  it("should round away from zero in every form", () => {
+    for (const [amount, unit, plural, text] of [
+      [2.5, "ns", "nanoseconds", "10:00:00.000000003"],
+      [-2.5, "ns", "nanoseconds", "09:59:59.999999997"],
+      [1.0005, "us", "microseconds", "10:00:00.000001001"],
+      [-1.0005, "us", "microseconds", "09:59:59.999998999"],
+    ] as const) {
+      const expected = `2024-05-15T${text}Z`;
+
+      expect(start.add(amount, unit).toISOString()).toBe(expected);
+      expect(start.add({ [plural]: amount }).toISOString()).toBe(expected);
+      expect(start.add(exact.duration(amount, unit)).toISOString()).toBe(expected);
+      expect(start.add(amount, unit).subtract(amount, unit).valueOf()).toBe(start.valueOf());
+      expect(start.add(amount, unit).subtract(amount, unit).toISOString()).toBe(
+        start.toISOString()
+      );
+    }
+  });
+});

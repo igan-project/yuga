@@ -2215,3 +2215,67 @@ describe("nanoseconds added to a number with a fraction", () => {
     expect(short.clone().as("ns")).toBe(1000001);
   });
 });
+
+describe("microseconds and nanoseconds of every kind of input", () => {
+  const exact = core.with(duration).duration;
+  const inputs = [
+    0,
+    5,
+    -5,
+    1.5,
+    NaN,
+    Infinity,
+    5n,
+    "5",
+    "-1.5",
+    "",
+    "x",
+    "PT1S",
+    null,
+    true,
+    false,
+    undefined,
+    {},
+    { seconds: 1 },
+    Temporal.Duration.from("PT1S"),
+    exact(5),
+  ];
+
+  it("should be valid and invalid the same as milliseconds", () => {
+    for (const input of inputs) {
+      for (const [unit, size] of [
+        ["us", 1e3],
+        ["ns", 1e6],
+      ] as const) {
+        const value = <number>(<yugaType.DurationInput>input);
+        const ms = exact(value, "ms").as("ms");
+        const expected = [ms / size, (7 + ms / size) * 1, 7 - ms / size];
+        const actual = [
+          exact(value, unit).as("ms"),
+          exact(7).add(value, unit).as("ms"),
+          exact(7).subtract(value, unit).as("ms"),
+        ];
+
+        expect([input, unit, actual.map((n) => n.toFixed(5))]).toEqual([
+          input,
+          unit,
+          expected.map((n) => n.toFixed(5)),
+        ]);
+      }
+    }
+  });
+});
+
+describe("half nanoseconds of durations", () => {
+  const exact = core.with(duration);
+
+  it("should round away from zero", () => {
+    for (const sign of [1, -1]) {
+      expect(exact.duration(2.5 * sign, "ns").as("ns")).toBe(3 * sign);
+      expect(exact.duration({ nanoseconds: 2.5 * sign }).as("ns")).toBe(3 * sign);
+      expect(exact.duration(1.0005 * sign, "us").as("ns")).toBe(
+        Math.sign(sign) * Math.round(1.0005 * 1000)
+      );
+    }
+  });
+});

@@ -10701,3 +10701,15 @@ describe("recurrence contains with microseconds and lengths of their own", () =>
     expect(rule("PT30M", "PT0S").contains(yuga.utc("2024-05-14 09:00"))).toBe(true);
   });
 });
+
+describe("recurrence intervals of a range reversed by nanoseconds", () => {
+  const rule = core
+    .with(recurrence, durations, intervalAddon)
+    .recurrence("DTSTART:20240513T090000Z\nDURATION:PT1H\nRRULE:FREQ=DAILY;COUNT=3");
+  const moment = core.utc("2024-05-14 09:30");
+
+  it("should have none", () => {
+    expect(rule.intervals(moment.add(2, "ns"), moment.add(1, "ns"))).toEqual([]);
+    expect(rule.intervals(moment.add(1, "ns"), moment.add(2, "ns"))).toHaveLength(1);
+  });
+});

@@ -2801,10 +2801,27 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       $q(date: yugaType.Parsable<Id> | undefined, up?: boolean): number {
         if (!this.$r) return NaN;
 
-        // NOTE: perf, an instance is its own moment.
-        const moment = factory.isYuga(date) ? date : factory.tz(date, this.options.start.$z);
+        const moment = this.$mt(date);
 
         return moment.$e + (up && moment.$n ? 1 : 0);
+      }
+
+      // NOTE: perf, an instance is its own moment.
+      $mt(date: yugaType.Parsable<Id> | undefined): yugaType.Yuga<Id> {
+        return <yugaType.Yuga<Id>>(
+          (factory.isYuga(date) ? date : factory.tz(date, this.options.start.$z))
+        );
+      }
+
+      // NOTE: Whether a range ends before it starts within one millisecond, which `$q` doesn't tell.
+      // For the interval addon.
+      $rv(from: yugaType.Parsable<Id>, to: yugaType.Parsable<Id>): boolean {
+        if (!this.$r) return false;
+
+        const start = this.$mt(from);
+        const end = this.$mt(to);
+
+        return start.$e === end.$e && start.$n > end.$n;
       }
 
       duration(date?: yugaType.Parsable<Id>): yugaType.RuleDuration<Id> | null {

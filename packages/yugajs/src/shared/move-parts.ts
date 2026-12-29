@@ -70,6 +70,10 @@ const moveDate = (instance: yuga.Yuga, years: number, months: number, days: numb
   return days === 0 ? instance : instance.add(days, "d");
 };
 
+// NOTE: The nearest whole number, a half away from zero (`Math.round` takes it up), so what is added
+// is subtracted as it was.
+export const roundOut = (value: number): number => Math.trunc(value + (value % 1));
+
 /**
  * An instance moved by the parts of a duration (by short unit, `sign` -1 subtracts them): the date
  * by the whole years, months, weeks and days, the wall clock resolved once at the new date
@@ -94,7 +98,8 @@ export const moveParts = (
   const ns = d["ns"] || 0;
   // NOTE: Whole milliseconds, and apart from them what is below one: one number would lose it.
   let time = Math.trunc(us / 1e3) + Math.trunc(ns / 1e6);
-  let below = ((us % 1e3) * 1e3 + (ns % 1e6)) / 1e6;
+  // NOTE: In nanoseconds.
+  let below = (us % 1e3) * 1e3 + (ns % 1e6);
 
   for (const part of [
     msOf(d["h"] || 0, 36e5),
@@ -103,10 +108,10 @@ export const moveParts = (
     d["ms"] || 0,
   ]) {
     time += Math.trunc(part);
-    below += part - Math.trunc(part);
+    below += (part - Math.trunc(part)) * 1e6;
   }
 
-  const nanoseconds = Math.round(below * 1e6 * sign) || 0;
+  const nanoseconds = roundOut(below * sign) || 0;
   const y = (d["y"] || 0) * sign;
   const M = (d["M"] || 0) * sign;
   const w = (d["w"] || 0) * sign;

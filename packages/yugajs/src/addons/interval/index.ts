@@ -1445,7 +1445,10 @@ const wire = (rule: object): void => {
     ) {
       const [from, to, inclusive] = rangeOf(a, b, c);
       const query = <
-        yugaType.Recurrence & { $q: (date: yugaType.Parsable<Id>, up?: boolean) => number }
+        yugaType.Recurrence & {
+          $q: (date: yugaType.Parsable<Id>, up?: boolean) => number;
+          $rv: (from: yugaType.Parsable<Id>, to: yugaType.Parsable<Id>) => boolean;
+        }
       >this;
       // NOTE: The bounds in whole milliseconds, a date with microseconds or nanoseconds is between
       // two, `$q` gives the one the bound takes.
@@ -1468,7 +1471,9 @@ const wire = (rule: object): void => {
       // `inclusive`) and starts before its end, so the first occurrence that can is one duration
       // before the range, and a day more when it has days (they are nominal: a DST change or a
       // skipped day makes them longer than 24 hours). `NaN` (a date it can't read) ends it at once.
-      if ((!span && !own) || !(query.$q(from) <= query.$q(to))) return result;
+      if ((!span && !own) || !(query.$q(from) <= query.$q(to)) || query.$rv(from, to)) {
+        return result;
+      }
 
       const [days, ms] = span ?? [0, 0];
       // NOTE: Only compared with the end of an interval, never read as a date.

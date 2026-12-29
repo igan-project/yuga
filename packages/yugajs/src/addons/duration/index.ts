@@ -6,7 +6,7 @@ import {
   unitWords,
   type RelativeTimeNumeric,
 } from "../../shared/relative-words.js";
-import { moveParts, msOf } from "../../shared/move-parts.js";
+import { moveParts, msOf, roundOut } from "../../shared/move-parts.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -433,6 +433,17 @@ const exactSeconds = (text: string, parts: Parts): Parts | undefined => {
   };
 };
 
+// NOTE: The number of an amount of a unit, `NaN` for what has none.
+const amountOf = (value: yugaType.DurationInput | undefined, factory: yugaType.Factory): number =>
+  typeof value === "number"
+    ? value
+    : // NOTE: `null` and a boolean aren't numbers here (core's `number` reads them as 0 and 1); a
+      // `DurationObject` has no number, which `Number` reads as `NaN` too, but a
+      // `Temporal.Duration`'s `valueOf` throws.
+      value === null || typeof value === "boolean" || isTemporal(value)
+      ? NaN
+      : factory.$.number(<string | Duration | undefined>value);
+
 /**
  * The milliseconds of a number of a unit (`NaN` for an unknown unit, `null` and a boolean, a bigint
  * is its number).
@@ -444,18 +455,7 @@ const scaled = (
   value: yugaType.DurationInput | undefined,
   key: string | null,
   factory: yugaType.Factory
-): number =>
-  msOf(
-    typeof value === "number"
-      ? value
-      : // NOTE: `null` and a boolean aren't numbers here (core's `number` reads them as 0 and 1); a
-        // `DurationObject` has no number, which `Number` reads as `NaN` too, but a
-        // `Temporal.Duration`'s `valueOf` throws.
-        value === null || typeof value === "boolean" || isTemporal(value)
-        ? NaN
-        : factory.$.number(<string | Duration | undefined>value),
-    key ? lengths[key]! : NaN
-  );
+): number => msOf(amountOf(value, factory), key ? lengths[key]! : NaN);
 
 /**
  * The nominal (calendar) days of milliseconds of a unit (by short unit): days and weeks have them,
@@ -503,7 +503,7 @@ class Duration {
       // NOTE: A duration has no microseconds or nanoseconds parts, they are milliseconds (and `read`
       // balances them).
       input = <number>(
-        (key === null ? finer(input, factory.$.unit(unit)) : scaled(input, key, factory))
+        (key === null ? finer(input, factory, factory.$.unit(unit)) : scaled(input, key, factory))
       );
       nominal = nominalOf(key, input);
     }
@@ -534,7 +534,7 @@ class Duration {
 
     // NOTE: From whole nanoseconds, 1.002003 milliseconds times 1000 is 1002.0029999999999.
     if (short === "us" || short === "ns")
-      return Math.round(this.$ms * 1e6) / (short === "us" ? 1e3 : 1);
+      return roundOut(this.$ms * 1e6) / (short === "us" ? 1e3 : 1);
 
     return this.$ms / <number>lengths[short === "D" ? "d" : short!];
   }
@@ -630,7 +630,7 @@ class Duration {
     } else if (ms || ns) {
       // NOTE: Whole seconds and nanoseconds apart, one number would lose the last digits.
       let whole = Math.trunc(s) + Math.trunc(ms / 1e3);
-      let rest = Math.round((s % 1) * 1e9 + (ms % 1e3) * 1e6 + ns);
+      let rest = roundOut((s % 1) * 1e9 + (ms % 1e3) * 1e6 + ns);
 
       whole += Math.trunc(rest / 1e9);
       rest %= 1e9;
@@ -717,7 +717,7 @@ class Duration {
     // integer division, so `369.999999...` microseconds carry instead of leaving 1000 nanoseconds.
     const milliseconds = time[3]! + spill;
     const wholeMs = truncate(milliseconds);
-    const rest = Math.round((milliseconds - wholeMs) * 1e6) + (d["ns"] || 0);
+    const rest = roundOut((milliseconds - wholeMs) * 1e6 + (d["ns"] || 0));
     const carry = truncate(rest / 1e6);
     let dayAdd = 0;
 
@@ -950,16 +950,17 @@ class Finer {
 // NOTE: `NaN` for an unknown unit.
 const finer = (
   input: yugaType.DurationInput | undefined,
+  factory: yugaType.Factory,
   unit: string | null | undefined
 ): Finer | number => {
   if (unit !== "us" && unit !== "ns") return NaN;
 
-  const number = Number(input);
+  const number = amountOf(input, factory);
   const per = unit === "us" ? 1e3 : 1e6;
 
   return new Finer({
     ms: Math.trunc(number / per),
-    ns: Math.round((number % per) * (1e6 / per)),
+    ns: roundOut((number % per) * (1e6 / per)),
   });
 };
 
