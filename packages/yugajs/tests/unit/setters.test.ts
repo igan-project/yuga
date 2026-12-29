@@ -34,7 +34,7 @@ const withFields = (
 ): string | null => {
   try {
     return date
-      .with(<Temporal.ZonedDateTimeLikeObject>values, {
+      .with(values, {
         overflow,
         offset: "prefer",
         disambiguation: "compatible",
@@ -84,6 +84,8 @@ const zones = [
   "-09:30",
 ];
 
+const to = (value: Temporal.PlainDate | null) => value?.toString() ?? null;
+
 describe("set()", () => {
   test.prop([moment, fc.constantFrom(...zones), anyFields], { numRuns: 1000 })(
     "should set fields the same as Temporal's `with`, constrained and rejected",
@@ -107,17 +109,20 @@ describe("set()", () => {
         .chain((name) => fc.tuple(fc.constant(name), fieldValues[name]!)),
     ],
     { numRuns: 1000 }
-  )("should set one field by name the same as an object of it", (nanoseconds, zone, [name, to]) => {
-    const temporal = Temporal.Instant.fromEpochNanoseconds(nanoseconds).toZonedDateTimeISO(zone);
-    const unit = <"hour">name;
+  )(
+    "should set one field by name the same as an object of it",
+    (nanoseconds, zone, [name, value]) => {
+      const temporal = Temporal.Instant.fromEpochNanoseconds(nanoseconds).toZonedDateTimeISO(zone);
+      const unit = <"hour">name;
 
-    expect(written(all(temporal).set(unit, to))).toBe(
-      withFields(temporal, { [name]: to }, "constrain")
-    );
-    expect(written(all(temporal).set(unit, to, { overflow: "reject" }))).toBe(
-      withFields(temporal, { [name]: to }, "reject")
-    );
-  });
+      expect(written(all(temporal).set(unit, value))).toBe(
+        withFields(temporal, { [name]: value }, "constrain")
+      );
+      expect(written(all(temporal).set(unit, value, { overflow: "reject" }))).toBe(
+        withFields(temporal, { [name]: value }, "reject")
+      );
+    }
+  );
 
   test.prop(
     [
@@ -147,7 +152,7 @@ describe("set()", () => {
     const temporal = Temporal.Instant.fromEpochNanoseconds(nanoseconds)
       .toZonedDateTimeISO("Europe/London")
       .withCalendar(calendar);
-    const date = all(temporal.withCalendar("iso8601")).chronology(<"hebrew">calendar);
+    const date = all(temporal.withCalendar("iso8601")).chronology(calendar);
     const fields = year === undefined ? rest : { ...rest, year: temporal.year + year };
 
     if (!Object.keys(fields).length) return;
@@ -170,7 +175,7 @@ describe("set()", () => {
     const temporal = Temporal.Instant.fromEpochNanoseconds(nanoseconds)
       .toZonedDateTimeISO("UTC")
       .withCalendar(calendar);
-    const date = all(temporal.withCalendar("iso8601")).chronology(<"hebrew">calendar);
+    const date = all(temporal.withCalendar("iso8601")).chronology(calendar);
     const fields = years === undefined ? { monthCode } : { monthCode, year: temporal.year + years };
 
     expect(written(date.set(<never>fields))).toBe(withFields(temporal, fields, "constrain"));
@@ -191,7 +196,7 @@ describe("set()", () => {
       base
         .with(setters)
         .utc("2024-05-15")
-        .set(<"month">"monthCode", <number>(<unknown>"M02"))
+        .set(<"month">"monthCode", <number>(<string | number>"M02"))
         .isValid()
     ).toBe(false);
   });
@@ -210,7 +215,6 @@ describe("set()", () => {
   it.each(days)("should set the day of the week, of the year and the week of %s", (text) => {
     const plain = Temporal.PlainDate.from(text);
     const date = all.utc(text);
-    const to = (value: Temporal.PlainDate | null) => value?.toString() ?? null;
     const day = (value: ReturnType<typeof all.utc>) =>
       value.$v ? value.format("YYYY-MM-DD") : null;
     const weeksInYear = Temporal.PlainDate.from({
@@ -357,7 +361,7 @@ describe("set()", () => {
       "monthCode",
       "daysInMonth",
     ]) {
-      expect(() => ((<Record<string, unknown>>(<unknown>date))[name] = 1)).toThrow(TypeError);
+      expect(() => Object.assign(date, { [name]: 1 })).toThrow(TypeError);
     }
     expect(date.format("YYYY-MM-DD HH:mm")).toBe("2024-05-15 10:20");
   });

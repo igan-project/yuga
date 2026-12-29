@@ -60,7 +60,7 @@ describe("Factory", () => {
     const date = base("2024-05-15 10:20");
 
     expect(date.quarter).toBe(2);
-    expect((<{ week?: unknown }>(<unknown>date)).week).toBeUndefined();
+    expect(Reflect.get(date, "week")).toBeUndefined();
   });
 
   describe("Options", () => {
@@ -296,7 +296,7 @@ describe("augment", () => {
 
           Object.defineProperty(Class.prototype, "daysInMonth", {
             configurable: true,
-            get(this: unknown) {
+            get(this: object) {
               return <number>own.get!.call(this) + 1000;
             },
           });

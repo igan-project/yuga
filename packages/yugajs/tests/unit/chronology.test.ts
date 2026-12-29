@@ -2712,7 +2712,7 @@ describe("nanoseconds in another calendar", () => {
 });
 
 describe("The fields in every calendar", () => {
-  const calendars = <const>[
+  const calendarIds = <const>[
     "iso8601",
     "gregory",
     "buddhist",
@@ -2731,14 +2731,14 @@ describe("The fields in every calendar", () => {
     [
       fc.integer({ min: Date.UTC(1900, 0, 1), max: Date.UTC(2090, 0, 1) }),
       fc.constantFrom("UTC", "America/New_York", "Asia/Kolkata", "Pacific/Chatham"),
-      fc.constantFrom(...calendars),
+      fc.constantFrom(...calendarIds),
     ],
     { numRuns: 400 }
-  )("should be Temporal's", (epoch, zone, calendar) => {
-    const temporal = Temporal.Instant.fromEpochMilliseconds(epoch)
-      .toZonedDateTimeISO(zone)
+  )("should be Temporal's", (instant, timeZone, calendar) => {
+    const temporal = Temporal.Instant.fromEpochMilliseconds(instant)
+      .toZonedDateTimeISO(timeZone)
       .withCalendar(calendar);
-    const date = base.with(chronology, dayOfYear).tz(epoch, zone).chronology(calendar);
+    const date = base.with(chronology, dayOfYear).tz(instant, timeZone).chronology(calendar);
     const fields = <const>[
       "year",
       "month",

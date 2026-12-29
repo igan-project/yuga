@@ -28,7 +28,7 @@ export const settingsOf = ($: object): Settings =>
 /**
  * Whether any of the fields (names with a space between) is given.
  */
-export const hasAny = (values: Values, names: string): boolean =>
+const hasAny = (values: Values, names: string): boolean =>
   names.split(" ").some((name) => values[name] !== undefined);
 
 /**
@@ -45,7 +45,7 @@ const moveTo = (
   max: number,
   reject: boolean
 ): yuga.Yuga | null => {
-  const read = (of: yuga.Yuga): number => (<Values>(<unknown>of))[name]!;
+  const read = (of: yuga.Yuga): number => (<yuga.Yuga & Values>of)[name]!;
   const at = read(date);
   const moved = (to: number): yuga.Yuga => date.add((to - at) * step, "day");
   let to = Math.min(value, max);
@@ -91,7 +91,7 @@ export const localeWeekSetting: Setting = (date, value, values, reject) => {
 
   delete values["dayOfWeek"];
 
-  const at = (<Values>(<unknown>week))["localeDayOfWeek"]! - 1;
+  const at = (<yuga.Yuga & Values>week)["localeDayOfWeek"]! - 1;
   const days = (at + Math.min(dayOfWeek, 7) - week.dayOfWeek + 7) % 7;
 
   return week.add(days - at, "day");
@@ -103,4 +103,4 @@ export const localeWeekSetting: Setting = (date, value, values, reject) => {
 export const localeDayOfWeekSetting: Setting = (date, value, values, reject) =>
   hasAny(values, "day dayOfWeek") || (value > 7 && reject)
     ? null
-    : date.add(Math.min(value, 7) - (<Values>(<unknown>date))["localeDayOfWeek"]!, "day");
+    : date.add(Math.min(value, 7) - (<yuga.Yuga & Values>date)["localeDayOfWeek"]!, "day");

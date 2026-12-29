@@ -570,7 +570,7 @@ describe("an object of several units", () => {
         .toZonedDateTimeISO(zone)
         .withCalendar(id)
         .add({ ...rest, months: months + 3 * quarters }).epochMilliseconds;
-      const instance = factory.tz(start, zone).chronology(id as "iso8601");
+      const instance = factory.tz(start, zone).chronology(id);
 
       expect(instance.add(amounts).valueOf()).toBe(expected);
       expect(instance.subtract(negated(amounts)).valueOf()).toBe(expected);
@@ -586,7 +586,7 @@ describe("an object of several units", () => {
     ],
     { numRuns: 300 }
   )("should add fractions as a duration and an interval of them do", (zone, id, start, values) => {
-    const instance = factory.tz(start, zone).chronology(id as "iso8601");
+    const instance = factory.tz(start, zone).chronology(id);
     const expected = instance.add(factory.duration(values)).valueOf();
 
     expect(instance.add(values).valueOf()).toBe(expected);

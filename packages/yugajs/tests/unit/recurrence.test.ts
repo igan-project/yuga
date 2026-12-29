@@ -1652,7 +1652,7 @@ describe("Semantics", () => {
           of.next();
           of.previous("9999-01-01");
           of.between("2024-01-01", "9999-01-01");
-          of.count;
+          String(of.count);
         })
       ).toBeLessThanOrEqual(6);
       // NOTE: The start of `includeStart` and `dates` are still occurrences.
@@ -10697,7 +10697,7 @@ const withoutTemporal = () => {
 const on15 = (moved: AnyRule) =>
   moved
     .all()
-    .filter(({ month, day }) => month === 3 && day === 15)
+    .filter((date) => date.month === 3 && date.day === 15)
     .map((date) => [date.toISOString(), moved.duration(date)?.toISOString()]);
 
 describe("text dates of a rule in the system's zone, with a default zone", () => {
@@ -10876,8 +10876,8 @@ describe("a date in both dates and exclude that the pattern makes", () => {
     );
     const moved = rule.tz("America/Havana");
 
-    expect(rule.all().filter(({ month, day }) => month === 3 && day === 15)).toEqual([]);
-    expect(moved.all().filter(({ month, day }) => month === 3 && day === 15)).toEqual([]);
+    expect(rule.all().filter((date) => date.month === 3 && date.day === 15)).toEqual([]);
+    expect(moved.all().filter((date) => date.month === 3 && date.day === 15)).toEqual([]);
     expect(moved.count).toBe(rule.count);
   });
 });

@@ -75,7 +75,7 @@ export const get: Addon<undefined, "get"> = defineAddon<undefined, "get">((_, { 
       // NOTE: An unknown unit, or the field of an addon the factory lacks, is `NaN`.
       const name = fieldOf(uglyUnit);
 
-      return (name ? (<Partial<Record<string, number>>>(<unknown>this))[name] : NaN) ?? NaN;
+      return (name ? (<yuga.Yuga & Partial<Record<string, number>>>this)[name] : NaN) ?? NaN;
     }
   );
 });

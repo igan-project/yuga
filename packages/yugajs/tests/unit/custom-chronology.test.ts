@@ -666,9 +666,9 @@ describe("customChronology installed with others", () => {
       expect(lib(taxYear, { chronology: "fiscal-445" }).year).toBeNaN();
       // NOTE: An instance in the ISO or a custom calendar is fine.
       expect(lib(plain, { chronology: "fiscal-445" }).format("YYYY-MM-DD")).toBe("2024-08-15");
-      expect(
-        lib(plain.chronology(<never>"fiscal-445"), { chronology: "fiscal-445" }).isValid()
-      ).toBe(true);
+      expect(lib(plain.chronology("fiscal-445"), { chronology: "fiscal-445" }).isValid()).toBe(
+        true
+      );
     }
   );
 
@@ -784,16 +784,14 @@ describe("customChronology installed with others", () => {
     const lib = await isolated({ thirteen });
 
     for (let day = 0; day < 364; day += 14) {
-      const month = lib(base * 864e5 + day * 864e5, { zone: "UTC" }).chronology(<never>"thirteen");
+      const month = lib(base * 864e5 + day * 864e5, { zone: "UTC" }).chronology("thirteen");
 
       expect(month.format("MMMM MMM")).not.toContain("undefined");
     }
 
-    expect(
-      lib("2024-12-20", { zone: "UTC" })
-        .chronology(<never>"thirteen")
-        .format("M MMMM")
-    ).toBe("13 13");
+    expect(lib("2024-12-20", { zone: "UTC" }).chronology("thirteen").format("M MMMM")).toBe(
+      "13 13"
+    );
   });
 });
 
@@ -879,14 +877,14 @@ describe("customChronology registrations and years", () => {
   });
 
   it("should write the sign of a negative era year apart from its digits", () => {
-    const date = utc("2024-08-12").chronology(<never>"fiscal-neg");
+    const date = utc("2024-08-12").chronology("fiscal-neg");
 
     expect(date.format("yyyy")).toBe("-0005");
     expect(date.format("YYYY N")).toBe("2024 Fiscal Year");
   });
 
   it("should count years of 10 months", () => {
-    const date = utc("2024-08-12").chronology(<never>"decimal");
+    const date = utc("2024-08-12").chronology("decimal");
 
     expect(date.add(1, "year").diff(date, "year")).toBe(1);
     expect(date.add(10, "month").diff(date, "years")).toBe(1);
@@ -906,9 +904,7 @@ describe("customChronology registrations and years", () => {
       ["decimal", 10],
       ["thirteen", 13],
     ] as const) {
-      const date = utc("2024-01-01")
-        .chronology(<never>id)
-        .set("month", months);
+      const date = utc("2024-01-01").chronology(id).set("month", months);
       const end = date.endOf("quarter");
 
       expect(date.format("YYYY-MM-DD Q")).toBe(`2024-${months}-01 4`);
@@ -923,7 +919,7 @@ describe("customChronology registrations and years", () => {
   });
 
   it("should count years of 13 months", () => {
-    const date = utc("2024-01-01").chronology(<never>"thirteen");
+    const date = utc("2024-01-01").chronology("thirteen");
 
     expect(date.add(12, "month").diff(date, "year")).toBe(0);
     expect(date.add(12, "month").year).toBe(2024);
@@ -932,18 +928,14 @@ describe("customChronology registrations and years", () => {
   });
 
   it("should keep the other counts of the year difference", () => {
-    const date = utc("2024-08-12").chronology(<never>"decimal");
+    const date = utc("2024-08-12").chronology("decimal");
 
     // NOTE: The exact one counts ISO years, a plain or invalid other is read, an invalid
     // instance is `NaN`.
     expect(date.add(1, "year").diff(date, "year", { exact: true })).toBeLessThan(1);
     expect(date.diff("2023-08-12", "year")).toBeGreaterThanOrEqual(0);
     expect(date.diff(NaN, "year")).toBeNaN();
-    expect(
-      yuga(NaN)
-        .chronology(<never>"decimal")
-        .diff(date, "year")
-    ).toBeNaN();
+    expect(yuga(NaN).chronology("decimal").diff(date, "year")).toBeNaN();
     expect(utc("2025-08-12").diff(utc("2024-08-12"), "year")).toBe(1);
   });
 });
@@ -1123,7 +1115,7 @@ describe("customChronology hardening", () => {
         .chronology(<never>"Persian")
         .format("YYYY-MM-DD")
     ).toBe("2024-08-15");
-    expect(own("2024-08-12", { zone: "UTC" }).chronology(<never>"persian").year).toBe(2024);
+    expect(own("2024-08-12", { zone: "UTC" }).chronology("persian").year).toBe(2024);
   });
 
   it("should count years near the end of the range", () => {

@@ -585,16 +585,19 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
 
     const override = (
       name: string,
-      get: (instance: Instance, calendar: NonNullable<ReturnType<typeof pick>>) => unknown
+      get: (
+        instance: Instance,
+        calendar: NonNullable<ReturnType<typeof pick>>
+      ) => number | string | boolean | null
     ) => {
-      const before = <PropertyDescriptor>propertyOf(prototype, name);
+      const inherited = <PropertyDescriptor>propertyOf(prototype, name);
 
       Object.defineProperty(prototype, name, {
         configurable: true,
-        get(this: Instance): unknown {
+        get(this: Instance): number | string | boolean | null {
           const calendar = pick(this.$k);
 
-          return calendar ? get(this, calendar) : before.get!.call(this);
+          return calendar ? get(this, calendar) : inherited.get!.call(this);
         },
       });
     };

@@ -38,7 +38,7 @@ const noop = () => {};
 
 // NOTE: `daysInMonth` is a getter, one a class doesn't have is its parent's.
 const addToDaysInMonth = (yugaClass: yugaType.YugaClass, added: number, read?: () => void) => {
-  let at = <object>(<unknown>yugaClass.prototype);
+  let at: object = yugaClass.prototype;
 
   while (!Object.getOwnPropertyDescriptor(at, "daysInMonth")) at = Object.getPrototypeOf(at);
 

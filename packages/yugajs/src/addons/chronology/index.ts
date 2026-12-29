@@ -1281,8 +1281,8 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     prototype.chronology = function (this: Instance, id: string) {
       // NOTE: An unknown calendar is ignored, the copy keeps the instance's.
-      return Yuga.create(this.$e, this.$z, this.$l, canonical(<string>id) || this.$k, this.$n);
-    } as yuga.Yuga<Id>["chronology"];
+      return Yuga.create(this.$e, this.$z, this.$l, canonical(id) || this.$k, this.$n);
+    };
 
     // NOTE: An unknown calendar is ignored, the result is the same factory.
     factory.chronology = ((id?: string) =>
@@ -1303,7 +1303,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return id && id !== this.$k
         ? Yuga.create(this.$e, this.$z, (<Instance>result).$l, id, this.$n)
         : result;
-    } as yuga.Yuga<Id>["locale"];
+    };
 
     factory.locale = <yuga.Factory<Id>["locale"]>(
       ((

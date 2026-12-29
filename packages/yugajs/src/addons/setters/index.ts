@@ -126,7 +126,7 @@ const valuesOf = (object: object | null, settings: Settings): Values | null => {
 
   // NOTE: A plain object, another realm's too (its `Object.prototype` has no prototype), as inputs
   // reads one.
-  const type: (Function & { prototype?: unknown }) | undefined = object.constructor;
+  const type: (Function & { prototype?: object | null }) | undefined = object.constructor;
 
   if (type && type !== Object && Object.getPrototypeOf(type.prototype ?? type) !== null)
     return null;
@@ -152,7 +152,7 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
   (_, { prototype, create }, { $ }) => {
     // NOTE: An addon with a field of its own says how it is set (`shared/set-field.ts`), in
     // whatever order the addons are installed in.
-    const settings = ((<{ settings?: Settings }>(<unknown>$)).settings ??= Object.create(null));
+    const settings = ((<typeof $ & { settings?: Settings }>$).settings ??= Object.create(null));
 
     const derive = (
       instance: yuga.Yuga,
@@ -198,9 +198,10 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
 
           if (!moved.$v) return false;
 
-          const code = (<{ monthCode?: string }>(<unknown>instance)).monthCode;
+          const code = (<yuga.Yuga & { monthCode?: string }>instance).monthCode;
 
-          if (reject && (<{ monthCode?: string }>(<unknown>moved)).monthCode !== code) return false;
+          if (reject && (<yuga.Yuga & { monthCode?: string }>moved).monthCode !== code)
+            return false;
 
           M = wallOf(moved)[1];
         }
@@ -255,15 +256,15 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
 
         const next: yuga.Yuga | null =
           name === "dayOfWeek"
-            ? date.add(limit(v[name]!, 1, 7, reject) - date.dayOfWeek, "day")
-            : settings[name]!(date, v[name]!, v, reject);
+            ? date.add(limit(v[name], 1, 7, reject) - date.dayOfWeek, "day")
+            : settings[name]!(date, v[name], v, reject);
 
         if (!next?.$v) return false;
 
         date = next;
       }
 
-      if (date) [y, M, D] = <[number, number, number]>(<unknown>wallOf(date));
+      if (date) [y, M, D] = wallOf(date);
 
       wall[0] = y;
       wall[1] = M;
@@ -335,15 +336,16 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
         if (!this.$v) return this;
 
         // NOTE: A `String` object has its methods, it is a unit.
-        if (typeof unit === "object" && !(<{ toLowerCase?: unknown } | null>unit)?.toLowerCase) {
+        if (
+          typeof unit === "object" &&
+          !(<{ toLowerCase?: () => string } | null>unit)?.toLowerCase
+        ) {
           const values = valuesOf(unit, settings);
 
           return values ? setAll(this, values, <yuga.SetOptions | undefined>value) : invalid(this);
         }
 
-        const name =
-          fieldOf(<string>(<unknown>unit)) ??
-          (<string>(<unknown>unit) in settings ? <string>(<unknown>unit) : null);
+        const name = fieldOf(<string>unit) ?? (<string>unit in settings ? <string>unit : null);
 
         if (!name) return invalid(this);
 
@@ -352,11 +354,11 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
         const time = clock[name];
 
         if (time) {
-          const number = toNumber(<number>value);
+          const number = toNumber(value);
           const [, max, short] = time;
 
           if (number >>> 0 === number && number <= max) {
-            const epoch = this.$e + (number - (<Values>(<unknown>this))[name]!) * lengths[short]!;
+            const epoch = this.$e + (number - (<yuga.Yuga & Values>this)[name]!) * lengths[short]!;
 
             if (sameWindow(this, epoch, epoch, 0)) return derive(this, epoch);
           }

@@ -1134,7 +1134,7 @@ const part = (duration: Duration, key: string): number =>
 /**
  * The milliseconds within the second and the nanoseconds below them, `NaN` when invalid.
  */
-const subseconds = (duration: Duration): [ms: number, ns: number] => {
+const fraction = (duration: Duration): [ms: number, ns: number] => {
   if (!duration.isValid()) return [NaN, NaN];
   // NOTE: perf, most are whole milliseconds, their parts aren't read.
   if (!duration.$e && Math.trunc(duration.$ms) === duration.$ms) return [duration.$ms % 1e3, 0];
@@ -1153,10 +1153,10 @@ const getter = (name: string, get: (duration: Duration) => number): void => {
   });
 };
 
-getter("milliseconds", (duration) => subseconds(duration)[0]);
+getter("milliseconds", (duration) => fraction(duration)[0]);
 // NOTE: `+ 0` turns `-0` into `0`.
-getter("microseconds", (duration) => Math.trunc(subseconds(duration)[1] / 1e3) + 0);
-getter("nanoseconds", (duration) => Math.trunc(subseconds(duration)[1] % 1e3) + 0);
+getter("microseconds", (duration) => Math.trunc(fraction(duration)[1] / 1e3) + 0);
+getter("nanoseconds", (duration) => Math.trunc(fraction(duration)[1] % 1e3) + 0);
 
 // NOTE: The other fields (`hours`) and the totals (`asHours()`) come from the list of units.
 for (const [key, plural] of units) {

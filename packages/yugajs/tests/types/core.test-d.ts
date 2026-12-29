@@ -253,7 +253,7 @@ day.clone();
 // @ts-expect-error -- yugajs/addons/get.
 day.get();
 // @ts-expect-error -- yugajs/addons/get.
-day.get("month") - 1;
+String(day.get("month"));
 // @ts-expect-error -- yugajs/addons/setters.
 day.set("month", 1);
 day.add(1, "month").subtract(2, "weeks");
@@ -840,37 +840,37 @@ test("a factory is a callback of an array of values", () => {
 test("types, every field is readonly", () => {
   const instance = yuga();
   // @ts-expect-error -- read-only.
-  instance.year = instance.year;
+  instance.year = 1;
   // @ts-expect-error -- read-only.
-  instance.month = instance.month;
+  instance.month = 1;
   // @ts-expect-error -- read-only.
-  instance.day = instance.day;
+  instance.day = 1;
   // @ts-expect-error -- read-only.
-  instance.dayOfWeek = instance.dayOfWeek;
+  instance.dayOfWeek = 1;
   // @ts-expect-error -- read-only.
-  instance.hour = instance.hour;
+  instance.hour = 1;
   // @ts-expect-error -- read-only.
-  instance.minute = instance.minute;
+  instance.minute = 1;
   // @ts-expect-error -- read-only.
-  instance.second = instance.second;
+  instance.second = 1;
   // @ts-expect-error -- read-only.
-  instance.millisecond = instance.millisecond;
+  instance.millisecond = 1;
   // @ts-expect-error -- read-only.
-  instance.microsecond = instance.microsecond;
+  instance.microsecond = 1;
   // @ts-expect-error -- read-only.
-  instance.nanosecond = instance.nanosecond;
+  instance.nanosecond = 1;
   // @ts-expect-error -- read-only.
-  instance.quarter = instance.quarter;
+  instance.quarter = 1;
   // @ts-expect-error -- read-only.
-  instance.daysInMonth = instance.daysInMonth;
+  instance.daysInMonth = 1;
   // @ts-expect-error -- read-only.
-  instance.offset = instance.offset;
+  instance.offset = "";
   // @ts-expect-error -- read-only.
-  instance.timeZoneId = instance.timeZoneId;
+  instance.timeZoneId = "";
   // @ts-expect-error -- read-only.
-  instance.calendarId = instance.calendarId;
+  instance.calendarId = "";
   // @ts-expect-error -- read-only.
-  instance.localeName = instance.localeName;
+  instance.localeName = "";
 });
 
 test("types, core has no addon's field", () => {

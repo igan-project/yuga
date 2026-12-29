@@ -540,13 +540,13 @@ describe("Temporal", () => {
           const set = instance.set("day", day);
 
           // NOTE: A day below 1 is none, one past the end is the month's last (`with`).
-          if (day < 1) expect(set.isValid()).toBe(false);
-          else {
-            const expected = before.toPlainDateTime().with({ day }).toZonedDateTime(zone);
+          expect(set.isValid()).toBe(day >= 1);
+          if (day < 1) continue;
 
-            expect(set.$e).toBe(expected.epochMilliseconds);
-            expect(fieldsOf(set)).toEqual(temporalFieldsOf(expected));
-          }
+          const expected = before.toPlainDateTime().with({ day }).toZonedDateTime(zone);
+
+          expect(set.$e).toBe(expected.epochMilliseconds);
+          expect(fieldsOf(set)).toEqual(temporalFieldsOf(expected));
         }
       }
     });

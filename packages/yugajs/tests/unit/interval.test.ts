@@ -2683,7 +2683,7 @@ describe("Bad input", () => {
         if (!Object.getOwnPropertyDescriptor(prototype, name)!.get) continue;
 
         for (const receiver of [value, invalid])
-          expect(() => (<Record<string, unknown>>(<unknown>receiver))[name]).not.toThrow();
+          expect(() => Reflect.get(receiver, name)).not.toThrow();
         expect(() => Object.assign(value, { [name]: 1 })).toThrow(TypeError);
       }
     });

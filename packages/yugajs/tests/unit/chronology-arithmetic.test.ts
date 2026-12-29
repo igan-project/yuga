@@ -244,16 +244,16 @@ describe.each(
     // NOTE: Far past the range (see `webkit`).
     fc.pre(trusted(zoned) && (!webkit || Math.abs(value) < 100_000));
     // NOTE: A month or day below 1 is none, `with` keeps the offset where it's valid.
-    const expected =
+    const result =
       unit !== "year" && value < 1
         ? NaN
         : attempt(() => zoned.with({ [unit]: value }, { offset: "prefer" }).epochMilliseconds);
 
     // NOTE: Temporal's `with` throws for the earliest date's own wall clock in a zone west of UTC
     // (the day before the range's first day), there the instance stays.
-    fc.pre(!(Number.isNaN(expected) && epoch === -8.64e15));
+    fc.pre(!(Number.isNaN(result) && epoch === -8.64e15));
 
-    expect(+date.set(unit, value)).toBe(expected);
+    expect(+date.set(unit, value)).toBe(result);
   });
 
   test.prop([anyEpoch, zone, arb.unit(["y", "q", "M", "w", "d"])], { numRuns: 300 })(

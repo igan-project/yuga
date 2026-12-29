@@ -67,10 +67,8 @@ describe("dayOfYear", () => {
         const date = yuga(value).set("dayOfYear", day);
 
         // NOTE: A day past the year's last is the last, one below 1 is none.
-        if (day < 1) {
-          expect(date.isValid()).toBe(false);
-          continue;
-        }
+        expect(date.isValid()).toBe(day >= 1);
+        if (day < 1) continue;
 
         const moved = plain
           .with({ month: 1, day: 1 })

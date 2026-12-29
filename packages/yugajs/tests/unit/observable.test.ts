@@ -1392,8 +1392,8 @@ describe("subscribe", () => {
         const day = utcDay();
         const { calls } = watch(day);
 
-        day.year;
-        day.month - 1;
+        String(day.year);
+        String(day.month);
         day.format("YYYY-MM-DD");
         day.valueOf();
         day.toISOString();

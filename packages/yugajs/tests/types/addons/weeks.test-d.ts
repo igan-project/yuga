@@ -32,7 +32,7 @@ export const chained: number = day.add(1, "day").weekOfYear;
 export const sameFactory: number = factory("2024-05-15").add(1, "day").localeWeekYear;
 
 // @ts-expect-error -- the weeks addon is not installed on the plain factory.
-yuga().localeDayOfWeek - 1;
+String(yuga().localeDayOfWeek);
 // @ts-expect-error -- nor `week`.
 void yuga().weekOfYear;
 // @ts-expect-error -- nor `isoWeeksInYear`.

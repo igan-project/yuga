@@ -12,7 +12,7 @@ export const propertyOf = (target: object, name: string): PropertyDescriptor | u
 
     if (property)
       return coreMethods[name] && Object.getPrototypeOf(at) === Object.prototype
-        ? { ...property, get: <() => unknown>coreMethods[name].f }
+        ? { ...property, get: <() => number | string | boolean | null>coreMethods[name].f }
         : property;
   }
 
