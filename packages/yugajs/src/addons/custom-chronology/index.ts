@@ -428,7 +428,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       // NOTE: Truncated the same as core: the year and month it lands on.
       const by = (current: number, times: number) => Math.trunc(current + value * times) - current;
       const years = unit === "y" ? by(instance.year, 1) : 0;
-      const months = unit === "y" ? 0 : by(instance.month, unit === "q" ? 3 : 1);
+      const months = unit === "y" ? 0 : by(instance.month - 1, unit === "q" ? 3 : 1);
 
       if (!own || !(Math.abs(years * 12 + months) < 1e8)) return NaN;
       if (!years && !months) return instance.$e;
@@ -621,7 +621,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         type === "era"
           ? names?.eras?.[own?.era ?? ""]
           : (style === "short" && names?.monthsShort ? names.monthsShort : names?.months)?.[
-              instance.month
+              instance.month - 1
             ];
 
       // NOTE: Never `Intl`'s, it ignores a calendar it doesn't know (the locale's own is used).
