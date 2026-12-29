@@ -99,7 +99,8 @@ describe("weeks addon", () => {
               expected.isoWeek(),
               expected.isoWeekYear(),
               expected.weekYear(),
-              expected.isoWeeksInYear(),
+              // NOTE: Of the week's year (as `yearOfWeek`), Day.js counts the calendar year's.
+              dayjs(`${expected.isoWeekYear()}-06-01`).isoWeeksInYear(),
             ],
           });
         }
@@ -113,16 +114,16 @@ describe("weeks addon", () => {
         const actual = yuga(`${day} 10:20`).locale(name);
         const expected = dayjs(`${day} 10:20`).locale(name);
 
-        for (const value of [-8, -1, 0, 1, 3, 6, 7, 9]) {
+        // NOTE: Within the week, a value past it is the last day (as Temporal's `with` clamps).
+        for (const value of [1, 3, 6, 7]) {
           expect([
-            +actual.weekday(value),
+            +actual.set("localeDayOfWeek", value),
             +actual.set("dayOfWeek", value),
-            +actual.set("weekOfYear", value),
-          ]).toEqual([
-            +expected.weekday(value),
-            +expected.isoWeekday(value),
-            +expected.isoWeek(value),
-          ]);
+          ]).toEqual([+expected.weekday(value - 1), +expected.isoWeekday(value)]);
+        }
+
+        for (const value of [1, 9, 30, 52]) {
+          expect(+actual.set("weekOfYear", value)).toBe(+expected.isoWeek(value));
         }
       }
     }
@@ -130,10 +131,10 @@ describe("weeks addon", () => {
 
   it("should keep the time and the locale, and not change the instance", () => {
     const instance = yuga("2024-12-30 10:20:30.040").locale("en-gb");
-    const moved = instance.weekday(6);
+    const moved = instance.set("localeDayOfWeek", 7);
 
     expect(moved.format("YYYY-MM-DD HH:mm:ss.SSS")).toBe("2025-01-05 10:20:30.040");
-    expect(moved.locale()).toBe("en-gb");
+    expect(moved.localeName).toBe("en-gb");
     expect(instance.format("YYYY-MM-DD")).toBe("2024-12-30");
   });
 
@@ -160,11 +161,11 @@ describe("weeks addon", () => {
   it("should be invalid for an invalid instance", () => {
     const invalid = yuga("nope");
 
-    expect(invalid.localeDayOfWeek - 1).toBeNaN();
+    expect(invalid.localeDayOfWeek).toBeNaN();
     expect(invalid.dayOfWeek).toBeNaN();
     expect(invalid.yearOfWeek).toBeNaN();
     expect(invalid.localeWeekYear).toBeNaN();
-    expect(invalid.weekday(1).isValid()).toBe(false);
+    expect(invalid.set("localeDayOfWeek", 1).isValid()).toBe(false);
     expect(invalid.set("weekOfYear", 1).isValid()).toBe(false);
   });
 
