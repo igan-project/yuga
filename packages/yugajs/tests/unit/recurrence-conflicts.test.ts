@@ -3642,7 +3642,7 @@ describe("conflicts of rules with overrides", () => {
         expect(calculated.at!.valueOf()).toBe(generated.at!.valueOf());
       } else expect(calculated.conflict).toBe(false);
     },
-    30_000
+    import.meta.env["MUTATION"] ? 120_000 : 30_000
   );
 
   it("should use an occurrence's own length, longer and shorter", () => {

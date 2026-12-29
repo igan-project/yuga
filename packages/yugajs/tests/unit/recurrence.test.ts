@@ -2930,7 +2930,7 @@ END:VEVENT`
         expect(rule.contains(moment)).toBe(inside);
       }
     },
-    30_000
+    import.meta.env["MUTATION"] ? 120_000 : 30_000
   );
 });
 

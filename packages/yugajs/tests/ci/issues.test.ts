@@ -15,11 +15,14 @@ import {
   parseJUnit,
   pickMilestone,
   plan,
+  planSteps,
   post,
   remember,
+  stepFailures,
   summaryKey,
   summaryMarker,
   type Action,
+  type FailedStep,
   type Failure,
   type Job,
 } from "../../../../.circleci/issues.ts";
@@ -533,5 +536,160 @@ describe("pickMilestone", () => {
         ?.title
     ).toBe("v0.4.0");
     expect(pickMilestone([milestone("v0.1.0-alpha.0")])).toBeNull();
+  });
+});
+
+// NOTE: The shape of job 26873 (`nightly-browser`, API v1.1): its tests passed, and the step of the
+// published types was stopped for printing nothing.
+const silent: FailedStep = {
+  name: "Published Types, Every Setup 📦",
+  failed: null,
+  timedout: true,
+  infrastructure_fail: null,
+  exit_code: null,
+  run_time_millis: 603_931,
+  output:
+    "\u001B[1m RUN \u001B[22m v5.1.2 /root/project/packages/yugajs\r\n\r\nToo long with no output (exceeded 10m0s): context deadline exceeded\r\n",
+};
+const browser = {
+  name: "nightly-browser",
+  url: "https://app.circleci.com/jobs/26873",
+  status: "failed",
+  steps: [silent],
+};
+const exited = (name: string, output: string): FailedStep => ({
+  name,
+  failed: true,
+  exit_code: 1,
+  output,
+});
+const inBrowser: Failure = { ...failure("a"), project: "browser (chromium)" };
+const failLine =
+  "\u001B[41m FAIL \u001B[49m \u001B[43m browser (chromium) \u001B[49m tests/unit/diff.test.ts > a\r\n";
+
+describe("stepFailures", () => {
+  it("should report a step stopped for printing nothing, and open an issue for it", () => {
+    const found = stepFailures(browser, []);
+
+    expect(found).toEqual([
+      {
+        job: "nightly-browser",
+        url: browser.url,
+        step: silent.name,
+        why: "printed nothing for 10m0s",
+        log: " RUN  v5.1.2 /root/project/packages/yugajs\nToo long with no output (exceeded 10m0s): context deadline exceeded",
+        replay: null,
+      },
+    ]);
+
+    const [action] = planSteps(found, job, new Map());
+
+    expect(action).toMatchObject({
+      type: "create",
+      title: `Nightly: ${silent.name} printed nothing for 10m0s in nightly-browser`,
+      labels: ["bug", "nightly"],
+    });
+    expect(action?.body).toContain("CircleCI pipeline 42.");
+  });
+
+  it("should comment on the step's open issue rather than open another", () => {
+    const open = new Map<string, number>();
+    const [first] = planSteps(stepFailures(browser, []), job, open);
+
+    remember(open, first!, 9);
+
+    expect(planSteps(stepFailures(browser, []), { ...job, pipeline: 43 }, open)).toMatchObject([
+      { type: "comment", issue: 9 },
+    ]);
+  });
+
+  it("should leave a step that its failing tests explain to their issues", () => {
+    const steps = [exited("Test Chromium, Shuffled 🧭", failLine), silent];
+
+    expect(stepFailures({ ...browser, steps }, [inBrowser]).map(({ step }) => step)).toEqual([
+      silent.name,
+    ]);
+  });
+
+  it("should report a step that fails on something else, whatever tests failed", () => {
+    const step = exited(
+      "Edge Cases of the Generators 🎯",
+      "Replay: pnpm test:edge-cases\r\nCannot find module\r\n"
+    );
+
+    expect(stepFailures({ ...browser, steps: [step] }, [inBrowser])).toMatchObject([
+      { step: step.name, why: "exited with code 1", replay: "pnpm test:edge-cases" },
+    ]);
+    expect(
+      stepFailures({ ...browser, steps: [exited("Test", failLine)] }, [
+        { ...inBrowser, kind: "flaky" },
+      ])
+    ).toHaveLength(1);
+  });
+
+  it("should take a failing test's line in another project for its own, and no other test's", () => {
+    const node = exited(
+      "Fixtures Match Node.js 🟢",
+      failLine.replace("browser (chromium)", "node")
+    );
+    const other = exited("Fixtures", `${node.output} FAIL  node  tests/unit/diff.test.ts > b\n`);
+
+    expect(stepFailures({ ...browser, steps: [node] }, [inBrowser])).toEqual([]);
+    expect(stepFailures({ ...browser, steps: [other] }, [inBrowser])).toHaveLength(1);
+  });
+
+  it("should report nothing of a job that was cancelled or succeeded", () => {
+    for (const status of ["canceled", "success"])
+      expect(stepFailures({ ...browser, status }, [])).toEqual([]);
+  });
+
+  it("should report a failed job with no failed step, unless its tests say why", () => {
+    const lost = { ...browser, status: "infrastructure_fail", steps: [] };
+
+    expect(stepFailures(lost, [])).toMatchObject([{ why: "ended as infrastructure_fail" }]);
+    expect(stepFailures(lost, [inBrowser])).toEqual([]);
+  });
+
+  it("should open one issue for more steps than the limit", () => {
+    const steps = Array.from({ length: 11 }, (_, index) => ({
+      ...stepFailures(browser, [])[0]!,
+      job: `nightly-${index}`,
+    }));
+    const actions = planSteps(steps, job, new Map());
+
+    expect(actions).toMatchObject([
+      { type: "create", title: "Nightly: 11 job steps fail at once" },
+    ]);
+
+    const open = new Map<string, number>();
+
+    remember(open, actions[0]!, 3);
+
+    expect(planSteps(steps, job, open)).toMatchObject([{ type: "comment", issue: 3 }]);
+  });
+});
+
+describe("a test that passed and printed a warning", () => {
+  const message = 'yugajs: this factory has no packs for "en-gb"';
+
+  it("should not count, in CircleCI's results or in a JUnit report", () => {
+    // NOTE: CircleCI calls the `<system-err>` of a passed test its result.
+    expect(
+      failuresOf(
+        [
+          {
+            classname: "browser (chromium) > tests/unit/api.test.ts",
+            name: "a",
+            result: "system-err",
+            message,
+          },
+        ],
+        job
+      )
+    ).toEqual([]);
+
+    const xml = `<testcase classname="x" name="a"><system-err>${message}</system-err></testcase>`;
+
+    expect(failuresOf(parseJUnit(xml), job)).toEqual([]);
   });
 });

@@ -4,7 +4,10 @@
 //   (passed on a retry), from the test results of every job. A test that already has an open issue
 //   (its marker, `<!-- nightly:<file::test, URI-encoded> -->`, in the body) gets a comment instead.
 //   Past `limit` new issues in a run (a broken `main`), one summary issue lists them instead. A job
-//   without its run's facts (`test-results/*.json`, the old `ci.yml` nightly's) is skipped.
+//   without its run's facts (`test-results/*.json`) but with reports (the old `ci.yml` nightly's)
+//   is skipped. A step that failed or timed out and that no failing test explains (stopped for
+//   printing nothing, a command that writes no report) opens an issue of its own, one per job and
+//   step, with the same rules.
 // - Mutation testing (`mutation.yml`, `mutation-static.yml`): one issue per failed run, a job that
 //   failed (Stryker couldn't run). A low score isn't a failure.
 //
@@ -449,6 +452,175 @@ export async function post(
 }
 
 /**
+ * A step of a CircleCI job that failed or timed out (API v1.1), with its output.
+ */
+export interface FailedStep {
+  readonly name: string;
+  readonly failed?: boolean | null;
+  readonly timedout?: boolean | null;
+  readonly infrastructure_fail?: boolean | null;
+  readonly exit_code?: number | null;
+  readonly run_time_millis?: number | null;
+  readonly output: string;
+}
+
+/**
+ * A nightly job's step that no failing test explains.
+ */
+export interface StepFailure {
+  readonly job: string;
+  readonly url: string;
+  readonly step: string;
+  readonly why: string;
+  readonly log: string;
+  readonly replay: string | null;
+}
+
+// NOTE: A job that didn't succeed. A cancelled one was stopped by a person or a newer run.
+const failedStatuses = new Set(["failed", "timedout", "infrastructure_fail", "terminated-unknown"]);
+
+/**
+ * Text without the terminal's codes, one line per line or redrawn line.
+ */
+const plain = (text: string) =>
+  // oxlint-disable-next-line no-control-regex -- the terminal's codes.
+  text.replaceAll(/\u001B\[[\d;?]*[A-Za-z]/g, "").replaceAll(/\r\n?/g, "\n");
+
+/**
+ * The steps of a nightly job to report: those that failed or timed out, but the ones whose failing
+ * tests have their own issues. A job that ended so with no such step and no failing test is
+ * reported as a whole.
+ */
+export function stepFailures(
+  job: {
+    readonly name: string;
+    readonly url: string;
+    readonly status: string;
+    readonly steps: ReadonlyArray<FailedStep>;
+  },
+  failures: ReadonlyArray<Failure>
+): StepFailure[] {
+  if (!failedStatuses.has(job.status)) return [];
+
+  const failed = failures.filter(({ kind }) => kind === "failed");
+  const of = (step: string, why: string, output: string): StepFailure => ({
+    job: job.name,
+    url: job.url,
+    step,
+    why,
+    log: output
+      .split("\n")
+      .filter((line) => line.trim())
+      .slice(-30)
+      .join("\n")
+      .slice(1 - maxMessage),
+    replay: /^Replay: (pnpm .+)$/m.exec(output)?.[1] ?? null,
+  });
+
+  if (job.steps.length === 0)
+    return failed.length > 0 ? [] : [of("(no step)", `ended as ${job.status}`, "")];
+
+  return job.steps.flatMap((step) => {
+    const output = plain(step.output);
+    const silent = /Too long with no output \(exceeded ([^)]*)\)/.exec(output)?.[1];
+    const stopped = silent !== undefined || step.timedout || step.infrastructure_fail;
+    // NOTE: Vitest heads each failing test's error with a `FAIL` line: the step is explained when
+    // it has some, and each names a test that has its own issue (in any project, the issue is the
+    // test's).
+    const headings = output.split("\n").filter((line) => /^\s*FAIL\s/.test(line));
+    const explained =
+      !stopped &&
+      headings.length > 0 &&
+      headings.every((line) =>
+        failed.some(({ file, test }) => line.includes(file) && line.includes(test))
+      );
+
+    if (explained) return [];
+
+    let why = step.exit_code ? `exited with code ${step.exit_code}` : "failed";
+
+    if (step.infrastructure_fail) why = "hit an infrastructure failure";
+    if (step.timedout) why = "ran out of time";
+    if (silent !== undefined) why = `printed nothing for ${silent}`;
+
+    return [of(step.name, why, output)];
+  });
+}
+
+/**
+ * What a nightly run does with its failed steps, as `plan` does with its tests: a comment on the
+ * open issue of the job's step, else a new one, or one summary past `limit`.
+ */
+export function planSteps(
+  steps: ReadonlyArray<StepFailure>,
+  run: { readonly commit: string; readonly pipeline: number },
+  open: ReadonlyMap<string, number>,
+  limit = 10
+): Action[] {
+  const keyFor = ({ job, step }: StepFailure) => keyOf(`step:${job}`, step);
+  const end = (what: string) => [
+    `Commit ${run.commit}, CircleCI pipeline ${run.pipeline}.`,
+    doneMarker(run.pipeline, what),
+  ];
+  const occurrence = (step: StepFailure) => [
+    `The step ${code(step.step)} of the job [${step.job}](${step.url}) ${step.why}.`,
+    ...(step.replay ? ["", "Replay:", "", fence(step.replay)] : []),
+    "",
+    "**The end of its output:**",
+    "",
+    fence(step.log || "(no output)"),
+  ];
+  const recurring = steps.filter((step) => open.has(keyFor(step)));
+  const fresh = steps.filter((step) => !open.has(keyFor(step)));
+  const comments: Action[] = recurring.map((step) => ({
+    type: "comment",
+    issue: open.get(keyFor(step))!,
+    body: bodyOf(["Again in the nightly:", "", ...occurrence(step)], end(keyFor(step))),
+  }));
+  const header = ["**Cause:** unknown", "", "**Found by:** the nightly", ""];
+
+  if (fresh.length <= limit)
+    return [
+      ...comments,
+      ...fresh.map((step): Action => ({
+        type: "create",
+        title: `Nightly: ${step.step} ${step.why} in ${step.job}`,
+        body: bodyOf(
+          [marker(`step:${step.job}`, step.step), "", ...header, ...occurrence(step)],
+          end(keyFor(step))
+        ),
+        labels: ["bug", "nightly"],
+      })),
+    ];
+
+  const summary = [
+    `${fresh.length} job steps failed with no failing test to explain them, more than ${limit}: one issue for all of them.`,
+    "",
+    ...fresh
+      .slice(0, maxListed)
+      .map(({ job, url, step, why }) => `- [${job}](${url}): ${code(step)} ${why}`),
+  ];
+  const openSummary = open.get(stepsKey);
+
+  return [
+    ...comments,
+    openSummary === undefined
+      ? {
+          type: "create",
+          title: `Nightly: ${fresh.length} job steps fail at once`,
+          body: bodyOf([`<!-- nightly:${stepsKey} -->`, "", ...header, ...summary], end(stepsKey)),
+          labels: ["bug", "nightly"],
+        }
+      : { type: "comment", issue: openSummary, body: bodyOf(summary, end(stepsKey)) },
+  ];
+}
+
+/**
+ * The key of the summary issue of failed steps.
+ */
+const stepsKey = "steps";
+
+/**
  * A failed mutation job: its step that failed or timed out, and that step's output (CircleCI keeps
  * its end only, past 400,000 characters).
  */
@@ -801,46 +973,73 @@ async function runs() {
   return result;
 }
 
-async function nightlyFailures(
-  pipeline: { number: number; commit: string },
-  workflow: { id: string }
-) {
-  const jobs: { job_number?: number; name: string }[] = await pages(
+/**
+ * The steps of a job that failed or timed out (API v1.1, public for a public project), with their
+ * output.
+ */
+async function failedSteps(number: number): Promise<FailedStep[]> {
+  const job: {
+    steps: { actions: (Omit<FailedStep, "output"> & { output_url?: string })[] }[];
+  } = await get(`https://circleci.com/api/v1.1/project/github/${repository}/${number}`);
+  const failed = job.steps
+    .flatMap(({ actions }) => actions)
+    .filter((action) => action.failed || action.timedout || action.infrastructure_fail);
+  const steps: FailedStep[] = [];
+
+  for (const action of failed) {
+    const output: { message: string }[] = action.output_url ? await get(action.output_url) : [];
+
+    steps.push({ ...action, output: output.map(({ message }) => message).join("") });
+  }
+
+  return steps;
+}
+
+async function nightlyRun(pipeline: { number: number; commit: string }, workflow: { id: string }) {
+  const jobs: { job_number?: number; name: string; status: string }[] = await pages(
     `${circleci}/workflow/${workflow.id}/job`
   );
   const failures: Failure[] = [];
+  const steps: StepFailure[] = [];
 
-  for (const { job_number: number, name } of jobs) {
+  for (const { job_number: number, name, status } of jobs) {
     if (number === undefined) continue;
 
+    const url = `https://app.circleci.com/pipelines/${slug}/${pipeline.number}/workflows/${workflow.id}/jobs/${number}`;
     const artifacts: { path: string; url: string }[] = await pages(
       `${circleci}/project/${slug}/${number}/artifacts`
     );
-    const metaFile = artifacts.find(
-      ({ path }) => path.endsWith(".json") && path.startsWith("test-results/")
-    );
+    const reports = artifacts.filter(({ path }) => path.startsWith("test-results/"));
+    const metaFile = reports.find(({ path }) => path.endsWith(".json"));
 
-    // NOTE: Without its run's facts, it's not this nightly's job (the old `ci.yml` nightly's).
-    if (!metaFile) {
+    // NOTE: Reports without the run's facts are the old `ci.yml` nightly's. A job of this one
+    // writes its facts before its first report, and one that stopped before has neither.
+    if (!metaFile && reports.length > 0) {
       console.log(`${name}: no test-results/*.json, skipped`);
       continue;
     }
 
-    const tests: { classname: string; name: string; result: string; message: string }[] =
-      await pages(`${circleci}/project/${slug}/${number}/tests`);
+    let found: Failure[] = [];
 
-    failures.push(
-      ...failuresOf(tests, {
+    if (metaFile) {
+      const tests: { classname: string; name: string; result: string; message: string }[] =
+        await pages(`${circleci}/project/${slug}/${number}/tests`);
+
+      found = failuresOf(tests, {
         meta: await get(metaFile.url),
-        url: `https://app.circleci.com/pipelines/${slug}/${pipeline.number}/workflows/${workflow.id}/jobs/${number}`,
+        url,
         commit: pipeline.commit,
         pipeline: pipeline.number,
-      })
-    );
-    console.log(`${name}: ${tests.length} test results`);
+      });
+      failures.push(...found);
+      console.log(`${name}: ${tests.length} test results`);
+    }
+
+    if (failedStatuses.has(status))
+      steps.push(...stepFailures({ name, url, status, steps: await failedSteps(number) }, found));
   }
 
-  return failures;
+  return { failures, steps };
 }
 
 async function mutationRun(
@@ -855,30 +1054,14 @@ async function mutationRun(
   for (const { job_number: number, name, status } of jobs) {
     if (status === "success" || number === undefined) continue;
 
-    // NOTE: The step that failed or timed out (API v1.1, public for a public project).
-    const job: {
-      steps: {
-        actions: {
-          name: string;
-          failed: boolean | null;
-          timedout?: boolean | null;
-          run_time_millis?: number | null;
-          output_url?: string;
-        }[];
-      }[];
-    } = await get(`https://circleci.com/api/v1.1/project/github/${repository}/${number}`);
-    const step =
-      job.steps
-        .flatMap(({ actions }) => actions)
-        .find((action) => (action.failed || action.timedout) && action.output_url) ?? null;
-    const output: { message: string }[] = step?.output_url ? await get(step.output_url) : [];
+    const step = (await failedSteps(number)).find(({ output }) => output) ?? null;
 
     failed.push({
       name,
       url: `https://app.circleci.com/pipelines/${slug}/${pipeline.number}/workflows/${workflow.id}/jobs/${number}`,
       status,
       step,
-      output: output.map(({ message }) => message).join(""),
+      output: step?.output ?? "",
     });
   }
 
@@ -966,17 +1149,24 @@ async function main(args: string[]) {
     for (const { pipeline, workflow } of await runs()) {
       if (workflow.name !== "nightly" && workflow.status === "success") continue;
 
-      const actions =
-        workflow.name === "nightly"
-          ? plan(await nightlyFailures(pipeline, workflow), open, area)
-          : [
-              mutationIssue({
-                workflow: workflow.name,
-                pipeline: pipeline.number,
-                commit: pipeline.commit,
-                ...(await mutationRun(pipeline, workflow)),
-              }),
-            ];
+      let actions: Action[];
+
+      if (workflow.name === "nightly") {
+        const { failures, steps } = await nightlyRun(pipeline, workflow);
+
+        actions = [
+          ...plan(failures, open, area),
+          ...planSteps(steps, { commit: pipeline.commit, pipeline: pipeline.number }, open),
+        ];
+      } else
+        actions = [
+          mutationIssue({
+            workflow: workflow.name,
+            pipeline: pipeline.number,
+            commit: pipeline.commit,
+            ...(await mutationRun(pipeline, workflow)),
+          }),
+        ];
 
       if (actions.length > 0)
         failed += await post(actions, open, await client.posted(pipeline.number), write);

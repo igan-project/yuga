@@ -3,6 +3,7 @@
  * that is meant to work (`lib: ["ES2022"]`, no DOM, no `@types`, `skipLibCheck` off) and on the
  * newest TypeScript. A program of several entries hides a declaration one of them forgot to load.
  * `YUGA_FULL_MATRIX=1` (the nightly) adds the DOM and Node.js libraries, and every locale pack.
+ * `YUGA_SETUP` runs one of them alone, by its name.
  */
 import { execFile } from "node:child_process";
 import { globSync } from "node:fs";
@@ -43,6 +44,8 @@ const files = specifiers.map((specifier, i) =>
     `import type * as entry from "${specifier}";\nexport type { entry };\n`
   )
 );
+const only = process.env["YUGA_SETUP"];
+// NOTE: An unknown `YUGA_SETUP` leaves no test, which fails the run.
 const setups = [
   { setup: "no DOM and no types", lib: ["es2022"], types: <string[]>[] },
   ...(full
@@ -51,11 +54,11 @@ const setups = [
         { setup: "the types of Node.js", lib: ["es2022"], types: ["node"] },
       ]
     : []),
-];
+].filter(({ setup }) => !only || setup === only);
 const typeRoots = [fromRoot("node_modules/@types")];
 // NOTE: Every entry in every setup takes many minutes. A check reports only at its end, and CircleCI
 // stops a step that is silent for 10 minutes, so the full matrix says how far it is.
-const timeout = full ? 1_800_000 : 120_000;
+const timeout = full ? 3_000_000 : 120_000;
 
 const progress = async (check: string, done: number) => {
   if (!full || (done % 100 && done < files.length)) return;
