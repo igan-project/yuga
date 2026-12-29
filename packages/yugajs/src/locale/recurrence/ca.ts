@@ -26,6 +26,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "la setmana comença el {day}",
     extraDates: { one: "amb {n} data addicional", other: "amb {n} dates addicionals" },
     excludeDates: { one: "excepte {n} data", other: "excepte {n} dates" },
+    movedDates: { one: "amb {n} data moguda", other: "amb {n} dates mogudes" },
     and: "",
     ordinal: { D: "{n}", one: "{n}r", two: "{n}n", few: "{n}t", other: "{n}è" },
     inMonths: [

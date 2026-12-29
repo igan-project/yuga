@@ -37,6 +37,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "седмицата започва в {day}",
     extraDates: { one: "с {n} допълнителна дата", other: "с {n} допълнителни дати" },
     excludeDates: { one: "без {n} дата", other: "без {n} дати" },
+    movedDates: { one: "с {n} преместена дата", other: "с {n} преместени дати" },
     and: "",
     ordinal: { 0: "{n}-та", 3: "{n}-та", 6: "{n}-та", other: "{n}-ти" },
     order:

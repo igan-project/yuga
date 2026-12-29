@@ -3364,7 +3364,29 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       humanize(options?: yugaType.RecurrenceHumanizeOptions): string {
         if (!this.$r) return "Invalid Recurrence";
 
-        return humanize({ ...this.options, ...flat(this) }, options, this.$r.cal);
+        // NOTE: An occurrence moved to another time is said as that, not as the excluded date and
+        // the added one `flat` has for it.
+        const { targets, made } = this.$r;
+        const moved = this.options.overrides.filter(
+          (own) =>
+            own.date.$e !== own.start.$e &&
+            targets?.get(own.start.$e) === own &&
+            made!.has(own.date.$e)
+        );
+        const from = new Set(moved.map(({ date }) => date.$e));
+        const to = new Set(moved.map(({ start }) => start.$e));
+        const { dates, exclude } = flat(this);
+
+        return humanize(
+          {
+            ...this.options,
+            dates: dates.filter((date) => !to.has(date.$e)),
+            exclude: exclude.filter((date) => !from.has(date.$e)),
+          },
+          options,
+          this.$r.cal,
+          moved.length
+        );
       }
     }
 
@@ -5747,7 +5769,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     /**
      * `dates` and `exclude` lists with the same occurrences as the rule's with its overrides, which
-     * `toString` and `humanize` write: a moved one is an excluded date and an extra one.
+     * `toString` writes (and `humanize`, but for the moved ones): a moved one is an excluded date
+     * and an extra one.
      */
     const flat = ({
       $r: rule,

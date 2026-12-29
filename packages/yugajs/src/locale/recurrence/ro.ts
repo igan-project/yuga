@@ -30,6 +30,11 @@ export default <yuga.RecurrencePack>{
       other: "cu {n} de date suplimentare",
     },
     excludeDates: { one: "fără {n} dată", few: "fără {n} date", other: "fără {n} de date" },
+    movedDates: {
+      one: "cu {n} dată mutată",
+      few: "cu {n} date mutate",
+      other: "cu {n} de date mutate",
+    },
     and: "",
     ordinal: { D: "{n}", one: "prima", other: "a {n}-a" },
   },

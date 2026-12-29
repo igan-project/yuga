@@ -2362,12 +2362,10 @@ describe("cancel and move", () => {
     }
   });
 
-  it("should humanize as the same lists given as options", () => {
+  it("should humanize a moved occurrence as moved", () => {
     const moved = mayDaily().move("2024-05-16 09:00", "2024-05-16 14:00");
-    const same = mayDaily({ dates: ["2024-05-16 14:00"], exclude: ["2024-05-16 09:00"] });
 
-    expect(moved.humanize()).toBe(same.humanize());
-    expect(moved.humanize()).not.toBe(mayDaily().humanize());
+    expect(moved.humanize()).toBe(`${mayDaily().humanize()} with 1 moved date`);
   });
 
   it("should find the pattern's dates far from the start", () => {
@@ -2810,12 +2808,9 @@ END:VEVENT`
     ]);
   });
 
-  it("should humanize moved occurrences as before, and say nothing of lengths", () => {
-    const moved = mayDaily().move("2024-05-16 09:00", "2024-05-16 14:00");
-    const lists = mayDaily({ dates: ["2024-05-16 14:00"], exclude: ["2024-05-16 09:00"] });
+  it("should say nothing of lengths in humanize", () => {
     const resized = half([{ date: "2024-05-16 09:00", duration: "PT1H" }]);
 
-    expect(moved.humanize()).toBe(lists.humanize());
     expect(resized.humanize()).toBe(half([]).humanize());
   });
 
@@ -7872,7 +7867,7 @@ describe("humanize in the language packs (#491)", () => {
     );
   const required = [
     "every weekday on in monthDay yearDay weekNumber position skipBackward skipForward",
-    "at atMinute atSecond from until count nth last toLast weekStart extraDates excludeDates and",
+    "at atMinute atSecond from until count nth last toLast weekStart extraDates excludeDates movedDates and",
   ].flatMap((line) => line.split(" "));
 
   describe("without a pack", () => {
@@ -10752,5 +10747,29 @@ describe("toString of the second time of a repeated hour", () => {
       expect(moments(rule)).toContain(second);
       keeps(rule);
     }
+  });
+});
+
+describe("humanize of moved occurrences", () => {
+  const rule = yuga.recurrence({ frequency: "weekly", count: 4 }, "2024-05-15 09:00");
+  const moved = rule.move("2024-05-22 09:00", "2024-05-23 14:00");
+
+  it("should say that an occurrence moved, not that a date was added and one excluded", () => {
+    expect(moved.humanize()).toBe(
+      "every week on Wednesday at 9:00 AM for 4 times with 1 moved date"
+    );
+    expect(moved.move("2024-05-29 09:00", "2024-05-30 09:00").humanize()).toBe(
+      "every week on Wednesday at 9:00 AM for 4 times with 2 moved dates"
+    );
+    expect(moved.cancel("2024-05-29 09:00").humanize()).toBe(
+      "every week on Wednesday at 9:00 AM for 4 times excluding 1 date with 1 moved date"
+    );
+  });
+
+  it("should say it in a locale's words", async () => {
+    const { default: pack } = await import("@/locale/recurrence/fr.js");
+    const french = core.with(recurrence).locale("fr", [pack]);
+
+    expect(french.recurrence(moved.options).humanize()).toContain("avec 1 date déplacée");
   });
 });

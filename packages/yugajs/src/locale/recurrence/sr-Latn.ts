@@ -51,6 +51,7 @@ export default <yuga.RecurrencePack>{
       other: "sa {n} dodatnih datuma",
     },
     excludeDates: "osim {n} datuma",
+    movedDates: "pomerenih datuma: {n}",
     and: "",
     ordinal: "{n}.",
     onDays: ["nedelju", "ponedeljak", "utorak", "sredu", "četvrtak", "petak", "subotu"],

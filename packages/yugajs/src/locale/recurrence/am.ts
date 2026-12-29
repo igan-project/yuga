@@ -34,6 +34,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "ሳምንቱ የሚጀምረው በ{day} ነው",
     extraDates: "ከ{n} ተጨማሪ ቀኖች ጋር",
     excludeDates: "{n} ቀኖች ሳይጨምር",
+    movedDates: "{n} የተዛወሩ ቀኖች አሉት",
     and: "",
     ordinal: "{n}ኛ",
   },

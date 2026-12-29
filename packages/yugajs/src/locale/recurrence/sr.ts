@@ -46,6 +46,7 @@ export default <yuga.RecurrencePack>{
       other: "са {n} додатних датума",
     },
     excludeDates: "осим {n} датума",
+    movedDates: "померених датума: {n}",
     and: "",
     ordinal: "{n}.",
     onDays: ["недељу", "понедељак", "уторак", "среду", "четвртак", "петак", "суботу"],

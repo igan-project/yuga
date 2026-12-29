@@ -60,6 +60,7 @@ export default <yuga.RecurrencePack>{
       one: "með {n} undantekningu",
       other: "með {n} undantekningum",
     },
+    movedDates: { one: "með {n} færðri dagsetningu", other: "með {n} færðum dagsetningum" },
     and: "",
     ordinal: "{n}.",
     onDays: [

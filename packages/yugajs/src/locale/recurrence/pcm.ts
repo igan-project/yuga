@@ -26,6 +26,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "wik dè bigin fọ {day}",
     extraDates: "wit {n} mọ dè",
     excludeDates: "witout {n} dè",
+    movedDates: "wit {n} dè we muv",
     and: "",
     ordinal: { D: "{n}", other: "di {n}" },
   },
