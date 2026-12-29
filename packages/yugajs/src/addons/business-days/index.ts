@@ -528,13 +528,14 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
 
       if (!this.isValid() || !other.isValid()) return NaN;
 
-      const there = Class.create(other.$e, this.$z, this.$l, this.$k);
+      const there = Class.create(other.$e, this.$z, this.$l, this.$k, other.$n);
       const result = resolve(this);
       const now = dayOf(this);
       const at = dayOf(there);
       // NOTE: The wall clocks are what is compared, in days.
-      const time = (i: Instance) => clock(i) / 864e5;
-      const sign = now + time(this) >= at + time(there) ? 1 : -1;
+      const time = (i: Instance) => (clock(i) + i.$n / 1e6) / 864e5;
+      // NOTE: The days apart from the times, one number would lose the nanoseconds.
+      const sign = now > at || (now === at && time(this) >= time(there)) ? 1 : -1;
       const [from, to, start, end] = sign > 0 ? [there, this, at, now] : [this, there, now, at];
       const total = count(result, from, start, start, end);
 

@@ -70,12 +70,17 @@ const moveDate = (instance: yuga.Yuga, years: number, months: number, days: numb
   return days === 0 ? instance : instance.add(days, "d");
 };
 
+// NOTE: The nearest whole number, a half away from zero (`Math.round` takes it up), so what is added
+// is subtracted as it was.
+export const roundOut = (value: number): number => Math.trunc(value + (value % 1));
+
 /**
  * An instance moved by the parts of a duration (by short unit, `sign` -1 subtracts them): the date
  * by the whole years, months, weeks and days, the wall clock resolved once at the new date
- * (Temporal's `add`), then the time and the fractions of those as one absolute amount (to the
- * nearest millisecond with a fraction), Luxon's `plus`. `yugajs/addons/interval` computes its ends
- * with it, and `yugajs/addons/inputs` adds an object with it.
+ * (Temporal's `add`), then the time and the fractions of those as absolute time, exact to the
+ * nanosecond (only the fractions of years, months, weeks and days are rounded, to the nearest
+ * millisecond), Luxon's `plus`. `yugajs/addons/interval` computes its ends with it, and
+ * `yugajs/addons/inputs` adds an object with it.
  *
  * NOTE: The years and months move the date fields (`dayCount`), not the instance: moved in its time
  * zone, a date whose time a DST gap skips would move the wall clock forward for the parts after it.
@@ -89,9 +94,24 @@ export const moveParts = (
   d: Partial<Record<string, number>>,
   sign: 1 | -1
 ): yuga.Yuga => {
-  const time =
-    (msOf(d["h"] || 0, 36e5) + msOf(d["m"] || 0, 6e4) + msOf(d["s"] || 0, 1e3) + (d["ms"] || 0)) *
-    sign;
+  const us = d["us"] || 0;
+  const ns = d["ns"] || 0;
+  // NOTE: Whole milliseconds, and apart from them what is below one: one number would lose it.
+  let time = Math.trunc(us / 1e3) + Math.trunc(ns / 1e6);
+  // NOTE: In nanoseconds.
+  let below = (us % 1e3) * 1e3 + (ns % 1e6);
+
+  for (const part of [
+    msOf(d["h"] || 0, 36e5),
+    msOf(d["m"] || 0, 6e4),
+    msOf(d["s"] || 0, 1e3),
+    d["ms"] || 0,
+  ]) {
+    time += Math.trunc(part);
+    below += (part - Math.trunc(part)) * 1e6;
+  }
+
+  const nanoseconds = roundOut(below * sign) || 0;
   const y = (d["y"] || 0) * sign;
   const M = (d["M"] || 0) * sign;
   const w = (d["w"] || 0) * sign;
@@ -106,8 +126,9 @@ export const moveParts = (
     Math.trunc(M),
     Math.trunc(w) * 7 + Math.trunc(days)
   );
-  const left = rest ? Math.round(rest + time) : time;
-
+  const left = time * sign + Math.round(rest) || 0;
   // NOTE: perf, no second instance without time to add. `NaN` isn't 0, it makes the instance invalid.
-  return left === 0 ? moved : moved.add(left);
+  const timed = left === 0 ? moved : moved.add(left);
+
+  return nanoseconds === 0 ? timed : timed.add(nanoseconds, "ns");
 };

@@ -1019,6 +1019,14 @@ describe("The words of a locale's own long and medium dates", () => {
   });
 });
 
+describe("the format of a long fraction", () => {
+  const nano = base.with(parseFormat);
+
+  it("should have an S for each digit", () => {
+    expect(nano.parseFormat("2024-05-15 10:00:00.123456")).toBe("YYYY-MM-DD HH:mm:ss.SSSSSS");
+  });
+});
+
 describe("Dates whose numbers are followed by 年, 月 and 日", () => {
   const marked = yuga.with(localizedFormat);
   const days = Array.from({ length: 366 }, (_, day) =>

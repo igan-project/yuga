@@ -134,7 +134,10 @@ export const parseZone: Addon<undefined, Id> = defineAddon<undefined, Id>(
         epoch,
         zone,
         yuga.$.localeName!(<string>config.locale) ?? yuga.locale(),
-        $.calendar.chronology?.(config)
+        $.calendar.chronology?.(config),
+        // NOTE: A format's reader leaves them on the config, core reads them from a date and time
+        // string (the same at any offset).
+        format === undefined ? yuga.utc(parsable).$n : (<{ $n?: number }>config).$n
       );
     };
   },

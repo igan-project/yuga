@@ -74,7 +74,7 @@ declare module "yugajs" {
  * a time with a dot after a space (`9.20`), an offset, any other number, and a word.
  */
 const PARTS =
-  /(?<!\d)(-?(?:\d{13}|\d{10}))(?!\d)|(?<!\d)(\d{1,4})([/.-])(\d{1,2})\3(\d{1,4})(?!\d)|(?<!\d)(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?|^(\d{1,2})([/. -])(\d{1,4})(?=\s|$)|(?<!\d)(\d{4})(\d{2})(\d{2})(?!\d)|(?<=\s)(\d{1,2})\.(\d{2})(?!\d)|[+-](?:0\d|1[0-4])(:?)[0-5]\d(?!\d)|\d+|\p{L}+/gu;
+  /(?<!\d)(-?(?:\d{13}|\d{10}))(?!\d)|(?<!\d)(\d{1,4})([/.-])(\d{1,2})\3(\d{1,4})(?!\d)|(?<!\d)(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?|^(\d{1,2})([/. -])(\d{1,4})(?=\s|$)|(?<!\d)(\d{4})(\d{2})(\d{2})(?!\d)|(?<=\s)(\d{1,2})\.(\d{2})(?!\d)|[+-](?:0\d|1[0-4])(:?)[0-5]\d(?!\d)|\d+|\p{L}+/gu;
 
 /**
  * The next character that may still change the lower case of the text before it (Greek's final
@@ -359,7 +359,7 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
           const meridian = meridiem(end);
 
           // NOTE: ISO's hours (after a `T`, or with a fraction of a second) have 2 digits.
-          part = `${pad(h, meridian || before ? "h" : "H", !!ms || text[match.index - 1] === "T")}:mm${s ? ":ss" : ""}${ms ? ".SSS".slice(0, ms.length + 1) : ""}${meridian?.[0] ?? ""}`;
+          part = `${pad(h, meridian || before ? "h" : "H", !!ms || text[match.index - 1] === "T")}:mm${s ? ":ss" : ""}${ms ? "." + "S".repeat(ms.length) : ""}${meridian?.[0] ?? ""}`;
           regex.lastIndex = end + (meridian?.[1] ?? 0);
           before = false;
           after = true;

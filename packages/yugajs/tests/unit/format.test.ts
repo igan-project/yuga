@@ -100,7 +100,7 @@ describe("format", () => {
     "[unclosed",
     "MMMMM DDDD YYYYYY ddddd",
     "Hmm Hm hmm",
-    "HH:mm:ss.SSSS",
+    "HH:mm:ss.SSS S",
     "x X k kk",
     "Literal text: hello, there (core tokens only)",
     "constructor",
@@ -119,9 +119,21 @@ describe("format", () => {
   test.prop([arb.epoch({ edges: false }), arb.template], { numRuns: 300 })(
     "should format any template the same as Day.js",
     (epoch, template) => {
-      expect(yuga(epoch).format(template)).toBe(dayjs(epoch).format(template));
+      // NOTE: Four or more `S` are digits of the fraction here, Day.js writes `SSS` and then `S`.
+      const own = template.replaceAll(/S{4,}/g, "SSS");
+
+      expect(yuga(epoch).format(own)).toBe(dayjs(epoch).format(own));
     }
   );
+
+  it("should write 4 to 9 digits of the fraction of a second", () => {
+    const date = yuga.utc("2024-05-15T10:00:00.012345678Z");
+
+    expect(date.format("SSS SSSS SSSSS SSSSSS SSSSSSS SSSSSSSS SSSSSSSSS")).toBe(
+      "012 0123 01234 012345 0123456 01234567 012345678"
+    );
+    expect(yuga.utc("2024-05-15T10:00:00.5Z").format("SSSSSS")).toBe("500000");
+  });
 
   it("should return the same output from a cached template", () => {
     const instance = yuga("2024-05-15 10:20:30.040");

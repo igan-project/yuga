@@ -5,6 +5,7 @@ import { locales } from "@/addons/locales/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { setters } from "@/addons/setters/index.js";
 import { yuga as base } from "@/index.js";
+import { fc, test } from "@fast-check/vitest";
 import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
@@ -272,10 +273,40 @@ describe("utcOffset(offset, keepLocalTime?)", () => {
 });
 
 describe("The units below a millisecond", () => {
-  it("should not be set", () => {
-    const instance = base.with(setters)("2024-05-15T10:20:30Z");
+  it("should be set, past 999 into the larger unit", () => {
+    const date = base.with(setters).utc("2024-05-15T10:20:30.123456789Z");
 
-    expect(instance.set("microsecond", 1).isValid()).toBe(false);
-    expect(instance.set("ns", 1).isValid()).toBe(false);
+    expect(date.set("microsecond", 1).toISOString()).toBe("2024-05-15T10:20:30.123001789Z");
+    expect(date.microsecond(1000).toISOString()).toBe("2024-05-15T10:20:30.124000789Z");
+    expect(date.nanosecond(-1).toISOString()).toBe("2024-05-15T10:20:30.123455999Z");
+    expect(date.set("ns", 1.9).nanosecond()).toBe(1);
+    expect(date.set("ns", NaN).isValid()).toBe(false);
+    expect(date.set("us", Infinity).isValid()).toBe(false);
+  });
+
+  // NOTE: As Temporal's `with`, at any moment and in zones across clock changes.
+  test.prop(
+    [
+      fc.bigInt({ min: -(10n ** 19n), max: 10n ** 19n }),
+      fc.constantFrom("UTC", "Europe/London", "Australia/Lord_Howe", "Asia/Kathmandu"),
+      fc.constantFrom<["year" | "month" | "date" | "hour" | "minute" | "second", number]>(
+        ["year", 2001],
+        ["month", 3],
+        ["date", 15],
+        ["hour", 1],
+        ["minute", 30],
+        ["second", 45]
+      ),
+    ],
+    { numRuns: 300 }
+  )("should keep the smaller fields as Temporal does", (nanoseconds, zone, [unit, value]) => {
+    const expected = Temporal.Instant.fromEpochNanoseconds(nanoseconds).toZonedDateTimeISO(zone);
+    const date = base.with(setters)(expected);
+    const field = unit === "date" ? "day" : unit;
+
+    expect(date[unit](date[unit]()).toTemporal()!.epochNanoseconds).toBe(expected.epochNanoseconds);
+    expect(date[unit](value).toTemporal()!.epochNanoseconds).toBe(
+      expected.with({ [field]: unit === "month" ? value + 1 : value }).epochNanoseconds
+    );
   });
 });

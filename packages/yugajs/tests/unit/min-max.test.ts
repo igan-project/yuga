@@ -206,3 +206,17 @@ describe("Dates a nanosecond apart", () => {
     expect(yuga.median(late, early, middle)!.toISOString()).toBe(middle);
   });
 });
+
+describe("an instance without nanoseconds, of an older copy of the library", () => {
+  it("should count as one with none", () => {
+    const older = base.with(minMax);
+    const early = older.utc("2024-01-01T00:00:00Z");
+    const late = early.add(1, "ns");
+    const old = older.utc("2024-01-01T00:00:00Z");
+
+    Reflect.deleteProperty(old, "$n");
+    expect(older.max(old, late)).toBe(late);
+    expect(older.min(late, old)).toBe(old);
+    expect(older.median(late, old, late)).toBe(late);
+  });
+});
