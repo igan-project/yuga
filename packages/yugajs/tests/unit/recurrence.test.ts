@@ -3,7 +3,7 @@ import { recurrence as olderRecurrence } from "@/addons/recurrence/index.js";
 import { inOlder, parentPack, isNode } from "./helpers.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
-// cspell:ignore ومايو BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS APPT BUSYSTATUS CALNAME CALSCALE PARTSTAT PRODID SUMM TZOFFSETFROM TZOFFSETTO
+// cspell:ignore ومايو BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS APPT BUSYSTATUS CALNAME CALSCALE PARTSTAT PRODID SUMM TZOFFSETFROM TZOFFSETTO avec déplacée
 import { chronology } from "@/addons/chronology/index.js";
 import {
   customChronology,
