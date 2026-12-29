@@ -534,7 +534,7 @@ describe("Month names", () => {
       });
 
       for (let year = 5780; year <= 5810; year++) {
-        const atMonth = yuga
+        const first = yuga
           .utc(Date.UTC(2000, 0, 1))
           .locale(locale)
           .chronology("hebrew")
