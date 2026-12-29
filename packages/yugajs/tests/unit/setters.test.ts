@@ -1,5 +1,6 @@
 import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
+import { dayOfYear } from "@/addons/day-of-year/index.js";
 import { format } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { weeks } from "@/addons/weeks/index.js";
@@ -15,71 +16,348 @@ import { utcOffsetOf } from "./helpers.js";
 const yuga = base.with(setters, weeks, format, locales);
 const at = (text: string) => yuga.utc(text);
 
-describe("Setters addon", () => {
-  it("should set a unit by name", () => {
-    expect(at("2024-05-15T10:20:30.040").set("hour", 5).valueOf()).toBe(
-      Date.UTC(2024, 4, 15, 5, 20, 30, 40)
+const all = base.with(setters, weeks, dayOfYear, chronology, format, locales);
+
+/**
+ * A date as Temporal writes it, `null` for an invalid one.
+ */
+const written = (date: { $v: boolean; toTemporal: () => Temporal.ZonedDateTime | null }) =>
+  date.$v ? date.toTemporal()!.withCalendar("iso8601").toString() : null;
+
+/**
+ * What Temporal's `with` gives, `null` where it throws.
+ */
+const withFields = (
+  date: Temporal.ZonedDateTime,
+  fields: Temporal.ZonedDateTimeLikeObject,
+  overflow: "constrain" | "reject"
+): string | null => {
+  try {
+    return date
+      .with(fields, { overflow, offset: "prefer", disambiguation: "compatible" })
+      .withCalendar("iso8601")
+      .toString();
+  } catch {
+    return null;
+  }
+};
+
+const fieldValues: Record<string, fc.Arbitrary<number>> = {
+  year: fc.integer({ min: 1900, max: 2100 }),
+  month: fc.integer({ min: -2, max: 15 }),
+  day: fc.integer({ min: -2, max: 35 }),
+  hour: fc.integer({ min: -3, max: 27 }),
+  minute: fc.integer({ min: -3, max: 63 }),
+  second: fc.integer({ min: -3, max: 63 }),
+  millisecond: fc.integer({ min: -3, max: 1003 }),
+  microsecond: fc.integer({ min: -3, max: 1003 }),
+  nanosecond: fc.integer({ min: -3, max: 1003 }),
+};
+
+/**
+ * Some of the fields, in any order of their keys.
+ */
+const anyFields = fc
+  .shuffledSubarray(Object.keys(fieldValues), { minLength: 1 })
+  .chain((names) =>
+    fc.tuple(...names.map((name) => fc.tuple(fc.constant(name), fieldValues[name]!)))
+  )
+  .map((entries) => <Record<string, number>>Object.fromEntries(entries));
+
+/**
+ * Epochs from 1900 to 2100, to the nanosecond.
+ */
+const moment = fc.bigInt({ min: -2_208_000_000_000_000_000n, max: 4_102_000_000_000_000_000n });
+
+const zones = [
+  "UTC",
+  "America/New_York",
+  "Europe/London",
+  "Australia/Lord_Howe",
+  "Asia/Kathmandu",
+  "Pacific/Apia",
+  "America/Sao_Paulo",
+  "-09:30",
+];
+
+describe("set()", () => {
+  test.prop([moment, fc.constantFrom(...zones), anyFields], { numRuns: 1000 })(
+    "should set fields the same as Temporal's `with`, constrained and rejected",
+    (nanoseconds, zone, fields) => {
+      const temporal = Temporal.Instant.fromEpochNanoseconds(nanoseconds).toZonedDateTimeISO(zone);
+      const date = all(temporal);
+
+      expect(written(date.set(fields))).toBe(withFields(temporal, fields, "constrain"));
+      expect(written(date.set(fields, { overflow: "reject" }))).toBe(
+        withFields(temporal, fields, "reject")
+      );
+    }
+  );
+
+  test.prop(
+    [
+      moment,
+      fc.constantFrom(...zones),
+      fc.constantFrom(...Object.keys(fieldValues)).chain((name) =>
+        fc.tuple(fc.constant(name), fieldValues[name]!)
+      ),
+    ],
+    { numRuns: 1000 }
+  )("should set one field by name the same as an object of it", (nanoseconds, zone, [name, to]) => {
+    const temporal = Temporal.Instant.fromEpochNanoseconds(nanoseconds).toZonedDateTimeISO(zone);
+    const unit = <"hour">name;
+
+    expect(written(all(temporal).set(unit, to))).toBe(
+      withFields(temporal, { [name]: to }, "constrain")
     );
-    expect(at("2024-01-31").set("month", 2).valueOf()).toBe(Date.UTC(2024, 1, 29));
-    expect(at("2024-05-15").set("Years", 2020).valueOf()).toBe(Date.UTC(2020, 4, 15));
+    expect(written(all(temporal).set(unit, to, { overflow: "reject" }))).toBe(
+      withFields(temporal, { [name]: to }, "reject")
+    );
   });
 
-  it("should set a unit by its method, the same as set", () => {
-    const instance = at("2024-05-15T10:20:30.040");
+  test.prop(
+    [
+      moment,
+      fc.constantFrom(
+        "hebrew",
+        "chinese",
+        "ethiopic",
+        "coptic",
+        "persian",
+        "indian",
+        "islamic-umalqura",
+        "buddhist",
+        "roc"
+      ),
+      fc.record(
+        {
+          year: fc.integer({ min: -3, max: 3 }),
+          month: fieldValues["month"]!,
+          day: fieldValues["day"]!,
+        },
+        { requiredKeys: [] }
+      ),
+    ],
+    { numRuns: 600 }
+  )("should set the date in another calendar", (nanoseconds, calendar, { year, ...rest }) => {
+    const temporal = Temporal.Instant.fromEpochNanoseconds(nanoseconds)
+      .toZonedDateTimeISO("Europe/London")
+      .withCalendar(calendar);
+    const date = all(temporal.withCalendar("iso8601")).chronology(<"hebrew">calendar);
+    const fields =
+      year === undefined ? rest : { ...rest, year: temporal.year + year };
 
-    expect(instance.set("millisecond", 1).valueOf()).toBe(instance.set("ms", 1).valueOf());
-    expect(instance.set("second", 1).valueOf()).toBe(instance.set("s", 1).valueOf());
-    expect(instance.set("minute", 1).valueOf()).toBe(instance.set("m", 1).valueOf());
-    expect(instance.set("hour", 1).valueOf()).toBe(instance.set("h", 1).valueOf());
-    expect(instance.set("dayOfWeek", 1).valueOf()).toBe(instance.set("d", 1).valueOf());
-    expect(instance.set("weekOfYear", 1).valueOf()).toBe(instance.set("w", 1).valueOf());
-    expect(instance.set("day", 1).valueOf()).toBe(instance.set("day", 1).valueOf());
-    expect(instance.set("month", 2).valueOf()).toBe(instance.set("M", 2).valueOf());
-    expect(instance.set("quarter", 1).valueOf()).toBe(instance.set("q", 1).valueOf());
-    expect(instance.set("year", 2020).valueOf()).toBe(instance.set("y", 2020).valueOf());
+    if (!Object.keys(fields).length) return;
+
+    expect(written(date.set(fields))).toBe(withFields(temporal, fields, "constrain"));
+    expect(written(date.set(fields, { overflow: "reject" }))).toBe(
+      withFields(temporal, fields, "reject")
+    );
   });
 
-  it("should still read a unit without a value", () => {
-    const instance = at("2024-05-15T10:20:30.040");
+  test.prop(
+    [
+      moment,
+      fc.constantFrom("hebrew", "chinese", "ethiopic", "iso8601"),
+      fc.constantFrom("M01", "M02", "M04", "M05L", "M06", "M06L", "M12", "M13", "M20"),
+      fc.option(fc.integer({ min: -3, max: 3 }), { nil: undefined }),
+    ],
+    { numRuns: 400 }
+  )("should set the month by its code", (nanoseconds, calendar, monthCode, years) => {
+    const temporal = Temporal.Instant.fromEpochNanoseconds(nanoseconds)
+      .toZonedDateTimeISO("UTC")
+      .withCalendar(calendar);
+    const date = all(temporal.withCalendar("iso8601")).chronology(<"hebrew">calendar);
+    const fields =
+      years === undefined ? { monthCode } : { monthCode, year: temporal.year + years };
 
-    expect([
-      instance.millisecond,
-      instance.second,
-      instance.minute,
-      instance.hour,
-      instance.day,
-      instance.month,
-      instance.year,
-    ]).toEqual([40, 30, 20, 10, 15, 5, 2024]);
+    expect(written(date.set(fields))).toBe(withFields(temporal, fields, "constrain"));
+    expect(written(date.set(fields, { overflow: "reject" }))).toBe(
+      withFields(temporal, fields, "reject")
+    );
   });
 
-  it("should overflow out of range values like Date", () => {
-    expect(at("2024-05-15").set("hour", 25).valueOf()).toBe(Date.UTC(2024, 4, 16, 1));
-    expect(at("2024-05-15").set("day", 32).valueOf()).toBe(Date.UTC(2024, 5, 1));
-  });
+  it("should take a month with its own code only", () => {
+    const date = all.utc("2024-05-15").chronology("hebrew");
 
-  it("should give an invalid instance for an unknown unit", () => {
+    expect(date.set({ monthCode: "M02", month: 2 }).monthCode).toBe("M02");
+    expect(date.set({ monthCode: "M02", month: 3 }).isValid()).toBe(false);
+    expect(date.set({ monthCode: "M02", quarter: 1 }).isValid()).toBe(false);
+    expect(date.set("monthCode", "M02").monthCode).toBe("M02");
+    expect(all.utc("2024-05-15").set("monthCode", "M02").month).toBe(2);
     expect(
-      at("2024-05-15")
-        .set("bogus" as never, 1)
+      base
+        .with(setters)
+        .utc("2024-05-15")
+        .set(<"month">"monthCode", <number>(<unknown>"M02"))
         .isValid()
     ).toBe(false);
-    expect(at("garbage").set("hour", 5).isValid()).toBe(false);
+  });
+
+  // NOTE: A Sunday, a Monday and dates around the ends of years with 52 and 53 weeks.
+  const days = [
+    "2024-03-17",
+    "2024-03-18",
+    "2020-12-31",
+    "2021-01-01",
+    "2024-02-29",
+    "2024-12-30",
+    "2026-06-15",
+  ];
+
+  it.each(days)("should set the day of the week, of the year and the week of %s", (text) => {
+    const plain = Temporal.PlainDate.from(text);
+    const date = all.utc(text);
+    const to = (value: Temporal.PlainDate | null) => value?.toString() ?? null;
+    const day = (value: ReturnType<typeof all.utc>) =>
+      value.$v ? value.format("YYYY-MM-DD") : null;
+    const weeksInYear = Temporal.PlainDate.from({
+      year: plain.yearOfWeek!,
+      month: 12,
+      day: 28,
+    }).weekOfYear!;
+
+    for (let value = 1; value <= 9; value++) {
+      const monday = plain.add({ days: Math.min(value, 7) - plain.dayOfWeek });
+
+      expect(day(date.set("dayOfWeek", value))).toBe(to(monday));
+      expect(day(date.set("dayOfWeek", value, { overflow: "reject" }))).toBe(
+        value > 7 ? null : to(monday)
+      );
+    }
+    for (const value of [1, 2, 60, 200, 365, 366, 367]) {
+      const moved = plain.add({ days: Math.min(value, plain.daysInYear) - plain.dayOfYear });
+
+      expect(day(date.set("dayOfYear", value))).toBe(to(moved));
+      expect(day(date.set("dayOfYear", value, { overflow: "reject" }))).toBe(
+        value > plain.daysInYear ? null : to(moved)
+      );
+    }
+    for (const value of [1, 2, 26, 52, 53, 54, 1000]) {
+      const moved = plain.add({ weeks: Math.min(value, weeksInYear) - plain.weekOfYear! });
+
+      expect(day(date.set("weekOfYear", value))).toBe(to(moved));
+      expect(day(date.set("weekOfYear", value, { overflow: "reject" }))).toBe(
+        value > weeksInYear ? null : to(moved)
+      );
+    }
+  });
+
+  it("should set the locale's week and day of it", () => {
+    // NOTE: `en` weeks start on Sunday, the first is the one with January 1st. 2024-03-15 is a
+    // Friday of the 11th week.
+    const date = all.utc("2024-03-15");
+    const day = (value: ReturnType<typeof all.utc>) =>
+      value.$v ? value.format("YYYY-MM-DD") : null;
+
+    expect(day(date.set("localeWeek", 2))).toBe("2024-01-12");
+    expect(day(date.set({ localeWeek: 2, dayOfWeek: 7 }))).toBe("2024-01-07");
+    expect(day(date.set({ dayOfWeek: 1, localeWeek: 2 }))).toBe("2024-01-08");
+    expect(day(date.set({ localeWeek: 2, localeDayOfWeek: 7 }))).toBe("2024-01-13");
+    expect(day(date.set("localeDayOfWeek", 1))).toBe("2024-03-10");
+    expect(day(date.set("localeDayOfWeek", 9))).toBe("2024-03-16");
+    expect(day(date.set("localeDayOfWeek", 8, { overflow: "reject" }))).toBeNull();
+    expect(day(date.set({ localeWeek: 2, dayOfWeek: 8 }, { overflow: "reject" }))).toBeNull();
+    expect(day(date.set({ localeWeek: 2, dayOfWeek: 8 }))).toBe("2024-01-07") ;
+  });
+
+  it.each([
+    [{ month: 1, quarter: 1 }],
+    [{ day: 1, dayOfWeek: 1 }],
+    [{ day: 1, localeDayOfWeek: 1 }],
+    [{ dayOfWeek: 1, localeDayOfWeek: 1 }],
+    [{ weekOfYear: 1, localeWeek: 1 }],
+    [{ weekOfYear: 1, localeDayOfWeek: 1 }],
+    [{ weekOfYear: 1, month: 1 }],
+    [{ weekOfYear: 1, day: 1 }],
+    [{ localeWeek: 1, quarter: 1 }],
+    [{ dayOfYear: 1, month: 1 }],
+    [{ dayOfYear: 1, day: 1 }],
+    [{ dayOfYear: 1, dayOfWeek: 1 }],
+    [{ dayOfYear: 1, weekOfYear: 1 }],
+  ])("should be invalid for fields that disagree (%o)", (fields) => {
+    const date = all.utc("2024-05-15");
+
+    expect(date.set(fields).isValid()).toBe(false);
+    expect(date.set(Object.fromEntries(Object.entries(fields).toReversed())).isValid()).toBe(false);
+  });
+
+  it("should be invalid for a value that isn't a whole number", () => {
+    const date = all.utc("2024-05-15");
+
+    for (const value of [1.5, NaN, Infinity, -Infinity, <never>"x", <never>undefined]) {
+      for (const unit of ["year", "month", "day", "hour", "nanosecond", "dayOfWeek"] as const) {
+        expect(date.set(unit, value).isValid()).toBe(false);
+        expect(date.set({ [unit]: value }).isValid()).toBe(false);
+      }
+    }
+  });
+
+  it("should be invalid for an unknown field, or one that only reads", () => {
+    const date = all.utc("2024-05-15");
+
+    for (const name of ["bogus", "daysInMonth", "offset", "date", "", "constructor"]) {
+      expect(date.set(<"day">name, 1).isValid()).toBe(false);
+      expect(date.set({ [name]: 1 }).isValid()).toBe(false);
+    }
+    expect(date.set({ day: 1, days: 2 }).isValid()).toBe(false);
+    expect(all("garbage").set("hour", 5).isValid()).toBe(false);
+  });
+
+  it("should give the date itself for no fields", () => {
+    const date = all.utc("2024-05-15");
+
+    expect(date.set({})).toBe(date);
+  });
+
+  it("should take units in any spelling", () => {
+    const date = all.utc("2024-05-15T10:20:30.040");
+
+    for (const [unit, name] of <const>[
+      ["ms", "millisecond"],
+      ["s", "second"],
+      ["m", "minute"],
+      ["h", "hour"],
+      ["d", "day"],
+      ["M", "month"],
+      ["q", "quarter"],
+      ["y", "year"],
+      ["w", "weekOfYear"],
+    ]) {
+      expect(date.set(unit, 2).valueOf()).toBe(date.set(name, 2).valueOf());
+    }
+    expect(date.set("Years", 2020).valueOf()).toBe(Date.UTC(2020, 4, 15, 10, 20, 30, 40));
   });
 
   it("should not exist on a factory without the addon", () => {
-    const plain = base.utc("2024-05-15T10:20");
-
-    expect("set" in plain).toBe(false);
-    expect(plain.hour).toBe(10);
-    // NOTE: Core's `hour` only reads, a value is ignored.
-    expect((<typeof plain & { hour(value: number): number }>plain).set("hour", 5)).toBe(10);
+    expect("set" in base.utc("2024-05-15T10:20")).toBe(false);
   });
 
   it("should be installed by the addons that need it", () => {
     const withWeeks = base.with(weeks).utc("2024-05-15T10:20");
 
-    expect(withWeeks.set("hour", 5).hour()).toBe(5);
+    expect(withWeeks.set("hour", 5).hour).toBe(5);
+  });
+
+  it("should leave the fields read-only", () => {
+    const date = all.utc("2024-05-15T10:20");
+
+    for (const name of [
+      "year",
+      "month",
+      "day",
+      "hour",
+      "dayOfWeek",
+      "dayOfYear",
+      "weekOfYear",
+      "timeZoneId",
+      "offset",
+      "monthCode",
+      "daysInMonth",
+    ]) {
+      expect(() => ((<Record<string, unknown>>(<unknown>date))[name] = 1)).toThrow(TypeError);
+    }
+    expect(date.format("YYYY-MM-DD HH:mm")).toBe("2024-05-15 10:20");
   });
 });
 
@@ -122,18 +400,18 @@ describe("quarter(value) from a 13th month", () => {
   const date = base.with(setters, bounds, chronology).utc("2026-09-08").chronology("ethiopic");
 
   // NOTE: The 13th month is past the third month of its quarter, the other quarters have three.
-  it("should set the third month of an earlier quarter, the same as set", () => {
+  it("should set the third month of an earlier quarter", () => {
     const last = date.set("month", 13);
 
-    expect([1, 2, 3].map((quarter) => [last.quarter(quarter).month(), quarter])).toEqual([
-      [2, 1],
-      [5, 2],
-      [8, 3],
+    expect([1, 2, 3].map((quarter) => [last.set("quarter", quarter).month, quarter])).toEqual([
+      [3, 1],
+      [6, 2],
+      [9, 3],
     ]);
-    expect(last.set("quarter", 2).month()).toBe(5);
-    expect(last.quarter(2).year()).toBe(last.year());
-    expect(last.quarter(4).month()).toBe(12);
-    expect(last.quarter(5).format("YYYY-M Q")).toBe(`${last.year() + 1}-2 1`);
+    expect(last.set("quarter", 4).month).toBe(13);
+    expect(last.set("quarter", 2).year).toBe(last.year);
+    expect(last.set("quarter", 5).month).toBe(13);
+    expect(last.set("quarter", 5, { overflow: "reject" }).isValid()).toBe(false);
   });
 });
 
@@ -234,11 +512,7 @@ describe("utcOffset(offset, keepLocalTime?)", () => {
     );
   });
 
-  it("should keep the getter", () => {
-    expect(utcOffsetOf(yuga("2024-05-15T10:00:00Z"))).toBe(
-      Temporal.Instant.from("2024-05-15T10:00:00Z").toZonedDateTimeISO(system()).offsetNanoseconds /
-        6e10
-    );
+  it("should read the offset it was set to", () => {
     expect(yuga.tz("2024-05-15T10:00:00Z", "America/New_York").offset).toBe("-04:00");
     expect(yuga("2024-05-15T10:00:00Z").utc().offset).toBe("+00:00");
     expect(yuga("2024-05-15T10:00:00Z").utcOffset(330).offset).toBe("+05:30");
@@ -261,53 +535,16 @@ describe("utcOffset(offset, keepLocalTime?)", () => {
     expect(yuga.utc("2024-05-15T10:20").utcOffset(1440).isValid()).toBe(false);
     expect(yuga.utc("2024-05-15T10:20").utcOffset(NaN).isValid()).toBe(false);
   });
-
-  it("should still read the offset without a value", () => {
-    expect(yuga.tz("2024-05-15T10:20", "America/New_York").offset).toBe("-04:00");
-  });
-
-  it("should not have the setter on a factory without the addon", () => {
-    const plain = <{ utcOffset(offset?: number): number }>base.utc("2024-05-15T10:20");
-
-    expect(plain.utcOffset(-240)).toBe(0);
-  });
 });
 
 describe("The units below a millisecond", () => {
-  it("should be set, past 999 into the larger unit", () => {
+  it("should be constrained to 0 to 999", () => {
     const date = base.with(setters).utc("2024-05-15T10:20:30.123456789Z");
 
     expect(date.set("microsecond", 1).toISOString()).toBe("2024-05-15T10:20:30.123001789Z");
-    expect(date.set("microsecond", 1000).toISOString()).toBe("2024-05-15T10:20:30.124000789Z");
-    expect(date.set("nanosecond", -1).toISOString()).toBe("2024-05-15T10:20:30.123455999Z");
-    expect(date.set("ns", 1.9).nanosecond).toBe(1);
-    expect(date.set("ns", NaN).isValid()).toBe(false);
+    expect(date.set("microsecond", 1000).toISOString()).toBe("2024-05-15T10:20:30.123999789Z");
+    expect(date.set("nanosecond", -1).toISOString()).toBe("2024-05-15T10:20:30.123456Z");
+    expect(date.set("ns", 1.9).isValid()).toBe(false);
     expect(date.set("us", Infinity).isValid()).toBe(false);
-  });
-
-  // NOTE: As Temporal's `with`, at any moment and in zones across clock changes.
-  test.prop(
-    [
-      fc.bigInt({ min: -(10n ** 19n), max: 10n ** 19n }),
-      fc.constantFrom("UTC", "Europe/London", "Australia/Lord_Howe", "Asia/Kathmandu"),
-      fc.constantFrom<["year" | "month" | "date" | "hour" | "minute" | "second", number]>(
-        ["year", 2001],
-        ["month", 3],
-        ["date", 15],
-        ["hour", 1],
-        ["minute", 30],
-        ["second", 45]
-      ),
-    ],
-    { numRuns: 300 }
-  )("should keep the smaller fields as Temporal does", (nanoseconds, zone, [unit, value]) => {
-    const expected = Temporal.Instant.fromEpochNanoseconds(nanoseconds).toZonedDateTimeISO(zone);
-    const date = base.with(setters)(expected);
-    const field = unit === "date" ? "day" : unit;
-
-    expect(date[unit](date[unit]()).toTemporal()!.epochNanoseconds).toBe(expected.epochNanoseconds);
-    expect(date[unit](value).toTemporal()!.epochNanoseconds).toBe(
-      expected.with({ [field]: unit === "month" ? value + 1 : value }).epochNanoseconds
-    );
   });
 });
