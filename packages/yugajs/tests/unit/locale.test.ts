@@ -886,6 +886,42 @@ describe("month names in a date", () => {
     expect(yuga("2024-09-15").locale("w-grandchild").format("D MMMM")).toBe("15 I");
   });
 
+  it("should use the names assigned to a locale that inherits from another", () => {
+    locale("uk");
+    locale("mt");
+
+    const own = Array.from({ length: 12 }, (_, month) => `Own ${month + 1}`);
+    // NOTE: No other test reads it: its names aren't built when they are assigned over.
+    const before = <Types.Locale>Object.create(yuga.locales["mt"]!);
+
+    before.months = own;
+    yuga.define({ locales: { "w-assigned": before } });
+    expect(yuga("2024-09-15").locale("w-assigned").format("D MMMM")).toBe("15 Own 9");
+
+    // NOTE: Assigned after the names were read, and a frozen parent.
+    const after = <Types.Locale>Object.create(Object.freeze(Object.create(locales["uk"]!)));
+
+    expect(after.months).toEqual(locales["uk"]!.months);
+    after.months = own;
+    expect(after.months).toEqual(own);
+    expect(locales["uk"]!.months).not.toEqual(own);
+    yuga.define({ locales: { "w-assigned-after": after } });
+    expect(yuga("2024-09-15").locale("w-assigned-after").format("D MMMM")).toBe("15 Own 9");
+  });
+
+  it("should use the names in a date assigned to a locale", () => {
+    locale("pl");
+
+    const child = <Types.Locale & { $months?: string[] }>Object.create(locales["pl"]!);
+    const inherited = child.$months;
+
+    child.$months = Array.from({ length: 12 }, (_, month) => `Date ${month + 1}`);
+    yuga.define({ locales: { "w-in-date": child } });
+
+    expect(yuga("2024-09-15").locale("w-in-date").format("D MMMM")).toBe("15 Date 9");
+    expect(yuga("2024-09-15").locale("pl").format("D MMMM")).toBe(`15 ${inherited![8]!}`);
+  });
+
   const inDate = ["D MMMM YYYY", "DD MMMM", "D [г.] MMMM", "MMMM", "MMMM D", "MMMM YYYY"];
   const withWeekday = [...inDate, "dddd, D MMMM YYYY, HH:mm"];
 
