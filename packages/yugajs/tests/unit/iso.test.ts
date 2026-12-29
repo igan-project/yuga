@@ -72,7 +72,7 @@ describe("ISO 8601 in core", () => {
     "2024-05-15T10:20:30+05:30:15",
   ])("should be invalid for %s", (input) => {
     expect(yuga(input).isValid()).toBe(false);
-    expect(yuga(input).timeZoneId).toBe(system);
+    expect(yuga(input).timeZoneId).toBeNull();
   });
 
   it("should keep the hot paths the same as Day.js", () => {

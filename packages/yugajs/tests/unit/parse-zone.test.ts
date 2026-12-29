@@ -62,7 +62,7 @@ const checkMoment = (factory: typeof withZone, input: string, format?: string) =
     input,
     that.isValid(),
     that.valueOf(),
-    utcOffsetOf(that),
+    "offset" in that ? utcOffsetOf(that) : that.utcOffset(),
     that.format(),
     that.format("YYYY-MM-DD HH:mm:ss.SSS Z"),
   ];
@@ -447,9 +447,7 @@ describe("parseZone with custom-parse-format", () => {
     expect(withFormat.parseZone("2024-01-01 10:00 +99:00", "YYYY-MM-DD HH:mm Z").isValid()).toBe(
       false
     );
-    expect(withFormat.parseZone("2024-01-01 10:00 +24:00", "YYYY-MM-DD HH:mm Z").timeZoneId).toBe(
-      "UTC"
-    );
+    expect(withFormat.parseZone("2024-01-01 10:00 +24:00", "YYYY-MM-DD HH:mm Z").timeZoneId).toBeNull();
   });
 
   test.prop([arb.wallClock(), offsets, fc.constantFrom("colon", "basic")])(

@@ -409,8 +409,7 @@ describe("Reading", () => {
   it("should count the units it touches", () => {
     // NOTE: The end isn't in the interval, it doesn't touch February (the issue's example said 2).
     expect(yuga.interval("2024-01-31", "2024-02-01").count("month")).toBe(1);
-    expect(yuga.interval("2024-01-31T10:00/2024-02-02T10:00").count("date")).toBe(3);
-    expect(yuga.interval("2024-01-31T10:00/2024-02-02T10:00").count("D")).toBe(3);
+    expect(yuga.interval("2024-01-31T10:00/2024-02-02T10:00").count("d")).toBe(3);
     expect(yuga.interval("2024-01-31T10:00/2024-02-02T10:00").count("Days")).toBe(3);
     expect(yuga.interval("2024-01-31/2024-07-01").count("quarter")).toBe(2);
     // NOTE: An addon's units are `diff`'s (decades), unknown ones `NaN`.
@@ -557,10 +556,10 @@ describe("Reading", () => {
     expect(invalid.start.add(invalid.duration).isValid()).toBe(false);
   });
 
-  it("should have the same shape as a rule's duration, a method (#495)", () => {
+  it("should be a property, a rule's duration takes a date and is a method (#495)", () => {
     const rule = yuga.recurrence({ frequency: "day", duration: "PT1H" }, "2024-05-15");
 
-    expect(typeof yuga.interval("2024-05-15", "2024-05-16").duration).toBe("function");
+    expect(typeof yuga.interval("2024-05-15", "2024-05-16").duration).toBe("object");
     expect(typeof rule.duration).toBe("function");
     expect(rule.duration()).toBeInstanceOf(Object);
     expect(rule.duration()!.asHours()).toBe(1);
@@ -866,7 +865,7 @@ describe("Splitting", () => {
     }
     expect(value.splitBy(0.5, "day").map((part) => part.end.diff(part.start, "hour"))).toEqual([12, 12, 12, 12]);
     expect(value.splitBy(1.5, "day").map((part) => part.end.diff(part.start, "hour"))).toEqual([36, 12]);
-    expect(value.splitBy(1, "date")).toHaveLength(2);
+    expect(value.splitBy(1, "day")).toHaveLength(2);
     expect(value.splitBy(1, "quarter")).toHaveLength(1);
   });
 
@@ -2581,7 +2580,11 @@ describe("Bad input", () => {
 
   describe("Interval never throws", () => {
     const methods = Object.getOwnPropertyNames(Object.getPrototypeOf(value)).filter(
-      (name) => name !== "constructor" && name !== "$isIntervalClass"
+      (name) =>
+        name !== "constructor" &&
+        name !== "$isIntervalClass" &&
+        // NOTE: Properties take nothing, read in the next test.
+        !Object.getOwnPropertyDescriptor(Object.getPrototypeOf(value), name)!.get
     ) as (keyof yugaType.Interval)[];
 
     // NOTE: Arguments of every invalid kind of the declared types of each method.
@@ -2651,6 +2654,18 @@ describe("Bad input", () => {
               }
             }).not.toThrow();
           }
+    });
+
+    it("should read every property without a throw, and keep them read-only", () => {
+      const prototype = Object.getPrototypeOf(value);
+
+      for (const name of Object.getOwnPropertyNames(prototype)) {
+        if (!Object.getOwnPropertyDescriptor(prototype, name)!.get) continue;
+
+        for (const receiver of [value, invalid])
+          expect(() => (<Record<string, unknown>>(<unknown>receiver))[name]).not.toThrow();
+        expect(() => Object.assign(value, { [name]: 1 })).toThrow(TypeError);
+      }
     });
 
     it("should read null options as none", () => {
@@ -3853,12 +3868,11 @@ describe.runIf(isNode)("intervals of another copy of yugajs", () => {
 });
 
 describe("interval length in the date's spellings", () => {
-  // NOTE: `length` is `diff`, which counts days for them (Day.js's `diff` gives milliseconds).
-  it.each(["D", "date", "dates", "DATE"] as const)("should count days for %s", (unit) => {
+  // NOTE: `"date"` and `"D"` aren't units, `diff` has no difference in them.
+  it.each(["date", "dates", "DATE"])("should be NaN for %s", (unit) => {
     const span = core.with(interval).interval("2024-03-09T12:00", "2024-03-12T00:00");
 
-    expect(span.end.diff(span.start, unit)).toBe(span.end.diff(span.start, "day"));
-    expect(span.end.diff(span.start, unit, true)).toBe(span.end.diff(span.start, "day", true));
+    expect(span.end.diff(span.start, <never>unit)).toBeNaN();
   });
 });
 
