@@ -48,7 +48,8 @@ export const valueOfAdd = (
     const ms = number * (lengths[unit!] ?? (uglyUnit == null ? 1 : NaN));
 
     // NOTE: A fraction of a millisecond is nanoseconds, `add` moves those apart (`NaN` here).
-    return prefer === false && ms % 1 ? NaN : timeClip(instance.$e + ms);
+    // perf, `ms % 1` is a slow `fmod` for a large number.
+    return prefer === false && Math.round(ms) - ms ? NaN : timeClip(instance.$e + ms);
   }
 
   // NOTE: `prefer` is `set`, which moves by the difference to a value that may have a fraction.

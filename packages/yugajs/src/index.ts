@@ -133,7 +133,7 @@ const addFiner = (
     const whole = Math.round(ms);
 
     // NOTE: `msOf`, a rounding error away from a whole millisecond is that millisecond.
-    value = Math.abs(ms - whole) > Math.abs(ms) * Number.EPSILON ? ms : whole;
+    value = Math.abs(ms / whole - 1) > Number.EPSILON ? ms : whole;
   }
 
   // NOTE: The remainder is exact for any number, a fraction of the unit goes to the nearest
