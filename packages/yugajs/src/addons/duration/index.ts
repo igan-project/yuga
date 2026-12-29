@@ -1141,7 +1141,9 @@ const fraction = (duration: Duration): [ms: number, ns: number] => {
 
   const [ms, ns] = exactOf(duration.$e ?? duration.$d);
 
-  return [ms % 1e3, ns];
+  // NOTE: Whole nanoseconds, as `toTemporal` and the texts, never a millisecond more than the
+  // truncated parts above.
+  return [ms % 1e3, Math.max(-999_999, Math.min(999_999, Math.round(ns)))];
 };
 
 const getter = (name: string, get: (duration: Duration) => number): void => {

@@ -463,6 +463,12 @@ describe("duration toTemporal", () => {
     expect(yuga.duration(1, "month").toTemporal()!.toString()).toBe("P1M");
   });
 
+  it("Should read a fraction of a nanosecond as the nearest whole one", () => {
+    const one = yuga.duration(27_901.329_999_999_998);
+
+    expect([one.milliseconds, one.microseconds, one.nanoseconds]).toEqual([901, 330, 0]);
+  });
+
   it("Should carry the sub-millisecond parts in whole nanoseconds", () => {
     const samples: [number, string][] = [
       [8_572_678.37, "PT2H22M52.67837S"],
