@@ -420,7 +420,7 @@ yuga.recurrence({ frequency: "DAYS" });
 yuga.recurrence({ frequency: "quarter" });
 // @ts-expect-error -- a rule has no millisecond.
 yuga.recurrence({ frequency: "millisecond" });
-// @ts-expect-error -- the date is not a period.
+// NOTE: "D" reads as "d", units are case-insensitive.
 yuga.recurrence({ frequency: "D" });
 // @ts-expect-error -- the quarter is not a frequency.
 yuga.recurrence({ frequency: "Q" });
