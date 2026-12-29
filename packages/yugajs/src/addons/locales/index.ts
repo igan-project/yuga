@@ -5,6 +5,7 @@ import localeTags from "../../shared/locale-tags.js";
 import type { Settings } from "../../utils.js";
 import { ancestorOf, has } from "./ancestor.js";
 import { useAncestor, weekOf } from "./intl-name.js";
+import { extension } from "../../shared/locale-extension.js";
 import { takePacks, takesPack } from "../../shared/packs.js";
 import { en, lazy, locales as registry, namesInDate } from "./registry.js";
 import { hasIntlData, locale } from "./resolve.js";
@@ -269,7 +270,7 @@ const plain = (tag: string): string => tag.replace(/(-x-.*)|-u(-\w\w+)+/i, "$1")
  */
 const withoutCalendar = (tag: string): string =>
   tag.replace(
-    /(-x-.*)|-u(-\w\w+)+/,
+    extension,
     (keys, privateUse?: string) =>
       privateUse || ((keys = keys.replace(/-ca(-\w{3,})*(?![^-])/g, "")) > "-u" ? keys : "")
   );

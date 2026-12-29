@@ -23,6 +23,11 @@ export const dayOf = (year: number, month: number, date: number): number => {
 };
 
 /**
+ * The day of the week (0 is Sunday) of a whole number of days since 1970-01-01, a Thursday.
+ */
+export const weekdayOf = (day: number): number => ((day % 7) + 11) % 7;
+
+/**
  * The ISO date `[year, month, date]` (the month from 1) of days since 1970-01-01, `dayOf` reversed.
  */
 export const isoOf = (day: number): [number, number, number] => {

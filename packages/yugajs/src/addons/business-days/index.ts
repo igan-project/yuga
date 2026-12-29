@@ -186,6 +186,9 @@ interface Resolved {
 
 /**
  * The weekday (0 is Sunday) of a day number, 1970-01-01 was a Thursday.
+ *
+ * NOTE: The same as `weekdayOf` of `src/shared/days.ts`, importing that made this addon 213 B of
+ * brotli bigger (the chunk of the day numbers).
  */
 const weekdayOf = (day: number): number => ((day % 7) + 11) % 7;
 

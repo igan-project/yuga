@@ -21,7 +21,6 @@ What is shared between addons and what is duplicated:
   `duration-format`, `interval` and `precise-diff`).
 - Addons use what there is (`yuga.$`, this folder, `src/text.ts`, `src/internal.ts`, another
   addon's through what it gives its dependents) rather than a wrapper or a copy of it. A helper stays
-  duplicated only where sharing it made an addon more than about 30 B of brotli bigger (the import
-  of a chunk): periods' day numbers, `timeOf` of bounds and precise-diff, the weekday of a day
-  number, the leap-year test, the regex of a locale tag's calendar. Each copy has a NOTE where it
-  matters, and `tests/unit/duplicated-helpers.test.ts` pins the copies that can differ.
+  duplicated only where sharing it made an addon more than 40 B of brotli bigger, or a hot path 3%
+  slower, and each copy has a NOTE with what was measured: `weekdayOf` of business-days (213 B),
+  `timeOf` of bounds and precise-diff (39 B and 52 B).

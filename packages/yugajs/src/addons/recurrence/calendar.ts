@@ -1,4 +1,5 @@
 import type { yuga as yugaType } from "yugajs";
+import { pad } from "../../text.js";
 import { wallOf } from "../../internal.js";
 import { dateOf, dayNumber } from "./days.js";
 
@@ -146,7 +147,7 @@ export const calendarOf = (
           let found = codes.get(key);
 
           if (found === undefined) {
-            const monthCode = `M${String(num).padStart(2, "0")}${leap ? "L" : ""}`;
+            const monthCode = `M${pad(num)}${leap ? "L" : ""}`;
 
             found = false;
 

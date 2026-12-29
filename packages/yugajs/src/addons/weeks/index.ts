@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { leapDay } from "../../internal.js";
 import { format } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
 import { localeWeek, weekOfYear, weekYear, yearStartOf } from "../../shared/week-year.js";
@@ -177,11 +178,7 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const last = end.getUTCDay();
 
       // NOTE: A year has 53 ISO weeks when it ends on a Thursday, or on a Friday in a leap year.
-      return year !== year
-        ? NaN
-        : last === 4 || (last === 5 && !(year % 4) && (year % 100 || !(year % 400)))
-          ? 53
-          : 52;
+      return year !== year ? NaN : last === 4 || (last === 5 && leapDay(year)) ? 53 : 52;
     });
 
     field("localeWeek", (instance) => localeWeek($, instance, $.localeOf(instance)));

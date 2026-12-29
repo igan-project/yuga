@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { pad } from "../../text.js";
 import { format } from "yugajs/addons/format";
 
 /**
@@ -15,8 +16,8 @@ declare module "yugajs" {
   }
 }
 
-const year = ({ $ }: yuga.Factory<Id>, instance: yuga.Yuga): string =>
-  String($.isoWallOf(instance)[0]! + 543);
+const year = ({ $ }: yuga.Factory<Id>, instance: yuga.Yuga): number =>
+  $.isoWallOf(instance)[0]! + 543;
 
 /**
  * Day.js's `buddhistEra` tokens, the year of the Buddhist Era (the year plus 543):
@@ -31,8 +32,8 @@ export const buddhistEra: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, factory) => {
     const { $ } = factory;
 
-    $.formatToken("BBBB", (instance) => year(factory, instance).padStart(4, "0"));
-    $.formatToken("BB", (instance) => year(factory, instance).slice(-2).padStart(2, "0"));
+    $.formatToken("BBBB", (instance) => pad(year(factory, instance), 4));
+    $.formatToken("BB", (instance) => String(year(factory, instance)).slice(-2).padStart(2, "0"));
   },
   [format]
 );

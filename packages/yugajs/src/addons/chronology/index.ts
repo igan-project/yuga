@@ -1,9 +1,11 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { pad } from "../../text.js";
 import { wallOf, fieldsAt, type Writable } from "../../internal.js";
 import { locales } from "yugajs/addons/locales";
 import { format as formatAddon } from "yugajs/addons/format";
 import { dayOf, isoOf } from "../../shared/days.js";
 import { intlName, intlTag } from "../locales/intl-name.js";
+import { extension } from "../../shared/locale-extension.js";
 import { propertyOf } from "../../shared/property-of.js";
 import { settingsOf } from "../../shared/set-field.js";
 
@@ -133,16 +135,6 @@ declare module "yugajs" {
     }
   }
 }
-
-/**
- * The `-u` extension of a locale tag (`-u-nu-arab-ca-persian`), or its private use part (`-x-…`,
- * whose `-u-ca` isn't an extension) when that comes first, the second group.
- *
- * NOTE: A copy of the regex of `withoutCalendar` of `yugajs/addons/locales`, which takes the
- * calendar out of the locale's name. `tests/unit/duplicated-helpers.test.ts` pins them against
- * `Intl.Locale`.
- */
-const U = /(-x-.*)|-u(-\w\w+)+/;
 
 /**
  * The calendar of the keys of a `-u` extension (`-ca-persian`), the first one (`Intl`'s).
@@ -703,7 +695,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * (`Intl` ignores those).
      */
     const tagged = (tag: string | undefined): string => {
-      const keys = typeof tag === "string" && U.exec(tag.toLowerCase());
+      const keys = typeof tag === "string" && extension.exec(tag.toLowerCase());
 
       // NOTE: perf, a name without a calendar isn't looked up.
       // NOTE: `false` and `null` (no tag, or one with a calendar) are none for `canonical`, like `undefined`.
@@ -1347,7 +1339,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
           if (month === 6) return "M05L";
           else if (month > 6) month--;
 
-        return `M${String(month).padStart(2, "0")}`;
+        return `M${pad(month)}`;
       },
     });
 
@@ -1474,9 +1466,10 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: perf, the Gregorian era's year is arithmetic (the year 0 is 1 BCE), another calendar's
       // can depend on the date (the Japanese eras).
-      return String(
-        id ? (({ eraYear, year }) => eraYear ?? year)(zonedOf(instance, id)) : y > 0 ? y : 1 - y
-      ).padStart(4, "0");
+      return pad(
+        id ? (({ eraYear, year }) => eraYear ?? year)(zonedOf(instance, id)) : y > 0 ? y : 1 - y,
+        4
+      );
     });
   },
   [locales, formatAddon]

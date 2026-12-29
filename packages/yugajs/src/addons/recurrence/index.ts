@@ -1,4 +1,5 @@
 // cspell:ignore VALARM
+import { leapDay } from "../../internal.js";
 import { wallOf as wallFields } from "../../internal.js";
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
@@ -8,6 +9,7 @@ import { format } from "yugajs/addons/format";
 import { type Calendar, calendarOf } from "./calendar.js";
 import { dateOf, dayNumber, mod } from "./days.js";
 import { pad } from "../../text.js";
+import { weekdayOf } from "../../shared/days.js";
 import { takePacks } from "../../shared/packs.js";
 import { humanize, weekdayNames as weekdays } from "./humanize.js";
 import type { Calc, Compiled, Engine, Profile, Progressions, Shape } from "./types.js";
@@ -1374,7 +1376,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: perf, a rule of weekdays alone (or of none) needs no date.
       if (!(byMonth || byWeekNumber || byYearDay || byMonthDay || ordinals))
-        return !plain || plain.includes(mod(day + 4, 7));
+        return !plain || plain.includes(weekdayOf(day));
 
       const [year, month, date] = dateOf(day);
 
@@ -1394,7 +1396,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       if (byYearDay && !has(byYearDay, dayOfYear, yearLength)) return false;
       if (byWeekNumber && !weekNoOk(rule, byWeekNumber, day)) return false;
       if (plain || ordinals) {
-        const weekday = mod(day + 4, 7);
+        const weekday = weekdayOf(day);
 
         if (plain?.includes(weekday)) return true;
 
@@ -1506,7 +1508,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           if (byWeekNumber && !weekNoOk(rule, byWeekNumber, day)) return false;
           if (!kinds) return true;
 
-          const weekday = mod(day + 4, 7);
+          const weekday = weekdayOf(day);
 
           if (plain?.includes(weekday)) return true;
 
@@ -2248,7 +2250,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           // under 24 hours).
           for (let day = mathMax(first, mathFloor(from / 864e5) - 1); day <= last; day++) {
             // NOTE: perf, a day on a weekday the rule can't be on jumps to the next one it can.
-            const skip = rule.skips[mod(day + 4, 7)]!;
+            const skip = rule.skips[weekdayOf(day)]!;
 
             if (skip) {
               day += skip - 1;
@@ -3935,7 +3937,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           for (let n = 0; n < 7; n++) {
             const day = rule.day + n * interval;
 
-            if (byDay.includes(mod(day + 4, 7))) add(day * 864e5 + time, 7 * step);
+            if (byDay.includes(weekdayOf(day))) add(day * 864e5 + time, 7 * step);
           }
         }
       }
@@ -4147,7 +4149,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           hooks.effort++;
 
           // NOTE: A day on a weekday the rule can't be on jumps to the next one it can.
-          const skip = rule.skips[mod(day + 4, 7)]!;
+          const skip = rule.skips[weekdayOf(day)]!;
 
           if (skip) {
             day += skip - 1;
@@ -4169,7 +4171,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * Whether a day matches a filtered rule (`dayMatch`, a weekday filter first: the cheapest).
      */
     const dayOk = (rule: Compiled, day: number, calc = calcOf(rule)): boolean =>
-      !(rule.weekdays && !rule.ordinals && !rule.weekdays.includes(mod(day + 4, 7))) &&
+      !(rule.weekdays && !rule.ordinals && !rule.weekdays.includes(weekdayOf(day))) &&
       dayMatch(rule, day, calc);
 
     /**
@@ -4990,13 +4992,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const y = digitsAt(text, 0, 4);
       const M = digitsAt(text, 4, 2);
       const D = digitsAt(text, 6, 2);
-      const leapYear = !(y % 4) && (y % 100 > 0 || !(y % 400));
-
       return (
         M > 0 &&
         M < 13 &&
         D > 0 &&
-        D <= (M === 2 ? 28 + +leapYear : 30 + ((M + +(M > 7)) % 2)) &&
+        D <= (M === 2 ? 28 + leapDay(y) : 30 + ((M + +(M > 7)) % 2)) &&
         (text.length === 8 ||
           // NOTE: A leap second (60) reads as it does leniently, as the next minute.
           (digitsAt(text, 9, 2) < 24 && digitsAt(text, 11, 2) < 60 && digitsAt(text, 13, 2) < 61))

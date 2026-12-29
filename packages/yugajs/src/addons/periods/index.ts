@@ -1,10 +1,11 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { pad } from "../../text.js";
 import { diff } from "yugajs/addons/diff";
 import { format as formatAddon } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
 import { weekOfYear } from "../../shared/week-year.js";
 import { wallOf, fieldsAt, hasCalendar, type Writable } from "../../internal.js";
-import { dayOf, isoOf } from "./days.js";
+import { dayOf, isoOf, weekdayOf } from "../../shared/days.js";
 import { propertyOf } from "../../shared/property-of.js";
 import { settingsOf, weekOfYearSetting } from "../../shared/set-field.js";
 
@@ -575,7 +576,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       f[4] = (floor(time / 6e4) % 60) | 0;
       f[5] = (floor(time / 1e3) % 60) | 0;
       f[6] = (time % 1e3) | 0;
-      f[7] = (((start + 4) % 7) + 7) % 7;
+      f[7] = weekdayOf(start);
 
       return f;
     });
@@ -706,7 +707,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const day = dayOf(f[10]!, f[11]! + 1, f[12]!);
       const begin = monthStart(p, f[MONTH]! - f[1]!);
       // NOTE: The weekday of the year's first day, 1970-01-01 was a Thursday.
-      const lead = (((begin + 4 - first) % 7) + 7) % 7;
+      const lead = weekdayOf(begin - first);
 
       return floor((day - begin + lead) / 7) + 1;
     };
@@ -740,7 +741,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         const value = weekOf(instance, p);
 
-        return name === "w" ? value : String(value).padStart(2, "0");
+        return name === "w" ? value : pad(value);
       });
     }
 

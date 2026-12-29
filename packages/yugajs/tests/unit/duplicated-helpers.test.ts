@@ -8,8 +8,6 @@ import { isLeapYear } from "@/addons/is-leap-year/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { type yuga as Types, yuga as base } from "@/index.js";
 import * as fc from "fast-check";
-import { dayOf as shiftDayOf, isoOf as shiftIsoOf } from "@/addons/periods/days.js";
-import { isoOf } from "@/shared/days.js";
 import { describe, expect, it } from "vitest";
 
 const yuga = base.with(
@@ -24,11 +22,9 @@ const yuga = base.with(
 );
 
 /**
- * Pins the helpers addons duplicate rather than import (see the helper policy in
- * `src/shared/README.md`): the leap-year tests give the same as each other and as Temporal,
- * periods' copy of Hinnant's day numbers the same as `src/shared/days.ts`, and the regex of the
- * `-u` extension of chronology the same calendar as `Intl.Locale`. `weekYear` is shared
- * (`src/shared`), the tests of its year of a week are a regression test that `gggg` and `GGGG` of
+ * Pins what addons share (`src/shared/README.md`) through their members: the leap years of
+ * `isLeapYear`, `dayOfYear`, `daysInMonth` and `weeksInYear` are Temporal's, the regex of a locale
+ * tag's `-u` extension gives the calendar `Intl.Locale` reads, and `gggg` and `GGGG` of
  * advanced-format agree with `weekYear()` and `isoWeekYear()` of weeks, and with Temporal.
  */
 
@@ -146,32 +142,6 @@ describe("the year of a week", () => {
     }
 
     expect(utc(2027, 1, 1).chronology("buddhist").format("GGGG")).toBe("2026");
-  });
-});
-
-describe("the day numbers of periods", () => {
-  // NOTE: A copy of `src/shared/days.ts` (`tests/unit/days.test.ts`). Every day of two 400-year
-  // eras around the epoch and the year 0, then samples across Temporal's whole range of dates.
-  const days: number[] = [];
-
-  for (let day = -719_528 - 146_097; day <= 146_097; day += 1) days.push(day);
-  for (let day = -100_000_001; day <= 100_000_001; day += 9973) days.push(day);
-
-  it("should agree with the shared ones", () => {
-    const mismatches: number[] = [];
-
-    for (const day of days) {
-      const [year, month, date] = isoOf(day);
-
-      // NOTE: The mismatches only, `expect` for every day is slow.
-      if (
-        shiftDayOf(year, month, date) !== day ||
-        shiftIsoOf(day).join() !== [year, month, date].join()
-      )
-        mismatches.push(day);
-    }
-
-    expect(mismatches).toEqual([]);
   });
 });
 
