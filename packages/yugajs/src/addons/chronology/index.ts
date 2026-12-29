@@ -493,7 +493,7 @@ const lunarYears = new Map<string, number[]>();
 const lunarAt = (id: string, day: number): Temporal.PlainDate => {
   const [isoYear, isoMonth, isoDate] = isoOf(day);
 
-  return new Temporal.PlainDate(isoYear!, isoMonth!, isoDate!, id);
+  return new Temporal.PlainDate(isoYear, isoMonth, isoDate, id);
 };
 
 /**
@@ -891,7 +891,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const epochOf = (day: number, time: number[], zone?: string, prefer?: Instance): number => {
       const [year, month, date] = isoOf(day);
 
-      return fromWall([year!, month! - 1, date!, ...time], zone, prefer);
+      return fromWall([year, month - 1, date, ...time], zone, prefer);
     };
 
     /**
@@ -1170,7 +1170,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
           const estimate = isoDayOf(instance) - D + 1 + Math.round(months * 29.530588853);
           const middle = mathMin(Math.max(estimate + 15, -1e8), 1e8);
           const [year, month, day] = isoOf(middle);
-          const read = new Temporal.PlainDate(year!, month!, day!, id);
+          const read = new Temporal.PlainDate(year, month, day, id);
           const first = middle - read.day + 1;
 
           return mathAbs(first - estimate) < 9
