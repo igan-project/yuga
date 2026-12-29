@@ -1317,6 +1317,28 @@ const exactOracle = (a: number, b: number, id: string, unit: (typeof exactUnits)
 };
 
 /**
+ * Whether Temporal has no total although there is one: at the ends of the range it throws for the
+ * unit after the whole ones, which ends past it, and `diff` may still know the number. That number
+ * is right when its whole units from `b` leave less than one unit to `a`.
+ */
+const knowsMore = (
+  total: number,
+  value: number,
+  [a, b]: [yugaType.Yuga<never>, yugaType.Yuga<never>],
+  unit: (typeof exactUnits)[number]
+) => {
+  if (!Number.isNaN(total) || Number.isNaN(value)) return false;
+
+  const rest = a.valueOf() - b.add(Math.trunc(value), unit).valueOf();
+  const longest = { day: 2, week: 8, month: 32, quarter: 93, year: 367 }[unit] * 864e5;
+
+  expect(rest * Math.sign(a.valueOf() - b.valueOf())).toBeGreaterThanOrEqual(0);
+  expect(Math.abs(rest)).toBeLessThan(longest);
+
+  return true;
+};
+
+/**
  * The zones of the properties: the system's (`undefined`, `Temporal.Now.timeZoneId()`), UTC, and
  * DST zones with odd transitions: Lord Howe's 30 minutes, the day Apia skipped, Dublin's negative
  * DST.
@@ -1369,7 +1391,11 @@ describe("diff(…, { exact: true }) against Temporal's total", () => {
       const of = (epoch: number) => (id ? exactYuga.tz(epoch, id) : exactYuga(epoch));
       const total = exactOracle(a, b, id ?? Temporal.Now.timeZoneId(), unit);
 
-      expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(total + 0);
+      const float = of(a).diff(of(b), unit, { exact: true, float: true });
+
+      if (knowsMore(total, float, [of(a), of(b)], unit)) return;
+
+      expect(float).toBe(total + 0);
       expect(of(a).diff(of(b), unit, { exact: true })).toBe(Math.trunc(total) + 0);
     }
   );
@@ -1419,7 +1445,23 @@ describe("diff(…, { exact: true }) against Temporal's total", () => {
 
     const total = exactOracle(a, b, id ?? Temporal.Now.timeZoneId(), unit);
 
-    expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(total + 0);
+    const float = of(a).diff(of(b), unit, { exact: true, float: true });
+
+    if (knowsMore(total, float, [exactYuga(a).utc(), exactYuga(b).utc()], unit)) return;
+
+    expect(float).toBe(total + 0);
+  });
+
+  it("should count months up to the first date there is", () => {
+    const start = exactYuga.utc(-59869756800001);
+
+    expect(start.subtract(3_262_721, "month").valueOf()).toBe(-8639997408000001);
+    // NOTE: A millisecond more is a 31-day month's 3.7e-10.
+    for (const [first, months] of [
+      [-8639997408000001, -3_262_721],
+      [-8639997408000002, -(3_262_721 + 1 / (31 * 864e5))],
+    ] as const)
+      expect(exactYuga.utc(first).diff(start, "month", { exact: true, float: true })).toBe(months);
   });
 
   it("should measure a day over the day after when a day back is in a day the zone skips (#282)", () => {
