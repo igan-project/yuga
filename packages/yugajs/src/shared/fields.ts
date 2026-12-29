@@ -20,6 +20,9 @@ const names =
  * property.
  */
 export const fieldOf = (uglyUnit: string | undefined): string | null => {
+  // NOTE: perf, most are the field's own name.
+  if (names.includes(uglyUnit!)) return uglyUnit!;
+
   const unit = <yuga.Unit.Short>shortUnit(uglyUnit);
   const lower = uglyUnit?.toLowerCase?.();
 

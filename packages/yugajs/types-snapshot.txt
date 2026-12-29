@@ -174,6 +174,9 @@ declare module "yugajs" {
                     chronology(id: Chronology): yuga.Yuga<Ids>;
                     readonly monthCode: string | null;
                 };
+                Valid: {
+                    readonly monthCode: string;
+                };
                 Factory: {
                     chronology(): Chronology;
                     chronology(id: Chronology): Factory<Ids>;
@@ -687,6 +690,8 @@ declare module "yugajs" {
             export type Valid<Ids extends string = never> = {
                 readonly start: yuga.Yuga.Valid<Ids>;
                 readonly end: yuga.Yuga.Valid<Ids>;
+                readonly timeZoneId: string;
+                readonly localeName: string;
                 toJSON(): string;
             } & Interval<Ids>;
         }
@@ -1285,6 +1290,8 @@ declare module "yugajs" {
         export type Recurrence<Ids extends string = never> = RecurrenceMembers<Ids> & yuga$1.Kinds<Ids, "Recurrence">;
         export namespace Recurrence {
             export type Valid<Ids extends string = never> = {
+                readonly timeZoneId: string;
+                readonly localeName: string;
                 toJSON(): string;
             } & Recurrence<Ids>;
         }
