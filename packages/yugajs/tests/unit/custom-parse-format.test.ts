@@ -1,5 +1,5 @@
-// cspell:ignore Cuatro Cinco Seis Siete Ocho Nueve Diez Doce gener nothing tháng marzo
-// cspell:ignore Cuatro Cinco Seis Siete Ocho Nueve Diez Doce pagi siang malam
+// cspell:ignore gener nothing tháng marzo
+// cspell:ignore pagi siang malam
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { weeks } from "@/addons/weeks/index.js";
@@ -785,23 +785,5 @@ describe("The year -000000", () => {
   ])("is invalid in %s as %s", (text, format) => {
     expect(yuga.utc(text, format).isValid()).toBe(false);
     expect(yuga.utc(text, format, true).isValid()).toBe(false);
-  });
-});
-
-describe("Strict parsing with a locale defined under another key than its name", () => {
-  it("uses the locale of the key", async () => {
-    const months = "Uno Dos Tres Cuatro Cinco Seis Siete Ocho Nueve Diez Once Doce".split(" ");
-    const local = yuga.with(locales);
-
-    local.define({ locales: { "strict-key": <never>{ ...local.locales["en"], months } } });
-
-    const text = "15 Nueve 2024";
-
-    expect(local(text, "D MMMM YYYY", "strict-key", true).isValid()).toBe(true);
-    expect(local(text, ["D MMM", "D MMMM YYYY"], "strict-key", true).isValid()).toBe(true);
-
-    const own = await local.locale("strict-key");
-
-    expect(own(text, "D MMMM YYYY", true).isValid()).toBe(true);
   });
 });

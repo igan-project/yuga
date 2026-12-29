@@ -651,14 +651,12 @@ const parseOne = (
   );
   const strict = parser[2].replace(/\0/g, () => raws[at++]!);
 
-  return String(config.parsable) === (<yuga.Yuga<Id>>create(
-      epoch,
-      timeZone,
-      // NOTE: The key the locale was asked for by, not the `name` of the object. None is the
-      // factory's own.
-      (config.locale && $.localeName?.(config.locale)) || undefined,
-      $.calendar.chronology?.(config)
-    )).format(strict) ? epoch : NaN;
+  return String(config.parsable) ===
+    (<yuga.Yuga<Id>>(
+      create(epoch, timeZone, $.localeOf(config).name, $.calendar.chronology?.(config))
+    )).format(strict)
+    ? epoch
+    : NaN;
 };
 
 type Id = "customParseFormat" | "format" | "locales";
