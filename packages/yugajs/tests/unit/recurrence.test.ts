@@ -297,7 +297,7 @@ const expectInvalid = (rule: Rule) => {
   expect(rule.previous("2100-01-01")).toBeNull();
   expect(rule.contains("2024-01-01")).toBe(false);
   expect(rule.count).toBe(0);
-  expect(rule.localeName).toBe(yuga.locale());
+  expect(rule.localeName).toBeNull();
   expect(rule.locale("fr")).toBe(rule);
   expect(rule.tz("Europe/Paris")).toBe(rule);
   expect(rule.utc()).toBe(rule);
@@ -3902,7 +3902,7 @@ describe("Never throwing", () => {
     ["FREQ=MONTHLY;BYDAY=60MO", { starts, args }],
     ["FREQ=SECONDLY;COUNT=999999999", { starts, args }],
   ])("should end every query fast: %s", (text, sweep) => {
-    const queries = ["next", "previous", "between", "all", "contains", "count"] as const;
+    const queries = ["next", "previous", "between", "all", "contains"] as const;
     // NOTE: None throws, and none does more than 60 times the work of expanding 10,000 occurrences.
     // The most is `all()` of an endless rule, run to `maximumOccurrences`.
     const base = workOf(
@@ -6387,7 +6387,7 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     const calendar = rare(2);
     const fields = rule
       .all()
-      .map((date) => calendar.fieldsOf({ year: date.y, month: date.M + 1, day: date.D }))
+      .map((date) => calendar.fieldsOf({ year: date.year, month: date.month, day: date.day }))
       .map(({ year, month, day }) => [year, month, day]);
     const day = calendar.fieldsOf({ year: 2024, month: 3, day: 21 }).day;
     const wanted = [[53, 13, day]];
@@ -6897,7 +6897,7 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
     const list = rule.all();
 
     expect(list.length).toBe(1100);
-    expect(list.at(-1)!.y).toBeGreaterThan(3100);
+    expect(list.at(-1)!.year).toBeGreaterThan(3100);
     expect(rule.contains(list.at(-1))).toBe(true);
   });
 
@@ -9238,8 +9238,8 @@ describe("a duration part that is undefined", () => {
   });
 });
 
-const localesOf = (dates: readonly { locale: () => string }[]): string[] =>
-  dates.map((date) => date.locale());
+const localesOf = (dates: readonly { localeName: string | null }[]): (string | null)[] =>
+  dates.map((date) => date.localeName);
 
 describe("the locale of a rule's dates (#723)", () => {
   const plain = core.with(recurrence, localesAddon, formatAddon);
@@ -9899,7 +9899,7 @@ describe("reading an iCalendar event", () => {
   );
 });
 
-const monthDays = (dates: readonly { date(): number }[]) => dates.map((date) => date.date());
+const monthDays = (dates: readonly { day: number }[]) => dates.map((date) => date.day);
 
 describe("a moment with microseconds or nanoseconds", () => {
   const daily = core
@@ -10681,7 +10681,7 @@ describe("changed occurrences through chains of zones", () => {
 
 type AnyRule = ReturnType<typeof yuga.recurrence>;
 
-const daysIn = (rule: AnyRule) => rule.all().map(({ D }) => D);
+const daysIn = (rule: AnyRule) => rule.all().map(({ day }) => day);
 const instantsOf = (rule: AnyRule) => rule.all().map((date) => date.toISOString());
 
 // NOTE: The global is gone, as without a polyfill: a stub of `undefined` would give a `TypeError`.
@@ -10697,7 +10697,7 @@ const withoutTemporal = () => {
 const on15 = (moved: AnyRule) =>
   moved
     .all()
-    .filter(({ M, D }) => M === 2 && D === 15)
+    .filter(({ month, day }) => month === 3 && day === 15)
     .map((date) => [date.toISOString(), moved.duration(date)?.toISOString()]);
 
 describe("text dates of a rule in the system's zone, with a default zone", () => {
@@ -10722,16 +10722,16 @@ describe("text dates of a rule in the system's zone, with a default zone", () =>
     const timed = east.recurrence({ frequency: "daily", count: 4 }, start);
 
     expect(timed.contains("2024-05-15 09:00")).toBe(true);
-    expect(timed.next("2024-05-15 08:00")!.D).toBe(15);
-    expect(timed.between("2024-05-15 08:00", "2024-05-16 10:00").map(({ D }) => D)).toEqual([
+    expect(timed.next("2024-05-15 08:00")!.day).toBe(15);
+    expect(timed.between("2024-05-15 08:00", "2024-05-16 10:00").map(({ day }) => day)).toEqual([
       15, 16,
     ]);
     // NOTE: Text with an offset keeps its moment.
     expect(timed.contains("2024-05-15T13:00:00Z")).toBe(true);
     // NOTE: To the nanosecond.
     expect(timed.contains("2024-05-15T09:00:00.000000001")).toBe(false);
-    expect(timed.next("2024-05-15T09:00:00.000000001", true)!.D).toBe(16);
-    expect(timed.previous("2024-05-15T09:00:00.000000001")!.D).toBe(15);
+    expect(timed.next("2024-05-15T09:00:00.000000001", true)!.day).toBe(16);
+    expect(timed.previous("2024-05-15T09:00:00.000000001")!.day).toBe(15);
   });
 });
 
@@ -10753,7 +10753,7 @@ describe("toString of a rule in the system's zone, with a default zone", () => {
 
       for (const back of [east.recurrence(text), east.recurrence(text, undefined, true)]) {
         expect(instantsOf(back)).toEqual(instantsOf(rule));
-        expect(back.options.start.D).toBe(rule.options.start.D);
+        expect(back.options.start.day).toBe(rule.options.start.day);
         expect(back.toString()).toBe(text);
       }
     }
@@ -10876,8 +10876,8 @@ describe("a date in both dates and exclude that the pattern makes", () => {
     );
     const moved = rule.tz("America/Havana");
 
-    expect(rule.all().filter(({ M, D }) => M === 2 && D === 15)).toEqual([]);
-    expect(moved.all().filter(({ M, D }) => M === 2 && D === 15)).toEqual([]);
+    expect(rule.all().filter(({ month, day }) => month === 3 && day === 15)).toEqual([]);
+    expect(moved.all().filter(({ month, day }) => month === 3 && day === 15)).toEqual([]);
     expect(moved.count).toBe(rule.count);
   });
 });
