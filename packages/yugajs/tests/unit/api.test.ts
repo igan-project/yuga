@@ -289,11 +289,17 @@ describe("augment", () => {
         "fn-3": (Class) => {
           calls.push(2);
 
-          const { daysInMonth } = Class.prototype;
+          // NOTE: A class without its own inherits core's.
+          const own = Object.getOwnPropertyDescriptor(Class.prototype, "daysInMonth");
 
-          Class.prototype.daysInMonth = function () {
-            return daysInMonth.call(this) + 1000;
-          };
+          if (!own) return;
+
+          Object.defineProperty(Class.prototype, "daysInMonth", {
+            configurable: true,
+            get(this: unknown) {
+              return <number>own.get!.call(this) + 1000;
+            },
+          });
         },
         "fn-4": () => calls.push(3),
       },
@@ -316,8 +322,13 @@ describe("augment", () => {
       root.augment(
         {
           "fn-5": (Class) => {
-            for (const name of ["add", "subtract", "daysInMonth", "toString"])
+            for (const name of ["add", "subtract", "toString"])
               Object.assign(Class.prototype, { [name]: () => `core ${name}` });
+
+            Object.defineProperty(Class.prototype, "daysInMonth", {
+              configurable: true,
+              get: () => "core daysInMonth",
+            });
           },
         },
         { quiet: true }
@@ -345,7 +356,10 @@ describe("augment", () => {
     root.augment(
       {
         "fn-6": (Class) => {
-          Object.assign(Class.prototype, { daysInMonth: () => "core daysInMonth" });
+          Object.defineProperty(Class.prototype, "daysInMonth", {
+            configurable: true,
+            get: () => "core daysInMonth",
+          });
         },
       },
       { quiet: true }

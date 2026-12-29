@@ -36,6 +36,24 @@ const classOf = (instance: object): { prototype: yugaType.Yuga } =>
 
 const noop = () => {};
 
+// NOTE: `daysInMonth` is a getter, one a class doesn't have is its parent's.
+const addToDaysInMonth = (yugaClass: yugaType.YugaClass, added: number, read?: () => void) => {
+  let at = <object>(<unknown>yugaClass.prototype);
+
+  while (!Object.getOwnPropertyDescriptor(at, "daysInMonth")) at = Object.getPrototypeOf(at);
+
+  const { get } = <PropertyDescriptor>Object.getOwnPropertyDescriptor(at, "daysInMonth");
+
+  Object.defineProperty(yugaClass.prototype, "daysInMonth", {
+    configurable: true,
+    get(this: yugaType.Yuga) {
+      read?.();
+
+      return <number>get!.call(this) + added;
+    },
+  });
+};
+
 describe("Augment addon", () => {
   beforeEach(() => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -86,13 +104,7 @@ describe("Augment addon", () => {
 
     factory.augment(
       {
-        "fn-2": (Class) => {
-          const original = protoOf(Class)["daysInMonth"]!;
-
-          protoOf(Class)["daysInMonth"] = function (this: yugaType.Yuga) {
-            return <number>original.call(this) + 100;
-          };
-        },
+        "fn-2": (Class) => addToDaysInMonth(Class, 100),
       },
       { quiet: true }
     );
@@ -116,17 +128,18 @@ describe("Augment addon", () => {
     factory.augment(
       {
         "fn-3": (Class) => {
-          for (const name of ["add", "daysInMonth"]) {
-            const original = protoOf(Class)[name];
+          const original = protoOf(Class)["add"];
 
-            if (!original) continue;
-
-            protoOf(Class)[name] = function (this: yugaType.Yuga, ...args: Parameters<Method>) {
-              counts[name] = (counts[name] ?? 0) + 1;
+          if (original)
+            protoOf(Class)["add"] = function (this: yugaType.Yuga, ...args: Parameters<Method>) {
+              counts["add"] = (counts["add"] ?? 0) + 1;
 
               return original.apply(this, args);
             };
-          }
+
+          addToDaysInMonth(Class, 0, () => {
+            counts["daysInMonth"] = (counts["daysInMonth"] ?? 0) + 1;
+          });
         },
       },
       { quiet: true }
@@ -159,13 +172,7 @@ describe("Augment addon", () => {
 
     factory.augment(
       {
-        "fn-4": (Class) => {
-          const original = protoOf(Class)["daysInMonth"]!;
-
-          protoOf(Class)["daysInMonth"] = function (this: yugaType.Yuga) {
-            return <number>original.call(this) + 1;
-          };
-        },
+        "fn-4": (Class) => addToDaysInMonth(Class, 1),
       },
       { quiet: true }
     );
@@ -561,13 +568,7 @@ describe("Augment addon", () => {
 
     factory.augment(
       {
-        "fn-16": (Class) => {
-          const original = protoOf(Class)["daysInMonth"]!;
-
-          protoOf(Class)["daysInMonth"] = function (this: yugaType.Yuga) {
-            return <number>original.call(this) + 1;
-          };
-        },
+        "fn-16": (Class) => addToDaysInMonth(Class, 1),
       },
       { quiet: true }
     );
