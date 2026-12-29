@@ -888,11 +888,11 @@ describe("month names in a date", () => {
 
   it("should use the names assigned to a locale that inherits from another", () => {
     locale("uk");
-    locale("mt");
+    locale("sk");
 
     const own = Array.from({ length: 12 }, (_, month) => `Own ${month + 1}`);
     // NOTE: No other test reads it: its names aren't built when they are assigned over.
-    const before = <Types.Locale>Object.create(yuga.locales["mt"]!);
+    const before = <Types.Locale>Object.create(yuga.locales["sk"]!);
 
     before.months = own;
     yuga.define({ locales: { "w-assigned": before } });
