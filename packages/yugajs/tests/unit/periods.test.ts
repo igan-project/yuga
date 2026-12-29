@@ -1377,6 +1377,56 @@ describe("set of the week and weekday together", () => {
   });
 });
 
+describe("set of a week that isn't whole, rejecting", () => {
+  const custom = base.with(setters, weeks, periods);
+  const reject = { overflow: "reject" } as const;
+
+  it.each<[string, Periods, Record<string, number>]>([
+    ["2000-01-19", { week: 7 }, { weekOfYear: 1 }],
+    ["2000-01-09", { week: 7 }, { weekOfYear: 1 }],
+    ["2000-01-01", { week: 7 }, { weekOfYear: 1, dayOfWeek: 1 }],
+    ["2001-01-07", { week: 7 }, { weekOfYear: 53, dayOfWeek: 6 }],
+  ])("is invalid for %s %j %j", (day, starts, values) => {
+    expect(
+      custom.periods(`${day}T12:00:00Z`, starts, { zone: "UTC" }).set(values, reject).isValid()
+    ).toBe(false);
+  });
+
+  it("has exactly the week and weekday asked for, or is invalid", () => {
+    let seed = 5;
+    const random = (size: number) => (seed = (seed * 48271) % 2147483647) % size;
+
+    for (let i = 0; i < 6000; i++) {
+      const starts = [{}, { week: 1 }, { week: 3 }, { week: 7 }, { year: "04-06", week: 6 }][
+        random(5)
+      ]!;
+      // NOTE: A day within 25 days of a new year, or any.
+      const at =
+        Date.UTC(1998 + random(8), 0, 1, 12) + (random(2) ? random(50) - 25 : random(365)) * 864e5;
+      const date = custom.periods(at, starts, { zone: "UTC" });
+      const week = random(2) ? "weekOfYear" : "localeWeek";
+      const values: Record<string, number> = {
+        [week]: random(3) ? 1 + random(2) * 51 + random(3) : 1 + random(55),
+      };
+
+      if (random(2)) values["dayOfWeek"] = 1 + random(7);
+
+      const result = date.set(values, reject);
+      const constrained = date.set(values);
+      const read = (of: base.Yuga) =>
+        Object.keys(values).map((name) => (<Record<string, number>>(<unknown>of))[name]);
+      const asked = Object.values(values);
+      const label = `${new Date(at).toISOString()} ${JSON.stringify([starts, values])}`;
+
+      // NOTE: With `localeWeek`, `dayOfWeek` is a day of the locale's week, read by its number.
+      expect(result.isValid() ? read(result) : asked, label).toEqual(asked);
+      expect(result.isValid() ? result.valueOf() : null, label).toBe(
+        String(read(constrained)) === String(asked) ? constrained.valueOf() : null
+      );
+    }
+  });
+});
+
 describe("set with a day start, around transitions", () => {
   const custom = base.with(setters, periods);
   const zones = [
