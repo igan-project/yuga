@@ -311,8 +311,8 @@ describe("offsetWindow without Temporal", () => {
       warn.mockRestore();
     });
 
-    // NOTE: A time zone no other test reads, core keeps the ones it has read.
-    expect(yuga.$.offsetWindow(0, "Antarctica/Troll")).toEqual([NaN, NaN, NaN]);
+    // NOTE: A casing no other test uses, core keeps the time zones it has read by their text.
+    expect(yuga.$.offsetWindow(0, "aNtArCtIcA/tRoLl")).toEqual([NaN, NaN, NaN]);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("needs Temporal"));
   });
 });
