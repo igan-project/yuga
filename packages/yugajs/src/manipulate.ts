@@ -22,7 +22,8 @@ import {
  * - The whole part of an amount of those units moves first, then a fraction of one is absolute time
  *   with Luxon's lengths (365, 30 and 7 days, 24 hours), to the nearest millisecond. `set` keeps
  *   the rounding of `Date`'s setters (whole days rounded, months and years truncated).
- * - `h`, `m`, `s` and `ms` (or a missing unit) are absolute time.
+ * - `h`, `m`, `s` and `ms` (or a missing unit) are absolute time. An amount with a fraction of a
+ *   millisecond is `NaN` when `prefer` is `false` (`Yuga#add` moves its nanoseconds apart).
  * - An unknown unit, or a value that isn't a number (a bigint is its number), is `NaN`.
  *
  * Adding no days is the instance itself, the same as Temporal (the second 01:30 of a DST fall back
@@ -43,8 +44,12 @@ export const valueOfAdd = (
   // as Day.js. perf, comparing the unit is faster than looking it up in `lengths`.
   const isDays = unit === "w" || unit === "d" || unit === "D";
 
-  if (!isDays && unit !== "y" && unit !== "q" && unit !== "M")
-    return timeClip(instance.$e + number * (lengths[unit!] ?? (uglyUnit == null ? 1 : NaN)));
+  if (!isDays && unit !== "y" && unit !== "q" && unit !== "M") {
+    const ms = number * (lengths[unit!] ?? (uglyUnit == null ? 1 : NaN));
+
+    // NOTE: A fraction of a millisecond is nanoseconds, `add` moves those apart (`NaN` here).
+    return prefer === false && ms % 1 ? NaN : timeClip(instance.$e + ms);
+  }
 
   // NOTE: `prefer` is `set`, which moves by the difference to a value that may have a fraction.
   if (!prefer && number % 1) {

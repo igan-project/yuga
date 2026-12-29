@@ -15,7 +15,7 @@ import { preciseDiff } from "@/addons/precise-diff/index.js";
 import { periods } from "@/addons/periods/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { stubSystemZone } from "./helpers.js";
 
 const yuga = base.with(
@@ -1322,3 +1322,67 @@ describe("nanoseconds with periods", () => {
     expect(date.add(1, "day").nanosecond()).toBe(789);
   });
 });
+
+describe("UTC without Temporal", () => {
+  const units = ["year", "quarter", "month", "week", "isoWeek", "day", "hour", "minute", "second"];
+  // NOTE: Without the chronology addon, which needs `Temporal` for an id other than ISO's.
+  const factory = base.with(bounds, weeks, dayOfYear, periods);
+  const read = () => {
+    const value = factory.periods(factory.utc("2024-05-15T09:00:00.123Z"), {
+      year: "04-06",
+      month: 11,
+      week: 3,
+      day: "06:00",
+    });
+
+    return [
+      value.year(),
+      value.quarter(),
+      value.month(),
+      value.date(),
+      value.day(),
+      value.week(),
+      value.dayOfYear(),
+      value.hour(),
+      value.daysInMonth(),
+      value.format("YYYY-MM-DD HH:mm:ss.SSS dd Z"),
+      value.add(1, "month").valueOf(),
+      value.set("date", 1).valueOf(),
+      ...units.flatMap((unit) => [
+        value.startOf(<base.Unit>unit).valueOf(),
+        value.endOf(<base.Unit>unit).valueOf(),
+      ]),
+    ];
+  };
+
+  it("should give the same results as with it", () => {
+    const expected = read();
+
+    expect(expected).not.toContain(NaN);
+
+    withoutTemporal();
+
+    expect(read()).toEqual(expected);
+  });
+
+  it("should throw a ReferenceError for a named time zone", () => {
+    withoutTemporal();
+
+    // NOTE: A casing no other test uses, core keeps the time zones it has read by their text.
+    expect(() =>
+      yuga.periods("2024-05-15", { year: "04-06" }, { zone: "aNtArCtIcA/dAvIs" }).startOf("day")
+    ).toThrow(ReferenceError);
+  });
+});
+
+/**
+ * Deletes the global `Temporal` for the rest of the test.
+ */
+const withoutTemporal = () => {
+  const { Temporal: temporal } = globalThis;
+
+  Reflect.deleteProperty(globalThis, "Temporal");
+  onTestFinished(() => {
+    globalThis.Temporal = temporal;
+  });
+};
