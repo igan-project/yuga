@@ -249,9 +249,9 @@ describe.each(
         ? NaN
         : attempt(() => zoned.with({ [unit]: value }, { offset: "prefer" }).epochMilliseconds);
 
-    // NOTE: Temporal's `with` throws for the earliest date's own wall clock in a zone west of UTC
+    // NOTE: Temporal's `with` throws for a wall clock of the earliest day in a zone west of UTC
     // (the day before the range's first day), there the instance stays.
-    fc.pre(!(Number.isNaN(result) && epoch === -8.64e15));
+    fc.pre(!(Number.isNaN(result) && epoch < -8.64e15 + 864e5));
 
     expect(+date.set(unit, value)).toBe(result);
   });

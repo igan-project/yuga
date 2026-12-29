@@ -42,8 +42,6 @@ const limits: Record<string, number> = {
  */
 const balanced = (ms: number) => {
   const one = yuga.duration(ms);
-  // NOTE: The fraction in whole nanoseconds, split by integer division.
-  const nanoseconds = Math.round((one.milliseconds % 1) * 1e6);
 
   return {
     years: one.years,
@@ -52,9 +50,9 @@ const balanced = (ms: number) => {
     hours: one.hours,
     minutes: one.minutes,
     seconds: one.seconds,
-    milliseconds: Math.trunc(one.milliseconds),
-    microseconds: Math.trunc(nanoseconds / 1e3),
-    nanoseconds: nanoseconds % 1e3,
+    milliseconds: one.milliseconds,
+    microseconds: one.microseconds,
+    nanoseconds: one.nanoseconds,
   };
 };
 
