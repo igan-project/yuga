@@ -10824,3 +10824,36 @@ describe("a date in both dates and exclude that the pattern makes", () => {
     expect(moved.count()).toBe(rule.count());
   });
 });
+
+describe("changed occurrences that land on another moment in a new zone", () => {
+  // NOTE: London daily at 09:00, New York's pattern is at 04:00: 08:00Z on 15 March, between their
+  // clock changes, and London's own offset is 0 then.
+  const rule = yuga.recurrence(
+    { frequency: "daily", count: 20 },
+    yuga.tz("2024-03-01 09:00", "Europe/London")
+  );
+  const on15 = (moved: yugaType.Recurrence<"recurrence" | "duration">) =>
+    moved
+      .all()
+      .filter(({ M, D }) => M === 2 && D === 15)
+      .map((date) => [date.toISOString(), moved.duration(date)?.toISOString()]);
+
+  it("should keep a changed occurrence off an excluded moment that is no occurrence", () => {
+    const changed = rule
+      .move("2024-03-15 09:00", "2024-03-15 09:00", { duration: "PT2H" })
+      .with({ exclude: ["2024-03-15 08:00"] });
+
+    expect(on15(changed.tz("America/New_York"))).toEqual([["2024-03-15T09:00:00.000Z", "PT2H"]]);
+  });
+
+  it("should keep a length of its own where a moved start lands on the new occurrence", () => {
+    const changed = rule
+      .move("2024-03-15 09:00", "2024-03-15 09:00", { duration: "PT2H" })
+      .move("2024-03-13 09:00", "2024-03-15 08:00");
+
+    expect(on15(changed.tz("America/New_York"))).toContainEqual([
+      "2024-03-15T09:00:00.000Z",
+      "PT2H",
+    ]);
+  });
+});
