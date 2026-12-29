@@ -3693,3 +3693,27 @@ describe("conflicts of rules with overrides", () => {
     checkRatio(pair(10_000), pair(1000), 30);
   });
 });
+
+describe("conflicts of rules in UTC without Temporal", () => {
+  it("should be decided as with it", () => {
+    const [daily, weekly] = [
+      "DTSTART:20240515T090000Z\nRRULE:FREQ=DAILY;COUNT=5\nDURATION:PT2H",
+      "DTSTART:20240101T100000Z\nRRULE:FREQ=WEEKLY;BYDAY=FR\nDURATION:PT1H",
+    ].map((text) => yuga.recurrence(text));
+    const native = daily!.conflicts(weekly!);
+    const { Temporal: temporal } = globalThis;
+
+    // NOTE: The global is gone, as without a polyfill.
+    Reflect.deleteProperty(globalThis, "Temporal");
+
+    try {
+      // NOTE: New rules, the ones above have what they read.
+      const [a, b] = [daily!, weekly!].map((rule) => yuga.recurrence(rule.toString()));
+
+      expect(native.conflict).toBe(true);
+      expect(a!.conflicts(b!)).toEqual(native);
+    } finally {
+      globalThis.Temporal = temporal;
+    }
+  });
+});

@@ -134,6 +134,11 @@ export const humanize = (
   for (const [name, value] of Object.entries(locale.recurrence ?? {}))
     if (value != null) w[name] = value;
 
+  // NOTE: A locale of another language with no phrase for the moved ones takes the one of `Intl`,
+  // not an English one among its own.
+  if (!/^en\b/i.test(locale.name) && !locale.recurrence?.movedDates)
+    w.movedDates = intlWords.movedDates;
+
   // NOTE: A locale's name is any text it was registered with, English's rules for one `Intl` rejects.
   const intl = <T>(make: (tag: string) => T): T => {
     try {

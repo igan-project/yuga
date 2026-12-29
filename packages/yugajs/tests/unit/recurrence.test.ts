@@ -10867,3 +10867,37 @@ describe("changed occurrences that land on another moment in a new zone", () => 
     ]);
   });
 });
+
+describe("without Temporal, rules in UTC", () => {
+  it("should read their own text, all-day ones too", () => {
+    const text = yuga
+      .recurrence({ frequency: "daily", allDay: true, count: 2 }, yuga.utc("2024-05-15"))
+      .toString();
+
+    expect(text).toContain("X-YUGA-TZID:UTC");
+    withoutTemporal();
+
+    for (const back of [yuga.recurrence(text), yuga.recurrence(text, undefined, true)]) {
+      expect(back.all().map((date) => date.toISOString())).toEqual([
+        "2024-05-15T00:00:00.000Z",
+        "2024-05-16T00:00:00.000Z",
+      ]);
+    }
+  });
+});
+
+describe("humanize of moved occurrences with a pack that has no phrase for them", () => {
+  it("should write what Intl gives, not English", async () => {
+    const { default: pack } = await import("@/locale/recurrence/fr.js");
+    const { movedDates: _, ...words } = pack.recurrence;
+    const french = core
+      .with(recurrence)
+      .locale("fr-x-nomoved", [{ ...pack, tag: "fr-x-nomoved", recurrence: words }]);
+    const rule = french
+      .recurrence({ frequency: "weekly", count: 4 }, "2024-05-15 09:00")
+      .move("2024-05-22 09:00", "2024-05-23 14:00");
+
+    expect(rule.humanize()).toContain("↔1");
+    expect(rule.humanize()).not.toContain("moved");
+  });
+});

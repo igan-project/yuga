@@ -670,7 +670,9 @@ declare module "yugajs" {
      *   a list. The same query on the same rule always ends at the same place.
      * - Text or options it can't read make an invalid rule (`isValid()` is `false`, `toString()` is
      *   `"Invalid Recurrence"`), the same as an invalid date: it has no occurrences, and a rule
-     *   from it (`with`, `tz`, `locale`) is invalid too. Nothing throws.
+     *   from it (`with`, `tz`, `locale`) is invalid too. Nothing throws for text or options it
+     *   can't read. Without `Temporal` (no polyfill loaded), what needs it throws a
+     *   `ReferenceError`, as core does; rules in UTC work without it.
      */
     export interface RecurrenceMembers<Ids extends string = never> extends Iterable<
       yugaType.Yuga<Ids>
@@ -947,6 +949,10 @@ declare module "yugajs" {
        * `yuga.recurrence` reads it back, other readers may not. With a default zone set, a rule in
        * the system's zone has `X-YUGA-LOCAL:TRUE`, so its floating times aren't read in the default
        * zone. `"Invalid Recurrence"` for an invalid rule.
+       *
+       * The second time of a repeated hour is written in UTC (`Z`) in `RDATE`, `EXDATE` and
+       * periods. A start there, and an `until` of a rule with floating times, read back as the
+       * first: iCalendar has no local time for the second one.
        *
        * Overrides are written as the dates they amount to: a moved occurrence is an `EXDATE` and an
        * `RDATE`, and one with a length of its own an `RDATE` with `VALUE=PERIOD` (date-times in an
@@ -2491,6 +2497,14 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return value;
     };
+
+    /**
+     * The time zone a text names. UTC needs no `Temporal`, so its rules read without it.
+     *
+     * @throws { RangeError } When it is unknown.
+     */
+    const textZone = (zone: string): string =>
+      zone.toUpperCase() === "UTC" ? "UTC" : factory.$.zone({ zone }) || fail();
 
     /**
      * An RFC 5545 date or date-time to epoch milliseconds: in UTC with a `Z`, otherwise in `zone`.
@@ -5109,7 +5123,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return [
         value.trim(),
-        tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail(),
+        tzid === undefined ? undefined : textZone(tzid),
         value.trim().length === 8,
       ];
     };
@@ -5398,10 +5412,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             name,
             value,
             // NOTE: An unknown time zone is `""`, the rule is invalid.
-            tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail(),
+            tzid === undefined ? undefined : textZone(tzid),
           ]);
         } else if (name === "RDATE") {
-          const zoneIn = tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail();
+          const zoneIn = tzid === undefined ? undefined : textZone(tzid);
 
           for (const item of value.split(",")) {
             const [from = "", to = "", more] = item.trim().split("/");
@@ -5468,7 +5482,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             ? startLine[2]
             : options["allDay"] && allDayZone !== undefined
               ? // NOTE: An unknown time zone is `""`, the rule is invalid.
-                factory.$.zone({ zone: allDayZone }) || fail()
+                textZone(allDayZone)
               : (startLine?.[1].trim().slice(-1) ?? "").toLowerCase() === "z"
                 ? "UTC"
                 : floating;
