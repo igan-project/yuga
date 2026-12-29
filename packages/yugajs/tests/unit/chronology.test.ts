@@ -1236,7 +1236,9 @@ describe("The ends of the range of dates", () => {
       const own = date.day;
 
       expect(+date.set("day", own)).toBe(-8.64e15);
-      expect(+date.set("day", own + 1)).toBe(-8.64e15 + 864e5);
+      expect(+date.set("day", own + 1)).toBe(
+        -8.64e15 + (Math.min(own + 1, date.daysInMonth) - own) * 864e5
+      );
       // NOTE: A day past the month is its last.
       expect(+date.set("day", 115_763)).toBe(+date.set("day", date.daysInMonth));
       // A day before the earliest epoch.
@@ -1265,10 +1267,10 @@ describe("The ends of the range of dates", () => {
       expect(date.set("day", 1).isValid()).toBe(-1e8 - (own - 1) >= -100000001);
       // A day before the earliest epoch.
       expect(date.set("day", own - 1).isValid()).toBe(false);
-      expect(+date.set("month", date.month - 1 + 1)).toBe(-8.64e15);
-      expect(date.set("month", date.month - 1 + 1).day).toBe(own);
+      expect(+date.set("month", date.month)).toBe(-8.64e15);
+      expect(date.set("month", date.month).day).toBe(own);
       expect(+date.set("year", date.year)).toBe(-8.64e15);
-      expect(date.set("month", date.month - 1 - 1 + 1).isValid()).toBe(false);
+      expect(date.set("month", date.month - 1).isValid()).toBe(false);
     }
   });
 
@@ -1295,16 +1297,18 @@ describe("The ends of the range of dates", () => {
       // A month's first day is the 1st.
       expect(read(firsts[1]!).day).toBe(1);
       expect(date.year).toBe(earliest.year);
-      expect(date.month - 1).toBe(earliest.month - 1);
+      expect(date.month).toBe(earliest.month);
 
-      // The months from the earliest date's, 13 more (a year has 12 or 13).
-      for (let at = 0; at <= 13; at++) {
-        const set = date.set("month", date.month - 1 + at + 1);
+      // The months from the earliest date's, 13 more (a year has 12 or 13): one past the year is
+      // its last.
+      for (let next = 0; next <= 13; next++) {
+        const at = Math.min(next, earliest.monthsInYear - earliest.month);
+        const set = date.set("month", date.month + next);
 
         expect(+set).toBe((firsts[at]! + date.day - 1) * 864e5);
         const zoned = read(firsts[at]! + date.day - 1);
 
-        expect([set.year, set.month - 1 + 1, set.day]).toEqual([
+        expect([set.year, set.month, set.day]).toEqual([
           zoned.year,
           zoned.month,
           zoned.day,
@@ -2075,7 +2079,7 @@ describe("Never throws", () => {
       }
 
       // NOTE: The pinned days are the days of the ends.
-      expect(nows.map((now) => now.date())).toEqual([
+      expect(nows.map((now) => (<yugaType.Yuga>now).day)).toEqual([
         bottom.day - 1,
         bottom.day,
         bottom.day,
