@@ -24,7 +24,7 @@ import * as fc from "fast-check";
 import moment from "moment";
 // @ts-expect-error -- moment-hijri has no types, it extends the `moment` it is given.
 import momentHijri from "moment-hijri";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { checkRatio, isNode, stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
 
@@ -2730,5 +2730,27 @@ describe("nanoseconds in another calendar", () => {
     expect(nano.utc("2024-05-15T10:00:00.123456789Z").locale("en-u-ca-hebrew").nanosecond()).toBe(
       789
     );
+  });
+});
+
+// NOTE: Fresh modules (`vi.resetModules`) are Node only, a browser keeps the ones it loaded.
+describe.runIf(isNode)("periods without Temporal", () => {
+  it("should format a UTC date with a template", async () => {
+    const { Temporal: temporal } = globalThis;
+
+    Reflect.deleteProperty(globalThis, "Temporal");
+    onTestFinished(() => {
+      globalThis.Temporal = temporal;
+      vi.resetModules();
+    });
+    vi.resetModules();
+
+    const { yuga: core } = await import("@/index.js");
+    const { chronology: extension } = await import("@/addons/chronology/index.js");
+    const { periods } = await import("@/addons/periods/index.js");
+    const factory = core.with(extension, periods);
+    const value = factory.periods(factory.utc("2024-05-15T09:00:00Z"), { year: "04-06" });
+
+    expect(value.format("YYYY-MM-DD dddd MMMM")).toBe("2025-02-10 Wednesday May");
   });
 });

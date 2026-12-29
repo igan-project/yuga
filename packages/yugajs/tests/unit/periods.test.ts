@@ -15,8 +15,8 @@ import { preciseDiff } from "@/addons/precise-diff/index.js";
 import { periods } from "@/addons/periods/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { describe, expect, it, onTestFinished } from "vitest";
-import { stubSystemZone } from "./helpers.js";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { isNode, stubSystemZone } from "./helpers.js";
 
 const yuga = base.with(
   bounds,
@@ -1323,11 +1323,36 @@ describe("nanoseconds with periods", () => {
   });
 });
 
-describe("UTC without Temporal", () => {
+/**
+ * Fresh modules without the global `Temporal` for the rest of the test: core keeps the offsets it
+ * has read, those of UTC too.
+ */
+const loadWithoutTemporal = async () => {
+  const { Temporal: temporal } = globalThis;
+
+  Reflect.deleteProperty(globalThis, "Temporal");
+  onTestFinished(() => {
+    globalThis.Temporal = temporal;
+    vi.resetModules();
+  });
+  vi.resetModules();
+
+  const { yuga: core } = await import("@/index.js");
+  const addons = await Promise.all([
+    import("@/addons/bounds/index.js"),
+    import("@/addons/weeks/index.js"),
+    import("@/addons/day-of-year/index.js"),
+    import("@/addons/periods/index.js"),
+  ]);
+
+  return core.with(addons[0].bounds, addons[1].weeks, addons[2].dayOfYear, addons[3].periods);
+};
+
+// NOTE: Fresh modules (`vi.resetModules`) are Node only, a browser keeps the ones it loaded.
+describe.runIf(isNode)("UTC without Temporal", () => {
   const units = ["year", "quarter", "month", "week", "isoWeek", "day", "hour", "minute", "second"];
-  // NOTE: Without the chronology addon, which needs `Temporal` for an id other than ISO's.
-  const factory = base.with(bounds, weeks, dayOfYear, periods);
-  const read = () => {
+  const present = base.with(bounds, weeks, dayOfYear, periods);
+  const read = (factory: typeof present) => {
     const value = factory.periods(factory.utc("2024-05-15T09:00:00.123Z"), {
       year: "04-06",
       month: 11,
@@ -1355,34 +1380,26 @@ describe("UTC without Temporal", () => {
     ];
   };
 
-  it("should give the same results as with it", () => {
-    const expected = read();
+  it("should give the same results as with it", async () => {
+    const expected = read(present);
 
     expect(expected).not.toContain(NaN);
-
-    withoutTemporal();
-
-    expect(read()).toEqual(expected);
+    await expect(loadWithoutTemporal().then(read)).resolves.toEqual(expected);
   });
 
-  it("should throw a ReferenceError for a named time zone", () => {
-    withoutTemporal();
+  it("should throw a ReferenceError for startOf in a named time zone", async () => {
+    vi.resetModules();
 
-    // NOTE: A casing no other test uses, core keeps the time zones it has read by their text.
-    expect(() =>
-      yuga.periods("2024-05-15", { year: "04-06" }, { zone: "aNtArCtIcA/dAvIs" }).startOf("day")
-    ).toThrow(ReferenceError);
+    const { yuga: core } = await import("@/index.js");
+    const { periods: addon } = await import("@/addons/periods/index.js");
+    // NOTE: Built with `Temporal`, without it building one throws before `startOf`. Its year starts
+    // at another offset, which hasn't been read.
+    const value = core
+      .with(addon)
+      .periods("2024-12-15", { year: "04-06" }, { zone: "America/New_York" });
+
+    await loadWithoutTemporal();
+
+    expect(() => value.startOf("year")).toThrow(ReferenceError);
   });
 });
-
-/**
- * Deletes the global `Temporal` for the rest of the test.
- */
-const withoutTemporal = () => {
-  const { Temporal: temporal } = globalThis;
-
-  Reflect.deleteProperty(globalThis, "Temporal");
-  onTestFinished(() => {
-    globalThis.Temporal = temporal;
-  });
-};
