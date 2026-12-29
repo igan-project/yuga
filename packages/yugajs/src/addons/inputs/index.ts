@@ -65,6 +65,11 @@ declare module "yugajs" {
 }
 
 /**
+ * A value past `max` is `max`. An infinity stays, it's no date.
+ */
+const cap = (value: number, max: number): number => (value > max && value < Infinity ? max : value);
+
+/**
  * An object added (`sign` -1 subtracts it) in one move, as a duration of it is: the years, quarters
  * and months, then the weeks and days, the wall clock resolved once, then the rest as time
  * (`moveParts`). The order of the keys doesn't matter.
@@ -193,8 +198,8 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
         if (wall[1]! < 1 || wall[2]! < 1) return NaN;
 
         // NOTE: Past the end is the last one, as `set` constrains it.
-        wall[1] = Math.min(wall[1]!, 12) - 1;
-        wall[2] = Math.min(wall[2]!, factory.$.daysInMonth(wall[0]!, wall[1]));
+        wall[1] = cap(wall[1]!, 12) - 1;
+        wall[2] = cap(wall[2]!, factory.$.daysInMonth(wall[0]!, wall[1]));
 
         return factory.$.fromWall(wall, timeZone);
       },
@@ -259,14 +264,14 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
 
         // NOTE: A month or day past the end is the last one, as `set` constrains it.
         const Y = year || now()[0]!;
-        const M = month! >= 1 ? Math.min(month!, 12) - 1 : !year && !day ? now()[1]! : 0;
+        const M = month! >= 1 ? cap(month!, 12) - 1 : !year && !day ? now()[1]! : 0;
         const D = day || (!year && !(month! >= 1) ? now()[2]! : 1);
 
         return factory.$.fromWall(
           [
             Y,
             M,
-            Math.min(D, factory.$.daysInMonth(Y, M)),
+            cap(D, factory.$.daysInMonth(Y, M)),
             values["h"] || 0,
             values["m"] || 0,
             values["s"] || 0,
