@@ -10892,7 +10892,7 @@ describe("humanize of moved occurrences with a pack that has no phrase for them"
     const { movedDates: _, ...words } = pack.recurrence;
     const french = core
       .with(recurrence)
-      .locale("fr-x-nomoved", [{ ...pack, tag: "fr-x-nomoved", recurrence: words }]);
+      .locale("fr-x-x2", [{ ...pack, tag: "fr-x-x2", recurrence: words }]);
     const rule = french
       .recurrence({ frequency: "weekly", count: 4 }, "2024-05-15 09:00")
       .move("2024-05-22 09:00", "2024-05-23 14:00");
