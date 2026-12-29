@@ -675,8 +675,7 @@ declare module "yugajs" {
      * - Text or options it can't read make an invalid rule (`isValid()` is `false`, `toString()` is
      *   `"Invalid Recurrence"`), the same as an invalid date: it has no occurrences, and a rule
      *   from it (`with`, `tz`, `locale`) is invalid too. Nothing throws for text or options it
-     *   can't read. Rules need `Temporal`, native or a polyfill: without it they throw a
-     *   `ReferenceError`, as core does.
+     *   can't read. Rules need `Temporal`, native or a polyfill, as core does.
      */
     export interface RecurrenceMembers<Ids extends string = never> extends Iterable<
       yugaType.Yuga<Ids>
