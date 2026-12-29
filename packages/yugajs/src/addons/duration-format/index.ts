@@ -332,7 +332,8 @@ function toLocaleString(
   options?: Intl.DurationFormatOptions
 ): string {
   const factory = factoryOf(this);
-  const name = this.localeName!;
+  // NOTE: Not `localeName`, `null` when invalid: its invalid date is the locale's.
+  const name = (<{ readonly $locale: string }>(<unknown>this)).$locale;
   const tag = factory.$.intlOf!(name);
   // NOTE: A name that isn't registered (`Yuga.create` with any name) has no pack's builder.
   const build = (<{ duration?: yugaType.DurationFormatter } | undefined>factory.locales[name])
@@ -644,7 +645,7 @@ function format(
   // has no size to format.
   if (!this.isValid()) return this.toISOString();
 
-  const locale = o.userLocale || this.localeName!;
+  const locale = o.userLocale || (<{ readonly $locale: string }>(<unknown>this)).$locale;
   const tag = factory.$.intlOf!(locale);
   const ms = this.valueOf();
   const negative = ms < 0;
