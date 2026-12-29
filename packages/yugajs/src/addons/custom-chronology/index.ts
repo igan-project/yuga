@@ -590,7 +590,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         calendar: NonNullable<ReturnType<typeof pick>>
       ) => number | string | boolean | null
     ) => {
-      const inherited = <PropertyDescriptor>propertyOf(prototype, name);
+      const inherited = propertyOf(prototype, name);
 
       Object.defineProperty(prototype, name, {
         configurable: true,

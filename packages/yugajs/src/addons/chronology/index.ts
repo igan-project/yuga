@@ -1382,7 +1382,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     };
 
     // NOTE: The one the class had: ISO's, or another addon's.
-    const daysInMonth = <PropertyDescriptor>propertyOf(prototype, "daysInMonth");
+    const daysInMonth = propertyOf(prototype, "daysInMonth");
 
     Object.defineProperty(prototype, "daysInMonth", {
       configurable: true,

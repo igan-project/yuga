@@ -802,7 +802,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       };
     }
 
-    const daysInMonth = <PropertyDescriptor>propertyOf(prototype, "daysInMonth");
+    const daysInMonth = propertyOf(prototype, "daysInMonth");
 
     Object.defineProperty(prototype, "daysInMonth", {
       configurable: true,
