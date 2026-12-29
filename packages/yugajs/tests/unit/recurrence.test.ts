@@ -10646,3 +10646,35 @@ describe("changed occurrences through chains of zones", () => {
     expect(changedRules(600)).toEqual([]);
   });
 });
+
+describe("text dates of a rule in the system's zone, with a default zone", () => {
+  const east = yuga.tz.default("Pacific/Kiritimati");
+  const days = (rule: yugaType.Recurrence<"recurrence">) => rule.all().map(({ D }) => D);
+
+  it("should read them in the rule's zone", () => {
+    stubSystemZone("America/New_York");
+
+    const allDay = east
+      .recurrence({ frequency: "daily", allDay: true, count: 4 }, "2024-05-14")
+      .local();
+
+    expect(days(allDay)).toEqual([14, 15, 16, 17]);
+    expect(days(allDay.cancel("2024-05-16"))).toEqual([14, 15, 17]);
+    expect(days(allDay.move("2024-05-16", "2024-05-20"))).toEqual([14, 15, 17, 20]);
+    expect(days(allDay.with({ exclude: ["2024-05-16"] }))).toEqual([14, 15, 17]);
+    expect(days(allDay.with({ until: "2024-05-16", count: null }))).toEqual([14, 15, 16]);
+    expect(allDay.contains("2024-05-17")).toBe(true);
+    expect(allDay.contains("2024-05-13")).toBe(false);
+
+    const start = east("2024-05-14T09:00:00-04:00").local();
+    const timed = east.recurrence({ frequency: "daily", count: 4 }, start);
+
+    expect(timed.contains("2024-05-15 09:00")).toBe(true);
+    expect(timed.next("2024-05-15 08:00")!.D).toBe(15);
+    expect(timed.between("2024-05-15 08:00", "2024-05-16 10:00").map(({ D }) => D)).toEqual([
+      15, 16,
+    ]);
+    // NOTE: Text with an offset keeps its moment.
+    expect(timed.contains("2024-05-15T13:00:00Z")).toBe(true);
+  });
+});

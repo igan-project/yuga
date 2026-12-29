@@ -2294,8 +2294,15 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      *
      * @throws { RangeError } When it is invalid.
      */
-    const epochIn = (parsable: yugaType.Parsable<Id> | undefined, zone: string | undefined) =>
-      factory.$.epoch(factory.tz(parsable, zone));
+    const epochIn = (parsable: yugaType.Parsable<Id> | undefined, zone: string | undefined) => {
+      // NOTE: The system's time zone is `undefined`, which a factory with a default zone reads as
+      // its own: one without it reads the text of such a rule.
+      const reader =
+        zone === undefined && factory.tz.default() ? (system ??= factory.tz.default(null)) : factory;
+
+      return reader.$.epoch(reader.tz(parsable, zone));
+    };
+    let system: yugaType.Factory<Id> | undefined;
 
     const readable = (epoch: number): number => (epoch === epoch ? epoch : fail());
     const epochOf = (parsable: yugaType.Parsable<Id>) => readable(factory.$.epoch(parsable));
