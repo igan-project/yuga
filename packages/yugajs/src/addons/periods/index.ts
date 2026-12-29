@@ -225,7 +225,7 @@ const monthStart = (p: Params, index: number): number => {
  * The calendar year that names the year that starts in a calendar year, the one it ends in.
  */
 const nameOf = (p: Params, start: number): number =>
-  isoOf(monthStart(p, start * 12 + p.first + 12) - 1)[0]!;
+  isoOf(monthStart(p, start * 12 + p.first + 12) - 1)[0];
 
 /**
  * The index of the custom month a day (days since 1970-01-01) is in.
@@ -432,9 +432,9 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return fromWall(
         [
-          year!,
+          year,
           month - 1,
-          date!,
+          date,
           floor(left / 36e5),
           floor(left / 6e4) % 60,
           floor(left / 1e3) % 60,
