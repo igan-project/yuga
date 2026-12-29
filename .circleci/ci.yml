@@ -426,14 +426,14 @@ jobs:
       - restore_cache:
           keys:
             # NOTE: The exact inputs only, reports of other inputs would be wrong.
-            - benchmarks-v2-{{ checksum "packages/yugajs/.benchmarks-key" }}
+            - benchmarks-v3-{{ checksum "packages/yugajs/.benchmarks-key" }}
       - run:
           name: Benchmarks & Profiles ⏱️
           working_directory: packages/yugajs
           command: ../../.circleci/benchmarks.sh run
       # NOTE: Skipped when `.benchmarks-cache` doesn't exist (a failed run) or the key is already saved.
       - save_cache:
-          key: benchmarks-v2-{{ checksum "packages/yugajs/.benchmarks-key" }}
+          key: benchmarks-v3-{{ checksum "packages/yugajs/.benchmarks-key" }}
           paths:
             - packages/yugajs/.benchmarks-cache
       - run:
@@ -449,18 +449,32 @@ jobs:
             - packages/yugajs/.benchmarks
 
   # NOTE: The machines' benchmarks and profiles merged into the tests' page.
+  # NOTE: On `main` the tests' page is the one `reports` left in the workspace. A labeled pull
+  # request's run has no `reports` (workspaces aren't shared between pipelines): `published` downloads
+  # the page its push's run published instead (see `published-report.sh`). That page comes from the
+  # pull request's own code, so this job has no context, and only so no credentials.
   benchmarks-report:
     executor:
       name: node
       size: small
+    parameters:
+      published:
+        type: boolean
+        default: false
     steps:
       - install
       - attach_workspace:
           at: .
+      - when:
+          condition: << parameters.published >>
+          steps:
+            - run:
+                name: Published Test Report 📥
+                command: .circleci/published-report.sh packages/yugajs/.published
       - run:
           name: Benchmark Report ⏱️
           working_directory: packages/yugajs
-          command: pnpm vitest-report merge site .benchmarks/shard-* --out site
+          command: pnpm vitest-report merge <<# parameters.published >>.published<</ parameters.published >><<^ parameters.published >>site<</ parameters.published >> .benchmarks/shard-* --out site
       - persist_to_workspace:
           root: .
           paths:
@@ -494,13 +508,17 @@ workflows:
   # approves a fork's commit, which is then built on a branch of this repository (see
   # `.github/workflows/fork-ci.yaml`).
   # NOTE: Nothing runs on the branch `changesets-ghcommit-temp/...` the release workflow pushes its
-  # versions to (no pull request, it repeats the pipeline of the release branch).
+  # versions to (no pull request, it repeats the pipeline of the release branch), nor for a label
+  # added to a pull request: that's `benchmarks`'.
   ci:
     when:
-      not:
-        matches:
-          pattern: "^changesets-ghcommit-temp/.*"
-          value: << pipeline.git.branch >>
+      and:
+        - not:
+            matches:
+              pattern: "^changesets-ghcommit-temp/.*"
+              value: << pipeline.git.branch >>
+        - not:
+            equal: [labeled, << pipeline.event.action >>]
     jobs:
       - analyze
       - build
@@ -554,30 +572,14 @@ workflows:
             - test-browser-webkit-macos:
                 - success
                 - failed
-      # NOTE: Benchmarks run on main, and on a pull request only on demand (about half of the credits
-      # went to the benchmarks of every pull request): approve `run-benchmarks` in CircleCI. Each job
-      # has two invocations, the pull request's has its own name (a name is unique in a workflow) and
-      # requires the approval. A workflow waiting for the approval stays "on hold", no job (and no
-      # required check) waits for the benchmarks.
-      - run-benchmarks:
-          type: approval
-          filters:
-            branches:
-              ignore: main
+      # NOTE: Benchmarks run here on main only, on a pull request the label `benchmark` starts them
+      # (the `benchmarks` workflow below).
       - benchmarks:
           filters:
             branches:
               only: main
           requires:
             - build
-      - benchmarks:
-          name: benchmarks-on-demand
-          filters:
-            branches:
-              ignore: main
-          requires:
-            - build
-            - run-benchmarks
       - benchmarks-report:
           filters:
             branches:
@@ -585,14 +587,6 @@ workflows:
           requires:
             - reports
             - benchmarks
-      - benchmarks-report:
-          name: benchmarks-report-on-demand
-          filters:
-            branches:
-              ignore: main
-          requires:
-            - reports
-            - benchmarks-on-demand
       # NOTE: The `igan-reports` context holds the R2 token (only the `igan-reports` bucket), see
       # `deploy-reports.sh`.
       - deploy-reports:
@@ -610,13 +604,40 @@ workflows:
             - benchmarks-report
             # NOTE: So the tests' page never lands over the whole one.
             - deploy-reports
+
+  # NOTE: A pull request's benchmarks, only when the label `benchmark` is added to it (about half of
+  # the credits went to the benchmarks of every pull request). It measures the commit that was the
+  # newest then: remove the label and add it again for a newer one. A fork's pull request doesn't
+  # trigger CircleCI's GitHub App, so the label does nothing there. The jobs have names of their own,
+  # so their statuses don't replace `ci`'s (a second `ci/circleci: build` would reset a required check
+  # and start a release).
+  #
+  # Its setup is a second trigger of the `ci` pipeline, created once through the API, the UI can't
+  # (https://circleci.com/docs/guides/orchestrate/custom-trigger-rules/): POST
+  # https://circleci.com/api/v3/triggers with `event_type` `pull_request`, `event_ref` `pr_head_ref`
+  # and the rule `event.action == "labeled" and event.label.name == "benchmark"`.
+  benchmarks:
+    when:
+      and:
+        # NOTE: First: the label's value only exists on pull request events.
+        - equal: [pull_request, << pipeline.event.name >>]
+        - equal: [labeled, << pipeline.event.action >>]
+        - equal: [benchmark, << pipeline.event.github.label.name >>]
+    jobs:
+      - build:
+          name: build-on-demand
+      - benchmarks:
+          name: benchmarks-on-demand
+          requires:
+            - build-on-demand
+      - benchmarks-report:
+          name: benchmarks-report-on-demand
+          published: true
+          requires:
+            - benchmarks-on-demand
       - deploy-reports:
           name: deploy-benchmarks-on-demand
-          filters:
-            branches:
-              ignore: main
           latest: true
           context: igan-reports
           requires:
             - benchmarks-report-on-demand
-            - deploy-reports

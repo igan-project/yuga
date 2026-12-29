@@ -111,32 +111,58 @@ describe("CI wiring", () => {
     expect(read(".circleci/nightly.yml").match(/context: flakiness/g)).toHaveLength(3);
   });
 
-  it("should not run ci on the release's temporary branch", () => {
+  it("should not run ci on the release's temporary branch, nor for a label", () => {
     const temp = { pattern: "^changesets-ghcommit-temp/.*", value: "<< pipeline.git.branch >>" };
 
-    expect(config(".circleci/ci.yml").workflows["ci"]?.when).toEqual({ not: { matches: temp } });
+    expect(config(".circleci/ci.yml").workflows["ci"]?.when).toEqual({
+      and: [
+        { not: { matches: temp } },
+        { not: { equal: ["labeled", "<< pipeline.event.action >>"] } },
+      ],
+    });
   });
 
-  it("should run the benchmarks on main, and on a pull request after an approval", () => {
-    const main = ["benchmarks", "benchmarks-report", "deploy-benchmarks"];
+  it("should run the benchmarks on main, and on a pull request labeled benchmark", () => {
+    const ci = jobs("ci");
 
+    for (const name of ["benchmarks", "benchmarks-report", "deploy-benchmarks"])
+      expect(ci[name]?.["filters"]).toEqual({ branches: { only: "main" } });
+
+    expect(config(".circleci/ci.yml").workflows["benchmarks"]?.when).toEqual({
+      and: [
+        { equal: ["pull_request", "<< pipeline.event.name >>"] },
+        { equal: ["labeled", "<< pipeline.event.action >>"] },
+        { equal: ["benchmark", "<< pipeline.event.github.label.name >>"] },
+      ],
+    });
+    expect(Object.keys(jobs("benchmarks"))).toEqual([
+      "build-on-demand",
+      "benchmarks-on-demand",
+      "benchmarks-report-on-demand",
+      "deploy-benchmarks-on-demand",
+    ]);
+    // NOTE: No `reports` job there, the tests' page is the one the push's run published.
+    expect(jobs("benchmarks")["benchmarks-report-on-demand"]?.["published"]).toBe(true);
+  });
+
+  it("should leave no approval job, and no job name of ci to the label's workflow", () => {
+    const all = Object.keys(config(".circleci/ci.yml").workflows).flatMap((name) =>
+      Object.entries(jobs(name))
+    );
+    const names = all.map(([name]) => name);
+
+    expect(all.filter(([, job]) => job["type"] === "approval")).toEqual([]);
+    // NOTE: A job's name is its status on the commit.
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("should not make a check of ci wait for the benchmarks", () => {
     const all = jobs("ci");
-
-    expect(all["run-benchmarks"]).toMatchObject({ type: "approval" });
-
-    for (const name of main) {
-      expect(all[name]?.["filters"]).toEqual({ branches: { only: "main" } });
-      expect(all[`${name}-on-demand`]?.["filters"]).toEqual({ branches: { ignore: "main" } });
-    }
-
-    // NOTE: Only the benchmark jobs wait for the approval, and no other job for them: the checks
-    // that gate a release (and the reports) report while it's pending.
     const benchmarks = new Set(Object.keys(all).filter((name) => name.includes("benchmarks")));
     const others = Object.entries(all).filter(([name]) => !benchmarks.has(name));
 
     expect(
       others.flatMap(([, job]) => required(job)).filter((parent) => benchmarks.has(parent))
     ).toEqual([]);
-    expect(required(all["benchmarks-on-demand"])).toContain("run-benchmarks");
   });
 });
