@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { utcOffsetOf } from "../../shared/utc-offset.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -100,9 +101,9 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
      * the month around `b`, months are added with the date clamped (Jan 31 + 1 month is Feb 29).
      */
     const monthDiff = (a: yuga.Yuga, b: yuga.Yuga): number => {
-      if (a.D < b.D) return -monthDiff(b, a);
+      if (a.day < b.day) return -monthDiff(b, a);
 
-      const whole = calendar.months?.(a, b) ?? (b.y - a.y) * 12 + (b.M - a.M);
+      const whole = calendar.months?.(a, b) ?? (b.year - a.year) * 12 + (b.month - a.month);
       const anchorOf = (months: number) => valueOfAdd(a, months, "M");
       let anchor = anchorOf(whole);
       const gap = b.$e - anchor;
@@ -117,7 +118,7 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
         whole &&
         gap > 0 &&
         gap <= 72e5 &&
-        gap === (Class.create(anchor, b.$z).utcOffset() - b.utcOffset()) * 6e4
+        gap === (utcOffsetOf(Class.create(anchor, b.$z)) - utcOffsetOf(b)) * 6e4
       )
         anchor = b.$e;
 
@@ -171,7 +172,7 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
       // NOTE: perf, a missing unit isn't looked up.
       const short = uglyUnit == null ? undefined : shortUnit(uglyUnit);
       // NOTE: The date's spellings (`"date"`, `"D"`) count days, as `add` moves by them.
-      const unit = short === "D" ? "d" : short;
+      const unit = short;
       let result: number;
 
       // NOTE: An unknown unit is `NaN`, a missing one milliseconds.
@@ -183,7 +184,7 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
         const gap =
           instance.$e -
           other.$e -
-          (unit === "d" || unit === "w" ? (other.utcOffset() - instance.utcOffset()) * 6e4 : 0);
+          (unit === "d" || unit === "w" ? (utcOffsetOf(other) - utcOffsetOf(instance)) * 6e4 : 0);
         const size = (unit && lengths[unit]) || 1;
 
         // NOTE: perf, dates with the same microseconds and nanoseconds are a difference of

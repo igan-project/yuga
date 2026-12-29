@@ -8,6 +8,11 @@ declare module "yugajs" {
     export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
     /**
+     * A day of the week as `dayOfWeek` numbers it, 1 is Monday and 7 is Sunday.
+     */
+    export type DayOfWeek = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+    /**
      * A locale to register (`yuga.locale`): a `Locale` whose literal `weekStart` has to be a
      * `Weekday` and whose literal `yearStart` has to be 1 to 7, a type error otherwise. A value of
      * type `number` is fine, and an integer out of range is the default at runtime (0 and 1).

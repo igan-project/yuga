@@ -25,7 +25,6 @@ declare module "yugajs" {
     export interface Handler<Value> {
       parse?: (config: Config, timeZone: string | undefined) => number;
       add?: (instance: Yuga, value: Value, sign: 1 | -1) => Yuga;
-      set?: (instance: Yuga, values: Value) => Yuga;
     }
 
     /**

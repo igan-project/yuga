@@ -52,13 +52,13 @@ const moveDate = (instance: yuga.Yuga, years: number, months: number, days: numb
       const wall = instance.utc(true);
       let moved = wall.add(years, "y").add(months, "M");
 
-      if (years && months && moved.D < wall.D)
-        moved = moved.add(Math.min(wall.D, moved.daysInMonth()) - moved.D, "d");
+      if (years && months && moved.day < wall.day)
+        moved = moved.add(Math.min(wall.day, moved.daysInMonth) - moved.day, "d");
       days += Math.round((moved.valueOf() - wall.valueOf()) / 864e5);
     } else {
-      const year = instance.year();
-      const month = instance.month();
-      const date = instance.date();
+      const year = instance.year;
+      const month = instance.month - 1;
+      const date = instance.day;
       const target = (year + years) * 12 + month + months;
       const last = dayCount(0, target + 1, 1) - dayCount(0, target, 1);
 
@@ -86,8 +86,8 @@ export const roundOut = (value: number): number => Math.trunc(value + (value % 1
  * zone, a date whose time a DST gap skips would move the wall clock forward for the parts after it.
  * The days between the two dates are then added to the instance, the one resolve.
  *
- * NOTE: Raw parts rather than the getters, `weeks()` is the total's weeks (a duration of 10 days
- * has 1) and `milliseconds()` is the total modulo 1000. perf, no temporary arrays or copies.
+ * NOTE: Raw parts rather than the getters, `weeks` is the total's weeks (a duration of 10 days has 1)
+ * and `milliseconds` is the total modulo 1000. perf, no temporary arrays or copies.
  */
 export const moveParts = (
   instance: yuga.Yuga,

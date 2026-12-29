@@ -1,4 +1,5 @@
 // cspell:ignore VALARM
+import { wallOf as wallFields } from "../../internal.js";
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
 import { setters } from "yugajs/addons/setters";
@@ -835,7 +836,7 @@ declare module "yugajs" {
        * end, unless no day matches it (`BYMONTH=2;BYMONTHDAY=30`): it counts 0, and the start of
        * `includeStart` and `dates`.
        */
-      count(): number;
+      readonly count: number;
       /**
        * A new rule with some options changed (`undefined` or `null` removes one). An override whose
        * occurrence the change leaves out (a smaller `count`, an earlier `until`, other parts) is
@@ -935,11 +936,15 @@ declare module "yugajs" {
        * @example
        *   yuga.recurrence({ frequency: "daily" }, yuga.tz("2024-05-15", "Asia/Tokyo")).timeZoneId; // "Asia/Tokyo"
        */
-      readonly timeZoneId: string;
+      readonly timeZoneId: string | null;
+
+      /**
+       * The name of the start's locale, `null` when the rule is invalid.
+       */
+      readonly localeName: string | null;
       /**
        * The name of the locale of the occurrences.
        */
-      locale(): string;
       /**
        * The same rule with occurrences in another locale.
        */
@@ -1635,7 +1640,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: A wall clock in a gap is the time past it, which can be in the next period (Singapore
       // skipped the end of 1981): a search forward by days or longer starts from the day before.
       const from = forward && f < 4 ? epoch - 864e5 : epoch;
-      const { y, M, D } = dateIn(rule, from);
+      const [y, M, D] = wallFields(dateIn(rule, from));
       const offset = (at: number) => windowOf(rule, at)[2];
       // NOTE: How the offset changed in the last day and a bit, when the epoch is less than that after it.
       const shift = f > 3 ? offset(epoch) - offset(epoch - 936e5) : 0;
@@ -1681,13 +1686,18 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     /**
      * Whether an instance has a wall clock, to the second.
      */
-    const sameWall = ({ y, M, D, h, m, s }: yugaType.Yuga<Id>, wall: Wall): boolean =>
-      y === wall[0] &&
-      M === wall[1] &&
-      D === wall[2] &&
-      h === wall[3] &&
-      m === wall[4] &&
-      s === wall[5];
+    const sameWall = (date: yugaType.Yuga<Id>, wall: Wall): boolean => {
+      const [y, M, D, h, m, s] = wallFields(date);
+
+      return (
+        y === wall[0] &&
+        M === wall[1] &&
+        D === wall[2] &&
+        h === wall[3] &&
+        m === wall[4] &&
+        s === wall[5]
+      );
+    };
 
     /**
      * The epoch of a wall clock in the rule's time zone.
@@ -2386,7 +2396,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         if (
           !Number.isInteger(month) ||
           !(calendar
-            ? calendar.has(month, leap, calendar.of(dayNumber(start.y, start.M, start.D))[0])
+            ? calendar.has(
+                month,
+                leap,
+                calendar.of(dayNumber(start.year, start.month - 1, start.day))[0]
+              )
             : month >= 1 && month <= 12 && !leap)
         )
           fail();
@@ -2486,12 +2500,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * `Z`), with its wall clock.
      */
     const icsDate = (instance: yugaType.Yuga<Id>, date?: boolean): string =>
-      pad(instance.y, 4) +
-      pad(instance.M + 1) +
-      pad(instance.D) +
+      pad(instance.year, 4) +
+      pad(instance.month) +
+      pad(instance.day) +
       (date
         ? ""
-        : `T${pad(instance.h)}${pad(instance.m)}${pad(instance.s)}${instance.$z === "UTC" ? "Z" : ""}`);
+        : `T${pad(instance.hour)}${pad(instance.minute)}${pad(instance.second)}${instance.$z === "UTC" ? "Z" : ""}`);
 
     /**
      * The number of `size` digits of text at a position, `NaN` when one isn't a digit.
@@ -2595,7 +2609,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const date = Yuga.create(toSecond(read(parsable)), zone, locale, "iso8601");
 
         // NOTE: RFC 5545 writes the years 0000 to 9999.
-        if (date.y < 0 || date.y > 9999) fail();
+        if (date.year < 0 || date.year > 9999) fail();
 
         return input.allDay ? date.startOf("day") : date;
       };
@@ -3189,7 +3203,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return false;
       }
 
-      count(): number {
+      get count(): number {
         return endless(this) ? Infinity : this.all().length;
       }
 
@@ -3341,19 +3355,16 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return this.$m((date, keep) => date.local(keep), keepLocalTime);
       }
 
-      get timeZoneId(): string {
-        // NOTE: An invalid rule's is that of an invalid date, the same as an invalid interval's.
-        return (this.$r ? this.options.start : factory(NaN)).tz();
+      get localeName(): string | null {
+        return this.$r ? this.options.start.localeName : null;
       }
 
-      locale(): string;
-      locale(preset: string): Recurrence;
-      locale(preset?: string): string | Recurrence {
-        const { start } = this.options;
+      get timeZoneId(): string | null {
+        return this.$r ? this.options.start.timeZoneId : null;
+      }
 
-        if (!this.$r) return preset ? this : factory.locale();
-
-        return preset ? this.with({ start: start.locale(preset) }) : start.$l;
+      locale(preset: string): Recurrence {
+        return this.$r && preset ? this.with({ start: this.options.start.locale(preset) }) : this;
       }
 
       toString(): string {
@@ -3370,8 +3381,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const params = allDay ? ";VALUE=DATE" : zone && zone !== "UTC" ? `;TZID=${zone}` : "";
         // NOTE: The second time of a repeated hour, its wall clock reads as the first: it is written
         // in UTC (a `Z`), on a line of its own (a `TZID` is for local times, RFC 5545 3.2.19).
-        const later = ({ $e, y, M, D, h, m, s }: yugaType.Yuga<Id>): boolean =>
-          !allDay && zone !== "UTC" && factory.$.fromWall([y, M, D, h, m, s, 0], zone) !== $e;
+        const later = (date: yugaType.Yuga<Id>): boolean => {
+          const [y, M, D, h, m, s] = wallFields(date);
+
+          return (
+            !allDay && zone !== "UTC" && factory.$.fromWall([y, M, D, h, m, s, 0], zone) !== date.$e
+          );
+        };
         const line = (name: string, list: readonly yugaType.Yuga<Id>[]) => {
           const local = list.filter((date) => !later(date));
           const utc = list.filter(later);
@@ -3488,10 +3504,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const compile = (options: yugaType.RecurrenceRule<Id>, f: number): Compiled => {
       const { start, byWeekNumber, byYearDay, byMonthDay, byDay, byHour, byMinute, bySecond } =
         options;
-      const { y, M, D, d } = start;
+      const [y, M, D] = wallFields(start);
+      const d = start.dayOfWeek % 7;
       // NOTE: An all-day rule is at midnight, even when its start moved forward (a time zone that skips
       // midnight).
-      const [h, m, s] = options.allDay ? [0, 0, 0] : [start.h, start.m, start.s];
+      const [h, m, s] = options.allDay ? [0, 0, 0] : [start.hour, start.minute, start.second];
       const day = dayNumber(y, M, D);
       const weekStart = weekdays.indexOf(options.weekStart);
       const dates = !byWeekNumber && !byYearDay && !byMonthDay && !byDay;

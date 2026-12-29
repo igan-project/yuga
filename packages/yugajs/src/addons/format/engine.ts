@@ -1,5 +1,7 @@
 import type { yuga } from "yugajs";
+import { fieldsOf } from "../../internal.js";
 import { isoYear, offsetString, pad } from "../../text.js";
+import { utcOffsetOf } from "../../shared/utc-offset.js";
 
 type Token = (
   instance: yuga.Yuga,
@@ -8,11 +10,10 @@ type Token = (
 ) => string | number;
 
 /**
- * The offset of an instance (`+05:30`), the same as Day.js: from `utcOffset()`, rounded to 15
- * minutes.
+ * The offset of an instance (`+05:30`), the same as Day.js: rounded to 15 minutes.
  */
 const offset = (instance: yuga.Yuga, separator: string): string =>
-  offsetString(instance.utcOffset(), separator);
+  offsetString(utcOffsetOf(instance), separator);
 
 /**
  * A short name, sliced off the long one when the locale has none (the same as Day.js).
@@ -25,9 +26,9 @@ const short = (
 ): string => names?.[index] || long[index]?.slice(0, length) || "";
 
 const meridiem = (instance: yuga.Yuga, locale: yuga.Locale, isLowercase: boolean): string => {
-  if (locale.meridiem) return locale.meridiem(instance.h, instance.m, isLowercase);
+  if (locale.meridiem) return locale.meridiem(instance.hour, instance.minute, isLowercase);
 
-  const period = instance.h < 12 ? "AM" : "PM";
+  const period = instance.hour < 12 ? "AM" : "PM";
 
   return isLowercase ? period.toLowerCase() : period;
 };
@@ -39,42 +40,44 @@ const meridiem = (instance: yuga.Yuga, locale: yuga.Locale, isLowercase: boolean
 const baseTokens: Record<string, Token> = {
   // NOTE: The last 2 digits, with the sign of a negative year like Moment.js (`-1` is `-01`, `-100` is
   // `00`), so a year before 0 doesn't read as one after.
-  YY: ({ y }) => (y % 100 < 0 ? "-" : "") + isoYear(y).slice(-2),
-  YYYY: ({ y }) => isoYear(y),
-  M: ({ M }) => M + 1,
-  MM: ({ M }) => pad(M + 1),
-  MMM: ({ M }, { monthsShort, months }) => short(monthsShort, months, M, 3),
-  MMMM: ({ M }, { months }) => months[M] ?? "",
+  YY: ({ year }) => (year % 100 < 0 ? "-" : "") + isoYear(year).slice(-2),
+  YYYY: ({ year }) => isoYear(year),
+  M: ({ month }) => month,
+  MM: ({ month }) => pad(month),
+  MMM: ({ month }, { monthsShort, months }) => short(monthsShort, months, month - 1, 3),
+  MMMM: ({ month }, { months }) => months[month - 1] ?? "",
   // NOTE: Day.js's `en` wraps ordinals in brackets for a second formatting pass.
-  Do: ({ D }, locale) => String(locale.ordinal(D)).replace(/^\[|]$/g, ""),
-  d: ({ d }) => d,
-  dd: ({ d }, { weekdaysMin, weekdays }) => short(weekdaysMin, weekdays, d, 2),
-  ddd: ({ d }, { weekdaysShort, weekdays }) => short(weekdaysShort, weekdays, d, 3),
-  dddd: ({ d }, { weekdays }) => weekdays[d] ?? "",
-  h: ({ h }) => h % 12 || 12,
-  hh: ({ h }) => pad(h % 12 || 12),
+  Do: ({ day }, locale) => String(locale.ordinal(day)).replace(/^\[|]$/g, ""),
+  d: (instance) => fieldsOf(instance)[7]!,
+  dd: (instance, { weekdaysMin, weekdays }) =>
+    short(weekdaysMin, weekdays, fieldsOf(instance)[7]!, 2),
+  ddd: (instance, { weekdaysShort, weekdays }) =>
+    short(weekdaysShort, weekdays, fieldsOf(instance)[7]!, 3),
+  dddd: (instance, { weekdays }) => weekdays[fieldsOf(instance)[7]!] ?? "",
+  h: ({ hour }) => hour % 12 || 12,
+  hh: ({ hour }) => pad(hour % 12 || 12),
   a: (instance, locale) => meridiem(instance, locale, true),
   A: (instance, locale) => meridiem(instance, locale, false),
-  SSS: ({ ms }) => pad(ms, 3),
+  SSS: ({ millisecond }) => pad(millisecond, 3),
   // NOTE: The first 4 to 9 digits of the fraction of the second, the rest dropped (as Day.js's and
   // Luxon's).
   ...Object.fromEntries(
     [4, 5, 6, 7, 8, 9].map((digits): [string, Token] => [
       "S".repeat(digits),
-      ({ ms, $n }) => (pad(ms, 3) + pad($n || 0, 6)).slice(0, digits),
+      ({ millisecond, $n }) => (pad(millisecond, 3) + pad($n || 0, 6)).slice(0, digits),
     ])
   ),
   Z: (instance) => offset(instance, ":"),
   ZZ: (instance) => offset(instance, ""),
-  Q: ({ q }) => q,
+  Q: ({ quarter }) => quarter,
 };
 
 // NOTE: The plain and zero padded numbers.
 for (const [token, value] of [
-  ["D", ({ D }) => D],
-  ["H", ({ h }) => h],
-  ["m", ({ m }) => m],
-  ["s", ({ s }) => s],
+  ["D", ({ day }) => day],
+  ["H", ({ hour }) => hour],
+  ["m", ({ minute }) => minute],
+  ["s", ({ second }) => second],
 ] as const satisfies [string, (instance: yuga.Yuga) => number][]) {
   baseTokens[token] = value;
   baseTokens[token + token] = (instance) => pad(value(instance));
@@ -97,9 +100,9 @@ const MONTHS_IN_FORMAT = /D[oD]?(\[[^[\]]*]|[.,]?\s)+MMMM?/;
  * standalone names when the locale has no others.
  */
 const baseInDate: Record<string, Token> = {
-  MMM: ({ M }, locale) =>
-    locale.$monthsShort?.[M] ?? short(locale.monthsShort, locale.months, M, 3),
-  MMMM: ({ M }, locale) => (locale.$months ?? locale.months)[M] ?? "",
+  MMM: ({ month }, locale) =>
+    locale.$monthsShort?.[month - 1] ?? short(locale.monthsShort, locale.months, month - 1, 3),
+  MMMM: ({ month }, locale) => (locale.$months ?? locale.months)[month - 1] ?? "",
 };
 
 /**
@@ -209,9 +212,9 @@ export const createFormat = (): {
 
     // NOTE: perf, the default templates (see `Yuga#format`) skip the token loop.
     if (template === "YYYY-MM-DDTHH:mm:ssZ" || template === "YYYY-MM-DDTHH:mm:ss[Z]") {
-      const { y, M, D, h, m, s } = instance;
+      const [y, M, D, h, m, s] = fieldsOf(instance);
 
-      return `${isoYear(y)}-${pad(M + 1)}-${pad(D)}T${pad(h)}:${pad(m)}:${pad(s)}${template[19] === "Z" ? offset(instance, ":") : "Z"}`;
+      return `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}${template[19] === "Z" ? offset(instance, ":") : "Z"}`;
     }
 
     const parts = templates[template] ?? compile(template);

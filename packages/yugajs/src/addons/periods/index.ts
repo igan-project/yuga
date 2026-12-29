@@ -3,8 +3,9 @@ import { diff } from "yugajs/addons/diff";
 import { format as formatAddon } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
 import { weekOfYear } from "../../shared/week-year.js";
-import { fieldsAt, hasCalendar, type Writable } from "../../internal.js";
+import { wallOf, fieldsAt, hasCalendar, type Writable } from "../../internal.js";
 import { dayOf, isoOf } from "./days.js";
+import { propertyOf } from "../../shared/fields.js";
 
 type Instance = yugaType.Yuga;
 type WithPeriods = yugaType.Yuga<Id>;
@@ -82,10 +83,10 @@ declare module "yugajs" {
       day?: string | undefined;
 
       /**
-       * The weekday a week starts on, an integer from 0 (Sunday) to 6. The locale's `weekStart` by
-       * default.
+       * The day of the week a week starts on, as `dayOfWeek`: 1 (Monday) to 7 (Sunday). The
+       * locale's `weekStart` by default.
        */
-      week?: (number extends W ? number : W extends Weekday ? W : Weekday) | undefined;
+      week?: (number extends W ? number : W extends DayOfWeek ? W : DayOfWeek) | undefined;
     }
 
     /**
@@ -116,7 +117,7 @@ declare module "yugajs" {
            *   without a template. The input is the real moment (`"2025-01-02"` is January 2nd),
            *   while setters and `add` take the values of those periods (`.month(0).date(1)` goes to
            *   the first day of the custom year).
-           * - The ISO week (`W`, `WW`, `isoWeek()`, `isoWeekday()`) is the ISO week of the periods'
+           * - The ISO week (`W`, `WW`, `isoWeek()`, `isoDayOfWeek()`) is the ISO week of the periods'
            *   day, the starts of the year, month and week don't change it. `week()` and the `w`
            *   tokens are the custom weeks.
            * - `.tz()`, `.utc()` and `.locale()` keep the periods, `withoutPeriods()` drops it.
@@ -132,7 +133,7 @@ declare module "yugajs" {
            * @example
            *   yuga.periods("2024-08-12", { year: "08-01", month: 11 }).date(); // 2 (August 11th is 1)
            */
-          periods<M extends number = DayOfMonth, W extends number = Weekday>(
+          periods<M extends number = DayOfMonth, W extends number = DayOfWeek>(
             parsable?: yugaType.Parsable<Ids>,
             periods?: yugaType.Periods<M, W>,
             options?: yugaType.Options<Ids>
@@ -147,11 +148,9 @@ declare module "yugajs" {
 
           /**
            * The week of the year of the custom weeks (week 1 is the one with the first day of the
-           * custom year), the ISO week of an instance without periods. The setter moves by whole
-           * weeks.
+           * custom year), the ISO week of an instance without periods.
            */
-          week(): number;
-          week(value: number): yugaType.Yuga<Ids>;
+          readonly weekOfYear: number;
         };
       };
     }
@@ -279,8 +278,9 @@ const read = <M extends number, W extends number>(
   }
 
   if (week != null) {
-    if (!Number.isInteger(week) || <number>week < 0 || <number>week > 6) return undefined;
-    weekDay = week;
+    if (!Number.isInteger(week) || <number>week < 1 || <number>week > 7) return undefined;
+    // NOTE: Sunday is 0 inside.
+    weekDay = week % 7;
   }
 
   const p: Params = {
@@ -373,10 +373,9 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const fromWall: (wall: number[], zone?: string, prefer?: Instance) => number =
       factory.$.fromWall;
     const proto = <
-      Record<
-        "add" | "subtract" | "daysInMonth" | "locale" | "toString" | "week" | "format",
-        Function
-      > & { chronology?: Function }
+      Record<"add" | "subtract" | "locale" | "toString" | "format", Function> & {
+        chronology?: Function;
+      }
     >prototype;
 
     daysIn = factory.$.daysInMonth;
@@ -590,7 +589,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (!p) return previous(instance, value, unit, prefer);
 
-      const { y, M, D } = instance;
+      const [y, M, D] = wallOf(instance);
       // NOTE: Truncated the same as core: the year and month it lands on.
       const by = (current: number, times: number) => trunc(current + value * times) - current;
       const years = unit === "y" ? by(y, 1) : 0;
@@ -607,7 +606,8 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return epochOfDay(
         p,
         day,
-        ((instance.h * 60 + instance.m) * 60 + instance.s) * 1e3 + instance.ms,
+        ((instance.hour * 60 + instance.minute) * 60 + instance.second) * 1e3 +
+          instance.millisecond,
         instance.$z,
         prefer ? instance : undefined
       );
@@ -634,7 +634,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         start = day - ((f[7]! - first + 7) % 7);
         end = start + 7;
-      } else if (unit === "d" || unit === "D") {
+      } else if (unit === "d") {
         start = day;
         end = day + 1;
       } else if (unit === "M") {
@@ -669,7 +669,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (!p) return previous(instance);
 
-      const from = fieldsOf(instance)[MONTH]! - instance.M;
+      const from = fieldsOf(instance)[MONTH]! - (instance.month - 1);
 
       return monthStart(p, from + 12) - monthStart(p, from) === 366;
     });
@@ -709,29 +709,24 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return floor((day - begin + lead) / 7) + 1;
     };
 
-    const week = inherited("week");
+    // NOTE: An instance without periods has the ISO week of `yugajs/addons/weeks`, read from the
+    // shared helper: `weeks` is not a dependency. `weeks` installed later keeps this one.
+    Object.defineProperty(prototype, "weekOfYear", {
+      configurable: true,
+      get(this: Instance): number {
+        const p = valid(this);
 
-    // NOTE: An instance without periods has the ISO week of `yugajs/addons/weeks` (`week` of it,
-    // if installed first), read from the shared helper: `weeks` is not a dependency, `periods` alone
-    // doesn't carry it. `weeks` installed later keeps this `week`, its `isoWeek` is the ISO week.
-    proto.week = function (this: Instance, value?: number) {
-      const p = valid(this);
+        return p ? weekOf(this, p) : weekOfYear(this, 1, 4);
+      },
+    });
 
-      if (!p) {
-        if (week.f) return Reflect.apply(week.f, this, [value]);
-
-        const iso = weekOfYear(this, 1, 4);
-
-        return value === undefined
-          ? iso
-          : this.add(Math.round((factory.$.number(value) - iso) * 7), "day");
-      }
-
-      if (value === undefined) return weekOf(this, p);
-
-      // NOTE: Moves by whole weeks, within the custom year or out of it.
-      return this.add(Math.round((factory.$.number(value) - weekOf(this, p)) * 7), "day");
-    };
+    // NOTE: The calendar of periods is ISO's.
+    Object.defineProperty(prototype, "calendarId", {
+      configurable: true,
+      get(this: Instance): string | null {
+        return !this.$v ? null : paramsOf(this.$k) ? "iso8601" : this.$k;
+      },
+    });
 
     for (const name of ["w", "ww"]) {
       const other = formatToken(name, (instance, locale, format) => {
@@ -758,7 +753,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         // NOTE: Days and weeks are the same wall-clock time of another custom day, core adds them to
         // the ISO wall clock, whose time isn't that of the periods.
-        if (p && typeof value !== "object" && (short === "d" || short === "D" || short === "w")) {
+        if (p && typeof value !== "object" && (short === "d" || short === "w")) {
           const amount = factory.$.number(value) * (name === "add" ? 1 : -1);
           const length = short === "w" ? 7 : 1;
           const whole = Math.trunc(amount);
@@ -774,7 +769,15 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
               : Number.isFinite(days)
                 ? epochOfWall(
                     p,
-                    [this.y, this.M, this.D + days, this.h, this.m, this.s, this.ms],
+                    [
+                      this.year,
+                      this.month - 1,
+                      this.day + days,
+                      this.hour,
+                      this.minute,
+                      this.second,
+                      this.millisecond,
+                    ],
                     this.$z
                   )
                 : NaN;
@@ -795,17 +798,20 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       };
     }
 
-    const daysInMonth = inherited("daysInMonth");
+    const daysInMonth = <PropertyDescriptor>propertyOf(prototype, "daysInMonth");
 
-    proto.daysInMonth = function (this: Instance) {
-      const p = valid(this);
+    Object.defineProperty(prototype, "daysInMonth", {
+      configurable: true,
+      get(this: Instance): number {
+        const p = valid(this);
 
-      if (!p) return daysInMonth.f!.call(this);
+        if (!p) return <number>daysInMonth.get!.call(this);
 
-      const index = fieldsOf(this)[MONTH]!;
+        const index = fieldsOf(this)[MONTH]!;
 
-      return monthStart(p, index + 1) - monthStart(p, index);
-    };
+        return monthStart(p, index + 1) - monthStart(p, index);
+      },
+    });
 
     // NOTE: The default format is the real moment, the fields are those of the periods (`toPlainDate` of
     // `yugajs/addons/conversions` reads the real ISO date).
@@ -824,8 +830,6 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
     if ("chronology" in proto)
       proto.chronology = function (this: Instance, id?: string) {
         if (!paramsOf(this.$k)) return Reflect.apply(chronology.f!, this, [id]);
-        if (id === undefined) return "iso8601";
-
         const result: Instance = Reflect.apply(
           chronology.f!,
           (<WithPeriods>this).withoutPeriods(),

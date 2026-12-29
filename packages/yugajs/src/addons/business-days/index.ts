@@ -16,23 +16,25 @@ type Instance = yuga.Yuga<Id>;
  * `moment-business-time`), another key beside these.
  *
  * The type parameter is the type of the items of `workingDays`, `number` (any number) by default.
- * `BusinessDaysConfig<yuga.Weekday>` takes `yuga.Weekday`s only (0 to 6), a literal out of range or
- * a wide `number[]` is a type error there. A value out of range is ignored at runtime either way.
+ * `BusinessDaysConfig<yuga.DayOfWeek>` takes `yuga.DayOfWeek`s only (1 to 7), a literal out of
+ * range or a wide `number[]` is a type error there. A value out of range is ignored at runtime
+ * either way.
  *
  * NOTE: `yuga.with` and `locale.businessDays` take the default, any number, because their types are
  * not generic.
  */
 export interface BusinessDaysConfig<W extends number = number, Ids extends string = never> {
   /**
-   * The weekdays that are working days (0 is Sunday). The locale's non-weekend days by default
-   * (`Intl.Locale#getWeekInfo()`: Monday to Friday in `en`, Sunday to Thursday in `he-IL`).
+   * The days of the week that are working days (1 is Monday, 7 is Sunday, as `dayOfWeek`). The
+   * locale's non-weekend days by default (`Intl.Locale#getWeekInfo()`: Monday to Friday in `en`,
+   * Sunday to Thursday in `he-IL`).
    *
-   * NOTE: A value that isn't a weekday (`-1`, `7`, `1.5`, `Infinity`, `"x"`) is ignored. Without
-   * any working day nothing is a business day: `businessAdd` is invalid (but for 0) and the counts
-   * are 0.
+   * NOTE: A value that isn't a day of the week (`0`, `8`, `1.5`, `Infinity`, `"x"`) is ignored.
+   * Without any working day nothing is a business day: `businessAdd` is invalid (but for 0) and the
+   * counts are 0.
    */
   workingDays?:
-    | readonly (number extends W ? number : W extends yuga.Weekday ? W : yuga.Weekday)[]
+    | readonly (number extends W ? number : W extends yuga.DayOfWeek ? W : yuga.DayOfWeek)[]
     | undefined;
 
   /**
@@ -150,7 +152,7 @@ declare module "yugajs" {
            * (`moment-business-days`'s `businessDaysIntoMonth`): a non-working day counts the days
            * up to the one before. `NaN` when invalid.
            */
-          businessDaysIntoMonth(): number;
+          readonly businessDaysIntoMonth: number;
 
           /**
            * The working days of the instance's month, each at the start of its day. Empty when
@@ -207,7 +209,8 @@ const below = (days: number[], day: number): number => {
 /**
  * The time of day of an instance's wall clock, in milliseconds.
  */
-const clock = (i: Instance): number => ((i.h * 60 + i.m) * 60 + i.s) * 1e3 + i.ms;
+const clock = (i: Instance): number =>
+  ((i.hour * 60 + i.minute) * 60 + i.second) * 1e3 + i.millisecond;
 
 /**
  * Adds `isBusinessDay`, `isHoliday`, `businessAdd`, `businessSubtract`, `nextBusinessDay`,
@@ -272,13 +275,14 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
         if (!workingDays) {
           const { weekend } = weekOf(new Intl.Locale(intlName(intlTag(locale))));
 
-          workingDays = [0, 1, 2, 3, 4, 5, 6].filter((day) => !weekend.includes(day || 7));
+          workingDays = [1, 2, 3, 4, 5, 6, 7].filter((day) => !weekend.includes(day));
         }
 
-        // NOTE: Anything but a weekday (an integer from 0 to 6) is ignored, the mask can be empty.
+        // NOTE: Anything but a day of the week (an integer from 1 to 7) is ignored, the mask can be empty.
         const mask = workingDays.reduce(
           (bits: number, day) =>
-            bits | (Number.isInteger((day = $.number(day))) && day >= 0 && day < 7 ? 1 << day : 0),
+            bits |
+            (Number.isInteger((day = $.number(day))) && day > 0 && day < 8 ? 1 << (day % 7) : 0),
           0
         );
         const fn = typeof holidays === "function" ? holidays : undefined;
@@ -399,7 +403,7 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
       // clock change skips. The instance's wall clock is put on the date at the end: from a time
       // that a gap moves to the next day, a month would else start on that day, and on Saturday,
       // count the month after.
-      const dates = unit === "D" || unit === "M" || unit === "q" || unit === "y";
+      const dates = unit === "M" || unit === "q" || unit === "y";
 
       if (unit !== "d") {
         // NOTE: A week keeps the weekday, from a non-working one it never lands on a working day.
@@ -431,7 +435,7 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
             // NOTE: A week that ends on a day the zone skipped is a step, as the day is, unless it's
             // a holiday. The week after it keeps the weekday, and is the result when the step was
             // last.
-            if (next.isValid() && next.d !== this.d) {
+            if (next.isValid() && next.dayOfWeek !== this.dayOfWeek) {
               let end = now + 7 * weeks;
 
               if (skipped(end)) {
@@ -551,13 +555,16 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
       );
     };
 
-    prototype.businessDaysIntoMonth = function (this: Instance): number {
-      if (!this.isValid()) return NaN;
+    Object.defineProperty(prototype, "businessDaysIntoMonth", {
+      configurable: true,
+      get(this: Instance): number {
+        if (!this.isValid()) return NaN;
 
-      const now = dayOf(this);
+        const now = dayOf(this);
 
-      return count(resolve(this), this, now, now - this.D + 1, now + 1);
-    };
+        return count(resolve(this), this, now, now - this.day + 1, now + 1);
+      },
+    });
 
     /**
      * The working days of an instance's month, and their day numbers.
@@ -572,7 +579,7 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
       const start = instance.startOf("month");
       const days: [Instance, number][] = [];
 
-      for (let at = 0, day = start; day.M === start.M; day = start.add(++at, "day")) {
+      for (let at = 0, day = start; day.month === start.month; day = start.add(++at, "day")) {
         const number = dayOf(day);
 
         // NOTE: A day that the zone skipped lands on the next one, which is listed once.

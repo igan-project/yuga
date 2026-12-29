@@ -1,3 +1,4 @@
+import { fieldsOf } from "../../internal.js";
 import { type yuga as yugaType } from "yugajs";
 import { intlName, intlTag } from "../locales/intl-name.js";
 import { en } from "../locales/registry.js";
@@ -237,7 +238,8 @@ export const humanize = (
 
     return n === 1 ? phrase.replace(/\s*\p{Nd}+\s*/u, " ").trim() : phrase;
   };
-  const weekdays = byDay ?? (frequency === "weekly" ? [weekdayNames[start.d]!] : undefined);
+  const weekdays =
+    byDay ?? (frequency === "weekly" ? [weekdayNames[fieldsOf(start)[7]!]!] : undefined);
   const set = new Set(
     (weekdays ?? []).map((day) => weekdayNames.indexOf(typeof day === "object" ? day.weekday : day))
   );
@@ -311,10 +313,11 @@ export const humanize = (
   }
 
   const timed =
-    !allDay && (byHour || (!hourly && (byMinute || bySecond || start.h || start.m || start.s)));
-  const hours = byHour ?? (timed ? [start.h] : undefined);
-  const minutes = hours ? (byMinute ?? [start.m]) : byMinute;
-  const seconds = hours ? (bySecond ?? [start.s]) : bySecond;
+    !allDay &&
+    (byHour || (!hourly && (byMinute || bySecond || start.hour || start.minute || start.second)));
+  const hours = byHour ?? (timed ? [start.hour] : undefined);
+  const minutes = hours ? (byMinute ?? [start.minute]) : byMinute;
+  const seconds = hours ? (bySecond ?? [start.second]) : bySecond;
 
   if (hours) {
     const times: string[] = [];

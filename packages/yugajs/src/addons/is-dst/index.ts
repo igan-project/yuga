@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { utcOffsetOf } from "../../shared/utc-offset.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -44,11 +45,11 @@ const standards = new Map<string, number>();
  */
 export const isDST: Addon<undefined, "isDST"> = defineAddon<undefined, "isDST">((_, Class) => {
   (<yuga.Mutable<"isDST">>Class.prototype).isDST = function (this: yuga.Yuga<"isDST">): boolean {
-    const { y, $z } = this;
-    // NOTE: The system's time zone is keyed apart (an empty id), its `tz()` can be a fixed offset
+    const { year: y, $z } = this;
+    // NOTE: The system's time zone is keyed apart (an empty id), its `timeZoneId` can be a fixed offset
     // (`"-04:00"`) that another instance has by its own. perf, looking it up costs more than the
     // rest of a cached call, and still less than computing the offsets of a `Date` every time.
-    const key = `${$z === undefined ? "" : this.tz()} ${y}`;
+    const key = `${$z === undefined ? "" : $z} ${y}`;
     let standard = standards.get(key);
 
     // NOTE: perf, the offsets of January and June are computed once per time zone and year, a later
@@ -61,7 +62,7 @@ export const isDST: Addon<undefined, "isDST"> = defineAddon<undefined, "isDST">(
         // NOTE: `setUTCFullYear`, `Date.UTC` reads the years 0 to 99 as 1900 to 1999.
         date.setUTCFullYear(y, month, 15);
 
-        return Class.create(date.setUTCHours(12), $z).utcOffset();
+        return utcOffsetOf(Class.create(date.setUTCHours(12), $z));
       };
 
       if (standards.size >= 1000) standards.clear();
@@ -70,6 +71,6 @@ export const isDST: Addon<undefined, "isDST"> = defineAddon<undefined, "isDST">(
     }
 
     // NOTE: An invalid instance's offset and year are `NaN`, and so is its standard offset.
-    return this.utcOffset() > standard;
+    return utcOffsetOf(this) > standard;
   };
 });

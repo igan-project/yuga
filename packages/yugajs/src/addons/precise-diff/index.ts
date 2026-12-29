@@ -172,7 +172,6 @@ const names: Partial<Record<yuga.Unit.Short, string>> = {
   M: "month",
   w: "week",
   d: "day",
-  D: "day",
   h: "hour",
   m: "minute",
   s: "second",
@@ -550,7 +549,7 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
 
         const short = uglyUnit == null ? undefined : shortUnit(uglyUnit);
         // NOTE: The date's spellings count days, the same as in the diff addon.
-        const unit = short === "D" ? "d" : short;
+        const unit = short;
 
         // NOTE: Time units (and a missing or unknown unit) are the same exact time (or `NaN`), the
         // diff addon's.

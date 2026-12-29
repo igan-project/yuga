@@ -97,7 +97,6 @@ const longUnits: yuga.Unit.Map = {
   h: "hour",
   d: "day",
   w: "week",
-  D: "date",
   M: "month",
   q: "quarter",
   y: "year",
@@ -136,9 +135,8 @@ let cached = 0;
 /**
  * Normalizes any unit into its short variation, case-insensitively like Day.js's `prettyUnit`.
  *
- * NOTE: `D` (date) and `M` (month) are exact matches, `d` and `m` are what their lowercase resolves
- * to. Unknown and missing units return `null` (it is `yuga.$.unit`). `"isoWeek"` is a week (`"w"`),
- * see `isoWeek`.
+ * NOTE: `M` (month) is an exact match, `m` is what its lowercase resolves to. Unknown and missing
+ * units return `null` (it is `yuga.$.unit`). `"isoWeek"` is a week (`"w"`), see `isoWeek`.
  *
  * NOTE: perf, small enough to inline: the spellings read before (any casing) are one load, the
  * others go through `slowUnit`.
@@ -909,3 +907,8 @@ export const stringObjectValue = (value: unknown): string | null => {
     return null;
   }
 };
+
+/**
+ * The IANA time zone of an instance, the system's when it has none of its own.
+ */
+export const zoneOf = (instance: yuga.Yuga): string => instance.$z ?? systemZoneId();

@@ -141,7 +141,7 @@ export const round: Addon<undefined, Id> = defineAddon<undefined, Id>(
       )
         return instance.add(NaN);
 
-      const { $e, h, m, s, ms } = instance;
+      const { $e, hour: h, minute: m, second: s, millisecond: ms } = instance;
 
       // NOTE: Under a millisecond it's absolute time, on the nanoseconds past the millisecond.
       if (unit === "us" || unit === "ns") {

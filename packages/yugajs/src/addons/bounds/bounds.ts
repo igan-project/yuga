@@ -173,7 +173,7 @@ export const boundsOf = (
   // time since it (and the end the next start minus 1 ms), without `Date`. The wall clock of the
   // start must not be repeated by a fall back, see `sameWindow`. Quarters and years start in
   // another window half of the time, they take the path below.
-  if (unit === "d" || unit === "D" || unit === "w" || unit === "M") {
+  if (unit === "d" || unit === "w" || unit === "M") {
     const c = fieldsOf(instance);
     const y = c[0]!,
       M = c[1]!,
@@ -202,7 +202,7 @@ export const boundsOf = (
     }
     wall[2] = 1;
   } else if (unit === "w") {
-    wall[2] -= (instance.d - weekStart + 7) % (step = 7);
+    wall[2] -= (instance.dayOfWeek - weekStart + 7) % (step = 7);
   }
 
   wall.fill(0, 3);

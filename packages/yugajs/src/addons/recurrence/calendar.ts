@@ -1,4 +1,5 @@
 import type { yuga as yugaType } from "yugajs";
+import { wallOf } from "../../internal.js";
 import { dateOf, dayNumber } from "./days.js";
 
 /**
@@ -85,7 +86,7 @@ const dayOf = (instance: yugaType.Yuga) => Math.floor(instance.$e / 864e5);
  *
  * NOTE: A calendar's days are read through instances of the chronology at noon UTC (the calendar
  * date of a wall day doesn't depend on the time zone), so the arithmetic is the chronology's own,
- * the one behind `year()`, `month()` and `startOf()`.
+ * the one behind `year`, `month` and `startOf()`.
  */
 export const calendarOf = (
   id: string | undefined,
@@ -109,7 +110,7 @@ export const calendarOf = (
   const probe = make(0, "iso8601");
   const canonical =
     typeof probe.chronology === "function"
-      ? probe.chronology(<yugaType.Chronology>name).chronology()
+      ? probe.chronology(<yugaType.Chronology>name).calendarId
       : "";
 
   if (!canonical || canonical === "iso8601") return undefined;
@@ -194,7 +195,7 @@ export const calendarOf = (
         let built: CalendarYear | null = null;
         // NOTE: A day of the year, then its first day (the instances don't throw, an invalid one is
         // `NaN`).
-        const first = at(1e4).year(year).startOf("year");
+        const first = at(1e4).set("year", year).startOf("year");
         const end = first.endOf("year");
         const from = dayOf(first);
         const to = dayOf(end) + 1;
@@ -202,8 +203,8 @@ export const calendarOf = (
 
         for (let day = from; day < to && months.length < 400;) {
           const month = at(day);
-          const code = month.monthCode();
-          const length = month.daysInMonth();
+          const code = month.monthCode!;
+          const length = month.daysInMonth;
 
           months.push({
             first: day,
@@ -225,7 +226,7 @@ export const calendarOf = (
         return built ?? undefined;
       },
       of: (day) => {
-        const { y, M, D } = at(day);
+        const [y, M, D] = wallOf(at(day));
 
         return [y, M, D];
       },

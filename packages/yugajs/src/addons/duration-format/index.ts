@@ -332,7 +332,7 @@ function toLocaleString(
   options?: Intl.DurationFormatOptions
 ): string {
   const factory = factoryOf(this);
-  const name = this.locale();
+  const name = this.localeName!;
   const tag = factory.$.intlOf!(name);
   // NOTE: A name that isn't registered (`Yuga.create` with any name) has no pack's builder.
   const build = (<{ duration?: yugaType.DurationFormatter } | undefined>factory.locales[name])
@@ -580,14 +580,14 @@ function defaultTemplate(this: Settings): string {
   );
   // NOTE: The balanced parts, the smallest and the largest one that isn't zero (no weeks).
   const parts = [
-    one.years(),
-    one.months(),
+    one.years,
+    one.months,
     0,
-    one.days(),
-    one.hours(),
-    one.minutes(),
-    one.seconds(),
-    one.milliseconds(),
+    one.days,
+    one.hours,
+    one.minutes,
+    one.seconds,
+    one.milliseconds,
   ];
   const first = parts.findIndex(Boolean);
   const same = first === parts.findLastIndex(Boolean);
@@ -644,7 +644,7 @@ function format(
   // has no size to format.
   if (!this.isValid()) return this.toISOString();
 
-  const locale = o.userLocale || this.locale();
+  const locale = o.userLocale || this.localeName!;
   const tag = factory.$.intlOf!(locale);
   const ms = this.valueOf();
   const negative = ms < 0;
