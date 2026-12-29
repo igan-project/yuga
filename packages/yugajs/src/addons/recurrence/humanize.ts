@@ -345,8 +345,7 @@ export const humanize = (
       n: digits(exclude.length),
     });
 
-  if (moved)
-    parts["moved"] = fill(pick(w.movedDates, plural.select(moved)), { n: digits(moved) });
+  if (moved) parts["moved"] = fill(pick(w.movedDates, plural.select(moved)), { n: digits(moved) });
 
   if (terse) return Object.values(parts).filter(Boolean).join(" · ");
 

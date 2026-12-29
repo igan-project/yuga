@@ -2300,7 +2300,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: The system's time zone is `undefined`, which a factory with a default zone reads as
       // its own: one without it reads the text of such a rule.
       const reader =
-        zone === undefined && factory.tz.default() ? (system ??= factory.tz.default(null)) : factory;
+        zone === undefined && factory.tz.default()
+          ? (system ??= factory.tz.default(null))
+          : factory;
 
       // NOTE: Without `Temporal` only rules in UTC are valid, core reads their text with `utc`.
       return reader.$.epoch(
