@@ -177,6 +177,10 @@ describe.each(
   it("should write the ISO date of every first and last day of a month back", () => {
     // NOTE: Through `set` (`fromWall`), 300 years around 2000 and a few far ones.
     for (const isoYear of [-271_000, -3000, 1, 1900, 2000, 2100, 2124, 2200, 3000, 275_000]) {
+      // NOTE: WebKit's month lengths in the far past are not the addon's, a day past the addon's is
+      // clamped (see `webkit`).
+      if (webkit && isoYear < -10_000) continue;
+
       const start = Temporal.PlainDate.from({ year: isoYear, month: 6, day: 1 }).withCalendar(
         calendar
       );

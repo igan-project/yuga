@@ -11,7 +11,6 @@ import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
 import { describe, expect, it } from "vitest";
-import { runInNewContext } from "node:vm";
 import { utcOffsetOf } from "./helpers.js";
 
 const yuga = base.with(setters, weeks, format, locales);
@@ -555,8 +554,13 @@ describe("The units below a millisecond", () => {
   });
 });
 
-it("should read the fields of another realm's object", () => {
-  const foreign = <{ hour: number }>runInNewContext("({ hour: 9 })");
+// NOTE: `node:vm` makes another realm, a browser has no such module.
+it.runIf(typeof window === "undefined")(
+  "should read the fields of another realm's object",
+  async () => {
+    const { runInNewContext } = await import("node:vm");
+    const foreign = <{ hour: number }>runInNewContext("({ hour: 9 })");
 
-  expect(yuga.utc("2024-05-15").set(foreign).hour).toBe(9);
-});
+    expect(yuga.utc("2024-05-15").set(foreign).hour).toBe(9);
+  }
+);
