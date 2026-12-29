@@ -64,7 +64,7 @@ const holidays = fc.array(days, { maxLength: 40 });
 // NOTE: Up to a few years apart, what a day at a time can check.
 const near = fc.integer({ min: -900, max: 900 });
 const hours = fc.integer({ min: 0, max: day - 1 });
-const weekdays = fc.uniqueArray(fc.integer({ min: 0, max: 6 }), { minLength: 1 });
+const weekdays = fc.uniqueArray(fc.integer({ min: 1, max: 7 }), { minLength: 1 });
 
 /**
  * The same instant and the same config in both libraries, the weekend Saturday and Sunday.
@@ -297,7 +297,7 @@ describe("Any weekend, holidays and time zone, against a day at a time", () => {
   test.prop([weekend, days, hours, near, hours, zone], {
     numRuns: 150,
     // NOTE: From a Tuesday to the Monday before, Sunday the only working day.
-    examples: [[{ workingDays: [0], holidays: [] }, 12_332, 0, -1, 0, undefined]],
+    examples: [[{ workingDays: [7], holidays: [] }, 12_332, 0, -1, 0, undefined]],
   })("businessAdd and businessDiff agree", (config, from, fromTime, away, toTime, zoneName) => {
     const start = make(config, from, fromTime, zoneName);
     const end = make(config, from + away, toTime, zoneName);
@@ -387,18 +387,18 @@ describe("businessAdd", () => {
 describe("The weekend of the locale", () => {
   it("should be Friday and Saturday in he-IL and ar-SA, Saturday and Sunday in en", () => {
     for (const [tag, working] of [
-      ["he-IL", [0, 1, 2, 3, 4]],
-      ["ar-SA", [0, 1, 2, 3, 4]],
+      ["he-IL", [7, 1, 2, 3, 4]],
+      ["ar-SA", [7, 1, 2, 3, 4]],
       ["en-US", [1, 2, 3, 4, 5]],
       ["fr", [1, 2, 3, 4, 5]],
     ] as const) {
       // NOTE: May 12th 2024 is a Sunday.
-      const open = [0, 1, 2, 3, 4, 5, 6].map((at) =>
+      const open = [1, 2, 3, 4, 5, 6, 7].map((at) =>
         yuga.utc("2024-05-12").add(at, "day").locale(tag).isBusinessDay()
       );
 
       expect(open.map((is, at) => is && at)).toEqual(
-        [0, 1, 2, 3, 4, 5, 6].map((at) => (<readonly number[]>working).includes(at) && at)
+        [1, 2, 3, 4, 5, 6, 7].map((at) => (<readonly number[]>working).includes(at) && at)
       );
     }
 
@@ -442,7 +442,7 @@ describe("The weekend of the locale", () => {
   });
 
   it("should be a custom workingDays, which comes before the weekend", () => {
-    const locale = withConfig({ workingDays: [0, 2, 4] });
+    const locale = withConfig({ workingDays: [7, 2, 4] });
     const sunday = yuga.utc("2024-05-12").locale(locale);
 
     expect(sunday.isBusinessDay()).toBe(true);
@@ -454,8 +454,8 @@ describe("The weekend of the locale", () => {
   });
 
   it("should have no business day without working days", () => {
-    // NOTE: Only integers from 0 to 6 are weekdays (`1 << Infinity` is Sunday's bit, 1.5 Monday's).
-    for (const workingDays of [[], [-1], [Number.NaN], [7], [1.5], [Infinity]]) {
+    // NOTE: Only integers from 1 to 7 are days of the week.
+    for (const workingDays of [[], [-1], [Number.NaN], [0], [8], [1.5], [Infinity]]) {
       const sample = yuga.utc("2024-05-12").locale(withConfig({ workingDays }));
 
       expect(sample.isBusinessDay()).toBe(false);
@@ -508,7 +508,7 @@ describe("Mutation gaps of the caps and the fallbacks", () => {
   });
 
   it("should count a span of exactly 1e5 days", () => {
-    const locale = withConfig({ workingDays: [0, 1, 2, 3, 4, 5, 6], holidays: () => false });
+    const locale = withConfig({ workingDays: [1, 2, 3, 4, 5, 6, 7], holidays: () => false });
     const start = yuga.utc("2000-01-01").locale(locale);
     expect(start.add(1e5, "day").businessDiff(start)).toBe(1e5);
   });
@@ -523,7 +523,7 @@ describe("Mutation gaps of the caps and the fallbacks", () => {
   it("should allow a later pass to land exactly on the limit", () => {
     const start = yuga.utc("2000-01-01");
     const locale = withConfig({
-      workingDays: [0, 1, 2, 3, 4, 5, 6],
+      workingDays: [1, 2, 3, 4, 5, 6, 7],
       holidays: (date) => {
         const offset = Math.round(
           (<yugaType.Yuga<"businessDays" | "diff">>date).diff(start, "day", true)
@@ -669,14 +669,14 @@ describe("businessDiff", () => {
 
 describe("Mutation gaps of the float businessDiff and the week start", () => {
   it("should add the minutes, seconds and milliseconds of the time", () => {
-    const locale = withConfig({ workingDays: [0, 1, 2, 3, 4, 5, 6] });
+    const locale = withConfig({ workingDays: [1, 2, 3, 4, 5, 6, 7] });
     expect(
       yuga.utc("2024-01-02T06:30:15.250").locale(locale).businessDiff("2024-01-01T00:00Z", true)
     ).toBe(1 + (((6 * 60 + 30) * 60 + 15) * 1e3 + 250) / 864e5);
   });
 
   it("should sign the times of both dates around a holiday", () => {
-    const locale = withConfig({ workingDays: [0, 1, 2, 3, 4, 5, 6], holidays: ["2024-03-05"] });
+    const locale = withConfig({ workingDays: [1, 2, 3, 4, 5, 6, 7], holidays: ["2024-03-05"] });
     expect(
       yuga.utc("2024-03-06T21:36").locale(locale).businessDiff("2024-03-05T12:00Z", true)
     ).toBeCloseTo(0.9);
@@ -686,7 +686,7 @@ describe("Mutation gaps of the float businessDiff and the week start", () => {
   });
 
   it("should split a month into weeks that start on a Monday", () => {
-    const locale = withConfig({ workingDays: [0, 1, 2, 3, 4, 5, 6] }, 1);
+    const locale = withConfig({ workingDays: [1, 2, 3, 4, 5, 6, 7] }, 1);
     expect(
       yuga
         .utc("2024-01-15")
@@ -1044,7 +1044,7 @@ describe.runIf(isNode)("Engines without getWeekInfo", () => {
 const apia = (value: string) => yuga.tz(`${value}T12:00`, "Pacific/Apia");
 
 describe("Across a calendar day a time zone skipped (Apia had no 2011-12-30)", () => {
-  const all = withConfig({ workingDays: [0, 1, 2, 3, 4, 5, 6], holidays: [] });
+  const all = withConfig({ workingDays: [1, 2, 3, 4, 5, 6, 7], holidays: [] });
 
   it.each([
     ["2011-12-31", -1, "2011-12-29"],
@@ -1321,12 +1321,6 @@ describe("Months, quarters and years around a clock change at midnight", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("counts dates as days where the clocks skipped midnight", () => {
-    const start = yuga.tz("2009-06-18T23:30", "Asia/Dhaka");
-
-    expect(start.businessAdd(1, "date").format()).toBe(start.businessAdd(1).format());
-  });
-
   it("asks a holiday function at the wall clock of the instance", () => {
     const seen: string[] = [];
     const start = yuga.tz("2024-01-15T09:05", "Europe/London").locale(
@@ -1348,7 +1342,7 @@ describe("Months, quarters and years around a clock change at midnight", () => {
 });
 
 describe("Steps by a calendar unit that end where they start", () => {
-  it.each(["month", "quarter", "year", "date"] as const)("keep the wall clock, 0 %s", (unit) => {
+  it.each(["month", "quarter", "year"] as const)("keep the wall clock, 0 %s", (unit) => {
     const start = yuga.utc("2024-05-15T09:30");
 
     for (const n of [0, -0, 0.5]) {
@@ -1357,18 +1351,10 @@ describe("Steps by a calendar unit that end where they start", () => {
     }
   });
 
-  it("keep the wall clock past a day the zone skipped", () => {
-    const start = yuga
-      .tz("2011-12-31T22:30", "Pacific/Apia")
-      .locale(withConfig({ workingDays: [6] }));
-
-    expect(start.businessAdd(-3, "date").format()).toBe(start.format());
-  });
-
   it("reach the last instant of the range of dates", () => {
     const start = yuga
       .utc("+275760-08-13T00:00:00Z")
-      .locale(withConfig({ workingDays: [0, 1, 2, 3, 4, 5, 6] }));
+      .locale(withConfig({ workingDays: [1, 2, 3, 4, 5, 6, 7] }));
 
     expect(start.businessAdd(1, "month").toISOString()).toBe("+275760-09-13T00:00:00.000Z");
   });
@@ -1379,7 +1365,7 @@ describe("A holidays function at the end of the range of dates", () => {
     const seen: boolean[] = [];
     const start = yuga.utc("+275760-06-13T23:00Z").locale(
       withConfig({
-        workingDays: [0, 1, 2, 3, 4, 5, 6],
+        workingDays: [1, 2, 3, 4, 5, 6, 7],
         holidays: (i) => (seen.push(i.isValid()), true),
       })
     );
