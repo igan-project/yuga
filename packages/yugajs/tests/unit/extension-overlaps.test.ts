@@ -57,9 +57,9 @@ describe("calendar and chronology", () => {
 
       expect(date.calendar(reference)).toBe("Tomorrow at 10:20 AM");
       expect(date.calendar(yuga.utc("2024-06-30"))).toBe("05/15/2024");
-      expect(date.chronology("buddhist").year()).toBe(2567);
-      expect(date.chronology("buddhist").chronology()).toBe("buddhist");
-      expect(date.chronology()).toBe("iso8601");
+      expect(date.chronology("buddhist").year).toBe(2567);
+      expect(date.chronology("buddhist").calendarId).toBe("buddhist");
+      expect(date.calendarId).toBe("iso8601");
       expect(yuga.chronology()).toBe("iso8601");
       // NOTE: The calendar words count the ISO days, whatever the calendar of either instance, and
       // `en` in another calendar keeps Day.js's English.
@@ -93,7 +93,7 @@ describe("dayOfYear and isLeapYear in another calendar", () => {
             .toPlainDate()
             .withCalendar(id);
 
-          expect([id, instant, date.dayOfYear(), date.isLeapYear()]).toEqual([
+          expect([id, instant, date.dayOfYear, date.isLeapYear()]).toEqual([
             id,
             instant,
             plain.dayOfYear,
@@ -103,9 +103,9 @@ describe("dayOfYear and isLeapYear in another calendar", () => {
       }
 
       // NOTE: The ISO calendar is the addons' own, and invalid stays invalid.
-      expect(yuga.utc("2024-12-31").dayOfYear()).toBe(366);
+      expect(yuga.utc("2024-12-31").dayOfYear).toBe(366);
       expect(yuga.utc("2024-12-31").isLeapYear()).toBe(true);
-      expect(yuga(null).chronology("buddhist").dayOfYear()).toBeNaN();
+      expect(yuga(null).chronology("buddhist").dayOfYear).toBeNaN();
       expect(yuga(null).chronology("buddhist").isLeapYear()).toBe(false);
       expect(yuga(null).chronology("chinese").isLeapYear()).toBe(false);
     });
@@ -116,10 +116,10 @@ describe("dayOfYear and isLeapYear in another calendar", () => {
 
     // NOTE: The Buddhist year 2567 is the leap year 2024, the 1st of Farvardin 1403 is 2024-03-20.
     expect(yuga.utc("2024-05-15").chronology("buddhist").isLeapYear()).toBe(true);
-    expect(yuga.utc("2024-03-20").chronology("persian").dayOfYear()).toBe(1);
-    expect(yuga.utc("2024-03-20").chronology("persian").dayOfYear(40).format("YYYY-MM-DD")).toBe(
-      "1403-02-09"
-    );
+    expect(yuga.utc("2024-03-20").chronology("persian").dayOfYear).toBe(1);
+    expect(
+      yuga.utc("2024-03-20").chronology("persian").set("dayOfYear", 40).format("YYYY-MM-DD")
+    ).toBe("1403-02-09");
   });
 });
 
@@ -233,7 +233,7 @@ describe("other addons in another calendar", () => {
     const other = yuga.utc("2024-05-15T10:20:30");
 
     for (const id of <const>["hebrew", "persian", "islamic-civil"]) {
-      expect([id, date.chronology(id).locale(), date.chronology(id).from(other)]).toEqual([
+      expect([id, date.chronology(id).localeName, date.chronology(id).from(other)]).toEqual([
         id,
         "en",
         "a few seconds ago",

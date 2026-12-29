@@ -82,12 +82,12 @@ describe("weeks addon", () => {
             day,
             time,
             values: [
-              actual.weekday(),
-              actual.isoWeekday(),
-              actual.isoWeek(),
-              actual.isoWeekYear(),
-              actual.weekYear(),
-              actual.isoWeeksInYear(),
+              actual.localeDayOfWeek - 1,
+              actual.dayOfWeek,
+              actual.weekOfYear,
+              actual.yearOfWeek,
+              actual.localeWeekYear,
+              actual.weeksInYear,
             ],
           }).toEqual({
             name,
@@ -116,8 +116,8 @@ describe("weeks addon", () => {
         for (const value of [-8, -1, 0, 1, 3, 6, 7, 9]) {
           expect([
             +actual.weekday(value),
-            +actual.isoWeekday(value),
-            +actual.isoWeek(value),
+            +actual.set("dayOfWeek", value),
+            +actual.set("weekOfYear", value),
           ]).toEqual([
             +expected.weekday(value),
             +expected.isoWeekday(value),
@@ -139,10 +139,10 @@ describe("weeks addon", () => {
 
   it("should move by calendar days across DST", () => {
     // NOTE: DST in New York starts on 2024-03-10.
-    expect(yuga("2024-03-09 12:00").isoWeekday(7).format("YYYY-MM-DD HH:mm")).toBe(
+    expect(yuga("2024-03-09 12:00").set("dayOfWeek", 7).format("YYYY-MM-DD HH:mm")).toBe(
       "2024-03-10 12:00"
     );
-    expect(+yuga("2024-03-09 12:00").isoWeekday(7)).toBe(
+    expect(+yuga("2024-03-09 12:00").set("dayOfWeek", 7)).toBe(
       Temporal.PlainDateTime.from("2024-03-09T12:00")
         .add({ days: 1 })
         .toZonedDateTime(Temporal.Now.timeZoneId()).epochMilliseconds
@@ -150,22 +150,22 @@ describe("weeks addon", () => {
   });
 
   it("should know the New Year edge cases", () => {
-    expect(yuga("2024-12-30").isoWeekYear()).toBe(2025);
-    expect(yuga("2024-12-30").isoWeek()).toBe(1);
-    expect(yuga("2021-01-03").isoWeekYear()).toBe(2020);
-    expect(yuga("2026-12-31").isoWeeksInYear()).toBe(53);
-    expect(yuga("2025-06-01").isoWeeksInYear()).toBe(52);
+    expect(yuga("2024-12-30").yearOfWeek).toBe(2025);
+    expect(yuga("2024-12-30").weekOfYear).toBe(1);
+    expect(yuga("2021-01-03").yearOfWeek).toBe(2020);
+    expect(yuga("2026-12-31").weeksInYear).toBe(53);
+    expect(yuga("2025-06-01").weeksInYear).toBe(52);
   });
 
   it("should be invalid for an invalid instance", () => {
     const invalid = yuga("nope");
 
-    expect(invalid.weekday()).toBeNaN();
-    expect(invalid.isoWeekday()).toBeNaN();
-    expect(invalid.isoWeekYear()).toBeNaN();
-    expect(invalid.weekYear()).toBeNaN();
+    expect(invalid.localeDayOfWeek - 1).toBeNaN();
+    expect(invalid.dayOfWeek).toBeNaN();
+    expect(invalid.yearOfWeek).toBeNaN();
+    expect(invalid.localeWeekYear).toBeNaN();
     expect(invalid.weekday(1).isValid()).toBe(false);
-    expect(invalid.isoWeek(1).isValid()).toBe(false);
+    expect(invalid.set("weekOfYear", 1).isValid()).toBe(false);
   });
 
   it("should compute the week year from explicit week fields", () => {
@@ -206,7 +206,7 @@ describe("weeks addon tokens", () => {
   it("should format w, ww, W and WW the same as Moment.js around every new year", () => {
     for (const date of weekDates) {
       expect(yuga(date).format("w ww W WW")).toBe(moment(date).format("w ww W WW"));
-      expect(yuga(date).week()).toBe(moment(date).isoWeek());
+      expect(yuga(date).weekOfYear).toBe(moment(date).isoWeek());
     }
   });
 
@@ -258,7 +258,7 @@ describe("weeks addon tokens", () => {
   it("should move to the week in years 0-99, which stay as written", () => {
     const value = yuga("0050 10", "YYYY ww");
 
-    expect(value.year()).toBe(50);
+    expect(value.year).toBe(50);
     // NOTE: Week 10 of the year 50, Monday weeks (en's weeks start on Sunday).
     expect(value.format("ww")).toBe("10");
     expect(yuga("0050 01", "YYYY ww").format("ww")).toBe("01");
@@ -275,7 +275,7 @@ const weekOf = (weekStart: number, yearStart: number): string => {
 
   const date = yuga("2021-01-03", { locale: name });
 
-  return `${date.format("w")} ${date.weekYear()}`;
+  return `${date.format("w")} ${date.localeWeekYear}`;
 };
 
 // NOTE: `%j` prints `NaN`, `Infinity` and `null` the same.
@@ -299,9 +299,9 @@ describe("out-of-range weekStart and yearStart", () => {
 
       expect(bad.startOf("week").format("YYYY-MM-DD")).toBe("2024-05-12");
       expect(bad.endOf("week").format("YYYY-MM-DD")).toBe("2024-05-18");
-      expect(bad.weekday()).toBe(expected.weekday());
+      expect(bad.localeDayOfWeek).toBe(expected.localeDayOfWeek);
       expect(bad.format("w ww")).toBe(expected.format("w ww"));
-      expect(bad.weekYear()).toBe(expected.weekYear());
+      expect(bad.localeWeekYear).toBe(expected.localeWeekYear);
     }
   );
 
@@ -315,7 +315,7 @@ describe("out-of-range weekStart and yearStart", () => {
       const bad = yuga("2021-01-03", { locale: name });
 
       expect(bad.format("w")).toBe("2");
-      expect(bad.weekYear()).toBe(2021);
+      expect(bad.localeWeekYear).toBe(2021);
     }
   );
 
@@ -433,7 +433,7 @@ describe("week() of the weeks addon", () => {
   const wednesday = yuga(new Date(2024, 4, 15, 10, 20, 30, 40));
 
   it("should set the week while keeping the weekday", () => {
-    const next = wednesday.week(22);
+    const next = wednesday.set("weekOfYear", 22);
 
     expect(next.week()).toBe(22);
     expect(next.day()).toBe(3);
@@ -443,27 +443,27 @@ describe("week() of the weeks addon", () => {
   it("should read the week of each instance on its own", () => {
     const sunday = yuga(new Date(2024, 4, 19));
 
-    expect(sunday.week()).toBe(20);
-    expect(sunday.week()).toBe(20);
-    expect(sunday.clone().add(1, "day").week()).toBe(21);
-    expect(sunday.set("date", 26).week()).toBe(21);
-    expect(sunday.week(30).week()).toBe(30);
-    expect(sunday.locale("en-gb").week()).toBe(20);
-    expect(sunday.utc().startOf("year").week()).toBe(1);
-    expect(sunday.week()).toBe(20);
+    expect(sunday.weekOfYear).toBe(20);
+    expect(sunday.weekOfYear).toBe(20);
+    expect(sunday.clone().add(1, "day").weekOfYear).toBe(21);
+    expect(sunday.set("day", 26).weekOfYear).toBe(21);
+    expect(sunday.set("weekOfYear", 30).week()).toBe(30);
+    expect(sunday.locale("en-gb").weekOfYear).toBe(20);
+    expect(sunday.utc().startOf("year").weekOfYear).toBe(1);
+    expect(sunday.weekOfYear).toBe(20);
     const invalid = yuga(null);
 
-    expect(invalid.week()).toBeNaN();
-    expect(invalid.week()).toBeNaN();
+    expect(invalid.weekOfYear).toBeNaN();
+    expect(invalid.weekOfYear).toBeNaN();
   });
 
   it("should use ISO weeks", () => {
     // NOTE: Sunday belongs to the week starting on the previous Monday.
-    expect(yuga(new Date(2024, 4, 19)).week()).toBe(20);
-    expect(yuga(new Date(2024, 4, 20)).week()).toBe(21);
+    expect(yuga(new Date(2024, 4, 19)).weekOfYear).toBe(20);
+    expect(yuga(new Date(2024, 4, 20)).weekOfYear).toBe(21);
     // NOTE: 2021-01-03 (Sunday) belongs to the last week of 2020.
-    expect(yuga(new Date(2021, 0, 3)).week()).toBe(53);
-    expect(yuga(new Date(2021, 0, 4)).week()).toBe(1);
+    expect(yuga(new Date(2021, 0, 3)).weekOfYear).toBe(53);
+    expect(yuga(new Date(2021, 0, 4)).weekOfYear).toBe(1);
   });
 });
 
@@ -481,16 +481,16 @@ describe("week(n) and isoWeek(n)", () => {
 
     for (const date of ["2024-05-15", "2021-01-03", "2024-12-30", "2020-12-31"]) {
       for (const n of [53, 0, 1, 20, -1]) {
-        const expected = reference.utc(date).isoWeek(n);
-        const actual = lib.utc(date).week(n);
+        const expected = reference.utc(date).set("weekOfYear", n);
+        const actual = lib.utc(date).set("weekOfYear", n);
 
         expect([name, date, n, actual.valueOf()]).toEqual([name, date, n, expected.valueOf()]);
-        expect(lib.utc(date).week()).toBe(reference.utc(date).isoWeek());
+        expect(lib.utc(date).weekOfYear).toBe(reference.utc(date).weekOfYear);
 
         const instance = lib.utc(date);
 
         // NOTE: `isoWeek` is `weeks`', a factory without it has none.
-        expect(("isoWeek" in instance ? instance.isoWeek(n) : expected).valueOf()).toBe(
+        expect(("isoWeek" in instance ? instance.set("weekOfYear", n) : expected).valueOf()).toBe(
           expected.valueOf()
         );
       }

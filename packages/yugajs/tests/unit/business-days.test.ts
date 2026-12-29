@@ -98,7 +98,7 @@ const make = (
     .locale(withConfig({ workingDays: config.workingDays, holidays: config.holidays.map(iso) }));
 
 const fourthThursday = (instance: Instance) =>
-  instance.month() === 10 && instance.day() === 4 && Math.ceil(instance.date() / 7) === 4;
+  instance.month - 1 === 10 && instance.dayOfWeek % 7 === 4 && Math.ceil(instance.day / 7) === 4;
 
 /**
  * The month's working weeks of a date in a locale, as the days of the month.
@@ -174,8 +174,8 @@ describe("moment-business-days", () => {
 
       // NOTE: A day before the first working day of its month is the last one of the month before
       // for Moment.js (0 here).
-      if (ours.isBusinessDay() || ours.previousBusinessDay().month() === ours.month())
-        expect(ours.businessDaysIntoMonth()).toBe(into);
+      if (ours.isBusinessDay() || ours.previousBusinessDay().month - 1 === ours.month - 1)
+        expect(ours.businessDaysIntoMonth).toBe(into);
 
       expect(ours.monthBusinessDays().map((value) => value.format("YYYY-MM-DD"))).toEqual(
         theirs
@@ -574,7 +574,7 @@ describe("Holidays", () => {
       "2024-11-29"
     );
     expect(yuga.utc("2024-11-01").locale(thanksgiving).businessDiff("2024-12-01")).toBe(-20);
-    expect(yuga.utc("2024-11-30").locale(thanksgiving).businessDaysIntoMonth()).toBe(20);
+    expect(yuga.utc("2024-11-30").locale(thanksgiving).businessDaysIntoMonth).toBe(20);
   });
 
   it("should be called in the time zone and wall clock of the instance", () => {
@@ -655,7 +655,7 @@ describe("businessDiff", () => {
   it("should be NaN when invalid, as should businessDaysIntoMonth", () => {
     expect(yuga.utc("2024-05-15").businessDiff(NaN)).toBeNaN();
     expect(yuga(NaN).businessDiff("2024-05-15")).toBeNaN();
-    expect(yuga(NaN).businessDaysIntoMonth()).toBeNaN();
+    expect(yuga(NaN).businessDaysIntoMonth).toBeNaN();
     expect(yuga(NaN).isBusinessDay()).toBe(false);
     expect(yuga(NaN).isHoliday()).toBe(false);
     expect(yuga(NaN).monthBusinessDays()).toEqual([]);
@@ -699,12 +699,12 @@ describe("Mutation gaps of the float businessDiff and the week start", () => {
 
 describe("The month", () => {
   it("should count the working days into the month, a day that isn't one counts up to the last", () => {
-    expect(yuga.utc("2024-05-01").businessDaysIntoMonth()).toBe(1);
-    expect(yuga.utc("2024-05-17").businessDaysIntoMonth()).toBe(13);
-    expect(yuga.utc("2024-05-19").businessDaysIntoMonth()).toBe(13);
-    expect(yuga.utc("2024-06-01").businessDaysIntoMonth()).toBe(0);
+    expect(yuga.utc("2024-05-01").businessDaysIntoMonth).toBe(1);
+    expect(yuga.utc("2024-05-17").businessDaysIntoMonth).toBe(13);
+    expect(yuga.utc("2024-05-19").businessDaysIntoMonth).toBe(13);
+    expect(yuga.utc("2024-06-01").businessDaysIntoMonth).toBe(0);
     // NOTE: Two of its 22 working days are the config's holidays.
-    expect(yuga.utc("2024-12-31").businessDaysIntoMonth()).toBe(20);
+    expect(yuga.utc("2024-12-31").businessDaysIntoMonth).toBe(20);
   });
 
   it("should list the working days of the month, at the start of each day", () => {
@@ -753,7 +753,7 @@ describe("The month", () => {
 /**
  * A locale where every day from a year on is a holiday.
  */
-const after = (year: number) => withConfig({ holidays: (instance) => instance.year() >= year });
+const after = (year: number) => withConfig({ holidays: (instance) => instance.year >= year });
 
 describe("Holidays as dates in any form", () => {
   it("should be the calendar day of a Date or a number in the system's time zone", () => {
@@ -776,7 +776,7 @@ describe("Holidays as a function, and units, are bounded", () => {
       holidays: (instance) => {
         seen.push((<Formatted>instance).format("YYYY-MM-DD"));
 
-        return instance.date() % 5 === 0;
+        return instance.day % 5 === 0;
       },
     });
 
@@ -791,7 +791,7 @@ describe("Holidays as a function, and units, are bounded", () => {
   it("should be invalid for a span the function isn't called for", () => {
     // NOTE: 80,000 working days are more than 100,000 days.
     const locale = withConfig({
-      holidays: (instance) => instance.month() === 0 && instance.date() === 1,
+      holidays: (instance) => instance.month - 1 === 0 && instance.day === 1,
     });
 
     expect(yuga.utc("2024-01-02").locale(locale).businessAdd(80_000).isValid()).toBe(false);
@@ -1204,7 +1204,7 @@ describe("Across a clock change at midnight", () => {
           const holiday = date.toString();
 
           // NOTE: A function has no instance for a day the zone skipped.
-          if (yuga.tz(`${holiday}T12:00`, zone).date() !== date.day) continue;
+          if (yuga.tz(`${holiday}T12:00`, zone).day !== date.day) continue;
 
           const list = withConfig({ holidays: [holiday] });
           const fn = withConfig({
@@ -1221,7 +1221,7 @@ describe("Across a clock change at midnight", () => {
                   ...[-5, -2, -1, 1, 2, 5].map((n) => own.businessAdd(n).format()),
                   own.businessAdd(1, "week").format(),
                   own.businessDiff(start.add(9, "day")),
-                  own.businessDaysIntoMonth(),
+                  own.businessDaysIntoMonth,
                   own.monthBusinessDays().map((each) => (<Formatted>each).format("DD")),
                 ].join();
               });

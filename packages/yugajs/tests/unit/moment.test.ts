@@ -216,7 +216,7 @@ describe("Moment parity", () => {
         const instance = yuga(iso);
         const zoned = Temporal.Instant.from(iso).toZonedDateTimeISO(systemZone());
 
-        expect(instance.hour()).toBe(zoned.hour);
+        expect(instance.hour).toBe(zoned.hour);
         for (const [unit, smallestUnit] of [
           ["h", "hour"],
           ["m", "minute"],
@@ -343,8 +343,8 @@ describe("Moment parity", () => {
       // time in these years (moved to a day or an hour that Moment's Date setters get wrong in some).
       const zoned = zonedAt(value);
 
-      expect(instance.year()).toBe(expected.year());
-      expect(instance.year()).toBe(zoned.year);
+      expect(instance.year).toBe(expected.year());
+      expect(instance.year).toBe(zoned.year);
       expect(+instance).toBe(zoned.epochMilliseconds);
       for (const [unit, key, size] of [
         ["M", "months", 1],
@@ -371,8 +371,8 @@ describe("Moment parity", () => {
         Temporal.Now.timeZoneId()
       ).offsetNanoseconds;
 
-      expect(instance.startOf("h").minute()).toBe(0);
-      expect(instance.startOf("h").second()).toBe(0);
+      expect(instance.startOf("h").minute).toBe(0);
+      expect(instance.startOf("h").second).toBe(0);
       expect(expected.clone().startOf("h").second() !== 0).toBe(offset % 60e9 !== 0);
       const reference = zonedAt("0100-06-15");
       const months = monthsBetween(zoned, reference);

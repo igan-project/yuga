@@ -140,8 +140,8 @@ export const describeSanity = (
   ][] = [
     ["clone()", (instance) => instance.clone(), "yuga"],
     ["get()", (instance) => instance.get(), "string"],
-    ["get(unit)", (instance) => instance.get("month"), "number"],
-    ["set(unit, value)", (instance) => instance.set("month", 13), "yuga"],
+    ["get(unit)", (instance) => instance.get("month") - 1, "number"],
+    ["set(unit, value)", (instance) => instance.set("month", 14), "yuga"],
     ...(
       [
         "millisecond",
@@ -223,15 +223,15 @@ export const describeSanity = (
       (instance) => (<yuga.Yuga<"format">>instance).format("dddd, MMMM Do YYYY [at] h A Z"),
       "string",
     ],
-    ["locale()", (instance) => (<yuga.Yuga<"locales">>instance).locale(), "string"],
+    ["locale()", (instance) => (<yuga.Yuga<"locales">>instance).localeName, "string"],
     ["locale(preset)", (instance) => (<yuga.Yuga<"locales">>instance).locale("de"), "yuga"],
-    ["tz()", (instance) => instance.tz(), "string"],
+    ["tz()", (instance) => instance.timeZoneId, "string"],
     ["tz(zone)", (instance) => instance.tz("Asia/Kathmandu"), "yuga"],
     ["tz(zone, keepLocalTime)", (instance) => instance.tz("Europe/Berlin", true), "yuga"],
     ["utc()", (instance) => instance.utc(), "yuga"],
     ["utc(keepLocalTime)", (instance) => instance.utc(true), "yuga"],
     ["local()", (instance) => instance.local(), "yuga"],
-    ["daysInMonth()", (instance) => instance.daysInMonth(), "number"],
+    ["daysInMonth()", (instance) => instance.daysInMonth, "number"],
     ["utcOffset()", (instance) => instance.utcOffset(), "number"],
     [
       "unix()",
@@ -413,7 +413,7 @@ export const describeSanity = (
       const zoned = Temporal.ZonedDateTime.from("2024-05-15T10:20[Asia/Tokyo]");
       const source = yuga(date);
 
-      yuga(date).year(2000);
+      yuga(date).set("year", 2000);
       yuga(zoned).add(1, "day");
       yuga(source).locale("fr").utc();
 
@@ -570,7 +570,7 @@ export const describeSanity = (
   const invalids = () => [
     yuga(null),
     yuga.tz("garbage", "Asia/Tokyo"),
-    yuga("2024-05-15", { zone: "Europe/Berlin" }).year(300_000),
+    yuga("2024-05-15", { zone: "Europe/Berlin" }).set("year", 300_000),
   ];
 
   describe("Invalid instances", () => {

@@ -296,13 +296,13 @@ const expectInvalid = (rule: Rule) => {
   expect(rule.next("2000-01-01")).toBeNull();
   expect(rule.previous("2100-01-01")).toBeNull();
   expect(rule.contains("2024-01-01")).toBe(false);
-  expect(rule.count()).toBe(0);
-  expect(rule.locale()).toBe(yuga.locale());
+  expect(rule.count).toBe(0);
+  expect(rule.localeName).toBe(yuga.locale());
   expect(rule.locale("fr")).toBe(rule);
   expect(rule.tz("Europe/Paris")).toBe(rule);
   expect(rule.utc()).toBe(rule);
   expect(rule.local(true)).toBe(rule);
-  expect(rule.timeZoneId).toBe(yuga("x").tz());
+  expect(rule.timeZoneId).toBe(yuga("x").timeZoneId);
   expect(rule.with({ frequency: "daily", start: "2024-01-01" }).isValid()).toBe(false);
 };
 
@@ -319,7 +319,7 @@ describe("Creating", () => {
       "2024-01-08T09:00:00+01:00",
       "2024-01-10T09:00:00+01:00",
     ]);
-    expect(rule.options.start.tz()).toBe("Europe/Paris");
+    expect(rule.options.start.timeZoneId).toBe("Europe/Paris");
     expect(yuga.isRecurrence(rule)).toBe(true);
     expect(yuga.isRecurrence({})).toBe(false);
   });
@@ -411,10 +411,10 @@ describe("Creating", () => {
     expect(options.byHour).toEqual([9, 10]);
     expect(options.byWeekNumber).toBeNull();
     expect(options.weekStart).toBe("monday");
-    expect(options.start.millisecond()).toBe(0);
-    expect(options.until!.tz()).toBe("Europe/Paris");
+    expect(options.start.millisecond).toBe(0);
+    expect(options.until!.timeZoneId).toBe("Europe/Paris");
     expect(options.dates).toHaveLength(2);
-    expect(options.exclude[0]!.tz()).toBe("Europe/Paris");
+    expect(options.exclude[0]!.timeZoneId).toBe("Europe/Paris");
     expect(options.includeStart).toBe(false);
     expect(options.allDay).toBe(false);
     expect(options.maximumIterations).toBe(2e5);
@@ -607,9 +607,9 @@ describe("Parsing", () => {
     const utc = yuga.recurrence("DTSTART:20240101T090000Z\nRRULE:FREQ=DAILY;COUNT=1");
     const floating = yuga.recurrence("dtstart:20240101T090000\r\nrrule:freq=daily;count=1");
 
-    expect(zoned.options.start.tz()).toBe("Asia/Tokyo");
+    expect(zoned.options.start.timeZoneId).toBe("Asia/Tokyo");
     expect(zoned.all()[0]!.toISOString()).toBe("2024-01-01T00:00:00.000Z");
-    expect(utc.options.start.tz()).toBe("UTC");
+    expect(utc.options.start.timeZoneId).toBe("UTC");
     expect(utc.all()[0]!.toISOString()).toBe("2024-01-01T09:00:00.000Z");
     // NOTE: The default time zone, the system's.
     expect(floating.options.start.$z).toBeUndefined();
@@ -713,12 +713,14 @@ describe("Parsing", () => {
   });
 
   it("should read parameters in any case, quoted, with the last of a name winning", () => {
-    expect(withParams(';tzid="Asia/Tokyo"').options.start.tz()).toBe("Asia/Tokyo");
-    expect(withParams(";TzId=Asia/Tokyo;X-A=b").options.start.tz()).toBe("Asia/Tokyo");
-    expect(withParams(";TZID=Europe/Paris;TZID=Asia/Tokyo").options.start.tz()).toBe("Asia/Tokyo");
+    expect(withParams(';tzid="Asia/Tokyo"').options.start.timeZoneId).toBe("Asia/Tokyo");
+    expect(withParams(";TzId=Asia/Tokyo;X-A=b").options.start.timeZoneId).toBe("Asia/Tokyo");
+    expect(withParams(";TZID=Europe/Paris;TZID=Asia/Tokyo").options.start.timeZoneId).toBe(
+      "Asia/Tokyo"
+    );
     // NOTE: A second `=` ends a value, and so does the end of the quotes.
-    expect(withParams(";TZID=Asia/Tokyo=Paris").options.start.tz()).toBe("Asia/Tokyo");
-    expect(withParams(';X-NOTE="a;b";TZID=Asia/Tokyo').options.start.tz()).toBe("Asia/Tokyo");
+    expect(withParams(";TZID=Asia/Tokyo=Paris").options.start.timeZoneId).toBe("Asia/Tokyo");
+    expect(withParams(';X-NOTE="a;b";TZID=Asia/Tokyo').options.start.timeZoneId).toBe("Asia/Tokyo");
     expect(withParams(';X-NOTE="a=b=c";VALUE=DATE-TIME').options.start.$z).toBeUndefined();
     expect(withParams(";VALUE=PERIOD").isValid()).toBe(false);
     expect(withParams(";value=period").isValid()).toBe(false);
@@ -750,7 +752,7 @@ describe("Parsing", () => {
       ];
       const state = (rule: (typeof rules)[number]) => [
         rule.isValid(),
-        rule.isValid() && rule.options.start.tz(),
+        rule.isValid() && rule.options.start.timeZoneId,
         rule.all().map(String),
         rule.toString(),
       ];
@@ -761,14 +763,14 @@ describe("Parsing", () => {
       ]);
 
       expect(read.map(state)).toEqual(rules.flatMap((rule) => [1, 2, 3].map(() => state(rule))));
-      expect(rules.map((rule) => rule.options.start.tz())).toEqual([offset, offset, offset]);
+      expect(rules.map((rule) => rule.options.start.timeZoneId)).toEqual([offset, offset, offset]);
     }
   );
 
   it("should read an offset time zone quoted, and without its colon", () => {
     expect(
-      [';TZID="+03:00"', ";TZID=+0300", ";X-A=b;tzid=+03:00;VALUE=DATE-TIME"].map((params) =>
-        withParams(params).options.start.tz()
+      [';TZID="+03:00"', ";TZID=+0300", ";X-A=b;tzid=+03:00;VALUE=DATE-TIME"].map(
+        (params) => withParams(params).options.start.timeZoneId
       )
     ).toEqual(["+03:00", "+03:00", "+03:00"]);
     expect(withParams(";TZID=+03:00x").isValid()).toBe(false);
@@ -957,7 +959,7 @@ describe("Parsing", () => {
     expect(dtstartAt("20240101T000000", tokyo).options.allDay).toBe(false);
     expect(dtstartAt("20240101Z").isValid()).toBe(false);
     // NOTE: A floating time ends in a `z`, its time zone is UTC (also in lower case).
-    expect(dtstartAt("20240101T090000z").options.start.tz()).toBe("UTC");
+    expect(dtstartAt("20240101T090000z").options.start.timeZoneId).toBe("UTC");
 
     for (const bad of [
       "",
@@ -1131,8 +1133,8 @@ describe("Querying", () => {
       "2024-01-05 09:00",
     ]);
     expect(rule.with({ maximumOccurrences: 3 }).all(2)).toHaveLength(2);
-    expect(rule.count()).toBe(Infinity);
-    expect(rule.with({ maximumOccurrences: 3 }).count()).toBe(Infinity);
+    expect(rule.count).toBe(Infinity);
+    expect(rule.with({ maximumOccurrences: 3 }).count).toBe(Infinity);
   });
 
   it("should list 100,000 occurrences of a rule without an end by default", () => {
@@ -1151,15 +1153,15 @@ describe("Querying", () => {
       "2024-01-03 12:00",
       "2024-01-05 09:00",
     ]);
-    expect(rule.with({ count: 5 }).count()).toBe(5);
+    expect(rule.with({ count: 5 }).count).toBe(5);
     // NOTE: The excluded date counts toward `count`, a date added doesn't.
-    expect(rule.with({ count: 3 }).count()).toBe(3);
+    expect(rule.with({ count: 3 }).count).toBe(3);
     expect(local(rule.with({ count: 3 }).all())).toEqual([
       "2024-01-01 09:00",
       "2024-01-03 12:00",
       "2024-01-05 09:00",
     ]);
-    expect(rule.with({ until: "2024-01-12 09:00" }).count()).toBe(4);
+    expect(rule.with({ until: "2024-01-12 09:00" }).count).toBe(4);
   });
 
   it("should query a rule with a count from its cache", () => {
@@ -1455,14 +1457,14 @@ describe("Changing", () => {
       })
       .tz("Asia/Tokyo");
 
-    expect(moved.options.until!.tz()).toBe("Asia/Tokyo");
-    expect(moved.options.dates[0]!.tz()).toBe("Asia/Tokyo");
-    expect(moved.options.exclude[0]!.tz()).toBe("Asia/Tokyo");
+    expect(moved.options.until!.timeZoneId).toBe("Asia/Tokyo");
+    expect(moved.options.dates[0]!.timeZoneId).toBe("Asia/Tokyo");
+    expect(moved.options.exclude[0]!.timeZoneId).toBe("Asia/Tokyo");
   });
 
   it("should change the locale of the occurrences", () => {
-    expect(rule.locale()).toBe("en");
-    expect(rule.locale("fr").locale()).toBe("fr");
+    expect(rule.localeName).toBe("en");
+    expect(rule.locale("fr").localeName).toBe("fr");
     expect(rule.locale("fr").all()[0]!.format("dddd")).toBe("lundi");
   });
 });
@@ -1641,8 +1643,8 @@ describe("Semantics", () => {
       expect(rule.previous("9999-01-01")).toBeNull();
       expect(rule.all()).toEqual([]);
       expect(rule.with({ count: 3, byPosition: 1 }).all()).toEqual([]);
-      expect(rule.count()).toBe(0);
-      expect(rule.with({ includeStart: true }).count()).toBe(1);
+      expect(rule.count).toBe(0);
+      expect(rule.with({ includeStart: true }).count).toBe(1);
       // NOTE: The rule is read when it's made, its queries do no work (see `workOf`, the reads of
       // its caps), rather than a million days or more each.
       expect(
@@ -1650,7 +1652,7 @@ describe("Semantics", () => {
           of.next();
           of.previous("9999-01-01");
           of.between("2024-01-01", "9999-01-01");
-          of.count();
+          of.count;
         })
       ).toBeLessThanOrEqual(6);
       // NOTE: The start of `includeStart` and `dates` are still occurrences.
@@ -1668,7 +1670,7 @@ describe("Semantics", () => {
       expect(rule.with({ includeStart: true }).previous("2025-01-01")?.isSame(start)).toBe(true);
     }
 
-    expect(yuga.recurrence("FREQ=SECONDLY;BYMONTH=2;BYMONTHDAY=30", start).count()).toBe(0);
+    expect(yuga.recurrence("FREQ=SECONDLY;BYMONTH=2;BYMONTHDAY=30", start).count).toBe(0);
 
     // NOTE: It's read up to `until`: the lengths of a few months, rather than of a 400-year cycle.
     const impossible = {
@@ -1779,9 +1781,9 @@ describe("Semantics", () => {
 
     expect(iso(rule.all(5))).toEqual(["9998-06-01T00:00:00+00:00", "9999-06-01T00:00:00+00:00"]);
     expect(rule.next("9999-07-01")).toBeNull();
-    expect(rule.previous("+010001-01-01")!.year()).toBe(9999);
+    expect(rule.previous("+010001-01-01")!.year).toBe(9999);
     expect(rule.all()).toHaveLength(2);
-    expect(rule.count()).toBe(Infinity);
+    expect(rule.count).toBe(Infinity);
     expectInvalid(yuga.recurrence({ frequency: "monthly" }, yuga.utc("+275760-09-01T00:00")));
     expectInvalid(yuga.recurrence({ frequency: "monthly" }, yuga.utc("-000001-01-01")));
     expectInvalid(yuga.recurrence({ frequency: "monthly", until: "+010000-01-01" }, "2024-01-01"));
@@ -1802,7 +1804,7 @@ describe("Semantics", () => {
 
     expect(first).toEqual([]);
     expect(local(rule.all())).toEqual(first);
-    expect(rule.count()).toBe(0);
+    expect(rule.count).toBe(0);
     expect(rule.next("2024-03-01")).toBeNull();
     expect(local(rule.with({ maximumIterations: 400 }).all())).toHaveLength(5);
   });
@@ -1817,14 +1819,14 @@ describe("Semantics", () => {
     expect(rule.options.maximumOccurrences).toBe(5);
     expect(rule.all()).toHaveLength(5);
     expect(rule.all(3)).toHaveLength(3);
-    expect(rule.count()).toBe(5);
-    expect(rule.count()).toBe(rule.all().length);
+    expect(rule.count).toBe(5);
+    expect(rule.count).toBe(rule.all().length);
     expect(rule.between(start, start.add(10, "second"))).toHaveLength(5);
 
     const huge = yuga.recurrence({ frequency: "secondly", count: 999_999_999 }, start);
 
-    expect(huge.count()).toBe(1e5);
-    expect(huge.count()).toBe(huge.all().length);
+    expect(huge.count).toBe(1e5);
+    expect(huge.count).toBe(huge.all().length);
   });
 
   it("should find the previous occurrence of a sparse rule faster than daily quickly", () => {
@@ -1971,7 +1973,7 @@ describe("Time zones and all-day rules", () => {
               byDay: ["monday"],
               count,
               includeStart: true,
-              allDay: start.hour() === 0,
+              allDay: start.hour === 0,
             },
             start
           );
@@ -2109,7 +2111,7 @@ describe("utc, local and timeZoneId", () => {
     const tokyo = newYorkRule().tz("Asia/Tokyo");
     const moved = tokyo.local();
 
-    expect(moved.timeZoneId).toBe(yuga().tz());
+    expect(moved.timeZoneId).toBe(yuga().timeZoneId);
     expect(moved.options.start.valueOf()).toBe(tokyo.options.start.valueOf());
     expect(moved.options.start.format()).toBe(tokyo.options.start.local().format());
     expect(moved.toString()).not.toContain("TZID");
@@ -2152,9 +2154,11 @@ describe("utc, local and timeZoneId", () => {
 
   it("should give the id tz() gives on the start", () => {
     expect(newYorkRule().timeZoneId).toBe("America/New_York");
-    expect(newYorkRule().tz("+03:00").timeZoneId).toBe(yuga.tz("2024-01-01", "+03:00").tz());
-    expect(yuga.recurrence({ frequency: "daily" }, "2024-05-15").timeZoneId).toBe(yuga().tz());
-    expect(newYorkRule().tz("Nowhere/City").timeZoneId).toBe(yuga("x").tz());
+    expect(newYorkRule().tz("+03:00").timeZoneId).toBe(yuga.tz("2024-01-01", "+03:00").timeZoneId);
+    expect(yuga.recurrence({ frequency: "daily" }, "2024-05-15").timeZoneId).toBe(
+      yuga().timeZoneId
+    );
+    expect(newYorkRule().tz("Nowhere/City").timeZoneId).toBe(yuga("x").timeZoneId);
   });
 });
 
@@ -2290,7 +2294,7 @@ describe("cancel and move", () => {
   });
 
   it("should count a cancelled occurrence, and move past count and until", () => {
-    expect(mayDaily().cancel("2024-05-18 09:00").count()).toBe(3);
+    expect(mayDaily().cancel("2024-05-18 09:00").count).toBe(3);
 
     const ending = mayDaily({ count: undefined, until: "2024-05-16 09:00" });
 
@@ -2538,7 +2542,7 @@ describe("overrides", () => {
   it("should count an overridden occurrence, past count and until too", () => {
     const rule = half([{ date: "2024-05-18 09:00", start: "2024-07-01 09:00" }]);
 
-    expect(rule.count()).toBe(4);
+    expect(rule.count).toBe(4);
     expect(lengths(rule).at(-1)![0]).toBe("07-01 09:00");
     expect(rule.next("2024-05-17 09:00")!.format("MM-DD")).toBe("07-01");
     expect(rule.previous("2024-08-01")!.format("MM-DD")).toBe("07-01");
@@ -2578,7 +2582,7 @@ describe("overrides", () => {
     expect(included.all().map((date) => date.format("MM-DD"))).toEqual(["05-14", "05-20"]);
     // NOTE: An entry with neither changes nothing, an excluded date stays excluded.
     expect(
-      mayDaily({ exclude: ["2024-05-16 09:00"], overrides: [{ date: "2024-05-16 09:00" }] }).count()
+      mayDaily({ exclude: ["2024-05-16 09:00"], overrides: [{ date: "2024-05-16 09:00" }] }).count
     ).toBe(3);
   });
 
@@ -2866,7 +2870,7 @@ END:VEVENT`
 
       const at = known[change.at % known.length]!;
       const day = start.add(change.day, "day");
-      const to = (days ? day : day.hour(change.hour)).valueOf();
+      const to = (days ? day : day.set("hour", change.hour)).valueOf();
 
       if (change.kind === "cancel") {
         rule = rule.cancel(at);
@@ -2917,7 +2921,7 @@ END:VEVENT`
       for (let hour = 0; hour < 24 * 16; hour += 7) {
         const moment = start.add(hour, "hour");
         const inside = seen(rule, 60, unit).some(([at, length]) => {
-          const begin = yuga.tz(at, start.tz());
+          const begin = yuga.tz(at, start.timeZoneId);
 
           return !moment.isBefore(begin) && moment.isBefore(begin.add(length!, unit));
         });
@@ -3491,12 +3495,12 @@ const setPosOptions = ({
  * The period of a date, a number in order.
  */
 const periodKey = (date: core.Yuga, frequency: SetPosFreq, weekStart: number) => {
-  const days = Date.UTC(date.year(), date.month(), date.date()) / 864e5;
+  const days = Date.UTC(date.year, date.month - 1, date.day) / 864e5;
 
   return frequency === "yearly"
-    ? date.year()
+    ? date.year
     : frequency === "monthly"
-      ? date.year() * 12 + date.month()
+      ? date.year * 12 + (date.month - 1)
       : frequency === "weekly"
         ? days - ((((days + 4 - weekStart) % 7) + 7) % 7)
         : days;
@@ -3517,7 +3521,7 @@ const everyWallClock = (
   // NOTE: The first moment of the start's period, and the end of the period of `end`.
   const from =
     frequency === "yearly"
-      ? `${first.year()}-01-01`
+      ? `${first.year}-01-01`
       : frequency === "monthly"
         ? first.format("YYYY-MM-01")
         : yuga.utc(periodKey(first, frequency, weekStart) * 864e5).format("YYYY-MM-DD");
@@ -4005,7 +4009,7 @@ describe("recurrence in another chronology", () => {
       expect(
         monthlyFrom(other)
           .all()
-          .map((date) => date.chronology())
+          .map((date) => date.calendarId)
       ).toEqual(Array(4).fill("iso8601"));
 
       // NOTE: A period far from the start is found from its index (the ISO year and month).
@@ -5125,7 +5129,7 @@ describe("contains with a unit", () => {
     const sunday = weekly({}, "2024-01-07 10:00");
     const french = sunday.locale("fr");
 
-    expect(sunday.locale()).not.toBe("fr");
+    expect(sunday.localeName).not.toBe("fr");
     expect(sunday.contains(york("2024-01-06 12:00"), "week")).toBe(false);
     expect(sunday.contains(york("2024-01-08 12:00"), "week")).toBe(true);
     expect(french.contains(york("2024-01-06 12:00"), "week")).toBe(true);
@@ -9011,7 +9015,7 @@ describe("A COUNT rule ends in 9999 (#567)", () => {
       expect(rule.contains(yuga("+010010-01-01T00:00:00Z"))).toBe(false);
       expect(rule.contains(last)).toBe(true);
       expect(rule.between(last, yuga("+200000-01-01T00:00:00Z"), true)).toHaveLength(1);
-      expect(rule.count()).toBeGreaterThan(0);
+      expect(rule.count).toBeGreaterThan(0);
       expect(rule.all().at(-1)?.$e).toBeLessThanOrEqual(253402300799999);
     });
   }
@@ -9253,7 +9257,7 @@ describe("the locale of a rule's dates (#723)", () => {
 
     expect(localesOf(rule.all())).toEqual(["he", "he"]);
     expect(rule.all()[0]!.format("MMMM")).toBe("מאי");
-    expect(rule.locale()).toBe("he");
+    expect(rule.localeName).toBe("he");
     expect(localesOf(rule.with({ start: french }).all())).toEqual(["he", "he"]);
     expect(rule.humanize()).toBe(hebrew.recurrence({ ...rule.options }).humanize());
   });
@@ -9261,7 +9265,7 @@ describe("the locale of a rule's dates (#723)", () => {
   it("should keep the locale chosen for the rule itself", () => {
     const rule = plain.locale("he").recurrence({ frequency: "daily", count: 1, start: french });
 
-    expect(rule.locale("de").with({ count: 2 }).locale()).toBe("de");
+    expect(rule.locale("de").with({ count: 2 }).localeName).toBe("de");
   });
 
   it("should be the start's for a factory whose locale was never chosen", () => {
@@ -9910,11 +9914,11 @@ describe("a moment with microseconds or nanoseconds", () => {
     expect(daily.contains(after, "ms")).toBe(true);
     expect(daily.contains(after, "us")).toBe(true);
     expect(daily.contains(after, "ns")).toBe(false);
-    expect(daily.previous(after)!.date()).toBe(15);
-    expect(daily.previous(after, true)!.date()).toBe(15);
+    expect(daily.previous(after)!.day).toBe(15);
+    expect(daily.previous(after, true)!.day).toBe(15);
     expect(daily.previous(before, true)).toBe(null);
-    expect(daily.next(before)!.date()).toBe(15);
-    expect(daily.next(after, true)!.date()).toBe(16);
+    expect(daily.next(before)!.day).toBe(15);
+    expect(daily.next(after, true)!.day).toBe(16);
     expect(monthDays(daily.between(after, "2024-05-16T10:00:00.000000500Z"))).toEqual([16]);
     expect(monthDays(daily.between(before, after))).toEqual([15]);
     expect(monthDays([...daily.iterate(after)])).toEqual([16, 17]);
@@ -10082,7 +10086,7 @@ describe("overrides and exclude in another time zone", () => {
           const start = yuga.tz(`2024-01-03 ${wallClock}`, "Europe/Paris").add(week, "week");
 
           // NOTE: A day a month doesn't have would change the pattern with the day.
-          if (frequency === "monthly" && (start.date() < 2 || start.date() > 27)) continue;
+          if (frequency === "monthly" && (start.day < 2 || start.day > 27)) continue;
 
           const rule = yuga.recurrence({ frequency, count: 12, duration: "PT30M" }, start);
           const own = rule.all();
@@ -10122,7 +10126,7 @@ describe("overrides and exclude in another time zone", () => {
 
       for (const there of [edited.utc(), edited.local(), edited.tz("Asia/Tokyo", true)]) {
         expect(there.isValid(), `${week}`).toBe(true);
-        expect(there.count(), `${week}`).toBe(29);
+        expect(there.count, `${week}`).toBe(29);
       }
     }
   });
@@ -10136,7 +10140,7 @@ describe("overrides and exclude in another time zone", () => {
     const there = rule.cancel(own[2]).tz("Europe/Paris", true);
 
     expect(there.all().map(epoch)).toEqual([own[0]!, own[1]!, own[3]!, own[4]!].map(epoch));
-    expect(rule.move(own[2], own[2]!.add(1, "hour")).tz("Asia/Tokyo").count()).toBe(5);
+    expect(rule.move(own[2], own[2]!.add(1, "hour")).tz("Asia/Tokyo").count).toBe(5);
   });
 
   it("keeps a moved occurrence whose pattern occurrence the zone doesn't have", () => {
@@ -10170,7 +10174,7 @@ const twoOverridden = () =>
     ],
   });
 const overridden = (value: ReturnType<typeof twoOverridden>) =>
-  value.options.overrides.map(({ date }) => date.date());
+  value.options.overrides.map(({ date }) => date.day);
 
 describe("overrides a changed rule carries along", () => {
   it("drops those whose occurrence is gone", () => {
@@ -10179,12 +10183,12 @@ describe("overrides a changed rule carries along", () => {
       twoOverridden().with({ count: null, until: "2024-05-17 09:00" }),
     ]) {
       expect(changed.isValid()).toBe(true);
-      expect(changed.all().map((date) => date.date())).toEqual([15, 16, 17]);
+      expect(changed.all().map((date) => date.day)).toEqual([15, 16, 17]);
       expect(overridden(changed)).toEqual([16]);
     }
 
     expect(overridden(twoOverridden().with({ byHour: 10 }))).toEqual([]);
-    expect(twoOverridden().with({ byHour: 10 }).count()).toBe(10);
+    expect(twoOverridden().with({ byHour: 10 }).count).toBe(10);
     expect(overridden(twoOverridden().with({ duration: "PT5M" }))).toEqual([16, 20]);
     expect(twoOverridden().with({ count: 1 }).with({ count: 10 }).options.overrides).toEqual([]);
   });
@@ -10385,7 +10389,7 @@ describe("overrides and exclude of a dense rule in another zone", () => {
 
         for (const zone of chain) {
           there = there.tz(zone);
-          expect(there.count(), `${zone}`).toBe(count - 1);
+          expect(there.count, `${zone}`).toBe(count - 1);
 
           for (let index = 1; index < own.length; index += 2) {
             expect(there.contains(own[index]!.add(hours, "hour")), `${zone} ${index}`).toBe(true);
@@ -10411,7 +10415,7 @@ describe("overrides and exclude of a dense rule in another zone", () => {
 
     expect(back.contains(date.subtract(1, "hour"))).toBe(true);
     expect(String(back.duration(date.subtract(1, "hour")))).toBe("PT1H");
-    expect(back.count()).toBe(12);
+    expect(back.count).toBe(12);
   });
 
   it("drops an override that changes nothing, its date stays excluded", () => {
@@ -10457,11 +10461,11 @@ describe("iCalendar text whose periods are excluded", () => {
       ["DTSTART:20240106T090000Z", "2024-01-06T09:00:00Z"],
       ["DTSTART:20240105T090000Z", "2024-01-05T09:00:00Z"],
     ] as const) {
-      expect(changedPeriod(lines).count()).toBe(3);
+      expect(changedPeriod(lines).count).toBe(3);
       expect(changedPeriod(lines).contains(date)).toBe(true);
     }
 
-    expect(changedPeriod("DTSTART:20240105T090000Z\nSTATUS:CANCELLED").count()).toBe(2);
+    expect(changedPeriod("DTSTART:20240105T090000Z\nSTATUS:CANCELLED").count).toBe(2);
   });
 });
 
@@ -10489,8 +10493,8 @@ describe("events at excluded dates", () => {
       ["\nDURATION:P1D", "\nDURATION:P1D", true],
       ["", "", true],
     ] as const) {
-      expect(excludedEvent(master, event, day).count(), `${master}${event}`).toBe(3);
-      expect(excludedEvent(master, `${event}\nSTATUS:CANCELLED`, day).count(), `${event}`).toBe(2);
+      expect(excludedEvent(master, event, day).count, `${master}${event}`).toBe(3);
+      expect(excludedEvent(master, `${event}\nSTATUS:CANCELLED`, day).count, `${event}`).toBe(2);
     }
   });
 });
@@ -10874,7 +10878,7 @@ describe("a date in both dates and exclude that the pattern makes", () => {
 
     expect(rule.all().filter(({ M, D }) => M === 2 && D === 15)).toEqual([]);
     expect(moved.all().filter(({ M, D }) => M === 2 && D === 15)).toEqual([]);
-    expect(moved.count()).toBe(rule.count());
+    expect(moved.count).toBe(rule.count);
   });
 });
 

@@ -87,7 +87,11 @@ describe("UTC and time zones", () => {
     ])("should give %s instance in UTC", (_name, instance) => {
       const mine = yuga.utc(instance);
 
-      expect([mine.tz(), mine.hour(), mine.format()]).toEqual(["UTC", 17, "2024-03-09T17:30:00Z"]);
+      expect([mine.timeZoneId, mine.hour, mine.format()]).toEqual([
+        "UTC",
+        17,
+        "2024-03-09T17:30:00Z",
+      ]);
       expect(mine.constructor.f).toBe(yuga);
       expect(yuga.utc(instance, "YYYY", "de", true).format()).toBe(mine.format());
     });
@@ -109,11 +113,11 @@ describe("UTC and time zones", () => {
       for (const value of [instance, fiscal]) {
         const mine = factory.utc(value);
 
-        expect([mine.tz(), mine.locale(), mine.chronology(), mine.year(), mine.hour()]).toEqual([
+        expect([mine.timeZoneId, mine.localeName, mine.calendarId, mine.year, mine.hour]).toEqual([
           "UTC",
-          value.locale(),
-          value.chronology(),
-          value.utc().year(),
+          value.localeName,
+          value.calendarId,
+          value.utc().year,
           17,
         ]);
         expect(mine.format("LLLL")).toBe(value.utc().format("LLLL"));
@@ -124,7 +128,7 @@ describe("UTC and time zones", () => {
       const zoned = Temporal.Instant.from("2024-03-09T17:30:00Z").toZonedDateTimeISO("Asia/Tokyo");
       const mine = yuga.utc(zoned);
 
-      expect([mine.tz(), mine.hour(), mine.valueOf()]).toEqual([
+      expect([mine.timeZoneId, mine.hour, mine.valueOf()]).toEqual([
         "UTC",
         17,
         zoned.epochMilliseconds,
@@ -134,7 +138,7 @@ describe("UTC and time zones", () => {
     it("should be invalid and in UTC for an invalid instance", () => {
       const mine = yuga.utc(yuga.tz(null, "Asia/Tokyo"));
 
-      expect([mine.isValid(), mine.tz()]).toEqual([false, "UTC"]);
+      expect([mine.isValid(), mine.timeZoneId]).toEqual([false, "UTC"]);
     });
 
     it("should forward strict", () => {
@@ -189,7 +193,7 @@ describe("UTC and time zones", () => {
         const instance = yuga("2024-05-15T10:20:30Z").tz(zone);
 
         expect(instance.isUTC()).toBe(true);
-        expect(instance.tz()).toBe("UTC");
+        expect(instance.timeZoneId).toBe("UTC");
         expect(instance.format()).toBe("2024-05-15T10:20:30Z");
       }
 
@@ -200,7 +204,7 @@ describe("UTC and time zones", () => {
       expect(yuga("2024-05-15").utcOffset(0).isUTC()).toBe(true);
       expect(yuga("2024-05-15", { zone: "Etc/GMT+0" }).format()).toBe("2024-05-15T00:00:00Z");
       expect(
-        yuga(Temporal.Instant.from("2024-05-15T10:20:30Z").toZonedDateTimeISO("GMT0")).tz()
+        yuga(Temporal.Instant.from("2024-05-15T10:20:30Z").toZonedDateTimeISO("GMT0")).timeZoneId
       ).toBe("UTC");
     });
 
@@ -225,7 +229,7 @@ describe("UTC and time zones", () => {
       const local = yuga("2024-05-15T10:00:00Z").utc().local(true);
 
       expect(local.format()).toBe(systemFormat("2024-05-15T10:00:00"));
-      expect(local.tz()).toBe(system());
+      expect(local.timeZoneId).toBe(system());
     });
 
     it("should ignore the default time zone", () => {
@@ -247,10 +251,10 @@ describe("UTC and time zones", () => {
       const tokyo = yuga.tz.default("Asia/Tokyo");
 
       expect(tokyo("2024-05-15 10:00").format()).toBe("2024-05-15T10:00:00+09:00");
-      expect(tokyo(0).tz()).toBe("Asia/Tokyo");
-      expect(tokyo.tz("2024-05-15 10:00").tz()).toBe("Asia/Tokyo");
-      expect(tokyo("2024-05-15 10:00", { utc: true }).tz()).toBe("UTC");
-      expect(tokyo("2024-05-15 10:00", { zone: "Europe/Paris" }).tz()).toBe("Europe/Paris");
+      expect(tokyo(0).timeZoneId).toBe("Asia/Tokyo");
+      expect(tokyo.tz("2024-05-15 10:00").timeZoneId).toBe("Asia/Tokyo");
+      expect(tokyo("2024-05-15 10:00", { utc: true }).timeZoneId).toBe("UTC");
+      expect(tokyo("2024-05-15 10:00", { zone: "Europe/Paris" }).timeZoneId).toBe("Europe/Paris");
     });
 
     it("should compare parsables in the default time zone", () => {
@@ -326,6 +330,6 @@ describe("utc() passed to map", () => {
     expect(values.map(yuga.utc).map((instance) => instance.toISOString())).toEqual(
       values.map((value) => `${value}T00:00:00.000Z`)
     );
-    expect(values.map(yuga.utc).map((instance) => instance.locale())).toEqual(["en", "en", "en"]);
+    expect(values.map(yuga.utc).map((instance) => instance.localeName)).toEqual(["en", "en", "en"]);
   });
 });

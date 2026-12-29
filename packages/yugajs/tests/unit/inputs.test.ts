@@ -104,7 +104,7 @@ describe("arrays and objects", () => {
     });
 
     it("reads years 0-99 as written (Day.js reads them as 19xx)", () => {
-      expect(yuga([50, 0, 1]).year()).toBe(50);
+      expect(yuga([50, 0, 1]).year).toBe(50);
       expect(dayjs([50, 0, 1] as never).year()).toBe(1950);
       expect(yuga([0, 11, 31, 23, 59]).format("YYYY-MM-DD HH:mm")).toBe("0000-12-31 23:59");
       expect(yuga([99, 12, 1]).format("YYYY-MM-DD")).toBe("0100-01-01");
@@ -449,7 +449,7 @@ describe("arrays and objects", () => {
 
       expect(start.add(1, "month").valueOf()).toBe(dayjs(text).add(1, "month").valueOf());
       expect(start.subtract(1, "day").valueOf()).toBe(dayjs(text).subtract(1, "day").valueOf());
-      expect(start.set("hour", 3).hour()).toBe(3);
+      expect(start.set("hour", 3).hour).toBe(3);
       expect(start.add(1).valueOf()).toBe(dayjs(text).add(1).valueOf());
       expect(yuga(NaN).add({ days: 1 }).isValid()).toBe(false);
       expect(yuga(NaN).set({ hour: 1 }).isValid()).toBe(false);
@@ -700,8 +700,8 @@ describe("plain objects of another realm", () => {
     const object = make({ hour: 9 });
     const start = factory("2024-05-15T00:00:00");
 
-    expect(factory(object).hour()).toBe(9);
-    expect(factory.utc(object).hour()).toBe(9);
+    expect(factory(object).hour).toBe(9);
+    expect(factory.utc(object).hour).toBe(9);
     expect(start.set(object).format("YYYY-MM-DD HH")).toBe("2024-05-15 09");
     expect(start.add(object).format("YYYY-MM-DD HH")).toBe("2024-05-15 09");
     expect(start.subtract(object).format("YYYY-MM-DD HH")).toBe("2024-05-14 15");
@@ -735,7 +735,7 @@ describe("plain objects of another realm", () => {
     // oxlint-disable-next-line unicorn/new-for-builtins -- the object is what is tested.
     const unit = <never>new String("hour");
 
-    expect(factory("2024-05-15T00:00:00").set(unit, 9).hour()).toBe(9);
+    expect(factory("2024-05-15T00:00:00").set(unit, 9).hour).toBe(9);
   });
 });
 

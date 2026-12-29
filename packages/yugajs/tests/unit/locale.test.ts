@@ -155,11 +155,11 @@ describe("locale", () => {
 
     const instance = yuga("2024-05-15T10:00:00Z").utc().locale("zz-gone");
 
-    expect(instance.startOf("week").date()).toBe(13);
+    expect(instance.startOf("week").day).toBe(13);
 
     delete locales["zz-gone"];
 
-    expect(instance.startOf("week").date()).toBe(12);
+    expect(instance.startOf("week").day).toBe(12);
     expect(yuga.$.localeOf(instance)).toBe(en);
   });
 
@@ -173,10 +173,10 @@ describe("locale", () => {
 
     expect(french).not.toBe(yuga);
     expect(french.locale()).toBe("fr");
-    expect(french("2024-05-15").locale()).toBe("fr");
+    expect(french("2024-05-15").localeName).toBe("fr");
     expect(french("2024-05-15").format("dddd")).toBe("mercredi");
     expect(yuga.locale()).toBe("en");
-    expect(yuga("2024-05-15").locale()).toBe("en");
+    expect(yuga("2024-05-15").localeName).toBe("en");
     expect(other.locale()).toBe("en");
     expect(base.with(localesAddon).locale()).toBe("en");
   });
@@ -273,8 +273,8 @@ describe("locale", () => {
     // NOTE: Only the name without the calendar is registered.
     expect(locales[tag.toLowerCase()]).toBe(name === tag.toLowerCase() ? locales[name] : undefined);
     expect(new Intl.Locale(name).calendar).toBeUndefined();
-    expect(yuga().locale(tag).locale()).toBe(name);
-    expect(yuga("2024-05-15", { locale: tag }).locale()).toBe(name);
+    expect(yuga().locale(tag).localeName).toBe(name);
+    expect(yuga("2024-05-15", { locale: tag }).localeName).toBe(name);
     expect((await yuga.locale(tag)).locale()).toBe(name);
     // NOTE: The ISO calendar, Gregorian names.
     expect(yuga.utc("2024-05-15").locale(tag).format("YYYY-MM-DD")).toBe("2024-05-15");
@@ -414,7 +414,7 @@ describe("locale", () => {
     expect(locales["pirate"]?.months).toEqual(pirate.months);
     // NOTE: Registering doesn't set it: a factory made for it does.
     expect(yuga.locale()).toBe("en");
-    expect(yuga("2024-05-15").locale()).toBe("en");
+    expect(yuga("2024-05-15").localeName).toBe("en");
     expect(yuga("2024-05-15").locale("pirate").format("MMMM")).toBe("May, arr");
     expect((await yuga.locale("pirate"))("2024-05-15").format("MMMM")).toBe("May, arr");
     expect((await other.locale("pirate"))("2024-05-15").format("MMMM")).toBe("May, arr");
@@ -790,7 +790,7 @@ describe("month names in a date", () => {
       const day = yuga("2024-09-15").locale(name);
 
       expect([day.format("D MMMM"), day.format("D MMM")]).toEqual(["15 I", "15 I"]);
-      expect(yuga("15 I 2024", "D MMMM YYYY", name).month()).toBe(8);
+      expect(yuga("15 I 2024", "D MMMM YYYY", name).month).toBe(9);
     }
 
     // NOTE: A list it doesn't give stays as inherited, both forms.
@@ -1299,7 +1299,7 @@ describe("core without the locales addon", () => {
   it("should make the locale of an instance with the addon", () => {
     const intl = base.with(localesAddon);
 
-    expect(intl("2024-05-15", { locale: "fr" }).locale()).toBe("fr");
+    expect(intl("2024-05-15", { locale: "fr" }).localeName).toBe("fr");
   });
 
   it("should resolve English and registered locale objects with the addon", async () => {
@@ -1315,7 +1315,7 @@ describe("core without the locales addon", () => {
       intl.define({ locales: { "without-addon": <never>custom } });
       expect((await intl.locale("without-addon")).locale()).toBe("without-addon");
       expect(intl.locale()).toBe("en");
-      expect(intl("2024-05-15").locale("without-addon").locale()).toBe("without-addon");
+      expect(intl("2024-05-15").locale("without-addon").localeName).toBe("without-addon");
       expect(intl("2024-05-15", { locale: "without-addon" }).startOf("week").format("D")).toBe(
         "13"
       );
@@ -1341,8 +1341,8 @@ describe("core without the locales addon", () => {
 
     expect((await intl.locale("pt")).locale()).toBe("pt");
     expect(intl.locale()).toBe("en");
-    expect(intl("2024-05-15").locale("ja").locale()).toBe("ja");
-    expect(intl("2024-05-15", { locale: "uk" }).locale()).toBe("uk");
+    expect(intl("2024-05-15").locale("ja").localeName).toBe("ja");
+    expect(intl("2024-05-15", { locale: "uk" }).localeName).toBe("uk");
     // NOTE: Registered locales are shared by every factory, so this one is deleted again for the tests that read it.
     intl.define({ locales: { nl: <never>{ weekStart: 3 } } });
     expect((await intl.locale("nl")).locale()).toBe("nl");
@@ -1525,7 +1525,7 @@ describe("yuga.locale, a tag, a pack or packs", () => {
 
     expect(french).not.toBeInstanceOf(Promise);
     expect(french.locale()).toBe("fr");
-    expect(french("2024-05-15").locale()).toBe("fr");
+    expect(french("2024-05-15").localeName).toBe("fr");
     expect(intl.locale()).toBe("en");
   });
 
@@ -1650,7 +1650,7 @@ describe("yuga.locale, a tag, a pack or packs", () => {
     const app = make().locale(markedPack);
 
     expect(app("2027-12-31").locale("en").locale("th").format("ddd")).toBe("F");
-    expect(app("2027-12-31").locale("th").locale()).toBe("th");
+    expect(app("2027-12-31").locale("th").localeName).toBe("th");
   });
 
   it("should leave the factory it is called on as it is, and not put a pack in the shared registry", () => {
@@ -1771,8 +1771,8 @@ describe("yuga.locale, a tag, a pack or packs", () => {
 
     for (let n = 0; n < 520; n++) intl("2024-05-15").locale(`zz-x-t${n}`);
 
-    expect(intl("2024-05-15").locale("fr").locale()).toBe("fr");
-    expect(intl("2024-05-15").locale("zz-x-t519").locale()).toBe("en");
+    expect(intl("2024-05-15").locale("fr").localeName).toBe("fr");
+    expect(intl("2024-05-15").locale("zz-x-t519").localeName).toBe("en");
   });
 
   it("should choose a tag after 512 others were chosen", () => {
@@ -2016,7 +2016,7 @@ describe("packs of another tag of the same locale (#598)", () => {
         const given = intl.locale(pack, [aliasWord(pack)]);
 
         expect(aliasText(given, other)).toBe("F");
-        expect(given("2027-12-31").locale(other).locale()).toBe(other.toLowerCase());
+        expect(given("2027-12-31").locale(other).localeName).toBe(other.toLowerCase());
 
         const chosen = intl.locale(other, [aliasWord(pack)]);
 
@@ -2043,7 +2043,7 @@ describe("packs of another tag of the same locale (#598)", () => {
     const given = intl.locale("he", [aliasWord("he")]);
 
     expect(aliasText(given, "iw-u-nu-arab")).toBe("F");
-    expect(given("2027-12-31").locale("iw-u-nu-arab").locale()).toBe("iw-u-nu-arab");
+    expect(given("2027-12-31").locale("iw-u-nu-arab").localeName).toBe("iw-u-nu-arab");
   });
 
   for (const [kind, key, pack] of <const>[
@@ -2057,7 +2057,7 @@ describe("packs of another tag of the same locale (#598)", () => {
 
       const plain = intl.locale("iw");
 
-      expect(given("2027-12-31").locale("iw").locale()).toBe("iw");
+      expect(given("2027-12-31").locale("iw").localeName).toBe("iw");
       plain("2027-12-31").locale("iw");
 
       expect(given.locales["iw"]).toHaveProperty(key);
@@ -2457,7 +2457,7 @@ describe("packs of another tag of the same locale (#598)", () => {
       expect(chosen("2027-12-31").format("MMMM")).toBe(
         make()("2027-12-31").locale("ru").format("MMMM")
       );
-      expect(chosen("2027-12-31").locale()).toBe("ru-ru");
+      expect(chosen("2027-12-31").localeName).toBe("ru-ru");
     }
   );
 
@@ -2706,7 +2706,7 @@ describe("packs for a tag with a Unicode extension (#601)", () => {
       const date = loadedWith("lt")(lastEvening).locale(tag);
 
       expect(date.format("ddd MMMM LL")).toBe("Q-f Q-l Q 31 Q+l");
-      expect(loadedWith("lt")(lastEvening).locale("lt-u-nu-latn").locale()).toBe("lt-u-nu-latn");
+      expect(loadedWith("lt")(lastEvening).locale("lt-u-nu-latn").localeName).toBe("lt-u-nu-latn");
     }
   );
 
@@ -2949,7 +2949,9 @@ describe.runIf(isNode)("Week of an engine without getWeekInfo", () => {
 
       // NOTE: German's week starts on Monday, the getter here says Sunday.
       for (const tag of ["de", "he"])
-        expect(factory("2024-03-15T12:00").locale(tag).startOf("week").day()).toBe(engine.day);
+        expect(factory("2024-03-15T12:00").locale(tag).startOf("week").dayOfWeek % 7).toBe(
+          engine.day
+        );
       expect(
         warn.mock.calls.filter(([message]) => String(message).includes("week info"))
       ).toHaveLength(engine.warnings);
@@ -3016,8 +3018,8 @@ describe("a tag with a Unicode extension (#622, #624)", () => {
       locales: { madeup: { ...factory.en, name: "madeup", months } },
     });
     expect(text("madeup-u-nu-latn", "MMMM D")).toBe("made 4 15");
-    expect(factory("2024-05-15").locale("madeup-u-nu-latn").locale()).toBe("madeup-u-nu-latn");
-    expect(factory("2024-05-15").locale("madeup-u-abcdefghi").locale()).toBe("en");
+    expect(factory("2024-05-15").locale("madeup-u-nu-latn").localeName).toBe("madeup-u-nu-latn");
+    expect(factory("2024-05-15").locale("madeup-u-abcdefghi").localeName).toBe("en");
   });
 
   it("keeps names defined for the plain tag over a factory's pack", () => {
@@ -3039,7 +3041,7 @@ describe("define of a partial locale under a name Intl has no data for", () => {
     const instance = factory("2024-05-15").locale("quartermaster");
 
     expect("quartermaster" in factory.locales).toBe(true);
-    expect(instance.locale()).toBe("quartermaster");
+    expect(instance.localeName).toBe("quartermaster");
     expect(instance.format("dddd MMMM")).toBe("Wednesday May");
   });
 
@@ -3059,7 +3061,7 @@ describe("define of a partial locale under a name Intl has no data for", () => {
     factory.define({ locales: { "a_b!": { name: "a_b!", weekStart: 2 } } });
 
     expect(factory("2024-05-15").locale("a_b!").format("dddd MMMM")).toBe("Wednesday May");
-    expect(factory("2024-05-15").locale("a_b!").locale()).toBe("a_b!");
+    expect(factory("2024-05-15").locale("a_b!").localeName).toBe("a_b!");
   });
 
   it("should merge a partial of another realm", () => {
@@ -3123,19 +3125,19 @@ describe("a date given to a factory (#723)", () => {
   const date = plain("2026-05-15");
 
   it("should take the locale of a factory whose locale was chosen", () => {
-    expect(hebrew(date).locale()).toBe("he");
-    expect(hebrew(date.locale("fr")).locale()).toBe("he");
-    expect(hebrew.utc(date.locale("fr")).locale()).toBe("he");
+    expect(hebrew(date).localeName).toBe("he");
+    expect(hebrew(date.locale("fr")).localeName).toBe("he");
+    expect(hebrew.utc(date.locale("fr")).localeName).toBe("he");
   });
 
   it('should take `"en"` when it was chosen', () => {
-    expect(plain.locale("en")(date.locale("fr")).locale()).toBe("en");
-    expect(hebrew.locale("en")(date.locale("fr")).locale()).toBe("en");
+    expect(plain.locale("en")(date.locale("fr")).localeName).toBe("en");
+    expect(hebrew.locale("en")(date.locale("fr")).localeName).toBe("en");
   });
 
   it("should keep the date's locale otherwise", () => {
-    expect(plain(date.locale("fr")).locale()).toBe("fr");
-    expect(plain.locale("not a tag!")(date.locale("fr")).locale()).toBe("fr");
+    expect(plain(date.locale("fr")).localeName).toBe("fr");
+    expect(plain.locale("not a tag!")(date.locale("fr")).localeName).toBe("fr");
   });
 
   it("should stay chosen in a factory made from that one", () => {
@@ -3146,21 +3148,21 @@ describe("a date given to a factory (#723)", () => {
       english.tz.default("Asia/Tokyo"),
       english.tz.default("Asia/Tokyo").with(formatAddon),
     ])
-      expect(derived(date.locale("fr")).locale()).toBe("en");
+      expect(derived(date.locale("fr")).localeName).toBe("en");
   });
 
   it("should prefer the `locale` of the call, and ignore an unknown one", () => {
-    expect(hebrew(date.locale("fr"), { locale: "de" }).locale()).toBe("de");
-    expect(hebrew(date.locale("fr"), { locale: "not a tag!" }).locale()).toBe("he");
-    expect(plain(date.locale("fr"), { locale: "not a tag!" }).locale()).toBe("fr");
+    expect(hebrew(date.locale("fr"), { locale: "de" }).localeName).toBe("de");
+    expect(hebrew(date.locale("fr"), { locale: "not a tag!" }).localeName).toBe("he");
+    expect(plain(date.locale("fr"), { locale: "not a tag!" }).localeName).toBe("fr");
   });
 
   it("should keep the locale a method of a date is called on", () => {
     const french = hebrew(date).locale("fr");
 
-    expect(french.add(1, "day").locale()).toBe("fr");
-    expect(french.tz("Asia/Tokyo").locale()).toBe("fr");
-    expect(french.clone().locale()).toBe("fr");
+    expect(french.add(1, "day").localeName).toBe("fr");
+    expect(french.tz("Asia/Tokyo").localeName).toBe("fr");
+    expect(french.clone().localeName).toBe("fr");
   });
 });
 

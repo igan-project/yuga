@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 const yuga = base.with(isBetween, boundsAddon);
 
 // NOTE: A unit only an addon knows, the decade of the year.
-const decade = (value: base.Parsable) => Math.floor(yuga(value).year() / 10);
+const decade = (value: base.Parsable) => Math.floor(yuga(value).year / 10);
 
 // NOTE: The comparisons are `bounds`', on the factory's own class.
 const proto = <Record<string, Function>>Object.getPrototypeOf(yuga());

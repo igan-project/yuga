@@ -159,7 +159,7 @@ describe("yuga.$.formatToken", () => {
     expect(instance.format("[a] previous")).toBe("a second");
     // NOTE: A formatter can fall back to the one it replaced for the instances it leaves alone.
     const month = yuga.$.formatToken("MMMM", (that, locale, format) =>
-      that.year() === 1999 ? "millennium" : month!(that, locale, format)
+      that.year === 1999 ? "millennium" : month!(that, locale, format)
     );
 
     onTestFinished(() => {

@@ -168,22 +168,22 @@ describe("chronology", () => {
         const date = instance(instant, id);
         const zoned = zonedOf(instant, id, calendar);
 
-        expect(date.chronology()).toBe(calendar);
-        expect([date.year(), date.month(), date.date()]).toEqual([
+        expect(date.calendarId).toBe(calendar);
+        expect([date.year, date.month - 1, date.day]).toEqual([
           zoned.year,
           zoned.month - 1,
           zoned.day,
         ]);
-        expect(date.daysInMonth()).toBe(zoned.daysInMonth);
-        expect(date.monthCode()).toBe(zoned.monthCode);
+        expect(date.daysInMonth).toBe(zoned.daysInMonth);
+        expect(date.monthCode).toBe(zoned.monthCode);
         // NOTE: The time and the day of the week are the same in every calendar.
-        expect([date.hour(), date.minute(), date.day()]).toEqual([
+        expect([date.hour, date.minute, date.dayOfWeek % 7]).toEqual([
           zoned.hour,
           zoned.minute,
           zoned.dayOfWeek % 7,
         ]);
-        expect(date.quarter()).toBe(Math.min(4, Math.floor((zoned.month - 1) / 3) + 1));
-        expect(date.dayOfYear()).toBe(zoned.dayOfYear);
+        expect(date.quarter).toBe(Math.min(4, Math.floor((zoned.month - 1) / 3) + 1));
+        expect(date.dayOfYear).toBe(zoned.dayOfYear);
         expect(date.isLeapYear()).toBe(zoned.inLeapYear);
         expect(+date).toBe(instant);
       }
@@ -205,7 +205,7 @@ describe("chronology", () => {
 
         expect(+date.add(amount, unit)).toBe(zoned.add(by(1)).epochMilliseconds);
         expect(+date.subtract(amount, unit)).toBe(zoned.add(by(-1)).epochMilliseconds);
-        expect(date.add(amount, unit).chronology()).toBe(calendar);
+        expect(date.add(amount, unit).calendarId).toBe(calendar);
       }
     );
 
@@ -245,11 +245,13 @@ describe("chronology", () => {
         const day = Math.min(offset * 5 + 1, zoned.daysInMonth);
 
         // NOTE: `with` keeps the offset where Temporal's `add` doesn't, the same as `set`.
-        expect(+date.set("month", month)).toBe(zoned.with({ month: month + 1 }).epochMilliseconds);
-        expect(+date.date(day)).toBe(zoned.with({ day }).epochMilliseconds);
-        expect(+date.year(zoned.year)).toBe(instant);
-        expect(date.set("month", month).month()).toBe(month);
-        expect(date.date(day).date()).toBe(day);
+        expect(+date.set("month", month + 1)).toBe(
+          zoned.with({ month: month + 1 }).epochMilliseconds
+        );
+        expect(+date.set("day", day)).toBe(zoned.with({ day }).epochMilliseconds);
+        expect(+date.set("year", zoned.year)).toBe(instant);
+        expect(date.set("month", month + 1).month - 1).toBe(month);
+        expect(date.set("day", day).date()).toBe(day);
       }
     );
 
@@ -259,10 +261,10 @@ describe("chronology", () => {
         const date = instance(instant, id);
 
         expect(+date.locale(`fr-u-ca-${calendar}`)).toBe(instant);
-        expect(date.locale(`fr-u-ca-${calendar}`).chronology()).toBe(calendar);
-        expect(date.locale(`fr-u-ca-${calendar}`).year()).toBe(date.year());
+        expect(date.locale(`fr-u-ca-${calendar}`).calendarId).toBe(calendar);
+        expect(date.locale(`fr-u-ca-${calendar}`).year).toBe(date.year);
         expect(+date.chronology("iso8601")).toBe(instant);
-        expect(date.chronology("iso8601").year()).toBe(yuga(instant, { zone: id }).year());
+        expect(date.chronology("iso8601").year).toBe(yuga(instant, { zone: id }).year);
       }
     );
   });
@@ -279,13 +281,13 @@ describe("Quarters of years of 13 months", () => {
     ["dangi", "2023-06-01"],
   ] as const)("should have four in the %s calendar", (calendar, iso) => {
     const date = yuga.utc(iso).chronology(calendar);
-    const last = date.month(12);
-    const next = date.month(9).startOf("quarter");
+    const last = date.set("month", 13);
+    const next = date.set("month", 10).startOf("quarter");
 
-    expect(date.endOf("year").month()).toBe(12);
-    expect(Array.from({ length: 13 }, (_, month) => date.month(month).quarter())).toEqual([
-      1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 4,
-    ]);
+    expect(date.endOf("year").month).toBe(13);
+    expect(
+      Array.from({ length: 13 }, (_, month) => date.set("month", month + 1).quarter())
+    ).toEqual([1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 4]);
     expect(last.format("Q")).toBe("4");
     expect(last.startOf("quarter").toISOString()).toBe(next.toISOString());
     expect(last.endOf("quarter").toISOString()).toBe(date.endOf("year").toISOString());
@@ -303,25 +305,25 @@ describe("Leap months", () => {
     const leap = yuga.utc("2024-02-20").chronology("hebrew");
     const adar = yuga.utc("2024-03-20").chronology("hebrew");
 
-    expect([leap.year(), leap.month(), leap.monthCode(), leap.isLeapYear()]).toEqual([
+    expect([leap.year, leap.month, leap.monthCode, leap.isLeapYear()]).toEqual([
       5784,
-      5,
+      6,
       "M05L",
       true,
     ]);
-    expect([adar.month(), adar.monthCode()]).toEqual([6, "M06"]);
+    expect([adar.month, adar.monthCode]).toEqual([7, "M06"]);
     expect(leap.format("MMMM")).toBe("Adar I");
     expect(adar.format("MMMM")).toBe("Adar II");
     // NOTE: In a common year the same month code is the month after Shevat.
     const common = adar.add(1, "year");
 
-    expect([common.year(), common.month(), common.monthCode(), common.format("MMMM")]).toEqual([
+    expect([common.year, common.month, common.monthCode, common.format("MMMM")]).toEqual([
       5785,
-      5,
+      6,
       "M06",
       "Adar",
     ]);
-    expect(yuga.utc("2025-03-20").chronology("hebrew").month()).toBe(5);
+    expect(yuga.utc("2025-03-20").chronology("hebrew").month).toBe(6);
   });
 
   it("should number the Chinese leap month", () => {
@@ -330,7 +332,7 @@ describe("Leap months", () => {
     const zoned = zonedOf(Date.UTC(2023, 3, 1), "UTC", "chinese");
 
     expect(zoned.monthCode).toBe("M02L");
-    expect([leap.monthCode(), leap.month(), leap.year()]).toEqual([
+    expect([leap.monthCode, leap.month - 1, leap.year]).toEqual([
       "M02L",
       zoned.month - 1,
       zoned.year,
@@ -403,7 +405,7 @@ describe("Leap months", () => {
           const zoned = zonedOf(written, zoneId, id);
           const read = yuga.tz(written, zoneId).chronology(id);
 
-          expect([written, read.year(), read.month(), read.date()]).toEqual([
+          expect([written, read.year, read.month - 1, read.day]).toEqual([
             written,
             zoned.year,
             zoned.month - 1,
@@ -441,10 +443,10 @@ describe("Leap months", () => {
         });
 
       expect([
-        instance.year(),
-        instance.month(),
-        instance.date(),
-        instance.daysInMonth(),
+        instance.year,
+        instance.month - 1,
+        instance.day,
+        instance.daysInMonth,
         ...[instance.startOf("month"), instance.endOf("month")].map(Number),
         ...[instance.startOf("quarter"), instance.endOf("quarter")].map(Number),
         ...[instance.startOf("year"), instance.endOf("year")].map(Number),
@@ -502,10 +504,10 @@ describe("Leap months", () => {
         built = 0;
         const again = yuga.utc(at).chronology("chinese");
 
-        expect([again.year(), again.month(), again.date()]).toEqual([
-          first.year(),
-          first.month(),
-          first.date(),
+        expect([again.year, again.month, again.day]).toEqual([
+          first.year,
+          first.month - 1,
+          first.day,
         ]);
         expect(built).toBeLessThan(2);
       }
@@ -535,10 +537,10 @@ describe("Leap months", () => {
             .utc(Date.UTC(2000, 0, 1))
             .chronology(id)
             .set("year", year)
-            .set("month", month - 1)
-            .set("date", plain.daysInMonth);
+            .set("month", month - 1 + 1)
+            .set("day", plain.daysInMonth);
 
-          expect([+set, set.year(), set.month(), set.date(), set.monthCode()]).toEqual([
+          expect([+set, set.year, set.month - 1, set.day, set.monthCode]).toEqual([
             iso.toZonedDateTime("UTC").epochMilliseconds,
             year,
             month - 1,
@@ -588,7 +590,7 @@ describe("Persian calendar against jalali-plugin-dayjs", () => {
     const mine = yuga(instant).chronology("persian");
     const theirs = jalali(instant);
 
-    expect([mine.year(), mine.month(), mine.date(), mine.daysInMonth()]).toEqual([
+    expect([mine.year, mine.month - 1, mine.day, mine.daysInMonth]).toEqual([
       theirs.year(),
       theirs.month(),
       theirs.date(),
@@ -680,7 +682,7 @@ describe("Islamic calendar against moment-hijri", () => {
       format: "YYYY/M/D",
       chronology: "islamic-umalqura",
     });
-    const days = month.daysInMonth();
+    const days = month.daysInMonth;
 
     expect(
       [days, days + 1].map((day) =>
@@ -721,12 +723,8 @@ describe("format", () => {
     expect(date.format("MMMM")).toBe(month({ month: "long" }));
     expect(date.format("MMM")).toBe(month({ month: "short" }));
     // NOTE: The names a language uses with a day (Russian's genitive, Czech's).
-    expect(date.format("D MMMM")).toBe(
-      `${date.date()} ${month({ month: "long", day: "numeric" })}`
-    );
-    expect(date.format("D MMM")).toBe(
-      `${date.date()} ${month({ month: "short", day: "numeric" })}`
-    );
+    expect(date.format("D MMMM")).toBe(`${date.day} ${month({ month: "long", day: "numeric" })}`);
+    expect(date.format("D MMM")).toBe(`${date.day} ${month({ month: "short", day: "numeric" })}`);
     expect(date.format("[x] MMMM [y]")).toBe(`x ${month({ month: "long" })} y`);
   });
 
@@ -820,7 +818,7 @@ describe("Parsing", () => {
         utc: true,
       }).tz(zoneOf(tz), true),
     ]) {
-      expect(parsed.chronology()).toBe(id);
+      expect(parsed.calendarId).toBe(id);
       expect(parsed.format("YYYY-MM-DD HH:mm:ss.SSS")).toBe(text);
     }
 
@@ -830,8 +828,8 @@ describe("Parsing", () => {
         format: "YYYY-MM-DD HH:mm:ss.SSS",
         chronology: id,
         zone: tz,
-      }).date()
-    ).toBe(date.date());
+      }).day
+    ).toBe(date.day);
   });
 
   it("should read overflowing months and dates of the calendar", () => {
@@ -862,18 +860,14 @@ describe("Parsing", () => {
 
 describe("chronology()", () => {
   it("should be ISO by default and name the calendar of an instance", () => {
-    expect(yuga().chronology()).toBe("iso8601");
-    expect(yuga().chronology("persian").chronology()).toBe("persian");
-    expect(yuga().chronology("gregory").chronology()).toBe("gregory");
-    expect(yuga().chronology("islamicc").chronology()).toBe("islamic-civil");
-    expect(
-      yuga()
-        .chronology(<base.Chronology>"PERSIAN")
-        .chronology()
-    ).toBe("persian");
-    expect(yuga().chronology("persian").chronology("iso8601").chronology()).toBe("iso8601");
-    expect(yuga().locale("fa-IR-u-ca-persian").chronology()).toBe("persian");
-    expect(yuga().locale("en-u-ca-bogus").chronology()).toBe("iso8601");
+    expect(yuga().calendarId).toBe("iso8601");
+    expect(yuga().chronology("persian").calendarId).toBe("persian");
+    expect(yuga().chronology("gregory").calendarId).toBe("gregory");
+    expect(yuga().chronology("islamicc").calendarId).toBe("islamic-civil");
+    expect(yuga().chronology(<base.Chronology>"PERSIAN").calendarId).toBe("persian");
+    expect(yuga().chronology("persian").chronology("iso8601").calendarId).toBe("iso8601");
+    expect(yuga().locale("fa-IR-u-ca-persian").calendarId).toBe("persian");
+    expect(yuga().locale("en-u-ca-bogus").calendarId).toBe("iso8601");
   });
 
   // NOTE: Ids Temporal returns as they are skip it (see `canonical`), the others are Temporal's:
@@ -907,12 +901,14 @@ describe("chronology()", () => {
     async (id, expected) => {
       const date = yuga.utc("2024-03-20").locale("fa").chronology(id);
 
-      expect([date.chronology(), date.locale()]).toEqual([expected, "fa"]);
-      expect(date.chronology(id).chronology()).toBe(expected);
-      expect(yuga.utc("2024-03-20").locale(`de-u-nu-latn-ca-${id}`).locale()).toBe("de-u-nu-latn");
-      expect(yuga.utc("2024-03-20").locale(`de-u-nu-latn-ca-${id}`).chronology()).toBe(expected);
-      expect(yuga("2024-01-01", { chronology: id }).chronology()).toBe(expected);
-      expect(yuga("2024-01-01", { locale: `de-u-ca-${id}` }).chronology()).toBe(expected);
+      expect([date.calendarId, date.localeName]).toEqual([expected, "fa"]);
+      expect(date.chronology(id).calendarId).toBe(expected);
+      expect(yuga.utc("2024-03-20").locale(`de-u-nu-latn-ca-${id}`).localeName).toBe(
+        "de-u-nu-latn"
+      );
+      expect(yuga.utc("2024-03-20").locale(`de-u-nu-latn-ca-${id}`).calendarId).toBe(expected);
+      expect(yuga("2024-01-01", { chronology: id }).calendarId).toBe(expected);
+      expect(yuga("2024-01-01", { locale: `de-u-ca-${id}` }).calendarId).toBe(expected);
       expect(yuga.chronology(id).chronology()).toBe(expected);
       expect(yuga.chronology()).toBe("iso8601");
       expect((await yuga.locale(`fr-u-ca-${id}`)).locale()).toBe("fr");
@@ -927,26 +923,22 @@ describe("chronology()", () => {
       const date = yuga.utc("2024-03-20").locale("fa").chronology("hebrew");
 
       expect(date.chronology(id).isValid()).toBe(true);
-      expect(date.chronology(id).chronology()).toBe("hebrew");
+      expect(date.chronology(id).calendarId).toBe("hebrew");
       expect(date.chronology(id).valueOf()).toBe(date.valueOf());
-      expect(yuga().locale("fa").chronology(id).chronology()).toBe("iso8601");
+      expect(yuga().locale("fa").chronology(id).calendarId).toBe("iso8601");
       expect(yuga.chronology(id)).toBe(yuga);
-      expect(yuga("2024-01-01", { chronology: id }).chronology()).toBe("iso8601");
+      expect(yuga("2024-01-01", { chronology: id }).calendarId).toBe("iso8601");
       // NOTE: `"u-ca-persian"` and `"persian "` make another tag, with a calendar of their own.
       const tag = /^[a-z]*$/i.test(id) ? `en-u-ca-${id}` : "en";
 
-      expect(date.locale(tag).chronology()).toBe("hebrew");
+      expect(date.locale(tag).calendarId).toBe("hebrew");
     }
   );
 
   // NOTE: `Intl`'s old spellings no engine's Temporal reads (V8, SpiderMonkey, JavaScriptCore), they
   // aren't ids of the types either.
   it.each(["islamic", "islamic-rgsa"])("should ignore %s, an id no engine reads", (id) => {
-    expect(
-      yuga()
-        .chronology(<base.Chronology>id)
-        .chronology()
-    ).toBe("iso8601");
+    expect(yuga().chronology(<base.Chronology>id).calendarId).toBe("iso8601");
     expect(yuga.chronology(<base.Chronology>id)).toBe(yuga);
   });
 
@@ -956,32 +948,26 @@ describe("chronology()", () => {
         .chronology(<base.Chronology>"bogus")
         .isValid()
     ).toBe(true);
-    expect(
-      yuga()
-        .chronology(<base.Chronology>"bogus")
-        .chronology()
-    ).toBe("iso8601");
+    expect(yuga().chronology(<base.Chronology>"bogus").calendarId).toBe("iso8601");
     expect(yuga.chronology(<base.Chronology>"bogus")).toBe(yuga);
     // NOTE: The option of a config is ignored, the parsed instance's or the factory's one stays.
-    expect(yuga("2024-01-01", { chronology: <base.Chronology>"bogus" }).chronology()).toBe(
-      "iso8601"
-    );
+    expect(yuga("2024-01-01", { chronology: <base.Chronology>"bogus" }).calendarId).toBe("iso8601");
     expect(
       yuga(yuga().chronology("persian"), {
         chronology: <base.Chronology>"bogus",
-      }).chronology()
+      }).calendarId
     ).toBe("persian");
   });
 
   it("should keep the locale and its other parts apart from the calendar", () => {
     const date = yuga().locale("de").chronology("hebrew");
 
-    expect(date.locale()).toBe("de");
-    expect(date.chronology("persian").locale()).toBe("de");
-    expect(date.chronology("iso8601").locale()).toBe("de");
-    expect(yuga().locale("en-u-nu-latn").chronology("persian").locale()).toBe("en-u-nu-latn");
-    expect(yuga().locale("en-u-nu-latn-ca-persian").locale()).toBe("en-u-nu-latn");
-    expect(yuga().locale("en-u-nu-latn-ca-persian").chronology()).toBe("persian");
+    expect(date.localeName).toBe("de");
+    expect(date.chronology("persian").localeName).toBe("de");
+    expect(date.chronology("iso8601").localeName).toBe("de");
+    expect(yuga().locale("en-u-nu-latn").chronology("persian").localeName).toBe("en-u-nu-latn");
+    expect(yuga().locale("en-u-nu-latn-ca-persian").localeName).toBe("en-u-nu-latn");
+    expect(yuga().locale("en-u-nu-latn-ca-persian").calendarId).toBe("persian");
     expect(yuga.locales["de-u-ca-hebrew"]).toBeUndefined();
   });
 
@@ -999,8 +985,8 @@ describe("chronology()", () => {
 
     const date = yuga().locale("custom-calendar").chronology("persian");
 
-    expect(date.locale()).toBe("custom-calendar");
-    expect(date.startOf("week").day()).toBe(3);
+    expect(date.localeName).toBe("custom-calendar");
+    expect(date.startOf("week").dayOfWeek).toBe(3);
   });
 
   it("should keep the calendar through every method that returns an instance", () => {
@@ -1022,7 +1008,7 @@ describe("chronology()", () => {
       date.locale("fr"),
       date.locale("custom-kept"),
       yuga(date),
-      date.year(1400),
+      date.set("year", 1400),
     ])
       expect(other.chronology()).toBe("persian");
   });
@@ -1037,8 +1023,8 @@ describe("chronology()", () => {
     expect(persian.chronology()).toBe("persian");
     expect(persian.locale()).toBe("en");
     expect(persian.utc("2024-03-20").format("YYYY-MM-DD")).toBe("1403-01-01");
-    expect(persian.utc("2024-03-20").chronology()).toBe("persian");
-    expect(persian.utc(0).year()).toBe(1348);
+    expect(persian.utc("2024-03-20").calendarId).toBe("persian");
+    expect(persian.utc(0).year).toBe(1348);
     // NOTE: The factory it was made from is as it was.
     expect(yuga.chronology()).toBe("iso8601");
     expect(yuga.utc("2024-03-20").format("YYYY-MM-DD")).toBe("2024-03-20");
@@ -1070,18 +1056,18 @@ describe("chronology()", () => {
       zone: "UTC",
     });
 
-    expect(date.locale()).toBe("fr");
-    expect(date.chronology()).toBe("persian");
-    expect(yuga(date).chronology()).toBe("persian");
-    expect(yuga(date, { chronology: "hebrew" }).chronology()).toBe("hebrew");
+    expect(date.localeName).toBe("fr");
+    expect(date.calendarId).toBe("persian");
+    expect(yuga(date).calendarId).toBe("persian");
+    expect(yuga(date, { chronology: "hebrew" }).calendarId).toBe("hebrew");
     // NOTE: A language keeps the parsed instance's calendar, a locale tag with one sets it.
-    expect(yuga(date, { locale: "en" }).chronology()).toBe("persian");
-    expect(yuga(date, { locale: "en" }).locale()).toBe("en");
-    expect(yuga(date, { locale: "he-u-ca-hebrew" }).chronology()).toBe("hebrew");
+    expect(yuga(date, { locale: "en" }).calendarId).toBe("persian");
+    expect(yuga(date, { locale: "en" }).localeName).toBe("en");
+    expect(yuga(date, { locale: "he-u-ca-hebrew" }).calendarId).toBe("hebrew");
     // NOTE: The `chronology` of the config wins over the locale's.
-    expect(yuga(date, { locale: "he-u-ca-hebrew", chronology: "roc" }).chronology()).toBe("roc");
-    expect(yuga("2024-03-20", { chronology: "iso8601", utc: true }).chronology()).toBe("iso8601");
-    expect(yuga("2024-03-20", "YYYY-MM-DD", "he-u-ca-hebrew").chronology()).toBe("hebrew");
+    expect(yuga(date, { locale: "he-u-ca-hebrew", chronology: "roc" }).calendarId).toBe("roc");
+    expect(yuga("2024-03-20", { chronology: "iso8601", utc: true }).calendarId).toBe("iso8601");
+    expect(yuga("2024-03-20", "YYYY-MM-DD", "he-u-ca-hebrew").calendarId).toBe("hebrew");
   });
 });
 
@@ -1090,27 +1076,27 @@ describe("A language switch keeps the calendar", () => {
     const date = yuga.utc("2024-05-15").chronology("hebrew");
     const he = date.locale("he");
 
-    expect(he.locale()).toBe("he");
-    expect(he.chronology()).toBe("hebrew");
+    expect(he.localeName).toBe("he");
+    expect(he.calendarId).toBe("hebrew");
     expect(he.format("D MMMM YYYY")).toBe("7 אייר 5784");
     expect(he.valueOf()).toBe(date.valueOf());
     expect(yuga.utc("2024-05-15").locale("he").chronology("hebrew").format("D MMMM YYYY")).toBe(
       he.format("D MMMM YYYY")
     );
-    expect(date.locale("fr").locale("de").chronology()).toBe("hebrew");
-    expect(date.locale("de-u-nu-latn").locale()).toBe("de-u-nu-latn");
-    expect(date.locale("de-u-nu-latn").chronology()).toBe("hebrew");
+    expect(date.locale("fr").locale("de").calendarId).toBe("hebrew");
+    expect(date.locale("de-u-nu-latn").localeName).toBe("de-u-nu-latn");
+    expect(date.locale("de-u-nu-latn").calendarId).toBe("hebrew");
     expect(date.locale("fa").format("YYYY-MM-DD")).toBe("5784-09-07");
   });
 
   it("should set the calendar a locale tag names", () => {
     const date = yuga.utc("2024-05-15").chronology("hebrew");
 
-    expect(date.locale("he-u-ca-persian").chronology()).toBe("persian");
-    expect(date.locale("he-u-ca-gregory").chronology()).toBe("gregory");
-    expect(date.locale("he-u-ca-iso8601").chronology()).toBe("iso8601");
-    expect(date.locale("he-u-ca-iso8601").locale()).toBe("he");
-    expect(date.chronology("iso8601").locale("he").chronology()).toBe("iso8601");
+    expect(date.locale("he-u-ca-persian").calendarId).toBe("persian");
+    expect(date.locale("he-u-ca-gregory").calendarId).toBe("gregory");
+    expect(date.locale("he-u-ca-iso8601").calendarId).toBe("iso8601");
+    expect(date.locale("he-u-ca-iso8601").localeName).toBe("he");
+    expect(date.chronology("iso8601").locale("he").calendarId).toBe("iso8601");
   });
 
   it("should keep the calendar for a custom locale and an unknown one", () => {
@@ -1127,17 +1113,17 @@ describe("A language switch keeps the calendar", () => {
       },
     });
 
-    expect(date.locale("custom-kept").locale()).toBe("custom-kept");
+    expect(date.locale("custom-kept").localeName).toBe("custom-kept");
     expect(date.locale("custom-kept").format("YYYY-MM-DD")).toBe("1403-01-01");
     // NOTE: An unknown locale keeps the instance's, and its calendar.
-    expect(date.locale("x-bogus-!").locale()).toBe("en");
-    expect(date.locale("x-bogus-!").chronology()).toBe("persian");
+    expect(date.locale("x-bogus-!").localeName).toBe("en");
+    expect(date.locale("x-bogus-!").calendarId).toBe("persian");
   });
 
   it("should keep the calendar of the factory", async () => {
     const persian = yuga.chronology("persian");
 
-    expect(persian.utc("2024-03-20").locale("fa").chronology()).toBe("persian");
+    expect(persian.utc("2024-03-20").locale("fa").calendarId).toBe("persian");
     expect(persian("2024-03-20", { locale: "fa", utc: true }).format("YYYY-MM-DD")).toBe(
       "1403-01-01"
     );
@@ -1149,15 +1135,15 @@ describe("A language switch keeps the calendar", () => {
     const date = yuga.utc("2024-05-15").chronology("hebrew");
     const persian = yuga.chronology("persian");
 
-    expect(persian(date, { locale: "he" }).chronology()).toBe("hebrew");
-    expect(persian(date, { locale: "he", chronology: "persian" }).chronology()).toBe("persian");
-    expect(persian("2024-05-15", { locale: "he" }).chronology()).toBe("persian");
+    expect(persian(date, { locale: "he" }).calendarId).toBe("hebrew");
+    expect(persian(date, { locale: "he", chronology: "persian" }).calendarId).toBe("persian");
+    expect(persian("2024-05-15", { locale: "he" }).calendarId).toBe("persian");
   });
 
   it("should leave ISO instances as they were", async () => {
-    expect(yuga().locale("he").locale()).toBe("he");
-    expect(yuga().locale("fa").chronology()).toBe("iso8601");
-    expect(yuga("2024-05-15", { locale: "fr" }).locale()).toBe("fr");
+    expect(yuga().locale("he").localeName).toBe("he");
+    expect(yuga().locale("fa").calendarId).toBe("iso8601");
+    expect(yuga("2024-05-15", { locale: "fr" }).localeName).toBe("fr");
     expect((await yuga.locale("de")).locale()).toBe("de");
     expect((await yuga.locale("de")).chronology()).toBe("iso8601");
   });
@@ -1174,19 +1160,19 @@ describe("ISO instances", () => {
       for (const calendar of <const>["iso8601", "gregory"]) {
         const other = date.chronology(calendar);
 
-        expect([other.year(), other.month(), other.date(), other.daysInMonth()]).toEqual([
-          date.year(),
-          date.month(),
-          date.date(),
-          date.daysInMonth(),
+        expect([other.year, other.month, other.day, other.daysInMonth]).toEqual([
+          date.year,
+          date.month - 1,
+          date.day,
+          date.daysInMonth,
         ]);
-        expect(other.monthCode()).toBe(`M${String(date.month() + 1).padStart(2, "0")}`);
-        expect(other.dayOfYear()).toBe(date.dayOfYear());
+        expect(other.monthCode).toBe(`M${String(date.month - 1 + 1).padStart(2, "0")}`);
+        expect(other.dayOfYear).toBe(date.dayOfYear);
         expect(other.isLeapYear()).toBe(date.isLeapYear());
         expect(+other.add(amount, unit)).toBe(+date.add(amount, unit));
         expect(+other.startOf(unit)).toBe(+date.startOf(unit));
         expect(+other.endOf(unit)).toBe(+date.endOf(unit));
-        expect(+other.set("month", 3)).toBe(+date.set("month", 3));
+        expect(+other.set("month", 4)).toBe(+date.set("month", 4));
         expect(other.toPlainDate()!.toString()).toBe(date.toPlainDate()!.toString());
         expect(String(other)).toBe(String(date));
       }
@@ -1197,7 +1183,7 @@ describe("ISO instances", () => {
     for (const calendar of <const>["persian", "hebrew", "iso8601"]) {
       const invalid = yuga("garbage").chronology(calendar);
 
-      expect([invalid.isValid(), invalid.year(), invalid.date(), invalid.daysInMonth()]).toEqual([
+      expect([invalid.isValid(), invalid.year, invalid.day, invalid.daysInMonth]).toEqual([
         false,
         NaN,
         NaN,
@@ -1212,7 +1198,7 @@ describe("ISO instances", () => {
         false,
       ]);
       expect(invalid.isLeapYear()).toBe(false);
-      expect(invalid.dayOfYear()).toBe(NaN);
+      expect(invalid.dayOfYear).toBe(NaN);
       expect(invalid.format()).toBe("Invalid Date");
       expect(invalid.toPlainDate()).toBeNull();
     }
@@ -1227,7 +1213,7 @@ describe("The ends of the range of dates", () => {
 
         expect(+date).toBe(edge);
         expect(date.isValid()).toBe(true);
-        expect(date.year()).toBe(zonedOf(edge, undefined, calendar).year);
+        expect(date.year).toBe(zonedOf(edge, undefined, calendar).year);
         // NOTE: Past the range of dates, `Temporal` throws and the result is invalid.
         expect(date.add(1, "month").isValid()).toBe(edge < 0);
         expect(date.add(1, "day").isValid()).toBe(edge < 0);
@@ -1247,14 +1233,14 @@ describe("The ends of the range of dates", () => {
       "indian",
     ]) {
       const date = yuga.tz(-8.64e15, "UTC").chronology(calendar);
-      const own = date.date();
+      const own = date.day;
 
-      expect(+date.set("date", own)).toBe(-8.64e15);
-      expect(+date.set("date", own + 1)).toBe(-8.64e15 + 864e5);
-      expect(+date.set("date", own + 115_763 - date.date())).toBe(+date.add(115_763 - own, "day"));
+      expect(+date.set("day", own)).toBe(-8.64e15);
+      expect(+date.set("day", own + 1)).toBe(-8.64e15 + 864e5);
+      expect(+date.set("day", own + 115_763 - date.day)).toBe(+date.add(115_763 - own, "day"));
       // A day before the earliest epoch.
-      expect(date.set("date", own - 1).isValid()).toBe(false);
-      expect(date.set("date", 1).isValid()).toBe(false);
+      expect(date.set("day", own - 1).isValid()).toBe(false);
+      expect(date.set("day", 1).isValid()).toBe(false);
     }
   });
 
@@ -1264,22 +1250,22 @@ describe("The ends of the range of dates", () => {
     // arithmetic calendars, and invalid where it is before it.
     for (const calendar of <base.Chronology[]>["chinese", "dangi"]) {
       const date = yuga.tz(-8.64e15, "UTC").chronology(calendar);
-      const own = date.date();
+      const own = date.day;
 
-      expect(+date.set("date", own)).toBe(-8.64e15);
-      expect(+date.set("date", own + 1)).toBe(-8.64e15 + 864e5);
-      expect(+date.set("date", 30)).toBe(-8.64e15 + (30 - own) * 864e5);
-      expect(+date.set("date", 1000)).toBe(+date.add(1000 - own, "day"));
-      expect(date.set("date", 1000).date()).toBe(date.add(1000 - own, "day").date());
+      expect(+date.set("day", own)).toBe(-8.64e15);
+      expect(+date.set("day", own + 1)).toBe(-8.64e15 + 864e5);
+      expect(+date.set("day", 30)).toBe(-8.64e15 + (30 - own) * 864e5);
+      expect(+date.set("day", 1000)).toBe(+date.add(1000 - own, "day"));
+      expect(date.set("day", 1000).day).toBe(date.add(1000 - own, "day").day);
       // The first of the month is before the range (the day numbers of the earliest date and of the
       // range's first day are 1 apart).
-      expect(date.set("date", 1).isValid()).toBe(-1e8 - (own - 1) >= -100000001);
+      expect(date.set("day", 1).isValid()).toBe(-1e8 - (own - 1) >= -100000001);
       // A day before the earliest epoch.
-      expect(date.set("date", own - 1).isValid()).toBe(false);
-      expect(+date.set("month", date.month())).toBe(-8.64e15);
-      expect(date.set("month", date.month()).date()).toBe(own);
-      expect(+date.set("year", date.year())).toBe(-8.64e15);
-      expect(date.set("month", date.month() - 1).isValid()).toBe(false);
+      expect(date.set("day", own - 1).isValid()).toBe(false);
+      expect(+date.set("month", date.month - 1 + 1)).toBe(-8.64e15);
+      expect(date.set("month", date.month - 1 + 1).day).toBe(own);
+      expect(+date.set("year", date.year)).toBe(-8.64e15);
+      expect(date.set("month", date.month - 1 - 1 + 1).isValid()).toBe(false);
     }
   });
 
@@ -1305,17 +1291,17 @@ describe("The ends of the range of dates", () => {
 
       // A month's first day is the 1st.
       expect(read(firsts[1]!).day).toBe(1);
-      expect(date.year()).toBe(earliest.year);
-      expect(date.month()).toBe(earliest.month - 1);
+      expect(date.year).toBe(earliest.year);
+      expect(date.month - 1).toBe(earliest.month - 1);
 
       // The months from the earliest date's, 13 more (a year has 12 or 13).
       for (let at = 0; at <= 13; at++) {
-        const set = date.set("month", date.month() + at);
+        const set = date.set("month", date.month - 1 + at + 1);
 
-        expect(+set).toBe((firsts[at]! + date.date() - 1) * 864e5);
-        const zoned = read(firsts[at]! + date.date() - 1);
+        expect(+set).toBe((firsts[at]! + date.day - 1) * 864e5);
+        const zoned = read(firsts[at]! + date.day - 1);
 
-        expect([set.year(), set.month() + 1, set.date()]).toEqual([
+        expect([set.year, set.month - 1 + 1, set.day]).toEqual([
           zoned.year,
           zoned.month,
           zoned.day,
@@ -1325,7 +1311,7 @@ describe("The ends of the range of dates", () => {
         for (const day of [1, 17, 29, 30]) {
           const result = firsts[at]! + day - 1;
 
-          expect(+set.set("date", day)).toBe(result >= -1e8 ? result * 864e5 : NaN);
+          expect(+set.set("day", day)).toBe(result >= -1e8 ? result * 864e5 : NaN);
         }
       }
     }
@@ -1335,9 +1321,9 @@ describe("The ends of the range of dates", () => {
     for (const calendar of <base.Chronology[]>["chinese", "dangi"]) {
       const date = yuga.tz(8.64e15, "UTC").chronology(calendar);
 
-      expect(+date.set("date", date.date())).toBe(8.64e15);
-      expect(date.set("date", date.date() + 1).isValid()).toBe(false);
-      expect(date.set("month", date.month() + 1).isValid()).toBe(false);
+      expect(+date.set("day", date.day)).toBe(8.64e15);
+      expect(date.set("day", date.day + 1).isValid()).toBe(false);
+      expect(date.set("month", date.month - 1 + 1 + 1).isValid()).toBe(false);
     }
   });
 
@@ -1347,7 +1333,7 @@ describe("The ends of the range of dates", () => {
       .toZonedDateTimeISO(zoneOf(undefined))
       .withCalendar("chinese");
 
-    expect([first.year(), first.month() + 1, first.date()]).toEqual([
+    expect([first.year, first.month - 1 + 1, first.day]).toEqual([
       zoned.year,
       zoned.month,
       zoned.day,
@@ -1369,15 +1355,21 @@ describe("The ends of the range of dates", () => {
     () => {
       const last = yuga(8.64e15 - 1).chronology("chinese");
 
-      expect(last.format("MMMM|MMM|N|NNNN")).toBe(`${last.month() + 1}|${last.month() + 1}||`);
+      expect(last.format("MMMM|MMM|N|NNNN")).toBe(`${last.month - 1 + 1}|${last.month - 1 + 1}||`);
     }
   );
 
   it("should be invalid for years Temporal's calendars can't have", () => {
-    expect(yuga.utc(8.64e15).chronology("persian").year(1e9).isValid()).toBe(false);
-    expect(yuga.utc(0).chronology("persian").year(NaN).isValid()).toBe(false);
-    expect(yuga.utc(0).chronology("persian").month(NaN).isValid()).toBe(false);
-    expect(yuga.utc(0).chronology("persian").date(Infinity).isValid()).toBe(false);
+    expect(yuga.utc(8.64e15).chronology("persian").set("year", 1e9).isValid()).toBe(false);
+    expect(yuga.utc(0).chronology("persian").set("year", NaN).isValid()).toBe(false);
+    expect(
+      yuga
+        .utc(0)
+        .chronology("persian")
+        .set("month", NaN + 1)
+        .isValid()
+    ).toBe(false);
+    expect(yuga.utc(0).chronology("persian").set("day", Infinity).isValid()).toBe(false);
   });
 });
 
@@ -1393,21 +1385,21 @@ describe("Setting and moving", () => {
   it("should start and end a date like a day in another calendar", () => {
     const date = yuga.utc("2024-05-15T10:00:00").chronology("persian");
 
-    expect(+date.startOf("date")).toBe(+date.startOf("day"));
-    expect(+date.endOf("date")).toBe(+date.endOf("day"));
+    expect(+date.startOf("day")).toBe(+date.startOf("day"));
+    expect(+date.endOf("day")).toBe(+date.endOf("day"));
   });
 
   it("should overflow dates, months and times the same as Date", () => {
     const date = yuga.utc("2024-03-20T10:20:30").chronology("persian");
 
     // NOTE: Esfand has 29 or 30 days, Farvardin 31.
-    expect(date.date(32).format("YYYY-MM-DD")).toBe("1403-02-01");
-    expect(date.date(0).format("YYYY-MM-DD")).toBe("1402-12-29");
-    expect(date.month(12).format("YYYY-MM-DD")).toBe("1404-01-01");
-    expect(date.month(-1).format("YYYY-MM-DD")).toBe("1402-12-01");
-    expect(date.hour(30).format("YYYY-MM-DD HH")).toBe("1403-01-02 06");
-    expect(date.date(1.9).date()).toBe(1);
-    expect(date.set("month", 1.5).month()).toBe(1);
+    expect(date.set("day", 32).format("YYYY-MM-DD")).toBe("1403-02-01");
+    expect(date.set("day", 0).format("YYYY-MM-DD")).toBe("1402-12-29");
+    expect(date.set("month", 13).format("YYYY-MM-DD")).toBe("1404-01-01");
+    expect(date.set("month", 0).format("YYYY-MM-DD")).toBe("1402-12-01");
+    expect(date.set("hour", 30).format("YYYY-MM-DD HH")).toBe("1403-01-02 06");
+    expect(date.set("day", 1.9).date()).toBe(1);
+    expect(date.set("month", 2.5).month).toBe(2);
   });
 
   it("should clamp the date when adding months and years", () => {
@@ -1432,12 +1424,12 @@ describe("Setting and moving", () => {
   it("should set the day of the week and the quarter in the calendar", () => {
     const date = yuga.utc("2024-03-20T10:20:30").chronology("persian");
 
-    expect(date.quarter()).toBe(1);
-    expect(date.quarter(3).format("YYYY-MM-DD")).toBe("1403-07-01");
+    expect(date.quarter).toBe(1);
+    expect(date.set("quarter", 3).format("YYYY-MM-DD")).toBe("1403-07-01");
     expect(date.day(0).format("YYYY-MM-DD")).toBe("1402-12-27");
     expect(date.set("week", 1).isValid()).toBe(true);
-    expect(date.dayOfYear(40).format("YYYY-MM-DD")).toBe("1403-02-09");
-    expect(date.dayOfYear()).toBe(1);
+    expect(date.set("dayOfYear", 40).format("YYYY-MM-DD")).toBe("1403-02-09");
+    expect(date.dayOfYear).toBe(1);
   });
 
   it("should keep the wall clock across DST, and the time zone's rules", () => {
@@ -1447,7 +1439,7 @@ describe("Setting and moving", () => {
     // NOTE: 02:30 doesn't exist on March 10th, it moves forward.
     expect(date.add(2, "day").format("YYYY-MM-DD HH:mm Z")).toBe("1402-12-20 03:30 -04:00");
     expect(date.add(3, "day").format("YYYY-MM-DD HH:mm Z")).toBe("1402-12-21 02:30 -04:00");
-    expect(date.set("date", 20).format("HH:mm Z")).toBe("03:30 -04:00");
+    expect(date.set("day", 20).format("HH:mm Z")).toBe("03:30 -04:00");
     expect(date.startOf("day").format("HH:mm Z")).toBe("00:00 -05:00");
     expect(date.tz("Asia/Tokyo", true).format("YYYY-MM-DD HH:mm Z")).toBe(
       "1402-12-18 02:30 +09:00"
@@ -1459,7 +1451,7 @@ describe("Setting and moving", () => {
     const second = yuga.tz("2024-11-03T06:30:00Z", "America/New_York").chronology("persian");
 
     expect(second.format("HH:mm Z")).toBe("01:30 -05:00");
-    expect(second.minute(0).format("HH:mm Z")).toBe("01:00 -05:00");
+    expect(second.set("minute", 0).format("HH:mm Z")).toBe("01:00 -05:00");
   });
 });
 
@@ -1477,7 +1469,7 @@ type Instance = ReturnType<typeof yuga>;
  */
 const addedByTemporal = (instance: Instance, months: number): number[] => {
   try {
-    const zoned = zonedOf(+instance, instance.tz(), instance.chronology());
+    const zoned = zonedOf(+instance, instance.timeZoneId, instance.calendarId);
     const { year, month, day } = zoned.toPlainDate().add({ months });
     const at = (offset: "ignore" | "prefer") => {
       try {
@@ -1522,13 +1514,15 @@ const isLunar = (id: base.Chronology): boolean => {
  */
 const inLeapMonth = (instance: Instance): Instance => {
   try {
-    const zoned = zonedOf(+instance, instance.tz(), instance.chronology());
+    const zoned = zonedOf(+instance, instance.timeZoneId, instance.calendarId);
 
     for (let months = 0; months < 40; months++) {
       const moved = zoned.add({ months });
 
       if (moved.monthCode.endsWith("L"))
-        return yuga(moved.epochMilliseconds).tz(instance.tz()).chronology(instance.chronology());
+        return yuga(moved.epochMilliseconds)
+          .tz(instance.timeZoneId)
+          .chronology(instance.calendarId);
     }
   } catch {
     // NOTE: Past the range of dates.
@@ -1584,12 +1578,13 @@ const isoOfDays = (days: number): { year: number; month: number; day: number } =
  */
 const onDayOfMonth = (instance: Instance, days: number, offset: "ignore" | "prefer"): number => {
   try {
-    const iso = zonedOf(+instance, instance.tz(), instance.chronology()).withCalendar("iso8601");
+    const iso = zonedOf(+instance, instance.timeZoneId, instance.calendarId).withCalendar(
+      "iso8601"
+    );
 
-    return iso.with(
-      isoOfDays(daysOfIso(iso.year, iso.month, iso.day) - instance.date() + 1 + days),
-      { offset }
-    ).epochMilliseconds;
+    return iso.with(isoOfDays(daysOfIso(iso.year, iso.month, iso.day) - instance.day + 1 + days), {
+      offset,
+    }).epochMilliseconds;
   } catch {
     return NaN;
   }
@@ -1601,7 +1596,7 @@ const onDayOfMonth = (instance: Instance, days: number, offset: "ignore" | "pref
  */
 const canAddMonth = (instance: Instance): boolean => {
   try {
-    zonedOf(+instance, instance.tz(), instance.chronology()).toPlainDate().add({ months: 1 });
+    zonedOf(+instance, instance.timeZoneId, instance.calendarId).toPlainDate().add({ months: 1 });
 
     return true;
   } catch {
@@ -1620,7 +1615,7 @@ const expectedMoved = (id: string, instance: Instance, months: number): number[]
     moonCalendars.has(<base.Chronology>id) && (Number.isNaN(expected) || !canAddMonth(instance))
       ? onDayOfMonth(
           instance,
-          Math.round(months * 29.530588853) + Math.min(instance.date(), 29) - 1,
+          Math.round(months * 29.530588853) + Math.min(instance.day, 29) - 1,
           index ? "prefer" : "ignore"
         )
       : expected
@@ -1651,11 +1646,13 @@ describe.each(<base.Chronology[]>["chinese", "dangi", "islamic-umalqura", "persi
       let instance = yuga(at).tz(zoneId).chronology(id);
 
       if (leap && /chinese|dangi/.test(id)) instance = inLeapMonth(instance);
-      if (day) instance = instance.date(Math.min(day, instance.daysInMonth()));
+      if (day) instance = instance.set("day", Math.min(day, instance.daysInMonth));
 
       const months = how === "quarter" ? value * 3 : value;
       const moved =
-        how === "set" ? instance.month(instance.month() + value) : instance.add(value, how);
+        how === "set"
+          ? instance.set("month", instance.month - 1 + value + 1)
+          : instance.add(value, how);
 
       expect(+moved).toBe(expectedMoved(id, instance, months)[+(how === "set")]);
     });
@@ -1674,7 +1671,9 @@ describe.each(<base.Chronology[]>["chinese", "dangi", "islamic-umalqura", "persi
           const start = yuga(at).tz(zoneId).chronology(id);
           const far = Math.round((-2 * at) / 864e5 / mean);
 
-          for (const instance of [1, 15, 29, 30].map((day) => start.date(day)).concat(start)) {
+          for (const instance of [1, 15, 29, 30]
+            .map((day) => start.set("day", day))
+            .concat(start)) {
             if (!instance.isValid()) continue;
 
             for (const months of [-1, 1, far - 1, far, far + 1]) {
@@ -1706,7 +1705,7 @@ describe("Differences", () => {
     numRuns: 100,
   })("should count the calendar's months", (a, b, unit) => {
     const [from, to] = [yuga.utc(a).chronology("persian"), yuga.utc(b).chronology("persian")];
-    const months = (to.year() - from.year()) * 12 + (to.month() - from.month());
+    const months = (to.year - from.year) * 12 + (to.month - 1 - (from.month - 1));
     const size = { M: 1, q: 3, y: 12 }[<"M" | "q" | "y">unit];
 
     if (size)
@@ -1731,9 +1730,9 @@ describe("Locale data", () => {
       (<Intl.Locale & { getWeekInfo(): { firstDay: number } }>new Intl.Locale("fa")).getWeekInfo()
         .firstDay % 7;
 
-    expect(date.startOf("week").day()).toBe(first);
+    expect(date.startOf("week").dayOfWeek % 7).toBe(first);
     expect(date.startOf("week").format("YYYY-MM-DD")).toBe(
-      date.subtract((date.day() - first + 7) % 7, "day").format("YYYY-MM-DD")
+      date.subtract(((date.dayOfWeek % 7) - first + 7) % 7, "day").format("YYYY-MM-DD")
     );
     expect(date.format("dddd")).toBe(
       new Intl.DateTimeFormat("fa", {
@@ -1834,8 +1833,8 @@ const spansInCalendars = (call: () => void): string[] => {
 
 describe("Never throws", () => {
   it("should have no day of the year for an invalid Chinese instance", () => {
-    expect(yuga(NaN).chronology("chinese").dayOfYear()).toBeNaN();
-    expect(yuga("nope", { chronology: "chinese" }).dayOfYear()).toBeNaN();
+    expect(yuga(NaN).chronology("chinese").dayOfYear).toBeNaN();
+    expect(yuga("nope", { chronology: "chinese" }).dayOfYear).toBeNaN();
   });
 
   it.each(<[string, string][]>[
@@ -1849,18 +1848,18 @@ describe("Never throws", () => {
     const instance = yuga("2024-05-15T10:00:00").tz("Asia/Tokyo").locale("fr").chronology("hebrew");
 
     expect(instance.chronology(calendar).valueOf()).toBe(instance.valueOf());
-    expect(instance.chronology(calendar).chronology()).toBe("hebrew");
-    expect(instance.chronology(calendar).tz()).toBe("Asia/Tokyo");
-    expect(instance.chronology(calendar).locale()).toBe("fr");
+    expect(instance.chronology(calendar).calendarId).toBe("hebrew");
+    expect(instance.chronology(calendar).timeZoneId).toBe("Asia/Tokyo");
+    expect(instance.chronology(calendar).localeName).toBe("fr");
     // NOTE: No locale is the getter.
-    expect(instance.locale(id || "de").chronology()).toBe("hebrew");
+    expect(instance.locale(id || "de").calendarId).toBe("hebrew");
     expect(yuga.chronology(calendar)).toBe(yuga);
 
     const persian = yuga.chronology("persian");
 
     expect(persian.chronology(calendar)).toBe(persian);
-    expect(persian("2024-01-01", { chronology: calendar }).chronology()).toBe("persian");
-    expect(yuga("2024-01-01", { chronology: calendar }).chronology()).toBe("iso8601");
+    expect(persian("2024-01-01", { chronology: calendar }).calendarId).toBe("persian");
+    expect(yuga("2024-01-01", { chronology: calendar }).calendarId).toBe("iso8601");
     expect(yuga("2024-01-01", { chronology: calendar }).isValid()).toBe(true);
   });
 
@@ -1883,8 +1882,8 @@ describe("Never throws", () => {
     expect(invalid.toTemporal()).toBeNull();
     expect(invalid.toString()).toBe("Invalid Date");
     expect(invalid.format("MMMM N yyyy")).toBe("Invalid Date");
-    expect(invalid.monthCode()).toBe("");
-    expect(invalid.daysInMonth()).toBeNaN();
+    expect(invalid.monthCode).toBe("");
+    expect(invalid.daysInMonth).toBeNaN();
   });
 
   it("should be invalid for values past the range in the setters", () => {
@@ -1899,12 +1898,12 @@ describe("Never throws", () => {
       const instance = yuga("2024-01-15").chronology(id);
       const huge = -1e30;
       const results = (far: number[]) => [
-        instance.month(far[0] ? huge : 4),
-        instance.month(far[1]!),
-        instance.month(-far[1]!),
-        instance.year(-far[2]!),
-        instance.year(far[1]!),
-        instance.date(far[1]!),
+        instance.set("month", (far[0] ? huge : 4) + 1),
+        instance.set("month", far[1]! + 1),
+        instance.set("month", -far[1]! + 1),
+        instance.set("year", -far[2]!),
+        instance.set("year", far[1]!),
+        instance.set("day", far[1]!),
         instance.add(far[1]!, "month"),
         instance.add(-far[2]!, "year"),
         instance.add(far[1]!, "quarter"),
@@ -1982,7 +1981,7 @@ describe("Never throws", () => {
           a.preciseDiff(b);
           a.add(b.diff(a, "month"), "month");
           a.subtract(a.diff(b, "quarter"), "quarter");
-          a.month(a.month() + b.diff(a, "month"));
+          a.set("month", a.month - 1 + b.diff(a, "month") + 1);
         })
       );
     });
@@ -2020,20 +2019,20 @@ describe("Never throws", () => {
       const at = (month: string, day: number, end: Instance, hours: number) =>
         yuga(month)
           .chronology(id)
-          .date(day)
-          .hour(end.hour())
-          .minute(end.minute())
-          .second(end.second())
-          .millisecond(end.millisecond())
+          .set("day", day)
+          .hour(end.hour)
+          .minute(end.minute)
+          .second(end.second)
+          .millisecond(end.millisecond)
           .add(hours, "hour");
       const nows = [
-        at("2026-12-10", bottom.date() - 1, bottom, 0),
-        at("2026-12-10", bottom.date(), bottom, -1),
-        at("2026-12-10", bottom.date(), bottom, 1),
-        at("2026-12-10", top.date(), top, -1),
-        at("2026-12-10", top.date(), top, 1),
+        at("2026-12-10", bottom.day - 1, bottom, 0),
+        at("2026-12-10", bottom.day, bottom, -1),
+        at("2026-12-10", bottom.day, bottom, 1),
+        at("2026-12-10", top.day, top, -1),
+        at("2026-12-10", top.day, top, 1),
         at("2026-12-10", 30, top, 0),
-        at("2025-08-10", bottom.date(), bottom, 1),
+        at("2025-08-10", bottom.day, bottom, 1),
       ];
 
       vi.useFakeTimers({ toFake: ["Date"] });
@@ -2056,7 +2055,7 @@ describe("Never throws", () => {
             // months don't pass it and one more does.
             const whole = to.diff(from, "month");
             const [anchor, other, months] =
-              to.date() < from.date() ? [from, to, whole] : [to, from, -whole];
+              to.day < from.day ? [from, to, whole] : [to, from, -whole];
             const sign = Math.sign(+other - +anchor) || 1;
             const passes = (by: number) =>
               !((+anchor.add(months + by, "month") - +other) * sign <= 0);
@@ -2083,13 +2082,13 @@ describe("Never throws", () => {
 
       // NOTE: The pinned days are the days of the ends.
       expect(nows.map((now) => now.date())).toEqual([
-        bottom.date() - 1,
-        bottom.date(),
-        bottom.date(),
-        top.date(),
-        top.date(),
+        bottom.day - 1,
+        bottom.day,
+        bottom.day,
+        top.day,
+        top.day,
         30,
-        bottom.date(),
+        bottom.day,
       ]);
     }
   );
@@ -2104,7 +2103,7 @@ describe("Never throws", () => {
         const other = yuga(Date.UTC(2024, 4, 15, 13))
           .tz("Asia/Tokyo")
           .chronology(id)
-          .date(day);
+          .set("day", day);
         const months = Array.from({ length: 10 }, (_, hours) =>
           yuga(8.64e15 - (9 - hours) * 36e5)
             .tz("Asia/Tokyo")
@@ -2150,7 +2149,7 @@ describe("Never throws", () => {
       expect(date.add(1, "month").diff(date, "month")).toBe(1);
 
       // NOTE: The months are Temporal's then, from a date later in its month too.
-      const [late, early] = [date.date(20), date.add(1, "month").date(5)];
+      const [late, early] = [date.set("day", 20), date.add(1, "month").set("day", 5)];
 
       expect([
         fresh.$.calendar.months!(late, early),
@@ -2259,7 +2258,7 @@ describe("Never throws", () => {
     it("should not set a date in the first Chinese month of the range when the engine can't read its earliest date", async () => {
       const fresh = await load();
       const date = fresh.tz(-8.64e15, "UTC").chronology("chinese");
-      const own = date.date();
+      const own = date.day;
 
       // NOTE: The day before the earliest epoch (-271821-04-19), where the months of the year of the
       // earliest date are counted from, fails: the date is invalid, it doesn't throw.
@@ -2268,7 +2267,7 @@ describe("Never throws", () => {
           throw new RangeError("past the range");
       });
 
-      expect(date.set("date", own + 1).isValid()).toBe(false);
+      expect(date.set("day", own + 1).isValid()).toBe(false);
     });
 
     // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), so its
@@ -2293,11 +2292,7 @@ describe("Never throws", () => {
       const real = yuga.utc("3777-03-10").chronology("chinese");
 
       expect(calls).toBeGreaterThan(1);
-      expect([date.year(), date.month(), date.date()]).toEqual([
-        real.year(),
-        real.month(),
-        real.date(),
-      ]);
+      expect([date.year, date.month, date.day]).toEqual([real.year, real.month - 1, real.day]);
       expect(date.isValid()).toBe(true);
     });
 
@@ -2317,11 +2312,7 @@ describe("Never throws", () => {
       const real = yuga.utc("4321-03-10").chronology("chinese");
 
       expect(failed).toBe(true);
-      expect([date.year(), date.month(), date.date()]).toEqual([
-        real.year(),
-        real.month(),
-        real.date(),
-      ]);
+      expect([date.year, date.month, date.day]).toEqual([real.year, real.month - 1, real.day]);
     });
 
     it("should write a month before the first of a year the engine can't read the year before", async () => {
@@ -2468,11 +2459,11 @@ describe("The calendar of a locale name with other parts", () => {
     const instance = date.locale(name);
     const short = name.slice(0, 2);
 
-    expect(instance.chronology()).toBe(id);
-    expect(instance.locale()).toBe(language);
-    expect(yuga(date, { locale: name }).chronology()).toBe(id);
-    expect(yuga(date, { locale: name }).locale()).toBe(language);
-    expect(instance.chronology("persian").locale()).toBe(language);
+    expect(instance.calendarId).toBe(id);
+    expect(instance.localeName).toBe(language);
+    expect(yuga(date, { locale: name }).calendarId).toBe(id);
+    expect(yuga(date, { locale: name }).localeName).toBe(language);
+    expect(instance.chronology("persian").localeName).toBe(language);
     // NOTE: A name `Intl` accepts, the same as the tag without its calendar, with the names of the
     // language (not English's).
     expect(Intl.getCanonicalLocales(language)).toHaveLength(1);
@@ -2504,10 +2495,10 @@ describe("A rejected locale tag", () => {
     expect(tagged.locale()).toBe("en");
     expect(resolves ? undefined : tagged).toBe(resolves ? undefined : yuga);
     expect(yuga.chronology()).toBe("iso8601");
-    expect([date.locale(tag).locale(), date.locale(tag).chronology()]).toEqual(
+    expect([date.locale(tag).localeName, date.locale(tag).calendarId]).toEqual(
       resolves ? ["en", "persian"] : ["de", "roc"]
     );
-    expect(yuga("2024-05-15", { locale: tag }).chronology()).toBe(resolves ? "persian" : "iso8601");
+    expect(yuga("2024-05-15", { locale: tag }).calendarId).toBe(resolves ? "persian" : "iso8601");
   });
 
   it("should make a factory with the chronology of a tag it resolves, and leave the first one", async () => {
@@ -2517,7 +2508,7 @@ describe("A rejected locale tag", () => {
     expect(hebrew.chronology()).toBe("hebrew");
     expect(yuga.locale()).toBe("en");
     expect(yuga.chronology()).toBe("iso8601");
-    expect(yuga.utc("2024-05-15").locale("fr-u-ca-persian").chronology()).toBe("persian");
+    expect(yuga.utc("2024-05-15").locale("fr-u-ca-persian").calendarId).toBe("persian");
   });
 });
 
@@ -2546,11 +2537,11 @@ describe("A Date-backed system time zone", () => {
 
     const date = yuga(instant).chronology("japanese");
 
-    expect([date.format("N"), date.monthCode(), date.dayOfYear(), date.daysInMonth()]).toEqual([
+    expect([date.format("N"), date.monthCode, date.dayOfYear, date.daysInMonth]).toEqual([
       named.format("N"),
-      named.monthCode(),
-      named.dayOfYear(),
-      named.daysInMonth(),
+      named.monthCode,
+      named.dayOfYear,
+      named.daysInMonth,
     ]);
     expect(date.format("N")).toBe("Reiwa");
   });
@@ -2602,7 +2593,7 @@ describe("The known and names hooks of yuga.$.calendar", () => {
 const chineseRead = (year: number) => {
   const date = yuga.tz(Date.UTC(year, 5, 1), "UTC").chronology("chinese");
 
-  return [date.year(), date.month() + 1, date.date()];
+  return [date.year, date.month - 1 + 1, date.day];
 };
 const chineseExpected = (year: number) => {
   const {
@@ -2655,7 +2646,7 @@ describe("A child factory's default chronology", () => {
     const child = parent.with(isLeapYear);
 
     expect(child.chronology()).toBe("hebrew");
-    expect(child("2024-03-05").chronology()).toBe("hebrew");
+    expect(child("2024-03-05").calendarId).toBe("hebrew");
     expect(base.with(chronology).chronology()).toBe("iso8601");
   });
 });
@@ -2727,7 +2718,7 @@ describe("nanoseconds in another calendar", () => {
         .chronology("iso8601")
         .toISOString()
     ).toBe("2024-05-15T10:00:00.123456789Z");
-    expect(nano.utc("2024-05-15T10:00:00.123456789Z").locale("en-u-ca-hebrew").nanosecond()).toBe(
+    expect(nano.utc("2024-05-15T10:00:00.123456789Z").locale("en-u-ca-hebrew").nanosecond).toBe(
       789
     );
   });

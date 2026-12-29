@@ -73,9 +73,9 @@ const checkMoment = (factory: typeof withZone, input: string, format?: string) =
 describe("parseZone", () => {
   it("should keep the offset of the string", () => {
     expect(yuga.parseZone("2024-01-01T10:00:00+05:00").format()).toBe("2024-01-01T10:00:00+05:00");
-    expect(yuga.parseZone("2024-01-01T10:00:00+05:00").utcOffset()).toBe(300);
-    expect(yuga.parseZone("2024-01-01T10:00:00+05:00").tz()).toBe("+05:00");
-    expect(yuga.parseZone("2024-01-01T10:00:00-0330").tz()).toBe("-03:30");
+    expect(yuga.parseZone("2024-01-01T10:00:00+05:00").offset).toBe("+05:00");
+    expect(yuga.parseZone("2024-01-01T10:00:00+05:00").timeZoneId).toBe("+05:00");
+    expect(yuga.parseZone("2024-01-01T10:00:00-0330").timeZoneId).toBe("-03:30");
     expect(yuga.parseZone("2024-01-01 10:00:00.5-03:30").format("HH:mm:ss.SSS Z")).toBe(
       "10:00:00.500 -03:30"
     );
@@ -93,7 +93,7 @@ describe("parseZone", () => {
   });
 
   it("should keep the offset of a string that starts with T and ends with one", () => {
-    expect(yuga.parseZone("Tue Jan 01 2024 10:00:00 +01:00").utcOffset()).toBe(60);
+    expect(yuga.parseZone("Tue Jan 01 2024 10:00:00 +01:00").offset).toBe("+01:00");
   });
 
   it("should be the same as utcOffset", () => {
@@ -118,9 +118,9 @@ describe("parseZone", () => {
       expect([
         input,
         instance.isUTC(),
-        instance.utcOffset(),
+        instance.offset,
         instance.format("YYYY-MM-DD HH:mm"),
-      ]).toEqual([input, true, 0, "2024-01-01 10:00"]);
+      ]).toEqual([input, true, "+00:00", "2024-01-01 10:00"]);
     }
     expect(yuga.parseZone("2024-01-01").toISOString()).toBe("2024-01-01T00:00:00.000Z");
   });
@@ -128,7 +128,7 @@ describe("parseZone", () => {
   it("should read expanded years at their offset", () => {
     const instance = yuga.parseZone("+010000-01-01T10:00:00+02:00");
 
-    expect(instance.utcOffset()).toBe(120);
+    expect(instance.offset).toBe("+02:00");
     expect(instance.format("YYYY-MM-DD HH:mm")).toBe("+010000-01-01 10:00");
     expect(yuga.parseZone("-000001-01-01T10:00:00Z").isUTC()).toBe(true);
   });
@@ -142,17 +142,17 @@ describe("parseZone", () => {
       const expected = yuga(parsable);
       const actual = yuga.parseZone(parsable);
 
-      expect(actual.tz()).toBe(expected.tz());
+      expect(actual.timeZoneId).toBe(expected.timeZoneId);
       expect(Math.abs(actual.valueOf() - expected.valueOf())).toBeLessThan(1000);
     }
     expect(yuga.parseZone(null).isValid()).toBe(false);
-    expect(yuga.parseZone(date, undefined, "fr").locale()).toBe("fr");
+    expect(yuga.parseZone(date, undefined, "fr").localeName).toBe("fr");
   });
 
   it("should keep the locale", () => {
-    expect(yuga.parseZone("2024-01-01T10:00:00+05:00").locale()).toBe("en");
-    expect(yuga.parseZone("2024-01-01T10:00:00+05:00", undefined, "fr").locale()).toBe("fr");
-    expect(yuga.parseZone("2024-01-01T10:00:00+05:00", undefined, "not a locale").locale()).toBe(
+    expect(yuga.parseZone("2024-01-01T10:00:00+05:00").localeName).toBe("en");
+    expect(yuga.parseZone("2024-01-01T10:00:00+05:00", undefined, "fr").localeName).toBe("fr");
+    expect(yuga.parseZone("2024-01-01T10:00:00+05:00", undefined, "not a locale").localeName).toBe(
       "en"
     );
   });
@@ -251,7 +251,7 @@ describe("parseZone", () => {
       const instance = yuga.parseZone(input);
 
       expect(instance.valueOf()).toBe(yuga(input).valueOf());
-      expect(instance.tz()).toBe(minutes ? offsetText(minutes, "colon") : "UTC");
+      expect(instance.timeZoneId).toBe(minutes ? offsetText(minutes, "colon") : "UTC");
       // NOTE: Moment.js's offsets stop at -12:00 and +14:00 (it's invalid past them), yugajs reads
       // the same as `yuga()`.
       if (minutes >= -720 && minutes <= 840) {
@@ -365,18 +365,16 @@ describe("parseZone with custom-parse-format", () => {
     expect(withFormat.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z").format()).toBe(
       "2024-01-01T10:00:00+05:00"
     );
-    expect(withFormat.parseZone("2024-01-01 10:00 -0330", "YYYY-MM-DD HH:mm ZZ").utcOffset()).toBe(
-      -210
+    expect(withFormat.parseZone("2024-01-01 10:00 -0330", "YYYY-MM-DD HH:mm ZZ").offset).toBe(
+      "-03:30"
     );
     expect(withFormat.parseZone("01/01/2024 10:00 Z", "DD/MM/YYYY HH:mm Z").isUTC()).toBe(true);
     expect(withFormat.parseZone("01/01/2024 10:00", "DD/MM/YYYY HH:mm").format()).toBe(
       "2024-01-01T10:00:00Z"
     );
     expect(
-      withFormat
-        .parseZone("2024-01-01 10:00 +05:00", ["DD/MM/YYYY", "YYYY-MM-DD HH:mm Z"])
-        .utcOffset()
-    ).toBe(300);
+      withFormat.parseZone("2024-01-01 10:00 +05:00", ["DD/MM/YYYY", "YYYY-MM-DD HH:mm Z"]).offset
+    ).toBe("+05:00");
   });
 
   it("should read strictly at the offset of the string", () => {
@@ -384,7 +382,7 @@ describe("parseZone with custom-parse-format", () => {
       withFormat.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true).format()
     ).toBe("2024-01-01T10:00:00+05:00");
     expect(
-      withFormat.parseZone("2024-01-01 10:00 +0500", "YYYY-MM-DD HH:mm ZZ", "fr", true).locale()
+      withFormat.parseZone("2024-01-01 10:00 +0500", "YYYY-MM-DD HH:mm ZZ", "fr", true).localeName
     ).toBe("fr");
     // NOTE: Strict `Z` and `-00:00` are invalid, `format` writes `+00:00` in UTC (the strict check
     // of `custom-parse-format`, `withFormat.utc` is the same). Moment.js reads them.
@@ -449,7 +447,9 @@ describe("parseZone with custom-parse-format", () => {
     expect(withFormat.parseZone("2024-01-01 10:00 +99:00", "YYYY-MM-DD HH:mm Z").isValid()).toBe(
       false
     );
-    expect(withFormat.parseZone("2024-01-01 10:00 +24:00", "YYYY-MM-DD HH:mm Z").tz()).toBe("UTC");
+    expect(withFormat.parseZone("2024-01-01 10:00 +24:00", "YYYY-MM-DD HH:mm Z").timeZoneId).toBe(
+      "UTC"
+    );
   });
 
   test.prop([arb.wallClock(), offsets, fc.constantFrom("colon", "basic")])(
@@ -479,11 +479,11 @@ describe("parseZone with iso", () => {
   it("should keep the time zone of an annotation", () => {
     const instance = withIso.parseZone("2024-03-10T10:00:00-04:00[America/New_York]");
 
-    expect(instance.tz()).toBe("America/New_York");
+    expect(instance.timeZoneId).toBe("America/New_York");
     expect(instance.format()).toBe("2024-03-10T10:00:00-04:00");
     // NOTE: DST ends on 2024-11-03, the named time zone follows it.
     expect(instance.add(240, "day").format()).toBe("2024-11-05T10:00:00-05:00");
-    expect(withIso.parseZone("2024-01-01T10:00:00+05:30[+05:30]").tz()).toBe("+05:30");
+    expect(withIso.parseZone("2024-01-01T10:00:00+05:30[+05:30]").timeZoneId).toBe("+05:30");
     expect(withIso.parseZone("2024-01-01T10:00:00+05:00[Not/AZone]").isValid()).toBe(false);
     expect(withIso.parseZone("2024-01-01T10:00:00+05:00[America/New_York]").isValid()).toBe(false);
   });
@@ -499,7 +499,7 @@ describe("parseZone with iso", () => {
     });
 
     expect(withIso.parseZone("2024-01-01T10:00+05").format()).toBe("2024-01-01T10:00:00+05:00");
-    expect(withIso.parseZone("20240101T100000-0330").utcOffset()).toBe(-210);
+    expect(withIso.parseZone("20240101T100000-0330").offset).toBe("-03:30");
     expect(withIso.parseZone("2024-01-01T10:00:00,5+05:30").format("HH:mm:ss.SSS Z")).toBe(
       "10:00:00.500 +05:30"
     );
@@ -545,7 +545,7 @@ describe("parseZone in another chronology", () => {
       "en-u-ca-persian"
     );
 
-    expect([hebrew.chronology(), hebrew.locale(), hebrew.format("YYYY-MM-DD Z")]).toEqual([
+    expect([hebrew.calendarId, hebrew.localeName, hebrew.format("YYYY-MM-DD Z")]).toEqual([
       "hebrew",
       "he",
       "5784-08-07 +02:00",
@@ -553,13 +553,11 @@ describe("parseZone in another chronology", () => {
     expect(+hebrew).toBe(
       +withCalendar("5784-08-07 10:00 +02:00", "YYYY-MM-DD HH:mm Z", "he-u-ca-hebrew")
     );
-    expect([persian.chronology(), persian.format("YYYY-MM-DD Z")]).toEqual([
+    expect([persian.calendarId, persian.format("YYYY-MM-DD Z")]).toEqual([
       "persian",
       "1403-02-10 +03:30",
     ]);
-    expect(withCalendar.parseZone("2024-05-15 +02:00", "YYYY-MM-DD Z").chronology()).toBe(
-      "iso8601"
-    );
+    expect(withCalendar.parseZone("2024-05-15 +02:00", "YYYY-MM-DD Z").calendarId).toBe("iso8601");
   });
 });
 
@@ -575,7 +573,7 @@ describe("parseZone passed to map", () => {
     ];
 
     expect(values.map(parse).map((instance) => instance.utcOffset())).toEqual([300, -180, 60]);
-    expect(values.map(parse).map((instance) => instance.locale())).toEqual(["en", "en", "en"]);
+    expect(values.map(parse).map((instance) => instance.localeName)).toEqual(["en", "en", "en"]);
   });
 
   it("should ignore them for numbers too", () => {
@@ -600,8 +598,8 @@ describe("nanoseconds of parsed zones", () => {
   const nano = base.with(parseZone, customParseFormat);
 
   it("should be read from the string", () => {
-    expect(nano.parseZone("2024-05-15T10:00:00.123456789+02:00").nanosecond()).toBe(789);
-    expect(nano.parseZone("10:00:00.123456 +02:00", "HH:mm:ss.SSSSSS Z", true).microsecond()).toBe(
+    expect(nano.parseZone("2024-05-15T10:00:00.123456789+02:00").nanosecond).toBe(789);
+    expect(nano.parseZone("10:00:00.123456 +02:00", "HH:mm:ss.SSSSSS Z", true).microsecond).toBe(
       456
     );
   });

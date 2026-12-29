@@ -58,7 +58,7 @@ describe("dayOfYear", () => {
     it(`${value} getter and setter`, () => {
       const plain = Temporal.PlainDateTime.from(value);
 
-      expect(yuga(value).dayOfYear()).toBe(plain.dayOfYear);
+      expect(yuga(value).dayOfYear).toBe(plain.dayOfYear);
 
       // NOTE: The day of the year moves the date and keeps the time, in the system's time zone (a
       // wall clock its DST skips moves forward) with the offset Temporal reads there, rounded to 15
@@ -74,7 +74,7 @@ describe("dayOfYear", () => {
           Math.floor(Math.abs(rounded) / 60)
         ).padStart(2, "0")}:${String(Math.abs(rounded) % 60).padStart(2, "0")}`;
 
-        expect(yuga(value).dayOfYear(day).format("YYYY-MM-DDTHH:mm:ss.SSSZ")).toBe(expected);
+        expect(yuga(value).set("dayOfYear", day).format("YYYY-MM-DDTHH:mm:ss.SSSZ")).toBe(expected);
       }
     });
   }
@@ -82,18 +82,18 @@ describe("dayOfYear", () => {
   for (const zone of zones) {
     it(`in ${zone}`, () => {
       for (const epoch of instants) {
-        expect(yuga.tz(epoch, zone).dayOfYear()).toBe(inZone(epoch, zone).dayOfYear);
+        expect(yuga.tz(epoch, zone).dayOfYear).toBe(inZone(epoch, zone).dayOfYear);
       }
     });
   }
 
   it("is NaN when invalid and doesn't change the original", () => {
-    expect(yuga("nope").dayOfYear()).toBeNaN();
-    expect(yuga("nope").dayOfYear(5).isValid()).toBe(false);
+    expect(yuga("nope").dayOfYear).toBeNaN();
+    expect(yuga("nope").set("dayOfYear", 5).isValid()).toBe(false);
 
     const original = yuga("2024-05-15");
 
-    original.dayOfYear(1);
+    original.set("dayOfYear", 1);
     expect(original.format("YYYY-MM-DD")).toBe("2024-05-15");
   });
 });
@@ -169,7 +169,7 @@ describe("Bad input", () => {
     const date = yuga("2024-05-15");
 
     expect(date.weekday(<never>0n).format("YYYY-MM-DD")).toBe("2024-05-12");
-    expect(date.isoWeekday(<never>1n).format("YYYY-MM-DD")).toBe("2024-05-13");
-    expect(date.dayOfYear(<never>1n).format("YYYY-MM-DD")).toBe("2024-01-01");
+    expect(date.set("dayOfWeek", <never>1n).format("YYYY-MM-DD")).toBe("2024-05-13");
+    expect(date.set("dayOfYear", <never>1n).format("YYYY-MM-DD")).toBe("2024-01-01");
   });
 });

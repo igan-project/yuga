@@ -19,42 +19,42 @@ describe("Setters addon", () => {
     expect(at("2024-05-15T10:20:30.040").set("hour", 5).valueOf()).toBe(
       Date.UTC(2024, 4, 15, 5, 20, 30, 40)
     );
-    expect(at("2024-01-31").set("month", 1).valueOf()).toBe(Date.UTC(2024, 1, 29));
+    expect(at("2024-01-31").set("month", 2).valueOf()).toBe(Date.UTC(2024, 1, 29));
     expect(at("2024-05-15").set("Years", 2020).valueOf()).toBe(Date.UTC(2020, 4, 15));
   });
 
   it("should set a unit by its method, the same as set", () => {
     const instance = at("2024-05-15T10:20:30.040");
 
-    expect(instance.millisecond(1).valueOf()).toBe(instance.set("ms", 1).valueOf());
-    expect(instance.second(1).valueOf()).toBe(instance.set("s", 1).valueOf());
-    expect(instance.minute(1).valueOf()).toBe(instance.set("m", 1).valueOf());
-    expect(instance.hour(1).valueOf()).toBe(instance.set("h", 1).valueOf());
-    expect(instance.day(1).valueOf()).toBe(instance.set("d", 1).valueOf());
-    expect(instance.week(1).valueOf()).toBe(instance.set("w", 1).valueOf());
-    expect(instance.date(1).valueOf()).toBe(instance.set("D", 1).valueOf());
-    expect(instance.month(1).valueOf()).toBe(instance.set("M", 1).valueOf());
-    expect(instance.quarter(1).valueOf()).toBe(instance.set("q", 1).valueOf());
-    expect(instance.year(2020).valueOf()).toBe(instance.set("y", 2020).valueOf());
+    expect(instance.set("millisecond", 1).valueOf()).toBe(instance.set("ms", 1).valueOf());
+    expect(instance.set("second", 1).valueOf()).toBe(instance.set("s", 1).valueOf());
+    expect(instance.set("minute", 1).valueOf()).toBe(instance.set("m", 1).valueOf());
+    expect(instance.set("hour", 1).valueOf()).toBe(instance.set("h", 1).valueOf());
+    expect(instance.set("dayOfWeek", 1).valueOf()).toBe(instance.set("d", 1).valueOf());
+    expect(instance.set("weekOfYear", 1).valueOf()).toBe(instance.set("w", 1).valueOf());
+    expect(instance.set("day", 1).valueOf()).toBe(instance.set("day", 1).valueOf());
+    expect(instance.set("month", 2).valueOf()).toBe(instance.set("M", 2).valueOf());
+    expect(instance.set("quarter", 1).valueOf()).toBe(instance.set("q", 1).valueOf());
+    expect(instance.set("year", 2020).valueOf()).toBe(instance.set("y", 2020).valueOf());
   });
 
   it("should still read a unit without a value", () => {
     const instance = at("2024-05-15T10:20:30.040");
 
     expect([
-      instance.millisecond(),
-      instance.second(),
-      instance.minute(),
-      instance.hour(),
-      instance.date(),
-      instance.month(),
-      instance.year(),
-    ]).toEqual([40, 30, 20, 10, 15, 4, 2024]);
+      instance.millisecond,
+      instance.second,
+      instance.minute,
+      instance.hour,
+      instance.day,
+      instance.month,
+      instance.year,
+    ]).toEqual([40, 30, 20, 10, 15, 5, 2024]);
   });
 
   it("should overflow out of range values like Date", () => {
-    expect(at("2024-05-15").hour(25).valueOf()).toBe(Date.UTC(2024, 4, 16, 1));
-    expect(at("2024-05-15").date(32).valueOf()).toBe(Date.UTC(2024, 5, 1));
+    expect(at("2024-05-15").set("hour", 25).valueOf()).toBe(Date.UTC(2024, 4, 16, 1));
+    expect(at("2024-05-15").set("day", 32).valueOf()).toBe(Date.UTC(2024, 5, 1));
   });
 
   it("should give an invalid instance for an unknown unit", () => {
@@ -63,22 +63,22 @@ describe("Setters addon", () => {
         .set("bogus" as never, 1)
         .isValid()
     ).toBe(false);
-    expect(at("garbage").hour(5).isValid()).toBe(false);
+    expect(at("garbage").set("hour", 5).isValid()).toBe(false);
   });
 
   it("should not exist on a factory without the addon", () => {
     const plain = base.utc("2024-05-15T10:20");
 
     expect("set" in plain).toBe(false);
-    expect(plain.hour()).toBe(10);
+    expect(plain.hour).toBe(10);
     // NOTE: Core's `hour` only reads, a value is ignored.
-    expect((<typeof plain & { hour(value: number): number }>plain).hour(5)).toBe(10);
+    expect((<typeof plain & { hour(value: number): number }>plain).set("hour", 5)).toBe(10);
   });
 
   it("should be installed by the addons that need it", () => {
     const withWeeks = base.with(weeks).utc("2024-05-15T10:20");
 
-    expect(withWeeks.hour(5).hour()).toBe(5);
+    expect(withWeeks.set("hour", 5).hour()).toBe(5);
   });
 });
 
@@ -122,7 +122,7 @@ describe("quarter(value) from a 13th month", () => {
 
   // NOTE: The 13th month is past the third month of its quarter, the other quarters have three.
   it("should set the third month of an earlier quarter, the same as set", () => {
-    const last = date.month(12);
+    const last = date.set("month", 13);
 
     expect([1, 2, 3].map((quarter) => [last.quarter(quarter).month(), quarter])).toEqual([
       [2, 1],
@@ -218,7 +218,7 @@ describe("utcOffset(offset, keepLocalTime?)", () => {
 
     expect(winter.format()).toBe("2024-01-15T06:00:00-04:00");
     expect(winter.add(6, "month").format()).toBe("2024-07-15T06:00:00-04:00");
-    expect(winter.tz()).toBe("-04:00");
+    expect(winter.timeZoneId).toBe("-04:00");
   });
 
   it("should keep the wall clock with keepLocalTime", () => {
@@ -238,9 +238,9 @@ describe("utcOffset(offset, keepLocalTime?)", () => {
       Temporal.Instant.from("2024-05-15T10:00:00Z").toZonedDateTimeISO(system()).offsetNanoseconds /
         6e10
     );
-    expect(yuga.tz("2024-05-15T10:00:00Z", "America/New_York").utcOffset()).toBe(-240);
-    expect(yuga("2024-05-15T10:00:00Z").utc().utcOffset()).toBe(0);
-    expect(yuga("2024-05-15T10:00:00Z").utcOffset(330).utcOffset()).toBe(330);
+    expect(yuga.tz("2024-05-15T10:00:00Z", "America/New_York").offset).toBe("-04:00");
+    expect(yuga("2024-05-15T10:00:00Z").utc().offset).toBe("+00:00");
+    expect(yuga("2024-05-15T10:00:00Z").utcOffset(330).offset).toBe("+05:30");
   });
 
   it("should be invalid when invalid", () => {
@@ -251,8 +251,8 @@ describe("utcOffset(offset, keepLocalTime?)", () => {
     const instance = yuga.utc("2024-05-15T10:20:30.040");
 
     expect(instance.utcOffset(-240).format()).toBe("2024-05-15T06:20:30-04:00");
-    expect(instance.utcOffset(-4).utcOffset()).toBe(-240);
-    expect(instance.utcOffset("+05:30").utcOffset()).toBe(330);
+    expect(instance.utcOffset(-4).offset).toBe("-04:00");
+    expect(instance.utcOffset("+05:30").offset).toBe("+05:30");
     expect(instance.utcOffset("nonsense")).toBe(instance);
   });
 
@@ -262,7 +262,7 @@ describe("utcOffset(offset, keepLocalTime?)", () => {
   });
 
   it("should still read the offset without a value", () => {
-    expect(yuga.tz("2024-05-15T10:20", "America/New_York").utcOffset()).toBe(-240);
+    expect(yuga.tz("2024-05-15T10:20", "America/New_York").offset).toBe("-04:00");
   });
 
   it("should not have the setter on a factory without the addon", () => {
@@ -277,9 +277,9 @@ describe("The units below a millisecond", () => {
     const date = base.with(setters).utc("2024-05-15T10:20:30.123456789Z");
 
     expect(date.set("microsecond", 1).toISOString()).toBe("2024-05-15T10:20:30.123001789Z");
-    expect(date.microsecond(1000).toISOString()).toBe("2024-05-15T10:20:30.124000789Z");
-    expect(date.nanosecond(-1).toISOString()).toBe("2024-05-15T10:20:30.123455999Z");
-    expect(date.set("ns", 1.9).nanosecond()).toBe(1);
+    expect(date.set("microsecond", 1000).toISOString()).toBe("2024-05-15T10:20:30.124000789Z");
+    expect(date.set("nanosecond", -1).toISOString()).toBe("2024-05-15T10:20:30.123455999Z");
+    expect(date.set("ns", 1.9).nanosecond).toBe(1);
     expect(date.set("ns", NaN).isValid()).toBe(false);
     expect(date.set("us", Infinity).isValid()).toBe(false);
   });

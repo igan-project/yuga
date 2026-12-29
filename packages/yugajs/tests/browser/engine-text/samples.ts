@@ -249,7 +249,7 @@ const calendars = (tag: string): Entry[] => {
   return entries(
     [-8, -1, 0, 1, 3, 9].flatMap((days): [string, () => Sample][] => [
       [`day ${days}`, () => day.add(days, "day").calendar(day)],
-      [`day ${days} at night`, () => day.add(days, "day").hour(23).minute(5).calendar(day)],
+      [`day ${days} at night`, () => day.add(days, "day").set("hour", 23).minute(5).calendar(day)],
     ])
   );
 };

@@ -258,15 +258,15 @@ describe("set across a change of offset", () => {
     const spring = yuga.tz("2024-03-31 01:50", "Europe/Berlin");
     const fall = yuga.tz(Date.parse("2024-10-27T02:50:00+01:00"), "Europe/Berlin");
 
-    expect(spring.minute(70).format()).toBe("2024-03-31T03:10:00+02:00");
-    expect(spring.hour(2).format()).toBe("2024-03-31T03:50:00+02:00");
-    expect(yuga.tz("2024-03-31 03:10", "Europe/Berlin").hour(1).format()).toBe(
+    expect(spring.set("minute", 70).format()).toBe("2024-03-31T03:10:00+02:00");
+    expect(spring.set("hour", 2).format()).toBe("2024-03-31T03:50:00+02:00");
+    expect(yuga.tz("2024-03-31 03:10", "Europe/Berlin").set("hour", 1).format()).toBe(
       "2024-03-31T01:10:00+01:00"
     );
-    expect(fall.minute(10).format()).toBe("2024-10-27T02:10:00+01:00");
-    expect(fall.hour(1).hour(2).format()).toBe("2024-10-27T02:50:00+02:00");
+    expect(fall.set("minute", 10).format()).toBe("2024-10-27T02:10:00+01:00");
+    expect(fall.set("hour", 1).hour(2).format()).toBe("2024-10-27T02:50:00+02:00");
     // NOTE: Apia skipped December 30th, 2011, its noon moves forward by the day.
-    expect(yuga.tz("2011-12-29 12:00", "Pacific/Apia").hour(36).format()).toBe(
+    expect(yuga.tz("2011-12-29 12:00", "Pacific/Apia").set("hour", 36).format()).toBe(
       "2011-12-31T12:00:00+14:00"
     );
   });
@@ -298,7 +298,7 @@ describe("set across a change of offset", () => {
       const instance = yuga.tz("2024-05-15 10:00", zone);
       const wall: Wall = [2024, 4, 16, 3, 0, 0, 0];
 
-      expect(instance.hour(27).format()).toBe("2024-05-16T03:00:00+04:00");
+      expect(instance.set("hour", 27).format()).toBe("2024-05-16T03:00:00+04:00");
       expect(fromWall(wall, zone)).toBe(Date.parse("2024-05-16T03:00:00+04:00"));
       expect(fromWall(wall, zone, instance)).toBe(Date.parse("2024-05-16T03:00:00+04:00"));
       expect(spy).toHaveBeenCalled();

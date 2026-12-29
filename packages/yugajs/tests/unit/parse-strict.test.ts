@@ -71,7 +71,7 @@ describe("weekday names", () => {
 
           expect(resolved.name).toBe(name.toLowerCase());
           expect(+parsed).toBe(+value);
-          expect(parsed.locale()).toBe(name);
+          expect(parsed.localeName).toBe(name);
           expect(+yuga(text.toUpperCase(), `${token} YYYY-MM-DD`, name)).toBe(+value);
         }
       }
@@ -167,7 +167,7 @@ describe("strict parsing", () => {
 
   it("should take a locale before strict", () => {
     expect(+yuga("15 mai 2024", "D MMMM YYYY", "fr", true)).toBe(+yuga("2024-05-15"));
-    expect(yuga("15 mai 2024", "D MMMM YYYY", "fr", true).locale()).toBe("fr");
+    expect(yuga("15 mai 2024", "D MMMM YYYY", "fr", true).localeName).toBe("fr");
     expect(yuga("15 may 2024", "D MMMM YYYY", "fr", true).isValid()).toBe(false);
     expect(yuga("31 avril 2024", "D MMMM YYYY", "fr", true).isValid()).toBe(false);
     expect(yuga("31 avril 2024", "D MMMM YYYY", "fr").isValid()).toBe(true);
@@ -182,7 +182,7 @@ describe("strict parsing", () => {
     const value = yuga("2024-02-30", "YYYY-MM-DD", "fr", true);
 
     expect(value.isValid()).toBe(false);
-    expect(value.locale()).toBe("fr");
+    expect(value.localeName).toBe("fr");
   });
 });
 
@@ -208,7 +208,7 @@ describe("several formats", () => {
   it("should take a locale and strict", () => {
     const formats = ["D MMMM YYYY", "YYYY-MM-DD"];
 
-    expect(yuga("15 mai 2024", formats, "fr").locale()).toBe("fr");
+    expect(yuga("15 mai 2024", formats, "fr").localeName).toBe("fr");
     expect(+yuga("15 mai 2024", formats, "fr")).toBe(+yuga("2024-05-15"));
     expect(+yuga("2024-02-30", formats, "fr")).toBe(+yuga("2024-03-01"));
     expect(yuga("2024-02-30", formats, true).isValid()).toBe(false);
@@ -218,8 +218,8 @@ describe("several formats", () => {
   });
 
   it("should not read an array as options", () => {
-    expect(yuga("2024-05-15", ["YYYY-MM-DD"]).year()).toBe(2024);
-    expect(yuga("15/05/2024", ["YYYY-MM-DD", "DD/MM/YYYY"]).month()).toBe(4);
+    expect(yuga("2024-05-15", ["YYYY-MM-DD"]).year).toBe(2024);
+    expect(yuga("15/05/2024", ["YYYY-MM-DD", "DD/MM/YYYY"]).month).toBe(5);
   });
 });
 
@@ -237,12 +237,12 @@ describe("added tokens", () => {
       expect(+yuga(value, format, true)).toBe(+yuga(value, format));
     }
 
-    expect(yuga("2024-05-15 10:20:30.5", "YYYY-MM-DD HH:mm:ss.S", true).millisecond()).toBe(500);
+    expect(yuga("2024-05-15 10:20:30.5", "YYYY-MM-DD HH:mm:ss.S", true).millisecond).toBe(500);
     expect(yuga("2024-05-15 10:20:30.5 x", "YYYY-MM-DD HH:mm:ss.S", true).isValid()).toBe(false);
     expect(yuga("2024-02-30 10:20:30.5", "YYYY-MM-DD HH:mm:ss.S", true).isValid()).toBe(false);
-    expect(yuga("10:20:30.5", "HH:mm:ss.S").millisecond()).toBe(500);
-    expect(yuga("10:20:30.5", "HH:mm:ss.S").millisecond()).toBe(500);
-    expect(yuga("10:20:30.05", "HH:mm:ss.SS").millisecond()).toBe(50);
+    expect(yuga("10:20:30.5", "HH:mm:ss.S").millisecond).toBe(500);
+    expect(yuga("10:20:30.5", "HH:mm:ss.S").millisecond).toBe(500);
+    expect(yuga("10:20:30.05", "HH:mm:ss.SS").millisecond).toBe(50);
   });
 
   it("should parse a signed year of any length (Y)", () => {
@@ -256,13 +256,13 @@ describe("added tokens", () => {
       expect(+yuga(value, format)).toBe(day(value, format));
     }
 
-    expect(yuga("12345-05-15", "Y-MM-DD", true).year()).toBe(12345);
-    expect(yuga("+2024-05-15", "Y-MM-DD", true).year()).toBe(2024);
+    expect(yuga("12345-05-15", "Y-MM-DD", true).year).toBe(12345);
+    expect(yuga("+2024-05-15", "Y-MM-DD", true).year).toBe(2024);
     expect(yuga("2024-02-30", "Y-MM-DD", true).isValid()).toBe(false);
     expect(yuga("1700000000", "X", true).valueOf()).toBe(1.7e12);
     expect(yuga("1700000000 x", "X", true).isValid()).toBe(false);
-    expect(yuga("-2024-05-15", "Y-MM-DD").year()).toBe(-2024);
-    expect(yuga("12345-05-15", "Y-MM-DD").year()).toBe(12345);
+    expect(yuga("-2024-05-15", "Y-MM-DD").year).toBe(-2024);
+    expect(yuga("12345-05-15", "Y-MM-DD").year).toBe(12345);
   });
 
   // NOTE: `yugajs/addons/weeks` parses them (see `weeks.test.ts`), without it `w` is literal
@@ -296,8 +296,8 @@ describe("parseTwoDigitYear", () => {
   });
 
   it("should use Day.js's pivot by default", () => {
-    expect(yuga("68", "YY").year()).toBe(2068);
-    expect(yuga("69", "YY").year()).toBe(1969);
+    expect(yuga("68", "YY").year).toBe(2068);
+    expect(yuga("69", "YY").year).toBe(1969);
   });
 
   it("should be replaceable, the same as Day.js's option", () => {
@@ -306,13 +306,13 @@ describe("parseTwoDigitYear", () => {
     try {
       yuga.$.parseTwoDigitYear = pivot;
 
-      expect(yuga("51-05-15", "YY-MM-DD").year()).toBe(1951);
-      expect(yuga("50-05-15", "YY-MM-DD").year()).toBe(2050);
+      expect(yuga("51-05-15", "YY-MM-DD").year).toBe(1951);
+      expect(yuga("50-05-15", "YY-MM-DD").year).toBe(2050);
     } finally {
       yuga.$.parseTwoDigitYear = original;
     }
 
-    expect(yuga("51", "YY").year()).toBe(2051);
+    expect(yuga("51", "YY").year).toBe(2051);
   });
 });
 
@@ -329,7 +329,7 @@ describe("strict mode gaps", () => {
 describe("the factory", () => {
   it("should not change plain construction", () => {
     expect(yuga("2024-05-15", { utc: true }).$z).toBe("UTC");
-    expect(yuga("2024-05-15", { format: "YYYY-MM-DD", locale: "fr" }).locale()).toBe("fr");
+    expect(yuga("2024-05-15", { format: "YYYY-MM-DD", locale: "fr" }).localeName).toBe("fr");
     expect(time(yuga(0))).toBe(0);
     expect(time(yuga(new Date(5)))).toBe(5);
   });

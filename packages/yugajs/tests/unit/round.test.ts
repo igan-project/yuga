@@ -180,9 +180,9 @@ describe("round", () => {
     const rounded = date.round(15, "minute");
 
     expect(rounded.format("YYYY-MM-DD HH:mm Z")).toBe("2024-05-15 10:15 +05:30");
-    expect(rounded.tz()).toBe("Asia/Kolkata");
-    expect(rounded.locale()).toBe("fr");
-    expect(yuga("2024-05-15T10:07:30").round("hour").tz()).toBe(yuga.tz.guess());
+    expect(rounded.timeZoneId).toBe("Asia/Kolkata");
+    expect(rounded.localeName).toBe("fr");
+    expect(yuga("2024-05-15T10:07:30").round("hour").timeZoneId).toBe(yuga.tz.guess());
   });
 
   it("should keep an invalid instance invalid", () => {
@@ -190,7 +190,7 @@ describe("round", () => {
 
     for (const rounded of [invalid.round("hour"), invalid.ceil("day"), invalid.floor("month")]) {
       expect(rounded.isValid()).toBe(false);
-      expect(rounded.locale()).toBe("fr");
+      expect(rounded.localeName).toBe("fr");
     }
   });
 

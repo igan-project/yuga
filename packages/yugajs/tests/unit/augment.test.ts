@@ -82,7 +82,7 @@ describe("Augment addon", () => {
     // NOTE: Where modules aren't reset between tests (a browser) an earlier test's functions stay on
     // every factory, so a test compares with what a factory gave before its own.
     const early = factory.with(chronology);
-    const base = early("2024-05-15").daysInMonth();
+    const base = early("2024-05-15").daysInMonth;
 
     factory.augment(
       {
@@ -100,11 +100,11 @@ describe("Augment addon", () => {
     const later = yuga.with(chronology);
     const chained = early.with(chronology);
 
-    expect(yuga("2024-05-15").daysInMonth()).toBe(base + 100);
-    expect(early("2024-05-15").daysInMonth()).toBe(base + 100);
-    expect(later("2024-05-15").daysInMonth()).toBe(base + 100);
-    expect(chained("2024-05-15").daysInMonth()).toBe(base + 100);
-    expect(factory("2024-05-15").daysInMonth()).toBe(base + 100);
+    expect(yuga("2024-05-15").daysInMonth).toBe(base + 100);
+    expect(early("2024-05-15").daysInMonth).toBe(base + 100);
+    expect(later("2024-05-15").daysInMonth).toBe(base + 100);
+    expect(chained("2024-05-15").daysInMonth).toBe(base + 100);
+    expect(factory("2024-05-15").daysInMonth).toBe(base + 100);
   });
 
   it("should pass a call through the wrapper once, whatever the addons that wrap the method", async () => {
@@ -145,7 +145,7 @@ describe("Augment addon", () => {
     expect(calls(() => early("2024-05-15").add(1, "day"), "add")).toBe(1);
     expect(calls(() => chained("2024-05-15").add(1, "day"), "add")).toBe(1);
     expect(calls(() => both("2024-05-15").add(1, "day"), "add")).toBe(1);
-    expect(calls(() => both("2024-05-15").daysInMonth(), "daysInMonth")).toBe(1);
+    expect(calls(() => both("2024-05-15").daysInMonth, "daysInMonth")).toBe(1);
   });
 
   it("should apply to a factory made from a factory", async () => {
@@ -155,7 +155,7 @@ describe("Augment addon", () => {
     const grandChild = child.with(duration);
     // NOTE: Where modules aren't reset between tests (a browser) an earlier test's functions stay on
     // every factory, so a test compares with what a factory gave before its own.
-    const base = grandChild("2024-05-15").daysInMonth();
+    const base = grandChild("2024-05-15").daysInMonth;
 
     factory.augment(
       {
@@ -170,8 +170,8 @@ describe("Augment addon", () => {
       { quiet: true }
     );
 
-    expect(grandChild("2024-05-15").daysInMonth()).toBe(base + 1);
-    expect(grandChild.with(chronology)("2024-05-15").daysInMonth()).toBe(base + 1);
+    expect(grandChild("2024-05-15").daysInMonth).toBe(base + 1);
+    expect(grandChild.with(chronology)("2024-05-15").daysInMonth).toBe(base + 1);
   });
 
   it("should end when a function makes factories", async () => {
@@ -180,7 +180,7 @@ describe("Augment addon", () => {
     // NOTE: Where modules aren't reset between tests (a browser) an earlier test's functions stay on
     // every factory, so a test compares with what a factory gave before its own.
     const early = factory.with(chronology);
-    const base = early("2024-05-15").daysInMonth();
+    const base = early("2024-05-15").daysInMonth;
     let runs = 0;
     let counted = 0;
 
@@ -202,7 +202,7 @@ describe("Augment addon", () => {
 
     expect(runs).toBeGreaterThan(0);
     expect(runs - known).toBeLessThan(20);
-    expect(early("2024-05-15").daysInMonth()).toBe(base);
+    expect(early("2024-05-15").daysInMonth).toBe(base);
   });
 
   it("should not keep a function that throws, and run a later one under its key", async () => {
@@ -217,7 +217,7 @@ describe("Augment addon", () => {
     };
 
     expect(() => factory.augment({ "fn-throws": broken }, { quiet: true })).toThrow("boom");
-    expect(factory.with(fresh())("2024-05-15").year()).toBe(2024);
+    expect(factory.with(fresh())("2024-05-15").year).toBe(2024);
     expect(runs).toBe(1);
 
     // NOTE: The same function runs again, and a corrected one under the key.
@@ -265,7 +265,7 @@ describe("Augment addon", () => {
     // NOTE: Where modules aren't reset between tests (a browser) an earlier test's functions stay on
     // every factory, so a test compares with what a factory gave before its own.
     const early = factory.with(chronology);
-    const base = early("2024-05-15").daysInMonth();
+    const base = early("2024-05-15").daysInMonth;
     const results: boolean[] = [];
 
     factory.augment(
@@ -284,7 +284,7 @@ describe("Augment addon", () => {
 
     expect(results.length).toBeGreaterThan(3);
     expect(results.every(Boolean)).toBe(true);
-    expect(early("2024-05-15").daysInMonth()).toBe(base);
+    expect(early("2024-05-15").daysInMonth).toBe(base);
   });
 
   it("should not wrap twice a method a factory's class inherits from core", async () => {
@@ -550,7 +550,7 @@ describe("Augment addon", () => {
     // NOTE: Where modules aren't reset between tests (a browser) an earlier test's functions stay on
     // every factory, so a test compares with what a factory gave before its own.
     const factory = yuga.with(augment);
-    const base = factory.with(chronology)("2024-05-15").daysInMonth();
+    const base = factory.with(chronology)("2024-05-15").daysInMonth;
     // NOTE: Each addon is new, so each `with` makes a factory (the registry prunes as it grows).
     const made = Array.from({ length: 150 }, () =>
       factory.with(
@@ -577,8 +577,8 @@ describe("Augment addon", () => {
       defineAddon(() => {})
     );
 
-    expect(made.every((one) => one("2024-05-15").daysInMonth() === base + 1)).toBe(true);
-    expect(later("2024-05-15").daysInMonth()).toBe(base + 1);
+    expect(made.every((one) => one("2024-05-15").daysInMonth === base + 1)).toBe(true);
+    expect(later("2024-05-15").daysInMonth).toBe(base + 1);
   });
 
   it("should skip an addon, install it with with, and ignore what isn't an object of functions", async () => {

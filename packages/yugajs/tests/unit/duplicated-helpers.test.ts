@@ -54,9 +54,9 @@ describe("the leap-year test", () => {
       expect({
         year,
         isLeapYear: last.isLeapYear(),
-        dayOfYear: last.dayOfYear(),
-        daysInFebruary: utc(year, 2, 1).daysInMonth(),
-        isoWeeksInYear: last.isoWeeksInYear(),
+        dayOfYear: last.dayOfYear,
+        daysInFebruary: utc(year, 2, 1).daysInMonth,
+        isoWeeksInYear: last.weeksInYear,
       }).toEqual({
         year,
         isLeapYear: expected.inLeapYear,
@@ -70,7 +70,7 @@ describe("the leap-year test", () => {
 
   it("should be false, and the day of the year NaN, when invalid", () => {
     expect(yuga(null).isLeapYear()).toBe(false);
-    expect(yuga(null).dayOfYear()).toBeNaN();
+    expect(yuga(null).dayOfYear).toBeNaN();
   });
 });
 
@@ -92,7 +92,7 @@ describe("the year of a week", () => {
           }).toEqual({
             name,
             date: instance.toISOString(),
-            values: `${instance.weekYear()} ${instance.isoWeekYear()}`,
+            values: `${instance.localeWeekYear} ${instance.yearOfWeek}`,
           });
         }
       }
@@ -137,7 +137,7 @@ describe("the year of a week", () => {
               calendar,
               name,
               date: instance.toISOString(),
-              values: `${instance.weekYear()} ${instance.isoWeekYear()}`,
+              values: `${instance.localeWeekYear} ${instance.yearOfWeek}`,
             });
             expect(instance.format("gggg GGGG")).toBe(iso.format("gggg GGGG"));
           }
@@ -218,13 +218,13 @@ describe("the calendar of a locale tag in core and chronology", () => {
     await fc.assert(
       fc.property(tag, (name) => {
         const expected = new Intl.Locale(name);
-        const language = yuga().locale(name).locale();
-        const id = yuga().locale(name).chronology();
+        const language = yuga().locale(name).localeName;
+        const id = yuga().locale(name).calendarId;
         // NOTE: `Intl.Locale` ignores a calendar it doesn't know ("latn"), chronology too.
         const known =
           expected.calendar && yuga.utc(0).chronology(<Types.Chronology>expected.calendar);
 
-        expect(id).toBe(known ? known.chronology() : "iso8601");
+        expect(id).toBe(known ? known.calendarId : "iso8601");
         expect(new Intl.Locale(language).calendar).toBeUndefined();
         expect(new Intl.Locale(language).numberingSystem).toBe(expected.numberingSystem);
         expect(new Intl.Locale(language).hourCycle).toBe(expected.hourCycle);

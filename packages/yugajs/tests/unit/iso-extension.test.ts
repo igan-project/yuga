@@ -123,7 +123,7 @@ describe("ISO 8601 and RFC 9557 with yugajs/addons/iso", () => {
     const instance = yuga(input);
 
     expect(instance.toISOString()).toBe(output);
-    expect(instance.tz()).toBe(zone);
+    expect(instance.timeZoneId).toBe(zone);
   });
 
   it.each([
@@ -151,14 +151,14 @@ describe("ISO 8601 and RFC 9557 with yugajs/addons/iso", () => {
   it("should let utc and zone override the annotation", () => {
     const input = "2024-05-15T10:20:30+02:00[Europe/Paris]";
 
-    expect(yuga.utc(input).tz()).toBe("UTC");
+    expect(yuga.utc(input).timeZoneId).toBe("UTC");
     expect(yuga.utc(input).toISOString()).toBe("2024-05-15T08:20:30.000Z");
     expect(yuga(input, { zone: "Asia/Tokyo" }).format()).toBe("2024-05-15T17:20:30+09:00");
     expect(yuga.tz("2024-05-15T10:20:30[Europe/Paris]", "Asia/Tokyo").toISOString()).toBe(
       "2024-05-15T08:20:30.000Z"
     );
     // NOTE: A format reads the string, the annotation is text after it.
-    expect(yuga(`${input}`, "YYYY-MM-DDTHH:mm:ss").tz()).toBe(system);
+    expect(yuga(`${input}`, "YYYY-MM-DDTHH:mm:ss").timeZoneId).toBe(system);
   });
 
   it("should compare with annotated strings", () => {
@@ -221,7 +221,7 @@ describe("ISO 8601 and RFC 9557 with yugajs/addons/iso", () => {
       const instance = yuga(input);
 
       expect(instance.valueOf()).toBe(temporal(input));
-      expect(instance.tz()).toBe(annotation ? yuga.tz(0, zone).tz() : system);
+      expect(instance.timeZoneId).toBe(annotation ? yuga.tz(0, zone).timeZoneId : system);
     }
   );
 
@@ -243,8 +243,8 @@ describe("ISO 8601 and RFC 9557 with yugajs/addons/iso", () => {
       const parsed = yuga(instance.toTemporal()!.toString());
 
       expect(parsed.valueOf()).toBe(instance.valueOf());
-      expect(parsed.tz()).toBe(instance.tz());
-      expect(yuga(yuga(epoch).toTemporal()!.toString()).tz()).toBe(system);
+      expect(parsed.timeZoneId).toBe(instance.timeZoneId);
+      expect(yuga(yuga(epoch).toTemporal()!.toString()).timeZoneId).toBe(system);
     }
   );
 });
@@ -310,8 +310,8 @@ describe("yugajs/addons/iso", () => {
   });
 
   it("should keep the annotated time zone", () => {
-    expect(yuga("2024-W20-3T10:20[Europe/Paris]").tz()).toBe("Europe/Paris");
-    expect(yuga.utc("2024-W20-3T10:20[Europe/Paris]").tz()).toBe("UTC");
+    expect(yuga("2024-W20-3T10:20[Europe/Paris]").timeZoneId).toBe("Europe/Paris");
+    expect(yuga.utc("2024-W20-3T10:20[Europe/Paris]").timeZoneId).toBe("UTC");
     expect(yuga.tz("2024-W20-3T10:20", "Asia/Tokyo").format()).toBe("2024-05-15T10:20:00+09:00");
   });
 
@@ -441,7 +441,7 @@ describe("ISO strings of expanded years with annotations", () => {
     const instance = yuga(input);
 
     expect(instance.toISOString()).toBe(expected);
-    expect(instance.tz()).toBe(zone);
+    expect(instance.timeZoneId).toBe(zone);
   });
 
   it.each([
@@ -470,7 +470,7 @@ describe("ISO strings of expanded years with annotations", () => {
     const parsed = yuga(yuga.tz(epoch, zone).toTemporal()!.toString());
 
     expect(+parsed).toBe(epoch);
-    expect(parsed.tz()).toBe(zone);
+    expect(parsed.timeZoneId).toBe(zone);
   });
 });
 

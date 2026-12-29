@@ -134,14 +134,14 @@ const checkInstant = (context: Context, zone: Zone, epoch: number, other: Zone):
 
   expect(instance.valueOf()).toBe(epoch);
   expect([
-    instance.year(),
-    instance.month(),
-    instance.date(),
-    instance.day(),
-    instance.hour(),
-    instance.minute(),
-    instance.second(),
-    instance.millisecond(),
+    instance.year,
+    instance.month - 1,
+    instance.day,
+    instance.dayOfWeek % 7,
+    instance.hour,
+    instance.minute,
+    instance.second,
+    instance.millisecond,
   ]).toEqual([
     zoned.year,
     zoned.month - 1,
@@ -178,7 +178,7 @@ const checkInstant = (context: Context, zone: Zone, epoch: number, other: Zone):
   const back = context.back(instance, zone);
 
   expect(back.valueOf()).toBe(epoch);
-  expect(back.hour()).toBe(zoned.hour);
+  expect(back.hour).toBe(zoned.hour);
 };
 
 const addUnits = ["day", "week", "month", "year", "hour", "minute"] as const;

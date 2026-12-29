@@ -114,14 +114,14 @@ describe("System time zone fields", () => {
           [
             timeZone,
             epoch,
-            instance.year(),
-            instance.month(),
-            instance.date(),
-            instance.hour(),
-            instance.minute(),
-            instance.second(),
-            instance.millisecond(),
-            instance.day(),
+            instance.year,
+            instance.month - 1,
+            instance.day,
+            instance.hour,
+            instance.minute,
+            instance.second,
+            instance.millisecond,
+            instance.dayOfWeek % 7,
             epoch < 0 ? 0 : instance.utcOffset(),
           ],
           `${timeZone} ${epoch}`
@@ -172,7 +172,7 @@ describe("An unknown system time zone", () => {
 
     const instance = yuga(Date.UTC(2024, 4, 15, 10));
 
-    expect(instance.hour()).toBe(+text.slice(11, 13));
+    expect(instance.hour).toBe(+text.slice(11, 13));
     expect(instance.format()).toBe(text);
     expect(yuga("2024-05-15T10:00").utcOffset()).toBe(0 - offset);
   });
@@ -223,9 +223,12 @@ describe("A system time zone Date has the rules of", () => {
         const instance = yuga(epoch);
         const wall = new Date(epoch - offsetAt(epoch) * 6e4);
 
-        expect([epoch, instance.hour(), instance.date(), instance.utcOffset()], `${epoch}`).toEqual(
-          [epoch, wall.getUTCHours(), wall.getUTCDate(), -offsetAt(epoch)]
-        );
+        expect([epoch, instance.hour, instance.day, instance.utcOffset()], `${epoch}`).toEqual([
+          epoch,
+          wall.getUTCHours(),
+          wall.getUTCDate(),
+          -offsetAt(epoch),
+        ]);
       }
     }
   );
@@ -233,8 +236,8 @@ describe("A system time zone Date has the rules of", () => {
   it("should read the same wall clock in both halves of the year", () => {
     dstDate("Etc/Unknown");
 
-    expect(yuga(Date.UTC(2024, 0, 15, 17)).hour()).toBe(12);
-    expect(yuga(Date.UTC(2024, 6, 15, 16)).hour()).toBe(12);
+    expect(yuga(Date.UTC(2024, 0, 15, 17)).hour).toBe(12);
+    expect(yuga(Date.UTC(2024, 6, 15, 16)).hour).toBe(12);
   });
 
   it("should convert wall clocks with Date", () => {
@@ -245,8 +248,8 @@ describe("A system time zone Date has the rules of", () => {
       const moved = instance.add(1, "month").subtract(1, "month");
 
       expect(moved.valueOf()).toBe(instance.valueOf());
-      expect(moved.hour()).toBe(instance.hour());
-      expect(instance.startOf("day").hour()).toBe(0);
+      expect(moved.hour).toBe(instance.hour);
+      expect(instance.startOf("day").hour).toBe(0);
     }
   });
 
@@ -257,9 +260,9 @@ describe("A system time zone Date has the rules of", () => {
     const first = yuga(Date.UTC(2024, 10, 3, 5, 30));
     const second = yuga(Date.UTC(2024, 10, 3, 6, 30));
 
-    expect(first.minute(0).valueOf()).toBe(Date.UTC(2024, 10, 3, 5));
-    expect(second.minute(0).valueOf()).toBe(Date.UTC(2024, 10, 3, 6));
-    expect(second.minute(45).valueOf()).toBe(Date.UTC(2024, 10, 3, 6, 45));
+    expect(first.set("minute", 0).valueOf()).toBe(Date.UTC(2024, 10, 3, 5));
+    expect(second.set("minute", 0).valueOf()).toBe(Date.UTC(2024, 10, 3, 6));
+    expect(second.set("minute", 45).valueOf()).toBe(Date.UTC(2024, 10, 3, 6, 45));
   });
 
   it("should read the exact offset of Date (seconds before 1883), not its whole minutes", () => {
@@ -279,13 +282,13 @@ describe("A system time zone Date has the rules of", () => {
       const date = new Date(epoch);
       const instance = yuga(epoch);
 
-      expect([
-        instance.hour(),
-        instance.minute(),
-        instance.second(),
-        instance.millisecond(),
-      ]).toEqual([date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds()]);
-      expect(instance.millisecond(instance.millisecond()).valueOf()).toBe(epoch);
+      expect([instance.hour, instance.minute, instance.second, instance.millisecond]).toEqual([
+        date.getHours(),
+        date.getMinutes(),
+        date.getSeconds(),
+        date.getMilliseconds(),
+      ]);
+      expect(instance.set("millisecond", instance.millisecond).valueOf()).toBe(epoch);
       expect(instance.set("millisecond", 7).valueOf()).toBe(new Date(date).setMilliseconds(7));
       expect(instance.add(1, "second").valueOf()).toBe(epoch + 1e3);
     }
@@ -358,7 +361,7 @@ describe("A system time zone Date has the rules of", () => {
   it("should read the years 0 to 99 of a wall clock as they are", () => {
     dstDate("Etc/Unknown");
 
-    const instance = yuga(Date.UTC(2024, 0, 15, 12)).year(50);
+    const instance = yuga(Date.UTC(2024, 0, 15, 12)).set("year", 50);
 
     expect([instance.year(), instance.month(), instance.date(), instance.hour()]).toEqual([
       50, 0, 15, 7,
@@ -375,7 +378,7 @@ describe("A system time zone Date has the rules of", () => {
   it("should not trust a valid id whose offsets disagree with Date's (a fixed TZ read as UTC)", () => {
     const { offsetAt } = dstDate("UTC");
 
-    expect(yuga(Date.UTC(2024, 6, 15, 12)).hour()).toBe(
+    expect(yuga(Date.UTC(2024, 6, 15, 12)).hour).toBe(
       12 - offsetAt(Date.UTC(2024, 6, 15, 12)) / 60
     );
   });
@@ -461,7 +464,7 @@ describe("A Date-backed system time zone follows Date's offset at every epoch", 
     useDateBackedZone("America/New_York");
 
     // NOTE: The edges have no wall clock (it is out of range), so `Date`'s minutes offset is read.
-    expect([yuga(8.64e15).utcOffset(), yuga(-8.64e15).utcOffset()]).toEqual([-240, -300]);
+    expect([yuga(8.64e15).offset, yuga(-8.64e15).offset]).toEqual(["-04:00", "-05:00"]);
   });
 
   it("should start the minute of New York's local mean time at its second 0", () => {
@@ -469,7 +472,7 @@ describe("A Date-backed system time zone follows Date's offset at every epoch", 
 
     const start = yuga(Date.UTC(1850, 5, 15, 12, 30, 15)).startOf("minute");
 
-    expect([start.minute(), start.second()]).toEqual([34, 0]);
+    expect([start.minute, start.second]).toEqual([34, 0]);
   });
 
   it("should start the hour of Lord Howe's summer at its 30 minutes", () => {

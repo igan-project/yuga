@@ -157,7 +157,7 @@ describe("isDST", () => {
     // compares the offsets unrounded.
     const instance = yuga.tz("1908-07-01T12:00", "Africa/Nairobi");
 
-    expect(instance.utcOffset()).toBe(150);
+    expect(instance.offset).toBe("+02:30");
     expect(instance.isDST()).toBe(false);
     expect(moment.tz("1908-07-01T12:00", "Africa/Nairobi").isDST()).toBe(true);
   });
@@ -177,7 +177,7 @@ describe("isDST", () => {
             (month) =>
               expected.clone().month(month).utcOffset() ===
                 middleOf(expected.year(), month, zone) &&
-              yuga.tz(Date.UTC(instance.year(), month, 15, 12), zone).utcOffset() ===
+              yuga.tz(Date.UTC(instance.year, month, 15, 12), zone).utcOffset() ===
                 middleOf(expected.year(), month, zone)
           )
       );
@@ -203,7 +203,7 @@ describe("isDST", () => {
         const fixed = yuga.tz("2043-01-15T12:00", "+11:00");
         const system = yuga("2043-01-15T12:00");
 
-        expect(system.tz()).toBe("+11:00");
+        expect(system.timeZoneId).toBe("+11:00");
         expect(fixed.isDST()).toBe(false);
         expect(system.isDST()).toBe(true);
         expect(fixed.isDST()).toBe(false);

@@ -13,7 +13,7 @@ describe("Locale", () => {
   test(
     "get the instance's locale (×100)",
     batch({
-      yugajs: () => yugaDate.locale(),
+      yugajs: () => yugaDate.localeName,
       dayjs: () => dayjsDate.locale(),
       luxon: () => luxonDate.locale,
       moment: () => momentDate.locale(),

@@ -710,7 +710,7 @@ describe("conflicts", () => {
 const plain = (result: Conflict) => ({
   conflict: result.conflict,
   decided: result.decided,
-  at: result.at && [result.at.valueOf(), result.at.tz()],
+  at: result.at && [result.at.valueOf(), result.at.timeZoneId],
   method: result.method,
 });
 const listOfRules = () => [
@@ -1290,10 +1290,10 @@ describe("conflicts by calculation", () => {
         ...(input.duration ? { duration: input.duration } : {}),
         dates: input.extra
           .filter(([date]) => date)
-          .map(([, at, hour]) => start.add(at, "d").hour(hour)),
+          .map(([, at, hour]) => start.add(at, "d").set("hour", hour)),
         exclude: input.extra
           .filter(([date]) => !date)
-          .map(([, at, hour]) => start.add(at, "d").hour(hour)),
+          .map(([, at, hour]) => start.add(at, "d").set("hour", hour)),
       };
 
       return yuga.recurrence(options, start);
@@ -1869,7 +1869,7 @@ describe("conflicts by calculation", () => {
       expect(hooks.work).toBe(0);
 
       // NOTE: A pair without an end is no oracle (generation stops at its caps), the rest is.
-      const oracle = a.count() < Infinity && b.count() < Infinity ? bothWays(a, b) : null;
+      const oracle = a.count < Infinity && b.count < Infinity ? bothWays(a, b) : null;
 
       expect(oracle ? (oracle[0].at?.$e ?? null) : null).toBe(
         oracle ? (oracle[1].at?.$e ?? null) : null
@@ -1969,7 +1969,7 @@ describe("conflicts by calculation", () => {
 
     expect(long.conflicts(other)).toMatchObject({ conflict: true, decided: true });
     // NOTE: Listed as far as `maximumOccurrences` (100,000 by default).
-    expect(long.count()).toBe(100000);
+    expect(long.count).toBe(100000);
   }, 2000);
 
   it("should decide a conflict at the start of a count that ends thousands of years later", () => {
@@ -3583,7 +3583,7 @@ describe("conflicts of rules with overrides", () => {
     const start = yuga
       .tz("2024-03-01", zone)
       .add(day, "day")
-      .hour(allDay ? 0 : hour);
+      .set("hour", allDay ? 0 : hour);
     const options = {
       frequency: "daily" as const,
       interval: every,

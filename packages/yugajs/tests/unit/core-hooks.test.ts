@@ -196,11 +196,11 @@ describe("core hooks", () => {
     instance.add(1);
     instance.format();
     instance.set("hour", 3);
-    instance.set("month", 1);
+    instance.set("month", 2);
     instance.set("day", 0);
-    instance.hour(3);
-    instance.date(31);
-    instance.year(2020);
+    instance.set("hour", 3);
+    instance.set("day", 31);
+    instance.set("year", 2020);
     yuga(NaN).set(<never>{ hour: 1 });
 
     expect(handlers).not.toHaveBeenCalled();
@@ -403,7 +403,7 @@ describe("yuga.$.hook", () => {
     // NOTE: `iso`'s own strings: a week date (it calls `this.parse`), an annotation (`zoneOf` calls
     // `this.zone`), a date that doesn't exist, an unknown time zone.
     expect(yuga("2024-W20-3").format("YYYY-MM-DD")).toBe("2024-05-15");
-    expect(yuga("2024-05-15T10:20:30+02:00[Europe/Paris]").tz()).toBe("Europe/Paris");
+    expect(yuga("2024-05-15T10:20:30+02:00[Europe/Paris]").timeZoneId).toBe("Europe/Paris");
     expect(yuga("2024-05-15T10:20:30+02:00[Europe/Paris]").valueOf()).toBe(
       Date.parse("2024-05-15T08:20:30Z")
     );
@@ -411,7 +411,7 @@ describe("yuga.$.hook", () => {
     expect(yuga("2024-05-15T10:20:30[Nowhere/Land]").isValid()).toBe(false);
     // NOTE: The other addon's.
     expect(yuga("tokyo 2024-05-15 10:00").toISOString()).toBe("2024-05-15T01:00:00.000Z");
-    expect(yuga("tokyo 2024-05-15 10:00").tz()).toBe("Asia/Tokyo");
+    expect(yuga("tokyo 2024-05-15 10:00").timeZoneId).toBe("Asia/Tokyo");
     expect(yuga("tokyo 2024-W20-3").format("YYYY-MM-DD Z")).toBe("2024-05-15 +09:00");
     // NOTE: Strings neither reads are left to `Date`, in the default time zone.
     expect(yuga("May 15, 2024 10:20").valueOf()).toBe(Date.parse("May 15, 2024 10:20"));
@@ -466,7 +466,7 @@ describe("yuga.$.hook", () => {
   it("should compose postformat, the newest rewrites the output of the previous one", () => {
     yuga.$.hook("postformat", (previous) => (output, instance) => {
       expect(previous).toBeUndefined();
-      expect(instance.year()).toBe(2024);
+      expect(instance.year).toBe(2024);
 
       return `${output}a`;
     });
