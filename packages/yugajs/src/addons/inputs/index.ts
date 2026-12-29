@@ -237,7 +237,8 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
 
           // NOTE: An object with another key is from somewhere else (a serialized Firestore
           // timestamp), reading a part of it would be a wrong date. A week or a quarter doesn't
-          // name a date.
+          // name a date. `NaN` is no value (the fields of an invalid date).
+          if (value !== value) return NaN;
           if (unit && unit !== "w" && unit !== "q") values[unit] = <number>value;
           else if (value !== undefined) return NaN;
         }

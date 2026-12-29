@@ -1,4 +1,5 @@
 import { conversions } from "@/addons/conversions/index.js";
+import { toObject } from "@/addons/to-object/index.js";
 
 import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
@@ -222,7 +223,6 @@ describe("arrays and objects", () => {
     { year: 2024, month: 2, date: 10, hour: 2, minute: 30 },
     { year: 2024, month: 10, date: 3, hour: 1, minute: 30 },
     { year: "2024", month: "4", date: "15" },
-    { year: 2024, month: NaN },
     { year: 2024, hour: 10.9, minute: 5.5 },
   ];
 
@@ -318,7 +318,7 @@ describe("arrays and objects", () => {
 
     it("is invalid out of range", () => {
       expect(yuga({ year: 300000 }).isValid()).toBe(false);
-      expect(yuga({ year: 2024, hour: NaN }).valueOf()).toBe(yuga({ year: 2024 }).valueOf());
+      expect(yuga({ year: 2024, hour: NaN }).isValid()).toBe(false);
       expect(yuga({ year: 2024, month: Infinity }).isValid()).toBe(false);
       expect(yuga({ year: 2024, day: Infinity }).isValid()).toBe(false);
       expect(yuga([2024, Infinity]).isValid()).toBe(false);
@@ -592,6 +592,17 @@ describe("an object of several units", () => {
     expect(instance.add(values).valueOf()).toBe(expected);
     expect(factory.interval({ start: instance, duration: values }).end.valueOf()).toBe(expected);
     expect(instance.subtract(negated(values)).valueOf()).toBe(expected);
+  });
+});
+
+describe("an object with a NaN field", () => {
+  it("is an invalid date, as the object of an invalid date is", () => {
+    const yuga = base.with(inputs, toObject);
+
+    expect(yuga(yuga(NaN).toObject()).isValid()).toBe(false);
+    expect(yuga({ year: NaN }).isValid()).toBe(false);
+    expect(yuga({ year: 2024, month: 3, day: NaN }).isValid()).toBe(false);
+    expect(yuga.utc({ year: 2024, month: 3, second: NaN }).isValid()).toBe(false);
   });
 });
 
