@@ -219,7 +219,7 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
       if ((short === "y" || short === "q") && Math.abs(this.$e) < 8.6e15 && !hasCalendar(this)) {
         const [year, month] = fieldsAt(epoch, this.$z);
 
-        return year === this.year && (short === "y" || ~~(month! / 3) === ~~(this.month / 3));
+        return year === this.year && (short === "y" || ~~(month! / 3) === this.quarter - 1);
       }
 
       const [start, end] = boundsOfUnit(this, unit, 3);
