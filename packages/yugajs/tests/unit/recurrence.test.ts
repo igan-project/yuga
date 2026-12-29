@@ -10678,3 +10678,36 @@ describe("text dates of a rule in the system's zone, with a default zone", () =>
     expect(timed.contains("2024-05-15T13:00:00Z")).toBe(true);
   });
 });
+
+describe("toString of a rule in the system's zone, with a default zone", () => {
+  const east = yuga.tz.default("Pacific/Kiritimati");
+  const moments = (rule: yugaType.Recurrence<"recurrence">) =>
+    rule.all().map((date) => date.toISOString());
+
+  it("should read back as the same rule", () => {
+    stubSystemZone("America/New_York");
+
+    const start = east("2024-05-14T09:00:00-04:00").local();
+
+    for (const options of [
+      { frequency: "daily", count: 3 },
+      { frequency: "daily", allDay: true, count: 3 },
+      { frequency: "daily", until: "2024-05-18 09:00", exclude: ["2024-05-15 09:00"] },
+    ] as const) {
+      const rule = east.recurrence(options, start);
+      const text = rule.toString();
+
+      for (const back of [east.recurrence(text), east.recurrence(text, undefined, true)]) {
+        expect(moments(back)).toEqual(moments(rule));
+        expect(back.options.start.D).toBe(rule.options.start.D);
+        expect(back.toString()).toBe(text);
+      }
+    }
+  });
+
+  it("should write plain floating times without a default zone", () => {
+    expect(yuga.recurrence({ frequency: "daily", count: 1 }, "2024-05-14").toString()).not.toContain(
+      "X-YUGA-LOCAL"
+    );
+  });
+});

@@ -944,8 +944,9 @@ declare module "yugajs" {
        * and `X-YUGA-INCLUDE-START:TRUE` with `includeStart`), which `yuga.recurrence` reads back. A
        * time zone is a `TZID` (none for the system's, `Z` for UTC, but `TZID=UTC` for all-day
        * dates, which have no `Z`). A fixed offset is `TZID=+03:00`, which RFC 5545 has no zone for:
-       * `yuga.recurrence` reads it back, other readers may not. `"Invalid Recurrence"` for an
-       * invalid rule.
+       * `yuga.recurrence` reads it back, other readers may not. With a default zone set, a rule in
+       * the system's zone has `X-YUGA-LOCAL:TRUE`, so its floating times aren't read in the default
+       * zone. `"Invalid Recurrence"` for an invalid rule.
        *
        * Overrides are written as the dates they amount to: a moved occurrence is an `EXDATE` and an
        * `RDATE`, and one with a length of its own an `RDATE` with `VALUE=PERIOD` (date-times in an
@@ -3334,7 +3335,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           : "";
         const plain = lengths ? dates.filter((date) => !lengths.has(date.$e)) : dates;
 
-        return `${line("DTSTART", [start]).slice(1)}\nRRULE:${rule}${line("RDATE", plain)}${period}${line("EXDATE", exclude)}${duration === null ? "" : `\nDURATION:${duration}`}${allDay && zone ? `\nX-YUGA-TZID:${zone}` : ""}${options.includeStart ? "\nX-YUGA-INCLUDE-START:TRUE" : ""}`;
+        return `${line("DTSTART", [start]).slice(1)}\nRRULE:${rule}${line("RDATE", plain)}${period}${line("EXDATE", exclude)}${duration === null ? "" : `\nDURATION:${duration}`}${allDay && zone ? `\nX-YUGA-TZID:${zone}` : ""}${zone === undefined && factory.tz.default() ? "\nX-YUGA-LOCAL:TRUE" : ""}${options.includeStart ? "\nX-YUGA-INCLUDE-START:TRUE" : ""}`;
       }
 
       toJSON(): string | null {
@@ -5192,6 +5193,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       let alarm = false;
       let starts = 0;
       let allDayZone: string | undefined;
+      // NOTE: `X-YUGA-LOCAL`, floating times are in the system's zone rather than the default one.
+      let local = false;
       const ours = new Set<string>();
       let source = unfold(text);
       let dtend: string | undefined;
@@ -5240,6 +5243,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             options["includeStart"] = flag === "TRUE";
           } else if (name === "X-YUGA-TZID") {
             allDayZone = value.trim();
+          } else if (name === "X-YUGA-LOCAL") {
+            local = value.trim().toUpperCase() === "TRUE";
+
+            if (strict && !local) fail();
           }
 
           continue;
@@ -5397,20 +5404,22 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         }
       }
 
-      // NOTE: Floating times are in the default time zone, the same as strings without an offset.
-      const floating = factory.$.zone({});
+      // NOTE: Floating times are in the default time zone, the same as strings without an offset. The
+      // ones of a rule in the system's zone, written with a default zone set, stay in the system's.
+      const floating = local ? undefined : factory.$.zone({});
       const startLine = lines.find(([name]) => name === "DTSTART");
       // NOTE: The rule's time zone is the start's: its `TZID`, UTC for a `Z`, or floating.
       const zone =
-        start === undefined
-          ? (startLine?.[2] ??
-            (options["allDay"] && allDayZone !== undefined
+        start !== undefined
+          ? factory(start).$z
+          : startLine?.[2] !== undefined
+            ? startLine[2]
+            : options["allDay"] && allDayZone !== undefined
               ? // NOTE: An unknown time zone is `""`, the rule is invalid.
                 factory.$.zone({ zone: allDayZone }) || fail()
               : (startLine?.[1].trim().slice(-1) ?? "").toLowerCase() === "z"
                 ? "UTC"
-                : floating))
-          : factory(start).$z;
+                : floating;
       const read = (wanted: string) =>
         lines
           .filter(([name]) => name === wanted)
