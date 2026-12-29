@@ -463,8 +463,9 @@ describe("A Date-backed system time zone follows Date's offset at every epoch", 
   it("should fall back to the whole-minute offset at the edges of Date's range", () => {
     useDateBackedZone("America/New_York");
 
-    // NOTE: The edges have no wall clock (it is out of range), so `Date`'s minutes offset is read.
-    expect([yuga(8.64e15).offset, yuga(-8.64e15).offset]).toEqual(["-04:00", "-05:00"]);
+    // NOTE: The edges have no wall clock (it is out of range), so `Date`'s minutes offset is read,
+    // the earliest is New York's local mean time (`offset` is exact, `format` rounds it).
+    expect([yuga(8.64e15).offset, yuga(-8.64e15).offset]).toEqual(["-04:00", "-04:56"]);
   });
 
   it("should start the minute of New York's local mean time at its second 0", () => {

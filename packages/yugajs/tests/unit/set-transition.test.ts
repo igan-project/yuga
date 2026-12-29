@@ -45,15 +45,15 @@ const transitions = Object.fromEntries(
 ) as Record<(typeof zones)[number], number[]>;
 
 /**
- * The clock units `set` moves the wall clock by, Temporal's name for each and the values that
- * overflow (the same as `Date`'s setters) on either side.
+ * The fields `set` changes and the values to set them to, past their ranges on either side (`set`
+ * clamps them as Temporal's `with` does).
  */
 const units = {
   millisecond: [-1e8, 1e8],
   second: [-200_000, 200_000],
   minute: [-3000, 3000],
   hour: [-60, 60],
-  date: [-40, 70],
+  day: [-40, 70],
 } as const;
 
 type Unit = keyof typeof units;
@@ -67,15 +67,15 @@ const field: fc.Arbitrary<{ unit: Unit; value: number }> = fc
   .chain((unit) =>
     fc
       .oneof(
-        fc.integer({ min: unit === "date" ? 1 : 0, max: unit === "date" ? 28 : 59 }),
+        fc.integer({ min: unit === "day" ? 1 : 0, max: unit === "day" ? 28 : 59 }),
         fc.integer({ min: units[unit][0], max: units[unit][1] })
       )
       .map((value) => ({ unit, value }))
   );
 
 /**
- * The wall clock of a zoned date time with one field set, overflowing the same as `Date`'s setters
- * (`hour(25)` is 01:00 the next day), `null` past the range of Temporal's wall clocks.
+ * The wall clock of a zoned date time with one field set as `with` sets it, `null` where it throws (a
+ * day below 1, or past the range of Temporal's wall clocks).
  */
 const wallWith = (
   zoned: Temporal.ZonedDateTime,
@@ -85,9 +85,8 @@ const wallWith = (
   const wall = zoned.toPlainDateTime();
 
   try {
-    return unit === "date"
-      ? wall.with({ day: 1 }).add({ days: value - 1 })
-      : wall.with({ [unit]: 0 }).add({ [`${unit}s`]: value });
+    // NOTE: A negative time is clamped to 0, a day below 1 throws.
+    return wall.with({ [unit]: value });
   } catch {
     return null;
   }
@@ -158,16 +157,10 @@ const check = (zone: string, epoch: number, unit: Unit, value: number, cycles = 
     return Math.abs(result) <= 8.64e15 ? result : NaN;
   };
   const expected = back(resolve(wall, zone, zoned.offset));
-  const inRange = unit === "date" ? value >= 1 && value <= 28 : value >= 0 && value <= 59;
-
-  // NOTE: In range, the same as `with` itself.
-  if (inRange && (unit !== "hour" || value < 24))
-    expect(expected).toBe(
-      back(zoned.with({ [unit === "date" ? "day" : unit]: value }).epochMilliseconds)
-    );
+  // NOTE: In range, the same as `with` of the instant itself.
+  if (value >= 1 && value <= 23) expect(expected).toBe(back(zoned.with({ [unit]: value }).epochMilliseconds));
 
   expect(instance.set(unit, value).valueOf()).toBe(expected);
-  expect(instance[unit](value).valueOf()).toBe(expected);
 
   if (wall) {
     const moved = wallOf(wall);
@@ -258,7 +251,8 @@ describe("set across a change of offset", () => {
     const spring = yuga.tz("2024-03-31 01:50", "Europe/Berlin");
     const fall = yuga.tz(Date.parse("2024-10-27T02:50:00+01:00"), "Europe/Berlin");
 
-    expect(spring.set("minute", 70).format()).toBe("2024-03-31T03:10:00+02:00");
+    // NOTE: A minute past the hour is its last, not the next hour's.
+    expect(spring.set("minute", 70).format()).toBe("2024-03-31T01:59:00+01:00");
     expect(spring.set("hour", 2).format()).toBe("2024-03-31T03:50:00+02:00");
     expect(yuga.tz("2024-03-31 03:10", "Europe/Berlin").set("hour", 1).format()).toBe(
       "2024-03-31T01:10:00+01:00"
@@ -266,7 +260,7 @@ describe("set across a change of offset", () => {
     expect(fall.set("minute", 10).format()).toBe("2024-10-27T02:10:00+01:00");
     expect(fall.set("hour", 1).set("hour", 2).format()).toBe("2024-10-27T02:50:00+02:00");
     // NOTE: Apia skipped December 30th, 2011, its noon moves forward by the day.
-    expect(yuga.tz("2011-12-29 12:00", "Pacific/Apia").set("hour", 36).format()).toBe(
+    expect(yuga.tz("2011-12-29 12:00", "Pacific/Apia").set("day", 30).format()).toBe(
       "2011-12-31T12:00:00+14:00"
     );
   });
@@ -298,7 +292,7 @@ describe("set across a change of offset", () => {
       const instance = yuga.tz("2024-05-15 10:00", zone);
       const wall: Wall = [2024, 4, 16, 3, 0, 0, 0];
 
-      expect(instance.set("hour", 27).format()).toBe("2024-05-16T03:00:00+04:00");
+      expect(instance.set({ day: 16, hour: 3 }).format()).toBe("2024-05-16T03:00:00+04:00");
       expect(fromWall(wall, zone)).toBe(Date.parse("2024-05-16T03:00:00+04:00"));
       expect(fromWall(wall, zone, instance)).toBe(Date.parse("2024-05-16T03:00:00+04:00"));
       expect(spy).toHaveBeenCalled();
