@@ -110,8 +110,6 @@ const clock: Record<string, [index: number, max: number, unit: yuga.Unit.Short]>
  */
 const dateFields = ["dayOfYear", "weekOfYear", "localeWeek", "dayOfWeek", "localeDayOfWeek"];
 
-const weekFields = ["weekOfYear", "localeWeek"];
-
 /**
  * A value within its range: the nearest one, or `NaN` to reject it.
  */
@@ -284,7 +282,7 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
         // then of another week.
         if (
           reject &&
-          weekFields.some(
+          dateFields.some(
             (name) => v[name] !== undefined && (<yuga.Yuga & Values>date)[name] !== v[name]
           )
         )
