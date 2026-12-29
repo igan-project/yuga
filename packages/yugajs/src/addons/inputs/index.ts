@@ -235,12 +235,8 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
         parse(factory, config, timeZone),
     };
 
-    // NOTE: `Temporal` is the app's to provide (core needs it to make an instance), installing the
-    // addon without it isn't what fails.
-    if (typeof Temporal !== "undefined") {
-      handlers.set(Temporal.PlainDateTime, plain);
-      handlers.set(Temporal.PlainDate, plain);
-    }
+    handlers.set(Temporal.PlainDateTime, plain);
+    handlers.set(Temporal.PlainDate, plain);
 
     handlers.set(Object, {
       parse(config, timeZone) {

@@ -675,8 +675,7 @@ declare module "yugajs" {
      * - Text or options it can't read make an invalid rule (`isValid()` is `false`, `toString()` is
      *   `"Invalid Recurrence"`), the same as an invalid date: it has no occurrences, and a rule
      *   from it (`with`, `tz`, `locale`) is invalid too. Nothing throws for text or options it
-     *   can't read. Without `Temporal` (no polyfill loaded), what needs it throws a
-     *   `ReferenceError`, as core does; rules in UTC work without it.
+     *   can't read. Rules need `Temporal`, native or a polyfill, as core does.
      */
     export interface RecurrenceMembers<Ids extends string = never> extends Iterable<
       yugaType.Yuga<Ids>
@@ -1618,11 +1617,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const dateIn = (rule: Compiled, epoch: number): yugaType.Yuga<Id> =>
       Yuga.create(epoch, rule.zone, rule.locale, "iso8601");
 
+    const { offsetWindow } = factory.$;
+
     /**
      * The window of one offset of the rule's time zone at an epoch (core's `offsetWindow`).
      */
     const windowOf = (rule: Compiled, epoch: number) =>
-      windowAt(epoch, rule.zone ?? factory.tz.guess());
+      offsetWindow(epoch, rule.zone ?? factory.tz.guess());
 
     /**
      * The index of the period (from the start's, 0) whose wall clock has an epoch, 0 before the
@@ -1740,7 +1741,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       for (const naive of clocks) {
         // NOTE: A system time zone rule (no `zone`) is core's to read, and the ends of the range too.
         if (zone && mathAbs(naive) < 8.63e15 && !(naive >= window[0]! && naive < window[1]!)) {
-          window = windowAt(naive, zone);
+          window = offsetWindow(naive, zone);
         }
 
         const epoch =
@@ -1822,9 +1823,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: The transitions within `margin` of the period (the ends of the offset windows of core).
       for (
-        let window = windowAt(first * 864e5 - margin, zone);
+        let window = offsetWindow(first * 864e5 - margin, zone);
         window[1] < last * 864e5 + 864e5 + margin;
-        window = windowAt(window[1], zone)
+        window = offsetWindow(window[1], zone)
       )
         near.push(window[1]);
 
@@ -2289,12 +2290,6 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     /**
      * Epoch milliseconds read to the second (an RFC 5545 date-time).
      */
-    // NOTE: Without `Temporal` core gives `NaN` for UTC, whose rules work without it: its one window.
-    const windowAt = (epoch: number, zone: string): readonly [number, number, number] =>
-      zone === "UTC" && typeof Temporal === "undefined"
-        ? [-Infinity, Infinity, 0]
-        : factory.$.offsetWindow(epoch, zone);
-
     const toSecond = (epoch: number): number => epoch - mod(epoch, 1e3);
 
     /**
@@ -2317,10 +2312,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           ? (system ??= factory.tz.default(null))
           : factory;
 
-      // NOTE: Without `Temporal` only rules in UTC are valid, core reads their text with `utc`.
-      return zone === "UTC" && typeof Temporal === "undefined"
-        ? reader.utc(parsable)
-        : reader.tz(parsable, zone);
+      return reader.tz(parsable, zone);
     };
 
     /**
@@ -2509,14 +2501,6 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return value;
     };
-
-    /**
-     * The time zone a text names. UTC needs no `Temporal`, so its rules read without it.
-     *
-     * @throws { RangeError } When it is unknown.
-     */
-    const textZone = (zone: string): string =>
-      zone.toUpperCase() === "UTC" ? "UTC" : factory.$.zone({ zone }) || fail();
 
     /**
      * An RFC 5545 date or date-time to epoch milliseconds: in UTC with a `Z`, otherwise in `zone`.
@@ -2820,7 +2804,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         } catch (error) {
           // NOTE: Without `Temporal` core's `ReferenceError` is thrown: a missing polyfill isn't the
           // input's fault, and would pass unnoticed.
-          if (typeof Temporal === "undefined" && error instanceof ReferenceError) throw error;
+          if (error instanceof ReferenceError) throw error;
 
           // NOTE: An override that names no occurrence is read on the compiled rule.
           if (this.$r) this.$r = <never>undefined;
@@ -3963,10 +3947,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       let covered = to;
 
       for (const zone of zones) {
-        let window = windowAt(from - margin, zone);
+        let window = offsetWindow(from - margin, zone);
 
         while (window[1] <= to + margin) {
-          const next = windowAt(window[1], zone);
+          const next = offsetWindow(window[1], zone);
           const near = mathAbs(next[2] - window[2]) + 3e5 + reach;
 
           if (found.push([window[1] - near, window[1] + near]) > 20000) {
@@ -4364,7 +4348,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: The offsets of the range, and of 2 days around it (a gap moves a wall clock by the
       // offset before it), say which wall clocks can be in it.
-      for (let window = windowAt(from - 1.728e8, zone); ; window = windowAt(window[1], zone)) {
+      for (
+        let window = offsetWindow(from - 1.728e8, zone);
+        ;
+        window = offsetWindow(window[1], zone)
+      ) {
         low = mathMin(low, window[2]);
         high = mathMax(high, window[2]);
 
@@ -4479,7 +4467,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const sizeKey = (zone: string, shape: Progressions, from: number, to: number): string => {
       const parts: number[] = [to - from];
 
-      for (let window = windowAt(from - 1.728e8, zone); ; window = windowAt(window[1], zone)) {
+      for (
+        let window = offsetWindow(from - 1.728e8, zone);
+        ;
+        window = offsetWindow(window[1], zone)
+      ) {
         parts.push(window[1] - from, window[2]);
 
         if (!(window[1] < to + 1.728e8)) break;
@@ -4558,7 +4550,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
               left -= found.length;
             } else {
-              const offset = windowAt((start + end) / 2, zone)[2];
+              const offset = offsetWindow((start + end) / 2, zone)[2];
 
               if (!isList(shape)) {
                 const found = calendarIn(shape, rule, offset, start, end);
@@ -5163,7 +5155,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return [
         value.trim(),
-        tzid === undefined ? undefined : textZone(tzid),
+        tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail(),
         value.trim().length === 8,
       ];
     };
@@ -5452,10 +5444,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             name,
             value,
             // NOTE: An unknown time zone is `""`, the rule is invalid.
-            tzid === undefined ? undefined : textZone(tzid),
+            tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail(),
           ]);
         } else if (name === "RDATE") {
-          const zoneIn = tzid === undefined ? undefined : textZone(tzid);
+          const zoneIn = tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail();
 
           for (const item of value.split(",")) {
             const [from = "", to = "", more] = item.trim().split("/");
@@ -5522,7 +5514,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             ? startLine[2]
             : options["allDay"] && allDayZone !== undefined
               ? // NOTE: An unknown time zone is `""`, the rule is invalid.
-                textZone(allDayZone)
+                factory.$.zone({ zone: allDayZone }) || fail()
               : (startLine?.[1].trim().slice(-1) ?? "").toLowerCase() === "z"
                 ? "UTC"
                 : floating;
