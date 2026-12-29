@@ -129,7 +129,7 @@ const addFiner = (
   // of the unit goes to the nearest nanosecond.
   const size = unit === "us" ? 1e3 : 1e6;
   const rest = value % size;
-  const nanoseconds = instance.$n + Math.round(rest * (1e6 / size));
+  const nanoseconds = instance.$n + Math.round(rest / (size / 1e6));
   const carry = Math.floor(nanoseconds / 1e6);
   const moved = timeClip(instance.$e + (value - rest) / size + carry);
 
