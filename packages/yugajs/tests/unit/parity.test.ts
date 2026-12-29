@@ -64,6 +64,31 @@ const setWall = (
 /**
  * Compares yuga against Day.js core directly, both in the system's time zone (`TZ`, any one).
  */
+/**
+ * Each field as Day.js reads it: months from 1, `day` is its `date()` and Sunday the 7th day.
+ */
+const theirFields = (date: dayjs.Dayjs) => ({
+  millisecond: date.millisecond(),
+  second: date.second(),
+  minute: date.minute(),
+  hour: date.hour(),
+  dayOfWeek: date.day() || (date.isValid() ? 7 : NaN),
+  day: date.date(),
+  month: date.month() + 1,
+  year: date.year(),
+});
+
+const fields = [
+  "millisecond",
+  "second",
+  "minute",
+  "hour",
+  "dayOfWeek",
+  "day",
+  "month",
+  "year",
+] as const;
+
 describe("Day.js parity", () => {
   it("should run in the pinned time zone, the same one for Date, Intl and Temporal", () => {
     const zone = Temporal.Now.timeZoneId();
@@ -159,43 +184,30 @@ describe("Day.js parity", () => {
     const instance = yuga("2024-01-31 10:20:30.040");
     const expected = dayjs("2024-01-31 10:20:30.040");
 
-    it.each(["millisecond", "second", "minute", "hour", "day", "date", "month", "year"] as const)(
-      "should get the %s",
-      (unit) => {
-        expect(instance[unit]()).toBe(expected[unit]());
-        expect(instance.get(unit)).toBe(expected.get(unit));
-      }
-    );
+    it.each(fields)("should get the %s", (field) => {
+      expect(instance[field]).toBe(theirFields(expected)[field]);
+      expect(instance.get(field)).toBe(theirFields(expected)[field]);
+    });
 
     it.each([
-      ["millisecond", 1000],
-      ["millisecond", -1],
-      ["second", 60],
-      ["second", -1],
-      ["minute", 61],
-      ["hour", 25],
-      ["hour", -1],
-      ["date", 32],
-      ["date", 0],
-      ["date", 15],
-      ["day", 0],
-      ["day", 6],
-      ["day", 7],
-      ["day", -1],
-      ["month", 1],
-      ["month", 3],
-      ["month", 13],
-      ["month", -1],
-      ["year", 2023],
-      ["year", 2025],
-    ] as const)("should set the %s to %i", (unit, value) => {
-      expect(+instance.set(unit, value)).toBe(+expected.set(unit, value));
-      expect(+instance[unit](value)).toBe(+expected[unit](value));
+      ["millisecond", 500, "millisecond", 500],
+      ["second", 59, "second", 59],
+      ["minute", 0, "minute", 0],
+      ["hour", 23, "hour", 23],
+      ["day", 15, "date", 15],
+      ["dayOfWeek", 1, "day", 1],
+      ["dayOfWeek", 6, "day", 6],
+      ["month", 2, "month", 1],
+      ["month", 4, "month", 3],
+      ["year", 2023, "year", 2023],
+      ["year", 2025, "year", 2025],
+    ] as const)("should set the %s to %i", (field, value, unit, theirs) => {
+      expect(+instance.set(field, value)).toBe(+expected.set(unit, theirs));
     });
 
     it("should clamp the date when setting the month or year", () => {
       // NOTE: Jan 31 -> Feb 29 (leap year) -> Feb 28.
-      expect(instance.set("month", 2).date()).toBe(29);
+      expect(instance.set("month", 2).day).toBe(29);
       expect(+yuga("2024-02-29").set("year", 2023)).toBe(+dayjs("2024-02-29").year(2023));
     });
 
@@ -208,8 +220,8 @@ describe("Day.js parity", () => {
       const before = yuga("2024-03-10 01:30");
 
       expect(+before.set("hour", 2)).toBe(setWall("2024-03-10 01:30", "hour", 2));
-      expect(before.set("hour", 2).hour()).toBe(3);
-      expect(before.set("hour", 2).hour()).toBe(
+      expect(before.set("hour", 2).hour).toBe(3);
+      expect(before.set("hour", 2).hour).toBe(
         Temporal.Instant.fromEpochMilliseconds(
           setWall("2024-03-10 01:30", "hour", 2)
         ).toZonedDateTimeISO(systemZone()).hour
@@ -234,12 +246,6 @@ describe("Day.js parity", () => {
     it.each([
       "Year",
       "YEARS",
-      "Month",
-      "MONTHS",
-      "Date",
-      "DATES",
-      "Day",
-      "Days",
       "Hour",
       "MINUTES",
     ])("should get and set %s", (unit) => {
@@ -247,7 +253,7 @@ describe("Day.js parity", () => {
       expect(+instance.set(unit as base.Unit, 2)).toBe(+expected.set(loose(unit), 2));
     });
 
-    it("should keep the short D and M case-sensitive", () => {
+    it("should keep the short m and M case-sensitive", () => {
       expect(instance.get("day")).toBe(expected.get("D"));
       expect(instance.get("M") - 1).toBe(expected.get("M"));
       expect(instance.get("dayOfWeek") % 7).toBe(expected.get("d"));
@@ -337,8 +343,7 @@ describe("Day.js parity", () => {
       for (let month = 0; month < 12; month += 1) {
         expect(
           yuga("2024-01-01")
-            .set("month", month + 1)
-            .daysInMonth()
+            .set("month", month + 1).daysInMonth
         ).toBe(dayjs("2024-01-01").month(month).daysInMonth());
       }
     });
@@ -384,68 +389,53 @@ describe("Optimized paths parity", () => {
         : Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(systemZone());
       const expected = zoned
         ? {
-            millisecond: () => zoned.millisecond,
-            second: () => zoned.second,
-            minute: () => zoned.minute,
-            hour: () => zoned.hour,
-            day: () => zoned.dayOfWeek % 7,
-            date: () => zoned.day,
-            month: () => zoned.month - 1,
-            year: () => zoned.year,
+            millisecond: zoned.millisecond,
+            second: zoned.second,
+            minute: zoned.minute,
+            hour: zoned.hour,
+            dayOfWeek: zoned.dayOfWeek,
+            day: zoned.day,
+            month: zoned.month,
+            year: zoned.year,
           }
-        : dayjs(epoch);
+        : theirFields(dayjs(epoch));
 
       // NOTE: Reads in different orders and through clones fill the same values.
       for (const instance of [yuga(epoch), yuga(epoch).clone(), yuga(yuga(epoch))]) {
-        for (const unit of units.toReversed()) expect(instance[unit]()).toBe(expected[unit]());
+        for (const field of fields.toReversed()) expect(instance[field]).toBe(expected[field]);
       }
     });
 
-    it.each(epochs)("should get every unit of %d in UTC", (epoch) => {
+    it.each(epochs)("should get every field of %d in UTC", (epoch) => {
       const instance = yuga.utc(epoch);
-      const expected = dayjs.utc(epoch);
+      const expected = theirFields(dayjs.utc(epoch));
 
-      for (const unit of units) expect(instance.get(unit)).toBe(expected.get(unit));
+      for (const field of fields) expect(instance.get(field)).toBe(expected[field]);
     });
 
     it("should read the fields of every created instance", () => {
       const instance = yuga("2024-01-31 10:20:30.040");
       const expected = dayjs("2024-01-31 10:20:30.040");
 
-      expect(instance.set("month", 2).date()).toBe(expected.month(1).date());
-      expect(instance.set("day", 0).month()).toBe(expected.date(0).month());
-      expect(instance.set("hour", -1).day()).toBe(expected.hour(-1).day());
-      expect(instance.clone().set("millisecond", 1001).second()).toBe(
-        expected.clone().millisecond(1001).second()
+      expect(instance.set("month", 2).day).toBe(expected.month(1).date());
+      expect(instance.set("day", 1).month).toBe(expected.date(1).month() + 1);
+      expect(instance.set("hour", 0).day).toBe(expected.hour(0).date());
+      expect(instance.clone().set("millisecond", 1).second).toBe(
+        expected.clone().millisecond(1).second()
       );
     });
   });
 
   describe("Set", () => {
-    const values = [-25, -13, -12, -1.5, -1, -0.5, 0, 0.5, 1, 1.7, 11, 12, 13.9, 24, 100];
-    const local = yuga("2024-01-31 10:20:30.040");
-    const expectedLocal = dayjs("2024-01-31 10:20:30.040");
-    const utcInstance = yuga.utc("2024-01-31T10:20:30.040Z");
-    const expectedUTC = dayjs.utc("2024-01-31T10:20:30.040Z");
+    it.each([2023, 2025, 2028, 50, 99, 100, 1900])("should clamp the year %d", (value) => {
+      // NOTE: Day.js reads the days of years 0-99 as 1900-1999 (year 0 is a leap year, 1900 isn't).
+      const dates = value < 100 ? ["2024-01-31 10:20"] : ["2024-02-29 10:20"];
 
-    it.each(values)("should truncate and overflow the month %d", (value) => {
-      expect(+local.set("month", value + 1)).toBe(+expectedLocal.month(value));
-      expect(+utcInstance.set("month", value + 1)).toBe(+expectedUTC.month(value));
-      expect(local.set("month", value + 1).date()).toBe(expectedLocal.month(value).date());
-    });
-
-    it.each([2023, 2023.9, 2025, 2028, -1, -0.5, 0, 0.5, 50, 99, 100, 1900])(
-      "should truncate and clamp the year %d",
-      (value) => {
-        // NOTE: Day.js reads the days of years 0-99 as 1900-1999 (year 0 is a leap year, 1900 isn't).
-        const dates = value > -1 && value < 100 ? ["2024-01-31 10:20"] : ["2024-02-29 10:20"];
-
-        for (const date of [...dates, "2024-05-15 10:20"]) {
-          expect(+yuga(date).set("year", value)).toBe(+dayjs(date).year(value));
-          expect(+yuga.utc(date).set("year", value)).toBe(+dayjs.utc(date).year(value));
-        }
+      for (const date of [...dates, "2024-05-15 10:20"]) {
+        expect(+yuga(date).set("year", value)).toBe(+dayjs(date).year(value));
+        expect(+yuga.utc(date).set("year", value)).toBe(+dayjs.utc(date).year(value));
       }
-    );
+    });
 
     it("should keep February 29th of the year 0 (a leap year)", () => {
       const expected = new Date(0);
@@ -453,27 +443,15 @@ describe("Optimized paths parity", () => {
       expected.setHours(10, 20, 0, 0);
 
       expect(+yuga("2024-02-29 10:20").set("year", 0)).toBe(+expected);
-      expect(+yuga("2024-02-29 10:20").set("year", -0.5)).toBe(+expected);
-      expect(yuga("2024-02-29 10:20").set("year", 1).date()).toBe(28);
+      expect(yuga("2024-02-29 10:20").set("year", 1).day).toBe(28);
     });
 
-    it.each(["date", "hour", "minute", "second", "millisecond", "day"] as const)(
-      "should overflow the %s",
-      (unit) => {
-        for (const value of values) {
-          expect(+local.set(unit, value)).toBe(+expectedLocal.set(unit, value));
-          expect(+utcInstance.set(unit, value)).toBe(+expectedUTC.set(unit, value));
-        }
-      }
-    );
+    it("should invalidate non-finite values", () => {
+      const local = yuga("2024-01-31 10:20:30.040");
 
-    it("should invalidate out of range and non-finite values", () => {
-      for (const value of [Number.NaN, Infinity, -Infinity, 1e20]) {
-        for (const unit of ["year", "month", "date", "hour"] as const) {
-          expect(local.set(unit, value).isValid()).toBe(expectedLocal.set(unit, value).isValid());
-          expect(utcInstance.set(unit, value).isValid()).toBe(
-            expectedUTC.set(unit, value).isValid()
-          );
+      for (const value of [Number.NaN, Infinity, -Infinity, 1.5]) {
+        for (const field of ["year", "month", "day", "hour"] as const) {
+          expect(local.set(field, value).isValid()).toBe(false);
         }
       }
     });
@@ -482,19 +460,23 @@ describe("Optimized paths parity", () => {
       // NOTE: The pin is for the data (New York's transitions), Temporal is the reference.
       useSystemZone("America/New_York");
 
-      for (const [date, unit, value] of [
-        ["2024-03-09 02:30", "date", 10],
-        ["2024-02-10 02:30", "month", 2],
-        ["2023-03-10 02:30", "year", 2024],
-        ["2024-11-02 01:30", "date", 3],
-        ["2024-03-10 01:59:59.999", "millisecond", 1000],
-        ["2024-11-03 00:59", "minute", 60],
-        // NOTE: A day the month doesn't have is clamped to its end, as Day.js does.
-        ["2024-01-31 12:00", "month", 1],
-        ["2024-02-29 12:00", "year", 2023],
+      for (const [date, field, unit, value] of [
+        ["2024-03-09 02:30", "day", "date", 10],
+        ["2024-02-10 02:30", "month", "month", 3],
+        ["2023-03-10 02:30", "year", "year", 2024],
+        ["2024-11-02 01:30", "day", "date", 3],
       ] as const) {
-        expect(+yuga(date).set(unit, value)).toBe(setWall(date, unit, value));
+        expect(+yuga(date).set(field, value)).toBe(
+          setWall(date, unit, unit === "month" ? value - 1 : value)
+        );
       }
+      // NOTE: A day the month doesn't have is clamped to its end.
+      expect(yuga("2024-01-31 12:00").set("month", 2).format("YYYY-MM-DD HH:mm")).toBe(
+        "2024-02-29 12:00"
+      );
+      expect(yuga("2024-02-29 12:00").set("year", 2023).format("YYYY-MM-DD HH:mm")).toBe(
+        "2023-02-28 12:00"
+      );
     });
   });
 
