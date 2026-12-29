@@ -64,7 +64,17 @@ describe("dayOfYear", () => {
       // wall clock its DST skips moves forward) with the offset Temporal reads there, rounded to 15
       // minutes the same as Day.js's API (see `utcOffset`).
       for (const day of [1, 60, 100, 365, 366, 0, -5, 400]) {
-        const moved = plain.with({ month: 1, day: 1 }).add({ days: day - 1 });
+        const date = yuga(value).set("dayOfYear", day);
+
+        // NOTE: A day past the year's last is the last, one below 1 is none.
+        if (day < 1) {
+          expect(date.isValid()).toBe(false);
+          continue;
+        }
+
+        const moved = plain
+          .with({ month: 1, day: 1 })
+          .add({ days: Math.min(day, plain.daysInYear) - 1 });
         const offset =
           moved.toZonedDateTime(Temporal.Now.timeZoneId(), { disambiguation: "compatible" })
             .offsetNanoseconds / 6e10;
@@ -74,7 +84,7 @@ describe("dayOfYear", () => {
           Math.floor(Math.abs(rounded) / 60)
         ).padStart(2, "0")}:${String(Math.abs(rounded) % 60).padStart(2, "0")}`;
 
-        expect(yuga(value).set("dayOfYear", day).format("YYYY-MM-DDTHH:mm:ss.SSSZ")).toBe(expected);
+        expect(date.format("YYYY-MM-DDTHH:mm:ss.SSSZ")).toBe(expected);
       }
     });
   }
@@ -126,40 +136,60 @@ describe("toArray and toObject", () => {
       for (const epoch of instants) {
         const them = inZone(epoch, zone);
         const fields = {
-          years: them.year,
-          months: them.month - 1,
-          date: them.day,
-          hours: them.hour,
-          minutes: them.minute,
-          seconds: them.second,
-          milliseconds: them.millisecond,
+          year: them.year,
+          month: them.month,
+          day: them.day,
+          hour: them.hour,
+          minute: them.minute,
+          second: them.second,
+          millisecond: them.millisecond,
+          microsecond: 0,
+          nanosecond: 0,
         };
 
-        expect(yuga.tz(epoch, zone).toArray()).toEqual(Object.values(fields));
         expect(yuga.tz(epoch, zone).toObject()).toEqual(fields);
+        expect(yuga.tz(epoch, zone).toArray()).toEqual(Object.values(fields).slice(0, 7));
       }
     });
   }
 
   for (const value of wall) {
     it(`${value}`, () => {
-      expect(yuga(value).toArray()).toEqual(dayjs(value).toArray());
-      expect(yuga(value).toObject()).toEqual(dayjs(value).toObject());
+      const theirs = dayjs(value).toArray();
+
+      theirs[1]! += 1;
+
+      const [year, month, day, hour, minute, second, millisecond] = theirs;
+
+      expect(yuga(value).toArray()).toEqual(theirs);
+      expect(yuga(value).toObject()).toEqual({
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second,
+        millisecond,
+        microsecond: 0,
+        nanosecond: 0,
+      });
     });
   }
 
   it("has explicit values", () => {
-    const instance = yuga("2024-05-15T10:20:30.040");
+    const instance = yuga("2024-05-15T10:20:30.040050060");
 
-    expect(instance.toArray()).toEqual([2024, 4, 15, 10, 20, 30, 40]);
+    expect(instance.toArray()).toEqual([2024, 5, 15, 10, 20, 30, 40]);
     expect(instance.toObject()).toEqual({
-      years: 2024,
-      months: 4,
-      date: 15,
-      hours: 10,
-      minutes: 20,
-      seconds: 30,
-      milliseconds: 40,
+      year: 2024,
+      month: 5,
+      day: 15,
+      hour: 10,
+      minute: 20,
+      second: 30,
+      millisecond: 40,
+      microsecond: 50,
+      nanosecond: 60,
     });
   });
 });
@@ -168,7 +198,7 @@ describe("Bad input", () => {
   it("should read a bigint as its number", () => {
     const date = yuga("2024-05-15");
 
-    expect(date.weekday(<never>0n).format("YYYY-MM-DD")).toBe("2024-05-12");
+    expect(date.set("localeDayOfWeek", <never>1n).format("YYYY-MM-DD")).toBe("2024-05-12");
     expect(date.set("dayOfWeek", <never>1n).format("YYYY-MM-DD")).toBe("2024-05-13");
     expect(date.set("dayOfYear", <never>1n).format("YYYY-MM-DD")).toBe("2024-01-01");
   });
