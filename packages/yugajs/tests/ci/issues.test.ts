@@ -12,6 +12,8 @@ import {
   maxBody,
   mutationFailure,
   mutationIssue,
+  mutationRun,
+  nightlyRun,
   parseJUnit,
   pickMilestone,
   plan,
@@ -691,5 +693,66 @@ describe("a test that passed and printed a warning", () => {
     const xml = `<testcase classname="x" name="a"><system-err>${message}</system-err></testcase>`;
 
     expect(failuresOf(parseJUnit(xml), job)).toEqual([]);
+  });
+});
+
+// NOTE: Two failed jobs, the steps of the first can't be fetched.
+const page = (items: object[]) => ({ items, next_page_token: null });
+const answer = (url: string) => {
+  if (url.endsWith("/job"))
+    return page([
+      { job_number: 1, name: "nightly-a", status: "failed" },
+      { job_number: 2, name: "nightly-b", status: "failed" },
+    ]);
+
+  if (url.endsWith("/1/artifacts"))
+    return page([{ path: "test-results/a.json", url: "https://a.test/meta" }]);
+
+  if (url.endsWith("/1/tests"))
+    return page([
+      { classname: "unit > tests/unit/diff.test.ts", name: "a", result: "failure", message: "" },
+    ]);
+
+  if (url.endsWith("/2/artifacts")) return page([]);
+  if (url === "https://a.test/meta") return job.meta;
+  if (url.endsWith("/yuga/2")) return { steps: [{ actions: [silent] }] };
+
+  throw new TypeError("fetch failed");
+};
+const stub = () => {
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+  vi.stubGlobal("fetch", async (url: string) => Response.json(answer(url)));
+  onTestFinished(() => {
+    error.mockRestore();
+    log.mockRestore();
+    vi.unstubAllGlobals();
+  });
+};
+
+describe("a job that can't be read", () => {
+  const run = { number: 42, commit: "abc123" };
+
+  it("should not stop a nightly run's others, and keep its failing tests", async () => {
+    stub();
+
+    const found = await nightlyRun(run, { id: "w" });
+
+    expect(found.unread).toBe(1);
+    expect(found.failures.map(({ test }) => test)).toEqual(["a"]);
+    expect(found.steps.map(({ job: name }) => name)).toEqual(["nightly-b"]);
+  });
+
+  it("should not stop a mutation run's others, and be reported as unread", async () => {
+    stub();
+
+    const found = await mutationRun(run, { id: "w", name: "mutation" });
+
+    expect(found.unread).toBe(1);
+    expect(found.jobs.map(({ name, output }) => [name, output])).toEqual([
+      ["nightly-a", "Its steps couldn't be read: TypeError: fetch failed"],
+      ["nightly-b", ""],
+    ]);
   });
 });

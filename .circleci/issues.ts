@@ -522,7 +522,8 @@ export function stepFailures(
 
   return job.steps.flatMap((step) => {
     const output = plain(step.output);
-    const silent = /Too long with no output \(exceeded ([^)]*)\)/.exec(output)?.[1];
+    // NOTE: CircleCI's own line, and only a duration of it goes into the issue.
+    const silent = /^Too long with no output \(exceeded ((?:\d+[hms])+)\)/m.exec(output)?.[1];
     const stopped = silent !== undefined || step.timedout || step.infrastructure_fail;
     // NOTE: Vitest heads each failing test's error with a `FAIL` line: the step is explained when
     // it has some, and each names a test that has its own issue (in any project, the issue is the
@@ -995,54 +996,71 @@ async function failedSteps(number: number): Promise<FailedStep[]> {
   return steps;
 }
 
-async function nightlyRun(pipeline: { number: number; commit: string }, workflow: { id: string }) {
+/**
+ * A nightly run's failing tests and steps, and how many of its jobs couldn't be read: one that
+ * can't is logged and doesn't stop the others, and keeps the tests read of it.
+ */
+export async function nightlyRun(
+  pipeline: { number: number; commit: string },
+  workflow: { id: string }
+) {
   const jobs: { job_number?: number; name: string; status: string }[] = await pages(
     `${circleci}/workflow/${workflow.id}/job`
   );
   const failures: Failure[] = [];
   const steps: StepFailure[] = [];
+  let unread = 0;
 
   for (const { job_number: number, name, status } of jobs) {
     if (number === undefined) continue;
 
-    const url = `https://app.circleci.com/pipelines/${slug}/${pipeline.number}/workflows/${workflow.id}/jobs/${number}`;
-    const artifacts: { path: string; url: string }[] = await pages(
-      `${circleci}/project/${slug}/${number}/artifacts`
-    );
-    const reports = artifacts.filter(({ path }) => path.startsWith("test-results/"));
-    const metaFile = reports.find(({ path }) => path.endsWith(".json"));
+    try {
+      const url = `https://app.circleci.com/pipelines/${slug}/${pipeline.number}/workflows/${workflow.id}/jobs/${number}`;
+      const artifacts: { path: string; url: string }[] = await pages(
+        `${circleci}/project/${slug}/${number}/artifacts`
+      );
+      const reports = artifacts.filter(({ path }) => path.startsWith("test-results/"));
+      const metaFile = reports.find(({ path }) => path.endsWith(".json"));
 
-    // NOTE: Reports without the run's facts are the old `ci.yml` nightly's. A job of this one
-    // writes its facts before its first report, and one that stopped before has neither.
-    if (!metaFile && reports.length > 0) {
-      console.log(`${name}: no test-results/*.json, skipped`);
-      continue;
+      // NOTE: Reports without the run's facts are the old `ci.yml` nightly's. A job of this one
+      // writes its facts before its first report, and one that stopped before has neither.
+      if (!metaFile && reports.length > 0) {
+        console.log(`${name}: no test-results/*.json, skipped`);
+        continue;
+      }
+
+      let found: Failure[] = [];
+
+      if (metaFile) {
+        const tests: { classname: string; name: string; result: string; message: string }[] =
+          await pages(`${circleci}/project/${slug}/${number}/tests`);
+
+        found = failuresOf(tests, {
+          meta: await get(metaFile.url),
+          url,
+          commit: pipeline.commit,
+          pipeline: pipeline.number,
+        });
+        failures.push(...found);
+        console.log(`${name}: ${tests.length} test results`);
+      }
+
+      if (failedStatuses.has(status))
+        steps.push(...stepFailures({ name, url, status, steps: await failedSteps(number) }, found));
+    } catch (error) {
+      unread++;
+      console.error(`Couldn't read the job ${name}:`, error);
     }
-
-    let found: Failure[] = [];
-
-    if (metaFile) {
-      const tests: { classname: string; name: string; result: string; message: string }[] =
-        await pages(`${circleci}/project/${slug}/${number}/tests`);
-
-      found = failuresOf(tests, {
-        meta: await get(metaFile.url),
-        url,
-        commit: pipeline.commit,
-        pipeline: pipeline.number,
-      });
-      failures.push(...found);
-      console.log(`${name}: ${tests.length} test results`);
-    }
-
-    if (failedStatuses.has(status))
-      steps.push(...stepFailures({ name, url, status, steps: await failedSteps(number) }, found));
   }
 
-  return { failures, steps };
+  return { failures, steps, unread };
 }
 
-async function mutationRun(
+/**
+ * A mutation run's failed jobs. One whose steps can't be read is logged, and reported with that as
+ * its output.
+ */
+export async function mutationRun(
   pipeline: { number: number; commit: string },
   workflow: { id: string; name: string }
 ) {
@@ -1050,22 +1068,32 @@ async function mutationRun(
     `${circleci}/workflow/${workflow.id}/job`
   );
   const failed = [];
+  let unread = 0;
 
   for (const { job_number: number, name, status } of jobs) {
     if (status === "success" || number === undefined) continue;
 
-    const step = (await failedSteps(number)).find(({ output }) => output) ?? null;
+    let step: FailedStep | null = null;
+    let lost = "";
+
+    try {
+      step = (await failedSteps(number)).find(({ output }) => output) ?? null;
+    } catch (error) {
+      unread++;
+      lost = `Its steps couldn't be read: ${String(error)}`;
+      console.error(`Couldn't read the job ${name}:`, error);
+    }
 
     failed.push({
       name,
       url: `https://app.circleci.com/pipelines/${slug}/${pipeline.number}/workflows/${workflow.id}/jobs/${number}`,
       status,
       step,
-      output: step?.output ?? "",
+      output: step?.output ?? lost,
     });
   }
 
-  return { jobs: failed, total: jobs.length };
+  return { jobs: failed, total: jobs.length, unread };
 }
 
 const area = (file: string) => areaOf(file, (path) => existsSync(`packages/yugajs/${path}`));
@@ -1133,6 +1161,7 @@ async function main(args: string[]) {
     return number;
   };
   let failed = 0;
+  let unread = 0;
   const junit = option("--junit");
 
   if (junit) {
@@ -1149,33 +1178,48 @@ async function main(args: string[]) {
     for (const { pipeline, workflow } of await runs()) {
       if (workflow.name !== "nightly" && workflow.status === "success") continue;
 
-      let actions: Action[];
+      try {
+        let actions: Action[];
 
-      if (workflow.name === "nightly") {
-        const { failures, steps } = await nightlyRun(pipeline, workflow);
+        if (workflow.name === "nightly") {
+          const run = await nightlyRun(pipeline, workflow);
 
-        actions = [
-          ...plan(failures, open, area),
-          ...planSteps(steps, { commit: pipeline.commit, pipeline: pipeline.number }, open),
-        ];
-      } else
-        actions = [
-          mutationIssue({
-            workflow: workflow.name,
-            pipeline: pipeline.number,
-            commit: pipeline.commit,
-            ...(await mutationRun(pipeline, workflow)),
-          }),
-        ];
+          unread += run.unread;
+          actions = [
+            ...plan(run.failures, open, area),
+            ...planSteps(run.steps, { commit: pipeline.commit, pipeline: pipeline.number }, open),
+          ];
+        } else {
+          const run = await mutationRun(pipeline, workflow);
 
-      if (actions.length > 0)
-        failed += await post(actions, open, await client.posted(pipeline.number), write);
+          unread += run.unread;
+          actions = [
+            mutationIssue({
+              workflow: workflow.name,
+              pipeline: pipeline.number,
+              commit: pipeline.commit,
+              ...run,
+            }),
+          ];
+        }
+
+        if (actions.length > 0)
+          failed += await post(actions, open, await client.posted(pipeline.number), write);
+      } catch (error) {
+        unread++;
+        console.error(`Couldn't read pipeline ${pipeline.number}'s ${workflow.name} run:`, error);
+      }
     }
 
   if (dryRun) console.log("\nNothing posted (--dry-run).");
 
   if (failed > 0) {
     console.error(`${failed} issue(s) or comment(s) failed, the next run retries them.`);
+    process.exitCode = 1;
+  }
+
+  if (unread > 0) {
+    console.error(`${unread} job(s) or run(s) couldn't be read, the next run retries them.`);
     process.exitCode = 1;
   }
 }

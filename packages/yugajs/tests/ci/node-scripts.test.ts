@@ -17,7 +17,7 @@ const packages = globSync("packages/*", { cwd: root });
  * the root or to a package.
  */
 const commands = (text: string) =>
-  [...text.matchAll(/\bnode\s+([\w./-]+\.[cm]?ts)\b/g)].map(([, path = ""]) => {
+  [...text.matchAll(/\bnode\s+(?:-\S+\s+)*["']?([\w./-]+\.[cm]?ts)\b/g)].map(([, path = ""]) => {
     const name = path.replace(/^(?:\.\.?\/)+/, "");
     const found = ["", ...packages]
       .map((folder) => join(folder, name))
@@ -51,6 +51,15 @@ for (const script of found)
 const scripts = [...found].toSorted();
 
 describe("Scripts that Node.js runs", () => {
+  it.each([
+    "node .github/release-notes.ts",
+    "node --no-warnings --stack-size=2000 .github/release-notes.ts",
+    'node "../../.github/release-notes.ts"',
+    "node --enable-source-maps './.github/release-notes.ts' 1",
+  ])("should find the script of `%s`", (command) => {
+    expect(commands(command)).toEqual([".github/release-notes.ts"]);
+  });
+
   it.each([".circleci/", ".github/", "packages/yugajs/scripts/"])(
     "should find the scripts of %s",
     (folder) => {
