@@ -472,8 +472,6 @@ describe("Manipulate", () => {
       "week",
       "d",
       "day",
-      "D",
-      "date",
       "h",
       "hour",
       "m",
@@ -492,8 +490,6 @@ describe("Manipulate", () => {
       week: "week",
       d: "day",
       day: "day",
-      D: "day",
-      date: "day",
       h: "hour",
       hour: "hour",
       m: "minute",
@@ -723,7 +719,6 @@ describe("Manipulate", () => {
 
       for (const [unit, key, whole, size] of [
         ["d", "days", "d", 1],
-        ["D", "days", "d", 1],
         ["w", "weeks", "w", 7],
         ["M", "months", "M", 30],
         ["y", "years", "y", 365],
@@ -753,10 +748,10 @@ describe("Manipulate", () => {
       expect(+second.subtract(0, "w")).toBe(+second);
     });
 
-    it("should keep the rounding of `Date`'s setters in set with a fraction", () => {
-      expect(yuga("2024-05-15").set("M", 6.9).month).toBe(6);
-      expect(yuga("2024-05-15").set("y", 2025.5).year).toBe(2025);
-      expect(yuga("2024-05-15").weekday(4.5).date()).toBe(17);
+    it("should be invalid for set with a fraction", () => {
+      expect(yuga("2024-05-15").set("month", 6.9).isValid()).toBe(false);
+      expect(yuga("2024-05-15").set("year", 2025.5).isValid()).toBe(false);
+      expect(yuga("2024-05-15").set("day", 4.5).isValid()).toBe(false);
     });
 
     it("should keep years 0-99 as written", () => {
@@ -1214,57 +1209,6 @@ describe("Manipulate", () => {
         }
       });
     }
-
-    it("should set each unit the same as `set` with its unit", () => {
-      const units = {
-        millisecond: "ms",
-        second: "s",
-        minute: "m",
-        hour: "h",
-        day: "d",
-        week: "w",
-        date: "D",
-        month: "M",
-        quarter: "q",
-        year: "y",
-      } as const;
-
-      for (const [name, unit] of Object.entries(units)) {
-        for (const value of [0, 1, 5, 11, 31, 59, 61, 100, 2020, -1, 1.5, NaN]) {
-          const instance = yuga(at);
-          const accessor = (<
-            typeof instance & Record<string, (value: number) => base.Yuga<"bounds">>
-          >instance)[name]!;
-
-          expect(accessor.call(instance, value).valueOf()).toBe(
-            instance.set(unit, value).valueOf()
-          );
-        }
-      }
-    });
-
-    it("should call `Yuga.prototype.set` with its unit from every accessor", () => {
-      const calls = [
-        ["millisecond", "ms"],
-        ["second", "s"],
-        ["minute", "m"],
-        ["hour", "h"],
-        ["day", "d"],
-        ["week", "w"],
-        ["date", "D"],
-        ["month", "M"],
-        ["quarter", "q"],
-        ["year", "y"],
-      ] as const;
-      for (const [name, unit] of calls) {
-        const instance = yuga("2024-05-15T10:20:30.040Z");
-        const accessor = (<
-          typeof instance & Record<typeof name, (value?: number) => { valueOf(): number }>
-        >instance)[name];
-
-        expect(accessor.call(instance, 3).valueOf()).toBe(instance.set(unit, 3).valueOf());
-      }
-    });
 
     it("should read the unit after it was set, and keep an invalid instance invalid", () => {
       const instance = yuga(at);

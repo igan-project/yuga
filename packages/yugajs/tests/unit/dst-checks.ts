@@ -327,10 +327,10 @@ const setUnits = {
   second: [0, 59],
   minute: [0, 59],
   hour: [0, 23],
-  date: [1, 28],
-  day: [0, 6],
-  week: [1, 52],
-  month: [0, 11],
+  day: [1, 28],
+  dayOfWeek: [1, 7],
+  weekOfYear: [1, 52],
+  month: [1, 12],
   quarter: [1, 4],
   year: [1969, 2030],
 } as const;
@@ -359,7 +359,7 @@ const preferring = (
   );
 
 /**
- * Checks `set` and the unit setters against Temporal's `with` (which keeps the offset when it's
+ * Checks `set` against Temporal's `with` (which keeps the offset when it's
  * still valid).
  */
 const checkSet = (
@@ -375,17 +375,11 @@ const checkSet = (
   let expected: Temporal.ZonedDateTime;
 
   switch (unit) {
-    case "date":
-      expected = zoned.with({ day: value });
+    case "dayOfWeek":
+      expected = preferring(wall.add({ days: value - zoned.dayOfWeek }), zoned);
       break;
-    case "day":
-      expected = preferring(wall.add({ days: value - (zoned.dayOfWeek % 7) }), zoned);
-      break;
-    case "week":
+    case "weekOfYear":
       expected = preferring(wall.add({ weeks: value - zoned.weekOfYear! }), zoned);
-      break;
-    case "month":
-      expected = zoned.with({ month: value + 1 });
       break;
     case "quarter":
       expected = zoned.with({ month: zoned.month + 3 * (value - Math.ceil(zoned.month / 3)) });
@@ -397,9 +391,6 @@ const checkSet = (
   expect(
     (<typeof instance & yuga.Yuga<"weeks" | "setters">>instance).set(unit, value).valueOf()
   ).toBe(expected.epochMilliseconds);
-  expect((<typeof instance & yuga.Yuga<"weeks">>instance)[unit](value).valueOf()).toBe(
-    expected.epochMilliseconds
-  );
 };
 
 const diffUnits = ["day", "month", "hour"] as const;
