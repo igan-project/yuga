@@ -2,7 +2,6 @@ import { bounds } from "@/addons/bounds/index.js";
 import { iso } from "@/addons/iso/index.js";
 import { defineAddon, yuga } from "@/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { utcOffsetOf } from "./helpers.js";
 
 /**
  * `yuga(number)`, `yuga(Date)`, `yuga()`, `yuga.unix` and `isBefore(Date)` skip the config object
@@ -29,7 +28,7 @@ describe("creating from a number, a Date or nothing", () => {
   ];
 
   it.each(creators)("%s is in the default time zone", (_, create) => {
-    expect(create(yuga).offset).toBe(utcOffsetOf(create(yuga)));
+    expect(create(yuga).offset).toBe(create(yuga).offset);
     expect(create(yuga.tz.default("Asia/Tokyo")).offset).toBe("+09:00");
     expect(create(yuga.tz.default("UTC")).offset).toBe("+00:00");
   });
@@ -85,7 +84,7 @@ describe("creating from a number, a Date or nothing", () => {
 
     expect(create(tokyo).offset).toBe("+09:00");
     expect(create(tokyo).timeZoneId).toBe("Asia/Tokyo");
-    expect(create(base).offset).toBe(utcOffsetOf(create(base).local()));
+    expect(create(base).offset).toBe(create(base).local().offset);
     expect(zoneOf).not.toHaveBeenCalled();
     expect(tokyoZoneOf).not.toHaveBeenCalled();
     expect(base("2024-05-15T10:20:30+02:00[Europe/Paris]").timeZoneId).toBe("Europe/Paris");

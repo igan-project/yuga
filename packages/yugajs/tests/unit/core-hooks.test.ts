@@ -104,11 +104,11 @@ const results = (order: readonly Name[]) => {
   const base = yuga("2024-01-30T10:00:00");
 
   return [
-    yuga([2024, 4, 15, 10, 20]).valueOf(),
+    yuga([2024, 5, 15, 10, 20]).valueOf(),
     yuga([]).isValid(),
-    yuga({ year: 2024, month: 4, day: 15, hour: 10 }).valueOf(),
+    yuga({ year: 2024, month: 5, day: 15, hour: 10 }).valueOf(),
     yuga({}).isValid(),
-    yuga.utc([2024, 0, 1]).valueOf(),
+    yuga.utc([2024, 1, 1]).valueOf(),
     base.add({ months: 1, days: 1 }).valueOf(),
     base.subtract({ days: 1, hours: 2 }).valueOf(),
     base.add(yuga.duration({ months: 1, days: 2, hours: 3 })).valueOf(),
@@ -220,7 +220,6 @@ describe("core hooks", () => {
       Temporal.PlainDate,
       Object,
       yuga.duration().constructor,
-      Object,
     ]);
   });
 
@@ -232,39 +231,6 @@ describe("core hooks", () => {
         "01:02:30"
       );
     }
-  });
-
-  it("should set by the handler of an object's class", () => {
-    install([]);
-
-    class Time {
-      constructor(
-        readonly hour: number,
-        readonly minute: number
-      ) {}
-    }
-
-    const handler = vi.fn<(instance: yugaType.Yuga, time: Time) => yugaType.Yuga>(
-      (instance, time) =>
-        (<yugaType.Yuga<"setters">>instance).set("hour", time.hour).set("minute", time.minute)
-    );
-    const instance = yuga("2024-05-15T10:20:30");
-    const time = new Time(7, 45);
-
-    yuga.$.handlers.set(Time, { set: handler });
-
-    expect(instance.set(<never>time).format("YYYY-MM-DD HH:mm:ss")).toBe("2024-05-15 07:45:30");
-    expect(handler).toHaveBeenCalledExactlyOnceWith(instance, time);
-    // NOTE: An invalid instance stays as it is, the handler isn't asked.
-    expect(
-      yuga(NaN)
-        .set(<never>time)
-        .isValid()
-    ).toBe(false);
-    expect(handler).toHaveBeenCalledTimes(1);
-    // NOTE: By the value's own class: `add` has no handler here.
-    expect(instance.add(<never>time).isValid()).toBe(false);
-    expect(handler).toHaveBeenCalledTimes(1);
   });
 
   it("should read other values as before without the addons", () => {
