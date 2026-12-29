@@ -301,18 +301,21 @@ describe("yuga.$.offsetWindow", () => {
   });
 });
 
-describe("offsetWindow without Temporal", () => {
-  it("should give NaN and say why", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+// NOTE: The global is gone, as without a polyfill: a stub of `undefined` would give a `TypeError`.
+const withoutTemporal = () => {
+  const { Temporal: temporal } = globalThis;
 
-    vi.stubGlobal("Temporal", undefined);
-    onTestFinished(() => {
-      vi.unstubAllGlobals();
-      warn.mockRestore();
-    });
+  Reflect.deleteProperty(globalThis, "Temporal");
+  onTestFinished(() => {
+    globalThis.Temporal = temporal;
+  });
+};
+
+describe("offsetWindow without Temporal", () => {
+  it("should throw a ReferenceError for a named time zone", () => {
+    withoutTemporal();
 
     // NOTE: A casing no other test uses, core keeps the time zones it has read by their text.
-    expect(yuga.$.offsetWindow(0, "aNtArCtIcA/tRoLl")).toEqual([NaN, NaN, NaN]);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("needs Temporal"));
+    expect(() => yuga.$.offsetWindow(0, "aNtArCtIcA/tRoLl")).toThrow(ReferenceError);
   });
 });

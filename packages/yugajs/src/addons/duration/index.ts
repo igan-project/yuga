@@ -619,8 +619,11 @@ class Duration {
     );
     dayAdd = dayCarry ? up : 0;
 
+    // NOTE: Outside the `try`: without `Temporal` this throws, rather than giving `null`.
+    const temporal = Temporal.Duration;
+
     try {
-      return Temporal.Duration.from({
+      return temporal.from({
         years: d["y"] || 0,
         months: d["M"] || 0,
         weeks: d["w"] || 0,
@@ -634,20 +637,6 @@ class Duration {
       });
     } catch {
       // NOTE: Fractions of days or longer, parts of different signs or past Temporal's range.
-      try {
-        if (
-          // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-          process.env.NODE_ENV !== "production" &&
-          typeof Temporal === "undefined"
-        ) {
-          // NOTE: Not `console.warn(`, the built code has no logging call of its own.
-          const { warn } = console;
-
-          warn(
-            "yugajs: duration.toTemporal() needs Temporal, load a polyfill such as temporal-polyfill."
-          );
-        }
-      } catch {}
       return null;
     }
   }

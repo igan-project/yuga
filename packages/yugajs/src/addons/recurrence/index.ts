@@ -2791,24 +2791,15 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
             if (options.overrides.length) override(this, carried);
           }
-        } catch {
+        } catch (error) {
+          // NOTE: Without `Temporal` core's `ReferenceError` is thrown: a missing polyfill isn't the
+          // input's fault, and would pass unnoticed.
+          if (typeof Temporal === "undefined" && error instanceof ReferenceError) throw error;
+
           // NOTE: An override that names no occurrence is read on the compiled rule.
           if (this.$r) this.$r = <never>undefined;
           // NOTE: The options as given (an object, so reading an option of an invalid rule doesn't throw).
           this.options = <yugaType.RecurrenceRule<Id>>input;
-          // NOTE: In development, why it is invalid: a missing polyfill would pass unnoticed.
-          try {
-            if (
-              // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-              process.env.NODE_ENV !== "production" &&
-              typeof Temporal === "undefined"
-            ) {
-              // NOTE: Not `console.warn(`, the built code has no logging call of its own.
-              const { warn } = console;
-
-              warn("yugajs: this rule needs Temporal, load a polyfill such as temporal-polyfill.");
-            }
-          } catch {}
         }
       }
 

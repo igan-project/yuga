@@ -1891,18 +1891,24 @@ describe("toISOString without an exponent", () => {
   });
 });
 
+// NOTE: The global is gone, as without a polyfill: a stub of `undefined` would give a `TypeError`.
+const withoutTemporal = () => {
+  const { Temporal: temporal } = globalThis;
+
+  Reflect.deleteProperty(globalThis, "Temporal");
+  onTestFinished(() => {
+    globalThis.Temporal = temporal;
+  });
+};
+
 describe("toTemporal without Temporal", () => {
-  it("should give null and say why", () => {
+  it("should throw a ReferenceError", () => {
     const amount = yuga.duration(5, "day");
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const invalid = yuga.duration(NaN, "day");
 
-    vi.stubGlobal("Temporal", undefined);
-    onTestFinished(() => {
-      vi.unstubAllGlobals();
-      warn.mockRestore();
-    });
+    withoutTemporal();
 
-    expect(amount.toTemporal()).toBeNull();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("needs Temporal"));
+    expect(() => amount.toTemporal()).toThrow(ReferenceError);
+    expect(invalid.toTemporal()).toBeNull();
   });
 });

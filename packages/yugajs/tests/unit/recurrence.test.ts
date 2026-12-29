@@ -10647,16 +10647,14 @@ type AnyRule = ReturnType<typeof yuga.recurrence>;
 const daysIn = (rule: AnyRule) => rule.all().map(({ D }) => D);
 const instantsOf = (rule: AnyRule) => rule.all().map((date) => date.toISOString());
 
+// NOTE: The global is gone, as without a polyfill: a stub of `undefined` would give a `TypeError`.
 const withoutTemporal = () => {
-  vi.stubGlobal("Temporal", undefined);
-  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const { Temporal: temporal } = globalThis;
 
+  Reflect.deleteProperty(globalThis, "Temporal");
   onTestFinished(() => {
-    vi.unstubAllGlobals();
-    warn.mockRestore();
+    globalThis.Temporal = temporal;
   });
-
-  return warn;
 };
 
 const on15 = (moved: AnyRule) =>
@@ -10794,16 +10792,27 @@ describe("humanize of moved occurrences", () => {
 });
 
 describe("without Temporal", () => {
-  it("should make a rule it can't compute invalid, and say why", () => {
-    const warn = withoutTemporal();
-    // NOTE: A casing no other test uses, core keeps the time zones it has read by their text.
-    const rule = yuga.recurrence(
-      "DTSTART;TZID=aNtArCtIcA/tRoLl:20240515T090000\nRRULE:FREQ=DAILY;COUNT=2"
-    );
+  it("should throw core's ReferenceError for a rule that needs it", () => {
+    const calendars = core.with(recurrence, chronology);
+    // NOTE: A year no other test reads, the calendar keeps the ones it has read.
+    const start = calendars.utc("2387-05-15 09:00");
 
-    expect(rule.isValid()).toBe(false);
-    expect(rule.all()).toEqual([]);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("needs Temporal"));
+    withoutTemporal();
+
+    // NOTE: A casing no other test uses, core keeps the time zones it has read by their text.
+    expect(() =>
+      yuga.recurrence("DTSTART;TZID=aNtArCtIcA/tRoLl:20240515T090000\nRRULE:FREQ=DAILY;COUNT=2")
+    ).toThrow(ReferenceError);
+    expect(() =>
+      calendars.recurrence({ frequency: "monthly", count: 2, calendar: "persian" }, start)
+    ).toThrow(ReferenceError);
+  });
+
+  it("should keep a rule invalid anyway invalid", () => {
+    withoutTemporal();
+
+    expect(yuga.recurrence({ frequency: <never>"never" }).isValid()).toBe(false);
+    expect(yuga.recurrence("DTSTART:20240515T090000Z\nRRULE:FREQ=NEVER").isValid()).toBe(false);
   });
 
   it("should answer queries of a rule in UTC, with dates given as text", () => {
