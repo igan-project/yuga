@@ -506,7 +506,7 @@ describe("set() of one field around transitions", () => {
         `${zone} ${new Date(epoch).toISOString()} ${unit} ${value} ${overflow}`
       ).toBe(expected);
       // NOTE: Without options it constrains, a rejecting set is compared with itself.
-      const options = overflow === "reject" ? { overflow } : undefined;
+      const options = overflow === "reject" ? { overflow: <const>"reject" } : undefined;
 
       expect(written(date.set(<"day">unit, value, options))).toBe(expected);
     }
