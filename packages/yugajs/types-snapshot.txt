@@ -1106,12 +1106,12 @@ declare module "yugajs" {
         }
         export type RecurrenceFrequency = "yearly" | "monthly" | "weekly" | "daily" | "hourly" | "minutely" | "secondly";
         export type RecurrenceFrequencyWord = RecurrenceFrequency | Capitalize<RecurrenceFrequency> | Uppercase<RecurrenceFrequency>;
-        export type RecurrenceFrequencyUnit = "y" | "Y" | "M" | "d" | "h" | "H" | "m" | "s" | "S" | yuga.Unit.Week | RecurrenceUnitName<"year" | "month" | "day" | "hour" | "minute" | "second">;
+        export type RecurrenceFrequencyUnit = "y" | "Y" | "M" | "d" | "D" | "h" | "H" | "m" | "s" | "S" | yuga.Unit.Week | RecurrenceUnitName<"year" | "month" | "day" | "hour" | "minute" | "second">;
         export type RecurrenceFrequencyInput = RecurrenceFrequencyWord | RecurrenceFrequencyUnit;
         export type RecurrenceUnitName<Name extends string> = Name | `${Name}s` | Capitalize<Name | `${Name}s`> | Uppercase<Name | `${Name}s`>;
         export type RecurrenceIsoDuration = `${"+" | ""}${"P" | "p"}${string}`;
         export type RecurrenceDurationParts = {
-            readonly [K in "w" | "W" | "d" | "h" | "H" | "m" | "s" | "S" | "ms" | yuga.Unit.Week | RecurrenceUnitName<"day" | "hour" | "minute" | "second" | "millisecond">]?: number | undefined;
+            readonly [K in "w" | "W" | "d" | "D" | "h" | "H" | "m" | "s" | "S" | "ms" | yuga.Unit.Week | RecurrenceUnitName<"day" | "hour" | "minute" | "second" | "millisecond">]?: number | undefined;
         };
         export type RecurrenceDurationInput<Ids extends string = never> = number | RecurrenceIsoDuration | RecurrenceDurationParts | RecurrenceDurationLike<Ids>;
         export type RecurrenceDurationLike<Ids extends string> = "duration" extends Ids ? {

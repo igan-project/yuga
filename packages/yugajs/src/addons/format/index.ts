@@ -52,7 +52,7 @@ declare module "yugajs" {
            * its locale. This is how addons add tokens (e.g. `k`, the hour from 1 to 24):
            *
            * ```ts
-           * yuga.$.formatToken("k", (instance) => String(instance.hour() || 24));
+           * yuga.$.formatToken("k", (instance) => String(instance.hour || 24));
            * ```
            *
            * NOTE: The default templates, `"YYYY-MM-DDTHH:mm:ssZ"` and `"YYYY-MM-DDTHH:mm:ss[Z]"`

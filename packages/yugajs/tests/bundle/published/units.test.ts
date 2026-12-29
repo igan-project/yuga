@@ -22,12 +22,6 @@ const approved = [
     call: /range\.splitBy\(.*"(ns|us|(nano|micro)seconds?)".*compiles but doesn't work/i,
     reason: "more parts than maximumOccurrences",
   },
-  // NOTE: A duration's parts stop at milliseconds, which have the fraction below one, the change to
-  // fields as properties (#734) decides both.
-  {
-    call: /span\.get\(.*"(ns|us|(nano|micro)seconds?)".*compiles but doesn't work/i,
-    reason: "no microsecond or nanosecond part",
-  },
 ];
 
 const receivers = [

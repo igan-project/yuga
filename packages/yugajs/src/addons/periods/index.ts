@@ -119,8 +119,8 @@ declare module "yugajs" {
            *   without a template. The input is the real moment (`"2025-01-02"` is January 2nd),
            *   while setters and `add` take the values of those periods (`.month(0).date(1)` goes to
            *   the first day of the custom year).
-           * - The ISO week (`W`, `WW`, `isoWeek()`, `isoDayOfWeek()`) is the ISO week of the periods'
-           *   day, the starts of the year, month and week don't change it. `week()` and the `w`
+           * - The ISO week (`W`, `WW`, `yearOfWeek`) is the ISO week of the periods'
+           *   day, the starts of the year, month and week don't change it. `weekOfYear` and the `w`
            *   tokens are the custom weeks.
            * - `.tz()`, `.utc()` and `.locale()` keep the periods, `withoutPeriods()` drops it.
            *
@@ -130,10 +130,10 @@ declare module "yugajs" {
            *
            * @example
            *   // NOTE: The UK tax year, from April 6th.
-           *   yuga.periods("2024-05-15", { year: "04-06" }).year(); // 2025
+           *   yuga.periods("2024-05-15", { year: "04-06" }).year; // 2025
            *
            * @example
-           *   yuga.periods("2024-08-12", { year: "08-01", month: 11 }).date(); // 2 (August 11th is 1)
+           *   yuga.periods("2024-08-12", { year: "08-01", month: 11 }).day; // 2 (August 11th is 1)
            */
           periods<M extends number = DayOfMonth, W extends number = DayOfWeek>(
             parsable?: yugaType.Parsable<Ids>,
@@ -357,7 +357,7 @@ type Id = "periods" | "diff" | "format" | "locales" | "setters";
  * import { periods } from "yugajs/addons/periods";
  *
  * const fiscal = yuga.with(periods);
- * fiscal.periods("2024-08-12", { year: "08-01" }).year(); // 2025
+ * fiscal.periods("2024-08-12", { year: "08-01" }).year; // 2025
  * ```
  *
  * NOTE: An instance carries its period starts in its chronology (`$k`,

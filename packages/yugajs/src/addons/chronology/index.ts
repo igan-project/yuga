@@ -79,7 +79,7 @@ declare module "yugajs" {
            * NOTE: Months are 1-based like the core's, `month()` is the ordinal month of the year
            * (the Hebrew Adar I is 5 in a leap year) and `monthCode()` names it. The time and the
            * day of the week are the same in every calendar. These are ISO's: the weeks (`week()`,
-           * `isoWeek()`, `weekYear()`, the `W` and `w` tokens), `toPlainDate()`, `toTemporal()`,
+           * `weekOfYear`, `localeWeekYear`, the `W` and `w` tokens), `toPlainDate()`, `toTemporal()`,
            * `toString()`, the default `format()` and the dates of the recurrences of
            * `yugajs/addons/recurrence` (its rules recur in the ISO calendar, or in another one with
            * `calendar`, RFC 7529), `diff(…, "year")` is whole months over 12 (the months are the
