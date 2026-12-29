@@ -3295,10 +3295,21 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // no `TZID` (RFC 5545 3.2.19) and no `Z`: the zone of the days is `X-YUGA-TZID`, UTC too, without
         // it they are read in the system's zone.
         const params = allDay ? ";VALUE=DATE" : zone && zone !== "UTC" ? `;TZID=${zone}` : "";
-        const line = (name: string, list: readonly yugaType.Yuga<Id>[]) =>
-          list.length
-            ? `\n${name}${params}:${list.map((date) => icsDate(date, allDay)).join(",")}`
-            : "";
+        // NOTE: The second time of a repeated hour, its wall clock reads as the first: it is written
+        // in UTC (a `Z`), on a line of its own (a `TZID` is for local times, RFC 5545 3.2.19).
+        const later = ({ $e, y, M, D, h, m, s }: yugaType.Yuga<Id>): boolean =>
+          !allDay && zone !== "UTC" && factory.$.fromWall([y, M, D, h, m, s, 0], zone) !== $e;
+        const line = (name: string, list: readonly yugaType.Yuga<Id>[]) => {
+          const local = list.filter((date) => !later(date));
+          const utc = list.filter(later);
+
+          return (
+            (local.length
+              ? `\n${name}${params}:${local.map((date) => icsDate(date, allDay)).join(",")}`
+              : "") +
+            (utc.length ? `\n${name}:${utc.map((date) => icsDate(date.utc())).join(",")}` : "")
+          );
+        };
         const { calendar, skip } = options;
         let rule = `${calendar ? `RSCALE=${calendar === "gregory" ? "GREGORIAN" : calendar.toUpperCase()};` : ""}FREQ=${frequency.toUpperCase()}`;
 
@@ -3329,13 +3340,21 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // for an all-day rule too: RFC 5545 has no period of dates, they are read at the rule's zone.
         const periods = [...(lengths ?? [])]
           .toSorted(([a], [b]) => a - b)
-          .map(([at, own]) => `${icsDate(targets!.get(at)!.start)}/${writeDuration(own)}`);
-        const period = periods.length
-          ? `\nRDATE${allDay ? "" : params};VALUE=PERIOD:${periods.join(",")}`
-          : "";
+          .map(([at, own]) => [targets!.get(at)!.start, writeDuration(own)] as const);
+        const periodLine = (utc: boolean) => {
+          const own = periods
+            .filter(([date]) => later(date) === utc)
+            .map(([date, length]) => `${icsDate(utc ? date.utc() : date)}/${length}`);
+
+          return own.length
+            ? `\nRDATE${allDay || utc ? "" : params};VALUE=PERIOD:${own.join(",")}`
+            : "";
+        };
+        const period = periodLine(false) + periodLine(true);
         const plain = lengths ? dates.filter((date) => !lengths.has(date.$e)) : dates;
 
-        return `${line("DTSTART", [start]).slice(1)}\nRRULE:${rule}${line("RDATE", plain)}${period}${line("EXDATE", exclude)}${duration === null ? "" : `\nDURATION:${duration}`}${allDay && zone ? `\nX-YUGA-TZID:${zone}` : ""}${zone === undefined && factory.tz.default() ? "\nX-YUGA-LOCAL:TRUE" : ""}${options.includeStart ? "\nX-YUGA-INCLUDE-START:TRUE" : ""}`;
+        // NOTE: The start keeps its `TZID`, which gives the rule its time zone.
+        return `DTSTART${params}:${icsDate(start, allDay)}\nRRULE:${rule}${line("RDATE", plain)}${period}${line("EXDATE", exclude)}${duration === null ? "" : `\nDURATION:${duration}`}${allDay && zone ? `\nX-YUGA-TZID:${zone}` : ""}${zone === undefined && factory.tz.default() ? "\nX-YUGA-LOCAL:TRUE" : ""}${options.includeStart ? "\nX-YUGA-INCLUDE-START:TRUE" : ""}`;
       }
 
       toJSON(): string | null {

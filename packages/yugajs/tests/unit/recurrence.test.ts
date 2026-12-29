@@ -10711,3 +10711,46 @@ describe("toString of a rule in the system's zone, with a default zone", () => {
     );
   });
 });
+
+describe("toString of the second time of a repeated hour", () => {
+  // NOTE: London repeats 01:00 to 02:00 on 2024-10-27, 01:30Z is the second 01:30.
+  const zone = "Europe/London";
+  const second = "2024-10-27T01:30:00.000Z";
+  const moments = (rule: yugaType.Recurrence<"recurrence">) =>
+    rule.all().map((date) => date.toISOString());
+  const keeps = (rule: yugaType.Recurrence<"recurrence">) => {
+    const text = rule.toString();
+
+    for (const back of [yuga.recurrence(text), yuga.recurrence(text, undefined, true)]) {
+      expect(moments(back)).toEqual(moments(rule));
+      expect(back.toString()).toBe(text);
+    }
+  };
+
+  it("should keep the moment of an added date, an excluded one and an override's start", () => {
+    const start = yuga.tz("2024-10-26T12:00", zone);
+    const added = yuga.recurrence({ frequency: "daily", count: 1, dates: [second] }, start);
+
+    expect(moments(added)[1]).toBe(second);
+    keeps(added);
+
+    const hourly = yuga.recurrence(
+      { frequency: "secondly", interval: 1800, count: 8 },
+      yuga.tz("2024-10-27T00:00", zone)
+    );
+    // NOTE: It excludes nothing the pattern makes, the first 01:30 (00:30Z) stays.
+    const excluded = hourly.with({ exclude: [second] });
+
+    expect(moments(excluded)).toContain("2024-10-27T00:30:00.000Z");
+    keeps(excluded);
+
+    const daily = yuga.recurrence({ frequency: "daily", count: 3 }, start);
+    const moved = daily.move("2024-10-27 12:00", second);
+    const resized = daily.move("2024-10-27 12:00", second, { duration: "PT2H" });
+
+    for (const rule of [moved, resized]) {
+      expect(moments(rule)).toContain(second);
+      keeps(rule);
+    }
+  });
+});
