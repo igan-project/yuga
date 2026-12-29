@@ -191,12 +191,14 @@ describe.each(
             const iso = plain.with({ day }).withCalendar("iso8601");
             // NOTE: WebKit's month lengths aren't all the addon's (see `webkit`), `set` clamps to the
             // addon's, days added roll into the next month.
-            const first = yuga
+            const atMonth = yuga
               .utc(Date.UTC(2000, 0, 1))
               .chronology(calendar)
               .set("year", year)
               .set("month", month);
-            const date = webkit ? first.set("day", 1).add(day - 1, "day") : first.set("day", day);
+            const date = webkit
+              ? atMonth.set("day", 1).add(day - 1, "day")
+              : atMonth.set("day", day);
 
             expect([calendar, year, month, day, +date]).toEqual([
               calendar,
@@ -532,7 +534,7 @@ describe("Month names", () => {
       });
 
       for (let year = 5780; year <= 5810; year++) {
-        const first = yuga
+        const atMonth = yuga
           .utc(Date.UTC(2000, 0, 1))
           .locale(locale)
           .chronology("hebrew")
