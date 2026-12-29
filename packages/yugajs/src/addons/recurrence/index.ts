@@ -9,7 +9,7 @@ import { format } from "yugajs/addons/format";
 import { type Calendar, calendarOf } from "./calendar.js";
 import { dateOf, dayNumber, mod } from "./days.js";
 import { pad } from "../../text.js";
-import { weekdayOf } from "../../shared/days.js";
+import { weekdayOf } from "../../shared/weekday.js";
 import { takePacks } from "../../shared/packs.js";
 import { humanize, weekdayNames as weekdays } from "./humanize.js";
 import type { Calc, Compiled, Engine, Profile, Progressions, Shape } from "./types.js";

@@ -2,6 +2,7 @@ import { defineAddon, type yuga, type Addon } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
 import { locales } from "yugajs/addons/locales";
 import { intlName, intlTag, weekOf } from "../locales/intl-name.js";
+import { weekdayOf } from "../../shared/weekday.js";
 
 // NOTE: The ids of a factory with the addon: its own, and `bounds` that it installs.
 type Id = "businessDays" | "bounds" | "locales";
@@ -183,14 +184,6 @@ interface Resolved {
   days: number[];
   fn?: (instance: Instance) => boolean;
 }
-
-/**
- * The weekday (0 is Sunday) of a day number, 1970-01-01 was a Thursday.
- *
- * NOTE: The same as `weekdayOf` of `src/shared/days.ts`, importing that made this addon 213 B of
- * brotli bigger (the chunk of the day numbers).
- */
-const weekdayOf = (day: number): number => ((day % 7) + 11) % 7;
 
 /**
  * How many of the sorted days are before one.

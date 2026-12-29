@@ -5,7 +5,8 @@ import { format as formatAddon } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
 import { weekOfYear } from "../../shared/week-year.js";
 import { wallOf, fieldsAt, hasCalendar, type Writable } from "../../internal.js";
-import { dayOf, isoOf, weekdayOf } from "../../shared/days.js";
+import { dayOf, isoOf } from "../../shared/days.js";
+import { weekdayOf } from "../../shared/weekday.js";
 import { propertyOf } from "../../shared/property-of.js";
 import { settingsOf, weekOfYearSetting } from "../../shared/set-field.js";
 

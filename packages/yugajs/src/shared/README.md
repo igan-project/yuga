@@ -22,5 +22,4 @@ What is shared between addons and what is duplicated:
 - Addons use what there is (`yuga.$`, this folder, `src/text.ts`, `src/internal.ts`, another
   addon's through what it gives its dependents) rather than a wrapper or a copy of it. A helper stays
   duplicated only where sharing it made an addon more than 40 B of brotli bigger, or a hot path 3%
-  slower, and each copy has a NOTE with what was measured: `weekdayOf` of business-days (213 B),
-  `timeOf` of bounds and precise-diff (39 B and 52 B).
+  slower, and each copy has a NOTE with what was measured: `timeOf` of bounds and precise-diff (39 B and 52 B).

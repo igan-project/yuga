@@ -255,7 +255,7 @@ let isWarned = false;
 
 // NOTE: A tag without its `-u-` extension: packs are for the words, the extension only sets options
 // (digits, calendar, hour cycle).
-const plain = (tag: string): string => tag.replace(/(-x-.*)|-u(-\w\w+)+/i, "$1");
+const plain = (tag: string): string => tag.replace(extension, "$1");
 
 /**
  * A lowercase locale tag without its calendar: every `ca` key of its `-u` extension, with or
