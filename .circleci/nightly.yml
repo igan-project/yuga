@@ -107,12 +107,38 @@ jobs:
           name: Edge Cases of the Generators 🎯
           when: always
           command: pnpm test:edge-cases
-      # NOTE: The full setups of the check of every entry (`tests/bundle/published/`), a pull request
-      # runs one of them.
+      - store_test_results:
+          path: packages/yugajs/test-results
+      - store_artifacts:
+          path: packages/yugajs/test-results
+          # NOTE: `issues.ts` looks for `test-results/*.json` among the artifacts.
+          destination: test-results
+
+  # NOTE: The full setups of the check of every entry (`tests/bundle/published/`), a pull request
+  # runs one of them. One job per setup: together they take more than a job's hour.
+  nightly-published-types:
+    executor: node
+    parameters:
+      setup:
+        type: string
+    steps:
+      - install
       - run:
-          name: Published Types, Every Setup 📦
-          when: always
-          command: pnpm build && YUGA_FULL_MATRIX=1 pnpm --filter yugajs exec vitest run --project=bundle tests/bundle/published/entries
+          name: Published Types, Every Entry 📦
+          working_directory: packages/yugajs
+          environment:
+            YUGA_FULL_MATRIX: "1"
+            YUGA_SETUP: << parameters.setup >>
+          # NOTE: `published-types.json` is the run's night and replay, for the issues of `issues.ts`.
+          command: |
+            replay="pnpm build && YUGA_FULL_MATRIX=1 YUGA_SETUP='$YUGA_SETUP' pnpm vitest run"
+            echo "Replay: $replay --project=bundle tests/bundle/published/entries"
+            mkdir -p test-results
+            printf '{"night":"%s","seed":null,"replay":"%s","projects":{}}\n' "$(date -u +%F)" "$replay" \
+              > test-results/published-types.json
+            pnpm build
+            pnpm vitest run --project=bundle tests/bundle/published/entries \
+              --reporter=default --reporter=../../.circleci/junit.ts --outputFile.junit=test-results/published-types.xml
       - store_test_results:
           path: packages/yugajs/test-results
       - store_artifacts:
@@ -233,6 +259,10 @@ workflows:
                 - Antarctica/Troll
       - nightly-browser:
           context: flakiness
+      - nightly-published-types:
+          matrix:
+            parameters:
+              setup: [no DOM and no types, the DOM, the types of Node.js]
       - nightly-engines:
           context: flakiness
           matrix:
