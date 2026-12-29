@@ -1317,6 +1317,32 @@ const exactOracle = (a: number, b: number, id: string, unit: (typeof exactUnits)
 };
 
 /**
+ * Whether Temporal has no total although there is one: at the ends of the range it throws for the
+ * unit after the whole ones, which ends past it, and `diff` may still know the number. Then its
+ * whole units from `b` reach `a` or stop short of it, and one more is past `a` (or past the
+ * range).
+ */
+const knowsMore = (
+  total: number,
+  value: number,
+  [a, b]: [ReturnType<typeof exactYuga.utc>, ReturnType<typeof exactYuga.utc>],
+  unit: (typeof exactUnits)[number]
+) => {
+  if (!Number.isNaN(total) || Number.isNaN(value)) return false;
+
+  const whole = a.diff(b, unit, { exact: true });
+  const sign = Math.sign(a.valueOf() - b.valueOf());
+  const left = (count: number) => (a.valueOf() - b.add(count, unit).valueOf()) * sign;
+
+  expect(left(whole)).toBeGreaterThanOrEqual(0);
+  expect(left(whole + sign) >= 0).toBe(false);
+  expect(Math.trunc(value) + 0).toBe(whole);
+  if (left(whole) === 0) expect(value).toBe(whole);
+
+  return true;
+};
+
+/**
  * The zones of the properties: the system's (`undefined`, `Temporal.Now.timeZoneId()`), UTC, and
  * DST zones with odd transitions: Lord Howe's 30 minutes, the day Apia skipped, Dublin's negative
  * DST.
@@ -1369,7 +1395,11 @@ describe("diff(…, { exact: true }) against Temporal's total", () => {
       const of = (epoch: number) => (id ? exactYuga.tz(epoch, id) : exactYuga(epoch));
       const total = exactOracle(a, b, id ?? Temporal.Now.timeZoneId(), unit);
 
-      expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(total + 0);
+      const float = of(a).diff(of(b), unit, { exact: true, float: true });
+
+      if (knowsMore(total, float, [of(a), of(b)], unit)) return;
+
+      expect(float).toBe(total + 0);
       expect(of(a).diff(of(b), unit, { exact: true })).toBe(Math.trunc(total) + 0);
     }
   );
@@ -1414,12 +1444,28 @@ describe("diff(…, { exact: true }) against Temporal's total", () => {
       numRuns: 300,
     }
   )("should count ISO units for an instance in another calendar", ([a, b], id, unit, calendar) => {
-    const of = (epoch: number) =>
-      (id ? exactYuga.tz(epoch, id) : exactYuga(epoch)).chronology(calendar);
+    const iso = (epoch: number) => (id ? exactYuga.tz(epoch, id) : exactYuga(epoch));
+    const of = (epoch: number) => iso(epoch).chronology(calendar);
 
     const total = exactOracle(a, b, id ?? Temporal.Now.timeZoneId(), unit);
 
-    expect(of(a).diff(of(b), unit, { exact: true, float: true })).toBe(total + 0);
+    const float = of(a).diff(of(b), unit, { exact: true, float: true });
+
+    if (knowsMore(total, float, [iso(a), iso(b)], unit)) return;
+
+    expect(float).toBe(total + 0);
+  });
+
+  it("should count months up to the first date there is", () => {
+    const start = exactYuga.utc(-59869756800001);
+
+    expect(start.subtract(3_262_721, "month").valueOf()).toBe(-8639997408000001);
+    // NOTE: A millisecond more is 3.9e-10 of the 30 days from April 19.
+    for (const [first, months] of [
+      [-8639997408000001, -3_262_721],
+      [-8639997408000002, -(3_262_721 + 1 / (30 * 864e5))],
+    ] as const)
+      expect(exactYuga.utc(first).diff(start, "month", { exact: true, float: true })).toBe(months);
   });
 
   it("should measure a day over the day after when a day back is in a day the zone skips (#282)", () => {

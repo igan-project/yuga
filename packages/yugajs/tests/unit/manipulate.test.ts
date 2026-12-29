@@ -1,6 +1,8 @@
 import { weeks } from "@/addons/weeks/index.js";
 import { setters } from "@/addons/setters/index.js";
 import { bounds } from "@/addons/bounds/index.js";
+import { duration as durations } from "@/addons/duration/index.js";
+import { inputs } from "@/addons/inputs/index.js";
 import { format } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { yuga as base } from "@/index.js";
@@ -292,7 +294,11 @@ describe("Manipulate", () => {
           const moved = (sign: number) => {
             const key = calendarUnits[unit];
 
-            if (!key) return +dayjs(value).add(sign * amount, loose(unit));
+            // NOTE: Day.js truncates a fraction of a millisecond toward zero, which is a millisecond
+            // late before 1970. It is kept, and `valueOf` is floored as Temporal's
+            // `epochMilliseconds`.
+            if (!key)
+              return Math.floor(+dayjs(value) + sign * amount * +dayjs(0).add(1, loose(unit)));
             // NOTE: Temporal is the oracle where the system zone moves the wall clock (a DST gap, a
             // day it skipped, local mean time).
             return wall.toZonedDateTime(Temporal.Now.timeZoneId()).add({ [key]: sign * amount })
@@ -1275,5 +1281,69 @@ describe("Manipulate", () => {
       expect(yuga(NaN).hour(5).isValid()).toBe(false);
       expect(yuga(NaN).month(5).isValid()).toBe(false);
     });
+  });
+});
+
+/**
+ * An amount as whole nanoseconds, a half away from zero.
+ */
+const nanoseconds = (amount: number, size: number) =>
+  Math.sign(amount) * Math.round(Math.abs(amount * size));
+
+describe("Fractions below a millisecond", () => {
+  const factory = base.with(durations, inputs);
+
+  // NOTE: The nanoseconds in one of each unit.
+  const units = [
+    ["ms", "milliseconds", 1e6],
+    ["s", "seconds", 1e9],
+    ["m", "minutes", 6e10],
+    ["h", "hours", 3.6e12],
+    ["us", "microseconds", 1e3],
+    ["ns", "nanoseconds", 1],
+  ] as const;
+
+  it.for(units)("should move %s to the nearest nanosecond", ([unit, plural, size]) => {
+    for (const start of ["2024-03-10T06:59:59.999999999Z", "1969-12-31T23:59:59.999500Z"]) {
+      const date = factory.utc(start);
+
+      for (const value of [0.5, 0.0005, 1.005, 1.7, 0.0000005, 0.0000015, 0.3, 1 / 3]) {
+        for (const amount of [value, -value]) {
+          const expected = Temporal.Instant.from(start)
+            .add({ nanoseconds: nanoseconds(amount, size) })
+            .toString();
+          const results = [
+            date.add(amount, unit),
+            date.subtract(-amount, unit),
+            date.add({ [plural]: amount }),
+            date.subtract({ [plural]: -amount }),
+            date.add(factory.duration(amount, unit)),
+            date.add(factory.duration({ [plural]: amount })),
+          ];
+
+          expect(
+            results.map((result) => Temporal.Instant.from(result.toISOString()).toString()),
+            `${amount}${unit}`
+          ).toEqual(results.map(() => expected));
+        }
+      }
+    }
+  });
+
+  it("should move a fraction of a millisecond without a unit", () => {
+    expect(factory.utc(0).add(0.5).toISOString()).toBe("1970-01-01T00:00:00.0005Z");
+    expect(factory.utc(0).subtract(0.5).toISOString()).toBe("1969-12-31T23:59:59.9995Z");
+  });
+
+  it("should be invalid past the range of dates, and for a value that is no number", () => {
+    expect(factory.utc(8.64e15).add(1.5, "ms").isValid()).toBe(false);
+    expect(factory.utc(0).add(NaN, "s").isValid()).toBe(false);
+    expect(factory.utc(0).add(Infinity, "ms").isValid()).toBe(false);
+    expect(
+      factory
+        .utc(0)
+        .subtract(0.5, <"ms">"parsec")
+        .isValid()
+    ).toBe(false);
   });
 });
