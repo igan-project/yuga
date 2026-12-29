@@ -193,11 +193,7 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       if (year !== undefined) {
         // NOTE: Another calendar's month keeps its code in another year (a leap month), as `add`
         // moves it.
-        if (
-          calendar &&
-          (month ?? quarter ?? monthCode ?? dayOfYear) === undefined &&
-          year !== y
-        ) {
+        if (calendar && (month ?? quarter ?? monthCode ?? dayOfYear) === undefined && year !== y) {
           const moved = instance.add(year - y, "year");
 
           if (!moved.$v) return false;

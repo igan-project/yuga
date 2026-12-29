@@ -181,13 +181,13 @@ declare module "yugajs" {
        */
       humanize(withSuffix?: boolean | HumanizeOptions): string;
       /**
-       * The locale name of the duration (`humanize` uses it), the factory's locale when it was
-       * created. An unknown locale keeps the current one.
-       */
-      /**
-       * The name of its locale, `null` when invalid.
+       * The name of the duration's locale (`humanize` uses it), the factory's locale when it was
+       * created. `null` when invalid.
        */
       readonly localeName: string | null;
+      /**
+       * The duration in another locale. An unknown locale keeps the current one.
+       */
       locale(preset: string | yugaType.Locale<Ids>): Duration<Ids>;
       clone(): Duration<Ids>;
       /**

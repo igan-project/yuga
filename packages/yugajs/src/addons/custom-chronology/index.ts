@@ -36,9 +36,9 @@ export interface CustomChronologyFields extends CustomChronologyDate {
   eraYear?: number | undefined;
 
   /**
-   * The code of the month (`"M01"`), the same in every year, for `monthCode()` (`"M"` and the
-   * month's number by default). `add` of years keeps the month by it (a month the year lacks is its
-   * base month, `"M05L"` is `"M05"`), and by its position without it.
+   * The code of the month (`"M01"`), the same in every year, for `monthCode` (`"M"` and the month's
+   * number by default). `add` of years keeps the month by it (a month the year lacks is its base
+   * month, `"M05L"` is `"M05"`), and by its position without it.
    */
   monthCode?: string | undefined;
 }
@@ -227,7 +227,7 @@ const firstOf = (calendar: CustomChronology, year: number) =>
  * know (a fiscal 4-4-5 calendar, the Jalali calendar…), as chronologies of
  * `yugajs/addons/chronology`: `chronology(id)`, `yuga.chronology(id)` and the `chronology` of a
  * config then read the calendar's years, months and dates, and `format`, `add`, `startOf`, `endOf`,
- * `diff`, `set`, `daysInMonth()`, `dayOfYear()`, `isLeapYear()` and `monthCode()` work in it.
+ * `diff`, `set`, `daysInMonth`, `dayOfYear`, `isLeapYear()` and `monthCode` work in it.
  * `chronology` is its dependency, `with` installs it first when the factory lacks it.
  * `yugajs/addons/custom-chronology`.
  *

@@ -106,19 +106,19 @@ declare module "yugajs" {
            * An instance with periods that start elsewhere has the same API as any other: every
            * unit-based method uses the periods of the instance.
            *
-           * - Getters and setters (`year()`, `quarter()`, `month()`, `date()`, `day()`, `hour()`,
-           *   `week()`, `get`, `set`…), `startOf`, `endOf`, `add`, `subtract`, `diff` (`exact:
-           *   true`, of the `precise-diff` addon, counts ISO periods), `daysInMonth`, `dayOfYear`
-           *   and `isLeapYear` (the custom year's length), the comparisons with a unit and the
-           *   numeric format tokens (`YYYY`, `Q`, `MM`, `DD`, `HH`, `w`…) count in those periods.
-           *   `month()` is the position in the custom year (0 for the first month), `date()` counts
-           *   from the start of the custom month and `hour()` from the start of the custom day.
+           * - Fields and `set` (`year`, `quarter`, `month`, `day`, `dayOfWeek`, `hour`, `weekOfYear`,
+           *   `get`…), `startOf`, `endOf`, `add`, `subtract`, `diff` (`exact: true`, of the
+           *   `precise-diff` addon, counts ISO periods), `daysInMonth`, `dayOfYear` and
+           *   `isLeapYear` (the custom year's length), the comparisons with a unit and the numeric
+           *   format tokens (`YYYY`, `Q`, `MM`, `DD`, `HH`, `w`…) count in those periods. `month`
+           *   is the position in the custom year (1 for the first month), `day` counts from the
+           *   start of the custom month and `hour` from the start of the custom day.
            * - The names stay real: `MMMM` is the calendar month the custom month starts in.
            * - Input and output are the real instant: `toISOString()`, `toJSON()`, `valueOf()`,
            *   `toDate()`, the Temporal methods, `toString()`, `toPlainDate()` and `format()`
            *   without a template. The input is the real moment (`"2025-01-02"` is January 2nd),
-           *   while setters and `add` take the values of those periods (`.month(0).date(1)` goes to
-           *   the first day of the custom year).
+           *   while setters and `add` take the values of those periods (`set({ month: 1, day: 1 })`
+           *   goes to the first day of the custom year).
            * - The ISO week (`W`, `WW`, `yearOfWeek`) is the ISO week of the periods' day, the starts
            *   of the year, month and week don't change it. `weekOfYear` and the `w` tokens are the
            *   custom weeks.

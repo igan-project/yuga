@@ -356,8 +356,8 @@ declare module "yugajs" {
     > {
       /**
        * How often the rule repeats: a frequency (`"weekly"`, `"WEEKLY"`) or a unit (`"week"`,
-       * `"w"`), see `RecurrenceFrequencyInput`. Others (`"quarter"`, `"millisecond"`, `"D"`) make
-       * an invalid rule.
+       * `"w"`, units ignore case: `"D"` is `"d"`), see `RecurrenceFrequencyInput`. Others
+       * (`"quarter"`, `"millisecond"`) make an invalid rule.
        */
       frequency: RecurrenceFrequencyInput;
       /**

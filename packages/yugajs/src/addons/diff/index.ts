@@ -21,8 +21,8 @@ declare module "yugajs" {
         Yuga: {
           /**
            * The difference from a parsable (now when omitted) to the instance in a unit,
-           * milliseconds by default, days for the date's spellings (`"date"`, `"D"`, where Day.js
-           * gives milliseconds). `NaN` when either is invalid (for every unit, Day.js gives `0` for
+           * milliseconds by default, days for `"D"`, which reads as `"d"` (Day.js gives
+           * milliseconds). `NaN` when either is invalid (for every unit, Day.js gives `0` for
            * months) and for an unknown unit (Day.js gives milliseconds).
            *
            * By default it matches Day.js: months, quarters and years use Moment.js's month
@@ -170,9 +170,7 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
 
       ({ float } = options && typeof options === "object" ? options : { float: options });
       // NOTE: perf, a missing unit isn't looked up.
-      const short = uglyUnit == null ? undefined : shortUnit(uglyUnit);
-      // NOTE: The date's spellings (`"date"`, `"D"`) count days, as `add` moves by them.
-      const unit = short;
+      const unit = uglyUnit == null ? undefined : shortUnit(uglyUnit);
       let result: number;
 
       // NOTE: An unknown unit is `NaN`, a missing one milliseconds.

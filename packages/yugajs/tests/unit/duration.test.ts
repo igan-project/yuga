@@ -224,7 +224,11 @@ describe("duration constructors, getters and totals (against Day.js)", () => {
 
 describe("duration fields of a negative duration", () => {
   it("should have no -0", () => {
-    for (const one of [yuga.duration(-1, "second"), yuga.duration(-1, "year"), yuga.duration(-1000)]) {
+    for (const one of [
+      yuga.duration(-1, "second"),
+      yuga.duration(-1, "year"),
+      yuga.duration(-1000),
+    ]) {
       const fields = [
         one.years,
         one.months,
