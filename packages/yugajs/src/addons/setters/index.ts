@@ -369,22 +369,47 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
           return values ? setAll(this, values, <yuga.SetOptions | undefined>value) : invalid(this);
         }
 
-        const name = fieldOf(<string>unit) ?? (<string>unit in settings ? <string>unit : null);
+        // NOTE: perf, the names of the time fields aren't looked up.
+        const name = clock[<string>unit]
+          ? <string>unit
+          : (fieldOf(<string>unit) ?? (<string>unit in settings ? <string>unit : null));
 
         if (!name) return invalid(this);
 
-        // NOTE: perf, a whole number of a time field inside one offset window moves the epoch by the
-        // difference, the same as the wall clock (the instance's offset is kept).
+        // NOTE: perf, one field with a value it takes moves the date, without the wall clock and the
+        // checks of `setAll`.
         const time = clock[name];
+        const number = toNumber(value);
 
         if (time) {
-          const number = toNumber(value);
           const [, max, short] = time;
 
+          // NOTE: A whole number of a time field inside one offset window moves the epoch by the
+          // difference, the same as the wall clock (the instance's offset is kept).
           if (number >>> 0 === number && number <= max) {
             const epoch = this.$e + (number - (<yuga.Yuga & Values>this)[name]!) * lengths[short]!;
 
             if (sameWindow(this, epoch, epoch, 0)) return derive(this, epoch);
+          }
+        } else if (Number.isInteger(number)) {
+          const reject = options?.overflow === "reject";
+          let by: number | undefined;
+
+          if (name === "day" && number >= 1) {
+            const to = number > 28 ? Math.min(number, this.daysInMonth) : number;
+
+            if (to === number || !reject) by = to - this.day;
+          } else if (
+            !reject &&
+            (name === "year" || (name === "month" && number >= 1 && number <= 12))
+          )
+            by = number - this[name];
+
+          // NOTE: ISO's calendar only, known once a field is read.
+          if (by !== undefined && !hasCalendar(this)) {
+            const epoch = $.valueOfAdd(this, by, <yuga.Unit>name, true);
+
+            return derive(this, epoch, epoch === epoch ? this.$n : 0);
           }
         }
 

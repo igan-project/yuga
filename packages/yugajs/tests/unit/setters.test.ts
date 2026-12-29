@@ -447,6 +447,69 @@ describe("set() of fields that replace or contradict others", () => {
   });
 });
 
+describe("set() of one field around transitions", () => {
+  const zoned = [
+    "UTC",
+    "America/New_York",
+    "America/Havana",
+    "Europe/Paris",
+    "Australia/Lord_Howe",
+    "America/Sao_Paulo",
+    "Pacific/Apia",
+  ];
+  const starts = zoned.flatMap((zone) => {
+    const found: Array<[string, number]> = [];
+    let at = Temporal.Instant.from("2008-01-01T00:00:00Z").toZonedDateTimeISO(zone);
+
+    for (let i = 0; i < 16; i++) {
+      const next = at.getTimeZoneTransition?.("next") ?? at.add({ months: 7, days: 3 });
+
+      at = next;
+      found.push([zone, at.epochMilliseconds]);
+    }
+
+    return found;
+  });
+  const ranges: Record<string, [from: number, to: number]> = {
+    year: [2005, 2025],
+    month: [1, 14],
+    day: [1, 33],
+    hour: [0, 25],
+    minute: [0, 61],
+    second: [0, 61],
+    millisecond: [0, 1001],
+  };
+  const units = Object.keys(ranges);
+
+  it("lands where `with` does", () => {
+    let seed = 11;
+    const random = (size: number) => (seed = (seed * 48271) % 2147483647) % size;
+
+    for (let i = 0; i < 6000; i++) {
+      const [zone, transition] = starts[random(starts.length)]!;
+      // NOTE: Within a day or so of a transition, or months away, on the hour or anywhere.
+      const near = transition + (random(3) - 1) * random(2) * 30 * 864e5;
+      const epoch = near + (random(100) - 50) * 18e5 + random(2) * random(18e5);
+      const date = all.tz(epoch, zone);
+      const unit = units[random(units.length)]!;
+      const [from, to] = ranges[unit]!;
+      const value = from + random(to - from + 1);
+      const overflow = random(5) ? "constrain" : "reject";
+      const expected = withFields(
+        Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone),
+        { [unit]: value },
+        overflow
+      );
+
+      expect(
+        written(date.set(<"day">unit, value, { overflow })),
+        `${zone} ${new Date(epoch).toISOString()} ${unit} ${value} ${overflow}`
+      ).toBe(expected);
+      if (overflow === "constrain") expect(written(date.set(<"day">unit, value))).toBe(expected);
+    }
+  });
+});
+
 describe("set of the week", () => {
   it("should be an invalid date without the weeks addon", () => {
     // @ts-expect-error -- the week is a unit of the weeks addon.
