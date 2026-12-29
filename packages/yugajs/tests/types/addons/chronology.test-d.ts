@@ -73,7 +73,7 @@ export const chained: string | null = day
 // @ts-expect-error -- the plain factory has no `chronology()`.
 yuga("2024-05-15").chronology("persian");
 // @ts-expect-error -- nor `monthCode()`.
-yuga("2024-05-15").monthCode;
+void yuga("2024-05-15").monthCode;
 // @ts-expect-error -- nor the global `chronology()`.
 yuga.chronology();
 // @ts-expect-error -- `chronology` is an option only with the addon.

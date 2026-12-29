@@ -34,9 +34,9 @@ export const sameFactory: number = factory("2024-05-15").add(1, "day").localeWee
 // @ts-expect-error -- the weeks addon is not installed on the plain factory.
 yuga().localeDayOfWeek - 1;
 // @ts-expect-error -- nor `week`.
-yuga().weekOfYear;
+void yuga().weekOfYear;
 // @ts-expect-error -- nor `isoWeeksInYear`.
-yuga().weeksInYear;
+void yuga().weeksInYear;
 
 test("addons/weeks types", () => {});
 

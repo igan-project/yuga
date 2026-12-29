@@ -81,8 +81,8 @@ export const negative: yugaType.Yuga = yuga("-002024-05-15");
 
 // Without the weeks addon
 // @ts-expect-error needs yugajs/addons/weeks
-base("2024-05-15").weekOfYear;
+void base("2024-05-15").weekOfYear;
 // @ts-expect-error needs yugajs/addons/weeks
-base("2024-05-15").localeDayOfWeek;
+void base("2024-05-15").localeDayOfWeek;
 
 test("dayjs-core-plugins types", () => {});

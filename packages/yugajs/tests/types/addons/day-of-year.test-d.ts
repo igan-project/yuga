@@ -21,10 +21,10 @@ test("addons/day-of-year types, the field is readonly and set() comes with sette
   // @ts-expect-error -- read-only.
   factory().dayOfYear = 1;
   // @ts-expect-error -- core has no `dayOfYear`.
-  yuga().dayOfYear;
+  void yuga().dayOfYear;
 });
 
 test("addons/day-of-year types, a factory without it doesn't", () => {
   // @ts-expect-error -- not installed.
-  yuga().dayOfYear;
+  void yuga().dayOfYear;
 });

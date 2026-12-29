@@ -303,7 +303,7 @@ day.toInstant();
 // @ts-expect-error -- yugajs/addons/conversions.
 day.toPlainDate();
 // @ts-expect-error -- yugajs/addons/weeks.
-day.weekOfYear;
+void day.weekOfYear;
 const getters: number[] = [
   day.millisecond,
   day.second,
@@ -391,11 +391,11 @@ yuga("2024", { locale: "fr" });
 // @ts-expect-error -- yugajs/addons/format.
 yuga.$.formatToken("QQ", () => "");
 // @ts-expect-error -- yugajs/addons/day-of-year.
-day.dayOfYear;
+void day.dayOfYear;
 // @ts-expect-error -- yugajs/addons/relative-time.
 day.fromNow();
 // @ts-expect-error -- yugajs/addons/weeks.
-day.weekOfYear;
+void day.weekOfYear;
 // @ts-expect-error -- yugajs/addons/is-today.
 day.isToday();
 // @ts-expect-error -- yugajs/addons/round.
@@ -415,7 +415,7 @@ yuga.preciseDiff("2024-01-31", "2025-03-01");
 // @ts-expect-error -- yugajs/addons/is-dst.
 day.isDST();
 // @ts-expect-error -- yugajs/addons/chronology.
-day.monthCode;
+void day.monthCode;
 // @ts-expect-error -- yugajs/addons/chronology.
 yuga.chronology("persian");
 // @ts-expect-error -- yugajs/addons/business-days.
@@ -875,13 +875,13 @@ test("types, every field is readonly", () => {
 
 test("types, core has no addon's field", () => {
   // @ts-expect-error -- an addon's.
-  yuga().dayOfYear;
+  void yuga().dayOfYear;
   // @ts-expect-error -- an addon's.
-  yuga().weekOfYear;
+  void yuga().weekOfYear;
   // @ts-expect-error -- an addon's.
-  yuga().localeWeek;
+  void yuga().localeWeek;
   // @ts-expect-error -- an addon's.
-  yuga().monthCode;
+  void yuga().monthCode;
   // @ts-expect-error -- an addon's.
-  yuga().businessDaysIntoMonth;
+  void yuga().businessDaysIntoMonth;
 });

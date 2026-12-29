@@ -125,7 +125,8 @@ const settle = <T>(result: T): T | number => {
   // NOTE: date-fns's native `Date`s and `@date-fns/tz`'s `TZDate`s.
   if (result instanceof Date) return result.getDate();
   // NOTE: Day.js and Moment.js (yugajs: `day` is a property).
-  if (typeof (<{ day?: unknown }>result).day === "number") return (<T & { day: number }>result).day;
+  if (typeof (<{ day?: number | (() => number) }>result).day === "number")
+    return (<T & { day: number }>result).day;
   if (typeof (<{ date?: () => number }>result).date === "function") {
     return (<T & { date(): number }>result).date();
   }

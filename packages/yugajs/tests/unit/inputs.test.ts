@@ -25,6 +25,11 @@ const readObject = (object: object) =>
     )(object as never)
     .format("YYYY-MM-DD HH:mm:ss.SSS");
 
+/**
+ * An array of Day.js's (months from 0) as yugajs takes it (from 1).
+ */
+const oneBased = (array: number[]) => array.map((value, i) => (i === 1 ? value + 1 : value));
+
 describe("arrays and objects", () => {
   dayjs.extend(utcPlugin);
   dayjs.extend(quarterPlugin);
@@ -64,11 +69,6 @@ describe("arrays and objects", () => {
     [2024, NaN],
     [2024, 4, 15, 10, 20, 30, 40, 99, 99],
   ];
-
-  /**
-   * An array of Day.js's (months from 0) as yugajs takes it (from 1).
-   */
-  const oneBased = (array: number[]) => array.map((value, i) => (i === 1 ? value + 1 : value));
 
   describe("inputs", () => {
     // NOTE: Each array is one argument: a row that is an array is spread, `%j` would print only its
