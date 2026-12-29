@@ -1,11 +1,12 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { setters } from "yugajs/addons/setters";
+import { moveParts } from "../../shared/move-parts.js";
 
 declare module "yugajs" {
   export namespace yuga {
     /**
-     * Values by unit, in the order they are applied. Inside a parsed object `day` and `d` are the
-     * date of the month (`date` and `D` too), as in Day.js.
+     * Values by unit (`set` applies them in the order of the keys). Inside a parsed object `day`
+     * and `d` are the date of the month (`date` and `D` too), as in Day.js.
      *
      * NOTE: The week is a key only where `Ids` has `weeks` (`set` reads it there, a parsed object
      * ignores it). `add` and `subtract` take it in every factory (`AllUnitValues`).
@@ -61,13 +62,16 @@ declare module "yugajs" {
           set(unit: yuga.Unit.Of<Ids> | UnitValues<Ids>, value?: number): yuga.Yuga<Ids>;
 
           /**
-           * Adds several units in the order of the object's keys (`{ months: 1, days: 1 }` and `{
-           * days: 1, months: 1 }` differ on January 30th).
+           * Adds several units in one move, as Temporal and durations do, in whatever order the
+           * object names them: the years, quarters and months, then the weeks and days, then the
+           * rest as time. A fraction of a calendar unit is time after the whole amounts, the same
+           * as `add(1.5, "day")`. A unit named twice (`{ day: 1, days: 1 }`) adds up, and an
+           * `undefined` amount makes the date invalid: a duration keeps the last and ignores it.
            */
           add(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
 
           /**
-           * Subtracts several units in the order of the object's keys.
+           * Subtracts several units, `add` with the amounts negated.
            */
           subtract(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
         };
@@ -80,22 +84,51 @@ declare module "yugajs" {
 type Instance = yugaType.Yuga<"setters" | "weeks">;
 
 /**
- * Applies a method for each key of the object in order, on the result of the previous one.
+ * An object added (`sign` -1 subtracts it) in one move, as a duration of it is: the years, quarters
+ * and months, then the weeks and days, the wall clock resolved once, then the rest as time
+ * (`moveParts`). The order of the keys doesn't matter.
+ *
+ * NOTE: A key that isn't a unit is invalid.
  */
-const each = (
-  that: Instance,
+const addObject = (
+  instance: yugaType.Yuga,
+  factory: yugaType.Factory,
   values: yugaType.AllUnitValues,
-  apply: (instance: Instance, value: number, unit: yugaType.Unit) => Instance,
-  sign: 1 | -1,
-  added?: boolean
-): Instance => {
-  // NOTE: A serialized Firestore timestamp (`{ seconds, nanoseconds }`), no values by unit. `add`
-  // and `subtract` take the two, as amounts they are no timestamp.
-  let chain = !added && "seconds" in values && "nanoseconds" in values ? that.add(NaN) : that;
+  sign: 1 | -1
+): yugaType.Yuga => {
+  const keys = <yugaType.Unit[]>Object.keys(values);
 
-  for (const key of <yugaType.Unit[]>Object.keys(values)) {
-    chain = apply(chain, values[key]! * sign, key);
+  // NOTE: An empty object is the instance itself.
+  if (!keys.length) return instance;
+
+  const parts: Partial<Record<string, number>> = {};
+
+  for (const key of keys) {
+    const unit = factory.$.unit(key);
+    const number = values[key]! * sign;
+
+    // NOTE: `number - number` is `NaN` for `NaN` and the infinities.
+    if (!unit || number - number !== 0) return instance.add(NaN);
+
+    // NOTE: A quarter is three months, and the date spellings are days. Spellings of one unit add
+    // up (`{ day: 1, days: 1 }` is two days).
+    const part = unit === "q" ? "M" : unit === "D" ? "d" : unit;
+
+    parts[part] = (parts[part] ?? 0) + (unit === "q" ? 3 * number : number);
   }
+
+  return moveParts(instance, parts, 1);
+};
+
+/**
+ * Sets each key of the object in order, on the result of the one before.
+ */
+const setEach = (that: Instance, values: yugaType.AllUnitValues): Instance => {
+  // NOTE: A serialized Firestore timestamp (`{ seconds, nanoseconds }`) has no values by unit. `add`
+  // and `subtract` take the two, as amounts they are no timestamp.
+  let chain = "seconds" in values && "nanoseconds" in values ? that.add(NaN) : that;
+
+  for (const key of <yugaType.Unit[]>Object.keys(values)) chain = chain.set(key, values[key]!);
 
   return chain;
 };
@@ -146,8 +179,9 @@ type Id = "inputs" | "setters";
  *   zone. Without the addon they are invalid, `Temporal.ZonedDateTime` and `Temporal.Instant` are
  *   read by core.
  * - Plain objects of values by unit (`{ year: 2024, month: 4 }`), and `set`, `add` and `subtract`
- *   with an object (`add({ months: 1, days: 1 })`). An object with a key that isn't a unit is
- *   invalid (a serialized Firestore timestamp has `nanoseconds`), Day.js ignores the key.
+ *   with an object (`add({ months: 1, days: 1 })`, in one move as a duration of it, see `add`). An
+ *   object with a key that isn't a unit is invalid (a serialized Firestore timestamp has
+ *   `nanoseconds`), Day.js ignores the key.
  *
  * NOTE: Years 0-99 stay as written (`[50, 0, 1]` is the year 50), Day.js reads them as 1950, the
  * same as the `Date` constructor. A single value (`[2024]`) is January 1st of the year, the same as
@@ -259,19 +293,11 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
       // NOTE: Day.js adds the negated values to subtract, the same as `subtract` of a number.
       // NOTE: `values &&`: `null` has no constructor either, core reads it as a number.
       add: (instance, values: yugaType.AllUnitValues, sign) =>
-        values &&
-        each(
-          <Instance>instance,
-          values,
-          (chain, number, key) => chain.add(number, key),
-          sign,
-          true
-        ),
+        values && addObject(instance, factory, values, sign),
       // NOTE: A handler rather than a wrapper of `Yuga.prototype.set`: a `set` of a unit (and every
       // unit setter) doesn't pay for objects, and the order addons are installed in can't matter.
       set: (instance, values: yugaType.AllUnitValues) =>
-        values &&
-        each(<Instance>instance, values, (chain, number, key) => chain.set(key, number), 1),
+        values && setEach(<Instance>instance, values),
     });
   },
   [setters]

@@ -1056,8 +1056,8 @@ describe("Periods mutation gaps", () => {
       expect(value.hour()).toBe(1);
       for (const unit of <const>["month", "quarter", "year", "day", "week"])
         expect(iso(value.add(0, unit))).toBe("2024-11-03T06:30:00.000Z");
-      expect(value.add(0.4, "month").isValid()).toBe(false);
-      expect(value.add(0.4, "day").isValid()).toBe(false);
+      expect(iso(value.add(0.4, "month"))).toBe("2024-11-15T06:30:00.000Z");
+      expect(iso(value.add(0.5, "day"))).toBe("2024-11-03T18:30:00.000Z");
     });
 
     it("should add dates and weeks as days of the custom calendar", () => {
@@ -1089,7 +1089,28 @@ describe("Periods mutation gaps", () => {
       expect(first.add(1e8, "day").valueOf()).toBe(8.64e15);
       expect(last.subtract(1, "week").valueOf()).toBe(8.64e15 - 7 * 864e5);
       expect(first.add(1e8, "week").isValid()).toBe(false);
-      expect(first.add(1e8 / 7, "week").isValid()).toBe(false);
+      expect(first.add(1e8 + 0.5, "day").isValid()).toBe(false);
+    });
+
+    it("should add a fraction of a day or week as time after the whole custom days", () => {
+      const value = at("2024-08-12T09:15:30.250", { day: "06:00", week: 1 });
+
+      for (const [amount, unit, days, time] of [
+        [1.5, "day", 1, 12 * 36e5],
+        [-1.5, "date", -1, -12 * 36e5],
+        [1.5, "week", 7, 84 * 36e5],
+        [-0.25, "w", 0, -42 * 36e5],
+      ] as const) {
+        expect(+value.add(amount, unit)).toBe(+value.add(days, "day") + time);
+        expect(+value.subtract(-amount, unit)).toBe(+value.add(days, "day") + time);
+      }
+    });
+
+    it("should keep the nanoseconds when it adds days", () => {
+      const value = at("2024-08-12T09:15:30.250", { day: "06:00" }).add(5, "ns");
+
+      expect(value.add(1, "day").nanosecond()).toBe(5);
+      expect(value.add(0.5, "day").nanosecond()).toBe(5);
     });
 
     it("should add an object as core does, whatever the unit", () => {

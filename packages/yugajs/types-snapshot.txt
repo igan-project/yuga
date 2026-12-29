@@ -465,6 +465,7 @@ interface Duration extends yuga$1.DurationMembers<"duration"> {
 declare class Duration {
     $ms: number;
     $d: Parts;
+    $e: Parts | undefined;
     $n: number;
     $isDurationClass: true;
     $locale: string;
@@ -1136,6 +1137,16 @@ declare module "yugajs" {
             weekday: RecurrenceWeekday;
             nth: number;
         };
+        export interface RecurrenceOverride<Ids extends string = never> {
+            date: yuga$1.Parsable<Ids>;
+            start?: yuga$1.Parsable<Ids> | undefined;
+            duration?: RecurrenceDurationInput<Ids> | null | undefined;
+        }
+        export interface RecurrenceRuleOverride<Ids extends string = never> {
+            readonly date: yuga$1.Yuga<Ids>;
+            readonly start: yuga$1.Yuga<Ids>;
+            readonly duration: RecurrenceIsoDuration | null;
+        }
         export interface RecurrenceOptions<M extends number = number, H extends number = number, I extends number = number, S extends number = number, Ids extends string = never> {
             frequency: RecurrenceFrequencyInput;
             start?: yuga$1.Parsable<Ids> | undefined;
@@ -1156,6 +1167,7 @@ declare module "yugajs" {
             weekStart?: RecurrenceWeekday | undefined;
             dates?: readonly yuga$1.Parsable<Ids>[] | undefined;
             exclude?: readonly yuga$1.Parsable<Ids>[] | undefined;
+            overrides?: readonly RecurrenceOverride<Ids>[] | undefined;
             includeStart?: boolean | undefined;
             allDay?: boolean | undefined;
             maximumIterations?: number | undefined;
@@ -1183,6 +1195,7 @@ declare module "yugajs" {
             readonly weekStart: RecurrenceWeekday;
             readonly dates: readonly yuga$1.Yuga<Ids>[];
             readonly exclude: readonly yuga$1.Yuga<Ids>[];
+            readonly overrides: readonly RecurrenceRuleOverride<Ids>[];
             readonly includeStart: boolean;
             readonly allDay: boolean;
             readonly maximumIterations: number;
@@ -1205,6 +1218,7 @@ declare module "yugajs" {
         export interface RecurrenceMembers<Ids extends string = never> extends Iterable<yuga$1.Yuga<Ids>> {
             readonly options: RecurrenceRule<Ids>;
             duration(): RuleDuration<Ids> | null;
+            duration(date: yuga$1.Parsable<Ids> | undefined): RuleDuration<Ids> | null;
             isValid(): this is Recurrence.Valid<Ids>;
             next(after?: yuga$1.Parsable<Ids>, inclusive?: boolean, options?: {
                 decided?: false | undefined;
@@ -1240,7 +1254,9 @@ declare module "yugajs" {
             count(): number;
             with<M extends number = RecurrenceMonth, H extends number = RecurrenceHour, I extends number = RecurrenceSixty, S extends number = RecurrenceSixty>(options: Partial<RecurrenceOptions<M, H, I, S, Ids>>): Recurrence<Ids>;
             cancel(date: yuga$1.Parsable<Ids>): Recurrence<Ids>;
-            move(from: yuga$1.Parsable<Ids>, to: yuga$1.Parsable<Ids>): Recurrence<Ids>;
+            move(from: yuga$1.Parsable<Ids>, to: yuga$1.Parsable<Ids>, options?: {
+                duration?: RecurrenceDurationInput<Ids> | undefined;
+            }): Recurrence<Ids>;
             tz(zone: string, keepLocalTime?: boolean): Recurrence<Ids>;
             utc(keepLocalTime?: boolean): Recurrence<Ids>;
             local(keepLocalTime?: boolean): Recurrence<Ids>;
@@ -1883,6 +1899,12 @@ type Compiled = {
     startInstance: yuga.Yuga<Id$1>;
     dates: readonly yuga.Yuga<Id$1>[];
     exclude: Set<number>;
+    targets?: Map<number, yuga.RecurrenceRuleOverride<Id$1>> | undefined;
+    made?: Set<number> | undefined;
+    lengths?: Map<number, [
+        number,
+        number
+    ]> | undefined;
 };
 type Rule = yuga.RecurrenceMembers<Id$1> & {
     readonly options: yuga.RecurrenceRule<Id$1>;
@@ -1897,6 +1919,7 @@ type Rule = yuga.RecurrenceMembers<Id$1> & {
     $r: Compiled;
     $capped(): boolean;
     $s: boolean;
+    $f(instance: yuga.Yuga<Id$1>): number;
 };
 declare module "yugajs" {
     namespace yuga {

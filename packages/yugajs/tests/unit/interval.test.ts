@@ -2695,9 +2695,7 @@ describe("Bad input", () => {
     });
 
     it.each([
-      ["iterate(0.4, 'ms')", () => [...months.iterate(0.4, "ms")]],
       ["iterate(1e-300, 'ms')", () => [...months.iterate(1e-300, "ms")]],
-      ["iterate({ ms: 0.1 })", () => [...months.iterate({ ms: 0.1 })]],
       ["splitBy({ ms: 0.1 })", () => months.splitBy({ ms: 0.1 })],
       ["splitBy(1, 'ms')", () => months.splitBy(1, "ms")],
       ["splitBy(1, 'second')", () => months.splitBy(1, "second")],
@@ -3195,6 +3193,59 @@ describe("Recurrence rules with durations (#302)", () => {
     expect(allDays({}).intervals("2024-03-31T12:00+02:00", "2024-03-31T13:00+02:00")).toHaveLength(
       1
     );
+  });
+
+  it("should use an override's own length", () => {
+    const list = nightly({
+      overrides: [
+        { date: yuga.tz("2024-05-15 23:00", "Europe/Paris"), duration: "P3D" },
+        { date: yuga.tz("2024-05-17 23:00", "Europe/Paris"), duration: "PT30M" },
+      ],
+    }).intervals("2024-05-17T12:00+02:00", "2024-05-18T00:00+02:00");
+
+    // NOTE: The long one from before the look-back goes first.
+    expect(list.map((item) => [format(item.start), format(item.end)])).toEqual([
+      ["2024-05-15 23:00+02:00", "2024-05-18 23:00+02:00"],
+      ["2024-05-17 23:00+02:00", "2024-05-17 23:30+02:00"],
+    ]);
+
+    // NOTE: Without a duration of its own, the rule's occurrences have no interval.
+    const single = nightly({
+      duration: undefined,
+      overrides: [{ date: yuga.tz("2024-05-16 23:00", "Europe/Paris"), duration: "PT2H" }],
+    });
+
+    expect(starts(single)).toEqual(["2024-05-16 23:00+02:00"]);
+  });
+
+  it("should read only the overridden occurrences of a rule without a duration", () => {
+    const start = yuga.tz("2024-01-01 09:00", "Europe/Paris");
+    const sparse = yuga.recurrence(
+      {
+        frequency: "secondly",
+        overrides: [
+          { date: start.add(1, "second"), duration: "PT1H" },
+          { date: start.add(1, "day"), duration: "PT1H" },
+        ],
+      },
+      start
+    );
+
+    // NOTE: A walk over every second to the year 9999 would take days.
+    expect(sparse.intervals(start, "9999-01-01")).toHaveLength(2);
+    expect(sparse.intervals(start, start.add(1, "day"))).toHaveLength(1);
+    expect(sparse.intervals(start, start.add(1, "day"), true)).toHaveLength(2);
+  });
+
+  it("should have none for a length of no time on a rule without a duration", () => {
+    const start = yuga.tz("2024-01-01 09:00", "Europe/Paris");
+    const zero = yuga.recurrence(
+      { frequency: "daily", count: 3, overrides: [{ date: start, duration: "PT0S" }] },
+      start
+    );
+
+    expect(zero.isValid()).toBe(true);
+    expect(zero.intervals("2024-01-01", "2024-02-01")).toEqual([]);
   });
 
   it("should have none without a duration, and for a range it can't read", () => {
@@ -3957,7 +4008,31 @@ describe("steps of a duration under a millisecond", () => {
     }
     expect(span.splitBy(500, "us")).toHaveLength(4);
     expect(span.splitBy(nano.duration(0))).toEqual([]);
-    expect(span.splitBy({ days: 1e-12 })).toEqual([]);
+    expect(span.splitBy({ days: 1e-15 })).toEqual([]);
+  });
+
+  it("should cut the same however the step is spelled", () => {
+    for (const parts of [
+      span.splitBy(0.5),
+      span.splitBy(0.5, "ms"),
+      span.splitBy({ ms: 0.5 }),
+      span.splitBy({ milliseconds: 0.5 }),
+      span.splitBy({ seconds: 0.0005 }),
+      span.splitBy(nano.duration(0.5)),
+    ])
+      expect(parts.map(String)).toEqual(span.splitBy(500, "us").map(String));
+
+    expect([...span.iterate(0.5)]).toHaveLength(4);
+    expect(span.splitBy(1.5)).toHaveLength(2);
+    expect(span.splitBy(1e-7)).toEqual([]);
+  });
+
+  it("should step by the nanosecond of a long duration", () => {
+    for (const step of [
+      nano.duration("PT100000H0.000000001S"),
+      nano.duration({ hours: 100_000, nanoseconds: 1 }),
+    ])
+      expect(nano.interval({ start, duration: step }).end.nanosecond()).toBe(1);
   });
 
   it("should take an instance without nanoseconds, of an older copy of the library", () => {
@@ -3966,5 +4041,72 @@ describe("steps of a duration under a millisecond", () => {
     Reflect.deleteProperty(old, "$n");
     expect(span.contains(old)).toBe(true);
     expect(span.isBefore(old)).toBe(false);
+  });
+});
+
+describe("add, subtract and interval", () => {
+  const units = ["days", "weeks", "months", "quarters", "years"] as const;
+  const calendars = [
+    "iso8601",
+    "persian",
+    "hebrew",
+    "chinese",
+    "islamic-umalqura",
+    "ethiopic",
+    "japanese",
+    "indian",
+  ] as const;
+
+  test.prop(
+    [
+      fc.integer({ min: -2_000_000_000, max: 4_000_000_000 }),
+      fc.constantFrom(...zones),
+      fc.constantFrom(...calendars),
+      fc.constantFrom(...units),
+      fc.double({ min: -40, max: 40, noNaN: true }),
+    ],
+    { numRuns: 300 }
+  )("should give the same date", (seconds, zone, calendar, unit, amount) => {
+    const start = yuga(seconds * 1e3)
+      .tz(zone)
+      .chronology(calendar);
+    const end = +yuga.interval({ start, duration: { [unit]: amount } }).end;
+    const single = <"day">unit.slice(0, -1);
+
+    expect(+start.add(amount, single)).toBe(end);
+    expect(+start.subtract(-amount, single)).toBe(end);
+    expect(+start.add(yuga.duration({ [unit]: amount }))).toBe(end);
+    expect(+start.subtract(yuga.duration({ [unit]: -amount }))).toBe(end);
+  });
+
+  test.prop(
+    [
+      fc.integer({ min: -2_000_000_000, max: 4_000_000_000 }),
+      fc.constantFrom(...zones),
+      fc.constantFrom(...calendars),
+      fc.record(
+        {
+          years: fc.double({ min: -5, max: 5, noNaN: true }),
+          months: fc.double({ min: -30, max: 30, noNaN: true }),
+          weeks: fc.double({ min: -9, max: 9, noNaN: true }),
+          days: fc.double({ min: -50, max: 50, noNaN: true }),
+          hours: fc.integer({ min: -50, max: 50 }),
+          milliseconds: fc.double({ min: -5000, max: 5000, noNaN: true }),
+        },
+        { requiredKeys: ["months"] }
+      ),
+    ],
+    { numRuns: 300 }
+  )("should move by a duration of several parts alike", (seconds, zone, calendar, parts) => {
+    // NOTE: Time alone with a part of a millisecond is cut by `add` and rounded by an interval.
+    fc.pre(["years", "months", "weeks", "days"].some((key) => (<never>parts)[key] % 1));
+
+    const start = yuga(seconds * 1e3)
+      .tz(zone)
+      .chronology(calendar);
+    const duration = yuga.duration(parts);
+
+    expect(+start.add(duration)).toBe(+yuga.interval({ start, duration }).end);
+    expect(+start.subtract(duration)).toBe(+yuga.interval({ end: start, duration }).start);
   });
 });

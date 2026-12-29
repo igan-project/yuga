@@ -30,8 +30,7 @@ declare module "yugajs" {
      * 8601 string, a parsable up to now), an invalid one is `false`, `null` or none.
      *
      * NOTE: `splitBy` and `divideEqually` make none past 100,000 parts (millions would take seconds
-     * and as much memory), `iterate` is lazy. A step under a millisecond is none, unless it is a
-     * duration or in microseconds or nanoseconds.
+     * and as much memory), `iterate` is lazy. A step under a nanosecond is none.
      */
     export interface IntervalMembers<Ids extends string = never> {
       readonly start: yugaType.Yuga<Ids>;
@@ -239,8 +238,8 @@ declare module "yugajs" {
            * A duration is added to the start (or subtracted from the end) the same as Luxon's
            * `plus`: whole years, months, weeks and days on the wall clock in its time zone,
            * resolved once at the new date, then the rest as time (half a day is 12 hours, a
-           * fraction of a month counts 30 days), where `instance.add(duration)` is invalid for a
-           * part of a day or a larger unit. A number is exact milliseconds.
+           * fraction of a month counts 30 days), the same as `instance.add(duration)`. A number is
+           * exact milliseconds.
            *
            * NOTE: The interval is in the time zone, locale and chronology of its start, the end is
            * moved into them.
@@ -277,7 +276,8 @@ declare module "yugajs" {
           ? {
               /**
                * The occurrences in a range as intervals: each starts at the occurrence and lasts
-               * the rule's `duration`. None without a `duration`, and for a range it can't read. A
+               * the rule's `duration`, or its override's. None for an occurrence without one (a
+               * rule without a `duration`, but for its overrides), and for a range it can't read. A
                * date without an offset is read in the rule's time zone, as by `next`.
                *
                * An occurrence is in when its interval overlaps the range, the same as
@@ -521,7 +521,7 @@ const listOf = (values: readonly Interval[], factory: Factory): Interval[] =>
 
 /**
  * The length of each part of a duration, in the order they're added. A fraction of a year, a month,
- * a week or a day is added as time with Luxon's lengths (365 days, 30 days, 7 days, 24 hours).
+ * a week or a day is time with Luxon's lengths (365 days, 30 days, 7 days, 24 hours).
  */
 const lengths: Parts = {
   y: day * 365,
@@ -566,63 +566,51 @@ const partsOf = (
 
   // NOTE: `NaN` is the only value not equal to itself. The raw parts of the duration addon
   // (`yuga.Duration` doesn't expose them).
-  return +span === +span ? (<{ $d?: Parts }>span).$d : undefined;
+  if (+span !== +span) return;
+
+  // NOTE: `$e` are the exact parts of a duration with something below a millisecond.
+  const { $d, $e } = <{ $d?: Parts; $e?: Parts }>span;
+
+  return $e ?? $d;
 };
 
 /**
- * An instance moved by n times the parts (`-1` subtracts them): the whole years, months, weeks and
- * days on the wall clock, resolved once at the new date, then the rest as time, Luxon's `plus`
- * (`instance.add(duration)` is invalid for a part of a day or a larger unit). Invalid without
- * parts.
+ * An instance moved by n times the parts (`-1` subtracts them), a duration's `add`: the whole
+ * years, months, weeks and days on the wall clock, resolved once at the new date, then the rest as
+ * time, Luxon's `plus`. Invalid without parts.
  */
 const shift = (
   instance: yugaType.Yuga<Id>,
   parts: Parts | undefined,
   n: number
 ): yugaType.Yuga<Id> => {
-  const factory = factoryOf(instance);
   if (!parts) return at(instance, NaN);
 
   let time = 0;
-  // NOTE: The time of the fractions of calendar parts, rounded to whole milliseconds.
-  let fractions = 0;
-  // NOTE: Microseconds and nanoseconds are counted apart, a fraction of a millisecond would round.
-  let nanoseconds = 0;
-  let calendar: Parts | undefined;
+  let fraction = 0;
+  // NOTE: Amounts under a millisecond, the sum of the milliseconds can't hold them.
+  let finer = false;
+  let span: Parts | undefined;
 
   for (const key in lengths) {
     const value = (parts[key] ?? 0) * n;
 
-    if (key === "us" || key === "ns") {
-      nanoseconds += key === "us" ? value * 1e3 : value;
-      continue;
-    }
+    // NOTE: perf, most parts are missing or zero.
+    if (value === 0) continue;
 
-    const whole = lengths[key]! < day ? 0 : Math.trunc(value);
+    (span ??= {})[key] = value;
 
-    if (whole) (calendar ??= {})[key] = whole;
-    if (lengths[key]! < day) time += value * lengths[key]!;
-    else fractions += (value - whole) * lengths[key]!;
+    if (lengths[key]! < day) {
+      time += value * lengths[key]!;
+      finer ||= key === "us" || key === "ns" || !Number.isInteger(value * lengths[key]!);
+    } else fraction ||= value % 1 || 2;
   }
 
-  time += Math.round(fractions);
+  // NOTE: perf, whole milliseconds of time alone need no duration, and nothing at all is the
+  // instance itself. The rest is added as its duration, exact to the nanosecond.
+  if (!fraction && !finer) return time === 0 ? instance : moved(instance, "add", time);
 
-  // NOTE: The calendar parts in one duration, its `add` moves the date once (a DST gap on the way
-  // doesn't move the wall clock for the parts after it).
-  const result = calendar ? moved(instance, "add", factory.duration(calendar)) : instance;
-
-  // NOTE: Under a millisecond of the time is added in nanoseconds, the same as `add` of a duration.
-  const whole = Math.trunc(time);
-
-  nanoseconds += Math.round((time - whole) * 1e6) || 0;
-
-  // NOTE: perf, a whole number of calendar units has no time left to add (`NaN` is added).
-  // NOTE: `result` made by the call above is a new instance nobody subscribed to.
-  const timed = whole === 0 ? result : (calendar ? through : moved)(result, "add", whole);
-
-  return nanoseconds === 0
-    ? timed
-    : (timed === instance ? moved : through)(timed, "add", nanoseconds, "ns");
+  return moved(instance, "add", factoryOf(instance).duration(span));
 };
 
 /**
@@ -1014,17 +1002,10 @@ class Interval {
 
     total += Math.round(fractions);
 
-    // NOTE: A step that doesn't move forward a millisecond (zero, negative or invalid) would land on
+    // NOTE: A step that doesn't move forward a nanosecond (zero, negative or invalid) would land on
     // the same instant (or never reach the end). Each step is then about `total`, every moment
     // comes after a few loops.
-    // NOTE: A step is at least a millisecond, or a nanosecond for a duration and for smaller units.
-    const fine =
-      factoryOf(start).isDuration(value) ||
-      typeof value === "string" ||
-      value instanceof Temporal.Duration ||
-      (parts && ("us" in parts || "ns" in parts));
-
-    if (!(total >= (fine ? 1e-6 : 1))) return;
+    if (!(total >= 1e-6)) return;
 
     // NOTE: perf, the n-th step is from the start (the parts multiplied by n) rather than from the
     // last one, so month ends don't drift (Jan 31, Feb 29, Mar 31 rather than Mar 29). The loop is
@@ -1464,44 +1445,58 @@ const wire = (rule: object): void => {
     ) {
       const [from, to, inclusive] = rangeOf(a, b, c);
       const query = <
-        yugaType.Recurrence & { $q: (date: yugaType.Parsable<Id>, up?: boolean) => number }
+        yugaType.Recurrence & {
+          $q: (date: yugaType.Parsable<Id>, up?: boolean) => number;
+          $rv: (from: yugaType.Parsable<Id>, to: yugaType.Parsable<Id>) => boolean;
+        }
       >this;
       // NOTE: The bounds in whole milliseconds, a date with microseconds or nanoseconds is between
       // two, `$q` gives the one the bound takes.
       const start = query.$q(from, inclusive);
       const end = query.$q(to, !inclusive);
-      const { $a: span, $u: set } = <
+      const occurrences = <
         yugaType.Recurrence & {
           $a: [number, number] | null;
-          $u: [number, number] | null;
+          $r: { lengths?: Map<number, [number, number]> } | undefined;
+          $f: (instance: yugaType.Yuga<Id>) => number;
+          $o: (before: number, least: number) => yugaType.Yuga<Id>[];
         }
       >this;
+      const { $a: span } = occurrences;
+      // NOTE: The occurrences with a length of their own (an override's).
+      const own = occurrences.$r?.lengths;
       const result: Interval[] = [];
 
       // NOTE: An interval overlaps the range when it ends after its start (at or after, when
       // `inclusive`) and starts before its end, so the first occurrence that can is one duration
       // before the range, and a day more when it has days (they are nominal: a DST change or a
       // skipped day makes them longer than 24 hours). `NaN` (a date it can't read) ends it at once.
-      if (!span || !(query.$q(from) <= query.$q(to))) return result;
+      if ((!span && !own) || !(query.$q(from) <= query.$q(to)) || query.$rv(from, to)) {
+        return result;
+      }
 
-      const [days, ms] = span;
+      const [days, ms] = span ?? [0, 0];
       // NOTE: Only compared with the end of an interval, never read as a date.
       const least = start + +!inclusive;
 
       // NOTE: Not before the earliest date, a look-back of the longest duration would be unreadable.
-      for (const instance of this.iterate(
-        Math.max(-8.64e15, start - ms - (days ? (days + 1) * day : 0))
-      )) {
-        if (instance.$e > end || (instance.$e === end && !inclusive)) break;
+      const back = Math.max(-8.64e15, start - ms - (days ? (days + 1) * day : 0));
+      // NOTE: The longer ones from before the look-back go first. A rule without a duration has
+      // intervals for the occurrences with their own length only, a walk over the others could be
+      // endless.
+      const instances = !span
+        ? occurrences.$o(end + 1, least)
+        : own
+          ? (function* (list) {
+              yield* occurrences.$o(back, least);
+              yield* list;
+            })(this.iterate(back))
+          : this.iterate(back);
 
-        const next = days ? instance.add(days, "d") : instance;
-        // NOTE: The default window of an all-day occurrence ends at the start of a day.
-        const shifted = (set ? next : (<yugaType.Yuga<Id>>next).startOf("day")).$e;
+      for (const instance of instances) {
+        if (instance.$e > end || (instance.$e === end && !inclusive)) break;
         // NOTE: Not past the latest date, the end of a long duration is the end of time.
-        const finish = Math.min(
-          (shifted === shifted ? shifted : instance.$e + days * day) + ms,
-          8.64e15
-        );
+        const finish = Math.min(occurrences.$f(<yugaType.Yuga<Id>>instance), 8.64e15);
 
         if (
           finish >= least &&

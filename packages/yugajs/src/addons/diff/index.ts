@@ -61,6 +61,34 @@ const lengths: Partial<Record<yuga.Unit.Short, number>> = {
 };
 
 /**
+ * A difference of milliseconds and the nanoseconds past them in a unit of exact time, `size`
+ * milliseconds long, or in microseconds or nanoseconds.
+ */
+const finerDiff = (
+  gap: number,
+  rest: number,
+  size: number,
+  unit: string | undefined,
+  float: boolean | undefined
+): number => {
+  const per = unit === "us" ? 1e3 : unit === "ns" ? 1e6 : 0;
+
+  // NOTE: One sign for both, so the parts truncate on their own.
+  if (gap > 0 && rest < 0) {
+    gap--;
+    rest += 1e6;
+  } else if (gap < 0 && rest > 0) {
+    gap++;
+    rest -= 1e6;
+  }
+
+  // NOTE: The whole part is taken before the parts are added, adding them rounds a large one.
+  if (per) return gap * per + (float ? rest / (1e6 / per) : Math.trunc(rest / (1e6 / per)));
+
+  return float ? (gap + rest / 1e6) / size : gap / size;
+};
+
+/**
  * - `yugajs/addons/diff`.
  */
 export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
@@ -152,33 +180,18 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
       if (unit === "M" || unit === "q" || unit === "y") {
         result = monthDiff(instance, other) / (unit === "M" ? 1 : unit === "q" ? 3 : 12);
       } else {
-        let gap =
+        const gap =
           instance.$e -
           other.$e -
           (unit === "d" || unit === "w" ? (other.utcOffset() - instance.utcOffset()) * 6e4 : 0);
-        let rest = instance.$n - other.$n;
-        const per = unit === "us" ? 1e3 : unit === "ns" ? 1e6 : 0;
         const size = (unit && lengths[unit]) || 1;
 
         // NOTE: perf, dates with the same microseconds and nanoseconds are a difference of
         // milliseconds.
-        if (!rest && !per) {
-          result = gap / size;
-        } else {
-          // NOTE: One sign for both, so the parts truncate on their own.
-          if (gap > 0 && rest < 0) {
-            gap--;
-            rest += 1e6;
-          } else if (gap < 0 && rest > 0) {
-            gap++;
-            rest -= 1e6;
-          }
-
-          // NOTE: The whole part is taken before the parts are added, adding them rounds a large one.
-          if (per)
-            result = gap * per + (float ? rest / (1e6 / per) : Math.trunc(rest / (1e6 / per)));
-          else result = float ? (gap + rest / 1e6) / size : gap / size;
-        }
+        result =
+          instance.$n === other.$n && unit !== "us" && unit !== "ns"
+            ? gap / size
+            : finerDiff(gap, instance.$n - other.$n, size, unit, float);
       }
 
       return (float ? result : Math.trunc(result)) + 0;

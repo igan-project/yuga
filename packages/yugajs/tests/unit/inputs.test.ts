@@ -1,6 +1,9 @@
 import { conversions } from "@/addons/conversions/index.js";
 
 import { bounds } from "@/addons/bounds/index.js";
+import { chronology } from "@/addons/chronology/index.js";
+import { duration } from "@/addons/duration/index.js";
+import { interval } from "@/addons/interval/index.js";
 import { format } from "@/addons/format/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { inputs } from "@/addons/inputs/index.js";
@@ -10,6 +13,7 @@ import arraySupportPlugin from "dayjs/plugin/arraySupport.js";
 import objectSupportPlugin from "dayjs/plugin/objectSupport.js";
 import quarterPlugin from "dayjs/plugin/quarterOfYear.js";
 import utcPlugin from "dayjs/plugin/utc.js";
+import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import bigIntSupportPlugin from "dayjs/plugin/bigIntSupport.js";
 
@@ -314,13 +318,8 @@ describe("arrays and objects", () => {
 
   const adds: Values[] = [
     { days: 1, hours: 2 },
-    { months: 1, days: 1 },
-    { days: 1, months: 1 },
-    { years: 1, months: -1, days: 3 },
     { day: 1 },
     { weeks: 1, days: 1 },
-    { M: 1, d: 1 },
-    { y: 1, Q: 1 },
     { hours: 24, minutes: 59, seconds: 59, milliseconds: 1001 },
     { quarters: 2 },
     { month: "2", days: "3" },
@@ -363,9 +362,10 @@ describe("arrays and objects", () => {
         );
       });
 
-      it("should be invalid for a fraction of a calendar unit", () => {
-        expect(yuga(start).add({ days: 0.5 }).isValid()).toBe(false);
-        expect(yuga(start).subtract({ months: 1.5 }).isValid()).toBe(false);
+      it("should add a fraction of a calendar unit as core does", () => {
+        expect(+yuga(start).add({ days: 0.5 })).toBe(+yuga(start).add(0.5, "day"));
+        expect(+yuga(start).subtract({ months: 1.5 })).toBe(+yuga(start).subtract(1.5, "month"));
+        expect(yuga(start).add({ days: 0.5 }).isValid()).toBe(true);
       });
 
       it.each(adds)("add(%j) and subtract(%j)", (values) => {
@@ -401,12 +401,37 @@ describe("arrays and objects", () => {
       });
     });
 
-    it("applies add in the order of the keys", () => {
-      const start = yuga("2024-01-30T10:00:00");
+    const moves: [zone: string, from: string, amounts: Values, to: string][] = [
+      ["UTC", "2023-02-28T00:00", { years: 1, days: 1 }, "2024-02-29 00:00"],
+      ["UTC", "2024-02-29T00:00", { years: 1, months: 1 }, "2025-03-29 00:00"],
+      ["UTC", "2024-01-30T10:00", { months: 1, days: 1 }, "2024-03-01 10:00"],
+      ["UTC", "2024-01-31T00:00", { years: 0.5, months: 1 }, "2024-08-29 12:00"],
+      ["UTC", "2024-01-31T00:00", { quarters: 1, months: -1, days: 1 }, "2024-04-01 00:00"],
+      ["UTC", "2024-01-01T00:00", { day: 0.5, days: 0.5 }, "2024-01-02 00:00"],
+      ["America/New_York", "2024-03-09T02:30", { days: 1, months: 1 }, "2024-04-10 02:30"],
+      ["America/New_York", "2024-03-09T02:30", { days: 1, hours: 1 }, "2024-03-10 04:30"],
+    ];
 
-      expect(start.add({ months: 1, days: 1 }).format("YYYY-MM-DD")).toBe("2024-03-01");
-      expect(start.add({ days: 1, months: 1 }).format("YYYY-MM-DD")).toBe("2024-02-29");
-      expect(start.subtract({ months: 1, days: 1 }).format("YYYY-MM-DD")).toBe("2023-12-29");
+    it.each(moves)("adds in one move in %s from %s, %j", (zone, from, amounts, to) => {
+      const start = yuga.tz(from, zone);
+
+      for (const values of [amounts, Object.fromEntries(Object.entries(amounts).toReversed())]) {
+        const negated = Object.fromEntries(
+          Object.entries(values).map(([key, value]) => [key, -value])
+        );
+
+        expect(start.add(values as never).format("YYYY-MM-DD HH:mm")).toBe(to);
+        expect(start.subtract(negated as never).format("YYYY-MM-DD HH:mm")).toBe(to);
+      }
+    });
+
+    it.each([
+      { days: 1, months: NaN },
+      { months: 1, days: Infinity },
+      { days: 1, fortnights: 1 },
+    ])("should be invalid for %o", (values) => {
+      expect(yuga("2024-01-01").add(values).isValid()).toBe(false);
+      expect(yuga("2024-01-01").subtract(values).isValid()).toBe(false);
     });
 
     it("keeps the instance, its time zone and locale", () => {
@@ -496,6 +521,90 @@ describe("arrays and objects", () => {
         })
       ).toBe("2024-05-15 10:20:30.040");
     });
+  });
+});
+
+const negated = (values: Record<string, number>) =>
+  Object.fromEntries(Object.entries(values).map(([key, value]) => [key, -value]));
+
+describe("an object of several units", () => {
+  const factory = base.with(inputs, duration, interval, chronology);
+  const units = [
+    "years",
+    "quarters",
+    "months",
+    "weeks",
+    "days",
+    "hours",
+    "minutes",
+    "seconds",
+    "milliseconds",
+  ] as const;
+  const zones = fc.constantFrom(
+    "UTC",
+    "America/New_York",
+    "America/Santiago",
+    "America/Havana",
+    "Australia/Lord_Howe",
+    "Europe/London",
+    "Asia/Tehran",
+    "Pacific/Apia"
+  );
+  const calendars = fc.constantFrom("iso8601", "hebrew", "chinese");
+  // NOTE: 1900 to 2090, the chinese calendar of the engines is off far from the present.
+  const epoch = fc.integer({ min: -2_208_988_800_000, max: 3_786_912_000_000 });
+  /**
+   * An object of some of the units in a random order, amounts of the calendar units from `amount`,
+   * of the others whole.
+   */
+  const objects = (amount: fc.Arbitrary<number>) =>
+    fc
+      .shuffledSubarray([...units], { minLength: 1 })
+      .chain((keys) =>
+        fc.tuple(fc.constant(keys), ...keys.map((key) => (units.indexOf(key) < 5 ? amount : whole)))
+      )
+      .map(([keys, ...amounts]) =>
+        Object.fromEntries(keys.map((key, index) => [key, amounts[index]!]))
+      );
+  const whole = fc.integer({ min: 0, max: 40 });
+  // NOTE: Hebrew years of WebKit's Temporal differ between macOS and Linux (5805 has 354 days on
+  // Linux, 355 in the others, see `webkit` in chronology-arithmetic.test.ts): not the oracle there.
+  const webkit =
+    typeof navigator !== "undefined" &&
+    /AppleWebKit/.test(navigator.userAgent) &&
+    !/Chrome/.test(navigator.userAgent);
+  const trusted = calendars.filter((id) => !webkit || id !== "hebrew");
+  test.prop([zones, trusted, epoch, objects(whole), fc.constantFrom(1, -1)], { numRuns: 300 })(
+    "should add whole amounts as Temporal does",
+    (zone, id, start, values, sign) => {
+      const amounts = sign === 1 ? values : negated(values);
+      const { quarters = 0, months = 0, ...rest } = amounts;
+      const expected = Temporal.Instant.fromEpochMilliseconds(start)
+        .toZonedDateTimeISO(zone)
+        .withCalendar(id)
+        .add({ ...rest, months: months + 3 * quarters }).epochMilliseconds;
+      const instance = factory.tz(start, zone).chronology(id as "iso8601");
+
+      expect(instance.add(amounts).valueOf()).toBe(expected);
+      expect(instance.subtract(negated(amounts)).valueOf()).toBe(expected);
+    }
+  );
+
+  test.prop(
+    [
+      zones,
+      calendars,
+      epoch,
+      objects(fc.integer({ min: -1000, max: 1000 }).map((value) => value / 16)),
+    ],
+    { numRuns: 300 }
+  )("should add fractions as a duration and an interval of them do", (zone, id, start, values) => {
+    const instance = factory.tz(start, zone).chronology(id as "iso8601");
+    const expected = instance.add(factory.duration(values)).valueOf();
+
+    expect(instance.add(values).valueOf()).toBe(expected);
+    expect(factory.interval({ start: instance, duration: values }).end.valueOf()).toBe(expected);
+    expect(instance.subtract(negated(values)).valueOf()).toBe(expected);
   });
 });
 
@@ -647,6 +756,17 @@ describe("nanoseconds of inputs", () => {
       "2024-05-15T10:00:00.123457789Z"
     );
   });
+
+  it("should add and subtract a fraction of a nanosecond to the nearest one, in both forms", () => {
+    const start = nano.utc("2024-05-15T10:00:00Z");
+    const later = "2024-05-15T10:00:00.000000002Z";
+    const earlier = "2024-05-15T09:59:59.999999998Z";
+
+    expect(start.add(1.7, "ns").toISOString()).toBe(later);
+    expect(start.add({ nanoseconds: 1.7 }).toISOString()).toBe(later);
+    expect(start.subtract(1.7, "ns").toISOString()).toBe(earlier);
+    expect(start.subtract({ nanoseconds: 1.7 }).toISOString()).toBe(earlier);
+  });
 });
 
 describe("adding seconds and nanoseconds together", () => {
@@ -659,5 +779,94 @@ describe("adding seconds and nanoseconds together", () => {
     expect(amounts.utc(0).subtract(value).toISOString()).toBe("1969-12-31T23:59:58.999999995Z");
     expect(amounts.utc(0).set(value).isValid()).toBe(false);
     expect(amounts(value).isValid()).toBe(false);
+  });
+});
+
+// NOTE: The exact units as `BigInt` nanoseconds, against the three ways to add an object.
+describe("an object, its duration and the end of an interval of it", () => {
+  const nano = base.with(duration, inputs, interval, conversions);
+  const sizes = <const>{ hours: 36e11, minutes: 6e10, seconds: 1e9, ms: 1e6, us: 1e3, ns: 1 };
+  const amount = fc.oneof(
+    fc.integer({ min: -5, max: 5 }),
+    fc.integer({ min: -1_000_000_000, max: 1_000_000_000 })
+  );
+
+  test.prop(
+    [
+      fc.integer({ min: 0, max: 2e9 }),
+      fc.constantFrom("UTC", "America/Santiago", "Australia/Lord_Howe", "Europe/London"),
+      fc.record({
+        months: fc.integer({ min: -30, max: 30 }),
+        days: fc.integer({ min: -90, max: 90 }),
+      }),
+      fc.record(
+        { hours: amount, minutes: amount, seconds: amount, ms: amount, us: amount, ns: amount },
+        { requiredKeys: [] }
+      ),
+      fc.boolean(),
+    ],
+    { numRuns: 500 }
+  )("should agree to the nanosecond", (epoch, zone, calendar, time, reversed) => {
+    const start = nano.tz(epoch * 1000, zone);
+    const entries = Object.entries({ ...calendar, ...time });
+    const values = Object.fromEntries(reversed ? entries.toReversed() : entries);
+    let exact = 0n;
+
+    for (const [key, value] of Object.entries(time))
+      exact += BigInt(value) * BigInt(sizes[<keyof typeof sizes>key]);
+
+    // NOTE: The calendar parts keep the wall clock, the rest is absolute time.
+    const moved = start.add(calendar);
+    const expected = moved.toInstant()!.epochNanoseconds + exact;
+    const span = nano.duration(values);
+
+    for (const end of [
+      start.add(values),
+      start.add(span),
+      nano.interval({ start, duration: span }).end,
+      nano.interval({ start, duration: values }).end,
+    ])
+      expect(end.toInstant()!.epochNanoseconds).toBe(expected);
+  });
+
+  it("should not lose a fraction of a millisecond, a microsecond or a nanosecond", () => {
+    const start = nano.utc(0);
+
+    for (const [values, nanoseconds] of <const>[
+      [{ ms: 1.5 }, 1_500_000n],
+      [{ us: 1.5 }, 1500n],
+      [{ hours: 100_000, ns: 1 }, 360_000_000_000_000_001n],
+      [{ us: 9e15, ns: 1 }, 9_000_000_000_000_000_001n],
+      [{ months: 1.5, ns: 1 }, 3_974_400_000_000_001n],
+      [{ seconds: 1, nanoseconds: 5 }, 1_000_000_005n],
+    ]) {
+      expect(start.add(values).toInstant()!.epochNanoseconds).toBe(nanoseconds);
+    }
+
+    expect(start.add({ days: 0, ns: 0 })).toBe(start);
+  });
+});
+
+describe("half nanoseconds added to dates", () => {
+  const exact = base.with(inputs, duration);
+  const start = exact.utc("2024-05-15T10:00:00Z");
+
+  it("should round away from zero in every form", () => {
+    for (const [amount, unit, plural, text] of [
+      [2.5, "ns", "nanoseconds", "10:00:00.000000003"],
+      [-2.5, "ns", "nanoseconds", "09:59:59.999999997"],
+      [1.0005, "us", "microseconds", "10:00:00.000001001"],
+      [-1.0005, "us", "microseconds", "09:59:59.999998999"],
+    ] as const) {
+      const expected = `2024-05-15T${text}Z`;
+
+      expect(start.add(amount, unit).toISOString()).toBe(expected);
+      expect(start.add({ [plural]: amount }).toISOString()).toBe(expected);
+      expect(start.add(exact.duration(amount, unit)).toISOString()).toBe(expected);
+      expect(start.add(amount, unit).subtract(amount, unit).valueOf()).toBe(start.valueOf());
+      expect(start.add(amount, unit).subtract(amount, unit).toISOString()).toBe(
+        start.toISOString()
+      );
+    }
   });
 });

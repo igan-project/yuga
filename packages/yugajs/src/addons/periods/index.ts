@@ -589,8 +589,6 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const p = valid(instance);
 
       if (!p) return previous(instance, value, unit, prefer);
-      // NOTE: The same as core: only `set` moves by a fraction.
-      if (!prefer && value % 1) return NaN;
 
       const { y, M, D } = instance;
       // NOTE: Truncated the same as core: the year and month it lands on.
@@ -762,24 +760,35 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // the ISO wall clock, whose time isn't that of the periods.
         if (p && typeof value !== "object" && (short === "d" || short === "D" || short === "w")) {
           const amount = factory.$.number(value) * (name === "add" ? 1 : -1);
-          // NOTE: A fraction is invalid, the same as core's `add`.
-          const days = amount % 1 ? NaN : amount * (short === "w" ? 7 : 1);
+          const length = short === "w" ? 7 : 1;
+          const whole = Math.trunc(amount);
+          const days = whole * length;
+          // NOTE: A fraction is time after the whole days or weeks, the same as core's `add`.
+          const time = Math.round((amount - whole) * length * 864e5);
 
-          return days === 0
-            ? this
-            : yugaClass.create(
-                Number.isFinite(days)
-                  ? epochOfWall(
-                      p,
-                      [this.y, this.M, this.D + days, this.h, this.m, this.s, this.ms],
-                      this.$z
-                    )
-                  : NaN,
-                this.$z,
-                this.$l,
-                this.$k,
-                this.$n
-              );
+          if (days === 0 && time === 0) return this;
+
+          const epoch =
+            days === 0
+              ? this.$e
+              : Number.isFinite(days)
+                ? epochOfWall(
+                    p,
+                    [this.y, this.M, this.D + days, this.h, this.m, this.s, this.ms],
+                    this.$z
+                  )
+                : NaN;
+
+          const end = epoch + time;
+
+          // NOTE: The time can pass an end of the range of dates, `create` takes any number.
+          return yugaClass.create(
+            Math.abs(end) <= 8.64e15 ? end : NaN,
+            this.$z,
+            this.$l,
+            this.$k,
+            this.$n
+          );
         }
 
         return original.f!.call(this, <number>value, unit);

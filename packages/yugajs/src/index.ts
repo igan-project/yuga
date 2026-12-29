@@ -126,10 +126,12 @@ const addFiner = (
   if (unit !== "us" && unit !== "ns") return derive(instance, NaN);
 
   // NOTE: How many of the unit a millisecond has. The remainder is exact for any number, a fraction
-  // of the unit finer than a nanosecond is dropped.
+  // of the unit goes to the nearest nanosecond.
   const size = unit === "us" ? 1e3 : 1e6;
   const rest = value % size;
-  const nanoseconds = instance.$n + Math.trunc(rest * (1e6 / size));
+  // NOTE: Half a nanosecond goes away from zero, `Math.round` takes it up.
+  const fine = rest * (1e6 / size);
+  const nanoseconds = Math.trunc((fine % 1) + fine) + instance.$n;
   const carry = Math.floor(nanoseconds / 1e6);
   const moved = timeClip(instance.$e + (value - rest) / size + carry);
 
@@ -1186,7 +1188,11 @@ declare namespace yuga {
      * - `y`, `Q` and `M` move the wall clock and clamp the date to the end of the month (Jan 31 + 1
      *   month is Feb 29 in 2024).
      * - `w` and `d` (or `D`) move the wall clock by whole days, keeping the time of day across DST.
-     * - A fraction of those units is an invalid instance, the same as Temporal.
+     * - A fraction of those units is absolute time after the whole amount (`1.5` months is a month,
+     *   then 15 days of 24 hours), with a day of 24 hours, a week of 7 days, a month of 30 days and
+     *   a year of 365 days, the same as `yugajs/addons/interval`. A quarter is 3 months, a half of
+     *   it a month and 15 days, where Luxon's fraction of a quarter is of 91 days. Temporal throws
+     *   for a fraction.
      * - `h`, `m`, `s` and `ms` are absolute time (an hour across DST is 60 minutes later), fractions
      *   are kept to the millisecond.
      * - `us` and `ns` (`microsecond`, `nanosecond`) are absolute time too, a fraction finer than a

@@ -676,6 +676,22 @@ describe("Names with spaces, digits or a hyphen", () => {
     expect(named("5 tháng 10 2024", "D MMMM YYYY", "vi").format("YYYY-MM-DD")).toBe("2024-10-05");
   });
 
+  it("should check the text in the locale registered under the given key", () => {
+    const months = Array.from({ length: 12 }, (_, month) => `Moon ${month + 1}`);
+    const format = "D MMMM YYYY";
+
+    named.define({ locales: { mine: { ...named.locales["en"]!, months } } });
+
+    const text = named("2024-09-15").locale("mine").format(format);
+    const mine = named.locale("mine");
+
+    expect(text).toBe("15 Moon 9 2024");
+    expect(isoDay(named(text, format, "MINE", true))).toBe("2024-09-15");
+    expect(isoDay(mine(text, format, true))).toBe("2024-09-15");
+    expect(named(text.toLowerCase(), format, "mine", true).isValid()).toBe(false);
+    expect(named(text, format, "en", true).isValid()).toBe(false);
+  });
+
   // NOTE: A locale defined again is a new one, with the names of the second definition.
   const readAfterDefining = (name: string) => {
     const months = Array.from({ length: 12 }, (_, month) => `${name} ${month + 1}`);
@@ -792,5 +808,16 @@ describe("fractions of up to nine digits", () => {
 
   it("should keep those of the format that is taken", () => {
     expect(nano.utc("10:00:00.1234", ["HH:mm:ss.SSSS", "HH"]).microsecond()).toBe(400);
+  });
+});
+
+describe("The year -000000", () => {
+  it.each([
+    ["-000000-01-01", "YYYY-MM-DD"],
+    ["-000000-01-01", "Y-MM-DD"],
+    ["-0-01-01", "Y-MM-DD"],
+  ])("is invalid in %s as %s", (text, format) => {
+    expect(yuga.utc(text, format).isValid()).toBe(false);
+    expect(yuga.utc(text, format, true).isValid()).toBe(false);
   });
 });
