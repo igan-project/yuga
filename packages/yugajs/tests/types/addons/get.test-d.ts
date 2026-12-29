@@ -6,12 +6,12 @@ const factory = yuga.with(get);
 
 export const read: (number | string)[] = [
   factory().get("hour"),
-  (factory().get("dayOfWeek") % 7),
+  factory().get("dayOfWeek") % 7,
   factory().get(),
 ];
 
 test("addons/get types, a factory with the addon has it", () => {
-  expectTypeOf((factory().get("month") - 1)).toEqualTypeOf<number>();
+  expectTypeOf(factory().get("month") - 1).toEqualTypeOf<number>();
   expectTypeOf(factory().get()).toEqualTypeOf<string>();
 });
 

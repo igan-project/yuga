@@ -60,8 +60,8 @@ declare module "yugajs" {
     /**
      * The units of a rule's frequency, any spelling a rule reads: the year, month, week
      * (`"isoWeek"` too), day, hour, minute and second (`"month"`, `"Months"`, `"HOUR"`, `"w"`,
-     * `"M"`). The millisecond and the quarter have no frequency in RFC 5545, and the removed `"date"`
-     * is not a unit: a rule with them is invalid.
+     * `"M"`). The millisecond and the quarter have no frequency in RFC 5545, and the removed
+     * `"date"` is not a unit: a rule with them is invalid.
      */
     export type RecurrenceFrequencyUnit =
       | "y"

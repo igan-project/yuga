@@ -17,7 +17,12 @@ export const values: number[] = [
   day.yearOfWeek,
   day.localeWeekYear,
 ];
-export const set: yuga.Yuga[] = [day.set("localeDayOfWeek", 1), day.set("dayOfWeek", 1), day.set("weekOfYear", 2), day.set("weekOfYear", 1)];
+export const set: yuga.Yuga[] = [
+  day.set("localeDayOfWeek", 1),
+  day.set("dayOfWeek", 1),
+  day.set("weekOfYear", 2),
+  day.set("weekOfYear", 1),
+];
 export const inYear: number = day.weeksInYear;
 export const validInYear = (instance: typeof day): 52 | 53 | null =>
   instance.isValid() ? instance.weeksInYear : null;
@@ -41,7 +46,7 @@ const withWeeks = yuga.with(get, setters, weeks);
 
 export const units: number[] = [
   plain().get("quarter"),
-  (plain().get("dayOfWeek") % 7),
+  plain().get("dayOfWeek") % 7,
   withWeeks().get("week"),
   withWeeks().get("isoWeek"),
   withWeeks().get("Weeks"),

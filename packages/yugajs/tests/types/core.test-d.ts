@@ -253,7 +253,7 @@ day.clone();
 // @ts-expect-error -- yugajs/addons/get.
 day.get();
 // @ts-expect-error -- yugajs/addons/get.
-(day.get("month") - 1);
+day.get("month") - 1;
 // @ts-expect-error -- yugajs/addons/setters.
 day.set("month", 1);
 day.add(1, "month").subtract(2, "weeks");

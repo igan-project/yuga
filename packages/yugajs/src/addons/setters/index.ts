@@ -128,7 +128,8 @@ const valuesOf = (object: object | null, settings: Settings): Values | null => {
   // reads one.
   const type: (Function & { prototype?: unknown }) | undefined = object.constructor;
 
-  if (type && type !== Object && Object.getPrototypeOf(type.prototype ?? type) !== null) return null;
+  if (type && type !== Object && Object.getPrototypeOf(type.prototype ?? type) !== null)
+    return null;
 
   const values: Values = {};
 

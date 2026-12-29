@@ -141,7 +141,7 @@ export const describeSanity = (
   ][] = [
     ["clone()", (instance) => instance.clone(), "yuga"],
     ["get()", (instance) => instance.get(), "string"],
-    ["get(unit)", (instance) => (instance.get("month") - 1), "number"],
+    ["get(unit)", (instance) => instance.get("month") - 1, "number"],
     ["set(unit, value)", (instance) => instance.set("month", 15), "yuga"],
     ...(
       [

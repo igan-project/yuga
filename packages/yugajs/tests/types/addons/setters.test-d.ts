@@ -8,7 +8,11 @@ const factory = yuga.with(setters);
 export const moved: yuga.Yuga<"setters">[] = [
   factory().set("hour", 5),
   factory().set("month", 2),
-  factory().set("year", 2024).set("month", 1).set("day", 2).set({ minute: 3, second: 4 }, { overflow: "reject" }),
+  factory()
+    .set("year", 2024)
+    .set("month", 1)
+    .set("day", 2)
+    .set({ minute: 3, second: 4 }, { overflow: "reject" }),
   factory().set("dayOfWeek", 1).set("quarter", 3),
   factory().utcOffset(-240),
   factory().utcOffset("+05:30", true),

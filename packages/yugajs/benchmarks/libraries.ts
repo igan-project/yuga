@@ -124,11 +124,12 @@ const settle = <T>(result: T): T | number => {
   if (typeof result !== "object" || result === null) return result;
   // NOTE: date-fns's native `Date`s and `@date-fns/tz`'s `TZDate`s.
   if (result instanceof Date) return result.getDate();
-  // NOTE: Day.js and Moment.js.
+  // NOTE: Day.js and Moment.js (yugajs: `day` is a property).
+  if (typeof (<{ day?: unknown }>result).day === "number") return (<T & { day: number }>result).day;
   if (typeof (<{ date?: () => number }>result).date === "function") {
     return (<T & { date(): number }>result).date();
   }
-  // NOTE: luxon's `DateTime` and yugajs, `day` is a property.
+  // NOTE: luxon's `DateTime`.
   if (result instanceof LuxonDateTime) return result.day;
   // NOTE: js-joda's `ZonedDateTime`, `LocalDateTime` and `LocalDate` (an `Instant` has no fields).
   if (typeof (<{ dayOfMonth?: () => number }>result).dayOfMonth === "function") {

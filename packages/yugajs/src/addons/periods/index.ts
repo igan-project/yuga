@@ -119,9 +119,9 @@ declare module "yugajs" {
            *   without a template. The input is the real moment (`"2025-01-02"` is January 2nd),
            *   while setters and `add` take the values of those periods (`.month(0).date(1)` goes to
            *   the first day of the custom year).
-           * - The ISO week (`W`, `WW`, `yearOfWeek`) is the ISO week of the periods'
-           *   day, the starts of the year, month and week don't change it. `weekOfYear` and the `w`
-           *   tokens are the custom weeks.
+           * - The ISO week (`W`, `WW`, `yearOfWeek`) is the ISO week of the periods' day, the starts
+           *   of the year, month and week don't change it. `weekOfYear` and the `w` tokens are the
+           *   custom weeks.
            * - `.tz()`, `.utc()` and `.locale()` keep the periods, `withoutPeriods()` drops it.
            *
            * Invalid starts (`year: "02-30"`, `month: 0`, `month: 32`, `day: "25:00"`, a `week` that
