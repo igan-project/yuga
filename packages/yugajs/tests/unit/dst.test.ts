@@ -7,7 +7,7 @@ import { locales } from "@/addons/locales/index.js";
 import { preciseDiff } from "@/addons/precise-diff/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { yuga as base } from "@/index.js";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { defineDstSuite } from "./dst-checks.js";
 import { useSystemZone } from "./helpers.js";
 
@@ -298,5 +298,24 @@ describe("yuga.$.offsetWindow", () => {
     for (let index = 0; index < 10; index++) yuga.$.offsetWindow(0, `Mars/${index}`);
     expect(set.mock.calls.filter(([key]) => String(key).startsWith("Mars/"))).toEqual([]);
     set.mockRestore();
+  });
+});
+
+// NOTE: The global is gone, as without a polyfill: a stub of `undefined` would give a `TypeError`.
+const withoutTemporal = () => {
+  const { Temporal: temporal } = globalThis;
+
+  Reflect.deleteProperty(globalThis, "Temporal");
+  onTestFinished(() => {
+    globalThis.Temporal = temporal;
+  });
+};
+
+describe("offsetWindow without Temporal", () => {
+  it("should throw a ReferenceError for a named time zone", () => {
+    withoutTemporal();
+
+    // NOTE: A casing no other test uses, core keeps the time zones it has read by their text.
+    expect(() => yuga.$.offsetWindow(0, "aNtArCtIcA/tRoLl")).toThrow(ReferenceError);
   });
 });

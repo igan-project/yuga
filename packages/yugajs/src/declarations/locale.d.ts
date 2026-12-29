@@ -279,6 +279,10 @@ declare module "yugajs" {
        */
       excludeDates: RecurrencePattern;
       /**
+       * The occurrences moved to another time (`"with 1 moved date"`), `{n}`. Like `extraDates`.
+       */
+      movedDates: RecurrencePattern;
+      /**
        * Joins the last two items of a list. An empty one (what the packs have) writes the lists
        * with `Intl.ListFormat` of the locale instead.
        */

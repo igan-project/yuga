@@ -3694,3 +3694,37 @@ describe("conflicts of rules with overrides", () => {
     checkRatio(pair(10_000), pair(1000), 30);
   });
 });
+
+describe("conflicts of rules in UTC without Temporal", () => {
+  it("should be decided as with it", async () => {
+    const texts = [
+      "DTSTART:20240515T090000Z\nRRULE:FREQ=DAILY;COUNT=5\nDURATION:PT2H",
+      "DTSTART:20240101T100000Z\nRRULE:FREQ=WEEKLY;BYDAY=FR\nDURATION:PT1H",
+    ];
+    const { Temporal: temporal } = globalThis;
+    let found = "";
+
+    // NOTE: The global is gone, as without a polyfill, and the modules are new: core keeps the
+    // offsets it has read.
+    Reflect.deleteProperty(globalThis, "Temporal");
+
+    try {
+      vi.resetModules();
+
+      const bare = (await import("@/index.js")).yuga.with(
+        (await import("@/addons/recurrence/index.js")).recurrence,
+        (await import("@/addons/recurrence-conflicts/index.js")).recurrenceConflicts
+      );
+      const [a, b] = texts.map((text) => bare.recurrence(text));
+
+      found = JSON.stringify(a!.conflicts(b!));
+    } finally {
+      globalThis.Temporal = temporal;
+    }
+
+    const [a, b] = texts.map((text) => yuga.recurrence(text));
+
+    expect(a!.conflicts(b!).conflict).toBe(true);
+    expect(found).toBe(JSON.stringify(a!.conflicts(b!)));
+  });
+});

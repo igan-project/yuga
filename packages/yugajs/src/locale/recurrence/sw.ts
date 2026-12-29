@@ -26,6 +26,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "wiki huanza siku ya {day}",
     extraDates: { one: "na tarehe {n} ya ziada", other: "na tarehe {n} za ziada" },
     excludeDates: "bila tarehe {n}",
+    movedDates: { one: "tarehe {n} imehamishwa", other: "tarehe {n} zimehamishwa" },
     and: "",
     ordinal: "{n}",
   },

@@ -26,6 +26,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "هفته از {day} شروع می‌شود",
     extraDates: "با {n} تاریخ اضافی",
     excludeDates: "به‌جز {n} تاریخ",
+    movedDates: "با {n} تاریخ جابه‌جاشده",
     and: "",
     ordinal: { D: "{n}", other: "{n}مین" },
   },

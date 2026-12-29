@@ -34,6 +34,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "izu na-amalite na {day}",
     extraDates: "yana ụbọchị agbakwunyere {n}",
     excludeDates: "ewezuga ụbọchị {n}",
+    movedDates: "e bugharịrị ụbọchị {n}",
     and: "",
     ordinal: "{n}",
   },

@@ -34,6 +34,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "hepde {day} güni başlanýar",
     extraDates: "{n} goşmaça sene bilen",
     excludeDates: "{n} sene çykarylyp",
+    movedDates: "{n} sene süýşürilip",
     and: "",
     ordinal: { few: "{n}-njy", other: "{n}-nji" },
   },

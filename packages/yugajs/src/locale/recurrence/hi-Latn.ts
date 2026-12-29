@@ -34,6 +34,10 @@ export default <yuga.RecurrencePack>{
     weekStart: "hafta {day} se shuru hota hai",
     extraDates: { one: "{n} atirikt taareekh ke saath", other: "{n} atirikt taareekhon ke saath" },
     excludeDates: { one: "{n} taareekh ko chhodkar", other: "{n} taareekhon ko chhodkar" },
+    movedDates: {
+      one: "{n} badli hui taareekh ke saath",
+      other: "{n} badli hui taareekhon ke saath",
+    },
     and: "",
     ordinal: { one: "pehle", two: "{n}re", few: "{n}the", many: "{n}the", other: "{n}ve" },
     order:

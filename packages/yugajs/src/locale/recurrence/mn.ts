@@ -29,6 +29,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "долоо хоног {day} эхэлнэ",
     extraDates: "{n} нэмэлт огноотой",
     excludeDates: "{n} огноог хасаад",
+    movedDates: "{n} огноог шилжүүлсэн",
     and: "",
     ordinal: "{n} дахь",
     onDays: [

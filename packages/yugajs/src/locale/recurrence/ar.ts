@@ -94,6 +94,13 @@ export default <yuga.RecurrencePack>{
       many: "باستثناء {n} تاريخًا",
       other: "باستثناء {n} تاريخ",
     },
+    movedDates: {
+      one: "مع نقل تاريخ واحد",
+      two: "مع نقل تاريخين",
+      few: "مع نقل {n} تواريخ",
+      many: "مع نقل {n} تاريخًا",
+      other: "مع نقل {n} تاريخ",
+    },
     and: "",
     ordinal: { D: "{n}", other: "رقم {n}" },
   },

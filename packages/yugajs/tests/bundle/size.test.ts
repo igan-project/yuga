@@ -114,8 +114,8 @@ describe("Packs of duration", () => {
 
 describe("Word packs of recurrence", () => {
   // NOTE: Each pack is a file of its own (an app pays for the languages it imports), the largest
-  // are the Slavic ones (be 761 B, pl 751 B). A pack over this is a regression or a raise on purpose.
-  const packBudget = 800;
+  // are the Slavic ones (be 814 B with the phrase of moved dates). A pack over this is a regression or a raise on purpose.
+  const packBudget = 850;
 
   it("should have a pack for each language, none over its budget", () => {
     const packs = readdirSync(join(output, "locale", "recurrence")).filter((file) =>

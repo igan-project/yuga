@@ -43,6 +43,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "týždeň začína {day}",
     extraDates: "ďalšie dátumy: {n}",
     excludeDates: "vynechané dátumy: {n}",
+    movedDates: "presunuté dátumy: {n}",
     and: "",
     ordinal: {
       D: "{n}.",

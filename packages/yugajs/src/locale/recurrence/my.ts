@@ -26,6 +26,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "အပတ်ကို {day}မှ စတင်သည်",
     extraDates: "ထပ်တိုးရက် {n} ရက်",
     excludeDates: "ချန်လှပ်ရက် {n} ရက်",
+    movedDates: "ရွှေ့ထားသောရက် {n} ရက်ဖြင့်",
     and: "",
     onDays: ["တနင်္ဂနွေနေ့", "တနင်္လာနေ့", "အင်္ဂါနေ့", "ဗုဒ္ဓဟူးနေ့", "ကြာသပတေးနေ့", "သောကြာနေ့", "စနေနေ့"],
     inMonths: [

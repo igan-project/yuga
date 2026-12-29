@@ -26,6 +26,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "minggu bermula pada hari {day}",
     extraDates: "dengan {n} tarikh tambahan",
     excludeDates: "tidak termasuk {n} tarikh",
+    movedDates: "dengan {n} tarikh dipindahkan",
     and: "",
     ordinal: { D: "hari ke-{n}", other: "ke-{n}" },
   },

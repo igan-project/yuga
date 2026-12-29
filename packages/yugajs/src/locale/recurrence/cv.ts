@@ -34,6 +34,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "эрне {day} пуҫланать",
     extraDates: "{n} хушма кун",
     excludeDates: "{n} кун кӑлармасӑр",
+    movedDates: "{n} куна куҫарнӑ",
     and: "",
     ordinal: "{n}-мӗш",
     order:

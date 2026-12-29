@@ -32,6 +32,10 @@ export default <yuga.RecurrencePack>{
     weekStart: "η εβδομάδα ξεκινά: {day}",
     extraDates: { one: "με {n} επιπλέον ημερομηνία", other: "με {n} επιπλέον ημερομηνίες" },
     excludeDates: { one: "εκτός από {n} ημερομηνία", other: "εκτός από {n} ημερομηνίες" },
+    movedDates: {
+      one: "με {n} ημερομηνία που μετακινήθηκε",
+      other: "με {n} ημερομηνίες που μετακινήθηκαν",
+    },
     and: "",
     ordinal: { 6: "{n}ο", other: "{n}η" },
     inMonths: [

@@ -80,6 +80,11 @@ export default <yuga.RecurrencePack>{
       few: "išskyrus {n} datas",
       other: "išskyrus {n} datų",
     },
+    movedDates: {
+      one: "su {n} perkelta data",
+      few: "su {n} perkeltomis datomis",
+      other: "su {n} perkeltų datų",
+    },
     and: "",
     ordinal: "{n}-ą",
     onDays: [

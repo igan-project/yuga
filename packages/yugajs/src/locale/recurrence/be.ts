@@ -62,6 +62,7 @@ export default <yuga.RecurrencePack>{
       other: "з {n} дадатковымі датамі",
     },
     excludeDates: { one: "акрамя {n} даты", other: "акрамя {n} дат" },
+    movedDates: { one: "з {n} перанесенай датай", other: "з {n} перанесенымі датамі" },
     and: "",
     ordinal: { D: { few: "{n}-і", other: "{n}-ы" }, other: "{n}-х" },
     onDays: ["нядзелях", "панядзелках", "аўторках", "серадах", "чацвяргах", "пятніцах", "суботах"],

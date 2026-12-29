@@ -34,6 +34,7 @@ export default <yuga.RecurrencePack>{
     weekStart: "nagsisimula ang linggo sa {day}",
     extraDates: "may {n} karagdagang petsa",
     excludeDates: "maliban sa {n} petsa",
+    movedDates: "may {n} inilipat na petsa",
     and: "",
     ordinal: { D: "ika-{n}", other: "ika-{n}" },
   },
