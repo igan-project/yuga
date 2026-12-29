@@ -920,7 +920,7 @@ describe("Locale on instances", () => {
       yuga(instance),
     ];
 
-    for (const result of derived) expect(result.locale()).toBe("fr");
+    for (const result of derived) expect(result.localeName).toBe("fr");
     expect(yuga(instance, { locale: "de" }).localeName).toBe("de");
   });
 

@@ -251,7 +251,7 @@ describe("chronology", () => {
         expect(+date.set("day", day)).toBe(zoned.with({ day }).epochMilliseconds);
         expect(+date.set("year", zoned.year)).toBe(instant);
         expect(date.set("month", month + 1).month - 1).toBe(month);
-        expect(date.set("day", day).date()).toBe(day);
+        expect(date.set("day", day).day).toBe(day);
       }
     );
 
@@ -286,7 +286,7 @@ describe("Quarters of years of 13 months", () => {
 
     expect(date.endOf("year").month).toBe(13);
     expect(
-      Array.from({ length: 13 }, (_, month) => date.set("month", month + 1).quarter())
+      Array.from({ length: 13 }, (_, month) => date.set("month", month + 1).quarter)
     ).toEqual([1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 4]);
     expect(last.format("Q")).toBe("4");
     expect(last.startOf("quarter").toISOString()).toBe(next.toISOString());
@@ -1010,7 +1010,7 @@ describe("chronology()", () => {
       yuga(date),
       date.set("year", 1400),
     ])
-      expect(other.chronology()).toBe("persian");
+      expect(other.calendarId).toBe("persian");
   });
 
   it("should be the calendar of new instances of the factory, apart from its locale", async () => {
@@ -1398,7 +1398,7 @@ describe("Setting and moving", () => {
     expect(date.set("month", 13).format("YYYY-MM-DD")).toBe("1404-01-01");
     expect(date.set("month", 0).format("YYYY-MM-DD")).toBe("1402-12-01");
     expect(date.set("hour", 30).format("YYYY-MM-DD HH")).toBe("1403-01-02 06");
-    expect(date.set("day", 1.9).date()).toBe(1);
+    expect(date.set("day", 1.9).day).toBe(1);
     expect(date.set("month", 2.5).month).toBe(2);
   });
 
@@ -1679,7 +1679,7 @@ describe.each(<base.Chronology[]>["chinese", "dangi", "islamic-umalqura", "persi
             for (const months of [-1, 1, far - 1, far, far + 1]) {
               const moved = [
                 +instance.add(months, "month"),
-                +instance.month(instance.month() + months),
+                +instance.set("month", ((instance.month - 1) + months) + 1),
               ];
 
               expect([+instance, months, ...moved]).toEqual([
@@ -2019,8 +2019,7 @@ describe("Never throws", () => {
       const at = (month: string, day: number, end: Instance, hours: number) =>
         yuga(month)
           .chronology(id)
-          .set("day", day)
-          .hour(end.hour)
+          .set("day", day).set("hour", end.hour)
           .minute(end.minute)
           .second(end.second)
           .millisecond(end.millisecond)

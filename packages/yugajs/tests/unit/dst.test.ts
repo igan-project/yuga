@@ -46,7 +46,7 @@ describe("DST regressions", () => {
 
     expect(second.set("hour", 1).format()).toBe("2015-11-01T01:29:00-05:00");
     expect(second.set("minute", 0).format()).toBe("2015-11-01T01:00:00-05:00");
-    expect(second.set("minute", 0).second(30).format()).toBe("2015-11-01T01:00:30-05:00");
+    expect(second.set("minute", 0).set("second", 30).format()).toBe("2015-11-01T01:00:30-05:00");
     expect(first.set("minute", 0).format()).toBe("2015-11-01T01:00:00-04:00");
     // NOTE: The offset of the instance when it's valid, otherwise the earlier one.
     expect(yuga.tz("2015-11-01T03:00:00-05:00", zone).set("hour", 1).format()).toBe(

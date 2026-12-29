@@ -264,7 +264,7 @@ describe("set across a change of offset", () => {
       "2024-03-31T01:10:00+01:00"
     );
     expect(fall.set("minute", 10).format()).toBe("2024-10-27T02:10:00+01:00");
-    expect(fall.set("hour", 1).hour(2).format()).toBe("2024-10-27T02:50:00+02:00");
+    expect(fall.set("hour", 1).set("hour", 2).format()).toBe("2024-10-27T02:50:00+02:00");
     // NOTE: Apia skipped December 30th, 2011, its noon moves forward by the day.
     expect(yuga.tz("2011-12-29 12:00", "Pacific/Apia").set("hour", 36).format()).toBe(
       "2011-12-31T12:00:00+14:00"

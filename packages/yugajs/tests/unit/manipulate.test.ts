@@ -1203,7 +1203,7 @@ describe("Manipulate", () => {
             expect(result.valueOf()).toBe(instance.set("h", hour).valueOf());
             // NOTE: A skipped hour moves forward, a repeated one keeps the instance's offset (the
             // hour is the same, the offset can differ from Temporal's pick).
-            expect(result.hour()).toBe(expected.hour);
+            expect(result.hour).toBe(expected.hour);
           }
 
           for (const hour of [24, 25, -1, 1.5]) {
@@ -1269,9 +1269,9 @@ describe("Manipulate", () => {
     it("should read the unit after it was set, and keep an invalid instance invalid", () => {
       const instance = yuga(at);
 
-      expect(instance.set("hour", 5).hour()).toBe(5);
-      expect(instance.set("month", 2).month()).toBe(1);
-      expect(instance.set("year", 2020).year()).toBe(2020);
+      expect(instance.set("hour", 5).hour).toBe(5);
+      expect(instance.set("month", 2).month).toBe(2);
+      expect(instance.set("year", 2020).year).toBe(2020);
       expect(yuga(NaN).set("hour", 5).isValid()).toBe(false);
       expect(yuga(NaN).set("month", 6).isValid()).toBe(false);
     });

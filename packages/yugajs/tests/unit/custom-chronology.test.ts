@@ -910,10 +910,10 @@ describe("customChronology registrations and years", () => {
       const end = date.endOf("quarter");
 
       expect(date.format("YYYY-MM-DD Q")).toBe(`2024-${months}-01 4`);
-      expect(date.quarter()).toBe(4);
+      expect(date.quarter).toBe(4);
       expect(date.startOf("quarter").format("YYYY-MM-DD")).toBe("2024-10-01");
-      expect(end.year()).toBe(2024);
-      expect(end.month()).toBe(months - 1);
+      expect(end.year).toBe(2024);
+      expect(end.month - 1).toBe(months - 1);
       expect(end.toISOString()).toBe(date.endOf("year").toISOString());
       expect(end.startOf("quarter").toISOString()).toBe(date.startOf("quarter").toISOString());
       expect(end.add(1).startOf("quarter").format("YYYY-MM-DD Q")).toBe("2025-01-01 1");

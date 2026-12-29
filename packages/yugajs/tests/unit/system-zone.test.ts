@@ -363,8 +363,8 @@ describe("A system time zone Date has the rules of", () => {
 
     const instance = yuga(Date.UTC(2024, 0, 15, 12)).set("year", 50);
 
-    expect([instance.year(), instance.month(), instance.date(), instance.hour()]).toEqual([
-      50, 0, 15, 7,
+    expect([instance.year, instance.month, instance.day, instance.hour]).toEqual([
+      50, 1, 15, 7,
     ]);
   });
 

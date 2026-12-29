@@ -435,9 +435,9 @@ describe("week() of the weeks addon", () => {
   it("should set the week while keeping the weekday", () => {
     const next = wednesday.set("weekOfYear", 22);
 
-    expect(next.week()).toBe(22);
-    expect(next.day()).toBe(3);
-    expect(next.date()).toBe(29);
+    expect(next.weekOfYear).toBe(22);
+    expect(next.dayOfWeek).toBe(3);
+    expect(next.day).toBe(29);
   });
 
   it("should read the week of each instance on its own", () => {
@@ -447,7 +447,7 @@ describe("week() of the weeks addon", () => {
     expect(sunday.weekOfYear).toBe(20);
     expect(sunday.clone().add(1, "day").weekOfYear).toBe(21);
     expect(sunday.set("day", 26).weekOfYear).toBe(21);
-    expect(sunday.set("weekOfYear", 30).week()).toBe(30);
+    expect(sunday.set("weekOfYear", 30).weekOfYear).toBe(30);
     expect(sunday.locale("en-gb").weekOfYear).toBe(20);
     expect(sunday.utc().startOf("year").weekOfYear).toBe(1);
     expect(sunday.weekOfYear).toBe(20);

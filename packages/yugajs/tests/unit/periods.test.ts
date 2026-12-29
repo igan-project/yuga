@@ -172,8 +172,8 @@ describe("Month", () => {
   it("should set the custom values", () => {
     const value = at("2024-08-12", { year: "08-01", month: 11 });
 
-    expect(iso(value.set("month", 1).date(1))).toBe("2024-08-11T00:00:00.000Z");
-    expect(iso(value.set("month", 3).date(5))).toBe("2024-10-15T00:00:00.000Z");
+    expect(iso(value.set("month", 1).set("day", 1))).toBe("2024-08-11T00:00:00.000Z");
+    expect(iso(value.set("month", 3).set("day", 5))).toBe("2024-10-15T00:00:00.000Z");
     expect(iso(value.set("year", 2026))).toBe("2025-08-12T00:00:00.000Z");
     expect(iso(value.set("quarter", 3))).toBe("2025-02-12T00:00:00.000Z");
     expect(iso(value.set("day", 40))).toBe("2024-09-19T00:00:00.000Z");
@@ -240,7 +240,7 @@ describe("Day", () => {
     expect(iso(value.add(1, "day"))).toBe("2024-01-03T03:00:00.000Z");
     expect(iso(value.subtract(1, "week"))).toBe("2023-12-26T03:00:00.000Z");
     expect(iso(value.add(1, "month"))).toBe("2024-02-02T03:00:00.000Z");
-    expect(iso(value.set("hour", 23).minute(59))).toBe("2024-01-02T05:59:00.000Z");
+    expect(iso(value.set("hour", 23).set("minute", 59))).toBe("2024-01-02T05:59:00.000Z");
     expect(iso(value.add(2, "hour"))).toBe("2024-01-02T05:00:00.000Z");
     expect(iso(value.startOf("hour"))).toBe("2024-01-02T03:00:00.000Z");
   });

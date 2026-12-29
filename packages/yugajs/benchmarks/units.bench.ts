@@ -234,7 +234,7 @@ describe("Units", () => {
   test(
     "set the year at the end of February",
     compare({
-      yugajs: () => yugaEnd.set("month", 2).year(2023),
+      yugajs: () => yugaEnd.set("month", 2).set("year", 2023),
       dayjs: () => dayjsEnd.month(1).year(2023),
       luxon: () => luxonEnd.set({ month: 2 }).set({ year: 2023 }),
       moment: () => momentEnd.clone().month(1).year(2023),
