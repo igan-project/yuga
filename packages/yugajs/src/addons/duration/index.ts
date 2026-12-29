@@ -12,8 +12,8 @@ declare module "yugajs" {
   export namespace yuga {
     /**
      * The units of a duration's parts, what `get` takes: every unit `yuga.Unit` spells but the
-     * quarter, which a duration has no part for (`"date"` is a day). The constructor, `add`,
-     * `subtract` and `as` take any `yuga.Unit`, a quarter is three months there.
+     * quarter, which a duration has no part for. The constructor, `add`, `subtract` and `as` take
+     * any `yuga.Unit`, a quarter is three months there.
      */
     export type DurationUnit = Exclude<
       yuga.Unit,
