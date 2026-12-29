@@ -226,10 +226,10 @@ describe("the calendar of a locale tag in core and chronology", () => {
           expected.calendar && yuga.utc(0).chronology(<Types.Chronology>expected.calendar);
 
         expect(id).toBe(known ? known.calendarId : "iso8601");
-        expect(new Intl.Locale(language).calendar).toBeUndefined();
-        expect(new Intl.Locale(language).numberingSystem).toBe(expected.numberingSystem);
-        expect(new Intl.Locale(language).hourCycle).toBe(expected.hourCycle);
-        expect(new Intl.Locale(language).baseName.toLowerCase()).toBe(
+        expect(new Intl.Locale(language!).calendar).toBeUndefined();
+        expect(new Intl.Locale(language!).numberingSystem).toBe(expected.numberingSystem);
+        expect(new Intl.Locale(language!).hourCycle).toBe(expected.hourCycle);
+        expect(new Intl.Locale(language!).baseName.toLowerCase()).toBe(
           expected.baseName.toLowerCase()
         );
       }),

@@ -248,11 +248,10 @@ describe.each(
       unit !== "year" && value < 1
         ? NaN
         : attempt(() => zoned.with({ [unit]: value }, { offset: "prefer" }).epochMilliseconds);
-    const plain = attempt(() => zoned.with({ [unit]: value }, { offset: "prefer" }));
 
     // NOTE: Temporal's `with` throws for the earliest date's own wall clock in a zone west of UTC
     // (the day before the range's first day), there the instance stays.
-    fc.pre(!(Number.isNaN(expected) && Number.isNaN(<number>plain) && epoch === -8.64e15));
+    fc.pre(!(Number.isNaN(expected) && epoch === -8.64e15));
 
     expect(+date.set(unit, value)).toBe(expected);
   });
@@ -496,7 +495,7 @@ describe("Month names", () => {
       ["[|]MMM", "short", true],
     ] as const)
       expect(date.format(day ? `D${token}` : token)).toBe(
-        (day ? `${date.day}|` : "") + intl(epoch, date.localeName, calendar, style, day)
+        (day ? `${date.day}|` : "") + intl(epoch, date.localeName!, calendar, style, day)
       );
   });
 

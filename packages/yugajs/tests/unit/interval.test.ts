@@ -90,8 +90,8 @@ const endsOf = (list: (YugaInterval | Interval | null)[]) => list.map(ends);
  */
 const luxon = (value: YugaInterval, zone = value.timeZoneId) =>
   Interval.fromDateTimes(
-    DateTime.fromMillis(+value.start, { zone }),
-    DateTime.fromMillis(+value.end, { zone })
+    DateTime.fromMillis(+value.start, { zone: zone! }),
+    DateTime.fromMillis(+value.end, { zone: zone! })
   );
 
 /**

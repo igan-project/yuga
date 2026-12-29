@@ -783,7 +783,7 @@ describe("Invalid instances", () => {
 
       for (const unit of [...units, "weekOfYear", "quarter"] as const) {
         for (const value of [Number.NaN, Infinity, -Infinity, 1.5]) {
-          expect(instance.set(unit, value).isValid()).toBe(false);
+          expect(instance.set(<never>unit, value).isValid()).toBe(false);
         }
       }
     }

@@ -1476,7 +1476,7 @@ type Instance = ReturnType<typeof yuga>;
  */
 const addedByTemporal = (instance: Instance, months: number): number[] => {
   try {
-    const zoned = zonedOf(+instance, instance.timeZoneId, instance.calendarId);
+    const zoned = zonedOf(+instance, instance.timeZoneId!, <base.Chronology>instance.calendarId);
     const { year, month, day } = zoned.toPlainDate().add({ months });
     const at = (offset: "ignore" | "prefer") => {
       try {
@@ -1521,15 +1521,15 @@ const isLunar = (id: base.Chronology): boolean => {
  */
 const inLeapMonth = (instance: Instance): Instance => {
   try {
-    const zoned = zonedOf(+instance, instance.timeZoneId, instance.calendarId);
+    const zoned = zonedOf(+instance, instance.timeZoneId!, <base.Chronology>instance.calendarId);
 
     for (let months = 0; months < 40; months++) {
       const moved = zoned.add({ months });
 
       if (moved.monthCode.endsWith("L"))
         return yuga(moved.epochMilliseconds)
-          .tz(instance.timeZoneId)
-          .chronology(instance.calendarId);
+          .tz(instance.timeZoneId!)
+          .chronology(<base.Chronology>instance.calendarId);
     }
   } catch {
     // NOTE: Past the range of dates.
@@ -1585,7 +1585,7 @@ const isoOfDays = (days: number): { year: number; month: number; day: number } =
  */
 const onDayOfMonth = (instance: Instance, days: number, offset: "ignore" | "prefer"): number => {
   try {
-    const iso = zonedOf(+instance, instance.timeZoneId, instance.calendarId).withCalendar(
+    const iso = zonedOf(+instance, instance.timeZoneId!, <base.Chronology>instance.calendarId).withCalendar(
       "iso8601"
     );
 
@@ -1603,7 +1603,7 @@ const onDayOfMonth = (instance: Instance, days: number, offset: "ignore" | "pref
  */
 const canAddMonth = (instance: Instance): boolean => {
   try {
-    zonedOf(+instance, instance.timeZoneId, instance.calendarId).toPlainDate().add({ months: 1 });
+    zonedOf(+instance, instance.timeZoneId!, <base.Chronology>instance.calendarId).toPlainDate().add({ months: 1 });
 
     return true;
   } catch {
@@ -1895,7 +1895,6 @@ describe("Never throws", () => {
   it("should be invalid at once for values far past the range, in every calendar", () => {
     for (const id of everyCalendar) {
       const instance = yuga("2024-01-15").chronology(id);
-      const huge = -1e30;
       const results = (far: number[]) => [
         instance.set("month", -far[1]! + 1),
         instance.set("year", -far[2]!),
@@ -2079,7 +2078,7 @@ describe("Never throws", () => {
       }
 
       // NOTE: The pinned days are the days of the ends.
-      expect(nows.map((now) => (<yugaType.Yuga>now).day)).toEqual([
+      expect(nows.map((now) => (<base.Yuga>now).day)).toEqual([
         bottom.day - 1,
         bottom.day,
         bottom.day,

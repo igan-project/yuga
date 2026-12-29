@@ -116,7 +116,7 @@ const cases: [Input?, Unit?][] = [
 // NOTE: To the nanosecond, Day.js keeps the fraction of a millisecond in `milliseconds()`.
 const millisecondsOf = (value: number) => Math.round(value * 1e6) / 1e6 + 0;
 
-const rest = <const>units.slice(1);
+const rest = units.slice(1);
 
 const snapshot = (value: ReturnType<typeof dayjs.duration>) => [
   millisecondsOf(value.milliseconds()),

@@ -60,7 +60,7 @@ describe("Factory", () => {
     const date = base("2024-05-15 10:20");
 
     expect(date.quarter).toBe(2);
-    expect((<typeof date & { week?: yugaType.Yuga<"weeks">["week"] }>date).week).toBeUndefined();
+    expect((<{ week?: unknown }>(<unknown>date)).week).toBeUndefined();
   });
 
   describe("Options", () => {

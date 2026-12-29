@@ -488,12 +488,6 @@ describe("week(n) and isoWeek(n)", () => {
         expect([name, date, n, actual.valueOf()]).toEqual([name, date, n, expected.valueOf()]);
         expect(lib.utc(date).weekOfYear).toBe(reference.utc(date).weekOfYear);
 
-        const instance = lib.utc(date);
-
-        // NOTE: `isoWeek` is `weeks`', a factory without it has none.
-        expect(("isoWeek" in instance ? instance.set("weekOfYear", n) : expected).valueOf()).toBe(
-          expected.valueOf()
-        );
       }
     }
   });

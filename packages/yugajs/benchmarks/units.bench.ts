@@ -337,7 +337,7 @@ describe("Units", () => {
   test(
     "utcOffset (×100)",
     batch({
-      yugajs: () => yugaDate.utcOffset(),
+      yugajs: () => yugaDate.offset,
       dayjs: () => dayjsDate.utcOffset(),
       luxon: () => luxonDate.offset,
       moment: () => momentDate.utcOffset(),
@@ -349,7 +349,7 @@ describe("Units", () => {
   test(
     "utcOffset in a time zone (×100)",
     batch({
-      yugajs: () => yugaZoned.utcOffset(),
+      yugajs: () => yugaZoned.offset,
       dayjs: () => dayjsZoned.utcOffset(),
       luxon: () => luxonZoned.offset,
       "date-fns": () => -dateFnsZoned.getTimezoneOffset(),

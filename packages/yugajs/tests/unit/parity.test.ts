@@ -355,16 +355,6 @@ describe("Day.js parity", () => {
  * Day.js, and moment for what Day.js core lacks (ISO weeks, quarters, `isSameOrBefore/After`).
  */
 describe("Optimized paths parity", () => {
-  const units = [
-    "millisecond",
-    "second",
-    "minute",
-    "hour",
-    "day",
-    "date",
-    "month",
-    "year",
-  ] as const;
   const epochs = [
     0,
     -1,

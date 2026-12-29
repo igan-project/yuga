@@ -2921,7 +2921,7 @@ END:VEVENT`
       for (let hour = 0; hour < 24 * 16; hour += 7) {
         const moment = start.add(hour, "hour");
         const inside = seen(rule, 60, unit).some(([at, length]) => {
-          const begin = yuga.tz(at, start.timeZoneId);
+          const begin = yuga.tz(at, start.timeZoneId!);
 
           return !moment.isBefore(begin) && moment.isBefore(begin.add(length!, unit));
         });

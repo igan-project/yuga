@@ -14,7 +14,6 @@ import { describe, expect, it } from "vitest";
 import { utcOffsetOf } from "./helpers.js";
 
 const yuga = base.with(setters, weeks, format, locales);
-const at = (text: string) => yuga.utc(text);
 
 const all = base.with(setters, weeks, dayOfYear, chronology, format, locales);
 
@@ -29,12 +28,16 @@ const written = (date: { $v: boolean; toTemporal: () => Temporal.ZonedDateTime |
  */
 const withFields = (
   date: Temporal.ZonedDateTime,
-  fields: Temporal.ZonedDateTimeLikeObject,
+  values: object,
   overflow: "constrain" | "reject"
 ): string | null => {
   try {
     return date
-      .with(fields, { overflow, offset: "prefer", disambiguation: "compatible" })
+      .with(<Temporal.ZonedDateTimeLikeObject>values, {
+        overflow,
+        offset: "prefer",
+        disambiguation: "compatible",
+      })
       .withCalendar("iso8601")
       .toString();
   } catch {
@@ -87,7 +90,7 @@ describe("set()", () => {
       const temporal = Temporal.Instant.fromEpochNanoseconds(nanoseconds).toZonedDateTimeISO(zone);
       const date = all(temporal);
 
-      expect(written(date.set(fields))).toBe(withFields(temporal, fields, "constrain"));
+      expect(written(date.set(<never>fields))).toBe(withFields(temporal, fields, "constrain"));
       expect(written(date.set(fields, { overflow: "reject" }))).toBe(
         withFields(temporal, fields, "reject")
       );
@@ -149,7 +152,7 @@ describe("set()", () => {
 
     if (!Object.keys(fields).length) return;
 
-    expect(written(date.set(fields))).toBe(withFields(temporal, fields, "constrain"));
+    expect(written(date.set(<never>fields))).toBe(withFields(temporal, fields, "constrain"));
     expect(written(date.set(fields, { overflow: "reject" }))).toBe(
       withFields(temporal, fields, "reject")
     );
@@ -171,7 +174,7 @@ describe("set()", () => {
     const fields =
       years === undefined ? { monthCode } : { monthCode, year: temporal.year + years };
 
-    expect(written(date.set(fields))).toBe(withFields(temporal, fields, "constrain"));
+    expect(written(date.set(<never>fields))).toBe(withFields(temporal, fields, "constrain"));
     expect(written(date.set(fields, { overflow: "reject" }))).toBe(
       withFields(temporal, fields, "reject")
     );

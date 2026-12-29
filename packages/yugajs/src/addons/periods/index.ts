@@ -96,6 +96,7 @@ declare module "yugajs" {
     export interface AddonKinds<Ids extends string> {
       periods: {
         Requires: Id;
+        Units: yuga.Unit.Field<"weekOfYear">;
         Factory: {
           /**
            * Create an instance whose year, month, day and week start somewhere other than the

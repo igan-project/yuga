@@ -39,7 +39,7 @@ describe("yuga.$.formatToken", () => {
 
   it("should prefer longer tokens that share a prefix", () => {
     yuga.$.formatToken("k", k);
-    yuga.$.formatToken("kk", ({ h }) => String(h || 24).padStart(2, "0"));
+    yuga.$.formatToken("kk", ({ hour }) => String(hour || 24).padStart(2, "0"));
 
     expect(instance.format("kk k")).toBe(moment(instance.valueOf()).format("kk k"));
     expect(yuga("2024-05-15T13:00").format("k")).toBe(moment("2024-05-15T13:00").format("k"));
