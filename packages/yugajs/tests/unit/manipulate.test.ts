@@ -1,7 +1,7 @@
 import { weeks } from "@/addons/weeks/index.js";
 import { setters } from "@/addons/setters/index.js";
 import { bounds } from "@/addons/bounds/index.js";
-import { duration } from "@/addons/duration/index.js";
+import { duration as durations } from "@/addons/duration/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { format } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
@@ -1280,8 +1280,14 @@ describe("Manipulate", () => {
   });
 });
 
+/**
+ * An amount as whole nanoseconds, a half away from zero.
+ */
+const nanoseconds = (amount: number, size: number) =>
+  Math.sign(amount) * Math.round(Math.abs(amount * size));
+
 describe("Fractions below a millisecond", () => {
-  const factory = base.with(duration, inputs);
+  const factory = base.with(durations, inputs);
 
   // NOTE: The nanoseconds in one of each unit.
   const units = [
@@ -1292,12 +1298,6 @@ describe("Fractions below a millisecond", () => {
     ["us", "microseconds", 1e3],
     ["ns", "nanoseconds", 1],
   ] as const;
-
-  /**
-   * An amount as whole nanoseconds, a half away from zero.
-   */
-  const nanoseconds = (amount: number, size: number) =>
-    Math.sign(amount) * Math.round(Math.abs(amount * size));
 
   it.for(units)("should move %s to the nearest nanosecond", ([unit, plural, size]) => {
     for (const start of ["2024-03-10T06:59:59.999999999Z", "1969-12-31T23:59:59.999500Z"]) {
