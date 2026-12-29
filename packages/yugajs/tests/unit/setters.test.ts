@@ -11,6 +11,7 @@ import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
 import { describe, expect, it } from "vitest";
+import { runInNewContext } from "node:vm";
 import { utcOffsetOf } from "./helpers.js";
 
 const yuga = base.with(setters, weeks, format, locales);
@@ -548,4 +549,10 @@ describe("The units below a millisecond", () => {
     expect(date.set("ns", 1.9).isValid()).toBe(false);
     expect(date.set("us", Infinity).isValid()).toBe(false);
   });
+});
+
+it("should read the fields of another realm's object", () => {
+  const foreign = <{ hour: number }>runInNewContext("({ hour: 9 })");
+
+  expect(yuga.utc("2024-05-15").set(foreign).hour).toBe(9);
 });

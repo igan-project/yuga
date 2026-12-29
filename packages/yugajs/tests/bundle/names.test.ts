@@ -101,12 +101,12 @@ describe("Names the minifier keeps", () => {
 
   it("should keep the names of the instance's methods", () => {
     expect(methods.toSorted()).toEqual(
-      `constructor $v $T q $isYugaClass clone add subtract isValid
+      `constructor $v $T $isYugaClass clone add subtract isValid
         tz utc local isUTC
-        daysInMonth utcOffset toDate toTemporal
-        valueOf toISOString toJSON toString
-        y M D d h m s ms us ns
-        nanosecond microsecond millisecond second minute hour day date month quarter year`
+        year month day dayOfWeek hour minute second millisecond microsecond nanosecond
+        quarter daysInMonth offset timeZoneId calendarId localeName
+        toDate toTemporal
+        valueOf toISOString toJSON toString`
         .split(/\s+/)
         .toSorted()
     );
@@ -125,15 +125,15 @@ describe("Names the minifier keeps", () => {
     expect(Object.keys(yuga.tz)).toEqual(["guess", "default"]);
     expect(Object.keys(instance)).toEqual(["$e", "$n", "$z", "$l", "$k", "$h", "$c"]);
     expect([
-      instance.y,
-      instance.M,
-      instance.D,
-      instance.d,
-      instance.h,
-      instance.m,
-      instance.s,
-      instance.ms,
-    ]).toEqual([2024, 4, 15, 3, 10, 20, 30, 40]);
+      instance.year,
+      instance.month,
+      instance.day,
+      instance.dayOfWeek,
+      instance.hour,
+      instance.minute,
+      instance.second,
+      instance.millisecond,
+    ]).toEqual([2024, 5, 15, 3, 10, 20, 30, 40]);
   });
 
   it("should keep the names of the duration's methods", () => {
@@ -143,7 +143,8 @@ describe("Names the minifier keeps", () => {
       Object.getOwnPropertyNames(Object.getPrototypeOf(Object.getPrototypeOf(value))).toSorted()
     ).toEqual(
       `constructor $isDurationClass get as toString valueOf add subtract format toISOString toJSON isValid humanize
-        locale clone toTemporal
+        locale localeName clone toTemporal
+        microseconds nanoseconds
         years asYears months asMonths weeks asWeeks days asDays hours asHours
         minutes asMinutes seconds asSeconds milliseconds asMilliseconds`
         .split(/\s+/)

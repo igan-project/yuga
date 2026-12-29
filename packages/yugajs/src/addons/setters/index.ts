@@ -122,12 +122,13 @@ const limit = (value: number, min: number, max: number, reject: boolean): number
  */
 const valuesOf = (object: object | null, settings: Settings): Values | null => {
   // NOTE: A serialized Firestore timestamp (`{ seconds, nanoseconds }`) has no values by unit.
-  if (
-    !object ||
-    (object.constructor !== Object && object.constructor !== undefined) ||
-    ("seconds" in object && "nanoseconds" in object)
-  )
-    return null;
+  if (!object || ("seconds" in object && "nanoseconds" in object)) return null;
+
+  // NOTE: A plain object, another realm's too (its `Object.prototype` has no prototype), as inputs
+  // reads one.
+  const type: (Function & { prototype?: unknown }) | undefined = object.constructor;
+
+  if (type && type !== Object && Object.getPrototypeOf(type.prototype ?? type) !== null) return null;
 
   const values: Values = {};
 
