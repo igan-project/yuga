@@ -2804,7 +2804,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         } catch (error) {
           // NOTE: Without `Temporal` core's `ReferenceError` is thrown: a missing polyfill isn't the
           // input's fault, and would pass unnoticed.
-          if (typeof Temporal === "undefined" && error instanceof ReferenceError) throw error;
+          if (error instanceof ReferenceError) throw error;
 
           // NOTE: An override that names no occurrence is read on the compiled rule.
           if (this.$r) this.$r = <never>undefined;

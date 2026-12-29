@@ -183,9 +183,9 @@ export const createUtils = (settings: Settings): yuga.Utils => {
     calendar: { id: "iso8601" },
     isoWallOf: <yuga.Utils["isoWallOf"]>isoWallOf,
     offsetWindow(epoch: number, timeZone: string): readonly [number, number, number] {
-      // NOTE: `""` for an unknown time zone. Without `Temporal` a named one throws core's
-      // `ReferenceError` rather than giving `NaN`, the polyfill is missing. Not UTC, whose rules
-      // work without it.
+      // NOTE: `""` for an unknown time zone. Without `Temporal` `zoneIdOf` throws core's
+      // `ReferenceError` rather than giving `NaN`, the polyfill is missing. perf, UTC is known
+      // without looking it up.
       // NOTE: Never an empty id to `offsetWindowOf`, core's key for a system zone `Temporal` doesn't
       // read, whose windows are one millisecond wide (a walk of transitions would never end).
       const id = timeZone == "UTC" || zoneIdOf(timeZone) ? timeZone : "";
