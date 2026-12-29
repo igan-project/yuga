@@ -355,10 +355,12 @@ describe("customChronology", () => {
       expect(date.set("month", 1).chronology("iso8601").format("YYYY-MM-DD")).toBe("2024-01-15");
       expect(date.set("day", 1).chronology("iso8601").format("YYYY-MM-DD")).toBe("2024-07-29");
       expect(date.set("year", 2025).chronology("iso8601").format("YYYY-MM-DD")).toBe("2025-08-11");
-      expect(date.set("day", 40).format("YYYY-MM-DD")).toBe("2024-09-12");
-      expect(date.set("day", 40).chronology("iso8601").format("YYYY-MM-DD")).toBe("2024-09-06");
-      expect(date.set("month", 13).format("YYYY-MM-DD")).toBe("2025-01-15");
-      expect(date.set("month", 0).format("YYYY-MM-DD")).toBe("2023-12-15");
+      // NOTE: As Temporal's `with`, a value past the end is the last and one below 1 is invalid.
+      expect(date.set("day", 40).format("YYYY-MM-DD")).toBe(`2024-08-${date.daysInMonth}`);
+      expect(+date.set("day", 40).startOf("day")).toBe(+date.endOf("month").startOf("day"));
+      expect(date.set("day", 40, { overflow: "reject" }).isValid()).toBe(false);
+      expect(date.set("month", 13).format("YYYY-MM-DD")).toBe("2024-12-15");
+      expect(date.set("month", 0).isValid()).toBe(false);
       expect(date.set("month", 3).format("YYYY-MM-DD")).toBe("2024-03-15");
       expect(date.set("month", NaN + 1).isValid()).toBe(false);
     });
@@ -826,7 +828,7 @@ describe("customChronology edge cases", () => {
     expect(invalid.year).toBeNaN();
     expect(invalid.daysInMonth).toBeNaN();
     expect(invalid.dayOfYear).toBeNaN();
-    expect(invalid.monthCode).toBe("");
+    expect(invalid.monthCode).toBeNull();
     expect(invalid.format("N yyyy MMMM")).toBe("Invalid Date");
     expect(invalid.startOf("month").isValid()).toBe(false);
     expect(invalid.endOf("year").isValid()).toBe(false);
@@ -834,7 +836,7 @@ describe("customChronology edge cases", () => {
     expect(invalid.isLeapYear()).toBe(false);
   });
 
-  it("should add a fraction as days after the whole months, set truncates the landing", () => {
+  it("should add a fraction as days after the whole months, set rejects one", () => {
     const own = yuga.utc("2024-08-12").chronology("fiscal-445");
 
     for (const value of [0.5, -0.5, 1.5, -2.9])
@@ -850,9 +852,9 @@ describe("customChronology edge cases", () => {
         expect(+own.add(value, unit)).toBe(+moved + Math.round((amount - whole) * days * 864e5));
       }
 
-    expect(own.set("month", own.month - 1 + 0.5 + 1).month).toBe(own.month);
-    expect(own.set("month", own.month - 1 - 0.5 + 1).month - 1 - (own.month - 1)).toBe(-1);
-    expect(own.set("year", own.year - 0.5).year - own.year).toBe(-1);
+    // NOTE: As `with`, a value that isn't an integer is invalid.
+    expect(own.set("month", own.month + 0.5).isValid()).toBe(false);
+    expect(own.set("year", own.year - 0.5).isValid()).toBe(false);
   });
 });
 
@@ -906,7 +908,7 @@ describe("customChronology registrations and years", () => {
     ] as const) {
       const date = utc("2024-01-01")
         .chronology(<never>id)
-        .set("month", months - 1 + 1);
+        .set("month", months);
       const end = date.endOf("quarter");
 
       expect(date.format("YYYY-MM-DD Q")).toBe(`2024-${months}-01 4`);
