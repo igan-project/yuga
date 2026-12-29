@@ -698,6 +698,16 @@ describe("Properties", () => {
     }
   );
 
+  it("should keep the second of a repeated hour when set to the values it has", () => {
+    // NOTE: 2051-10-29T01:00Z, London's clocks read 01:00 the second time.
+    const value = base
+      .with(setters, zoneNames, periods)
+      .periods(2_582_154_000_000, { day: "00:15" }, { zone: "Europe/London" });
+
+    for (const unit of <const>["year", "month", "day"])
+      expect(value.set(unit, value[unit]).valueOf()).toBe(value.valueOf());
+  });
+
   test.prop([epochs, shiftsArb, zones], { numRuns: 400 })(
     "should set the values it reads",
     (epoch, periodStarts, zone) => {

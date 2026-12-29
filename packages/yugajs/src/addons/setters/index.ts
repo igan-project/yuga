@@ -281,6 +281,7 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       const reject = options?.overflow === "reject";
       const names = Object.keys(values);
       const wall = wallOf(instance);
+      const from = wall.slice();
       let isDated = false;
 
       // NOTE: An empty object is the instance itself.
@@ -317,8 +318,18 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
 
       const us = limit(values["microsecond"] ?? instance.microsecond, 0, 999, reject);
       const ns = limit(values["nanosecond"] ?? instance.nanosecond, 0, 999, reject);
-      const epoch = wallEpoch(instance, wall, instance.$z, instance);
       const fine = us * 1e3 + ns;
+
+      // NOTE: The values it has already: the instance itself, in a repeated hour of a custom day too
+      // (`periods` reads its offset from its own wall clock).
+      if (
+        us === instance.microsecond &&
+        ns === instance.nanosecond &&
+        wall.every((part, index) => part === from[index])
+      )
+        return instance;
+
+      const epoch = wallEpoch(instance, wall, instance.$z, instance);
 
       // NOTE: `NaN` of a rejected value is an invalid instance.
       return fine === fine
