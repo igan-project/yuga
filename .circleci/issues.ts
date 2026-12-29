@@ -815,10 +815,12 @@ const repository = process.env["REPOSITORY"] ?? "igan-project/yuga";
 const slug = `gh/${repository}`;
 const circleci = "https://circleci.com/api/v2";
 
-async function get<T>(url: string, headers: Record<string, string> = {}): Promise<T> {
+export async function get<T>(url: string, headers: Record<string, string> = {}): Promise<T> {
   const response = await fetch(url, { headers });
 
-  if (!response.ok) throw new Error(`${url}: ${response.status} ${await response.text()}`);
+  // NOTE: Without the query: a step's output has a token there, and this log is public.
+  if (!response.ok)
+    throw new Error(`${url.split("?")[0]!}: ${response.status} ${await response.text()}`);
 
   return response.json();
 }
@@ -935,7 +937,7 @@ export function commitOf(pipeline: {
 /**
  * The nightly and mutation runs of the last 2 days on `main` that finished.
  */
-async function runs() {
+export async function runs() {
   const since = Date.now() - 2 * 24 * 3_600_000;
   const pipelines = await pages<{
     id: string;
@@ -948,7 +950,8 @@ async function runs() {
     (pipeline) => Date.parse(pipeline.created_at) < since
   );
   const finished = new Set(["success", "failed", "error", "canceled"]);
-  const result = [];
+  const found = [];
+  let unread = 0;
 
   for (const pipeline of pipelines) {
     const commit = commitOf(pipeline);
@@ -959,19 +962,24 @@ async function runs() {
       continue;
     }
 
-    const workflows: { id: string; name: string; status: string }[] = await pages(
-      `${circleci}/pipeline/${pipeline.id}/workflow`
-    );
+    let workflows: { id: string; name: string; status: string }[] = [];
+
+    try {
+      workflows = await pages(`${circleci}/pipeline/${pipeline.id}/workflow`);
+    } catch (error) {
+      unread++;
+      console.error(`Couldn't read the workflows of pipeline ${pipeline.number}:`, error);
+    }
 
     for (const workflow of workflows)
       if (
         ["nightly", "mutation", "mutation-static"].includes(workflow.name) &&
         finished.has(workflow.status)
       )
-        result.push({ pipeline: { ...pipeline, commit }, workflow });
+        found.push({ pipeline: { ...pipeline, commit }, workflow });
   }
 
-  return result;
+  return { found, unread };
 }
 
 /**
@@ -1080,7 +1088,7 @@ export async function mutationRun(
       step = (await failedSteps(number)).find(({ output }) => output) ?? null;
     } catch (error) {
       unread++;
-      lost = `Its steps couldn't be read: ${String(error)}`;
+      lost = "Its steps couldn't be read, see the job.";
       console.error(`Couldn't read the job ${name}:`, error);
     }
 
@@ -1174,8 +1182,12 @@ async function main(args: string[]) {
     });
 
     failed += await post(plan(failures, open, area), open, new Set(), write);
-  } else
-    for (const { pipeline, workflow } of await runs()) {
+  } else {
+    const { found, unread: lost } = await runs();
+
+    unread += lost;
+
+    for (const { pipeline, workflow } of found) {
       if (workflow.name !== "nightly" && workflow.status === "success") continue;
 
       try {
@@ -1210,6 +1222,7 @@ async function main(args: string[]) {
         console.error(`Couldn't read pipeline ${pipeline.number}'s ${workflow.name} run:`, error);
       }
     }
+  }
 
   if (dryRun) console.log("\nNothing posted (--dry-run).");
 
@@ -1219,7 +1232,7 @@ async function main(args: string[]) {
   }
 
   if (unread > 0) {
-    console.error(`${unread} job(s) or run(s) couldn't be read, the next run retries them.`);
+    console.error(`${unread} job(s) or run(s) couldn't be read, see above.`);
     process.exitCode = 1;
   }
 }

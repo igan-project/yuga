@@ -11,6 +11,7 @@ import {
   markersOf,
   maxBody,
   mutationFailure,
+  get,
   mutationIssue,
   mutationRun,
   nightlyRun,
@@ -19,6 +20,7 @@ import {
   plan,
   planSteps,
   post,
+  runs,
   remember,
   stepFailures,
   summaryKey,
@@ -751,8 +753,40 @@ describe("a job that can't be read", () => {
 
     expect(found.unread).toBe(1);
     expect(found.jobs.map(({ name, output }) => [name, output])).toEqual([
-      ["nightly-a", "Its steps couldn't be read: TypeError: fetch failed"],
+      ["nightly-a", "Its steps couldn't be read, see the job."],
       ["nightly-b", ""],
     ]);
+  });
+
+  it("should not stop the other pipelines, or show a URL's token", async () => {
+    stub();
+
+    const pipeline = { created_at: new Date().toISOString(), vcs: { revision: "abc123" } };
+
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.includes("/pipeline?"))
+        return Response.json(
+          page([
+            { ...pipeline, id: "p1", number: 1 },
+            { ...pipeline, id: "p2", number: 2 },
+          ])
+        );
+
+      return url.includes("/p1/")
+        ? new Response("", { status: 500 })
+        : Response.json(page([{ id: "w", name: "nightly", status: "failed" }]));
+    });
+
+    const { found, unread } = await runs();
+
+    expect(unread).toBe(1);
+    expect(found.map(({ pipeline: { number } }) => number)).toEqual([2]);
+    expect(String(vi.mocked(console.error).mock.calls[0]![1])).toMatch(/workflow: 500/);
+
+    vi.stubGlobal("fetch", async () => new Response("", { status: 500 }));
+
+    await expect(get("https://a.test/output?token=secret")).rejects.toThrow(
+      /^https:\/\/a\.test\/output: 500/
+    );
   });
 });
