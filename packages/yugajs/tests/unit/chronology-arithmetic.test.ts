@@ -226,7 +226,7 @@ describe.each(
       anyEpoch,
       zone,
       fc.oneof(fc.integer({ min: -30, max: 30 }), fc.integer()),
-      arb.unit(["year", "month", "date"]),
+      fc.constantFrom("year", "month", "day"),
     ],
     {
       numRuns: 300,
@@ -234,42 +234,27 @@ describe.each(
       // the month is valid (here by core's arithmetic, far from the end, and by the addon's,
       // at it).
       examples: [
-        [-8.64e15, undefined, 115_763, "date"],
-        [-8.64e15, undefined, 19, "date"],
+        [-8.64e15, undefined, 115_763, "day"],
+        [-8.64e15, undefined, 19, "day"],
       ],
     }
-  )("should set the year, month and date, overflowing the same", (epoch, id, value, unit) => {
+  )("should set the year, month and day, constrained the same", (epoch, id, value, unit) => {
     const { date, zoned } = both(epoch, id, calendar);
 
     // NOTE: Far past the range (see `webkit`).
     fc.pre(trusted(zoned) && (!webkit || Math.abs(value) < 100_000));
-    const iso = attempt(() => {
-      // NOTE: A year and a month are added to the date (clamped, the same as `add`), a date is
-      // added to the first of the month (how the addon reads a wall clock), which is the date
-      // moved by the difference without the first of the month: it is out of the range of dates at
-      // its earliest date.
-      const plain = zoned
-        .toPlainDate()
-        .add(
-          unit === "date"
-            ? { days: value - zoned.day }
-            : unit === "year"
-              ? { years: value - zoned.year }
-              : { months: value - zoned.month + 1 }
-        )
-        .withCalendar("iso8601");
+    // NOTE: A month or day below 1 is none, `with` keeps the offset where it's valid.
+    const expected =
+      unit !== "year" && value < 1
+        ? NaN
+        : attempt(() => zoned.with({ [unit]: value }, { offset: "prefer" }).epochMilliseconds);
+    const plain = attempt(() => zoned.with({ [unit]: value }, { offset: "prefer" }));
 
-      // NOTE: Its own date is the instance, Temporal's `with` throws for the earliest date's wall
-      // clock in a zone west of UTC (the day before the range's first day at its end).
-      if (plain.equals(zoned.toPlainDate().withCalendar("iso8601"))) return zoned.epochMilliseconds;
+    // NOTE: Temporal's `with` throws for the earliest date's own wall clock in a zone west of UTC
+    // (the day before the range's first day), there the instance stays.
+    fc.pre(!(Number.isNaN(expected) && Number.isNaN(<number>plain) && epoch === -8.64e15));
 
-      // NOTE: `with` keeps the offset of the instance when it is valid, the same as `set`.
-      return zoned
-        .withCalendar("iso8601")
-        .with({ year: plain.year, month: plain.month, day: plain.day }).epochMilliseconds;
-    });
-
-    expect(+date.set(unit, value)).toBe(iso);
+    expect(+date.set(unit, value)).toBe(expected);
   });
 
   test.prop([anyEpoch, zone, arb.unit(["y", "q", "M", "w", "d"])], { numRuns: 300 })(
