@@ -10773,3 +10773,39 @@ describe("humanize of moved occurrences", () => {
     expect(french.recurrence(moved.options).humanize()).toContain("avec 1 date déplacée");
   });
 });
+
+describe("without Temporal", () => {
+  const without = () => {
+    vi.stubGlobal("Temporal", undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+      warn.mockRestore();
+    });
+
+    return warn;
+  };
+
+  it("should make a rule it can't compute invalid, and say why", () => {
+    const warn = without();
+    // NOTE: A time zone no other test reads, core keeps the ones it has read.
+    const rule = yuga.recurrence(
+      "DTSTART;TZID=Antarctica/Troll:20240515T090000\nRRULE:FREQ=DAILY;COUNT=2"
+    );
+
+    expect(rule.isValid()).toBe(false);
+    expect(rule.all()).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("needs Temporal"));
+  });
+
+  it("should answer queries of a rule in UTC, with dates given as text", () => {
+    const rule = yuga.recurrence("DTSTART:20240515T090000Z\nRRULE:FREQ=DAILY;COUNT=3");
+
+    without();
+
+    expect(rule.contains("2024-05-16 09:00")).toBe(true);
+    expect(rule.next("2024-05-15 09:00")!.toISOString()).toBe("2024-05-16T09:00:00.000Z");
+    expect(rule.between("2024-05-15", "2024-05-30")).toHaveLength(3);
+  });
+});

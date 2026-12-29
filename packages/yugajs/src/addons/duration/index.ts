@@ -7,6 +7,7 @@ import {
   type RelativeTimeNumeric,
 } from "../../shared/relative-words.js";
 import { moveParts, msOf } from "../../shared/move-parts.js";
+import { warnWithoutTemporal } from "../../shared/no-temporal.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -634,6 +635,7 @@ class Duration {
       });
     } catch {
       // NOTE: Fractions of days or longer, parts of different signs or past Temporal's range.
+      warnWithoutTemporal("duration.toTemporal()");
       return null;
     }
   }

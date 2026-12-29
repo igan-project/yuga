@@ -20,6 +20,7 @@ import {
   wallIndex,
 } from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
+import { warnWithoutTemporal } from "./shared/no-temporal.js";
 
 /**
  * The settings of a factory, copied from its parent when it's made and never changed after that:
@@ -190,6 +191,9 @@ export const createUtils = (settings: Settings): yuga.Utils => {
 
         return [...offsetWindowOf(Math.trunc(epoch), timeZone)];
       } catch {
+        // NOTE: Not for UTC, its offset is 0 whatever is read here.
+        if (timeZone !== "UTC") warnWithoutTemporal(`offsetWindow of "${timeZone}"`);
+
         return [NaN, NaN, NaN];
       }
     },

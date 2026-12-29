@@ -7,6 +7,7 @@ import { format } from "yugajs/addons/format";
 import { type Calendar, calendarOf } from "./calendar.js";
 import { dateOf, dayNumber, mod } from "./days.js";
 import { takePacks } from "../../shared/packs.js";
+import { warnWithoutTemporal } from "../../shared/no-temporal.js";
 import { humanize, weekdayNames as weekdays } from "./humanize.js";
 import type { Calc, Compiled, Engine, Profile, Progressions, Shape } from "./types.js";
 
@@ -2301,7 +2302,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const reader =
         zone === undefined && factory.tz.default() ? (system ??= factory.tz.default(null)) : factory;
 
-      return reader.$.epoch(reader.tz(parsable, zone));
+      // NOTE: Without `Temporal` only rules in UTC are valid, core reads their text with `utc`.
+      return reader.$.epoch(
+        zone === "UTC" && typeof Temporal === "undefined"
+          ? reader.utc(parsable)
+          : reader.tz(parsable, zone)
+      );
     };
     let system: yugaType.Factory<Id> | undefined;
 
@@ -2789,6 +2795,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           if (this.$r) this.$r = <never>undefined;
           // NOTE: The options as given (an object, so reading an option of an invalid rule doesn't throw).
           this.options = <yugaType.RecurrenceRule<Id>>input;
+          warnWithoutTemporal("this rule");
         }
       }
 

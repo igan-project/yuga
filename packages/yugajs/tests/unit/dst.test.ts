@@ -7,7 +7,7 @@ import { locales } from "@/addons/locales/index.js";
 import { preciseDiff } from "@/addons/precise-diff/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { yuga as base } from "@/index.js";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { defineDstSuite } from "./dst-checks.js";
 import { useSystemZone } from "./helpers.js";
 
@@ -298,5 +298,21 @@ describe("yuga.$.offsetWindow", () => {
     for (let index = 0; index < 10; index++) yuga.$.offsetWindow(0, `Mars/${index}`);
     expect(set.mock.calls.filter(([key]) => String(key).startsWith("Mars/"))).toEqual([]);
     set.mockRestore();
+  });
+});
+
+describe("offsetWindow without Temporal", () => {
+  it("should give NaN and say why", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    vi.stubGlobal("Temporal", undefined);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+      warn.mockRestore();
+    });
+
+    // NOTE: A time zone no other test reads, core keeps the ones it has read.
+    expect(yuga.$.offsetWindow(0, "Antarctica/Troll")).toEqual([NaN, NaN, NaN]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("needs Temporal"));
   });
 });
