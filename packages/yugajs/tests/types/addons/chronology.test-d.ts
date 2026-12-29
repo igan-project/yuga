@@ -9,13 +9,13 @@ const factory = yuga.with(chronology);
 
 const day = factory("2024-05-15");
 
-export const id: yuga.Chronology = day.chronology();
+export const id: string | null = day.calendarId;
 export const persian: yuga.Yuga<"chronology" | "locales" | "format"> = day.chronology("persian");
 export const other: yuga.Yuga<"chronology" | "locales" | "format"> = day
   .chronology("islamic-umalqura")
   .add(1, "month");
 export const alias: yuga.Yuga<"chronology" | "locales" | "format"> = day.chronology("islamicc");
-export const code: string = day.monthCode();
+export const code: string | null = day.monthCode;
 // A factory is immutable: `chronology(id)` is a new factory with that default calendar.
 export const persianFactory: yuga.Factory<"chronology" | "locales" | "format"> =
   factory.chronology("persian");
@@ -63,18 +63,17 @@ declare module "yugajs" {
 
 export const merged: yuga.Yuga<"chronology" | "locales" | "format"> = day.chronology("test-lunar");
 // NOTE: The locale keeps its name, the language only.
-export const language: string = day.locale("he-u-ca-hebrew").locale();
+export const language: string | null = day.locale("he-u-ca-hebrew").localeName;
 
-export const chained: yuga.Chronology = day
+export const chained: string | null = day
   .add(1, "day")
   .chronology("persian")
-  .add(1, "day")
-  .chronology();
+  .add(1, "day").calendarId;
 
 // @ts-expect-error -- the plain factory has no `chronology()`.
-yuga("2024-05-15").chronology();
+yuga("2024-05-15").chronology("persian");
 // @ts-expect-error -- nor `monthCode()`.
-yuga("2024-05-15").monthCode();
+yuga("2024-05-15").monthCode;
 // @ts-expect-error -- nor the global `chronology()`.
 yuga.chronology();
 // @ts-expect-error -- `chronology` is an option only with the addon.

@@ -54,12 +54,12 @@ const parsables: yuga.Parsable[] = [
   Temporal.Now.instant(),
 ];
 const expandable: yuga.ExpandableParsable["zonedDateTime"] = Temporal.Now.zonedDateTimeISO();
-const units: yuga.Unit[] = ["ms", "millisecond", "milliseconds", "Q", "Month", "YEARS", "D", "w"];
-const short: yuga.Unit.Short = "D";
-const long: yuga.Unit.Long = "date";
-const plural: yuga.Unit.Plural = "dates";
-const loose: yuga.Unit.Loose = "Dates";
-const unitMap: yuga.Unit.Map["D"] = "date";
+const units: yuga.Unit[] = ["ms", "millisecond", "milliseconds", "Q", "Month", "YEARS", "d", "w"];
+const short: yuga.Unit.Short = "d";
+const long: yuga.Unit.Long = "day";
+const plural: yuga.Unit.Plural = "days";
+const loose: yuga.Unit.Loose = "Days";
+const unitMap: yuga.Unit.Map["d"] = "day";
 // @ts-expect-error -- Not a unit.
 const notUnit: yuga.Unit = "fortnight";
 
@@ -105,8 +105,6 @@ const notMonths: yuga.Locale["$monthsShort"] = [1];
 // `Fields` (declarations/fields.d.ts): an instance is the class, like Day.js's `Dayjs`, both ways.
 const day: Yuga = yuga("2024-05-15 10:20");
 const same: yuga.Yuga = day;
-const fields: yuga.Fields = day;
-const accessors: yuga.Fields.Accessors["year"] = day.year;
 
 // The short getters and the `$` fields are internal: not on instances (`yugajs/declarations/internal` opens them, see `internal.test-d.ts`).
 // @ts-expect-error -- `y` is hidden.
@@ -255,9 +253,9 @@ day.clone();
 // @ts-expect-error -- yugajs/addons/get.
 day.get();
 // @ts-expect-error -- yugajs/addons/get.
-day.get("month");
+(day.get("month") - 1);
 // @ts-expect-error -- yugajs/addons/setters.
-day.set("month", 0);
+day.set("month", 1);
 day.add(1, "month").subtract(2, "weeks");
 // @ts-expect-error -- not installed.
 day.startOf("isoWeek");
@@ -277,18 +275,18 @@ const compare: boolean[] = [day.isValid(), day.isUTC()];
 // @ts-expect-error -- yugajs/addons/diff.
 day.diff("2024-01-31", "month", true);
 const formatted: string = formattedDay.format("dddd, MMMM Do YYYY");
-const instanceLocale: string = formattedDay.locale();
+const instanceLocale: string | null = formattedDay.localeName;
 formattedDay.locale("fr");
 // @ts-expect-error -- An instance's `locale` takes a name, `define` registers a locale.
 formattedDay.locale(locale);
 // @ts-expect-error -- An instance's `locale` takes no second argument, `define` registers a locale.
 formattedDay.locale("en-work", locale);
-const instanceZone: string = day.tz();
+const instanceZone: string | null = day.timeZoneId;
 day.tz("Asia/Tokyo", true).utc(true).local(true);
 // @ts-expect-error -- yugajs/addons/zone-names.
 day.offsetName("long");
-const daysInMonth: number = day.daysInMonth();
-const offset: number = day.utcOffset();
+const daysInMonth: number = day.daysInMonth;
+const offset: string | null = day.offset;
 // @ts-expect-error -- yugajs/addons/setters.
 day.utcOffset("+05:00", true);
 // @ts-expect-error -- yugajs/addons/setters.
@@ -305,17 +303,17 @@ day.toInstant();
 // @ts-expect-error -- yugajs/addons/conversions.
 day.toPlainDate();
 // @ts-expect-error -- yugajs/addons/weeks.
-day.week();
+day.weekOfYear;
 const getters: number[] = [
-  day.millisecond(),
-  day.second(),
-  day.minute(),
-  day.hour(),
-  day.day(),
-  day.date(),
-  day.month(),
-  day.quarter(),
-  day.year(),
+  day.millisecond,
+  day.second,
+  day.minute,
+  day.hour,
+  day.dayOfWeek % 7,
+  day.day,
+  day.month - 1,
+  day.quarter,
+  day.year,
 ];
 export const serialized: [string, string, string | null, string] = [
   day.toISOString(),
@@ -329,7 +327,7 @@ export const validJson: string | null = day.isValid() ? day.toJSON() : null;
 // @ts-expect-error -- yugajs/addons/zone-names.
 day.toUTCString();
 // @ts-expect-error -- yugajs/addons/setters: core's `hour` takes no argument.
-day.hour(1);
+day.set("hour", 1);
 export const created: Yuga[] = [new Yuga({ parsable: "2024-05-15" })];
 // @ts-expect-error -- The constructor from epoch milliseconds is internal, `Yuga.create` is public.
 export const fromEpoch = new Yuga(0, "UTC", "en", "iso8601", null);
@@ -338,7 +336,7 @@ Yuga.create(0, undefined);
 // `Utils` (declarations/utils.d.ts).
 const utils: yuga.Utils = yuga.$;
 export const tokenFormatter: yuga.TokenFormatter = (instance, tokenLocale, format) =>
-  format(instance, "YYYY", tokenLocale) + instance.year();
+  format(instance, "YYYY", tokenLocale) + instance.year;
 const shortUnit: yuga.Unit.Short | null = yuga.$.unit("months");
 // @ts-expect-error -- Removed, `yuga.$.unit(name)` resolves a unit.
 void yuga.$.short;
@@ -379,7 +377,7 @@ type Checks = [
 // @ts-expect-error -- yugajs/addons/format.
 day.format("YYYY");
 // @ts-expect-error -- yugajs/addons/locales (installed by yugajs/addons/format).
-day.locale();
+day.locale("fr");
 // @ts-expect-error -- yugajs/addons/locales.
 yuga.locale();
 // @ts-expect-error -- yugajs/addons/locales.
@@ -393,11 +391,11 @@ yuga("2024", { locale: "fr" });
 // @ts-expect-error -- yugajs/addons/format.
 yuga.$.formatToken("QQ", () => "");
 // @ts-expect-error -- yugajs/addons/day-of-year.
-day.dayOfYear();
+day.dayOfYear;
 // @ts-expect-error -- yugajs/addons/relative-time.
 day.fromNow();
 // @ts-expect-error -- yugajs/addons/weeks.
-day.isoWeekday();
+day.weekOfYear;
 // @ts-expect-error -- yugajs/addons/is-today.
 day.isToday();
 // @ts-expect-error -- yugajs/addons/round.
@@ -417,7 +415,7 @@ yuga.preciseDiff("2024-01-31", "2025-03-01");
 // @ts-expect-error -- yugajs/addons/is-dst.
 day.isDST();
 // @ts-expect-error -- yugajs/addons/chronology.
-day.monthCode();
+day.monthCode;
 // @ts-expect-error -- yugajs/addons/chronology.
 yuga.chronology("persian");
 // @ts-expect-error -- yugajs/addons/business-days.
@@ -502,14 +500,12 @@ export const ruleMore: ReturnType<typeof richer.recurrence> = rich.recurrence({
 
 export type { Checks };
 export {
-  accessors,
   compare,
   daysInMonth,
   en,
   epochOfParsable,
   expandable,
   factory,
-  fields,
   formatted,
   getters,
   global,
@@ -604,7 +600,7 @@ const many = yuga
   .with(weeks, round, minMax)
   .with(relativeTime, inputs, recurrence, bounds);
 export const manyChained: [number, boolean, number[]] = [
-  many([2024, 4, 15]).add(1, "day").startOf("week").dayOfYear(),
+  many([2024, 4, 15]).add(1, "day").startOf("week").dayOfYear,
   many("2024-05-15").add(1, "day").isLeapYear(),
   many.recurrence("FREQ=DAILY").all(2)[0]!.add(1, "day").toArray(),
 ];
@@ -839,4 +835,53 @@ test("with types a callback of a config in one entry as in several", () => {
 test("a factory is a callback of an array of values", () => {
   expectTypeOf(["2024-01-01"].map(yuga)).toEqualTypeOf<ReturnType<typeof yuga>[]>();
   expectTypeOf(Array.from([1e12], yuga)).toEqualTypeOf<ReturnType<typeof yuga>[]>();
+});
+
+test("types, every field is readonly", () => {
+  const instance = yuga();
+  // @ts-expect-error -- read-only.
+  instance.year = instance.year;
+  // @ts-expect-error -- read-only.
+  instance.month = instance.month;
+  // @ts-expect-error -- read-only.
+  instance.day = instance.day;
+  // @ts-expect-error -- read-only.
+  instance.dayOfWeek = instance.dayOfWeek;
+  // @ts-expect-error -- read-only.
+  instance.hour = instance.hour;
+  // @ts-expect-error -- read-only.
+  instance.minute = instance.minute;
+  // @ts-expect-error -- read-only.
+  instance.second = instance.second;
+  // @ts-expect-error -- read-only.
+  instance.millisecond = instance.millisecond;
+  // @ts-expect-error -- read-only.
+  instance.microsecond = instance.microsecond;
+  // @ts-expect-error -- read-only.
+  instance.nanosecond = instance.nanosecond;
+  // @ts-expect-error -- read-only.
+  instance.quarter = instance.quarter;
+  // @ts-expect-error -- read-only.
+  instance.daysInMonth = instance.daysInMonth;
+  // @ts-expect-error -- read-only.
+  instance.offset = instance.offset;
+  // @ts-expect-error -- read-only.
+  instance.timeZoneId = instance.timeZoneId;
+  // @ts-expect-error -- read-only.
+  instance.calendarId = instance.calendarId;
+  // @ts-expect-error -- read-only.
+  instance.localeName = instance.localeName;
+});
+
+test("types, core has no addon's field", () => {
+  // @ts-expect-error -- an addon's.
+  yuga().dayOfYear;
+  // @ts-expect-error -- an addon's.
+  yuga().weekOfYear;
+  // @ts-expect-error -- an addon's.
+  yuga().localeWeek;
+  // @ts-expect-error -- an addon's.
+  yuga().monthCode;
+  // @ts-expect-error -- an addon's.
+  yuga().businessDaysIntoMonth;
 });

@@ -10,26 +10,28 @@ const factory = yuga.with(weeks);
 const day = factory();
 
 export const values: number[] = [
-  day.weekday(),
-  day.isoWeekday(),
-  day.week(),
-  day.isoWeek(),
-  day.isoWeekYear(),
-  day.weekYear(),
+  day.localeDayOfWeek - 1,
+  day.dayOfWeek,
+  day.weekOfYear,
+  day.weekOfYear,
+  day.yearOfWeek,
+  day.localeWeekYear,
 ];
-export const set: yuga.Yuga[] = [day.weekday(1), day.isoWeekday(1), day.week(2), day.isoWeek(1)];
-export const inYear: 52 | 53 = day.isoWeeksInYear();
+export const set: yuga.Yuga[] = [day.set("localeDayOfWeek", 1), day.set("dayOfWeek", 1), day.set("weekOfYear", 2), day.set("weekOfYear", 1)];
+export const inYear: number = day.weeksInYear;
+export const validInYear = (instance: typeof day): 52 | 53 | null =>
+  instance.isValid() ? instance.weeksInYear : null;
 export const formatted: string = day.format("w ww W WW");
 
-export const chained: number = day.add(1, "day").isoWeek();
-export const sameFactory: number = factory("2024-05-15").weekday(1).isoWeekYear();
+export const chained: number = day.add(1, "day").weekOfYear;
+export const sameFactory: number = factory("2024-05-15").add(1, "day").localeWeekYear;
 
 // @ts-expect-error -- the weeks addon is not installed on the plain factory.
-yuga().weekday();
+yuga().localeDayOfWeek - 1;
 // @ts-expect-error -- nor `week`.
-yuga().week();
+yuga().weekOfYear;
 // @ts-expect-error -- nor `isoWeeksInYear`.
-yuga().isoWeeksInYear();
+yuga().weeksInYear;
 
 test("addons/weeks types", () => {});
 
@@ -39,7 +41,7 @@ const withWeeks = yuga.with(get, setters, weeks);
 
 export const units: number[] = [
   plain().get("quarter"),
-  plain().get("days"),
+  (plain().get("dayOfWeek") % 7),
   withWeeks().get("week"),
   withWeeks().get("isoWeek"),
   withWeeks().get("Weeks"),

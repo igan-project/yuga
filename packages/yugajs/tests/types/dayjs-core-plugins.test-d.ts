@@ -27,7 +27,9 @@ export const utc: yugaType.Yuga[] = [
   day.utcOffset(-240, false),
 ];
 export const isUtc: boolean = day.isUTC();
-export const offset: number = day.utcOffset();
+export const offset: string | null = day.offset;
+// @ts-expect-error -- utcOffset() only converts, `offset` reads.
+day.utcOffset();
 
 // timezone
 export const tz: yugaType.Yuga[] = [
@@ -36,7 +38,7 @@ export const tz: yugaType.Yuga[] = [
   day.tz("Asia/Tokyo"),
   day.tz("Asia/Tokyo", true),
 ];
-export const zone: string = day.tz();
+export const zone: string | null = day.timeZoneId;
 export const guessed: string = yuga.tz.guess();
 export const defaulted: [
   yugaType.Factory<"bounds" | "diff" | "zoneNames" | "setters" | "weeks">,
@@ -55,8 +57,8 @@ export const sameOr: boolean[] = [
 ];
 
 // quarterOfYear
-export const quarter: number = day.quarter();
-export const quarterSet: yugaType.Yuga = day.quarter(2);
+export const quarter: number = day.quarter;
+export const quarterSet: yugaType.Yuga = day.set("quarter", 2);
 export const quarters: (yugaType.Yuga | number)[] = [
   day.add(1, "quarter"),
   day.add(1, "Q"),
@@ -71,16 +73,16 @@ export const quarters: (yugaType.Yuga | number)[] = [
 export const isoWeeks: yugaType.Yuga[] = [day.startOf("isoWeek"), day.endOf("isoWeek")];
 
 // weekOfYear
-export const week: number = day.week();
-export const weekSet: yugaType.Yuga = day.week(10);
+export const week: number = day.weekOfYear;
+export const weekSet: yugaType.Yuga = day.set("weekOfYear", 10);
 
 // negativeYear
 export const negative: yugaType.Yuga = yuga("-002024-05-15");
 
 // Without the weeks addon
 // @ts-expect-error needs yugajs/addons/weeks
-base("2024-05-15").isoWeek();
+base("2024-05-15").weekOfYear;
 // @ts-expect-error needs yugajs/addons/weeks
-base("2024-05-15").isoWeekday();
+base("2024-05-15").localeDayOfWeek;
 
 test("dayjs-core-plugins types", () => {});

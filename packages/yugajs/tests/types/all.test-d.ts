@@ -87,11 +87,11 @@ export const factoryNames: string[][] = [
   yuga.weekdaysMin(true),
 ];
 export const durationNumbers: number[] = [
-  span.months(),
-  span.weeks(),
-  span.days(),
-  span.hours(),
-  span.minutes(),
+  span.months,
+  span.weeks,
+  span.days,
+  span.hours,
+  span.minutes,
   span.asDays(),
 ];
 
@@ -108,7 +108,7 @@ export const arithmetic: yugaType.Yuga[] = [
   day.set({ hour: 9, minute: 30 }),
   // NOTE: The duration addon still declares `add(span)` globally, so what it returns is a plain
   // instance (it follows the factory once the addon does).
-  day.set("date", 1).subtract({ hours: 1 }).add(span),
+  day.set("day", 1).subtract({ hours: 1 }).add(span),
 ];
 export const spans: yugaType.Duration[] = [
   yuga.duration({ hours: 1 }),
@@ -175,18 +175,18 @@ export const others: (yugaType.Yuga | null)[] = [
   yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
 ];
 // calendar systems next to the calendar words of `calendar()`, each with its own methods
-export const calendars: (yugaType.Yuga | string | number)[] = [
+export const calendars: (yugaType.Yuga | string | number | null)[] = [
   day.chronology("persian").add(1, "month"),
-  day.chronology("hebrew").monthCode(),
-  day.chronology("islamic-umalqura").year(),
-  day.chronology(),
+  day.chronology("hebrew").monthCode,
+  day.chronology("islamic-umalqura").year,
+  day.calendarId,
   yuga.chronology("persian").chronology(),
   yuga.chronology("persian")("2024-05-15"),
   yuga("2024-05-15", { chronology: "persian" }),
 ];
 // custom years, months, days and weeks next to core's units
 export const fiscal: (number | yugaType.Yuga)[] = [
-  yuga.periods(day, { year: "10-01" }).year(),
+  yuga.periods(day, { year: "10-01" }).year,
   yuga.periods("2024-05-15", { year: "08-01", month: 11, day: "06:00", week: 1 }, { utc: true }),
   yuga.periods().startOf("quarter").endOf("year").add(1, "month").withoutPeriods(),
 ];
@@ -202,7 +202,7 @@ export const business: (yugaType.Yuga | number | boolean)[] = [
   day.businessSubtract(1, "week").nextBusinessDay().previousBusinessDay(),
   day.businessDiff(day.add(1, "month"), true),
   day.isBusinessDay() && day.isHoliday(),
-  day.businessDaysIntoMonth(),
+  day.businessDaysIntoMonth,
   ...day.monthBusinessDays(),
   ...day.monthBusinessWeeks().flat(),
 ];
@@ -220,10 +220,10 @@ export const week: ReturnType<typeof yuga.interval> = yuga.interval({
   duration: span.add({ days: 6 }),
 });
 export const intervalValues: (number | boolean | string)[] = [
-  week.duration().asDays(),
+  week.duration.asDays(),
   week.start.isToday(),
   week.end.fromNow(),
-  week.splitBy(1, "day")[0]!.start.isoWeek(),
+  week.splitBy(1, "day")[0]!.start.weekOfYear,
 ];
 // a guessed format is a format of core's (and `custom-parse-format`'s) tokens
 export const guessed: (string | null)[] = [
@@ -233,7 +233,7 @@ export const guessed: (string | null)[] = [
 ];
 export const formatted: string[] = [
   day.format("Q Do X x k"),
-  day.isoWeek().toString(),
+  day.weekOfYear.toString(),
   day.toArray().join(),
   JSON.stringify(day.toObject()),
 ];

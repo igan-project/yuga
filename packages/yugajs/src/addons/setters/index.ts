@@ -68,7 +68,7 @@ declare module "yugajs" {
            */
           set(unit: MonthCode<Ids>, value: string, options?: SetOptions): yuga.Yuga<Ids>;
           set(
-            values: UnitValues<Ids> & Partial<Record<MonthCode<Ids>, string>>,
+            values: object & UnitValues<Ids> & Partial<Record<MonthCode<Ids>, string>>,
             options?: SetOptions
           ): yuga.Yuga<Ids>;
 

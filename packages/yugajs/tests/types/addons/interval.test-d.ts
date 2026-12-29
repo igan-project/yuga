@@ -35,12 +35,12 @@ const other = intervals[1]!;
 
 export const ends: Instance[] = [value.start, value.end];
 export const numbers: number[] = [
-  value.length(),
-  value.length("hours", true),
+  value.length,
+  value.end.diff(value.start, "hours", true),
   value.count(),
   value.count("isoWeek"),
 ];
-export const lengthAsDuration: yugaType.Duration<Ids> = value.duration();
+export const lengthAsDuration: yugaType.Duration<Ids> = value.duration;
 export const flags: boolean[] = [
   value.isValid(),
   value.isEmpty(),
@@ -79,9 +79,9 @@ export const changed: Interval[] = [
   value.local(true),
   value.locale("fr"),
 ];
-export const strings: string[] = [
-  value.tz(),
-  value.locale(),
+export const strings: (string | null)[] = [
+  value.timeZoneId,
+  value.localeName,
   value.toISOString(),
   value.toString(),
   value.format(),
@@ -152,7 +152,7 @@ test("addons/interval types, the ends and the intervals made from one are the fa
       "interval" | "duration" | "diff" | "bounds" | "inputs" | "format" | "locales" | "setters"
     >[]
   >();
-  expectTypeOf(range.duration()).toEqualTypeOf<
+  expectTypeOf(range.duration).toEqualTypeOf<
     yugaType.Duration<
       "interval" | "duration" | "diff" | "bounds" | "inputs" | "format" | "locales" | "setters"
     >
@@ -213,7 +213,7 @@ test("addons/interval types, a method taking an interval accepts one of any fact
 // The quarter is a core unit (no addon is needed to add, diff and bound quarters), so the interval's
 // unit methods take it: `length` counts whole quarters, `count` the quarters it touches.
 test("addons/interval types, the quarter is a core unit", () => {
-  expectTypeOf(value.length("quarter")).toBeNumber();
+  expectTypeOf(value.length).toBeNumber();
   expectTypeOf(value.count("Q")).toBeNumber();
   expectTypeOf(value.contains(start, "quarters")).toBeBoolean();
   expectTypeOf(value.overlaps(other, "quarter")).toBeBoolean();

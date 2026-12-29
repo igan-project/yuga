@@ -8,7 +8,7 @@ const factory = yuga.with(augment);
 // `augment` takes an object of functions of core's class and the root factory, and the options.
 factory.augment({
   first: (Class, root) => {
-    expectTypeOf(Class.prototype.year).toBeFunction();
+    expectTypeOf(Class.prototype.year).toBeNumber();
     expectTypeOf(root.unix).toBeFunction();
   },
 });

@@ -8,7 +8,7 @@ const factory = yuga.with(inputs);
 
 const array: yuga.Inputs<"inputs" | "setters"> = [2024, 4, 15];
 const bigInt: yuga.Inputs<"inputs" | "setters"> = 1715768400000n;
-const values: yuga.UnitValues = { year: 2024, M: 4, date: 15, hours: 10 };
+const values: yuga.UnitValues = { year: 2024, M: 4, day: 15, hours: 10 };
 const object: yuga.Inputs<"inputs" | "setters"> = values;
 const date: yuga.Inputs<"inputs" | "setters"> = Temporal.PlainDate.from("2024-05-15");
 const dateTime: yuga.Inputs<"inputs" | "setters"> = Temporal.PlainDateTime.from("2024-05-15T10:20");

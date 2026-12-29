@@ -9,7 +9,7 @@ const day = factory();
 export const rounded: (typeof day)[] = [
   day.round("hour"),
   day.round("Minutes"),
-  day.round("date"),
+  day.round("day"),
   day.round("month"),
   day.round(15, "minute"),
   day.round(15, "m", "ceil"),

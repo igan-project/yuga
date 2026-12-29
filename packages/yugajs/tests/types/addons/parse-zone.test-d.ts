@@ -18,7 +18,7 @@ export const results = [
   factory.parseZone("2024-01-01 10:00 +05:00", undefined, "fr"),
 ];
 
-export const offset: number = factory.parseZone("2024-01-01T10:00:00+05:00").utcOffset();
+export const offset: string | null = factory.parseZone("2024-01-01T10:00:00+05:00").offset;
 
 // NOTE: Core's offset of the last string it parsed, the text as written.
 export const parsed: string | undefined = factory.$.offset;

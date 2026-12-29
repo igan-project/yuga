@@ -59,6 +59,9 @@ declare module "yugajs" {
            */
           readonly localeDayOfWeek: number;
         };
+        Valid: {
+          readonly weeksInYear: 52 | 53;
+        };
       };
     }
   }
