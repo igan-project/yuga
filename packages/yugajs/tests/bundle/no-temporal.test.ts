@@ -49,7 +49,7 @@ const execute = (): Output => <Output>run(`
       () =>
         yuga
           .with(recurrence, chronology)
-          .recurrence("DTSTART:20240101T090000Z\\nRRULE:FREQ=DAILY;COUNT=3")
+          .recurrence("DTSTART;TZID=Europe/Paris:20240101T090000\\nRRULE:FREQ=DAILY;COUNT=3")
           .all().length,
       results
     );
