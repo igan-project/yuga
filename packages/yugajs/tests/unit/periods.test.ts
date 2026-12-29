@@ -1401,9 +1401,9 @@ describe("set of a week that isn't whole, rejecting", () => {
         random(5)
       ]!;
       // NOTE: A day within 25 days of a new year, or any.
-      const at =
+      const epoch =
         Date.UTC(1998 + random(8), 0, 1, 12) + (random(2) ? random(50) - 25 : random(365)) * 864e5;
-      const date = custom.periods(at, starts, { zone: "UTC" });
+      const date = custom.periods(epoch, starts, { zone: "UTC" });
       const week = random(2) ? "weekOfYear" : "localeWeek";
       const values: Record<string, number> = {
         [week]: random(3) ? 1 + random(2) * 51 + random(3) : 1 + random(55),
@@ -1414,13 +1414,13 @@ describe("set of a week that isn't whole, rejecting", () => {
       const result = date.set(values, reject);
       const constrained = date.set(values);
       const read = (of: base.Yuga) =>
-        Object.keys(values).map((name) => (<Record<string, number>>(<unknown>of))[name]);
+        Object.keys(values).map((name) => <number>Reflect.get(of, name));
       const asked = Object.values(values);
-      const label = `${new Date(at).toISOString()} ${JSON.stringify([starts, values])}`;
+      const label = `${new Date(epoch).toISOString()} ${JSON.stringify([starts, values])}`;
 
       // NOTE: With `localeWeek`, `dayOfWeek` is a day of the locale's week, read by its number.
-      expect(result.isValid() ? read(result) : asked, label).toEqual(asked);
-      expect(result.isValid() ? result.valueOf() : null, label).toBe(
+      expect(result.isValid() ? read(result) : asked, `${label}`).toEqual(asked);
+      expect(result.isValid() ? result.valueOf() : null, `${label}`).toBe(
         String(read(constrained)) === String(asked) ? constrained.valueOf() : null
       );
     }
