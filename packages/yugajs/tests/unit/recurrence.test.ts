@@ -2924,7 +2924,8 @@ END:VEVENT`
 
         expect(rule.contains(moment)).toBe(inside);
       }
-    }
+    },
+    import.meta.env["MUTATION"] ? 120_000 : 30_000
   );
 });
 
@@ -9894,6 +9895,38 @@ describe("reading an iCalendar event", () => {
   );
 });
 
+const monthDays = (dates: readonly { date(): number }[]) => dates.map((date) => date.date());
+
+describe("a moment with microseconds or nanoseconds", () => {
+  const daily = core
+    .with(recurrence)
+    .recurrence("FREQ=DAILY;COUNT=3", core.utc("2024-05-15T10:00:00Z"));
+  const after = "2024-05-15T10:00:00.000000500Z";
+  const before = "2024-05-15T09:59:59.999999500Z";
+
+  it("should be told apart from the occurrence in its millisecond", () => {
+    expect(daily.contains(after)).toBe(false);
+    expect(daily.contains(before)).toBe(false);
+    expect(daily.contains(after, "ms")).toBe(true);
+    expect(daily.contains(after, "us")).toBe(true);
+    expect(daily.contains(after, "ns")).toBe(false);
+    expect(daily.previous(after)!.date()).toBe(15);
+    expect(daily.previous(after, true)!.date()).toBe(15);
+    expect(daily.previous(before, true)).toBe(null);
+    expect(daily.next(before)!.date()).toBe(15);
+    expect(daily.next(after, true)!.date()).toBe(16);
+    expect(monthDays(daily.between(after, "2024-05-16T10:00:00.000000500Z"))).toEqual([16]);
+    expect(monthDays(daily.between(before, after))).toEqual([15]);
+    expect(monthDays([...daily.iterate(after)])).toEqual([16, 17]);
+  });
+
+  it("should be dropped from a start, as milliseconds are", () => {
+    const rule = core.with(recurrence).recurrence("FREQ=DAILY;COUNT=1", core.utc(after));
+
+    expect(rule.all()[0]!.toISOString()).toBe("2024-05-15T10:00:00.000Z");
+  });
+});
+
 // NOTE: A week can have days in two calendar years (2024-12-30 is in week 1 of 2025), a rule with
 // `BYWEEKNO` finds them in both.
 const dayStamps = (list: readonly core.Yuga[]) =>
@@ -10691,6 +10724,10 @@ describe("text dates of a rule in the system's zone, with a default zone", () =>
     ]);
     // NOTE: Text with an offset keeps its moment.
     expect(timed.contains("2024-05-15T13:00:00Z")).toBe(true);
+    // NOTE: To the nanosecond.
+    expect(timed.contains("2024-05-15T09:00:00.000000001")).toBe(false);
+    expect(timed.next("2024-05-15T09:00:00.000000001", true)!.D).toBe(16);
+    expect(timed.previous("2024-05-15T09:00:00.000000001")!.D).toBe(15);
   });
 });
 
@@ -10899,5 +10936,40 @@ describe("humanize of moved occurrences with a pack that has no phrase for them"
 
     expect(rule.humanize()).toContain("↔1");
     expect(rule.humanize()).not.toContain("moved");
+  });
+});
+
+describe("recurrence contains with microseconds and lengths of their own", () => {
+  const rule = (duration: "PT30M" | null, own: "PT1H" | "PT0S") =>
+    yuga.recurrence({
+      start: yuga.utc("2024-05-13 09:00"),
+      frequency: "daily",
+      count: 3,
+      ...(duration && { duration }),
+      overrides: [{ date: yuga.utc("2024-05-14 09:00"), duration: own }],
+    });
+  const after = yuga.utc("2024-05-14 09:00").add(1, "us");
+
+  it("should be in an occurrence with a length that starts just before", () => {
+    expect(rule(null, "PT1H").contains(after)).toBe(true);
+    expect(rule("PT30M", "PT1H").contains(after)).toBe(true);
+  });
+
+  it("should be past an occurrence of no length", () => {
+    expect(rule(null, "PT0S").contains(after)).toBe(false);
+    expect(rule("PT30M", "PT0S").contains(after)).toBe(false);
+    expect(rule("PT30M", "PT0S").contains(yuga.utc("2024-05-14 09:00"))).toBe(true);
+  });
+});
+
+describe("recurrence intervals of a range reversed by nanoseconds", () => {
+  const rule = core
+    .with(recurrence, durations, intervalAddon)
+    .recurrence("DTSTART:20240513T090000Z\nDURATION:PT1H\nRRULE:FREQ=DAILY;COUNT=3");
+  const moment = core.utc("2024-05-14 09:30");
+
+  it("should have none", () => {
+    expect(rule.intervals(moment.add(2, "ns"), moment.add(1, "ns"))).toEqual([]);
+    expect(rule.intervals(moment.add(1, "ns"), moment.add(2, "ns"))).toHaveLength(1);
   });
 });

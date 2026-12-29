@@ -11,15 +11,22 @@ import {
   markersOf,
   maxBody,
   mutationFailure,
+  get,
   mutationIssue,
+  mutationRun,
+  nightlyRun,
   parseJUnit,
   pickMilestone,
   plan,
+  planSteps,
   post,
+  runs,
   remember,
+  stepFailures,
   summaryKey,
   summaryMarker,
   type Action,
+  type FailedStep,
   type Failure,
   type Job,
 } from "../../../../.circleci/issues.ts";
@@ -533,5 +540,253 @@ describe("pickMilestone", () => {
         ?.title
     ).toBe("v0.4.0");
     expect(pickMilestone([milestone("v0.1.0-alpha.0")])).toBeNull();
+  });
+});
+
+// NOTE: The shape of job 26873 (`nightly-browser`, API v1.1): its tests passed, and the step of the
+// published types was stopped for printing nothing.
+const silent: FailedStep = {
+  name: "Published Types, Every Setup 📦",
+  failed: null,
+  timedout: true,
+  infrastructure_fail: null,
+  exit_code: null,
+  run_time_millis: 603_931,
+  output:
+    "\u001B[1m RUN \u001B[22m v5.1.2 /root/project/packages/yugajs\r\n\r\nToo long with no output (exceeded 10m0s): context deadline exceeded\r\n",
+};
+const browser = {
+  name: "nightly-browser",
+  url: "https://app.circleci.com/jobs/26873",
+  status: "failed",
+  steps: [silent],
+};
+const exited = (name: string, output: string): FailedStep => ({
+  name,
+  failed: true,
+  exit_code: 1,
+  output,
+});
+const inBrowser: Failure = { ...failure("a"), project: "browser (chromium)" };
+const failLine =
+  "\u001B[41m FAIL \u001B[49m \u001B[43m browser (chromium) \u001B[49m tests/unit/diff.test.ts > a\r\n";
+
+describe("stepFailures", () => {
+  it("should report a step stopped for printing nothing, and open an issue for it", () => {
+    const found = stepFailures(browser, []);
+
+    expect(found).toEqual([
+      {
+        job: "nightly-browser",
+        url: browser.url,
+        step: silent.name,
+        why: "printed nothing for 10m0s",
+        log: " RUN  v5.1.2 /root/project/packages/yugajs\nToo long with no output (exceeded 10m0s): context deadline exceeded",
+        replay: null,
+      },
+    ]);
+
+    const [action] = planSteps(found, job, new Map());
+
+    expect(action).toMatchObject({
+      type: "create",
+      title: `Nightly: ${silent.name} printed nothing for 10m0s in nightly-browser`,
+      labels: ["bug", "nightly"],
+    });
+    expect(action?.body).toContain("CircleCI pipeline 42.");
+  });
+
+  it("should comment on the step's open issue rather than open another", () => {
+    const open = new Map<string, number>();
+    const [first] = planSteps(stepFailures(browser, []), job, open);
+
+    remember(open, first!, 9);
+
+    expect(planSteps(stepFailures(browser, []), { ...job, pipeline: 43 }, open)).toMatchObject([
+      { type: "comment", issue: 9 },
+    ]);
+  });
+
+  it("should leave a step that its failing tests explain to their issues", () => {
+    const steps = [exited("Test Chromium, Shuffled 🧭", failLine), silent];
+
+    expect(stepFailures({ ...browser, steps }, [inBrowser]).map(({ step }) => step)).toEqual([
+      silent.name,
+    ]);
+  });
+
+  it("should report a step that fails on something else, whatever tests failed", () => {
+    const step = exited(
+      "Edge Cases of the Generators 🎯",
+      "Replay: pnpm test:edge-cases\r\nCannot find module\r\n"
+    );
+
+    expect(stepFailures({ ...browser, steps: [step] }, [inBrowser])).toMatchObject([
+      { step: step.name, why: "exited with code 1", replay: "pnpm test:edge-cases" },
+    ]);
+    expect(
+      stepFailures({ ...browser, steps: [exited("Test", failLine)] }, [
+        { ...inBrowser, kind: "flaky" },
+      ])
+    ).toHaveLength(1);
+  });
+
+  it("should take a failing test's line in another project for its own, and no other test's", () => {
+    const node = exited(
+      "Fixtures Match Node.js 🟢",
+      failLine.replace("browser (chromium)", "node")
+    );
+    const other = exited("Fixtures", `${node.output} FAIL  node  tests/unit/diff.test.ts > b\n`);
+
+    expect(stepFailures({ ...browser, steps: [node] }, [inBrowser])).toEqual([]);
+    expect(stepFailures({ ...browser, steps: [other] }, [inBrowser])).toHaveLength(1);
+  });
+
+  it("should report nothing of a job that was cancelled or succeeded", () => {
+    for (const status of ["canceled", "success"])
+      expect(stepFailures({ ...browser, status }, [])).toEqual([]);
+  });
+
+  it("should report a failed job with no failed step, unless its tests say why", () => {
+    const lost = { ...browser, status: "infrastructure_fail", steps: [] };
+
+    expect(stepFailures(lost, [])).toMatchObject([{ why: "ended as infrastructure_fail" }]);
+    expect(stepFailures(lost, [inBrowser])).toEqual([]);
+  });
+
+  it("should open one issue for more steps than the limit", () => {
+    const steps = Array.from({ length: 11 }, (_, index) => ({
+      ...stepFailures(browser, [])[0]!,
+      job: `nightly-${index}`,
+    }));
+    const actions = planSteps(steps, job, new Map());
+
+    expect(actions).toMatchObject([
+      { type: "create", title: "Nightly: 11 job steps fail at once" },
+    ]);
+
+    const open = new Map<string, number>();
+
+    remember(open, actions[0]!, 3);
+
+    expect(planSteps(steps, job, open)).toMatchObject([{ type: "comment", issue: 3 }]);
+  });
+});
+
+describe("a test that passed and printed a warning", () => {
+  const message = 'yugajs: this factory has no packs for "en-gb"';
+
+  it("should not count, in CircleCI's results or in a JUnit report", () => {
+    // NOTE: CircleCI calls the `<system-err>` of a passed test its result.
+    expect(
+      failuresOf(
+        [
+          {
+            classname: "browser (chromium) > tests/unit/api.test.ts",
+            name: "a",
+            result: "system-err",
+            message,
+          },
+        ],
+        job
+      )
+    ).toEqual([]);
+
+    const xml = `<testcase classname="x" name="a"><system-err>${message}</system-err></testcase>`;
+
+    expect(failuresOf(parseJUnit(xml), job)).toEqual([]);
+  });
+});
+
+// NOTE: Two failed jobs, the steps of the first can't be fetched.
+const page = (items: object[]) => ({ items, next_page_token: null });
+const answer = (url: string) => {
+  if (url.endsWith("/job"))
+    return page([
+      { job_number: 1, name: "nightly-a", status: "failed" },
+      { job_number: 2, name: "nightly-b", status: "failed" },
+    ]);
+
+  if (url.endsWith("/1/artifacts"))
+    return page([{ path: "test-results/a.json", url: "https://a.test/meta" }]);
+
+  if (url.endsWith("/1/tests"))
+    return page([
+      { classname: "unit > tests/unit/diff.test.ts", name: "a", result: "failure", message: "" },
+    ]);
+
+  if (url.endsWith("/2/artifacts")) return page([]);
+  if (url === "https://a.test/meta") return job.meta;
+  if (url.endsWith("/yuga/2")) return { steps: [{ actions: [silent] }] };
+
+  throw new TypeError("fetch failed");
+};
+const stub = () => {
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+  vi.stubGlobal("fetch", async (url: string) => Response.json(answer(url)));
+  onTestFinished(() => {
+    error.mockRestore();
+    log.mockRestore();
+    vi.unstubAllGlobals();
+  });
+};
+
+describe("a job that can't be read", () => {
+  const run = { number: 42, commit: "abc123" };
+
+  it("should not stop a nightly run's others, and keep its failing tests", async () => {
+    stub();
+
+    const found = await nightlyRun(run, { id: "w" });
+
+    expect(found.unread).toBe(1);
+    expect(found.failures.map(({ test }) => test)).toEqual(["a"]);
+    expect(found.steps.map(({ job: name }) => name)).toEqual(["nightly-b"]);
+  });
+
+  it("should not stop a mutation run's others, and be reported as unread", async () => {
+    stub();
+
+    const found = await mutationRun(run, { id: "w", name: "mutation" });
+
+    expect(found.unread).toBe(1);
+    expect(found.jobs.map(({ name, output }) => [name, output])).toEqual([
+      ["nightly-a", "Its steps couldn't be read, see the job."],
+      ["nightly-b", ""],
+    ]);
+  });
+
+  it("should not stop the other pipelines, or show a URL's token", async () => {
+    stub();
+
+    const pipeline = { created_at: new Date().toISOString(), vcs: { revision: "abc123" } };
+
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.includes("/pipeline?"))
+        return Response.json(
+          page([
+            { ...pipeline, id: "p1", number: 1 },
+            { ...pipeline, id: "p2", number: 2 },
+          ])
+        );
+
+      return url.includes("/p1/")
+        ? new Response("", { status: 500 })
+        : Response.json(page([{ id: "w", name: "nightly", status: "failed" }]));
+    });
+
+    const { found, unread } = await runs();
+
+    expect(unread).toBe(1);
+    expect(found.map(({ pipeline: { number } }) => number)).toEqual([2]);
+    expect(String(vi.mocked(console.error).mock.calls[0]![1])).toMatch(/workflow: 500/);
+
+    vi.stubGlobal("fetch", async () => new Response("", { status: 500 }));
+
+    await expect(get("https://a.test/output?token=secret")).rejects.toThrow(
+      /^https:\/\/a\.test\/output: 500/
+    );
   });
 });

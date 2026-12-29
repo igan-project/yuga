@@ -595,3 +595,14 @@ describe("parseZone with a list of formats", () => {
     expect(whole.format("HH:mm Z")).toBe("10:00 +05:00");
   });
 });
+
+describe("nanoseconds of parsed zones", () => {
+  const nano = base.with(parseZone, customParseFormat);
+
+  it("should be read from the string", () => {
+    expect(nano.parseZone("2024-05-15T10:00:00.123456789+02:00").nanosecond()).toBe(789);
+    expect(nano.parseZone("10:00:00.123456 +02:00", "HH:mm:ss.SSSSSS Z", true).microsecond()).toBe(
+      456
+    );
+  });
+});

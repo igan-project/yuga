@@ -465,6 +465,7 @@ interface Duration extends yuga$1.DurationMembers<"duration"> {
 declare class Duration {
     $ms: number;
     $d: Parts;
+    $e: Parts | undefined;
     $n: number;
     $isDurationClass: true;
     $locale: string;
@@ -1357,6 +1358,8 @@ declare module "yugajs" {
         export interface AddonKinds<Ids extends string> {
             setters: {
                 Yuga: {
+                    nanosecond(value: number): yuga.Yuga<Ids>;
+                    microsecond(value: number): yuga.Yuga<Ids>;
                     millisecond(value: number): yuga.Yuga<Ids>;
                     second(value: number): yuga.Yuga<Ids>;
                     minute(value: number): yuga.Yuga<Ids>;

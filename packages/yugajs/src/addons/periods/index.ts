@@ -846,7 +846,9 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
     };
 
     prototype.withoutPeriods = <typeof prototype.withoutPeriods>function (this: Instance) {
-      return paramsOf(this.$k) ? yugaClass.create(this.$e, this.$z, this.$l, "iso8601") : this;
+      return paramsOf(this.$k)
+        ? yugaClass.create(this.$e, this.$z, this.$l, "iso8601", this.$n)
+        : this;
     };
 
     factory.periods = (parsable, starts, options) => {
@@ -858,7 +860,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: an instance with periods (or a normal one in the ISO calendar) is at its epoch, in the
       // chronology of the config.
       const iso = paramsOf(base.$k) || base.$k === "iso8601" || base.$k === "gregory";
-      const result = yugaClass.create(p && iso ? base.$e : NaN, base.$z, base.$l, p?.id);
+      const result = yugaClass.create(p && iso ? base.$e : NaN, base.$z, base.$l, p?.id, base.$n);
 
       // NOTE: Without the hooks installed (a calendar hook of another addon replaced them) the
       // fields would be the real ones, which isn't an instance with periods.

@@ -98,7 +98,9 @@ declare module "yugajs" {
            * way to count them.
            *
            * Another unit than `"day"` moves by that unit, counting only those that land on a
-           * working day (`moment-business-days`'s). Invalid stays invalid.
+           * working day (`moment-business-days`'s). Invalid stays invalid. Dates, months, quarters
+           * and years are stepped on the calendar date, and the wall clock is put on the last one,
+           * moved back as by days where it is skipped at the end of that day.
            *
            * NOTE: Days are counted by weekday arithmetic, a calendar day that a time zone skipped
            * (Apia's 2011-12-30) counts as a day or a week, and a result that would be that day is
@@ -350,8 +352,8 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
       return total;
     };
 
-    const isBusinessDay = (result: Resolved, instance: Instance, now: number): boolean =>
-      !!working(result, now) && !held(result, instance, now, now);
+    const isBusinessDay = (result: Resolved, instance: Instance, now: number, day = now): boolean =>
+      !!working(result, day) && !held(result, instance, now, day);
 
     /**
      * Whether an instance is on a working day, `false` when invalid.
@@ -393,6 +395,12 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
       // NOTE: Without working days no other day is one.
       if (!result.mask && wanted) return this.add(NaN, "day");
 
+      // NOTE: Dates, months, quarters and years are counted on the calendar date, from noon, which no
+      // clock change skips. The instance's wall clock is put on the date at the end: from a time
+      // that a gap moves to the next day, a month would else start on that day, and on Saturday,
+      // count the month after.
+      const dates = unit === "D" || unit === "M" || unit === "q" || unit === "y";
+
       if (unit !== "d") {
         // NOTE: A week keeps the weekday, from a non-working one it never lands on a working day.
         // NOTE: `n` steps go at least `n` units away, past the range of dates they're invalid at once.
@@ -400,6 +408,14 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
           (unit === "w" && !working(result, now)) || !this.add(n, uglyUnit).isValid()
             ? this.add(NaN, "day")
             : this;
+        let at = now;
+
+        if (dates && moved.isValid()) {
+          const noon = this.startOf("day").add(12, "hour");
+
+          // NOTE: Noon of the last day of the range of dates is past it.
+          if (noon.isValid()) moved = noon;
+        }
 
         // NOTE: The steps are capped (from a Saturday, `1, "ms"` is 1.7e8 of them), `add(NaN)` is
         // invalid.
@@ -416,25 +432,41 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
             // a holiday. The week after it keeps the weekday, and is the result when the step was
             // last.
             if (next.isValid() && next.d !== this.d) {
-              let at = now + 7 * weeks;
+              let end = now + 7 * weeks;
 
-              if (skipped(at)) {
-                if (left > 1 && !held(result, this, now, at)) left--;
+              if (skipped(end)) {
+                if (left > 1 && !held(result, this, now, end)) left--;
 
                 next = this.add((weeks += step), uglyUnit);
-                at += 7 * step;
+                end += 7 * step;
               }
 
-              next = onDay(next, at, this);
+              next = onDay(next, end, this);
             }
-          } else next = moved.add(step, uglyUnit);
+          } else {
+            next = moved.add(step, uglyUnit);
+
+            // NOTE: The last day of the range of dates has no noon, its start is stepped to.
+            if (dates && !next.isValid()) next = moved.startOf("day").add(step, uglyUnit);
+          }
 
           moved = next;
 
-          if (isWorking(moved)) left--;
+          // NOTE: A holidays function isn't asked about a date past the range of dates.
+          if (dates && result.fn && !this.add(dayOf(moved) - now, "day").isValid())
+            moved = this.add(NaN, "day");
+
+          if (dates && moved.isValid()) {
+            at = dayOf(moved);
+
+            // NOTE: The holidays' function is asked about the instance's wall clock, not noon.
+            if (isBusinessDay(result, this, now, at)) left--;
+          } else if (isWorking(moved)) left--;
         }
 
-        return moved;
+        if (!dates || !moved.isValid()) return moved;
+
+        return at === now ? this : onDay(this.add(at - now, "day"), at, this);
       }
 
       let day = now;
@@ -496,13 +528,14 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
 
       if (!this.isValid() || !other.isValid()) return NaN;
 
-      const there = Class.create(other.$e, this.$z, this.$l, this.$k);
+      const there = Class.create(other.$e, this.$z, this.$l, this.$k, other.$n);
       const result = resolve(this);
       const now = dayOf(this);
       const at = dayOf(there);
       // NOTE: The wall clocks are what is compared, in days.
-      const time = (i: Instance) => clock(i) / 864e5;
-      const sign = now + time(this) >= at + time(there) ? 1 : -1;
+      const time = (i: Instance) => (clock(i) + i.$n / 1e6) / 864e5;
+      // NOTE: The days apart from the times, one number would lose the nanoseconds.
+      const sign = now > at || (now === at && time(this) >= time(there)) ? 1 : -1;
       const [from, to, start, end] = sign > 0 ? [there, this, at, now] : [this, there, now, at];
       const total = count(result, from, start, start, end);
 

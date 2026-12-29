@@ -49,7 +49,7 @@ case "${1-}" in
     pnpm tsdown --sourcemap \
       && VITEST_REPORT_PROFILE=1 REPORT=1 pnpm vitest bench --project="bundle (bench)" "${files[@]}" \
       || passed=false
-    cp site/benchmarks.json site/profiles.json site/meta.json "${out}/" 2> /dev/null || true
+    cp site/benchmarks.json site/profiles.json site/meta.json site/index.html "${out}/" 2> /dev/null || true
     if [ "${passed}" = true ]; then
       mkdir -p "${cached}" && cp "${out}"/* "${cached}/"
     fi
