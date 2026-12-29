@@ -3,7 +3,8 @@ name: Report Comment 🔗
 # (see `.circleci/deploy-reports.sh`). Once it succeeds, the pull request of that commit gets one comment
 # with the report's banner, edited on every later commit. The codemod (`packages/codemod/`) has its
 # own report at `/yuga-codemod/<sha>/`, and the changed files choose the banners.
-# `deploy-benchmarks-on-demand` publishes the whole page to the same address, the comment is then written again. CircleCI holds no GitHub token for
+# On a pull request labeled `benchmark`, `deploy-benchmarks-on-demand` publishes the whole page to the
+# same address, the comment is then written again. CircleCI holds no GitHub token for
 # this, the comment is written here as the Igaide GitHub App (`IGAIDE_CLIENT_ID`, `IGAIDE_PRIVATE_KEY`).
 #
 # `status` runs this file from `main`, nothing from the commit is checked out or run. The report itself
