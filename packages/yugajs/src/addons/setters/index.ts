@@ -393,23 +393,30 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
           }
         } else if (Number.isInteger(number)) {
           const reject = options?.overflow === "reject";
-          let by: number | undefined;
 
+          // NOTE: ISO's calendar only, known once a field is read.
           if (name === "day" && number >= 1) {
             const to = number > 28 ? Math.min(number, this.daysInMonth) : number;
+            const epoch = this.$e + (to - this.day) * 864e5;
 
-            if (to === number || !reject) by = to - this.day;
+            // NOTE: As the time fields, within one offset window.
+            if (
+              (to === number || !reject) &&
+              !hasCalendar(this) &&
+              sameWindow(this, epoch, epoch, 0)
+            )
+              return derive(this, epoch);
           } else if (
             !reject &&
             (name === "year" || (name === "month" && number >= 1 && number <= 12))
-          )
-            by = number - this[name];
+          ) {
+            const by = number - this[name];
 
-          // NOTE: ISO's calendar only, known once a field is read.
-          if (by !== undefined && !hasCalendar(this)) {
-            const epoch = $.valueOfAdd(this, by, <yuga.Unit>name, true);
+            if (!hasCalendar(this)) {
+              const epoch = $.valueOfAdd(this, by, name, true);
 
-            return derive(this, epoch, epoch === epoch ? this.$n : 0);
+              return derive(this, epoch, epoch === epoch ? this.$n : 0);
+            }
           }
         }
 
