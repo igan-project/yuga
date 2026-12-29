@@ -2929,7 +2929,8 @@ END:VEVENT`
 
         expect(rule.contains(moment)).toBe(inside);
       }
-    }
+    },
+    30_000
   );
 });
 

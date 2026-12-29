@@ -486,11 +486,16 @@ export function mutationFailure(job: MutationJob) {
   );
   const replay = /Replay: (pnpm \S+ --mutate '[^'\n]*')/.exec(output)?.[1] ?? null;
   const millis = job.step?.run_time_millis;
+  const reason: keyof typeof reasons = initial
+    ? "initial"
+    : job.step?.timedout
+      ? "time"
+      : "unknown";
 
   return {
     name: job.name,
     url: job.url,
-    reason: <keyof typeof reasons>(initial ? "initial" : job.step?.timedout ? "time" : "unknown"),
+    reason,
     tested: progress ? `${progress[1]} of ${progress[2]}` : null,
     survived: progress?.[3] ?? null,
     minutes: millis ? Math.round(millis / 60_000) : null,

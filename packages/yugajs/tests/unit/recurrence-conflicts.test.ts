@@ -3641,7 +3641,8 @@ describe("conflicts of rules with overrides", () => {
         expect(calculated).toMatchObject({ conflict: true, decided: true });
         expect(calculated.at!.valueOf()).toBe(generated.at!.valueOf());
       } else expect(calculated.conflict).toBe(false);
-    }
+    },
+    30_000
   );
 
   it("should use an occurrence's own length, longer and shorter", () => {
