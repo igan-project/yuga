@@ -1073,7 +1073,7 @@ describe("Intentional differences", () => {
     const instance = yuga("2024-05-15", "es");
 
     expect(instance.isValid()).toBe(false);
-    expect(instance.localeName).toBe("en");
+    expect(instance.localeName).toBeNull();
     expect(+yuga("e5", "es")).toBe(+yuga("0:0:5", "H:m:s"));
     // NOTE: The format and locale signature, or the options, set the locale.
     expect(yuga("2024-05-15", "YYYY-MM-DD", "es").localeName).toBe("es");

@@ -1,6 +1,7 @@
 // NOTE: Addons that meet: two of the same name, and the ones that read the date of an instance
 // in another calendar (`yugajs/addons/chronology`). Each test builds a factory with `with`, in every
 // order: none depends on the order.
+import { setters } from "@/addons/setters/index.js";
 import { buddhistEra } from "@/addons/buddhist-era/index.js";
 import { businessDays } from "@/addons/business-days/index.js";
 import { chronology } from "@/addons/chronology/index.js";
@@ -112,7 +113,7 @@ describe("dayOfYear and isLeapYear in another calendar", () => {
   }
 
   it("should set the day of the year in the calendar, installed in any order", () => {
-    const yuga = base.with(chronology, dayOfYear, isLeapYear);
+    const yuga = base.with(chronology, dayOfYear, isLeapYear, setters);
 
     // NOTE: The Buddhist year 2567 is the leap year 2024, the 1st of Farvardin 1403 is 2024-03-20.
     expect(yuga.utc("2024-05-15").chronology("buddhist").isLeapYear()).toBe(true);
@@ -188,10 +189,10 @@ describe("other addons in another calendar", () => {
     // NOTE: Now is 1403-02-26 in the Persian calendar, the object's values are ISO's.
     yuga.chronology("persian");
 
-    expect(yuga.$.isoWallOf(yuga.utc({ month: 3, date: 1 })).slice(0, 3)).toEqual([2024, 3, 1]);
+    expect(yuga.$.isoWallOf(yuga.utc({ month: 4, day: 1 })).slice(0, 3)).toEqual([2024, 3, 1]);
     expect(yuga.$.isoWallOf(yuga.utc({ hour: 10 })).slice(0, 4)).toEqual([2024, 4, 15, 10]);
     // NOTE: Day.js's quirk, a date without a month is in January.
-    expect(yuga.$.isoWallOf(yuga.utc({ date: 20 })).slice(0, 3)).toEqual([2024, 0, 20]);
+    expect(yuga.$.isoWallOf(yuga.utc({ day: 20 })).slice(0, 3)).toEqual([2024, 0, 20]);
   });
 
   it("should write the Buddhist Era of the ISO year", () => {

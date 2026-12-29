@@ -387,9 +387,12 @@ describe("diff", () => {
       expect(yuga(a).diff(b)).toBe(dayjs(a).diff(b));
     });
 
-    // NOTE: Day.js (and Moment) give milliseconds for the date's spellings, yuga counts days, as
-    // `add(1, "date")` adds one.
-    it.each(["D", "date", "dates", "Date", "Dates", "DATE", "DATES"] as const)(
+    it.each(["date", "dates", "Date", "DATE"])("should be NaN for %s", (unit) => {
+      expect(yuga("2024-05-15").diff(yuga("2024-05-01"), <never>unit)).toBeNaN();
+    });
+
+    // NOTE: `"date"` and `"D"` aren't units, `"D"` reads as `"d"` (case doesn't matter).
+    it.each(["D", "d", "days", "DAYS"] as const)(
       "should count days for the %s unit",
       (unit) => {
         const dates = [

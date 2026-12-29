@@ -56,7 +56,8 @@ describe("the leap-year test", () => {
         isLeapYear: last.isLeapYear(),
         dayOfYear: last.dayOfYear,
         daysInFebruary: utc(year, 2, 1).daysInMonth,
-        isoWeeksInYear: last.weeksInYear,
+        // NOTE: December 28th is always in its year's last week.
+        isoWeeksInYear: utc(year, 12, 28).weeksInYear,
       }).toEqual({
         year,
         isLeapYear: expected.inLeapYear,

@@ -48,11 +48,11 @@ describe("core without custom-parse-format", () => {
     // NOTE: The ISO format is a format too, it doesn't fall back to format-less parsing.
     () => base("2024-05-15T10:20:30Z", "YYYY-MM-DDTHH:mm:ssZ"),
   ].map((create) => read(create()));
-  const kept = [
-    base.with(locales)("15 mai 2024", "D MMMM YYYY", "fr").localeName,
-    base.utc("2024-05-15", "YYYY-MM-DD").timeZoneId,
-    base.tz("2024-05-15", "YYYY-MM-DD", "Asia/Tokyo").timeZoneId,
-  ];
+  const texts = [
+    base.with(locales)("15 mai 2024", "D MMMM YYYY", "fr"),
+    base.utc("2024-05-15", "YYYY-MM-DD"),
+    base.tz("2024-05-15", "YYYY-MM-DD", "Asia/Tokyo"),
+  ].flatMap((date) => [date.isValid(), date.localeName, date.timeZoneId]);
   const api = {
     parseFormatted: base.$.parseFormatted,
     parseTokens: base.$.parseTokens,
@@ -82,8 +82,8 @@ describe("core without custom-parse-format", () => {
     for (const values of invalid) expect(values).toEqual([false, NaN, "Invalid Date"]);
   });
 
-  it("should keep the locale and time zone of an invalid instance", () => {
-    expect(kept).toEqual(["fr", "UTC", "Asia/Tokyo"]);
+  it("should have no texts for an invalid instance", () => {
+    expect(texts).toEqual(Array.from({ length: 3 }, () => [false, null, null]).flat());
   });
 
   it("should leave the format API off base.$", () => {

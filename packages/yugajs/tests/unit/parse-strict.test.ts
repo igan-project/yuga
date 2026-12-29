@@ -178,11 +178,13 @@ describe("strict parsing", () => {
     expect(yuga("2024-02-30", "YYYY-MM-DD", "en", false).isValid()).toBe(true);
   });
 
-  it("should keep the time zone and the locale of an invalid result", () => {
+  it("should keep the locale of an invalid result", () => {
     const value = yuga("2024-02-30", "YYYY-MM-DD", "fr", true);
 
     expect(value.isValid()).toBe(false);
-    expect(value.localeName).toBe("fr");
+    // NOTE: No texts, the locale shows in its invalid date.
+    expect(value.localeName).toBeNull();
+    expect(value.format()).toBe(yuga(null).locale("fr").format());
   });
 });
 

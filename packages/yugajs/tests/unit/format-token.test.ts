@@ -138,7 +138,7 @@ describe("yuga.$.formatToken", () => {
     for (let index = 0; index < 1500; index += 1)
       expect(instance.format(`[${index}] J`)).toBe(`${index} J`);
 
-    yuga.$.formatToken("J", ({ D }) => `day ${D}`);
+    yuga.$.formatToken("J", ({ day }) => `day ${day}`);
 
     for (let index = 0; index < 1500; index += 1)
       expect(instance.format(`[${index}] J`)).toBe(`${index} day 15`);
@@ -218,7 +218,7 @@ describe("yuga.$.formatToken", () => {
   it("should work from an addon", () => {
     const extended = yuga.with(
       defineAddon<undefined>((_, __, factory) => {
-        (<yugaType.Factory<"format">>factory).$.formatToken("TEST", ({ y }) => `year ${y}`);
+        (<yugaType.Factory<"format">>factory).$.formatToken("TEST", ({ year }) => `year ${year}`);
       })
     );
 

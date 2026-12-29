@@ -135,10 +135,10 @@ describe("UTC and time zones", () => {
       ]);
     });
 
-    it("should be invalid and in UTC for an invalid instance", () => {
+    it("should be invalid, with no time zone, for an invalid instance", () => {
       const mine = yuga.utc(yuga.tz(null, "Asia/Tokyo"));
 
-      expect([mine.isValid(), mine.timeZoneId]).toEqual([false, "UTC"]);
+      expect([mine.isValid(), mine.timeZoneId]).toEqual([false, null]);
     });
 
     it("should forward strict", () => {

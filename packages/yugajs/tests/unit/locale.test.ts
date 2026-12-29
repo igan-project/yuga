@@ -1763,7 +1763,7 @@ describe("yuga.locale, a tag, a pack or packs", () => {
     expect(intl.locale({ tag: "not a tag!", packs: [marked] }).locale()).toBe("en");
     expect(intl.locale({ tag: "fr", packs: <never>null }).locale()).toBe("fr");
     expect(intl.locale({ tag: "th", packs: junk }).locale()).toBe("th");
-    expect(intl("2024-05-15").locale(<never>null)).toBe("en");
+    expect(intl("2024-05-15").locale(<never>null).localeName).toBe("en");
   });
 
   it("should keep a locale an instance asks for after it asked for 512 other tags", () => {

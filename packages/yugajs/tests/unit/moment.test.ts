@@ -5,7 +5,7 @@ import { zoneNames } from "@/addons/zone-names/index.js";
 import { yuga as base } from "@/index.js";
 import moment from "moment";
 import { describe, expect, it } from "vitest";
-import { useSystemZone } from "./helpers.js";
+import { useSystemZone, utcOffsetOf } from "./helpers.js";
 
 const yuga = base.with(bounds, diff, locales, zoneNames);
 
@@ -311,7 +311,7 @@ describe("Moment parity", () => {
     ])("should diff %s and %s in the instance's time zone", (iso, local) => {
       const [instance, expected] = fixed(iso);
 
-      expect(instance.utcOffset()).toBe(expected.utcOffset());
+      expect(utcOffsetOf(instance)).toBe(expected.utcOffset());
       for (const unit of ["ms", "s", "m", "h", "d", "w", "M", "Q", "y"] as const) {
         expect(instance.diff(local, unit, true)).toBe(expected.diff(moment(local), unit, true));
         expect(instance.diff(local, unit)).toBe(expected.diff(moment(local), unit));
