@@ -58,7 +58,7 @@ describe("Year", () => {
     expect(value.year()).toBe(2025);
     expect(at("2024-07-31", { year: "08-01" }).year()).toBe(2024);
     expect(iso(value.startOf("year"))).toBe("2024-08-01T00:00:00.000Z");
-    expect(iso(value.endOf("year"))).toBe("2025-07-31T23:59:59.999Z");
+    expect(iso(value.endOf("year"))).toBe("2025-07-31T23:59:59.999999999Z");
     expect(at("2024-08-12", { year: "01-01" }).year()).toBe(2024);
     expect(at("2024-08-12", {}).year()).toBe(2024);
   });
@@ -69,7 +69,9 @@ describe("Year", () => {
     expect(parts(at("2024-04-05", periodStarts))).toEqual([2024, 11, 31, 0]);
     expect(parts(at("2024-04-06", periodStarts))).toEqual([2025, 0, 1, 0]);
     expect(iso(at("2024-05-15", periodStarts).startOf("year"))).toBe("2024-04-06T00:00:00.000Z");
-    expect(iso(at("2024-05-15", periodStarts).endOf("year"))).toBe("2025-04-05T23:59:59.999Z");
+    expect(iso(at("2024-05-15", periodStarts).endOf("year"))).toBe(
+      "2025-04-05T23:59:59.999999999Z"
+    );
     expect(at("2024-05-15", periodStarts).quarter()).toBe(1);
     expect(at("2024-07-05", periodStarts).quarter()).toBe(1);
     expect(at("2024-07-06", periodStarts).quarter()).toBe(2);
@@ -84,14 +86,18 @@ describe("Year", () => {
     expect(at("2024-10-01", periodStarts).quarter()).toBe(1);
     expect(at("2025-01-01", periodStarts).quarter()).toBe(2);
     expect(iso(at("2025-02-10", periodStarts).startOf("quarter"))).toBe("2025-01-01T00:00:00.000Z");
-    expect(iso(at("2025-02-10", periodStarts).endOf("quarter"))).toBe("2025-03-31T23:59:59.999Z");
+    expect(iso(at("2025-02-10", periodStarts).endOf("quarter"))).toBe(
+      "2025-03-31T23:59:59.999999999Z"
+    );
   });
 
   it("should start the year on the first month start on or after the year when they differ", () => {
     const periodStarts = { year: "08-01", month: 11 };
 
     expect(iso(at("2024-08-12", periodStarts).startOf("year"))).toBe("2024-08-11T00:00:00.000Z");
-    expect(iso(at("2024-08-12", periodStarts).endOf("year"))).toBe("2025-08-10T23:59:59.999Z");
+    expect(iso(at("2024-08-12", periodStarts).endOf("year"))).toBe(
+      "2025-08-10T23:59:59.999999999Z"
+    );
     expect(at("2024-08-12", periodStarts).year()).toBe(2025);
     expect(at("2024-08-10", periodStarts).year()).toBe(2024);
     expect(parts(at("2024-08-10", periodStarts))).toEqual([2024, 11, 31, 0]);
@@ -143,7 +149,7 @@ describe("Month", () => {
     expect(value.daysInMonth()).toBe(31);
     expect(at("2024-09-12", periodStarts).daysInMonth()).toBe(30);
     expect(iso(value.startOf("month"))).toBe("2024-08-11T00:00:00.000Z");
-    expect(iso(value.endOf("month"))).toBe("2024-09-10T23:59:59.999Z");
+    expect(iso(value.endOf("month"))).toBe("2024-09-10T23:59:59.999999999Z");
   });
 
   it("should start a month on its last day when it is shorter than the start day", () => {
@@ -156,7 +162,9 @@ describe("Month", () => {
     // NOTE: The 28th in a common year.
     expect(parts(at("2023-02-28", periodStarts))).toEqual([2024, 1, 1, 0]);
     expect(iso(at("2023-03-10", periodStarts).startOf("month"))).toBe("2023-02-28T00:00:00.000Z");
-    expect(iso(at("2023-03-10", periodStarts).endOf("month"))).toBe("2023-03-30T23:59:59.999Z");
+    expect(iso(at("2023-03-10", periodStarts).endOf("month"))).toBe(
+      "2023-03-30T23:59:59.999999999Z"
+    );
     expect(at("2023-04-30", periodStarts).month()).toBe(3);
     expect(at("2023-04-29", periodStarts).month()).toBe(2);
   });
@@ -218,7 +226,7 @@ describe("Day", () => {
     expect(parts(at("2024-01-02T06:00", periodStarts))).toEqual([2024, 0, 2, 0]);
     expect(parts(at("2024-01-02T05:59:59.999", periodStarts))).toEqual([2024, 0, 1, 23]);
     expect(iso(value.startOf("day"))).toBe("2024-01-01T06:00:00.000Z");
-    expect(iso(value.endOf("day"))).toBe("2024-01-02T05:59:59.999Z");
+    expect(iso(value.endOf("day"))).toBe("2024-01-02T05:59:59.999999999Z");
     expect(value.format("YYYY-MM-DD HH:mm dddd")).toBe("2024-01-01 21:00 Monday");
     expect(at("2024-01-01T03:00", periodStarts).year()).toBe(2023);
     expect(at("2024-01-01T03:00", periodStarts).format("YYYY-MM-DD")).toBe("2023-12-31");
@@ -246,10 +254,10 @@ describe("Day", () => {
       "2024-03-09T11:00:00.000Z"
     );
     expect(iso(at("2024-03-10T03:00", periodStarts, zone).endOf("day"))).toBe(
-      "2024-03-10T09:59:59.999Z"
+      "2024-03-10T09:59:59.999999999Z"
     );
     expect(iso(value.startOf("day"))).toBe("2024-03-10T10:00:00.000Z");
-    expect(iso(value.endOf("day"))).toBe("2024-03-11T09:59:59.999Z");
+    expect(iso(value.endOf("day"))).toBe("2024-03-11T09:59:59.999999999Z");
     expect(at("2024-03-10T03:00", periodStarts, zone).hour()).toBe(21);
     expect(value.format("YYYY-MM-DD HH:mm Z")).toBe("2024-03-10 06:00 -04:00");
     expect(value.add(1, "day").format("YYYY-MM-DD HH:mm Z")).toBe("2024-03-11 06:00 -04:00");
@@ -269,7 +277,7 @@ describe("Day", () => {
       "2024-11-02T10:00:00.000Z"
     );
     expect(iso(at("2024-11-03T03:00", periodStarts, zone).endOf("day"))).toBe(
-      "2024-11-03T10:59:59.999Z"
+      "2024-11-03T10:59:59.999999999Z"
     );
     expect(iso(at("2024-11-03T12:00", periodStarts, zone).startOf("day"))).toBe(
       "2024-11-03T11:00:00.000Z"
@@ -294,10 +302,10 @@ describe("Day", () => {
       "2024-03-10T07:00:00.000Z"
     );
     expect(iso(at("2024-03-10T01:00", skipped, zone).endOf("day"))).toBe(
-      "2024-03-10T06:59:59.999Z"
+      "2024-03-10T06:59:59.999999999Z"
     );
     expect(iso(at("2024-03-09T12:00", skipped, zone).endOf("day"))).toBe(
-      "2024-03-10T06:59:59.999Z"
+      "2024-03-10T06:59:59.999999999Z"
     );
     expect(iso(at("2024-03-10T12:00", { day: "00:00" }, zone).startOf("day"))).toBe(
       iso(yuga("2024-03-10T12:00", { zone }).startOf("day"))
@@ -338,7 +346,7 @@ describe("Week", () => {
 
     // NOTE: A Wednesday.
     expect(iso(value.startOf("week"))).toBe("2024-08-12T00:00:00.000Z");
-    expect(iso(value.endOf("week"))).toBe("2024-08-18T23:59:59.999Z");
+    expect(iso(value.endOf("week"))).toBe("2024-08-18T23:59:59.999999999Z");
     expect(iso(at("2024-08-14", { week: 3 }).startOf("week"))).toBe("2024-08-14T00:00:00.000Z");
     expect(iso(at("2024-08-14", { week: 4 }).startOf("week"))).toBe("2024-08-08T00:00:00.000Z");
     expect(iso(at("2024-08-14").startOf("week"))).toBe("2024-08-11T00:00:00.000Z");
@@ -1198,7 +1206,7 @@ describe("Periods mutation gaps", () => {
       const value = at("2024-08-14T12:00", { week: 0 }).locale("shift-monday");
 
       expect(iso(value.startOf("week"))).toBe("2024-08-11T00:00:00.000Z");
-      expect(iso(value.endOf("week"))).toBe("2024-08-17T23:59:59.999Z");
+      expect(iso(value.endOf("week"))).toBe("2024-08-17T23:59:59.999999999Z");
       expect(iso(at("2024-08-14T12:00", { week: 3 }).startOf("week"))).toBe(
         "2024-08-14T00:00:00.000Z"
       );
@@ -1235,7 +1243,7 @@ describe("Periods mutation gaps", () => {
 
       for (const unit of <const>["date", "day", "D", "d"]) {
         expect(iso(value.startOf(unit))).toBe("2024-08-12T06:00:00.000Z");
-        expect(iso(value.endOf(unit))).toBe("2024-08-13T05:59:59.999Z");
+        expect(iso(value.endOf(unit))).toBe("2024-08-13T05:59:59.999999999Z");
       }
     });
   });

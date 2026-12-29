@@ -67,7 +67,7 @@ declare module "yugajs" {
            * Rounds up to a unit, or to an increment of a unit (`ceil(15, "minute")`), see `round`:
            * the first start of the unit at or after the instance. An instance at the start of the
            * unit stays where it is, `ceil("day")` of midnight is that midnight (`endOf` is the last
-           * millisecond of the unit). Invalid for the arguments `round` is invalid for.
+           * nanosecond of the unit). Invalid for the arguments `round` is invalid for.
            */
           ceil(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
           ceil(increment: number, unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
@@ -102,9 +102,9 @@ const boundsOf = (
   unit: yuga.Unit | "isoWeek"
 ): [Instance, Instance, number, number] => {
   const start = instance.startOf(unit);
-  let next = instance.endOf(unit).add(1);
+  let next = instance.endOf(unit).add(1, "ns");
 
-  if (!(next.$e > instance.$e)) next = next.endOf(unit).add(1);
+  if (!(next.$e > instance.$e)) next = next.endOf(unit).add(1, "ns");
 
   return [start, next, instance.$e - start.$e, next.$e - start.$e];
 };
