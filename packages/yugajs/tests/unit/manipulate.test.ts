@@ -294,7 +294,11 @@ describe("Manipulate", () => {
           const moved = (sign: number) => {
             const key = calendarUnits[unit];
 
-            if (!key) return +dayjs(value).add(sign * amount, loose(unit));
+            // NOTE: Day.js truncates a fraction of a millisecond toward zero, which is a millisecond
+            // late before 1970. It is kept, and `valueOf` is floored as Temporal's
+            // `epochMilliseconds`.
+            if (!key)
+              return Math.floor(+dayjs(value) + sign * amount * +dayjs(0).add(1, loose(unit)));
             // NOTE: Temporal is the oracle where the system zone moves the wall clock (a DST gap, a
             // day it skipped, local mean time).
             return wall.toZonedDateTime(Temporal.Now.timeZoneId()).add({ [key]: sign * amount })
