@@ -1012,7 +1012,7 @@ describe("customChronology years of a lunisolar calendar", () => {
 
     return utc(`${iso.year}-${pad(iso.month)}-${pad(iso.day)}`).chronology(<never>id);
   };
-  const fields = (date: ReturnType<typeof at>) => [date.year, date.month - 1 + 1, date.day];
+  const fields = (date: ReturnType<typeof at>) => [date.year, date.month, date.day];
 
   it("should keep the month by its code when adding years", () => {
     // NOTE: Month 7 (M06) of the leap year 2024, the same month is 6 in 2025.

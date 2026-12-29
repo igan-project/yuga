@@ -193,7 +193,7 @@ describe.each(
               .utc(Date.UTC(2000, 0, 1))
               .chronology(calendar)
               .set("year", year)
-              .set("month", month - 1 + 1)
+              .set("month", month)
               .set("day", day);
 
             expect([calendar, year, month, day, +date]).toEqual([

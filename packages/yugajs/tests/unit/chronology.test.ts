@@ -537,7 +537,7 @@ describe("Leap months", () => {
             .utc(Date.UTC(2000, 0, 1))
             .chronology(id)
             .set("year", year)
-            .set("month", month - 1 + 1)
+            .set("month", month)
             .set("day", plain.daysInMonth);
 
           expect([+set, set.year, set.month - 1, set.day, set.monthCode]).toEqual([
@@ -1166,7 +1166,7 @@ describe("ISO instances", () => {
           date.day,
           date.daysInMonth,
         ]);
-        expect(other.monthCode).toBe(`M${String(date.month - 1 + 1).padStart(2, "0")}`);
+        expect(other.monthCode).toBe(`M${String(date.month).padStart(2, "0")}`);
         expect(other.dayOfYear).toBe(date.dayOfYear);
         expect(other.isLeapYear()).toBe(date.isLeapYear());
         expect(+other.add(amount, unit)).toBe(+date.add(amount, unit));
@@ -1331,7 +1331,7 @@ describe("The ends of the range of dates", () => {
 
       expect(+date.set("day", date.day)).toBe(8.64e15);
       expect(date.set("day", date.day + 1).isValid()).toBe(false);
-      expect(date.set("month", date.month - 1 + 1 + 1).isValid()).toBe(false);
+      expect(date.set("month", date.month + 1).isValid()).toBe(false);
     }
   });
 
@@ -1341,7 +1341,7 @@ describe("The ends of the range of dates", () => {
       .toZonedDateTimeISO(zoneOf(undefined))
       .withCalendar("chinese");
 
-    expect([first.year, first.month - 1 + 1, first.day]).toEqual([
+    expect([first.year, first.month, first.day]).toEqual([
       zoned.year,
       zoned.month,
       zoned.day,
@@ -1363,7 +1363,7 @@ describe("The ends of the range of dates", () => {
     () => {
       const last = yuga(8.64e15 - 1).chronology("chinese");
 
-      expect(last.format("MMMM|MMM|N|NNNN")).toBe(`${last.month - 1 + 1}|${last.month - 1 + 1}||`);
+      expect(last.format("MMMM|MMM|N|NNNN")).toBe(`${last.month}|${last.month}||`);
     }
   );
 
@@ -1977,7 +1977,7 @@ describe("Never throws", () => {
           a.preciseDiff(b);
           a.add(b.diff(a, "month"), "month");
           a.subtract(a.diff(b, "quarter"), "quarter");
-          a.set("month", a.month - 1 + b.diff(a, "month") + 1);
+          a.set("month", a.month + b.diff(a, "month"));
         })
       );
     });
@@ -2591,7 +2591,7 @@ describe("The known and names hooks of yuga.$.calendar", () => {
 const chineseRead = (year: number) => {
   const date = yuga.tz(Date.UTC(year, 5, 1), "UTC").chronology("chinese");
 
-  return [date.year, date.month - 1 + 1, date.day];
+  return [date.year, date.month, date.day];
 };
 const chineseExpected = (year: number) => {
   const {

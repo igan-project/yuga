@@ -143,8 +143,9 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     $.formatToken("w", localeWeek);
     $.formatToken("ww", (instance, locale) => pad(localeWeek(instance, locale)));
-    $.formatToken("W", (instance) => (<yuga.Yuga<Id>>instance).weekOfYear);
-    $.formatToken("WW", (instance) => pad((<yuga.Yuga<Id>>instance).weekOfYear));
+    // NOTE: Not `weekOfYear`: periods' is the week of the custom year, `W` stays the ISO week.
+    $.formatToken("W", (instance) => weekOfYear(instance, 1, 4));
+    $.formatToken("WW", (instance) => pad(weekOfYear(instance, 1, 4)));
     parseTokens["ww"] = ["(\\d{2})", parseWeek];
     parseTokens["w"] = ["(\\d{1,2})", parseWeek];
 
