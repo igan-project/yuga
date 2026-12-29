@@ -478,12 +478,13 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const digits = parts[at]!;
         let letter: string | undefined;
 
-        // NOTE: A number before an hour's mark is one ("3月 9時").
-        if (/^\s?[時时시点]/.test(parts[at + 1]!)) {
+        // NOTE: A number before an hour's mark is one ("3月 9時"), the mark is the next match (`[時]`).
+        if (/^\s?\[?[時时시点]/.test(parts[at + 1]! + (parts[at + 2] ?? ""))) {
           letter = "Hms"[clock++];
         } else if (dayAt > -1 && monthAt < 0 && !dated) {
           // NOTE: The day is known, the first number before it or next to the year is the month.
-          letter = !n && (at < dayAt || year > -1) ? "M" : "Hms"[clock++];
+          letter =
+            !n && +digits && +digits < 13 && (at < dayAt || year > -1) ? "M" : "Hms"[clock++];
         } else if (dated || (monthAt > -1 && day && year > -1)) {
           letter = "Hms"[clock++];
         } else if (monthAt > -1) {

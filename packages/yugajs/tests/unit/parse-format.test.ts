@@ -1121,6 +1121,13 @@ describe("A day mark without a month mark", () => {
     ["ja", "2024 3 15日 9 20", "YYYY M D[日] H mm"],
     ["ja", "2024 15日 3", "YYYY D[日] M"],
     ["ja", "1月4日 15时", "M[月]D[日] H[时]"],
+    ["ja", "3月 9時", "M[月] H[時]"],
+    ["ja", "2024年15日 9時", "YYYY[年]D[日] H[時]"],
+    ["zh-CN", "2024年4日 15时", "YYYY[年]D[日] H[时]"],
+    ["ja", "2024 15日 9時30分", "YYYY D[日] H[時]mm[分]"],
+    ["ja", "9時 15日", "H[時] D[日]"],
+    ["zh-CN", "9点 3日", "H[点] D[日]"],
+    ["ja", "20 15日", "H D[日]"],
   ])("reads in %s %s", async (tag, text, format) => {
     const local = await yuga.locale(tag);
 
