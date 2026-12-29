@@ -12,6 +12,7 @@ import { recurrence } from "@/addons/recurrence/index.js";
 import { recurrenceConflicts } from "@/addons/recurrence-conflicts/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { checkRatio } from "./helpers.js";
 
 const daysOf = ({ year, month, day }: CustomChronologyDate) =>
   Date.UTC(year, month - 1, day) / 864e5;
@@ -3524,5 +3525,171 @@ describe("conflicts of rules without an end near clock changes", () => {
       true,
       "2025-03-30T07:00:00.000Z",
     ]);
+  });
+});
+
+// NOTE: The windows of the occurrences, compared pair by pair.
+const windowsOfRule = (rule: Rule) =>
+  rule.all().map((date) => {
+    const text = rule.duration(date);
+    const own = text === null ? null : yuga.duration(String(text));
+    const allDay = rule.options.allDay;
+    const end = own ? date.add(own) : allDay ? date.add(1, "day").startOf("day") : date;
+
+    return [date.valueOf(), end.valueOf()] as const;
+  });
+const hourAt = (time: string, overrides: core.RecurrenceOptions["overrides"] = []) =>
+  makeRule({ frequency: "daily", duration: "PT1H", overrides }, `2024-05-15 ${time}`);
+const firstAt = (a: Rule, b: Rule) =>
+  bothPaths(a, b).map(({ at: found }) => found?.format("MM-DD HH:mm") ?? null);
+
+const firstOf = (a: Rule, b: Rule) => {
+  let first = Infinity;
+
+  for (const [x, endX] of windowsOfRule(a)) {
+    for (const [y, endY] of windowsOfRule(b)) {
+      if ((x < endY && y < endX) || x === y) first = Math.min(first, Math.max(x, y));
+    }
+  }
+
+  return first;
+};
+
+describe("conflicts of rules with overrides", () => {
+  const rules = fc.record({
+    zone: fc.constantFrom("UTC", "America/New_York", "Australia/Lord_Howe", "Europe/Paris"),
+    allDay: fc.boolean(),
+    calendar: fc.constantFrom(undefined, "hebrew"),
+    every: fc.integer({ min: 1, max: 3 }),
+    hour: fc.integer({ min: 8, max: 12 }),
+    day: fc.integer({ min: 0, max: 6 }),
+    duration: fc.constantFrom(undefined, "PT1H" as const, "PT3H" as const),
+    changes: fc.array(
+      fc.record({
+        at: fc.nat(30),
+        by: fc.integer({ min: -30, max: 30 }),
+        length: fc.option(fc.integer({ min: 0, max: 100 })),
+      }),
+      { maxLength: 6 }
+    ),
+  });
+  type Options = Parameters<Parameters<typeof rules.map>[0]>[0];
+
+  const built = (
+    { allDay, calendar, every, hour, day, duration, changes }: Options,
+    zone: string,
+    count: number | null
+  ) => {
+    const start = yuga
+      .tz("2024-03-01", zone)
+      .add(day, "day")
+      .hour(allDay ? 0 : hour);
+    const options = {
+      frequency: "daily" as const,
+      interval: every,
+      allDay,
+      calendar,
+      count,
+      duration: allDay ? undefined : duration,
+    };
+    const dates = makeRule(options, start).all(31);
+    const overrides = new Map(
+      changes.map(({ at, by, length }) => {
+        const date = dates[at % dates.length]!;
+
+        return [
+          date.valueOf(),
+          {
+            date,
+            start: date.add(by, allDay ? "day" : "hour"),
+            duration: length === null ? undefined : { hours: allDay ? length * 24 : length },
+          },
+        ];
+      })
+    );
+
+    return makeRule({ ...options, overrides: [...overrides.values()] }, start);
+  };
+
+  test.prop([rules, rules], { numRuns: 80 })(
+    "should find what comparing the windows finds",
+    (a, b) => {
+      const [x, y] = [built(a, a.zone, 40), built(b, b.zone, 40)];
+      const first = firstOf(x, y);
+
+      for (const result of bothPaths(x, y)) {
+        expect(result.decided).toBe(true);
+        expect(result.conflict).toBe(first < Infinity);
+        expect(result.at?.valueOf() ?? Infinity).toBe(first);
+      }
+    }
+  );
+
+  test.prop([rules, rules], { numRuns: 60 })(
+    "should calculate endless rules as it generates them",
+    (a, b) => {
+      const [x, y] = [built(a, a.zone, null), built(b, a.zone, null)];
+      const calculated = x.conflicts(y);
+
+      hooks.force = true;
+
+      const generated = x.conflicts(y);
+
+      hooks.force = false;
+
+      if (generated.conflict) {
+        expect(calculated).toMatchObject({ conflict: true, decided: true });
+        expect(calculated.at!.valueOf()).toBe(generated.at!.valueOf());
+      } else expect(calculated.conflict).toBe(false);
+    }
+  );
+
+  it("should use an occurrence's own length, longer and shorter", () => {
+    // NOTE: A long one reaches the other rule, days later too.
+    expect(
+      firstAt(hourAt("09:00", [{ date: "2024-05-20 09:00", duration: "PT2H" }]), hourAt("10:00"))
+    ).toEqual(["05-20 10:00", "05-20 10:00"]);
+    expect(
+      firstAt(hourAt("09:00", [{ date: "2024-05-20 09:00", duration: "P3D" }]), hourAt("12:00"))
+    ).toEqual(["05-20 12:00", "05-20 12:00"]);
+    // NOTE: Every shared window but the later ones is too short.
+    expect(
+      firstAt(
+        hourAt("09:00", [
+          { date: "2024-05-15 09:00", duration: "PT15M" },
+          { date: "2024-05-16 09:00", duration: "PT30M" },
+        ]),
+        hourAt("09:45")
+      )
+    ).toEqual(["05-17 09:45", "05-17 09:45"]);
+  });
+
+  it("should not take quadratic time for thousands of overrides", () => {
+    const pair = (size: number) => {
+      const start = yuga.utc("2024-01-01 09:00");
+      const overrides = Array.from({ length: size }, (_, at) => ({
+        date: start.add(at, "day"),
+        duration: "PT10M" as const,
+      }));
+
+      return () => {
+        makeRule({ frequency: "daily", duration: "PT1H", overrides }, start).conflicts(
+          makeRule({ frequency: "daily", duration: "PT1H" }, start.add(30, "minute"))
+        );
+      };
+    };
+
+    expect(
+      makeRule(
+        {
+          frequency: "daily",
+          duration: "PT1H",
+          overrides: [{ date: "2024-05-15 09:00", duration: "PT10M" }],
+        },
+        "2024-05-15 09:00"
+      ).conflicts(makeRule({ frequency: "daily", duration: "PT1H" }, "2024-05-15 09:30"))
+    ).toMatchObject({ conflict: true, decided: true });
+    // NOTE: Ten times as many are about ten times as slow, a hundred times when quadratic.
+    checkRatio(pair(10_000), pair(1000), 30);
   });
 });

@@ -241,26 +241,11 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
     const isList = (shape: Shape): shape is Progressions => Array.isArray(shape);
 
     /**
-     * The end of the window of an occurrence of a rule (its duration's days are calendar days,
-     * `$a`: one day for an all-day rule without a duration, which ends at the start of the next
-     * day).
-     */
-    const endOf$ = (rule: Recurrence, instance: yugaType.Yuga<Base>): number => {
-      const [days, ms] = rule.$a || [0, 0];
-
-      if (!days) return instance.$e + ms;
-
-      const next = instance.add(days, "d");
-
-      return (rule.$u ? next : next.startOf("day")).$e + ms;
-    };
-
-    /**
      * The window of an occurrence of a rule.
      */
     const spanOf = (rule: Recurrence, instance: yugaType.Yuga<Base>): Span => [
       instance.$e,
-      endOf$(rule, instance),
+      rule.$f(instance),
     ];
 
     /**
@@ -577,14 +562,26 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         low < high ? patternIn(recurrence, shape, low, high).filter((epoch) => epoch <= last) : []
       );
 
-      for (const { $e } of [...rule.dates, ...(rule.includeStart ? [rule.startInstance] : [])]) {
-        if ($e >= from && $e < to) epochs.add($e);
+      // NOTE: perf, the dates are sorted, the ones of the range are found by halves (a rule can have
+      // thousands).
+      const { dates } = rule;
+      let at = 0;
+
+      for (let end = dates.length; at < end;) {
+        const middle = (at + end) >> 1;
+
+        if (dates[middle]!.$e < from) at = middle + 1;
+        else end = middle;
       }
+
+      for (; at < dates.length && dates[at]!.$e < to; at++) epochs.add(dates[at]!.$e);
+
+      if (rule.includeStart && rule.start >= from && rule.start < to) epochs.add(rule.start);
 
       return [...epochs]
         .filter((epoch) => !rule.exclude.has(epoch))
         .toSorted(ascending)
-        .map((epoch) => [epoch, endOf$(recurrence, dateIn(rule, epoch))]);
+        .map((epoch) => spanOf(recurrence, dateIn(rule, epoch)));
     };
 
     /**
@@ -1104,7 +1101,9 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         const { dates, start } = rules[1 - one]!.$r;
 
         // NOTE: A window that ends before the other rule starts has no pair.
-        if (!dates.length) range = [mathMax(range[0], start - grown[one]! - 36e5), range[1]];
+        // NOTE: A longer window of its own can be past that.
+        if (!dates.length && !rules[one]!.$r.lengths)
+          range = [mathMax(range[0], start - grown[one]! - 36e5), range[1]];
 
         const size = sizeIn(one, range) + sizeIn(1 - one, other);
 
@@ -1154,7 +1153,13 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       const [[daysA, la], [daysB, lb]] = [a.$a || [0, 0], b.$a || [0, 0]];
       // NOTE: A window's length where the offsets don't change: its days are 24 hours.
       const totals: [number, number] = [daysA * 864e5 + la, daysB * 864e5 + lb];
-      const excluded = a.$r.exclude.size + b.$r.exclude.size;
+      // NOTE: The pattern's moments that aren't windows of the rule's length: excluded, or with a
+      // length of their own (read with the dates above).
+      const skipped = ({ $r }: Recurrence, at: number) => $r.exclude.has(at) || $r.lengths?.has(at);
+      const excluded = rules.reduce(
+        (total, { $r }) => total + $r.exclude.size + ($r.lengths?.size ?? 0),
+        0
+      );
       const [arcsA, arcsB] = rules.map((rule, at) => arcsOf(rule, profiles[at]!));
 
       // NOTE: Rules on different times of the day never meet.
@@ -1210,7 +1215,10 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         ]) {
           if (own.$r.exclude.has(date.$e)) continue;
 
-          const range: Span = [date.$e - reachTheirs, date.$e + reachMine + 1];
+          // NOTE: A window with a length of its own is read to its end.
+          const window = spanOf(own, date);
+          const mine = own.$r.lengths?.has(date.$e) ? mathMax(0, window[1] - window[0]) : reachMine;
+          const range: Span = [date.$e - reachTheirs, date.$e + mine + 1];
           const pair = (reader ||= readerOf(
             rules,
             sets,
@@ -1219,7 +1227,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
             grown,
             spans
           )).firstPair(side, [date.$e, date.$e + 1], range, () =>
-            meet([spanOf(own, date)], spans(1 - side, ...range))
+            meet([window], spans(1 - side, ...range))
           );
 
           if (pair) found.push(side ? pick(pair[1][0], date.$e) : pick(date.$e, pair[1][0]));
@@ -1434,7 +1442,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
               }
 
               if (at === false) return giveUp();
-              if (!at || !(a.$r.exclude.has(at[1]) || b.$r.exclude.has(at[2]))) break;
+              if (!at || !(skipped(a, at[1]) || skipped(b, at[2]))) break;
 
               // NOTE: An excluded pair: the pairs at most `reach` after it are read (the other
               // occurrences of the windows), and the search goes on past them.

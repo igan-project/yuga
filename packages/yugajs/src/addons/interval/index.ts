@@ -278,7 +278,8 @@ declare module "yugajs" {
           ? {
               /**
                * The occurrences in a range as intervals: each starts at the occurrence and lasts
-               * the rule's `duration`. None without a `duration`, and for a range it can't read. A
+               * the rule's `duration`, or its override's. None for an occurrence without one (a
+               * rule without a `duration`, but for its overrides), and for a range it can't read. A
                * date without an offset is read in the rule's time zone, as by `next`.
                *
                * An occurrence is in when its interval overlaps the range, the same as
@@ -1342,38 +1343,47 @@ const wire = (rule: object): void => {
       const query = <yugaType.Recurrence & { $q: (date: yugaType.Parsable<Id>) => number }>this;
       const start = query.$q(from);
       const end = query.$q(to);
-      const { $a: span, $u: set } = <
+      const occurrences = <
         yugaType.Recurrence & {
           $a: [number, number] | null;
-          $u: [number, number] | null;
+          $r: { lengths?: Map<number, [number, number]> } | undefined;
+          $f: (instance: yugaType.Yuga<Id>) => number;
+          $o: (before: number, least: number) => yugaType.Yuga<Id>[];
         }
       >this;
+      const { $a: span } = occurrences;
+      // NOTE: The occurrences with a length of their own (an override's).
+      const own = occurrences.$r?.lengths;
       const result: Interval[] = [];
 
       // NOTE: An interval overlaps the range when it ends after its start (at or after, when
       // `inclusive`) and starts before its end, so the first occurrence that can is one duration
       // before the range, and a day more when it has days (they are nominal: a DST change or a
       // skipped day makes them longer than 24 hours). `NaN` (a date it can't read) ends it at once.
-      if (!span || !(start <= end)) return result;
+      if ((!span && !own) || !(start <= end)) return result;
 
-      const [days, ms] = span;
+      const [days, ms] = span ?? [0, 0];
       // NOTE: Only compared with the end of an interval, never read as a date.
       const least = start + +!inclusive;
 
       // NOTE: Not before the earliest date, a look-back of the longest duration would be unreadable.
-      for (const instance of this.iterate(
-        Math.max(-8.64e15, start - ms - (days ? (days + 1) * day : 0))
-      )) {
-        if (instance.$e > end || (instance.$e === end && !inclusive)) break;
+      const back = Math.max(-8.64e15, start - ms - (days ? (days + 1) * day : 0));
+      // NOTE: The longer ones from before the look-back go first. A rule without a duration has
+      // intervals for the occurrences with their own length only, a walk over the others could be
+      // endless.
+      const instances = !span
+        ? occurrences.$o(end + 1, least)
+        : own
+          ? (function* (list) {
+              yield* occurrences.$o(back, least);
+              yield* list;
+            })(this.iterate(back))
+          : this.iterate(back);
 
-        const next = days ? instance.add(days, "d") : instance;
-        // NOTE: The default window of an all-day occurrence ends at the start of a day.
-        const shifted = (set ? next : (<yugaType.Yuga<Id>>next).startOf("day")).$e;
+      for (const instance of instances) {
+        if (instance.$e > end || (instance.$e === end && !inclusive)) break;
         // NOTE: Not past the latest date, the end of a long duration is the end of time.
-        const finish = Math.min(
-          (shifted === shifted ? shifted : instance.$e + days * day) + ms,
-          8.64e15
-        );
+        const finish = Math.min(occurrences.$f(<yugaType.Yuga<Id>>instance), 8.64e15);
 
         if (
           finish >= least &&
