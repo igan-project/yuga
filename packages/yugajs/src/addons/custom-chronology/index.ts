@@ -1,6 +1,6 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { fieldsAt, type Writable } from "../../internal.js";
-import { propertyOf } from "../../shared/fields.js";
+import { propertyOf } from "../../shared/property-of.js";
 import { chronology } from "yugajs/addons/chronology";
 import { diff } from "yugajs/addons/diff";
 import { format as formatAddon } from "yugajs/addons/format";

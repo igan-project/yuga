@@ -11,6 +11,7 @@ import {
 } from "../../internal.js";
 import { offsetString } from "../../text.js";
 import { fieldOf } from "../../shared/fields.js";
+import type { Settings, Values } from "../../shared/set-field.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -19,6 +20,11 @@ declare module "yugajs" {
      * to 12, `day` is the day of the month and `dayOfWeek` is 1 (Monday) to 7 (Sunday).
      */
     export type UnitValues<Ids extends string = never> = Partial<Record<yuga.Unit.Of<Ids>, number>>;
+
+    /**
+     * `"monthCode"` where the factory has `yugajs/addons/chronology`, else nothing.
+     */
+    export type MonthCode<Ids extends string> = "chronology" extends Ids ? "monthCode" : never;
 
     export interface SetOptions {
       /**
@@ -53,6 +59,18 @@ declare module "yugajs" {
            */
           set(unit: yuga.Unit.Of<Ids>, value: number, options?: SetOptions): yuga.Yuga<Ids>;
           set(values: UnitValues<Ids>, options?: SetOptions): yuga.Yuga<Ids>;
+          /**
+           * The month by its code (`"M05L"` is a leap month), with `yugajs/addons/chronology`. A
+           * leap month the year lacks is constrained as Temporal does.
+           *
+           * @example
+           *   yuga("2024-03-15").chronology("hebrew").set("monthCode", "M05L");
+           */
+          set(unit: MonthCode<Ids>, value: string, options?: SetOptions): yuga.Yuga<Ids>;
+          set(
+            values: UnitValues<Ids> & Partial<Record<MonthCode<Ids>, string>>,
+            options?: SetOptions
+          ): yuga.Yuga<Ids>;
 
           /**
            * The same moment in a fixed offset from UTC, DST doesn't apply to it.
@@ -74,24 +92,23 @@ declare module "yugajs" {
 }
 
 /**
- * The index in `Wall` and the largest value of the time fields a wall clock has.
+ * The index in `Wall`, the largest value and the unit of the time fields a wall clock has.
  */
-const clock: Record<string, [index: number, max: number]> = {
-  hour: [3, 23],
-  minute: [4, 59],
-  second: [5, 59],
-  millisecond: [6, 999],
-};
+const clock: Record<string, [index: number, max: number, unit: yuga.Unit.Short]> =
+  Object.setPrototypeOf(
+    {
+      hour: [3, 23, "h"],
+      minute: [4, 59, "m"],
+      second: [5, 59, "s"],
+      millisecond: [6, 999, "ms"],
+    },
+    null
+  );
 
 /**
- * The unit of each time field, for its length.
+ * The fields that move the date within its year and month, in the order they apply.
  */
-const clockUnits: Record<string, yuga.Unit.Short> = Object.setPrototypeOf(
-  { hour: "h", minute: "m", second: "s", millisecond: "ms" },
-  null
-);
-
-type Values = Partial<Record<string, number>>;
+const dateFields = ["dayOfYear", "weekOfYear", "localeWeek", "dayOfWeek", "localeDayOfWeek"];
 
 /**
  * A value within its range: the nearest one, or `NaN` to reject it.
@@ -100,27 +117,10 @@ const limit = (value: number, min: number, max: number, reject: boolean): number
   value >= min && value <= max ? value : reject ? NaN : value < min ? min : max;
 
 /**
- * Whether the fields name the date in more than one way.
- */
-const isConflict = (v: Values): boolean => {
-  const has = (...names: string[]) => names.some((name) => v[name] !== undefined);
-  const week = has("weekOfYear", "localeWeek");
-
-  return (
-    (has("month") && has("quarter")) ||
-    (has("weekOfYear") && has("localeWeek", "localeDayOfWeek")) ||
-    (has("dayOfWeek") && has("localeDayOfWeek")) ||
-    (has("day") && has("dayOfWeek", "localeDayOfWeek")) ||
-    (week && has("month", "day", "quarter")) ||
-    (has("dayOfYear") && (week || has("month", "day", "quarter", "dayOfWeek", "localeDayOfWeek")))
-  );
-};
-
-/**
  * The fields of a plain object, `null` for anything else: another object, an unknown field, or one
  * named twice (`day` and `days`).
  */
-const valuesOf = (object: object | null): Values | null => {
+const valuesOf = (object: object | null, settings: Settings): Values | null => {
   // NOTE: A serialized Firestore timestamp (`{ seconds, nanoseconds }`) has no values by unit.
   if (
     !object ||
@@ -132,7 +132,8 @@ const valuesOf = (object: object | null): Values | null => {
   const values: Values = {};
 
   for (const key of Object.keys(object)) {
-    const name = fieldOf(key);
+    // NOTE: A field of an addon that is no unit (`monthCode`) is named as it is.
+    const name = fieldOf(key) ?? (key in settings ? key : null);
 
     if (!name || name in values) return null;
 
@@ -146,7 +147,11 @@ const valuesOf = (object: object | null): Values | null => {
  * Adds `set` and `utcOffset(value)`. `yugajs/addons/setters`.
  */
 export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "setters">(
-  (_, { prototype, create }) => {
+  (_, { prototype, create }, { $ }) => {
+    // NOTE: An addon with a field of its own says how it is set (`shared/set-field.ts`), in
+    // whatever order the addons are installed in.
+    const settings = ((<{ settings?: Settings }>(<unknown>$)).settings ??= Object.create(null));
+
     const derive = (
       instance: yuga.Yuga,
       epoch: number,
@@ -167,21 +172,26 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
         instance.$k
       );
 
-    const movedBy = (date: yuga.Yuga, days: number): yuga.Yuga =>
-      create(date.$e + days * 864e5, "UTC", date.$l, date.$k);
-
     /**
      * Writes the date the values name in the wall clock of the instance, `false` when there's none.
      */
     const setDate = (instance: yuga.Yuga, wall: number[], v: Values, reject: boolean): boolean => {
       const calendar = hasCalendar(instance);
-      const { year, month, day, quarter, dayOfYear, dayOfWeek, localeDayOfWeek } = v;
+      const { year, month, quarter, monthCode, dayOfYear } = v;
+      let { day } = v;
       let [y, M, D] = <[number, number, number]>wall;
+
+      // NOTE: Fields that name one part of the date twice. The addons check their own.
+      if (
+        (month !== undefined && quarter !== undefined) ||
+        (day !== undefined && v["dayOfWeek"] !== undefined)
+      )
+        return false;
 
       if (year !== undefined) {
         // NOTE: Another calendar's month keeps its code in another year (a leap month), as `add`
         // moves it.
-        if (calendar && month === undefined && quarter === undefined && year !== y) {
+        if (calendar && (month ?? quarter ?? monthCode) === undefined && year !== y) {
           const moved = instance.add(year - y, "year");
 
           if (!moved.$v) return false;
@@ -206,78 +216,52 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
 
       if (month !== undefined) M = month - 1;
 
-      if (dayOfYear !== undefined) {
-        const first = dateOn(instance, y, 0, 1);
-        const length = Math.round((dateOn(instance, y + 1, 0, 1).$e - first.$e) / 864e5) || 366;
-        const date = wallOf(movedBy(first, limit(dayOfYear, 1, length, reject) - 1));
+      if (monthCode !== undefined) {
+        const date = settings["monthCode"]!(dateOn(instance, y, 0, 1), monthCode, v, reject);
 
-        [y, M, D] = [date[0], date[1], date[2]];
-      } else {
-        // NOTE: A date past the ends of the range has no month or year to measure, it isn't
-        // constrained. Every calendar has 12 months and its months 5 days.
-        if (M !== wall[1] || y !== wall[0] || day !== undefined) {
-          const months = calendar && M > 11 ? dateOn(instance, y + 1, 0, 0).month || Infinity : 12;
+        if (!date) return false;
 
-          M = limit(M + 1, 1, months, reject) - 1;
-
-          const to = day ?? D;
-          const days = !calendar
-            ? daysInMonth(y, M)
-            : to > 5
-              ? dateOn(instance, y, M + 1, 0).day || Infinity
-              : to;
-
-          D = limit(to, 1, days, reject);
-        }
+        M = date.month - 1;
       }
 
-      const field = v["weekOfYear"] !== undefined ? "weekOfYear" : "localeWeek";
-      let week = v[field];
+      // NOTE: The day of the year replaces the month and day, any day of the month will do.
+      if (dayOfYear !== undefined) D = day = 1;
 
-      if (week !== undefined || dayOfWeek !== undefined || localeDayOfWeek !== undefined) {
-        let date = dateOn(instance, y, M, D);
+      // NOTE: A date past the ends of the range has no month or year to measure, it isn't
+      // constrained. Every calendar has 12 months and its months 5 days.
+      if (M !== wall[1] || y !== wall[0] || day !== undefined) {
+        const months = calendar && M > 11 ? dateOn(instance, y + 1, 0, 0).month || Infinity : 12;
 
-        if (week !== undefined) {
-          const at = <number>(<Values>(<unknown>date))[field];
-          const read = (to: number) =>
-            <number>(<Values>(<unknown>movedBy(date, (to - at) * 7)))[field];
+        M = limit(M + 1, 1, months, reject) - 1;
 
-          // NOTE: No year has 60 weeks. Past the last one is a week of the next year, one less
-          // until it's the year's.
-          week = Math.min(week, 60);
+        const to = day ?? D;
+        const days = !calendar
+          ? daysInMonth(y, M)
+          : to > 5
+            ? dateOn(instance, y, M + 1, 0).day || Infinity
+            : to;
 
-          if (read(week) !== week) {
-            if (reject) return false;
-
-            while (week > 1 && read(week) !== week) week--;
-          }
-
-          date = movedBy(date, (week - at) * 7);
-        }
-
-        if (dayOfWeek !== undefined) {
-          let days = limit(dayOfWeek, 1, 7, reject) - date.dayOfWeek;
-
-          // NOTE: With a locale's week, the day of that week.
-          if (field === "localeWeek" && v[field] !== undefined) {
-            const at = (<Values>(<unknown>date))["localeDayOfWeek"]! - 1;
-
-            days = ((((at + days) % 7) + 7) % 7) - at;
-          }
-
-          date = movedBy(date, days);
-        }
-
-        if (localeDayOfWeek !== undefined)
-          date = movedBy(
-            date,
-            limit(localeDayOfWeek, 1, 7, reject) - (<Values>(<unknown>date))["localeDayOfWeek"]!
-          );
-
-        if (!date.$v) return false;
-
-        [y, M, D] = <[number, number, number]>(<unknown>wallOf(date));
+        D = limit(to, 1, days, reject);
       }
+
+      let date: yuga.Yuga | undefined;
+
+      for (const name of dateFields) {
+        if (v[name] === undefined) continue;
+
+        date ??= dateOn(instance, y, M, D);
+
+        const next: yuga.Yuga | null =
+          name === "dayOfWeek"
+            ? date.add(limit(v[name]!, 1, 7, reject) - date.dayOfWeek, "day")
+            : settings[name]!(date, v[name]!, v, reject);
+
+        if (!next?.$v) return false;
+
+        date = next;
+      }
+
+      if (date) [y, M, D] = <[number, number, number]>(<unknown>wallOf(date));
 
       wall[0] = y;
       wall[1] = M;
@@ -300,11 +284,19 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       if (!names.length) return instance;
 
       for (const name of names) {
+        // NOTE: A field of an addon the factory lacks is none of the instance's.
+        if (!(name in instance)) return invalid(instance);
+
+        // NOTE: The month code is text, its addon reads it.
+        if (name === "monthCode") {
+          isDated = true;
+          continue;
+        }
+
         // NOTE: A bigint is its number.
         const value = toNumber(values[name]);
 
-        // NOTE: A field of an addon the factory lacks is none of the instance's.
-        if (!Number.isInteger(value) || !(name in instance)) return invalid(instance);
+        if (!Number.isInteger(value)) return invalid(instance);
 
         values[name] = value;
 
@@ -318,7 +310,7 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
         }
       }
 
-      if (isDated && (isConflict(values) || !setDate(instance, wall, values, reject)))
+      if (isDated && !setDate(instance, wall, values, reject))
         return invalid(instance);
 
       const us = limit(values["microsecond"] ?? instance.microsecond, 0, 999, reject);
@@ -343,22 +335,24 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
 
         // NOTE: A `String` object has its methods, it is a unit.
         if (typeof unit === "object" && !(<{ toLowerCase?: unknown } | null>unit)?.toLowerCase) {
-          const values = valuesOf(unit);
+          const values = valuesOf(unit, settings);
 
           return values ? setAll(this, values, <yuga.SetOptions | undefined>value) : invalid(this);
         }
 
-        const name = fieldOf(<string>(<unknown>unit));
+        const name =
+          fieldOf(<string>(<unknown>unit)) ??
+          (<string>(<unknown>unit) in settings ? <string>(<unknown>unit) : null);
 
         if (!name) return invalid(this);
 
         // NOTE: perf, a whole number of a time field inside one offset window moves the epoch by the
         // difference, the same as the wall clock (the instance's offset is kept).
-        const short = clockUnits[name];
+        const time = clock[name];
 
-        if (short) {
+        if (time) {
           const number = toNumber(<number>value);
-          const [, max] = clock[name]!;
+          const [, max, short] = time;
 
           if (number >>> 0 === number && number <= max) {
             const epoch = this.$e + (number - (<Values>(<unknown>this))[name]!) * lengths[short]!;

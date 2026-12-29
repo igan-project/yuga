@@ -2,6 +2,12 @@ import { defineAddon, type yuga, type Addon } from "yugajs";
 import { format } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
 import { weekOfYear, weekYear, yearStartOf } from "../../shared/week-year.js";
+import {
+  localeDayOfWeekSetting,
+  localeWeekSetting,
+  settingsOf,
+  weekOfYearSetting,
+} from "../../shared/set-field.js";
 
 type Instance = yuga.Yuga;
 
@@ -153,6 +159,12 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     // NOTE: A `weekOfYear` another addon installed first stays (`yugajs/addons/periods`'s: custom
     // weeks).
+    const settings = settingsOf($);
+
+    settings["weekOfYear"] = weekOfYearSetting;
+    settings["localeWeek"] = localeWeekSetting;
+    settings["localeDayOfWeek"] = localeDayOfWeekSetting;
+
     if (!("weekOfYear" in Class.prototype))
       field("weekOfYear", (instance) => weekOfYear(instance, 1, 4));
 

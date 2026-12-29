@@ -4,7 +4,8 @@ import { locales } from "yugajs/addons/locales";
 import { format as formatAddon } from "yugajs/addons/format";
 import { dayOf, isoOf } from "./days.js";
 import { intlName, intlTag } from "../locales/intl-name.js";
-import { propertyOf } from "../../shared/fields.js";
+import { propertyOf } from "../../shared/property-of.js";
+import { settingsOf } from "../../shared/set-field.js";
 
 const { abs: mathAbs, min: mathMin, trunc: mathTrunc } = Math;
 
@@ -1347,6 +1348,40 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return `M${String(month).padStart(2, "0")}`;
       },
     });
+
+    // NOTE: `set`'s month code, from the first day of the year: the first day of its month. A leap
+    // month the year lacks is the one Temporal's `"constrain"` takes, Adar (`M06`) for Adar I.
+    settingsOf(factory.$)["monthCode"] = (first, value, values, reject) => {
+      const code = String(value);
+      const common =
+        !reject && /L$/.test(code)
+          ? code === "M05L" && first.calendarId === "hebrew"
+            ? "M06"
+            : code.slice(0, -1)
+          : "";
+      let found: Instance | null = null;
+
+      for (
+        let date = first;
+        date.year === first.year;
+        date = date.add(1, "month")
+      ) {
+        const { monthCode } = <Instance & { monthCode: string }>date;
+
+        if (monthCode === common) found = date;
+        if (monthCode === code) {
+          found = date;
+          break;
+        }
+      }
+
+      const { month, quarter } = values;
+
+      // NOTE: A month given with the code has to be the same one.
+      return quarter === undefined && (month === undefined || month === found?.month)
+        ? found
+        : null;
+    };
 
     // NOTE: The one the class had: ISO's, or another addon's.
     const daysInMonth = <PropertyDescriptor>propertyOf(prototype, "daysInMonth");

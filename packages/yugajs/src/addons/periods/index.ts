@@ -5,7 +5,8 @@ import { setters } from "yugajs/addons/setters";
 import { weekOfYear } from "../../shared/week-year.js";
 import { wallOf, fieldsAt, hasCalendar, type Writable } from "../../internal.js";
 import { dayOf, isoOf } from "./days.js";
-import { propertyOf } from "../../shared/fields.js";
+import { propertyOf } from "../../shared/property-of.js";
+import { settingsOf, weekOfYearSetting } from "../../shared/set-field.js";
 
 type Instance = yugaType.Yuga;
 type WithPeriods = yugaType.Yuga<Id>;
@@ -711,6 +712,8 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     // NOTE: An instance without periods has the ISO week of `yugajs/addons/weeks`, read from the
     // shared helper: `weeks` is not a dependency. `weeks` installed later keeps this one.
+    settingsOf(factory.$)["weekOfYear"] = weekOfYearSetting;
+
     Object.defineProperty(prototype, "weekOfYear", {
       configurable: true,
       get(this: Instance): number {

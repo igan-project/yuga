@@ -158,7 +158,9 @@ type Id = "inputs" | "setters";
  * NOTE: Plain objects only, the same as Day.js (the handlers of `Object`): `Temporal` values, dates
  * and instances aren't.
  *
- * NOTE: The keys are `toObject`'s: `day` is the day of the month and months are from 1.
+ * NOTE: The keys are `toObject`'s: `day` is the day of the month and months are from 1. A month or
+ * day past the end is the last one (`{ month: 1, day: 32 }` is January 31st), as `set` constrains
+ * it, below 1 is invalid. Arrays the same.
  */
 export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefined, Id>(
   (_, Class, factory) => {
@@ -190,7 +192,9 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
         // NOTE: A month or day below 1 is none, as Temporal's. Months are from 0 inside.
         if (wall[1]! < 1 || wall[2]! < 1) return NaN;
 
-        wall[1] = wall[1]! - 1;
+        // NOTE: Past the end is the last one, as `set` constrains it.
+        wall[1] = Math.min(wall[1]!, 12) - 1;
+        wall[2] = Math.min(wall[2]!, factory.$.daysInMonth(wall[0]!, wall[1]));
 
         return factory.$.fromWall(wall, timeZone);
       },
@@ -253,11 +257,16 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
 
         (<{ $n?: number }>config).$n = finer - carry * 1e6;
 
+        // NOTE: A month or day past the end is the last one, as `set` constrains it.
+        const Y = year || now()[0]!;
+        const M = month! >= 1 ? Math.min(month!, 12) - 1 : !year && !day ? now()[1]! : 0;
+        const D = day || (!year && !(month! >= 1) ? now()[2]! : 1);
+
         return factory.$.fromWall(
           [
-            year || now()[0]!,
-            month! >= 1 ? month! - 1 : !year && !day ? now()[1]! : 0,
-            day || (!year && !(month! >= 1) ? now()[2]! : 1),
+            Y,
+            M,
+            Math.min(D, factory.$.daysInMonth(Y, M)),
             values["h"] || 0,
             values["m"] || 0,
             values["s"] || 0,

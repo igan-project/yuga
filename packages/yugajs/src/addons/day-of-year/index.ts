@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { dayOfYearSetting, settingsOf } from "../../shared/set-field.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -34,6 +35,8 @@ const monthStart = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
  */
 export const dayOfYear: Addon<undefined, "dayOfYear"> = defineAddon<undefined, "dayOfYear">(
   (_, Class, { $ }) => {
+    settingsOf($)["dayOfYear"] = dayOfYearSetting;
+
     Object.defineProperty(Class.prototype, "dayOfYear", {
       configurable: true,
       get(this: yuga.Yuga): number {
