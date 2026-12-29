@@ -358,9 +358,14 @@ export const rewriteFields = ({
   /**
    * Puts `next` where `path` is, `x.month() + 1` is the property itself.
    */
-  const put = (path: ASTPath<Node>, next: Loose): void => {
-    const parent: Loose = path.parent.node;
+  const put = (at: ASTPath<Node>, next: Loose): void => {
+    let path = at;
     next.comments = (path.node as Loose).comments;
+    // NOTE: `d.month()!` would be `d.month - 1!`, and what is read is never missing.
+    while ((path.parent.node as Loose).type === "TSNonNullExpression") {
+      path = path.parent;
+    }
+    const parent: Loose = path.parent.node;
     change();
     if (
       next.type === "BinaryExpression" &&
@@ -371,7 +376,12 @@ export const rewriteFields = ({
       parent.left === path.node &&
       numberOf(parent.right) === 1
     ) {
-      next.left.comments = parent.comments;
+      next.left.comments = [
+        ...(parent.comments ?? []),
+        ...(parent.right.comments ?? []).map((comment: Loose) =>
+          j.commentBlock(comment.value, false, true)
+        ),
+      ];
       path.parent.replace(next.left);
       return;
     }
