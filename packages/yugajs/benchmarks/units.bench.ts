@@ -69,7 +69,7 @@ describe("Units", () => {
     "set",
     compare(
       {
-        yugajs: () => yugaDate.set("month", 1),
+        yugajs: () => yugaDate.set("month", 2),
         dayjs: () => dayjsDate.month(0),
         luxon: () => luxonDate.set({ month: 1 }),
         // NOTE: moment is mutable, clone to match the immutable libraries.
@@ -234,7 +234,7 @@ describe("Units", () => {
   test(
     "set the year at the end of February",
     compare({
-      yugajs: () => yugaEnd.set("month", 2).set("year", 2023),
+      yugajs: () => yugaEnd.set("month", 3).set("year", 2023),
       dayjs: () => dayjsEnd.month(1).year(2023),
       luxon: () => luxonEnd.set({ month: 2 }).set({ year: 2023 }),
       moment: () => momentEnd.clone().month(1).year(2023),
@@ -477,7 +477,7 @@ describe("Units", () => {
     "month(1) on January 31st (clamp)",
     compare(
       {
-        yugajs: () => yugaEnd.set("month", 2),
+        yugajs: () => yugaEnd.set("month", 3),
         dayjs: () => dayjsEnd.month(1),
         luxon: () => luxonEnd.set({ month: 2 }),
         moment: () => momentEnd.clone().month(1),
