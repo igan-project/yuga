@@ -1454,6 +1454,69 @@ describe("Setting and moving", () => {
 type Instance = ReturnType<typeof yuga>;
 
 /**
+ * The rules of the calendars whose months are counted here: the day (since 1970-01-01) of the first
+ * of a month (0 to 11) and the month's days, and the years that are Temporal's instead (yuga's own,
+ * see `arithmetic`).
+ */
+type Rule = {
+  isTemporal: (year: number) => boolean;
+  start: (year: number, month: number) => number;
+  length: (year: number, month: number) => number;
+};
+
+// NOTE: The leap days before a year: 11 in 30 years (tabular Islamic), 8 in 33 (Persian).
+const islamicLeaps = (year: number): number => Math.floor((3 + 11 * year) / 30);
+const persianLeaps = (year: number): number => Math.floor((8 * year + 21) / 33);
+
+const rules: Partial<Record<string, Rule>> = {
+  "islamic-umalqura": {
+    isTemporal: (year) => year > 1299 && year < 1602,
+    start: (year, month) =>
+      -492_148 + 354 * (year - 1) + islamicLeaps(year) + Math.ceil(29.5 * month),
+    length: (year, month) =>
+      month < 11 ? 30 - (month % 2) : 29 + islamicLeaps(year + 1) - islamicLeaps(year),
+  },
+  persian: {
+    isTemporal: (year) => year > 1501,
+    start: (year, month) =>
+      -492_268 +
+      365 * (year - 1) +
+      persianLeaps(year) +
+      31 * Math.min(month, 6) +
+      30 * Math.max(month - 6, 0),
+    length: (year, month) =>
+      month < 6 ? 31 : month < 11 ? 30 : 29 + persianLeaps(year + 1) - persianLeaps(year),
+  },
+};
+
+/**
+ * The ISO date of months added by a calendar's rule: the same day of the month (the month's last
+ * where it's shorter) exactly `months` months on.
+ *
+ * NOTE: Not Temporal's `add`: far from today WebKit's moves by another number of months (in Umm
+ * al-Qura, from -167465-09-30, 3 months give -167464-01-30, four months on).
+ */
+const addedByRule = (
+  rule: Rule,
+  instance: Instance,
+  months: number
+): { year: number; month: number; day: number } => {
+  const total = instance.year * 12 + instance.month - 1 + months;
+  const year = Math.floor(total / 12);
+  const month = total - year * 12;
+
+  if (rule.isTemporal(year))
+    return Temporal.PlainDate.from({
+      calendar: instance.calendarId!,
+      year,
+      month: month + 1,
+      day: instance.day,
+    }).withCalendar("iso8601");
+
+  return isoOfDays(rule.start(year, month) + Math.min(instance.day, rule.length(year, month)) - 1);
+};
+
+/**
  * The epochs of Temporal's `add` of months to an instance in a calendar (`"constrain"`), and of the
  * same date set with the instance's offset preferred (`with`), `NaN` where Temporal throws.
  *
@@ -1463,10 +1526,15 @@ type Instance = ReturnType<typeof yuga>;
 const addedByTemporal = (instance: Instance, months: number): number[] => {
   try {
     const zoned = zonedOf(+instance, instance.timeZoneId!, <base.Chronology>instance.calendarId);
-    const { year, month, day } = zoned.toPlainDate().add({ months });
+    // NOTE: A calendar with a rule is set in the ISO calendar, on a date found without the engine's
+    // `add`.
+    const rule = rules[instance.calendarId!];
+    const date = rule ? addedByRule(rule, instance, months) : zoned.toPlainDate().add({ months });
+    const from = rule ? zoned.withCalendar("iso8601") : zoned;
+    const { year, month, day } = date;
     const at = (offset: "ignore" | "prefer") => {
       try {
-        return zoned.with({ year, month, day }, { offset }).epochMilliseconds;
+        return from.with({ year, month, day }, { offset }).epochMilliseconds;
       } catch {
         return NaN;
       }
