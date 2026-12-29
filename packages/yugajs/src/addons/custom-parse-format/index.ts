@@ -514,7 +514,8 @@ const fromMatch = (
       wall[6] = +digits.slice(0, 3);
       (<{ $n?: number }>config).$n = +digits.slice(3);
     } else if (at !== undefined) {
-      wall[at] = value;
+      // NOTE: There is no year `-000000` (`-0`), whichever token reads it.
+      wall[at] = at === 0 && Object.is(value, -0) ? NaN : value;
     } else if (token === "X" || token === "x") {
       // NOTE: Epoch milliseconds out of range are invalid, the same as a number parsable. The other
       // tokens are still read, an offset after it (`X Z`) is kept.

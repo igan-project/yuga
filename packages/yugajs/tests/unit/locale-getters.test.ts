@@ -152,7 +152,11 @@ describe("The lazy getters of Intl locales", () => {
 
       const first = value[key];
 
-      expect(Object.getOwnPropertyDescriptor(value, key)!.get).toBeUndefined();
+      // NOTE: The names in a date stay an accessor, a locale that inherits it can have its own.
+      const kept = Object.getOwnPropertyDescriptor(value, key)!;
+
+      expect("value" in kept).toBe(!key.startsWith("$"));
+      expect(!!kept.get).toBe(key.startsWith("$"));
       expect(value[key]).toBe(first);
     }
   });

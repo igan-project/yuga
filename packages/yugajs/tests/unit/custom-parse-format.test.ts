@@ -810,3 +810,14 @@ describe("fractions of up to nine digits", () => {
     expect(nano.utc("10:00:00.1234", ["HH:mm:ss.SSSS", "HH"]).microsecond()).toBe(400);
   });
 });
+
+describe("The year -000000", () => {
+  it.each([
+    ["-000000-01-01", "YYYY-MM-DD"],
+    ["-000000-01-01", "Y-MM-DD"],
+    ["-0-01-01", "Y-MM-DD"],
+  ])("is invalid in %s as %s", (text, format) => {
+    expect(yuga.utc(text, format).isValid()).toBe(false);
+    expect(yuga.utc(text, format, true).isValid()).toBe(false);
+  });
+});
