@@ -18,6 +18,7 @@ import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
+import { utcOffsetOf } from "./helpers.js";
 
 const yuga = base.with(
   bounds,
@@ -129,12 +130,12 @@ const convertsTo = (epoch: number, zone: string) => {
     expect(instance.$z).toBe(expected.timeZoneId);
     expect(instance.timeZoneId).toBe(expected.timeZoneId);
     expect(fieldsOf(instance)).toEqual(temporalFieldsOf(expected));
-    expect(instance.utcOffset()).toBe(Math.round(expected.offsetNanoseconds / 9e11) * 15);
+    expect(utcOffsetOf(instance)).toBe(Math.round(expected.offsetNanoseconds / 9e11) * 15);
     expect(instance.format("YYYY-MM-DDTHH:mm:ss.SSS")).toBe(
       expected.toPlainDateTime().toString({ fractionalSecondDigits: 3 })
     );
     // NOTE: Offsets that aren't whole quarters of an hour are rounded, see below.
-    expect(instance.format("Z")).toBe(offsetOf(instance.utcOffset()));
+    expect(instance.format("Z")).toBe(offsetOf(utcOffsetOf(instance)));
   }
 };
 
@@ -227,7 +228,7 @@ describe("Temporal", () => {
       expect(
         local.format() + utc.format("Z") + local.diff(utc, "d") + local.add(1, "M").D
       ).toBeTypeOf("string");
-      expect(local.utcOffset() + local.unix()).toBeTypeOf("number");
+      expect(utcOffsetOf(local) + local.unix()).toBeTypeOf("number");
       expect(local.toISOString() + local.toString() + utc.toUTCString()).toBeTypeOf("string");
 
       for (const result of results) expect(result.isValid()).toBe(true);
@@ -447,7 +448,7 @@ describe("Temporal", () => {
         "2024-10-27T02:30:00+02:00[Europe/Berlin]"
       );
       expect(berlin.offset).toBe("+01:00");
-      expect(berlin.set("hour", 3).utcOffset()).toBe(120);
+      expect(utcOffsetOf(berlin.set("hour", 3))).toBe(120);
       expect(berlin.isSame(berlin.set("hour", 23), "day")).toBe(true);
     });
 
@@ -493,7 +494,7 @@ describe("Temporal", () => {
             const expected = at(epoch + delta, zone);
 
             expect(fieldsOf(instance)).toEqual(temporalFieldsOf(expected));
-            expect(instance.utcOffset()).toBe(Math.round(expected.offsetNanoseconds / 9e11) * 15);
+            expect(utcOffsetOf(instance)).toBe(Math.round(expected.offsetNanoseconds / 9e11) * 15);
             // NOTE: Created from an epoch, without a cached `$T`.
             expect(fieldsOf(Yuga.create(epoch + delta, zone))).toEqual(temporalFieldsOf(expected));
           }
@@ -882,7 +883,7 @@ describe("Caches", () => {
 
     for (const result of results) {
       expect(fieldsOf(result).every(Number.isInteger)).toBe(true);
-      expect(result.utcOffset() + result.weekOfYear + result.quarter).toBeTypeOf("number");
+      expect(utcOffsetOf(result) + result.weekOfYear + result.quarter).toBeTypeOf("number");
       expect(result.format("YYYY-MM-DD HH:mm Z")).toBeTypeOf("string");
     }
   });
@@ -957,7 +958,7 @@ describe("Caches", () => {
         const instance = Yuga.create(epoch, expected.timeZoneId);
 
         expect(fieldsOf(instance)).toEqual(temporalFieldsOf(expected));
-        expect(instance.utcOffset()).toBe(Math.round(expected.offsetNanoseconds / 9e11) * 15);
+        expect(utcOffsetOf(instance)).toBe(Math.round(expected.offsetNanoseconds / 9e11) * 15);
       }
     }
   );
@@ -1070,10 +1071,10 @@ describe("Fast paths", () => {
         // to 15 minutes.
         const offset = instance.$z ? exact : Math.trunc(exact / 6e10) * 6e10;
 
-        expect(instance.utcOffset()).toBe(-Math.round(-offset / 9e11) * 15 + 0);
+        expect(utcOffsetOf(instance)).toBe(-Math.round(-offset / 9e11) * 15 + 0);
       }
     }
-    for (const instance of instancesOf(NaN)) expect(instance.utcOffset()).toBeNaN();
+    for (const instance of instancesOf(NaN)) expect(utcOffsetOf(instance)).toBeNaN();
   });
 
   it("should format toString in time zones from the cached offset", () => {

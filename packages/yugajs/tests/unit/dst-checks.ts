@@ -2,6 +2,7 @@ import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { utcOffsetOf } from "./helpers.js";
 
 /**
  * DST property checks against Temporal, shared by `dst.test.ts` (time zones other than the
@@ -152,7 +153,7 @@ const checkInstant = (context: Context, zone: Zone, epoch: number, other: Zone):
     zoned.second,
     zoned.millisecond,
   ]);
-  expect(instance.utcOffset()).toBe(minutes);
+  expect(utcOffsetOf(instance)).toBe(minutes);
   expect(instance.format("Z")).toBe(
     `${minutes < 0 ? "-" : "+"}${String(Math.floor(absolute / 60)).padStart(2, "0")}:${String(absolute % 60).padStart(2, "0")}`
   );

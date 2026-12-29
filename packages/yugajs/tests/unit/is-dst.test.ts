@@ -5,7 +5,7 @@ import { fc, test } from "@fast-check/vitest";
 import moment from "moment-timezone";
 import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
-import { isNode, useDateBackedZone, useSystemZone } from "./helpers.js";
+import { utcOffsetOf, isNode, useDateBackedZone, useSystemZone } from "./helpers.js";
 
 const yuga = base.with(isDST, setters);
 
@@ -172,12 +172,12 @@ describe("isDST", () => {
       // its own copy of the tz database, a release apart), and where the offsets of January and June
       // are the same on the instance's day as on the 15th (see the test above).
       fc.pre(
-        instance.utcOffset() === expected.utcOffset() &&
+        utcOffsetOf(instance) === expected.utcOffset() &&
           [0, 5].every(
             (month) =>
               expected.clone().month(month).utcOffset() ===
                 middleOf(expected.year(), month, zone) &&
-              yuga.tz(Date.UTC(instance.year, month, 15, 12), zone).utcOffset() ===
+              utcOffsetOf(yuga.tz(Date.UTC(instance.year, month, 15, 12), zone)) ===
                 middleOf(expected.year(), month, zone)
           )
       );

@@ -33,7 +33,7 @@ import {
   onTestFinished,
   vi,
 } from "vitest";
-import { isNode } from "./helpers.js";
+import { utcOffsetOf, isNode } from "./helpers.js";
 
 const yuga = base.with(customParseFormat, inputs, diff, locales, bounds, conversions, weeks);
 
@@ -1138,7 +1138,7 @@ describe("Time zones", () => {
       expect(+instance).toBe(expected.epochMilliseconds);
       expect(instance.timeZoneId).toBe(zone);
       expect(instance.hour).toBe(expected.hour);
-      expect(instance.utcOffset()).toBe(Math.round(expected.offsetNanoseconds / 9e11) * 15);
+      expect(utcOffsetOf(instance)).toBe(Math.round(expected.offsetNanoseconds / 9e11) * 15);
       expect(instance.format()).toBe(
         `${expected.toPlainDateTime().toString({ smallestUnit: "second" })}${zone === "UTC" ? "Z" : expected.offset.slice(0, 6)}`
       );
@@ -1234,7 +1234,7 @@ describe("Time zones", () => {
     expect(yuga(null).tz("Asia/Tokyo").isValid()).toBe(false);
     expect(yuga(null).tz("Asia/Tokyo", true).isValid()).toBe(false);
     expect(yuga.tz(null, "Asia/Tokyo").isValid()).toBe(false);
-    expect(yuga(null).tz("Asia/Tokyo").utcOffset()).toBeNaN();
+    expect(utcOffsetOf(yuga(null).tz("Asia/Tokyo"))).toBeNaN();
   });
 
   it("should read offsets in a time zone", () => {

@@ -252,3 +252,15 @@ export const parentPack = (
   tag: string,
   serves: string
 ): { kind: string; tag: string; serves: string } => ({ kind: "words", tag, serves });
+
+/**
+ * The offset in minutes, rounded to 15 minutes as Day.js's `utcOffset()`, `NaN` when invalid.
+ */
+export const utcOffsetOf = ({ offset }: { offset: string | null }): number => {
+  if (offset === null) return NaN;
+
+  const [hours = 0, minutes = 0, seconds = 0] = offset.slice(1).split(":").map(Number);
+  const total = (offset.startsWith("-") ? -1 : 1) * (hours * 3600 + minutes * 60 + seconds);
+
+  return -Math.round(-total / 900) * 15 + 0;
+};

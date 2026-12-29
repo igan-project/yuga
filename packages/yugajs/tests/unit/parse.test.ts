@@ -12,7 +12,7 @@ import moment from "moment";
 import "moment/locale/es.js";
 import "moment/locale/fr.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkRatio, useSystemZone } from "./helpers.js";
+import { utcOffsetOf, checkRatio, useSystemZone } from "./helpers.js";
 
 const yuga = base.with(locales, customParseFormat, inputs, lenientParse);
 // NOTE: The class of the factory's instances, the root class has none of its addons.
@@ -298,7 +298,7 @@ describe("Plain inputs", () => {
       const zoned = instant.toZonedDateTimeISO(system);
 
       expect(+yuga(instant)).toBe(instant.epochMilliseconds);
-      expect([yuga(instant).format("YYYY-MM-DD HH:mm:ss.SSS"), yuga(instant).utcOffset()]).toEqual([
+      expect([yuga(instant).format("YYYY-MM-DD HH:mm:ss.SSS"), utcOffsetOf(yuga(instant))]).toEqual([
         `${zoned.toPlainDate()} ${zoned.toPlainTime().toString({ fractionalSecondDigits: 3 })}`,
         zoned.offsetNanoseconds / 6e10,
       ]);

@@ -10,6 +10,7 @@ import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
 import { describe, expect, it } from "vitest";
+import { utcOffsetOf } from "./helpers.js";
 
 const yuga = base.with(setters, weeks, format, locales);
 const at = (text: string) => yuga.utc(text);
@@ -175,9 +176,9 @@ describe("utcOffset(offset, keepLocalTime?)", () => {
 
         expect([value, keep, mine.format()]).toEqual([value, keep, offsetFormat(zoned)]);
         expect(mine.valueOf()).toBe(zoned.epochMilliseconds);
-        expect(mine.utcOffset()).toBe(minutes);
+        expect(utcOffsetOf(mine)).toBe(minutes);
         expect(mine.isUTC()).toBe(theirs.isUTC());
-        expect(mine.utcOffset()).toBe(theirs.utcOffset());
+        expect(utcOffsetOf(mine)).toBe(theirs.utcOffset());
       }
     }
   });
@@ -234,7 +235,7 @@ describe("utcOffset(offset, keepLocalTime?)", () => {
   });
 
   it("should keep the getter", () => {
-    expect(yuga("2024-05-15T10:00:00Z").utcOffset()).toBe(
+    expect(utcOffsetOf(yuga("2024-05-15T10:00:00Z"))).toBe(
       Temporal.Instant.from("2024-05-15T10:00:00Z").toZonedDateTimeISO(system()).offsetNanoseconds /
         6e10
     );
@@ -245,7 +246,7 @@ describe("utcOffset(offset, keepLocalTime?)", () => {
 
   it("should be invalid when invalid", () => {
     expect(yuga(NaN).utcOffset(-240).isValid()).toBe(false);
-    expect(yuga(NaN).utc().utcOffset()).toBeNaN();
+    expect(utcOffsetOf(yuga(NaN).utc())).toBeNaN();
   });
   it("should set a fixed offset, from minutes, hours or a string", () => {
     const instance = yuga.utc("2024-05-15T10:20:30.040");

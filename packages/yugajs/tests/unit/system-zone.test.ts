@@ -8,7 +8,7 @@ import { preciseDiff } from "@/addons/precise-diff/index.js";
 import { periods } from "@/addons/periods/index.js";
 import moment from "moment";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
+import { utcOffsetOf, stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
 
 const yuga = base.with(parseZone, periods, recurrence, isDST, lenientParse, preciseDiff);
 
@@ -122,7 +122,7 @@ describe("System time zone fields", () => {
             instance.second,
             instance.millisecond,
             instance.dayOfWeek % 7,
-            epoch < 0 ? 0 : instance.utcOffset(),
+            epoch < 0 ? 0 : utcOffsetOf(instance),
           ],
           `${timeZone} ${epoch}`
         ).toEqual([
@@ -174,7 +174,7 @@ describe("An unknown system time zone", () => {
 
     expect(instance.hour).toBe(+text.slice(11, 13));
     expect(instance.format()).toBe(text);
-    expect(yuga("2024-05-15T10:00").utcOffset()).toBe(0 - offset);
+    expect(utcOffsetOf(yuga("2024-05-15T10:00"))).toBe(0 - offset);
   });
 });
 
@@ -223,7 +223,7 @@ describe("A system time zone Date has the rules of", () => {
         const instance = yuga(epoch);
         const wall = new Date(epoch - offsetAt(epoch) * 6e4);
 
-        expect([epoch, instance.hour, instance.day, instance.utcOffset()], `${epoch}`).toEqual([
+        expect([epoch, instance.hour, instance.day, utcOffsetOf(instance)], `${epoch}`).toEqual([
           epoch,
           wall.getUTCHours(),
           wall.getUTCDate(),

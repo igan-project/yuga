@@ -6,7 +6,7 @@ import { weeks } from "@/addons/weeks/index.js";
 import { yuga as base } from "@/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { describe, expect, it } from "vitest";
-import { useSystemZone } from "./helpers.js";
+import { utcOffsetOf, useSystemZone } from "./helpers.js";
 
 const yuga = base.with(weeks, customParseFormat, chronology, recurrence, localizedFormat, diff);
 
@@ -155,7 +155,7 @@ describe("Format", () => {
         expect([input, calendar, other.offset, other.weekOfYear, other.format("HH:mm Z")]).toEqual([
           input,
           calendar,
-          iso.utcOffset(),
+          utcOffsetOf(iso),
           iso.weekOfYear,
           iso.format("HH:mm Z"),
         ]);

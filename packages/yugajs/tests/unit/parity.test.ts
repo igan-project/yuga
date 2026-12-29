@@ -10,7 +10,7 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc.js";
 import moment from "moment";
 import { describe, expect, it, vi } from "vitest";
-import { useSystemZone } from "./helpers.js";
+import { utcOffsetOf, useSystemZone } from "./helpers.js";
 
 const yuga = base.with(bounds, lenientParse, setters, get, zoneNames, conversions, weeks);
 
@@ -278,7 +278,7 @@ describe("Day.js parity", () => {
       expect(instance.daysInMonth).toBe(expected.daysInMonth());
       // NOTE: The offset in the system's time zone at the moment, Temporal's, rounded to 15 minutes
       // as Day.js does (-10:40 is -10:45) with no `-0` for 0 (Day.js's is `-getTimezoneOffset()`).
-      expect(instance.utcOffset()).toBe(
+      expect(utcOffsetOf(instance)).toBe(
         Math.round(
           Temporal.Instant.fromEpochMilliseconds(instance.valueOf()).toZonedDateTimeISO(
             systemZone()
@@ -300,7 +300,7 @@ describe("Day.js parity", () => {
       expect(instance.toJSON()).toBe(expected.toJSON());
       expect(instance.toUTCString()).toBe(expected.toString());
       expect(instance.daysInMonth).toBe(expected.daysInMonth());
-      expect(instance.utcOffset()).toBe(expected.utcOffset());
+      expect(utcOffsetOf(instance)).toBe(expected.utcOffset());
       // NOTE: Day.js throws a `RangeError`.
       expect(instance.toISOString()).toBe("Invalid Date");
       expect(() => expected.toISOString()).toThrow(RangeError);

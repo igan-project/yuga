@@ -13,7 +13,7 @@ import * as arb from "./arbitraries.js";
 import * as fc from "fast-check";
 import moment from "moment";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { useSystemZone } from "./helpers.js";
+import { utcOffsetOf, useSystemZone } from "./helpers.js";
 
 const withZone = base.with(locales, formatAddon, lenientParse, rfc2822, parseZone, setters);
 const yuga = withZone;
@@ -62,7 +62,7 @@ const checkMoment = (factory: typeof withZone, input: string, format?: string) =
     input,
     that.isValid(),
     that.valueOf(),
-    that.utcOffset(),
+    utcOffsetOf(that),
     that.format(),
     that.format("YYYY-MM-DD HH:mm:ss.SSS Z"),
   ];
@@ -572,7 +572,7 @@ describe("parseZone passed to map", () => {
       "2024-03-03T10:00:00+01:00",
     ];
 
-    expect(values.map(parse).map((instance) => instance.utcOffset())).toEqual([300, -180, 60]);
+    expect(values.map(parse).map((instance) => utcOffsetOf(instance))).toEqual([300, -180, 60]);
     expect(values.map(parse).map((instance) => instance.localeName)).toEqual(["en", "en", "en"]);
   });
 

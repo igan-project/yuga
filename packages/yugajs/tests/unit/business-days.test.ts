@@ -1093,7 +1093,7 @@ describe("Across a calendar day a time zone skipped (Apia had no 2011-12-30)", (
   it("should list each working day of the month once", () => {
     const list = apia("2011-12-15").locale(all).monthBusinessDays();
 
-    expect(list.map((value) => value.D)).toEqual([
+    expect(list.map((value) => value.day)).toEqual([
       ...Array.from({ length: 29 }, (_, i) => i + 1),
       31,
     ]);

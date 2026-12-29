@@ -44,9 +44,9 @@ dayjs.extend(utc);
 const epochs = arb.epoch({ edges: false });
 
 /**
- * The getters and setters Day.js core has, the same name in both libraries.
+ * The fields of the wall clock, with the unit Day.js has each by.
  */
-const units = ["millisecond", "second", "minute", "hour", "day", "date", "month", "year"] as const;
+const units = ["millisecond", "second", "minute", "hour", "day", "month", "year"] as const;
 
 /**
  * A word with its first letter in uppercase (`"Year"`).
@@ -69,53 +69,43 @@ const instanceAt = (epoch: number, zone: (typeof zones)[number]): Types.Yuga<"ge
       : yuga(epoch, { zone });
 
 /**
- * The wall clock Temporal reaches by setting a unit of a wall clock: out of range values overflow
- * into the next unit, months and years clamp the date, fractions are truncated.
+ * The wall clock Temporal reaches by setting a field (`with`), `null` when there's none.
  */
 const setWall = (wall: Temporal.PlainDateTime, unit: (typeof units)[number], value: number) => {
-  const whole = Math.trunc(value);
+  if (!Number.isInteger(value) || ((unit === "month" || unit === "day") && value < 1)) return null;
 
-  return {
-    millisecond: () => wall.with({ millisecond: 0 }).add({ milliseconds: whole }),
-    second: () => wall.with({ second: 0 }).add({ seconds: whole }),
-    minute: () => wall.with({ minute: 0 }).add({ minutes: whole }),
-    hour: () => wall.with({ hour: 0 }).add({ hours: whole }),
-    day: () => wall.add({ days: Math.trunc(wall.day - (wall.dayOfWeek % 7) + value) - wall.day }),
-    date: () => wall.with({ day: 1 }).add({ days: whole - 1 }),
-    month: () => wall.with({ month: 1, day: 1 }).add({ months: whole }).with({ day: wall.day }),
-    year: () => wall.with({ year: whole }),
-  }[unit]();
+  return wall.with({ [unit]: Math.max(value, unit === "year" ? value : 0) });
 };
 
 /**
- * The value of every unit of a zoned date time, in yuga's terms (0-indexed months, Sunday is 0).
+ * Every field of a zoned date time.
  */
 const temporalUnits = (zoned: Temporal.ZonedDateTime) => ({
   millisecond: zoned.millisecond,
   second: zoned.second,
   minute: zoned.minute,
   hour: zoned.hour,
-  day: zoned.dayOfWeek % 7,
-  date: zoned.day,
-  month: zoned.month - 1,
+  dayOfWeek: zoned.dayOfWeek,
+  day: zoned.day,
+  month: zoned.month,
   year: zoned.year,
-  week: zoned.weekOfYear,
+  weekOfYear: zoned.weekOfYear,
   quarter: Math.ceil(zoned.month / 3),
 });
 
 /**
- * Every unit of an instance, read through its getters.
+ * Every field of an instance.
  */
 const unitsOf = (instance: Types.Yuga) => ({
   millisecond: instance.millisecond,
   second: instance.second,
   minute: instance.minute,
   hour: instance.hour,
-  day: instance.dayOfWeek % 7,
-  date: instance.day,
-  month: instance.month - 1,
+  dayOfWeek: instance.dayOfWeek,
+  day: instance.day,
+  month: instance.month,
   year: instance.year,
-  week: (<typeof instance & Types.Yuga<"weeks">>instance).weekOfYear,
+  weekOfYear: (<typeof instance & Types.Yuga<"weeks">>instance).weekOfYear,
   quarter: instance.quarter,
 });
 
@@ -207,7 +197,7 @@ describe("Comparison", () => {
 
   it("should compare by unit", () => {
     expect(earlier.isSame(later, "month")).toBe(true);
-    expect(earlier.isBefore(later, "date")).toBe(true);
+    expect(earlier.isBefore(later, "day")).toBe(true);
   });
 
   it("should compare the whole period of the unit", () => {
@@ -316,43 +306,47 @@ describe("Unit spellings", () => {
   const expected = dayjs("2024-05-15 10:20:30.040");
 
   it.each([
-    ["ms", "millisecond"],
-    ["s", "second"],
-    ["m", "minute"],
-    ["h", "hour"],
-    ["d", "day"],
-    ["D", "date"],
-    ["M", "month"],
-    ["y", "year"],
-  ] as const)("should get and set %s (%s) by every spelling the same as Day.js", (short, long) => {
+    ["ms", "millisecond", "millisecond"],
+    ["s", "second", "second"],
+    ["m", "minute", "minute"],
+    ["h", "hour", "hour"],
+    ["d", "day", "date"],
+    ["M", "month", "month"],
+    ["y", "year", "year"],
+  ] as const)("should get and set %s (%s) by every spelling", (short, long, theirs) => {
+    // NOTE: Day.js numbers months from 0, its `day` is the weekday.
+    const from = long === "month" ? 1 : 0;
+
     for (const spelling of spellings(short, long)) {
       const unit = spelling as Types.Unit;
 
-      expect(instance.get(unit)).toBe(instance[long]());
-      expect(instance.get(unit)).toBe(expected.get(spelling as dayjs.UnitType));
-      expect(+instance.set(unit, 3)).toBe(+instance[long](3));
-      expect(+instance.set(unit, 3)).toBe(+expected.set(spelling as dayjs.UnitType, 3));
+      expect(instance.get(unit)).toBe(instance[long]);
+      expect(instance.get(unit)).toBe(expected.get(theirs) + from);
+      expect(+instance.set(unit, 3)).toBe(+instance.set(long, 3));
+      expect(+instance.set(unit, 3)).toBe(+expected.set(theirs, 3 - from));
     }
   });
 
   it.each([
-    ["w", "week"],
-    ["q", "quarter"],
-  ] as const)("should get and set %s (%s) by every spelling", (short, long) => {
+    ["w", "week", "weekOfYear"],
+    ["q", "quarter", "quarter"],
+  ] as const)("should get and set %s (%s) by every spelling", (short, long, field) => {
     for (const spelling of [...spellings(short, long), short.toUpperCase()]) {
       const unit = spelling as Types.Unit;
 
-      expect(instance.get(unit)).toBe(instance[long]());
-      expect(+instance.set(unit, 3)).toBe(+instance[long](3));
+      expect(instance.get(unit)).toBe(instance[field]);
+      expect(+instance.set(unit, 3)).toBe(+instance.set(field, 3));
     }
     expect(instance.get("Q")).toBe(2);
     expect(instance.get("W" as Types.Unit)).toBe(20);
   });
 
-  it("should keep the short D and M case-sensitive the same as Day.js", () => {
-    expect([instance.get("day"), instance.get("dayOfWeek")]).toEqual([15, 3]);
+  it("should read `m` and `M` by their case, and `d` as the day of the month", () => {
+    expect([instance.get("day"), instance.get("d"), instance.get("dayOfWeek")]).toEqual([
+      15, 15, 3,
+    ]);
     expect([instance.get("M"), instance.get("m")]).toEqual([5, 20]);
-    expect([instance.get("day"), instance.get("dayOfWeek") % 7]).toEqual([
+    expect([instance.get("day"), instance.get("dayOfWeek")]).toEqual([
       expected.get("D"),
       expected.get("d"),
     ]);
@@ -361,7 +355,7 @@ describe("Unit spellings", () => {
       expected.get("m"),
     ]);
     expect(instance.set("day", 1).day).toBe(1);
-    expect(instance.set("d", 1).day).toBe(13);
+    expect(instance.set("d", 1).day).toBe(1);
     expect(instance.set("M", 1).month).toBe(1);
     expect(instance.set("m", 0).month).toBe(5);
   });
@@ -429,7 +423,7 @@ describe("Getters", () => {
     const expected = temporalUnits(zoned);
 
     for (const unit of units) {
-      expect(instance[unit]()).toBe(expected[unit]);
+      expect(instance[unit]).toBe(expected[unit]);
       expect(instance.get(unit)).toBe(expected[unit]);
     }
     expect(unitsOf(instance)).toEqual(temporalUnits(zoned));
@@ -495,54 +489,34 @@ describe("Setters", () => {
     "2024-11-03 01:30",
   ];
 
-  it.each(units.filter((unit) => unit !== "year"))(
-    "should overflow and underflow the %s the same as Temporal, and as Day.js in UTC",
-    (unit) => {
-      const zone = Temporal.Now.timeZoneId();
+  it.each(units)("should set the %s the same as Temporal's `with`", (unit) => {
+    const zone = Temporal.Now.timeZoneId();
 
-      for (const date of dates) {
-        const wall = Temporal.PlainDateTime.from(date.replace(" ", "T"));
+    for (const date of dates) {
+      const wall = Temporal.PlainDateTime.from(date.replace(" ", "T"));
 
-        for (const value of values) {
-          const moved = setWall(wall, unit, value);
-          // NOTE: Temporal's `with` keeps the offset of the instance where the wall clock allows
-          // it, in a repeated hour, the same as yuga (Day.js takes the earlier one).
-          const expected = wall.toZonedDateTime(zone).with(
-            {
-              year: moved.year,
-              month: moved.month,
-              day: moved.day,
-              hour: moved.hour,
-              minute: moved.minute,
-              second: moved.second,
-              millisecond: moved.millisecond,
-            },
-            { disambiguation: "compatible", offset: "prefer" }
-          ).epochMilliseconds;
+      for (const value of values) {
+        const moved = setWall(wall, unit, value);
+        const set = yuga(date).set(unit, value);
 
-          expect(+yuga(date)[unit](value)).toBe(expected);
-          expect(+yuga(date).set(unit, value)).toBe(expected);
-          expect(+yuga(date, { utc: true })[unit](value)).toBe(+dayjs.utc(date)[unit](value));
-          expect(+yuga(date, { utc: true }).set(unit, value)).toBe(
-            +dayjs.utc(date).set(unit, value)
-          );
-        }
-      }
-    }
-  );
+        // NOTE: Temporal's `with` keeps the offset of the instance where the wall clock allows it,
+        // in a repeated hour.
+        const expected = moved
+          ? wall.toZonedDateTime(zone).with(
+              {
+                year: moved.year,
+                month: moved.month,
+                day: moved.day,
+                hour: moved.hour,
+                minute: moved.minute,
+                second: moved.second,
+                millisecond: moved.millisecond,
+              },
+              { disambiguation: "compatible", offset: "prefer" }
+            ).epochMilliseconds
+          : NaN;
 
-  it("should set the year, truncated and clamped, the same as Day.js", () => {
-    for (const zone of [undefined, "UTC"] as const) {
-      for (const date of dates) {
-        const instance = zone ? yuga(date, { utc: true }) : yuga(date);
-        const expected = zone ? dayjs.utc(date) : dayjs(date);
-
-        // NOTE: Not the years 0-99, Day.js reads those as 1900-1999.
-        for (const value of [
-          -1000, -100.5, 100, 1899, 1970, 2000, 2023, 2023.9, 2024, 2100, 9999,
-        ]) {
-          expect(+instance.set("year", value)).toBe(+expected.year(value));
-        }
+        expect(+set).toBe(expected);
       }
     }
   });
@@ -559,10 +533,10 @@ describe("Setters", () => {
 
       for (const value of values) {
         const moved = setWall(wall, unit, value);
-        const expected = moved.toZonedDateTime("Europe/Berlin");
+        const expected = moved?.toZonedDateTime("Europe/Berlin").epochMilliseconds ?? NaN;
 
-        expect(instance[unit](value).$e).toBe(expected.epochMilliseconds);
-        expect(instance[unit](value).$z).toBe("Europe/Berlin");
+        expect(instance.set(unit, value).$e).toBe(expected);
+        expect(instance.set(unit, value).$z).toBe("Europe/Berlin");
       }
     }
   });
@@ -570,14 +544,10 @@ describe("Setters", () => {
 
 describe("Clamping", () => {
   it.each([
-    ["2024-01-31", "month", 1],
-    ["2023-01-31", "month", 1],
-    ["2024-03-31", "month", 3],
-    ["2024-08-31", "month", -1],
-    ["2024-08-31", "month", -2],
-    ["2024-01-31", "month", 13],
-    ["2024-01-31", "month", 1.9],
-    ["2024-10-31", "month", 10],
+    ["2024-01-31", "month", 2],
+    ["2023-01-31", "month", 2],
+    ["2024-03-31", "month", 4],
+    ["2024-10-31", "month", 11],
     ["2024-02-29", "year", 2023],
     ["2024-02-29", "year", 2025],
     ["2024-02-29", "year", 2028],
@@ -587,9 +557,11 @@ describe("Clamping", () => {
     ["2024-12-31", "year", 2023],
   ] as const)("should clamp %s set to %s %d the same as Day.js", (date, unit, value) => {
     for (const time of ["", " 10:20:30.040"]) {
-      expect(+yuga(date + time).set(unit, value)).toBe(+dayjs(date + time).set(unit, value));
+      const theirs = unit === "month" ? value - 1 : value;
+
+      expect(+yuga(date + time).set(unit, value)).toBe(+dayjs(date + time).set(unit, theirs));
       expect(+yuga(date + time, { utc: true }).set(unit, value)).toBe(
-        +dayjs.utc(date + time).set(unit, value)
+        +dayjs.utc(date + time).set(unit, theirs)
       );
     }
   });
@@ -604,44 +576,30 @@ describe("Clamping", () => {
     ).toBe("2024-02-29 10:00");
   });
 
-  it("should not clamp the date and the day, those overflow", () => {
-    expect(yuga("2024-01-31").set("day", 32).format("YYYY-MM-DD")).toBe("2024-02-01");
-    expect(yuga("2024-02-29").set("day", 30).format("YYYY-MM-DD")).toBe("2024-03-01");
-    expect(yuga("2024-03-01").set("day", 0).format("YYYY-MM-DD")).toBe("2024-02-29");
-    expect(yuga("2023-03-01").set("day", 0).format("YYYY-MM-DD")).toBe("2023-02-28");
+  it("should clamp the day, and be invalid for a day below 1", () => {
+    expect(yuga("2024-01-31").set("day", 32).format("YYYY-MM-DD")).toBe("2024-01-31");
+    expect(yuga("2024-02-29").set("day", 30).format("YYYY-MM-DD")).toBe("2024-02-29");
+    expect(yuga("2024-03-01").set("day", 0).isValid()).toBe(false);
   });
 });
 
 describe("Weekdays", () => {
-  it("should move across week boundaries the same as Day.js", () => {
+  it("should move within the Monday to Sunday week the same as Temporal", () => {
     // NOTE: A Sunday, a Wednesday and a Saturday, at the end of a month and of a year.
-    for (const date of [
-      "2024-05-12",
-      "2024-05-15",
-      "2024-05-18",
-      "2024-12-31 10:20",
-      "2024-03-10 02:30",
-    ]) {
-      for (let value = -15; value <= 15; value += 1) {
-        expect(+yuga(date).day(value)).toBe(+dayjs(date).day(value));
-        expect(+yuga(date, { utc: true }).day(value)).toBe(+dayjs.utc(date).day(value));
+    for (const date of ["2024-05-12", "2024-05-15", "2024-05-18", "2024-12-31", "2024-03-10"]) {
+      const plain = Temporal.PlainDate.from(date);
+
+      for (let value = 1; value <= 7; value += 1) {
+        expect(yuga(date).set("dayOfWeek", value).format("YYYY-MM-DD")).toBe(
+          plain.add({ days: value - plain.dayOfWeek }).toString()
+        );
       }
     }
-  });
-
-  it("should keep Sunday as 0 and move within the Sunday to Saturday week", () => {
-    const wednesday = yuga("2024-05-15");
-
-    expect(wednesday.day(0).format("ddd YYYY-MM-DD")).toBe("Sun 2024-05-12");
-    expect(wednesday.set("dayOfWeek", 6).format("ddd YYYY-MM-DD")).toBe("Sat 2024-05-18");
-    expect(wednesday.day(7).format("ddd YYYY-MM-DD")).toBe("Sun 2024-05-19");
-    expect(wednesday.day(-1).format("ddd YYYY-MM-DD")).toBe("Sat 2024-05-11");
-    expect(wednesday.day(-7).format("ddd YYYY-MM-DD")).toBe("Sun 2024-05-05");
   });
 });
 
 describe("ISO weeks and quarters (Moment.js)", () => {
-  test.prop([epochs, fc.constantFrom(-1, 0, 1, 2, 26, 52, 53, 54)], { numRuns: 500 })(
+  test.prop([epochs, fc.constantFrom(1, 2, 26, 51, 52)], { numRuns: 500 })(
     "should set the ISO week the same as Moment.js",
     (epoch, value) => {
       const expected = moment(epoch).isoWeek(value);
@@ -661,33 +619,19 @@ describe("ISO weeks and quarters (Moment.js)", () => {
     }
   );
 
-  it("should round the days of a fractional week the same as Day.js and Moment.js", () => {
-    // NOTE: Week 1.5 of a date in week 1 is 3.5 days later, rounded to 4. Moment.js rounds negative
-    // halves away from zero (week 0.5 is 3.5 days earlier, rounded to 4), Day.js to 3.
-    const friday = yuga("2019-01-04 10:20");
-
-    for (const value of [1.2, 1.5, 1.8, 2.5, 0.4, 0.6]) {
-      const expected = moment("2019-01-04 10:20").isoWeek(value);
-
-      expect(+friday.set("weekOfYear", value)).toBe(+expected);
-      expect(+friday.set("weekOfYear", value)).toBe(+dayjs("2019-01-04 10:20").isoWeek(value));
-    }
-    expect(+friday.set("weekOfYear", 0.5)).toBe(+dayjs("2019-01-04 10:20").isoWeek(0.5));
-  });
-
   it("should set the ISO week around every new year the same as Moment.js", () => {
     for (let year = 2015; year <= 2030; year += 1) {
       for (let day = -3; day <= 3; day += 1) {
         const date = new Date(year, 0, day, 10, 20);
 
-        for (const value of [1, 52, 53]) {
+        for (const value of [1, 52]) {
           expect(+yuga(date).set("weekOfYear", value)).toBe(+moment(date).isoWeek(value));
         }
       }
     }
   });
 
-  test.prop([epochs, fc.constantFrom(-1, 0, 1, 2, 3, 4, 5, 8)], { numRuns: 500 })(
+  test.prop([epochs, fc.constantFrom(1, 2, 3, 4)], { numRuns: 500 })(
     "should set the quarter the same as Moment.js when the date exists",
     (epoch, value) => {
       // NOTE: The 1st to the 28th exist in every month, see the clamping below.
@@ -706,8 +650,8 @@ describe("ISO weeks and quarters (Moment.js)", () => {
       )
         return;
 
-      expect(+instance.quarter(value)).toBe(+expected);
-      expect(instance.quarter(value).quarter()).toBe(expected.quarter());
+      expect(+instance.set("quarter", value)).toBe(+expected);
+      expect(instance.set("quarter", value).quarter).toBe(expected.quarter());
     }
   );
 
@@ -717,7 +661,7 @@ describe("ISO weeks and quarters (Moment.js)", () => {
     expect(yuga("2024-01-31").set("quarter", 2).format("YYYY-MM-DD")).toBe("2024-04-30");
 
     for (const date of ["2024-01-31", "2024-05-31", "2023-08-31", "2024-12-31", "2024-03-30"]) {
-      for (const value of [-1, 0, 1, 2, 3, 4, 5]) {
+      for (const value of [1, 2, 3, 4]) {
         const instance = yuga(date).set("quarter", value);
 
         expect(+instance).toBe(+moment(date).quarter(value));
@@ -735,7 +679,7 @@ describe("ISO weeks and quarters (Moment.js)", () => {
       expect(instance.weekOfYear).toBe(zoned.weekOfYear);
       expect(instance.quarter).toBe(Math.ceil(zoned.month / 3));
       expect(instance.set("weekOfYear", 10).toTemporal()!.weekOfYear).toBe(10);
-      expect(instance.set("weekOfYear", 10).day()).toBe(instance.dayOfWeek % 7);
+      expect(instance.set("weekOfYear", 10).dayOfWeek).toBe(instance.dayOfWeek);
     }
   );
 });
@@ -763,7 +707,7 @@ describe("DST transition days", () => {
           .toPlainDateTime({ hour, minute })
           .toZonedDateTime(zone);
 
-        expect(instance.set("hour", hour).minute(minute).$e).toBe(expected.epochMilliseconds);
+        expect(instance.set("hour", hour).set("minute", minute).$e).toBe(expected.epochMilliseconds);
         expect(instance.set("hour", hour).set("minute", minute).hour).toBe(expected.hour);
       }
     }
@@ -784,14 +728,19 @@ describe("DST transition days", () => {
         ["hour", 3],
         ["minute", 150],
         ["second", 9000],
-        ["millisecond", 9e6],
-        ["date", 10],
-        ["date", 3],
+        ["millisecond", 500],
+        ["day", 10],
+        ["day", 3],
       ] as const) {
         const wall = Temporal.PlainDateTime.from(date.replace(" ", "T"));
 
         expect(+yuga(date).set(unit, value)).toBe(
-          setWall(wall, unit, value).toZonedDateTime("America/New_York").epochMilliseconds
+          wall
+            .toZonedDateTime("America/New_York")
+            .with(
+              { [unit]: Math.min(value, unit === "minute" || unit === "second" ? 59 : value) },
+              { offset: "prefer" }
+            ).epochMilliseconds
         );
       }
     }
@@ -808,47 +757,35 @@ describe("Invalid instances", () => {
   it("should get NaN for every unit the same as Day.js", () => {
     for (const invalid of invalids) {
       for (const unit of units) {
-        expect(invalid[unit]()).toBeNaN();
+        expect(invalid[unit]).toBeNaN();
         expect(invalid.get(unit)).toBeNaN();
-        expect(dayjs(null)[unit]()).toBeNaN();
       }
       expect(invalid.weekOfYear).toBeNaN();
       expect(invalid.quarter).toBeNaN();
+      expect(dayjs(null).year()).toBeNaN();
     }
   });
 
-  it("should stay invalid after every setter the same as Day.js", () => {
+  it("should stay invalid after every set", () => {
     for (const invalid of invalids) {
-      for (const unit of [...units, "week", "quarter"] as const) {
+      for (const unit of [...units, "weekOfYear", "quarter"] as const) {
         for (const value of [0, 1, 15, -1]) {
-          expect(invalid[unit](value).isValid()).toBe(false);
           expect(invalid.set(unit, value).isValid()).toBe(false);
           expect(invalid.set(unit, value).$z).toBe(invalid.$z);
         }
       }
     }
-    for (const unit of units) expect(dayjs(null)[unit](1).isValid()).toBe(false);
   });
 
-  it("should become invalid when a value is out of range or not finite", () => {
+  it("should become invalid when a value isn't a whole number", () => {
     for (const zone of zones) {
       const instance = instanceAt(Date.UTC(2024, 4, 15), zone);
-      const expected =
-        zone === undefined ? dayjs(Date.UTC(2024, 4, 15)) : dayjs.utc(Date.UTC(2024, 4, 15));
 
-      for (const unit of units) {
-        for (const value of [Number.NaN, Infinity, -Infinity, 1e20]) {
-          expect(instance[unit](value).isValid()).toBe(false);
-          // NOTE: Day.js's `tz` objects don't become invalid, only the system's and UTC are compared.
-          expect(instance[unit](value).isValid()).toBe(
-            zone === "Europe/Berlin" ? false : expected[unit](value).isValid()
-          );
+      for (const unit of [...units, "weekOfYear", "quarter"] as const) {
+        for (const value of [Number.NaN, Infinity, -Infinity, 1.5]) {
+          expect(instance.set(unit, value).isValid()).toBe(false);
         }
       }
-      expect(
-        (<typeof instance & Types.Yuga<"weeks">>instance).set("weekOfYear", Number.NaN).isValid()
-      ).toBe(false);
-      expect(instance.set("quarter", Number.NaN).isValid()).toBe(false);
     }
   });
 });
@@ -866,7 +803,7 @@ describe("Ends of the range", () => {
     expect(instance.isValid()).toBe(true);
     expect([
       instance.year,
-      instance.month - 1 + 1,
+      instance.month,
       instance.day,
       instance.dayOfWeek % 7,
       instance.hour,

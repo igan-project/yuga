@@ -11,7 +11,7 @@ moment.locale("en");
 /**
  * Moment.js's `k`, the hour from 1 to 24.
  */
-const k = ({ h }: { h: number }) => h || 24;
+const k = ({ hour: h }: { hour: number }) => h || 24;
 
 const yuga = base.with(formatAddon, locales);
 
