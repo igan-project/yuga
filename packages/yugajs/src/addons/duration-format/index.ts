@@ -588,7 +588,8 @@ function defaultTemplate(this: Settings): string {
     one.hours,
     one.minutes,
     one.seconds,
-    one.milliseconds,
+    // NOTE: With the fraction of a millisecond, which `milliseconds` doesn't have.
+    one.valueOf() % 1e3,
   ];
   const first = parts.findIndex(Boolean);
   const same = first === parts.findLastIndex(Boolean);

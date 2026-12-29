@@ -68,6 +68,17 @@ describe("duration-format addon", () => {
   });
 });
 
+describe("format without a template, below a millisecond", () => {
+  it("counts in milliseconds, as moment-duration-format does", () => {
+    expect(yuga.duration(0.5).format()).toBe("0 milliseconds");
+    expect(yuga.duration(0.5).format({ precision: 1 })).toBe("0.5 milliseconds");
+    expect(yuga.duration(-0.5).format({ precision: 1 })).toBe("-0.5 milliseconds");
+    expect(yuga.duration(1500.5).format({ precision: 1 })).toBe(
+      yuga.duration(1500.5).format("*_MS_", { precision: 1 })
+    );
+  });
+});
+
 describe("duration toLocaleString (against Intl.DurationFormat)", () => {
   const styles = ["long", "short", "narrow", "digital"] as const;
 
