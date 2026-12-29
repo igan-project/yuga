@@ -2261,3 +2261,90 @@ describe("fields are properties", () => {
     ).toContain("d.day;");
   });
 });
+
+describe("fields are properties: no silent difference", () => {
+  test.each([
+    ["d.month()!.toString();", "(d.month - 1).toString();"],
+    ["d.month()! + 1;", "d.month;"],
+    ["d.day()! * 2;", "d.dayOfWeek % 7 * 2;"],
+    ["d.year()!;", "d.year;"],
+    ["d.month() + /* c */ 1;", "d.month /* c */;"],
+    ["d.date(d.date());", 'd.set("day", 1).add(d.day - 1, "day");'],
+    ["d.dayOfYear(d.dayOfYear());", 'd.add(d.dayOfYear - d.dayOfYear, "day");'],
+    ["dayjs({ year: 2024, month: 11, day: 1, date: 31 });", "day: 31"],
+    ['dayjs({ month: "3" });', "yuga({ month: 4 });"],
+    ["d.isSame({ month: 0 });", "d.isSame({ month: 1 });"],
+    ["d.diff([2024, 0, 1]);", "d.diff([2024, 1, 1]);"],
+    ["d.isBetween([2024, 0], { month: 1 });", "d.isBetween([2024, 1], { month: 2 });"],
+    ['dayjs.tz([2024, 1, 1], "Europe/Paris");', 'yuga.tz([2024, 2, 1], "Europe/Paris");'],
+    ["const parts = { month: 0 };\n  dayjs(parts);", "month: 1"],
+    ["dayjs(n ? { month: 1 } : [2024, 1]);", "yuga(n ? { month: 2 } : [2024, 2]);"],
+  ])("%s", (line, expected) => {
+    expect(convert(line)).toContain(expected);
+  });
+
+  test.each([
+    ["d.set({ date: d.date() + 7 });", "past its range"],
+    ["d.set({ month: 12 });", "past its range"],
+    ["dayjs({ month: n });", "past its range"],
+    ["dayjs([2024, 1, 31]);", "past its range"],
+    ["d.add({ date: 1 });", "Day.js adds milliseconds"],
+    ["const parts = { month: 0 };\n  console.log(parts);\n  dayjs(parts);", "months from 0"],
+    ["dayjs(...[n]);", "months from 0"],
+    ['d.get("date");\n  ((x) => x.get("date"))(n);', "if this is a date"],
+  ])("%s gets a TODO", (line, message) => {
+    expect(convert(line)).toContain(message);
+  });
+
+  const withPlugin = (body: string): string =>
+    migrate(
+      `import dayjs from "dayjs";\nimport objectSupport from "dayjs/plugin/objectSupport";\nimport { parts } from "./parts";\ndayjs.extend(objectSupport);\n${body}\n`
+    );
+
+  test.each([
+    "export const f = (p: number[]) => dayjs(p);",
+    "export const f = (p) => dayjs(p);",
+    "export const a = dayjs(parts);",
+  ])("%s gets a TODO with objectSupport", (body) => {
+    expect(withPlugin(body)).toContain("months from 0");
+  });
+
+  test.each([
+    "export const f = (p: string) => dayjs(p);",
+    "export const f = (p: Date | number) => dayjs(p);",
+    'export const f = () => { const p = "2024-01-01"; return dayjs(p); };',
+    "export const f = () => { const a = dayjs(); return dayjs(a); };",
+  ])("%s gets none", (body) => {
+    expect(withPlugin(body)).not.toContain("TODO");
+  });
+
+  test("chains of yugajs's own yuga are left alone", () => {
+    const source = `import dayjs from "dayjs";\nimport { yuga } from "yugajs";\nexport const a = yuga({ month: 1 });\na.set("month", 1);\na.set("day", 3);\nexport const b = yuga().set("month", 2).startOf("day");\nexport const c = dayjs().month();\n`;
+    const output = migrate(source);
+    for (const line of ['yuga({ month: 1 });', 'a.set("month", 1);', 'a.set("day", 3);', 'yuga().set("month", 2)']) {
+      expect(output).toContain(line);
+    }
+    expect(output).not.toContain("TODO");
+  });
+
+  test.each([
+    "class A { span = dayjs.duration(5); f() { return this.span.hours(); } }",
+    "class A { constructor() { this.span = dayjs.duration(5); } f() { return this.span.hours(); } }",
+    "const f = (a: { span: Duration }) => a.span.hours();",
+    "const o = { span: dayjs.duration(5) };\nconst { span } = o;\nspan.hours();",
+  ])("a duration held in %s", (body) => {
+    const output = migrate(`import dayjs from "dayjs";\nimport type { Duration } from "dayjs/plugin/duration";\n${body}\n`);
+    expect(output).toContain("span.hours");
+    expect(output).not.toContain("span.hours()");
+  });
+
+  test("a duration's weeks() has no TODO about the week of a date", () => {
+    expect(convert("dayjs.duration(5).weeks();")).toBe("yuga.duration(5).weeks;");
+  });
+
+  test("a local alias is not a package", () => {
+    expect(
+      migrate(`import dayjs from "dayjs";\nimport { d } from "src/x";\nexport const m = d.month();\n`)
+    ).toContain("if this is a date");
+  });
+});
