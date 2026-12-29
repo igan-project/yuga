@@ -703,15 +703,7 @@ describe("Properties", () => {
     (epoch, periodStarts, zone) => {
       const value = yuga.periods(epoch, periodStarts, { zone });
 
-      for (const unit of <const>[
-        "year",
-        "quarter",
-        "month",
-        "day",
-        "hour",
-        "minute",
-        "weekOfYear",
-      ])
+      for (const unit of <const>["year", "quarter", "month", "day", "hour", "minute", "weekOfYear"])
         expect([unit, value.set(unit, value[unit]).valueOf()]).toEqual([unit, epoch]);
       expect(value.withoutPeriods().valueOf()).toBe(epoch);
       expect(value.tz("Asia/Tokyo").valueOf()).toBe(epoch);

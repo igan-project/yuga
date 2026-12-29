@@ -707,7 +707,9 @@ describe("DST transition days", () => {
           .toPlainDateTime({ hour, minute })
           .toZonedDateTime(zone);
 
-        expect(instance.set("hour", hour).set("minute", minute).$e).toBe(expected.epochMilliseconds);
+        expect(instance.set("hour", hour).set("minute", minute).$e).toBe(
+          expected.epochMilliseconds
+        );
         expect(instance.set("hour", hour).set("minute", minute).hour).toBe(expected.hour);
       }
     }
@@ -816,5 +818,65 @@ describe("Ends of the range", () => {
       temporal!.hour,
       temporal!.minute,
     ]);
+  });
+});
+
+describe("Fields", () => {
+  const all = base.with(weeks, conversions);
+
+  test.prop([arb.epoch({ edges: false }), fc.integer({ min: 0, max: 999_999 }), arb.zone], {
+    numRuns: 500,
+  })("should all be Temporal's", (epoch, nanoseconds, zone) => {
+    const temporal = Temporal.Instant.fromEpochNanoseconds(
+      BigInt(epoch) * 1_000_000n + BigInt(nanoseconds)
+    ).toZonedDateTimeISO(zone);
+    const date = all(temporal);
+    const fields = [
+      "year",
+      "month",
+      "day",
+      "dayOfWeek",
+      "hour",
+      "minute",
+      "second",
+      "millisecond",
+      "microsecond",
+      "nanosecond",
+      "daysInMonth",
+      "timeZoneId",
+      "weekOfYear",
+      "yearOfWeek",
+    ] as const;
+
+    expect(fields.map((name) => date[name])).toEqual(fields.map((name) => temporal[name]));
+    expect(date.quarter).toBe(Math.ceil(temporal.month / 3));
+    expect(date.calendarId).toBe("iso8601");
+    // NOTE: Temporal rounds the offset to minutes where a zone's local mean time has seconds.
+    expect(date.offset!.slice(0, 6)).toBe(temporal.offset.slice(0, 6));
+  });
+
+  it("should be NaN and null for an invalid date", () => {
+    const invalid = all(Number.NaN);
+
+    for (const name of [
+      "year",
+      "month",
+      "day",
+      "dayOfWeek",
+      "hour",
+      "minute",
+      "second",
+      "millisecond",
+      "microsecond",
+      "nanosecond",
+      "quarter",
+      "daysInMonth",
+      "weekOfYear",
+      "yearOfWeek",
+      "weeksInYear",
+    ] as const)
+      expect([name, invalid[name]]).toEqual([name, Number.NaN]);
+    for (const name of ["timeZoneId", "calendarId", "offset", "localeName"] as const)
+      expect([name, invalid[name]]).toEqual([name, null]);
   });
 });

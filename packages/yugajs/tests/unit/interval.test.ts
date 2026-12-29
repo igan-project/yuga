@@ -863,8 +863,12 @@ describe("Splitting", () => {
       expect(endsOf(value.splitBy(amount, "day"))).toEqual(expected);
       expect(endsOf(value.splitBy({ days: amount }))).toEqual(expected);
     }
-    expect(value.splitBy(0.5, "day").map((part) => part.end.diff(part.start, "hour"))).toEqual([12, 12, 12, 12]);
-    expect(value.splitBy(1.5, "day").map((part) => part.end.diff(part.start, "hour"))).toEqual([36, 12]);
+    expect(value.splitBy(0.5, "day").map((part) => part.end.diff(part.start, "hour"))).toEqual([
+      12, 12, 12, 12,
+    ]);
+    expect(value.splitBy(1.5, "day").map((part) => part.end.diff(part.start, "hour"))).toEqual([
+      36, 12,
+    ]);
     expect(value.splitBy(1, "day")).toHaveLength(2);
     expect(value.splitBy(1, "quarter")).toHaveLength(1);
   });
@@ -1091,10 +1095,24 @@ describe("Changing", () => {
   const value = yuga.interval("2024-05-15T10:00", "2024-05-15T12:00");
 
   it("should change an end", () => {
-    expect(value.withStart("2024-05-15T11:00").end.diff(value.withStart("2024-05-15T11:00").start, "hour")).toBe(1);
-    expect(value.withStart((start) => start.subtract(1, "hour")).end.diff(value.withStart((start) => start.subtract(1, "hour")).start, "hour")).toBe(3);
-    expect(value.withEnd("2024-05-15T11:00").end.diff(value.withEnd("2024-05-15T11:00").start, "hour")).toBe(1);
-    expect(value.withEnd((end) => end.add(1, "day")).end.diff(value.withEnd((end) => end.add(1, "day")).start, "hour")).toBe(26);
+    expect(
+      value
+        .withStart("2024-05-15T11:00")
+        .end.diff(value.withStart("2024-05-15T11:00").start, "hour")
+    ).toBe(1);
+    expect(
+      value
+        .withStart((start) => start.subtract(1, "hour"))
+        .end.diff(value.withStart((start) => start.subtract(1, "hour")).start, "hour")
+    ).toBe(3);
+    expect(
+      value.withEnd("2024-05-15T11:00").end.diff(value.withEnd("2024-05-15T11:00").start, "hour")
+    ).toBe(1);
+    expect(
+      value
+        .withEnd((end) => end.add(1, "day"))
+        .end.diff(value.withEnd((end) => end.add(1, "day")).start, "hour")
+    ).toBe(26);
     expect(value.withEnd("2024-05-15T09:00").isValid()).toBe(false);
   });
 
@@ -2534,7 +2552,9 @@ describe("Durations", () => {
     expect(
       yuga.interval({ start: value.start, duration: { ms: value.length } }).isSame(value)
     ).toBe(true);
-    expect(Duration.fromMillis(value.length).as("hours")).toBe(value.end.diff(value.start, "hour", true));
+    expect(Duration.fromMillis(value.length).as("hours")).toBe(
+      value.end.diff(value.start, "hour", true)
+    );
   });
 });
 
@@ -3925,7 +3945,10 @@ describe("microseconds and nanoseconds", () => {
     ).toEqual([3, 4, 3]);
     expect(yuga.interval(a, a.add(3, "us")).count("us")).toBe(4);
     expect(yuga.interval(a, a.add(1, "ns")).count()).toBe(1);
-    expect(yuga.interval(b, a).end.diff(yuga.interval(b, a).start, "ms", true)).toBeCloseTo(0.0004, 12);
+    expect(yuga.interval(b, a).end.diff(yuga.interval(b, a).start, "ms", true)).toBeCloseTo(
+      0.0004,
+      12
+    );
   });
 
   const moment = fc.bigInt({ min: 0n, max: 3_000_000n });

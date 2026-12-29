@@ -2302,3 +2302,48 @@ describe("half nanoseconds of durations", () => {
     }
   });
 });
+
+describe("duration fields", () => {
+  const names = <const>[
+    "years",
+    "months",
+    "weeks",
+    "days",
+    "hours",
+    "minutes",
+    "seconds",
+    "milliseconds",
+    "microseconds",
+    "nanoseconds",
+  ];
+
+  it("should split below a second as Temporal's", () => {
+    const one = core.with(duration, get).duration(1.5);
+    // NOTE: 1.5 ms is 1,500,000 ns, Temporal balances them up to seconds.
+    const temporal = Temporal.Duration.from({ nanoseconds: 1_500_000 }).round({
+      largestUnit: "seconds",
+    });
+
+    expect([one.milliseconds, one.microseconds, one.nanoseconds]).toEqual([
+      temporal.milliseconds,
+      temporal.microseconds,
+      temporal.nanoseconds,
+    ]);
+    expect([one.get("ms"), one.get("us"), one.get("ns")]).toEqual([1, 500, 0]);
+  });
+
+  it("should be NaN when invalid", () => {
+    const invalid = yuga.duration(Number.NaN);
+
+    for (const name of names) expect([name, invalid[name]]).toEqual([name, Number.NaN]);
+    expect(invalid.localeName).toBeNull();
+  });
+
+  it("should be read-only", () => {
+    const one = yuga.duration(1, "day");
+
+    for (const name of [...names, "localeName"])
+      expect(() => Object.assign(one, { [name]: 2 })).toThrow(TypeError);
+    expect(one.asDays()).toBe(1);
+  });
+});

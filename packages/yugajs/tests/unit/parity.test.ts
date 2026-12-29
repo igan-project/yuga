@@ -243,12 +243,7 @@ describe("Day.js parity", () => {
     const instance = yuga("2024-01-31 10:20:30.040");
     const expected = dayjs("2024-01-31 10:20:30.040");
 
-    it.each([
-      "Year",
-      "YEARS",
-      "Hour",
-      "MINUTES",
-    ])("should get and set %s", (unit) => {
+    it.each(["Year", "YEARS", "Hour", "MINUTES"])("should get and set %s", (unit) => {
       expect(instance.get(unit as base.Unit)).toBe(expected.get(loose(unit)));
       expect(+instance.set(unit as base.Unit, 2)).toBe(+expected.set(loose(unit), 2));
     });
@@ -341,10 +336,9 @@ describe("Day.js parity", () => {
 
     it("should get the days in every month", () => {
       for (let month = 0; month < 12; month += 1) {
-        expect(
-          yuga("2024-01-01")
-            .set("month", month + 1).daysInMonth
-        ).toBe(dayjs("2024-01-01").month(month).daysInMonth());
+        expect(yuga("2024-01-01").set("month", month + 1).daysInMonth).toBe(
+          dayjs("2024-01-01").month(month).daysInMonth()
+        );
       }
     });
   });

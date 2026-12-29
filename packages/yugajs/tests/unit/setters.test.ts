@@ -101,9 +101,9 @@ describe("set()", () => {
     [
       moment,
       fc.constantFrom(...zones),
-      fc.constantFrom(...Object.keys(fieldValues)).chain((name) =>
-        fc.tuple(fc.constant(name), fieldValues[name]!)
-      ),
+      fc
+        .constantFrom(...Object.keys(fieldValues))
+        .chain((name) => fc.tuple(fc.constant(name), fieldValues[name]!)),
     ],
     { numRuns: 1000 }
   )("should set one field by name the same as an object of it", (nanoseconds, zone, [name, to]) => {
@@ -147,8 +147,7 @@ describe("set()", () => {
       .toZonedDateTimeISO("Europe/London")
       .withCalendar(calendar);
     const date = all(temporal.withCalendar("iso8601")).chronology(<"hebrew">calendar);
-    const fields =
-      year === undefined ? rest : { ...rest, year: temporal.year + year };
+    const fields = year === undefined ? rest : { ...rest, year: temporal.year + year };
 
     if (!Object.keys(fields).length) return;
 
@@ -171,8 +170,7 @@ describe("set()", () => {
       .toZonedDateTimeISO("UTC")
       .withCalendar(calendar);
     const date = all(temporal.withCalendar("iso8601")).chronology(<"hebrew">calendar);
-    const fields =
-      years === undefined ? { monthCode } : { monthCode, year: temporal.year + years };
+    const fields = years === undefined ? { monthCode } : { monthCode, year: temporal.year + years };
 
     expect(written(date.set(<never>fields))).toBe(withFields(temporal, fields, "constrain"));
     expect(written(date.set(fields, { overflow: "reject" }))).toBe(
@@ -261,7 +259,7 @@ describe("set()", () => {
     expect(day(date.set("localeDayOfWeek", 9))).toBe("2024-03-16");
     expect(day(date.set("localeDayOfWeek", 8, { overflow: "reject" }))).toBeNull();
     expect(day(date.set({ localeWeek: 2, dayOfWeek: 8 }, { overflow: "reject" }))).toBeNull();
-    expect(day(date.set({ localeWeek: 2, dayOfWeek: 8 }))).toBe("2024-01-07") ;
+    expect(day(date.set({ localeWeek: 2, dayOfWeek: 8 }))).toBe("2024-01-07");
   });
 
   it.each([

@@ -64,10 +64,7 @@ const moveTo = (
  * `dayOfYear`'s setting (`yugajs/addons/day-of-year`).
  */
 export const dayOfYearSetting: Setting = (date, value, values, reject) =>
-  hasAny(
-    values,
-    "month monthCode day quarter dayOfWeek localeDayOfWeek weekOfYear localeWeek"
-  )
+  hasAny(values, "month monthCode day quarter dayOfWeek localeDayOfWeek weekOfYear localeWeek")
     ? null
     : moveTo(date, "dayOfYear", value, 1, 400, reject);
 
@@ -80,7 +77,8 @@ export const weekOfYearSetting: Setting = (date, value, values, reject) =>
     : moveTo(date, "weekOfYear", value, 7, 60, reject);
 
 /**
- * `localeWeek`'s setting (`yugajs/addons/weeks`): `dayOfWeek` with it is a day of the locale's week.
+ * `localeWeek`'s setting (`yugajs/addons/weeks`): `dayOfWeek` with it is a day of the locale's
+ * week.
  */
 export const localeWeekSetting: Setting = (date, value, values, reject) => {
   if (hasAny(values, "month monthCode day quarter")) return null;

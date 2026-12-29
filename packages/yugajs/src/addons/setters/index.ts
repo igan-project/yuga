@@ -310,8 +310,7 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
         }
       }
 
-      if (isDated && !setDate(instance, wall, values, reject))
-        return invalid(instance);
+      if (isDated && !setDate(instance, wall, values, reject)) return invalid(instance);
 
       const us = limit(values["microsecond"] ?? instance.microsecond, 0, 999, reject);
       const ns = limit(values["nanosecond"] ?? instance.nanosecond, 0, 999, reject);

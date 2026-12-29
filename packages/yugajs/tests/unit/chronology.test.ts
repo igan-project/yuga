@@ -285,9 +285,9 @@ describe("Quarters of years of 13 months", () => {
     const next = date.set("month", 10).startOf("quarter");
 
     expect(date.endOf("year").month).toBe(13);
-    expect(
-      Array.from({ length: 13 }, (_, month) => date.set("month", month + 1).quarter)
-    ).toEqual([1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 4]);
+    expect(Array.from({ length: 13 }, (_, month) => date.set("month", month + 1).quarter)).toEqual([
+      1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 4,
+    ]);
     expect(last.format("Q")).toBe("4");
     expect(last.startOf("quarter").toISOString()).toBe(next.toISOString());
     expect(last.endOf("quarter").toISOString()).toBe(date.endOf("year").toISOString());
@@ -504,11 +504,7 @@ describe("Leap months", () => {
         built = 0;
         const again = yuga.utc(at).chronology("chinese");
 
-        expect([again.year, again.month, again.day]).toEqual([
-          first.year,
-          first.month,
-          first.day,
-        ]);
+        expect([again.year, again.month, again.day]).toEqual([first.year, first.month, first.day]);
         expect(built).toBeLessThan(2);
       }
     } finally {
@@ -1257,9 +1253,7 @@ describe("The ends of the range of dates", () => {
 
       expect(+date.set("day", own)).toBe(-8.64e15);
       expect(+date.set("day", own + 1)).toBe(-8.64e15 + 864e5);
-      expect(+date.set("day", 30)).toBe(
-        -8.64e15 + (Math.min(30, date.daysInMonth) - own) * 864e5
-      );
+      expect(+date.set("day", 30)).toBe(-8.64e15 + (Math.min(30, date.daysInMonth) - own) * 864e5);
       // NOTE: A day past the month is its last.
       expect(+date.set("day", 1000)).toBe(+date.set("day", date.daysInMonth));
       // The first of the month is before the range (the day numbers of the earliest date and of the
@@ -1308,11 +1302,7 @@ describe("The ends of the range of dates", () => {
         expect(+set).toBe((firsts[at]! + date.day - 1) * 864e5);
         const zoned = read(firsts[at]! + date.day - 1);
 
-        expect([set.year, set.month, set.day]).toEqual([
-          zoned.year,
-          zoned.month,
-          zoned.day,
-        ]);
+        expect([set.year, set.month, set.day]).toEqual([zoned.year, zoned.month, zoned.day]);
 
         // A date of the month is its first day's and the date, before the range where it is.
         for (const day of [1, 17, 29, 30]) {
@@ -1341,11 +1331,7 @@ describe("The ends of the range of dates", () => {
       .toZonedDateTimeISO(zoneOf(undefined))
       .withCalendar("chinese");
 
-    expect([first.year, first.month, first.day]).toEqual([
-      zoned.year,
-      zoned.month,
-      zoned.day,
-    ]);
+    expect([first.year, first.month, first.day]).toEqual([zoned.year, zoned.month, zoned.day]);
   });
 
   // NOTE: V8's Intl can't write the last date in the Chinese calendar, Firefox's and WebKit's can.
@@ -1585,9 +1571,11 @@ const isoOfDays = (days: number): { year: number; month: number; day: number } =
  */
 const onDayOfMonth = (instance: Instance, days: number, offset: "ignore" | "prefer"): number => {
   try {
-    const iso = zonedOf(+instance, instance.timeZoneId!, <base.Chronology>instance.calendarId).withCalendar(
-      "iso8601"
-    );
+    const iso = zonedOf(
+      +instance,
+      instance.timeZoneId!,
+      <base.Chronology>instance.calendarId
+    ).withCalendar("iso8601");
 
     return iso.with(isoOfDays(daysOfIso(iso.year, iso.month, iso.day) - instance.day + 1 + days), {
       offset,
@@ -1603,7 +1591,9 @@ const onDayOfMonth = (instance: Instance, days: number, offset: "ignore" | "pref
  */
 const canAddMonth = (instance: Instance): boolean => {
   try {
-    zonedOf(+instance, instance.timeZoneId!, <base.Chronology>instance.calendarId).toPlainDate().add({ months: 1 });
+    zonedOf(+instance, instance.timeZoneId!, <base.Chronology>instance.calendarId)
+      .toPlainDate()
+      .add({ months: 1 });
 
     return true;
   } catch {
@@ -2718,5 +2708,51 @@ describe("nanoseconds in another calendar", () => {
     expect(nano.utc("2024-05-15T10:00:00.123456789Z").locale("en-u-ca-hebrew").nanosecond).toBe(
       789
     );
+  });
+});
+
+describe("The fields in every calendar", () => {
+  const calendars = <const>[
+    "iso8601",
+    "gregory",
+    "buddhist",
+    "roc",
+    "japanese",
+    "persian",
+    "hebrew",
+    "islamic-civil",
+    "indian",
+    "coptic",
+    "ethiopic",
+    "chinese",
+  ];
+
+  test.prop(
+    [
+      fc.integer({ min: Date.UTC(1900, 0, 1), max: Date.UTC(2090, 0, 1) }),
+      fc.constantFrom("UTC", "America/New_York", "Asia/Kolkata", "Pacific/Chatham"),
+      fc.constantFrom(...calendars),
+    ],
+    { numRuns: 400 }
+  )("should be Temporal's", (epoch, zone, calendar) => {
+    const temporal = Temporal.Instant.fromEpochMilliseconds(epoch)
+      .toZonedDateTimeISO(zone)
+      .withCalendar(calendar);
+    const date = base.with(chronology, dayOfYear).tz(epoch, zone).chronology(calendar);
+    const fields = <const>[
+      "year",
+      "month",
+      "monthCode",
+      "day",
+      "dayOfWeek",
+      "dayOfYear",
+      "daysInMonth",
+      "hour",
+      "minute",
+      "calendarId",
+      "timeZoneId",
+    ];
+
+    expect(fields.map((name) => date[name])).toEqual(fields.map((name) => temporal[name]));
   });
 });

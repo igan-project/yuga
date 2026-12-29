@@ -359,8 +359,7 @@ const preferring = (
   );
 
 /**
- * Checks `set` against Temporal's `with` (which keeps the offset when it's
- * still valid).
+ * Checks `set` against Temporal's `with` (which keeps the offset when it's still valid).
  */
 const checkSet = (
   context: Context,

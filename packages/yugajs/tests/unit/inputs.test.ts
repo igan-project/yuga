@@ -80,7 +80,9 @@ describe("arrays and objects", () => {
 
     it.each(arrays.map((array) => [array]))("%j in UTC is the same as Day.js", (array) => {
       expect(yuga.utc(oneBased(array)).valueOf()).toBe(dayjs.utc(array as never).valueOf());
-      expect(yuga(oneBased(array), { utc: true }).valueOf()).toBe(dayjs.utc(array as never).valueOf());
+      expect(yuga(oneBased(array), { utc: true }).valueOf()).toBe(
+        dayjs.utc(array as never).valueOf()
+      );
     });
 
     it.each([
@@ -156,7 +158,9 @@ describe("arrays and objects", () => {
       const date = yuga.tz(wall, "America/New_York");
 
       expect(date.isValid()).toBe(true);
-      expect(date.valueOf()).toBe(yuga.$.fromWall([-271821, 3, 19, 23, 0, 0, 0], "America/New_York"));
+      expect(date.valueOf()).toBe(
+        yuga.$.fromWall([-271821, 3, 19, 23, 0, 0, 0], "America/New_York")
+      );
       expect(date.format("YYYY-MM-DD HH:mm")).toBe("-271821-04-19 23:00");
       expect(
         yuga.tz({ year: -271821, month: 4, day: 19, hour: 23 }, "America/New_York").valueOf()
@@ -245,7 +249,9 @@ describe("arrays and objects", () => {
         vi.setSystemTime(system);
 
         expect(yuga(asYuga(values) as never).valueOf()).toBe(dayjs(values as never).valueOf());
-        expect(yuga.utc(asYuga(values) as never).valueOf()).toBe(dayjs.utc(values as never).valueOf());
+        expect(yuga.utc(asYuga(values) as never).valueOf()).toBe(
+          dayjs.utc(values as never).valueOf()
+        );
       }
     });
 
@@ -335,9 +341,7 @@ describe("arrays and objects", () => {
     });
 
     it("works together with arrays", () => {
-      expect(yuga([2024, 5, 15]).valueOf()).toBe(
-        yuga({ year: 2024, month: 5, day: 15 }).valueOf()
-      );
+      expect(yuga([2024, 5, 15]).valueOf()).toBe(yuga({ year: 2024, month: 5, day: 15 }).valueOf());
     });
   });
 

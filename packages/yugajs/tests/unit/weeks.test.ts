@@ -116,10 +116,10 @@ describe("weeks addon", () => {
 
         // NOTE: Within the week, a value past it is the last day (as Temporal's `with` clamps).
         for (const value of [1, 3, 6, 7]) {
-          expect([
-            +actual.set("localeDayOfWeek", value),
-            +actual.set("dayOfWeek", value),
-          ]).toEqual([+expected.weekday(value - 1), +expected.isoWeekday(value)]);
+          expect([+actual.set("localeDayOfWeek", value), +actual.set("dayOfWeek", value)]).toEqual([
+            +expected.weekday(value - 1),
+            +expected.isoWeekday(value),
+          ]);
         }
 
         for (const value of [1, 9, 30, 52]) {
@@ -487,7 +487,6 @@ describe("week(n) and isoWeek(n)", () => {
 
         expect([name, date, n, actual.valueOf()]).toEqual([name, date, n, expected.valueOf()]);
         expect(lib.utc(date).weekOfYear).toBe(reference.utc(date).weekOfYear);
-
       }
     }
   });

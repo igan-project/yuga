@@ -74,8 +74,8 @@ const field: fc.Arbitrary<{ unit: Unit; value: number }> = fc
   );
 
 /**
- * The wall clock of a zoned date time with one field set as `with` sets it, `null` where it throws (a
- * day below 1, or past the range of Temporal's wall clocks).
+ * The wall clock of a zoned date time with one field set as `with` sets it, `null` where it throws
+ * (a day below 1, or past the range of Temporal's wall clocks).
  */
 const wallWith = (
   zoned: Temporal.ZonedDateTime,
@@ -158,7 +158,8 @@ const check = (zone: string, epoch: number, unit: Unit, value: number, cycles = 
   };
   const expected = back(resolve(wall, zone, zoned.offset));
   // NOTE: In range, the same as `with` of the instant itself.
-  if (value >= 1 && value <= 23) expect(expected).toBe(back(zoned.with({ [unit]: value }).epochMilliseconds));
+  if (value >= 1 && value <= 23)
+    expect(expected).toBe(back(zoned.with({ [unit]: value }).epochMilliseconds));
 
   expect(instance.set(unit, value).valueOf()).toBe(expected);
 

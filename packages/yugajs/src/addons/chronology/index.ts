@@ -1363,11 +1363,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
             code.slice(0, 3);
       let found: Instance | null = null;
 
-      for (
-        let date = first;
-        date.year === first.year;
-        date = date.add(1, "month")
-      ) {
+      for (let date = first; date.year === first.year; date = date.add(1, "month")) {
         const { monthCode } = <Instance & { monthCode: string }>date;
 
         if (monthCode === common) found = date;

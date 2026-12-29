@@ -178,7 +178,8 @@ export const describeSanity = (
     ],
     [
       "set(weekOfYear, value)",
-      (instance) => (<typeof instance & yuga.Yuga<"weeks" | "setters">>instance).set("weekOfYear", 2),
+      (instance) =>
+        (<typeof instance & yuga.Yuga<"weeks" | "setters">>instance).set("weekOfYear", 2),
       "yuga",
     ],
     ["add(value, unit)", (instance) => instance.add(1, "month"), "yuga"],

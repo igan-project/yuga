@@ -392,34 +392,31 @@ describe("diff", () => {
     });
 
     // NOTE: `"date"` and `"D"` aren't units, `"D"` reads as `"d"` (case doesn't matter).
-    it.each(["D", "d", "days", "DAYS"] as const)(
-      "should count days for the %s unit",
-      (unit) => {
-        const dates = [
-          [yuga("2024-05-15 10:20"), yuga("2024-05-01 23:00")],
-          // NOTE: Across both changes of the offset, where elapsed days and the wall clock's differ.
-          [
-            zoned("2024-03-11T00:00", "America/New_York"),
-            zoned("2024-03-10T00:00", "America/New_York"),
-          ],
-          [
-            zoned("2024-11-03T00:00", "America/New_York"),
-            zoned("2024-11-04T00:00", "America/New_York"),
-          ],
-          [zoned("2024-01-01T00:00", "Asia/Tokyo"), yuga("2023-01-01T00:00:00Z")],
-        ] as const;
+    it.each(["D", "d", "days", "DAYS"] as const)("should count days for the %s unit", (unit) => {
+      const dates = [
+        [yuga("2024-05-15 10:20"), yuga("2024-05-01 23:00")],
+        // NOTE: Across both changes of the offset, where elapsed days and the wall clock's differ.
+        [
+          zoned("2024-03-11T00:00", "America/New_York"),
+          zoned("2024-03-10T00:00", "America/New_York"),
+        ],
+        [
+          zoned("2024-11-03T00:00", "America/New_York"),
+          zoned("2024-11-04T00:00", "America/New_York"),
+        ],
+        [zoned("2024-01-01T00:00", "Asia/Tokyo"), yuga("2023-01-01T00:00:00Z")],
+      ] as const;
 
-        for (const [a, b] of dates) {
-          expect(a.diff(b, unit)).toBe(a.diff(b, "day"));
-          expect(a.diff(b, unit, true)).toBe(a.diff(b, "day", true));
-          expect(b.diff(a, unit, { float: true })).toBe(b.diff(a, "day", true));
-        }
-
-        expect(yuga("2024-03-11").diff("2024-03-01", unit)).toBe(10);
-        expect(yuga("x").diff("2024-03-01", unit)).toBeNaN();
-        expect(yuga("2024-03-01").diff("x", unit)).toBeNaN();
+      for (const [a, b] of dates) {
+        expect(a.diff(b, unit)).toBe(a.diff(b, "day"));
+        expect(a.diff(b, unit, true)).toBe(a.diff(b, "day", true));
+        expect(b.diff(a, unit, { float: true })).toBe(b.diff(a, "day", true));
       }
-    );
+
+      expect(yuga("2024-03-11").diff("2024-03-01", unit)).toBe(10);
+      expect(yuga("x").diff("2024-03-01", unit)).toBeNaN();
+      expect(yuga("2024-03-01").diff("x", unit)).toBeNaN();
+    });
 
     it.each(["Year", "MONTHS", "quarters", "Q", "q", "Days", "WEEK", "hours", "Minute", "seconds"])(
       "should accept the %s unit",

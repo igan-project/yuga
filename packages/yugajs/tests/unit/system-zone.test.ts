@@ -363,9 +363,7 @@ describe("A system time zone Date has the rules of", () => {
 
     const instance = yuga(Date.UTC(2024, 0, 15, 12)).set("year", 50);
 
-    expect([instance.year, instance.month, instance.day, instance.hour]).toEqual([
-      50, 1, 15, 7,
-    ]);
+    expect([instance.year, instance.month, instance.day, instance.hour]).toEqual([50, 1, 15, 7]);
   });
 
   it("should keep the fixed offset as the id of what builds a Temporal value", () => {

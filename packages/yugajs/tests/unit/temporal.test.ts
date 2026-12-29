@@ -600,16 +600,17 @@ describe("Temporal", () => {
       expect(
         yuga(at(end - 8.64e7, "Australia/Lord_Howe"))
           .set("day", 7)
-          .set("hour", 1).set("minute", 45).$e
+          .set("hour", 1)
+          .set("minute", 45).$e
       ).toBe(end - 15 * 6e4);
     });
 
     it("should read the fields of setters that move into a gap", () => {
       const berlin = <Types.Yuga<"setters">>Yuga.create(Date.UTC(2024, 4, 15), "Europe/Berlin");
 
-      expect(fieldsOf(berlin.set("month", 1).set("day", 31).set("hour", 0).add(25, "hour"))).toEqual([
-        2024, 2, 1, 4, 1, 0, 0, 0,
-      ]);
+      expect(
+        fieldsOf(berlin.set("month", 1).set("day", 31).set("hour", 0).add(25, "hour"))
+      ).toEqual([2024, 2, 1, 4, 1, 0, 0, 0]);
     });
 
     it("should keep invalid and out of range instances invalid", () => {

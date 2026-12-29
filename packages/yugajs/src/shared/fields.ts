@@ -23,7 +23,5 @@ export const fieldOf = (uglyUnit: string | undefined): string | null => {
   const unit = <yuga.Unit.Short>shortUnit(uglyUnit);
   const lower = uglyUnit?.toLowerCase?.();
 
-  return (
-    names[units.indexOf(unit)] ?? names.find((name) => name.toLowerCase() === lower) ?? null
-  );
+  return names[units.indexOf(unit)] ?? names.find((name) => name.toLowerCase() === lower) ?? null;
 };

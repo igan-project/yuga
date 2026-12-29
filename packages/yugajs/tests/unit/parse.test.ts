@@ -298,10 +298,12 @@ describe("Plain inputs", () => {
       const zoned = instant.toZonedDateTimeISO(system);
 
       expect(+yuga(instant)).toBe(instant.epochMilliseconds);
-      expect([yuga(instant).format("YYYY-MM-DD HH:mm:ss.SSS"), utcOffsetOf(yuga(instant))]).toEqual([
-        `${zoned.toPlainDate()} ${zoned.toPlainTime().toString({ fractionalSecondDigits: 3 })}`,
-        zoned.offsetNanoseconds / 6e10,
-      ]);
+      expect([yuga(instant).format("YYYY-MM-DD HH:mm:ss.SSS"), utcOffsetOf(yuga(instant))]).toEqual(
+        [
+          `${zoned.toPlainDate()} ${zoned.toPlainTime().toString({ fractionalSecondDigits: 3 })}`,
+          zoned.offsetNanoseconds / 6e10,
+        ]
+      );
       expect(yuga(instant).$z).toBeUndefined();
       expect(yuga(instant, { utc: true }).hour).toBe(10);
       // NOTE: Nanoseconds are truncated to milliseconds.
