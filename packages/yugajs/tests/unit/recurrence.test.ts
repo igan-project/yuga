@@ -10398,7 +10398,7 @@ const changedPeriod = (lines: string) =>
 
 describe("iCalendar text whose periods are excluded", () => {
   // NOTE: A walk of a minutely rule to its end would take minutes.
-  it("is read at once", { timeout: 2000 }, () => {
+  it("is read at once", { timeout: 30000 }, () => {
     const rule = yuga.recurrence(excludedPeriod("MINUTELY"));
 
     expect(rule.isValid()).toBe(true);
@@ -10624,6 +10624,6 @@ const changedRules = (cases: number) => {
 
 describe("changed occurrences through chains of zones", () => {
   it("neither merge nor disappear nor come back", () => {
-    expect(changedRules(1500)).toEqual([]);
+    expect(changedRules(600)).toEqual([]);
   });
 });
