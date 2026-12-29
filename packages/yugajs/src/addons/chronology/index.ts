@@ -728,8 +728,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const idOf = (kind: string): string => {
       if (kind === last) return lastId;
 
-      // NOTE: The ids of `yugajs/addons/periods` are ISO's, asking `Temporal` about one needs it.
-      const id = kind?.startsWith("periods:") ? "" : canonical(kind);
+      const id = canonical(kind);
 
       // NOTE: An unknown id isn't kept, `yuga.define({ calendars })` can make it known.
       return ((last = id ? kind : ""), (lastId = id === "gregory" || id === "iso8601" ? "" : id));

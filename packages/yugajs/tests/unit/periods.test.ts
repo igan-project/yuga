@@ -15,8 +15,8 @@ import { preciseDiff } from "@/addons/precise-diff/index.js";
 import { periods } from "@/addons/periods/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { isNode, stubSystemZone } from "./helpers.js";
+import { describe, expect, it } from "vitest";
+import { stubSystemZone } from "./helpers.js";
 
 const yuga = base.with(
   bounds,
@@ -1328,87 +1328,5 @@ describe("nanoseconds with periods", () => {
     expect(date.nanosecond()).toBe(789);
     expect(date.withoutPeriods().nanosecond()).toBe(789);
     expect(date.add(1, "day").nanosecond()).toBe(789);
-  });
-});
-
-/**
- * Fresh modules without the global `Temporal` for the rest of the test: core keeps the offsets it
- * has read, those of UTC too.
- */
-const loadWithoutTemporal = async () => {
-  const { Temporal: temporal } = globalThis;
-
-  Reflect.deleteProperty(globalThis, "Temporal");
-  onTestFinished(() => {
-    globalThis.Temporal = temporal;
-    vi.resetModules();
-  });
-  vi.resetModules();
-
-  const { yuga: core } = await import("@/index.js");
-  const modules = await Promise.all([
-    import("@/addons/bounds/index.js"),
-    import("@/addons/weeks/index.js"),
-    import("@/addons/day-of-year/index.js"),
-    import("@/addons/periods/index.js"),
-  ]);
-
-  return core.with(modules[0].bounds, modules[1].weeks, modules[2].dayOfYear, modules[3].periods);
-};
-
-// NOTE: Fresh modules (`vi.resetModules`) are Node only, a browser keeps the ones it loaded.
-describe.runIf(isNode)("UTC without Temporal", () => {
-  const units = ["year", "quarter", "month", "week", "isoWeek", "day", "hour", "minute", "second"];
-  const present = base.with(bounds, weeks, dayOfYear, periods);
-  const read = (factory: typeof present) => {
-    const value = factory.periods(factory.utc("2024-05-15T09:00:00.123Z"), {
-      year: "04-06",
-      month: 11,
-      week: 3,
-      day: "06:00",
-    });
-
-    return [
-      value.year(),
-      value.quarter(),
-      value.month(),
-      value.date(),
-      value.day(),
-      value.week(),
-      value.dayOfYear(),
-      value.hour(),
-      value.daysInMonth(),
-      value.format("YYYY-MM-DD HH:mm:ss.SSS dd Z"),
-      value.add(1, "month").valueOf(),
-      value.set("date", 1).valueOf(),
-      ...units.flatMap((unit) => [
-        value.startOf(<base.Unit>unit).valueOf(),
-        value.endOf(<base.Unit>unit).valueOf(),
-      ]),
-    ];
-  };
-
-  it("should give the same results as with it", async () => {
-    const expected = read(present);
-
-    expect(expected).not.toContain(NaN);
-    await expect(loadWithoutTemporal().then(read)).resolves.toEqual(expected);
-  });
-
-  it("should throw a ReferenceError for startOf in a named time zone", async () => {
-    vi.resetModules();
-
-    const { yuga: core } = await import("@/index.js");
-    const { bounds: extension } = await import("@/addons/bounds/index.js");
-    const { periods: addon } = await import("@/addons/periods/index.js");
-    // NOTE: Built with `Temporal`, without it building one throws before `startOf`. Its year starts
-    // at another offset, which hasn't been read.
-    const value = core
-      .with(extension, addon)
-      .periods("2024-12-15", { year: "04-06" }, { zone: "America/New_York" });
-
-    await loadWithoutTemporal();
-
-    expect(() => value.startOf("year")).toThrow(ReferenceError);
   });
 });

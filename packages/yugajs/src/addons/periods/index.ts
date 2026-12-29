@@ -486,11 +486,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return high;
       }
 
-      // NOTE: Without `Temporal` core gives `NaN` for UTC, which works without it: its one window.
-      const [start, , offset] =
-        zone === "UTC" && typeof Temporal === "undefined"
-          ? [-Infinity, Infinity, 0]
-          : factory.$.offsetWindow(epoch, zone);
+      const [start, , offset] = factory.$.offsetWindow(epoch, zone);
       const utc = epochOfDay(p, day, 0, "UTC");
 
       // NOTE: The wall clock of the epoch (as UTC) isn't the one asked for when the zone skipped it.
