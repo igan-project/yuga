@@ -756,6 +756,17 @@ describe("nanoseconds of inputs", () => {
       "2024-05-15T10:00:00.123457789Z"
     );
   });
+
+  it("should add and subtract a fraction of a nanosecond to the nearest one, in both forms", () => {
+    const start = nano.utc("2024-05-15T10:00:00Z");
+    const later = "2024-05-15T10:00:00.000000002Z";
+    const earlier = "2024-05-15T09:59:59.999999998Z";
+
+    expect(start.add(1.7, "ns").toISOString()).toBe(later);
+    expect(start.add({ nanoseconds: 1.7 }).toISOString()).toBe(later);
+    expect(start.subtract(1.7, "ns").toISOString()).toBe(earlier);
+    expect(start.subtract({ nanoseconds: 1.7 }).toISOString()).toBe(earlier);
+  });
 });
 
 describe("adding seconds and nanoseconds together", () => {

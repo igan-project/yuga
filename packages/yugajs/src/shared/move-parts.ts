@@ -73,9 +73,10 @@ const moveDate = (instance: yuga.Yuga, years: number, months: number, days: numb
 /**
  * An instance moved by the parts of a duration (by short unit, `sign` -1 subtracts them): the date
  * by the whole years, months, weeks and days, the wall clock resolved once at the new date
- * (Temporal's `add`), then the time and the fractions of those (to the nearest millisecond) as
- * absolute time, exact to the nanosecond, Luxon's `plus`. `yugajs/addons/interval` computes its
- * ends with it, and `yugajs/addons/inputs` adds an object with it.
+ * (Temporal's `add`), then the time and the fractions of those as absolute time, exact to the
+ * nanosecond (only the fractions of years, months, weeks and days are rounded, to the nearest
+ * millisecond), Luxon's `plus`. `yugajs/addons/interval` computes its ends with it, and
+ * `yugajs/addons/inputs` adds an object with it.
  *
  * NOTE: The years and months move the date fields (`dayCount`), not the instance: moved in its time
  * zone, a date whose time a DST gap skips would move the wall clock forward for the parts after it.
@@ -105,7 +106,7 @@ export const moveParts = (
     below += part - Math.trunc(part);
   }
 
-  const nanoseconds = Math.round(below * 1e6) * sign || 0;
+  const nanoseconds = Math.round(below * 1e6 * sign) || 0;
   const y = (d["y"] || 0) * sign;
   const M = (d["M"] || 0) * sign;
   const w = (d["w"] || 0) * sign;

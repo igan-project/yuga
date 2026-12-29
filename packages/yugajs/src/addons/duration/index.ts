@@ -254,8 +254,8 @@ declare module "yugajs" {
            *
            * A fraction of a year, month, week or day is added with the time, after the whole parts
            * (half a day is 12 hours, a month 30 days, a year 365), the same as Luxon and
-           * `yugajs/addons/interval`, where Temporal throws. With a fraction the time is to the
-           * nearest millisecond.
+           * `yugajs/addons/interval`, where Temporal throws. Such a fraction is to the nearest
+           * millisecond, the time is exact to the nanosecond.
            *
            * NOTE: Day.js drops a duration's weeks, yugajs adds them. Day.js also clamps after the
            * years and again after the months: February 29, 2020 plus 1 year and 1 month is March
@@ -471,8 +471,9 @@ class Duration {
   // NOTE: perf, set once by `balance` or `assign` (no initial empty object).
   declare $ms: number;
   declare $d: Parts;
-  // NOTE: The parts that are exact, of a duration with something below a millisecond: `$d`, or
-  // `$d` with the digits of long seconds apart. `undefined` for whole milliseconds, then `$ms` is.
+  // NOTE: The parts that are exact, of a duration given something below a millisecond: `$d`, or
+  // `$d` with the digits of long seconds apart. `undefined` for whole milliseconds, then `$ms` is,
+  // and for a number with a fraction, then `$d` is.
   declare $e: Parts | undefined;
   // NOTE: The nominal (calendar) days, for the recurrence addon: `d` and `w` of a unit, parts or
   // ISO text, 0 for exact time, `NaN` when years or months are involved (no fixed length).
@@ -494,33 +495,30 @@ class Duration {
     this.$locale = locale;
 
     let nominal = 0;
-    // NOTE: The parts of an amount one number of milliseconds can't hold.
-    let exact: Parts | undefined;
-
     // NOTE: A number of a unit is a number of milliseconds (`NaN` for an unknown unit), so is a
     // bigint.
     if (unit != null) {
       const key = unitOf(unit, factory);
 
-      // NOTE: A duration has no microseconds or nanoseconds parts, they are milliseconds.
-      if (key === null) exact = finerParts(input, factory.$.unit(unit));
-
-      input = exact ? 0 : scaled(input, key, factory);
-      nominal = exact ? 0 : nominalOf(key, input);
+      // NOTE: A duration has no microseconds or nanoseconds parts, they are milliseconds (and `read`
+      // balances them).
+      input = <number>(
+        (key === null ? finer(input, factory.$.unit(unit)) : scaled(input, key, factory))
+      );
+      nominal = nominalOf(key, input);
     }
     // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
     else if (isDuration(input)) {
       nominal = input.$n;
-      exact = input.$e;
-      input = input.$ms;
+      // NOTE: With something below a millisecond, `read` copies its exact parts.
+      if (!input.$e && Math.trunc(input.$ms) === input.$ms) input = input.$ms;
     } else if (typeof input === "bigint") input = Number(input);
 
     // NOTE: perf, the other inputs are parsed and the exact amounts balanced outside, a small
     // constructor is inlined (and its object optimized away when unused).
-    if (input === undefined || typeof input === "number") {
+    if (input === undefined || typeof input === "number")
       balance(this, input === undefined ? 0 : input);
-      if (exact) balanceExact(this, exact);
-    } else nominal = read(this, input, factory);
+    else nominal = read(this, input, factory);
 
     this.$n = nominal;
   }
@@ -569,14 +567,15 @@ class Duration {
 
       ms = other.$ms;
       nominal = other.$n;
-      fine = other.$e;
+      // NOTE: A number with a fraction has no `$e`, its parts are exact.
+      fine = other.$e ?? (Math.trunc(ms) !== ms ? other.$d : undefined);
     }
 
     let total = this.$ms + ms * sign;
     let below = 0;
 
     // NOTE: Whole milliseconds are exact as numbers, the rest is added apart.
-    if ((this.$e || fine) && Number.isFinite(total)) {
+    if ((this.$e || fine || Math.trunc(this.$ms) !== this.$ms) && Number.isFinite(total)) {
       const [own, rest] = exactOf(this.$e ?? this.$d);
       const [added, more] = exactOf(fine ?? { ms });
 
@@ -903,15 +902,10 @@ const balance = (duration: Duration, ms: number): void => {
       ms: rest % 1e3,
     };
     duration.$e = undefined;
-  } else balanceLong(duration, ms);
-};
 
-/**
- * `balance` past 24 days or with a fraction of a millisecond.
- *
- * NOTE: perf, apart so `balance` is small enough to inline.
- */
-const balanceLong = (duration: Duration, ms: number): void => {
+    return;
+  }
+
   const y = truncate(ms / <number>lengths["y"]);
   ms %= <number>lengths["y"];
   const M = truncate(ms / <number>lengths["M"]);
@@ -925,8 +919,9 @@ const balanceLong = (duration: Duration, ms: number): void => {
   const s = truncate(ms / 1e3);
 
   duration.$d = { y, M, d, h, m, s, ms: ms % 1e3 };
-  duration.$e =
-    Math.trunc(duration.$ms) !== duration.$ms && exactOf(duration.$d)[1] ? duration.$d : undefined;
+  // NOTE: perf, a fraction of a millisecond isn't marked here, `balance` would be too big to inline:
+  // its parts are exact as they are.
+  duration.$e = undefined;
 };
 
 // NOTE: The nanoseconds of a balanced duration of `ms` whole milliseconds, in its `ms` part, which
@@ -947,27 +942,52 @@ const balanceExact = (duration: Duration, parts: Parts): void => {
   if (ns) addNanoseconds(duration, ms, ns);
 };
 
-// NOTE: The exact parts of a number of microseconds or nanoseconds, nothing for another unit.
-const finerParts = (
+// NOTE: The exact parts of a number of microseconds or nanoseconds, for `read`.
+class Finer {
+  constructor(readonly parts: Parts) {}
+}
+
+// NOTE: `NaN` for an unknown unit.
+const finer = (
   input: yugaType.DurationInput | undefined,
   unit: string | null | undefined
-): Parts | undefined => {
-  if (unit !== "us" && unit !== "ns") return;
+): Finer | number => {
+  if (unit !== "us" && unit !== "ns") return NaN;
 
   const number = Number(input);
   const per = unit === "us" ? 1e3 : 1e6;
 
-  return { ms: Math.trunc(number / per), ns: Math.round((number % per) * (1e6 / per)) };
+  return new Finer({
+    ms: Math.trunc(number / per),
+    ns: Math.round((number % per) * (1e6 / per)),
+  });
 };
 
 /**
- * Sets the parts of an object, a string or a `Temporal.Duration`, gives its nominal days.
+ * Sets the parts of an object, a string or a `Temporal.Duration`, or balances the exact parts of a
+ * duration or of microseconds and nanoseconds. Gives the nominal days.
  */
 const read = (
   duration: Duration,
-  input: yugaType.DurationInput,
+  input: yugaType.DurationInput | Finer,
   factory: yugaType.Factory
 ): number => {
+  if (input instanceof Finer) {
+    balanceExact(duration, input.parts);
+
+    return 0;
+  }
+
+  if (isDuration(input)) {
+    // NOTE: A fraction of a millisecond has no `$e`, unless it is below a nanosecond it is in `$d`.
+    const parts = input.$e ?? input.$d;
+
+    if (input.$e || exactOf(parts)[1]) balanceExact(duration, parts);
+    else balance(duration, input.$ms);
+
+    return input.$n;
+  }
+
   const parts = partsOf(input, factory);
 
   assign(duration, parts);

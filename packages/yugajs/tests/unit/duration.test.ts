@@ -2201,3 +2201,17 @@ describe("durations against bigint nanoseconds", () => {
     expect(start.subtract(span).toInstant()!.epochNanoseconds).toBe(-value);
   });
 });
+
+describe("nanoseconds added to a number with a fraction", () => {
+  const exact = core.with(duration);
+
+  it("should keep them from either side", () => {
+    // NOTE: 116 days, a number of milliseconds doesn't hold its nanoseconds.
+    const long = exact.duration(1e10);
+    const short = exact.duration(1.000001);
+
+    expect(long.add(short).toISOString()).toBe("P3M24DT11H46M40.001000001S");
+    expect(short.add(long).toISOString()).toBe("P3M24DT11H46M40.001000001S");
+    expect(short.clone().as("ns")).toBe(1000001);
+  });
+});

@@ -126,10 +126,10 @@ const addFiner = (
   if (unit !== "us" && unit !== "ns") return derive(instance, NaN);
 
   // NOTE: How many of the unit a millisecond has. The remainder is exact for any number, a fraction
-  // of the unit finer than a nanosecond is dropped.
+  // of the unit goes to the nearest nanosecond.
   const size = unit === "us" ? 1e3 : 1e6;
   const rest = value % size;
-  const nanoseconds = instance.$n + Math.trunc(rest * (1e6 / size));
+  const nanoseconds = instance.$n + Math.round(rest * (1e6 / size));
   const carry = Math.floor(nanoseconds / 1e6);
   const moved = timeClip(instance.$e + (value - rest) / size + carry);
 
