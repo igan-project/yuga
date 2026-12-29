@@ -1318,7 +1318,7 @@ describe("Nanoseconds", () => {
     const instance = nano("2024-05-15T00:00:00Z");
 
     expect(instance.add(1.5, "us").toISOString()).toBe("2024-05-15T00:00:00.0000015Z");
-    expect(instance.add(2.7, "ns").toISOString()).toBe("2024-05-15T00:00:00.000000002Z");
+    expect(instance.add(2.7, "ns").toISOString()).toBe("2024-05-15T00:00:00.000000003Z");
     expect(instance.subtract(1n, "nanosecond").toISOString()).toBe(
       "2024-05-14T23:59:59.999999999Z"
     );

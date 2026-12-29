@@ -52,7 +52,10 @@ export const conversions: Addon<undefined, "conversions"> = defineAddon<undefine
     };
 
     prototype.toInstant = function (this: yuga.Yuga) {
-      return this.$v ? Temporal.Instant.fromEpochMilliseconds(this.$e) : null;
+      // NOTE: The same as `toTemporal().toInstant()`, with the nanoseconds.
+      return this.$v
+        ? Temporal.Instant.fromEpochNanoseconds(BigInt(this.$e) * 1_000_000n + BigInt(this.$n))
+        : null;
     };
 
     prototype.toPlainDate = function (this: yuga.Yuga) {

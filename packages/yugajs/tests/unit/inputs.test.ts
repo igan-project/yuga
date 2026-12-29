@@ -428,7 +428,7 @@ describe("arrays and objects", () => {
     it.each([
       { days: 1, months: NaN },
       { months: 1, days: Infinity },
-      { days: 1, us: 1 },
+      { days: 1, fortnights: 1 },
     ])("should be invalid for %o", (values) => {
       expect(yuga("2024-01-01").add(values).isValid()).toBe(false);
       expect(yuga("2024-01-01").subtract(values).isValid()).toBe(false);
@@ -483,6 +483,8 @@ describe("arrays and objects", () => {
           .set(object as never)
           .isValid()
       ).toBe(false);
+      // NOTE: As amounts, `seconds` and `nanoseconds` are units.
+      if ("seconds" in object) return;
       expect(
         yuga()
           .add(object as never)
@@ -734,5 +736,137 @@ describe("plain objects of another realm", () => {
     const unit = <never>new String("hour");
 
     expect(factory("2024-05-15T00:00:00").set(unit, 9).hour()).toBe(9);
+  });
+});
+
+describe("nanoseconds of inputs", () => {
+  const nano = base.with(inputs);
+
+  it("should be read from Temporal.PlainDateTime and objects", () => {
+    const text = "2024-05-15T10:00:00.123456789";
+
+    expect(nano.utc(Temporal.PlainDateTime.from(text)).toISOString()).toBe(`${text}Z`);
+    expect(nano.utc({ year: 2024, microsecond: 1001, ns: 2 }).toISOString()).toBe(
+      "2024-01-01T00:00:00.001001002Z"
+    );
+    expect(nano.utc(text).set({ hour: 1, nanosecond: 2 }).toISOString()).toBe(
+      "2024-05-15T01:00:00.123456002Z"
+    );
+    expect(nano.utc(text).add({ microseconds: 1 }).toISOString()).toBe(
+      "2024-05-15T10:00:00.123457789Z"
+    );
+  });
+
+  it("should add and subtract a fraction of a nanosecond to the nearest one, in both forms", () => {
+    const start = nano.utc("2024-05-15T10:00:00Z");
+    const later = "2024-05-15T10:00:00.000000002Z";
+    const earlier = "2024-05-15T09:59:59.999999998Z";
+
+    expect(start.add(1.7, "ns").toISOString()).toBe(later);
+    expect(start.add({ nanoseconds: 1.7 }).toISOString()).toBe(later);
+    expect(start.subtract(1.7, "ns").toISOString()).toBe(earlier);
+    expect(start.subtract({ nanoseconds: 1.7 }).toISOString()).toBe(earlier);
+  });
+});
+
+describe("adding seconds and nanoseconds together", () => {
+  const amounts = base.with(inputs);
+
+  it("should add and subtract them, as add of each does", () => {
+    const value = { seconds: 1, nanoseconds: 5 };
+
+    expect(amounts.utc(0).add(value).toISOString()).toBe("1970-01-01T00:00:01.000000005Z");
+    expect(amounts.utc(0).subtract(value).toISOString()).toBe("1969-12-31T23:59:58.999999995Z");
+    expect(amounts.utc(0).set(value).isValid()).toBe(false);
+    expect(amounts(value).isValid()).toBe(false);
+  });
+});
+
+// NOTE: The exact units as `BigInt` nanoseconds, against the three ways to add an object.
+describe("an object, its duration and the end of an interval of it", () => {
+  const nano = base.with(duration, inputs, interval, conversions);
+  const sizes = <const>{ hours: 36e11, minutes: 6e10, seconds: 1e9, ms: 1e6, us: 1e3, ns: 1 };
+  const amount = fc.oneof(
+    fc.integer({ min: -5, max: 5 }),
+    fc.integer({ min: -1_000_000_000, max: 1_000_000_000 })
+  );
+
+  test.prop(
+    [
+      fc.integer({ min: 0, max: 2e9 }),
+      fc.constantFrom("UTC", "America/Santiago", "Australia/Lord_Howe", "Europe/London"),
+      fc.record({
+        months: fc.integer({ min: -30, max: 30 }),
+        days: fc.integer({ min: -90, max: 90 }),
+      }),
+      fc.record(
+        { hours: amount, minutes: amount, seconds: amount, ms: amount, us: amount, ns: amount },
+        { requiredKeys: [] }
+      ),
+      fc.boolean(),
+    ],
+    { numRuns: 500 }
+  )("should agree to the nanosecond", (epoch, zone, calendar, time, reversed) => {
+    const start = nano.tz(epoch * 1000, zone);
+    const entries = Object.entries({ ...calendar, ...time });
+    const values = Object.fromEntries(reversed ? entries.toReversed() : entries);
+    let exact = 0n;
+
+    for (const [key, value] of Object.entries(time))
+      exact += BigInt(value) * BigInt(sizes[<keyof typeof sizes>key]);
+
+    // NOTE: The calendar parts keep the wall clock, the rest is absolute time.
+    const moved = start.add(calendar);
+    const expected = moved.toInstant()!.epochNanoseconds + exact;
+    const span = nano.duration(values);
+
+    for (const end of [
+      start.add(values),
+      start.add(span),
+      nano.interval({ start, duration: span }).end,
+      nano.interval({ start, duration: values }).end,
+    ])
+      expect(end.toInstant()!.epochNanoseconds).toBe(expected);
+  });
+
+  it("should not lose a fraction of a millisecond, a microsecond or a nanosecond", () => {
+    const start = nano.utc(0);
+
+    for (const [values, nanoseconds] of <const>[
+      [{ ms: 1.5 }, 1_500_000n],
+      [{ us: 1.5 }, 1500n],
+      [{ hours: 100_000, ns: 1 }, 360_000_000_000_000_001n],
+      [{ us: 9e15, ns: 1 }, 9_000_000_000_000_000_001n],
+      [{ months: 1.5, ns: 1 }, 3_974_400_000_000_001n],
+      [{ seconds: 1, nanoseconds: 5 }, 1_000_000_005n],
+    ]) {
+      expect(start.add(values).toInstant()!.epochNanoseconds).toBe(nanoseconds);
+    }
+
+    expect(start.add({ days: 0, ns: 0 })).toBe(start);
+  });
+});
+
+describe("half nanoseconds added to dates", () => {
+  const exact = base.with(inputs, duration);
+  const start = exact.utc("2024-05-15T10:00:00Z");
+
+  it("should round away from zero in every form", () => {
+    for (const [amount, unit, plural, text] of [
+      [2.5, "ns", "nanoseconds", "10:00:00.000000003"],
+      [-2.5, "ns", "nanoseconds", "09:59:59.999999997"],
+      [1.0005, "us", "microseconds", "10:00:00.000001001"],
+      [-1.0005, "us", "microseconds", "09:59:59.999998999"],
+    ] as const) {
+      const expected = `2024-05-15T${text}Z`;
+
+      expect(start.add(amount, unit).toISOString()).toBe(expected);
+      expect(start.add({ [plural]: amount }).toISOString()).toBe(expected);
+      expect(start.add(exact.duration(amount, unit)).toISOString()).toBe(expected);
+      expect(start.add(amount, unit).subtract(amount, unit).valueOf()).toBe(start.valueOf());
+      expect(start.add(amount, unit).subtract(amount, unit).toISOString()).toBe(
+        start.toISOString()
+      );
+    }
   });
 });

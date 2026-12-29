@@ -2695,9 +2695,7 @@ describe("Bad input", () => {
     });
 
     it.each([
-      ["iterate(0.4, 'ms')", () => [...months.iterate(0.4, "ms")]],
       ["iterate(1e-300, 'ms')", () => [...months.iterate(1e-300, "ms")]],
-      ["iterate({ ms: 0.1 })", () => [...months.iterate({ ms: 0.1 })]],
       ["splitBy({ ms: 0.1 })", () => months.splitBy({ ms: 0.1 })],
       ["splitBy(1, 'ms')", () => months.splitBy(1, "ms")],
       ["splitBy(1, 'second')", () => months.splitBy(1, "second")],
@@ -3863,6 +3861,172 @@ describe("interval length in the date's spellings", () => {
 
     expect(span.length(unit)).toBe(span.length("day"));
     expect(span.length(unit, true)).toBe(span.length("day", true));
+  });
+});
+
+const texts = (intervals: readonly { toString(): string }[]) => intervals.map(String);
+
+describe("microseconds and nanoseconds", () => {
+  const a = yuga.utc("2024-05-15T10:00:00.000000500Z");
+  const b = yuga.utc("2024-05-15T10:00:00.000000100Z");
+  const anHour = yuga.interval(a, a.add(1, "h"));
+
+  it("should compare the exact moments", () => {
+    expect(anHour.contains(b)).toBe(false);
+    expect(anHour.contains(a)).toBe(true);
+    expect(anHour.contains(a.add(1, "h").subtract(1, "ns"))).toBe(true);
+    expect(anHour.contains(a.add(1, "h"))).toBe(false);
+    expect(anHour.isAfter(b)).toBe(true);
+    expect(yuga.interval(a, b).isValid()).toBe(false);
+    expect(yuga.interval(b, a).isEmpty()).toBe(false);
+    expect(yuga.interval(a, a).isEmpty()).toBe(true);
+    expect(yuga.interval(b, a).abuts(anHour)).toBe(true);
+    expect(yuga.interval(b, a).overlaps(anHour)).toBe(false);
+    expect(anHour.isSame(yuga.interval(b, a.add(1, "h")))).toBe(false);
+  });
+
+  it("should keep them in the intervals made from others", () => {
+    const other = yuga.interval(b, a.add(1, "h"));
+
+    expect(anHour.intersection(other)!.start.isSame(a)).toBe(true);
+    expect(anHour.union(other).start.isSame(b)).toBe(true);
+    expect(texts(other.difference(anHour))).toEqual([String(yuga.interval(b, a))]);
+    expect(yuga.interval.merge([yuga.interval(a.subtract(1, "h"), b), anHour])).toHaveLength(2);
+    expect(texts(yuga.interval(b, a.add(1, "h")).splitAt(a))).toEqual([
+      String(yuga.interval(b, a)),
+      String(anHour),
+    ]);
+  });
+
+  it("should split, divide and measure them", () => {
+    const parts = yuga.interval(a, a.add(1, "d").add(1, "ns")).splitBy(1, "d");
+
+    expect(parts).toHaveLength(2);
+    expect(parts[1]!.length("ns")).toBe(1);
+    expect(yuga.interval(a, a.add(3, "us")).splitBy(1, "us")).toHaveLength(3);
+    expect(yuga.interval(a, a.add(3, "us")).splitBy(1000, "ns")).toHaveLength(3);
+    expect(
+      yuga
+        .interval(a, a.add(10, "ns"))
+        .divideEqually(3)
+        .map((part) => part.length("ns"))
+    ).toEqual([3, 4, 3]);
+    expect(yuga.interval(a, a.add(3, "us")).count("us")).toBe(4);
+    expect(yuga.interval(a, a.add(1, "ns")).count()).toBe(1);
+    expect(yuga.interval(b, a).length("ms", true)).toBeCloseTo(0.0004, 12);
+  });
+
+  const moment = fc.bigInt({ min: 0n, max: 3_000_000n });
+  const at = (nanoseconds: bigint) =>
+    yuga.utc(new Temporal.Instant(nanoseconds).toZonedDateTimeISO("UTC"));
+
+  test.prop([moment, moment, moment])("should order them as Temporal does", (x, y, z) => {
+    const made = yuga.interval(at(x), at(y));
+
+    expect(made.isValid()).toBe(x <= y);
+    expect(made.contains(at(z))).toBe(x <= z && z < y);
+    expect(made.isBefore(at(z))).toBe(x <= y && y <= z);
+    expect(made.isAfter(at(z))).toBe(x <= y && z < x);
+  });
+});
+
+describe("a rule's intervals in a range with nanoseconds", () => {
+  const rule = core
+    .with(recurrence, interval)
+    .recurrence(
+      { frequency: "daily", count: 3, duration: { hours: 1 } },
+      core.utc("2024-05-15T10:00:00Z")
+    );
+
+  it("should compare the exact bounds", () => {
+    const end = "2024-05-15T11:00:00.000000500Z";
+
+    expect(rule.intervals(end, "2024-05-15T12:00:00Z")).toHaveLength(0);
+    expect(
+      rule.intervals("2024-05-15T10:30:00.000000100Z", "2024-05-15T10:30:00.000000200Z")
+    ).toHaveLength(1);
+    expect(rule.intervals("2024-05-15T09:00:00Z", "2024-05-15T09:59:59.999999999Z")).toHaveLength(
+      0
+    );
+    expect(rule.intervals("2024-05-15T09:00:00Z", "2024-05-15T10:00:00.000000001Z")).toHaveLength(
+      1
+    );
+  });
+});
+
+describe("the length of an interval under a millisecond", () => {
+  const nano = core.with(interval);
+
+  it("should print every nanosecond and add back exactly", () => {
+    const from = nano.utc("2024-01-31T10:00:00.123456789Z");
+    const to = nano.utc("2026-03-01T09:00:00.000000001Z");
+    const length = nano.interval(from, to).duration();
+
+    expect(length.toISOString()).toBe("PT65660399.876543212S");
+    expect(from.add(length).toISOString()).toBe(to.toISOString());
+  });
+
+  it("should take a duration under a millisecond", () => {
+    const start = nano.utc("2024-05-15T10:00:00Z");
+
+    for (const value of [nano.duration(500, "us"), nano.duration({ microseconds: 500 })])
+      expect(nano.interval({ start, duration: value }).end.toISOString()).toBe(
+        "2024-05-15T10:00:00.0005Z"
+      );
+  });
+});
+
+describe("steps of a duration under a millisecond", () => {
+  const nano = core.with(interval);
+  const start = nano.utc("2023-01-01T00:00:00Z");
+  const span = nano.interval(start, start.add(2, "ms"));
+
+  it("should cut as the number and unit do", () => {
+    for (const step of [
+      nano.duration(500, "us"),
+      nano.duration(500_000, "ns"),
+      nano.duration(0.5),
+      nano.duration("PT0.0005S"),
+      nano.duration({ microseconds: 500 }),
+    ]) {
+      expect(span.splitBy(step).map(String)).toEqual(span.splitBy(500, "us").map(String));
+      expect([...span.iterate(step)]).toHaveLength(4);
+    }
+    expect(span.splitBy(500, "us")).toHaveLength(4);
+    expect(span.splitBy(nano.duration(0))).toEqual([]);
+    expect(span.splitBy({ days: 1e-15 })).toEqual([]);
+  });
+
+  it("should cut the same however the step is spelled", () => {
+    for (const parts of [
+      span.splitBy(0.5),
+      span.splitBy(0.5, "ms"),
+      span.splitBy({ ms: 0.5 }),
+      span.splitBy({ milliseconds: 0.5 }),
+      span.splitBy({ seconds: 0.0005 }),
+      span.splitBy(nano.duration(0.5)),
+    ])
+      expect(parts.map(String)).toEqual(span.splitBy(500, "us").map(String));
+
+    expect([...span.iterate(0.5)]).toHaveLength(4);
+    expect(span.splitBy(1.5)).toHaveLength(2);
+    expect(span.splitBy(1e-7)).toEqual([]);
+  });
+
+  it("should step by the nanosecond of a long duration", () => {
+    for (const step of [
+      nano.duration("PT100000H0.000000001S"),
+      nano.duration({ hours: 100_000, nanoseconds: 1 }),
+    ])
+      expect(nano.interval({ start, duration: step }).end.nanosecond()).toBe(1);
+  });
+
+  it("should take an instance without nanoseconds, of an older copy of the library", () => {
+    const old = start.add(1, "ms");
+
+    Reflect.deleteProperty(old, "$n");
+    expect(span.contains(old)).toBe(true);
+    expect(span.isBefore(old)).toBe(false);
   });
 });
 

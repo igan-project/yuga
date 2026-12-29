@@ -18,11 +18,15 @@ afterAll(app.remove);
 const approved = [
   // A stream: telling its units apart takes waiting for it.
   { call: /\.every\(/, reason: "needs a clock" },
-  // NOTE: The types of these accept every unit, their addons get the two units below a millisecond
-  // next (#738).
   {
-    call: /(day\.(set|diff|round|floor|ceil)|factory\.duration|span\.(get|as|add|subtract)|range\.(length|count|splitBy|iterate))\(.*"(ns|us|(nano|micro)seconds?)".*compiles but doesn't work/i,
-    reason: "no microseconds or nanoseconds yet",
+    call: /range\.splitBy\(.*"(ns|us|(nano|micro)seconds?)".*compiles but doesn't work/i,
+    reason: "more parts than maximumOccurrences",
+  },
+  // NOTE: A duration's parts stop at milliseconds, which have the fraction below one, the change to
+  // fields as properties (#734) decides both.
+  {
+    call: /span\.get\(.*"(ns|us|(nano|micro)seconds?)".*compiles but doesn't work/i,
+    reason: "no microsecond or nanosecond part",
   },
 ];
 
