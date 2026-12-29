@@ -261,8 +261,7 @@ const plain = (tag: string): string => tag.replace(extension, "$1");
  * A lowercase locale tag without its calendar: every `ca` key of its `-u` extension, with or
  * without a value, and the `-u` when it had no other key (`Intl` rejects a `-u` alone).
  * `"de-u-nu-arab-ca-hebrew"` is `"de-u-nu-arab"`. The calendar of a locale is the instance's
- * chronology (`yugajs/addons/chronology` reads it with a copy of the regex of the addon), apart
- * from its language.
+ * chronology (`yugajs/addons/chronology` reads it with the same regex), apart from its language.
  *
  * NOTE: The private use part (`-x-`) matches first when it comes first, it stays as it is: its `-u`
  * isn't an extension. A `-ca` out of the `-u` extension is a region (Canada). Linear in the length
