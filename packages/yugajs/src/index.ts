@@ -126,10 +126,12 @@ const addFiner = (
   if (unit !== "us" && unit !== "ns") return derive(instance, NaN);
 
   // NOTE: How many of the unit a millisecond has. The remainder is exact for any number, a fraction
-  // of the unit finer than a nanosecond is dropped.
+  // of the unit goes to the nearest nanosecond.
   const size = unit === "us" ? 1e3 : 1e6;
   const rest = value % size;
-  const nanoseconds = instance.$n + Math.trunc(rest * (1e6 / size));
+  // NOTE: Half a nanosecond goes away from zero, `Math.round` takes it up.
+  const fine = rest * (1e6 / size);
+  const nanoseconds = Math.trunc((fine % 1) + fine) + instance.$n;
   const carry = Math.floor(nanoseconds / 1e6);
   const moved = timeClip(instance.$e + (value - rest) / size + carry);
 
@@ -221,7 +223,9 @@ const initializeFrom = (instance: Writable, config: yuga.Config): void => {
       !config.format &&
       /^(?:[+-]\d\d)?\d{4}[-/\dw]*[t\s]+\d\d:?\d\d:?\d\d[.,]\d{3}(\d{1,6})/i.exec(read);
 
+    // NOTE: A format's reader (`yugajs/addons/custom-parse-format`) leaves them on the config.
     if (fraction) nanoseconds = +fraction[1]!.padEnd(6, "0");
+    else if (config.format) nanoseconds = (<{ $n?: number }>config).$n || 0;
   } else if (typeof parsable !== "object" || parsable === null) {
     // NOTE: perf, a number (`yuga.utc(epoch)`) stops here.
   } else if (isYuga(parsable)) {
@@ -232,6 +236,9 @@ const initializeFrom = (instance: Writable, config: yuga.Config): void => {
     const rest = Number(parsable.epochNanoseconds % 1_000_000n);
 
     nanoseconds = rest < 0 ? rest + 1e6 : rest;
+  } else {
+    // NOTE: A reader of another object (`yugajs/addons/inputs`) leaves them there too.
+    nanoseconds = (<{ $n?: number }>config).$n || 0;
   }
 
   instance.$n = nanoseconds;

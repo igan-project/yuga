@@ -1251,6 +1251,24 @@ describe("Across a clock change at midnight", () => {
   });
 });
 
+describe("business days with microseconds and nanoseconds", () => {
+  const work = base.with(businessDays);
+  const friday = work.utc("2024-05-17T12:00:00.000000005Z");
+
+  it("should count the times of day to the nanosecond", () => {
+    const monday = work.utc("2024-05-20T12:00:00Z");
+
+    expect(monday.businessDiff(friday, true)).toBeLessThan(1);
+    expect(monday.businessDiff(friday)).toBe(1);
+    expect(friday.businessDiff(friday.add(1, "ns"), true)).toBeLessThan(0);
+    expect(friday.add(1, "ns").businessDiff(friday, true)).toBeGreaterThan(0);
+  });
+
+  it("should keep them when moving", () => {
+    expect(friday.businessAdd(1).toISOString()).toBe("2024-05-20T12:00:00.000000005Z");
+  });
+});
+
 describe("Months, quarters and years around a clock change at midnight", () => {
   it.each([
     [1, "month", "2009-06-19T22:30:00+06:00"],

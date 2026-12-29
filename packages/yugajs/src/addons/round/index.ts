@@ -79,9 +79,11 @@ declare module "yugajs" {
 
 /**
  * The units shorter than a day: their length, and the number of them in the next larger unit (which
- * an increment must divide).
+ * an increment must divide). The lengths are in milliseconds, of `us` and `ns` in nanoseconds.
  */
 const clock: Partial<Record<yuga.Unit.Short, [number, number]>> = {
+  ns: [1, 1e3],
+  us: [1e3, 1e3],
   ms: [1, 1e3],
   s: [1e3, 60],
   m: [6e4, 60],
@@ -132,17 +134,23 @@ export const round: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const how = ["ceil", "floor", "round"].indexOf(direction);
 
       // NOTE: An invalid instance where Temporal throws.
-      // NOTE: Microseconds and nanoseconds aren't units of rounding.
       if (
         !unit ||
-        unit === "us" ||
-        unit === "ns" ||
         how < 0 ||
         !(short ? step > 0 && step < short[1] && !(short[1] % step) : step === 1)
       )
         return instance.add(NaN);
 
       const { $e, h, m, s, ms } = instance;
+
+      // NOTE: Under a millisecond it's absolute time, on the nanoseconds past the millisecond.
+      if (unit === "us" || unit === "ns") {
+        const size = step * short![0];
+        const rest = instance.$n % size;
+        const up = rest > 0 && (how ? how > 1 && rest * 2 >= size : 1);
+
+        return instance.add((up ? size : 0) - rest, "ns");
+      }
       let rest: number;
       let size: number;
       let start: Instance | undefined;
@@ -172,7 +180,12 @@ export const round: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: Units shorter than a day move the wall clock the same as `set`, which keeps the
       // instance's offset when it's valid (Temporal's `round` too) and moves a skipped time forward.
       // perf, it moves the epoch without `Date` or Temporal while the offset doesn't change.
-      return short ? instance.set("ms", ms - rest + (up ? size : 0)) : up ? next! : start!;
+      // NOTE: `set` keeps the nanoseconds, `startOf` drops them.
+      return short
+        ? instance.set("ms", ms - rest + (up ? size : 0)).startOf("ms")
+        : up
+          ? next!
+          : start!;
     };
 
     /**

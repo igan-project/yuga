@@ -940,3 +940,26 @@ describe("word packs of relative words (#444)", () => {
     }
   );
 });
+
+describe("nanoseconds in relative time", () => {
+  const nano = root.with(relativeTime);
+
+  it("should tell the past from the future within a millisecond", () => {
+    const date = nano.utc("2024-05-15T10:00:00.000000500Z");
+
+    expect(date.from("2024-05-15T10:00:00Z")).toBe("in a few seconds");
+    expect(nano.utc("2024-05-15T10:00:00Z").from(date)).toBe("a few seconds ago");
+  });
+});
+
+describe("an instance without nanoseconds, of an older copy of the library", () => {
+  it("should count as one with none", () => {
+    const older = root.with(relativeTime);
+    const now = older.utc("2024-01-01T00:00:00Z");
+    const old = older.utc("2024-01-01T00:00:00Z");
+
+    Reflect.deleteProperty(old, "$n");
+    expect(now.add(1, "ns").from(old)).toBe("in a few seconds");
+    expect(now.subtract(1, "ns").from(old)).toBe("a few seconds ago");
+  });
+});

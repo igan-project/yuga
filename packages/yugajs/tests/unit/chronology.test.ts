@@ -2715,3 +2715,20 @@ describe.runIf(isNode)("Calendars with temporal-polyfill", () => {
     );
   });
 });
+
+describe("nanoseconds in another calendar", () => {
+  const nano = base.with(chronology);
+
+  it("should keep the moment", () => {
+    expect(
+      nano
+        .utc("2024-05-15T10:00:00.123456789Z")
+        .chronology("hebrew")
+        .chronology("iso8601")
+        .toISOString()
+    ).toBe("2024-05-15T10:00:00.123456789Z");
+    expect(nano.utc("2024-05-15T10:00:00.123456789Z").locale("en-u-ca-hebrew").nanosecond()).toBe(
+      789
+    );
+  });
+});

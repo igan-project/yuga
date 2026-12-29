@@ -339,6 +339,10 @@ declare module "yugajs" {
      * `yuga.recurrence(options)` infers them from a literal, so that one out of range (`byHour:
      * 24`) is a type error. A wide `number` (a variable) is fine, and an invalid value is an
      * invalid rule at runtime.
+     *
+     * The dates of a rule are in whole seconds, as RFC 5545's: the milliseconds, microseconds and
+     * nanoseconds of `start`, `until`, `dates`, `exclude` and a moved or cancelled occurrence are
+     * dropped. A date a query takes (`contains`, `between`, `next`) is compared as it is.
      */
     export interface RecurrenceOptions<
       M extends number = number,
@@ -2791,8 +2795,33 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: The moment of a date a query takes: a wall-clock value (a string without an offset) is
       // read in the rule's time zone, the start's, as `dates`, `exclude` and `until` are. `NaN` for a
       // date it can't read, and for an invalid rule. The interval addon's `intervals` reads through it.
-      $q(date: yugaType.Parsable<Id> | undefined): number {
-        return this.$r ? epochIn(date, this.options.start.$z) : NaN;
+      // NOTE: Occurrences are whole seconds, so a moment with microseconds or nanoseconds is between
+      // two milliseconds: `up` gives the one after it, for a bound that is at or after it (`>=`,
+      // or `<` as its end), without it the one before.
+      $q(date: yugaType.Parsable<Id> | undefined, up?: boolean): number {
+        if (!this.$r) return NaN;
+
+        const moment = this.$mt(date);
+
+        return moment.$e + (up && moment.$n ? 1 : 0);
+      }
+
+      // NOTE: perf, an instance is its own moment.
+      $mt(date: yugaType.Parsable<Id> | undefined): yugaType.Yuga<Id> {
+        return <yugaType.Yuga<Id>>(
+          (factory.isYuga(date) ? date : factory.tz(date, this.options.start.$z))
+        );
+      }
+
+      // NOTE: Whether a range ends before it starts within one millisecond, which `$q` doesn't tell.
+      // For the interval addon.
+      $rv(from: yugaType.Parsable<Id>, to: yugaType.Parsable<Id>): boolean {
+        if (!this.$r) return false;
+
+        const start = this.$mt(from);
+        const end = this.$mt(to);
+
+        return start.$e === end.$e && start.$n > end.$n;
       }
 
       duration(date?: yugaType.Parsable<Id>): yugaType.RuleDuration<Id> | null {
@@ -2883,7 +2912,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         inclusive?: boolean,
         options?: { decided?: boolean | undefined }
       ): yugaType.Yuga<Id> | null | yugaType.RecurrenceFind<Id> {
-        const from = this.$q(after);
+        const from = this.$q(after, inclusive);
         let date: yugaType.Yuga<Id> | null = null;
 
         retry(this, (rule) => {
@@ -2919,7 +2948,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         options?: { decided?: boolean | undefined }
       ): yugaType.Yuga<Id> | null | yugaType.RecurrenceFind<Id> {
         // NOTE: The last occurrence before `to` (excluded).
-        const to = this.$q(before) + +!!inclusive;
+        const to = this.$q(before, !inclusive) + +!!inclusive;
         let result: yugaType.Yuga<Id> | undefined;
 
         cut = false;
@@ -2990,8 +3019,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         startIncluded: boolean,
         endIncluded: boolean
       ): yugaType.Yuga<Id>[] {
-        const start = this.$q(from);
-        const end = this.$q(to);
+        const start = this.$q(from, startIncluded);
+        const end = this.$q(to, !endIncluded);
         const result: yugaType.Yuga<Id>[] = [];
 
         cut = false;
@@ -3038,7 +3067,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       iterate(from?: yugaType.Parsable<Id>): Generator<yugaType.Yuga<Id>, void, undefined> {
-        return stream(this, from === undefined ? -Infinity : this.$q(from));
+        return stream(this, from === undefined ? -Infinity : this.$q(from, true));
       }
 
       [Symbol.iterator](): Generator<yugaType.Yuga<Id>, void, undefined> {
@@ -3046,7 +3075,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       contains(date: yugaType.Parsable<Id>, unit?: yugaType.Unit | "isoWeek"): boolean {
-        const epoch = this.$q(date);
+        if (!this.$r) return false;
+
+        const moment = factory.isYuga(date) ? date : factory.tz(date, this.options.start.$z);
+        const epoch = moment.$e;
 
         if (epoch !== epoch) return false;
 
@@ -3054,13 +3086,17 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         let first = epoch;
         let last = epoch;
+        // NOTE: The microseconds and nanoseconds left of the moment, or of the start of its unit.
+        let rest = moment.$n;
 
         if (unit != null) {
           // NOTE: The unit of the date in the rule's time zone and locale (`NaN` for a unit it can't
           // read).
-          const day = Yuga.create(epoch, $z, $l, "iso8601");
+          const day = Yuga.create(epoch, $z, $l, "iso8601", moment.$n);
+          const unitStart = day.startOf(unit);
 
-          first = day.startOf(unit).$e;
+          first = unitStart.$e;
+          rest = unitStart.$n;
           last = day.endOf(unit).$e;
 
           if (first !== first || last !== last) return false;
@@ -3069,14 +3105,18 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const [days, ms] = this.$a || [0, 0];
         const rule = uncapped(this);
 
-        // NOTE: A longer occurrence from before the look-back, its window is open at its end.
-        if (this.$o(first, first + 1).length) return true;
+        // NOTE: Where a start must be to be in the unit, or at the date: past `first` when the moment
+        // is after it by microseconds or nanoseconds.
+        const next = rest ? first + 1 : first;
+
+        // NOTE: A longer occurrence from before that, its window is open at its end.
+        if (this.$o(next, first + 1).length) return true;
 
         // NOTE: Occurrences of no length: the first one at or after the start of the unit is in it
         // when it isn't after its end (or at the date itself, without a unit).
         if (!days && !ms) {
           // NOTE: An occurrence with a length of its own starts in the unit, or is found above.
-          for (const instance of stream(rule, first)) return instance.$e <= last;
+          for (const instance of stream(rule, next)) return instance.$e <= last;
 
           return false;
         }
@@ -3102,7 +3142,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           if (instance.$e > last) break;
 
           // NOTE: One that starts in the unit is in it, with a length of no time too.
-          if (instance.$e >= first || this.$f(instance) > first) return true;
+          if (instance.$e >= next || this.$f(instance) > first) return true;
         }
 
         return false;
