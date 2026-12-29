@@ -320,14 +320,14 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       const ns = limit(values["nanosecond"] ?? instance.nanosecond, 0, 999, reject);
       const fine = us * 1e3 + ns;
 
-      // NOTE: The values it has already: the instance itself, in a repeated hour of a custom day too
+      // NOTE: The values it has already: the same moment, in a repeated hour of a custom day too
       // (`periods` reads its offset from its own wall clock).
       if (
         us === instance.microsecond &&
         ns === instance.nanosecond &&
         wall.every((part, index) => part === from[index])
       )
-        return instance;
+        return derive(instance, instance.$e, fine);
 
       const epoch = wallEpoch(instance, wall, instance.$z, instance);
 
