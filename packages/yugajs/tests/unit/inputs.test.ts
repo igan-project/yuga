@@ -7,7 +7,7 @@ import { interval } from "@/addons/interval/index.js";
 import { format } from "@/addons/format/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { inputs } from "@/addons/inputs/index.js";
-import { yuga as base, type yuga as yugaType } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import arraySupportPlugin from "dayjs/plugin/arraySupport.js";
 import objectSupportPlugin from "dayjs/plugin/objectSupport.js";
