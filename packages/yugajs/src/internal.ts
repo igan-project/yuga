@@ -460,11 +460,10 @@ export const isoWallOf = (instance: yuga.Yuga): Wall => {
 };
 
 /**
- * The offset of an instance in milliseconds: its wall clock (with the ISO date) as UTC less its
- * epoch.
+ * The offset of an instance in milliseconds, from its fields rather than its wall clock, which is
+ * not the real one in every calendar (periods with a `day` start).
  */
-const offsetOf = (instance: yuga.Yuga): number =>
-  fromWall(isoWallOf(instance), "UTC") - instance.$e;
+const offsetOf = (instance: yuga.Yuga): number => fieldsOf(instance)[8]! * 1000;
 
 /**
  * Whether epochs `from` and `to` (valid, from the instance's arithmetic) are in the offset window

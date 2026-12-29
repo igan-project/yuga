@@ -1359,3 +1359,78 @@ describe("nanoseconds with periods", () => {
     expect(date.add(1, "day").nanosecond).toBe(789);
   });
 });
+
+describe("set with a day start, around transitions", () => {
+  const custom = base.with(setters, periods);
+  const zones = [
+    "America/New_York",
+    "Europe/Paris",
+    "Australia/Lord_Howe",
+    "America/Havana",
+    "Pacific/Chatham",
+  ];
+  const transitions = zones.flatMap((zone) => {
+    const found: Array<[string, number]> = [];
+    let at = Temporal.Instant.from("2020-01-01T00:00:00Z").toZonedDateTimeISO(zone);
+
+    for (let i = 0; i < 12; i++) {
+      at = at.getTimeZoneTransition("next")!;
+      found.push([zone, at.epochMilliseconds]);
+    }
+
+    return found;
+  });
+  const units = ["month", "day", "hour", "minute", "second", "millisecond", "microsecond"] as const;
+
+  it("lands where `with` does on the real clock, a repeated hour keeps the offset", () => {
+    let seed = 7;
+    const random = (size: number) => (seed = (seed * 48271) % 2147483647) % size;
+
+    for (let i = 0; i < 4000; i++) {
+      const [zone, transition] = transitions[random(transitions.length)]!;
+      const epoch = transition + random(2 * 26 * 36e5) - 26 * 36e5;
+      const date = custom.periods(epoch, { day: "06:00" }, { zone });
+      const unit = units[random(units.length)]!;
+      const value = {
+        month: 1 + random(12),
+        day: 1 + random(28),
+        hour: random(24),
+        minute: random(60),
+        second: random(60),
+        millisecond: random(1000),
+        microsecond: random(1000),
+      }[unit];
+      // NOTE: The custom clock counts from 06:00, so six hours later is the real one.
+      const wall = Temporal.PlainDateTime.from({
+        year: date.year,
+        month: date.month,
+        day: date.day,
+        hour: date.hour,
+        minute: date.minute,
+        second: date.second,
+        millisecond: date.millisecond,
+      })
+        .with({ [unit]: value })
+        .add({ hours: 6 });
+      const expected = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone).with(
+        {
+          year: wall.year,
+          month: wall.month,
+          day: wall.day,
+          hour: wall.hour,
+          minute: wall.minute,
+          second: wall.second,
+          millisecond: wall.millisecond,
+          microsecond: wall.microsecond,
+        },
+        { offset: "prefer" }
+      );
+      const result = date.set(unit, value);
+
+      expect(
+        BigInt(result.valueOf()) * 1000n + BigInt(result.microsecond),
+        `${zone} ${new Date(epoch).toISOString()} ${unit} ${value}`
+      ).toBe(expected.epochNanoseconds / 1000n);
+    }
+  });
+});
