@@ -1388,11 +1388,11 @@ describe("set with a day start, around transitions", () => {
   ];
   const transitions = zones.flatMap((zone) => {
     const found: Array<[string, number]> = [];
-    let at = Temporal.Instant.from("2020-01-01T00:00:00Z").toZonedDateTimeISO(zone);
+    let moment = Temporal.Instant.from("2020-01-01T00:00:00Z").toZonedDateTimeISO(zone);
 
     for (let i = 0; i < 12; i++) {
-      at = at.getTimeZoneTransition("next")!;
-      found.push([zone, at.epochMilliseconds]);
+      moment = moment.getTimeZoneTransition("next")!;
+      found.push([zone, moment.epochMilliseconds]);
     }
 
     return found;

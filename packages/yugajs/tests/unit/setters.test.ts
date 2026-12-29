@@ -492,8 +492,8 @@ describe("set() of one field around transitions", () => {
       const epoch = near + (random(100) - 50) * 18e5 + random(2) * random(18e5);
       const date = all.tz(epoch, zone);
       const unit = units[random(units.length)]!;
-      const [from, to] = ranges[unit]!;
-      const value = from + random(to - from + 1);
+      const [min, max] = ranges[unit]!;
+      const value = min + random(max - min + 1);
       const overflow = random(5) ? "constrain" : "reject";
       const expected = withFields(
         Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(zone),
@@ -505,7 +505,10 @@ describe("set() of one field around transitions", () => {
         written(date.set(<"day">unit, value, { overflow })),
         `${zone} ${new Date(epoch).toISOString()} ${unit} ${value} ${overflow}`
       ).toBe(expected);
-      if (overflow === "constrain") expect(written(date.set(<"day">unit, value))).toBe(expected);
+      // NOTE: Without options it constrains, a rejecting set is compared with itself.
+      const options = overflow === "reject" ? { overflow } : undefined;
+
+      expect(written(date.set(<"day">unit, value, options))).toBe(expected);
     }
   });
 });
