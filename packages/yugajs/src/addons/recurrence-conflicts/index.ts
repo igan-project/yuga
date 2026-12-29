@@ -181,12 +181,6 @@ interface Recurrence extends Rule {
  */
 export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (__, ___, factory) => {
-    // NOTE: Without `Temporal` core gives `NaN` for UTC, whose rules work without it: its one window.
-    const windowAt = (epoch: number, zone: string): readonly [number, number, number] =>
-      zone === "UTC" && typeof Temporal === "undefined"
-        ? [-Infinity, Infinity, 0]
-        : factory.$.offsetWindow(epoch, zone);
-
     const engine = <typeof factory.recurrence & { $p: Recurrence; $e: Engine }>factory.recurrence;
     const [RuleClass, stream, endless, dateIn, readCut, clearCut, tools] = engine.$e;
     const Recurrence = <
@@ -368,7 +362,11 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
     const offsetsIn = (zone: string, from: number, to: number): number[] => {
       const offsets: number[] = [];
 
-      for (let window = windowAt(from, zone); ; window = windowAt(window[1], zone)) {
+      for (
+        let window = factory.$.offsetWindow(from, zone);
+        ;
+        window = factory.$.offsetWindow(window[1], zone)
+      ) {
         offsets.push(window[2]);
 
         if (!(window[1] < to)) return offsets;
@@ -767,7 +765,9 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       const [days, ms] = recurrence.$a || [0, 0];
       const length = days * 864e5 + ms;
       const times = length >= 0 ? timesOf(recurrence, profile) : undefined;
-      const window = times ? windowAt(rule.start, rule.zone ?? factory.tz.guess()) : null;
+      const window = times
+        ? factory.$.offsetWindow(rule.start, rule.zone ?? factory.tz.guess())
+        : null;
 
       // NOTE: An offset that isn't a number (unknown) gives no arcs.
       profile.arcs =
@@ -835,10 +835,10 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         list = [];
         changes.set(zone, list);
 
-        let window = windowAt(-8.64e15, zone);
+        let window = factory.$.offsetWindow(-8.64e15, zone);
 
         while (window[1] < 4.1e12) {
-          const next = windowAt(window[1], zone);
+          const next = factory.$.offsetWindow(window[1], zone);
 
           list.push([window[1], window[2] - next[2]]);
           window = next;
@@ -861,7 +861,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
 
       const offsets = new Map<string, number[]>();
       const turns = new Map<string, number[]>();
-      const windows = zones.map((zone) => windowAt(-8.64e15, zone));
+      const windows = zones.map((zone) => factory.$.offsetWindow(-8.64e15, zone));
 
       for (;;) {
         const [one, two] = <[[number, number, number], [number, number, number]]>windows;
@@ -875,7 +875,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         for (const [side, window] of [one, two].entries()) {
           if (window[1] !== end) continue;
 
-          windows[side] = windowAt(end, zones[side]!);
+          windows[side] = factory.$.offsetWindow(end, zones[side]!);
 
           const turn = [side, mod(end, 864e5), window[2], windows[side][2]];
 
@@ -1026,7 +1026,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
 
         if (!isList(shape) || dates.length || includeStart) return from;
 
-        const offsetAt = (epoch: number) => windowAt(epoch, zones[side]!)[2];
+        const offsetAt = (epoch: number) => factory.$.offsetWindow(epoch, zones[side]!)[2];
         const offset = offsetAt(from);
         const next = nextOk(shape, offset, from - 864e5, to + 864e5);
 
@@ -1244,7 +1244,9 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         // NOTE: A zone with a transition within 400 years of the start.
         // NOTE: A window of an occurrence from before `lo` reaches it, so the transitions of `reach`
         // before count too (the occurrence's wall clock is of the offset it had).
-        const moving = zones.some((zone) => windowAt(lo - reach, zone)[1] < lo + horizon);
+        const moving = zones.some(
+          (zone) => factory.$.offsetWindow(lo - reach, zone)[1] < lo + horizon
+        );
 
         // NOTE: A rule without an end is searched for one cycle of both (`cycleOf`: at a calendar rule,
         // and after the first transition of a time zone, the wall clocks and the offsets repeat), so
@@ -1389,7 +1391,10 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
           } else {
             // NOTE: Outside the windows of the transitions the offsets are constant, so the start has them
             // (a midpoint of a range to the end of time is one of another era).
-            const offsets = zones.map((zone) => windowAt(start, zone)[2]) as [number, number];
+            const offsets = zones.map((zone) => factory.$.offsetWindow(start, zone)[2]) as [
+              number,
+              number,
+            ];
             let from = start;
 
             // NOTE: An excluded moment of instants goes on past it.

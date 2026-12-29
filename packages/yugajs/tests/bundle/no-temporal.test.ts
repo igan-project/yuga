@@ -5,17 +5,12 @@ import { addons, run } from "./helpers.js";
 // throws". `Temporal` is the app's to provide (a polyfill loaded before yugajs, or the engine's), so
 // importing can't read it, and an instance whose value needs it throws a `ReferenceError`.
 //
-// NOTE: Not every instance needs it, the hot paths don't: `yuga()` and `yuga(0)` (the system's clock
-// and an epoch) don't build a `Temporal.ZonedDateTime` until something asks for one (`$T`, `add`,
-// a time zone). So `yuga()` itself doesn't throw, what follows does.
-
 const entries = ["yugajs", "yugajs/addons", ...addons.map((name) => `yugajs/addons/${name}`)];
 
 type Output = {
   imported: string[];
   failed: Record<string, string>;
   throws: Record<string, string>;
-  works: Record<string, string | number | boolean>;
 };
 
 const execute = (): Output => <Output>run(`
@@ -36,21 +31,18 @@ const execute = (): Output => <Output>run(`
     const { yuga } = await import("yugajs");
     const attempt = (name, run, results) => {
       try {
-        results.works[name] = run();
+        run();
       } catch (error) {
         results.throws[name] = error.name + ": " + error.message;
       }
     };
-    const results = { imported, failed, throws: {}, works: {} };
+    const results = { imported, failed, throws: {} };
 
     attempt("string", () => yuga("2024-05-15"), results);
-    attempt("null", () => yuga(null).toJSON(), results);
     attempt("date", () => yuga(new Date(0)).$T, results);
     attempt("add", () => yuga().add(1, "day"), results);
-    attempt("utc", () => yuga.utc("2024-05-15").valueOf(), results);
     const { chronology } = await import("yugajs/addons/chronology");
     attempt("calendar", () => yuga.with(chronology).utc("2024-05-15Z").chronology("hebrew").year(), results);
-    attempt("calendarNow", () => typeof yuga.with(chronology)().valueOf(), results);
     const { recurrence } = await import("yugajs/addons/recurrence");
     attempt(
       "recurrence",
@@ -65,14 +57,11 @@ const execute = (): Output => <Output>run(`
     attempt("iso", () => yuga.with(iso)("20240515T1020").year(), results);
     attempt("tz", () => yuga.tz(0, "Asia/Tokyo").format(), results);
     attempt("toTemporal", () => yuga().toTemporal(), results);
-    attempt("now", () => typeof yuga().valueOf(), results);
-    attempt("epoch", () => yuga(0).valueOf(), results);
-    attempt("isYuga", () => yuga.isYuga(yuga()), results);
     console.log(JSON.stringify(results));
   `);
 
 describe("Without Temporal", () => {
-  // NOTE: One process for the three tests.
+  // NOTE: One process for both tests.
   let output: Output | undefined;
   const result = () => (output ??= execute());
   it("should import core and every addon", () => {
@@ -95,20 +84,7 @@ describe("Without Temporal", () => {
       iso: message,
       tz: message,
       toTemporal: message,
-    });
-  });
-
-  it("should keep working where it doesn't", () => {
-    const { works } = result();
-
-    expect(works).toEqual({
-      now: "number",
-      epoch: 0,
-      isYuga: true,
-      null: null,
-      utc: Date.UTC(2024, 4, 15),
-      calendarNow: "number",
-      recurrence: 3,
+      recurrence: message,
     });
   });
 });

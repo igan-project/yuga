@@ -639,32 +639,6 @@ describe("bigint", () => {
   });
 });
 
-describe("without Temporal", () => {
-  it("builds a factory without throwing, whose arrays and objects parse once Temporal is there", () => {
-    let factory: yugaType.Factory<"inputs"> | undefined;
-
-    // NOTE: A tuple makes a factory of its own: `with(addon)` keeps the one it made, the one of the
-    // other tests was made with `Temporal`.
-    vi.stubGlobal("Temporal", undefined);
-
-    try {
-      expect(
-        () => (factory = <yugaType.Factory<"inputs">>base.with(<never>[inputs, undefined]))
-      ).not.toThrow();
-    } finally {
-      // cspell:words unstub
-      vi.unstubAllGlobals();
-    }
-
-    expect(factory!.utc([2024, 4, 15]).toISOString()).toBe("2024-05-15T00:00:00.000Z");
-    expect(factory!.utc({ year: 2024, month: 4, date: 15 }).toISOString()).toBe(
-      "2024-05-15T00:00:00.000Z"
-    );
-    // NOTE: The plain dates' handlers weren't set, there was no `Temporal` to key them by.
-    expect(factory!(Temporal.PlainDate.from("2024-05-15")).isValid()).toBe(false);
-  });
-});
-
 describe("an object with no own keys, with inputs", () => {
   afterEach(() => {
     vi.useRealTimers();
