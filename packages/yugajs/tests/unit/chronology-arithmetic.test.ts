@@ -177,10 +177,6 @@ describe.each(
   it("should write the ISO date of every first and last day of a month back", () => {
     // NOTE: Through `set` (`fromWall`), 300 years around 2000 and a few far ones.
     for (const isoYear of [-271_000, -3000, 1, 1900, 2000, 2100, 2124, 2200, 3000, 275_000]) {
-      // NOTE: WebKit's month lengths in the far past are not the addon's, a day past the addon's is
-      // clamped (see `webkit`).
-      if (webkit && isoYear < -10_000) continue;
-
       const start = Temporal.PlainDate.from({ year: isoYear, month: 6, day: 1 }).withCalendar(
         calendar
       );
@@ -193,12 +189,14 @@ describe.each(
 
           for (const day of [1, plain.daysInMonth]) {
             const iso = plain.with({ day }).withCalendar("iso8601");
-            const date = yuga
+            // NOTE: WebKit's month lengths aren't all the addon's (see `webkit`), `set` clamps to the
+            // addon's, days added roll into the next month.
+            const first = yuga
               .utc(Date.UTC(2000, 0, 1))
               .chronology(calendar)
               .set("year", year)
-              .set("month", month)
-              .set("day", day);
+              .set("month", month);
+            const date = webkit ? first.set("day", 1).add(day - 1, "day") : first.set("day", day);
 
             expect([calendar, year, month, day, +date]).toEqual([
               calendar,
