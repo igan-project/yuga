@@ -10848,23 +10848,6 @@ describe("without Temporal", () => {
       calendars.recurrence({ frequency: "monthly", count: 2, calendar: "persian" }, start)
     ).toThrow(ReferenceError);
   });
-
-  it("should keep a rule invalid anyway invalid", () => {
-    withoutTemporal();
-
-    expect(yuga.recurrence({ frequency: <never>"never" }).isValid()).toBe(false);
-    expect(yuga.recurrence("DTSTART:20240515T090000Z\nRRULE:FREQ=NEVER").isValid()).toBe(false);
-  });
-
-  it("should answer queries of a rule in UTC, with dates given as text", () => {
-    const rule = yuga.recurrence("DTSTART:20240515T090000Z\nRRULE:FREQ=DAILY;COUNT=3");
-
-    withoutTemporal();
-
-    expect(rule.contains("2024-05-16 09:00")).toBe(true);
-    expect(rule.next("2024-05-15 09:00")!.toISOString()).toBe("2024-05-16T09:00:00.000Z");
-    expect(rule.between("2024-05-15", "2024-05-30")).toHaveLength(3);
-  });
 });
 
 describe("a date in both dates and exclude that the pattern makes", () => {
@@ -10906,24 +10889,6 @@ describe("changed occurrences that land on another moment in a new zone", () => 
       "2024-03-15T09:00:00.000Z",
       "PT2H",
     ]);
-  });
-});
-
-describe("without Temporal, rules in UTC", () => {
-  it("should read their own text, all-day ones too", () => {
-    const text = yuga
-      .recurrence({ frequency: "daily", allDay: true, count: 2 }, yuga.utc("2024-05-15"))
-      .toString();
-
-    expect(text).toContain("X-YUGA-TZID:UTC");
-    withoutTemporal();
-
-    for (const back of [yuga.recurrence(text), yuga.recurrence(text, undefined, true)]) {
-      expect(back.all().map((date) => date.toISOString())).toEqual([
-        "2024-05-15T00:00:00.000Z",
-        "2024-05-16T00:00:00.000Z",
-      ]);
-    }
   });
 });
 

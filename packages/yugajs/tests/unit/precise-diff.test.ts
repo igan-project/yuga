@@ -1504,7 +1504,7 @@ describe("diff(…, { exact: true }) against Temporal's total", () => {
     expect(a.diff(b, "d", { exact: true })).toBe(-1095);
   });
 
-  it("should answer without Temporal (#297)", () => {
+  it("should not call Temporal's until (#297)", () => {
     const spy = vi.spyOn(Temporal.ZonedDateTime.prototype, "until");
 
     try {

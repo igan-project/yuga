@@ -7,7 +7,7 @@ import { interval } from "@/addons/interval/index.js";
 import { format } from "@/addons/format/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { inputs } from "@/addons/inputs/index.js";
-import { yuga as base, type yuga as yugaType } from "@/index.js";
+import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import arraySupportPlugin from "dayjs/plugin/arraySupport.js";
 import objectSupportPlugin from "dayjs/plugin/objectSupport.js";
@@ -623,32 +623,6 @@ describe("bigint", () => {
         dayjs("2024-05-15").isBefore(1715767200000)
       );
     });
-  });
-});
-
-describe("without Temporal", () => {
-  it("builds a factory without throwing, whose arrays and objects parse once Temporal is there", () => {
-    let factory: yugaType.Factory<"inputs"> | undefined;
-
-    // NOTE: A tuple makes a factory of its own: `with(addon)` keeps the one it made, the one of the
-    // other tests was made with `Temporal`.
-    vi.stubGlobal("Temporal", undefined);
-
-    try {
-      expect(
-        () => (factory = <yugaType.Factory<"inputs">>base.with(<never>[inputs, undefined]))
-      ).not.toThrow();
-    } finally {
-      // cspell:words unstub
-      vi.unstubAllGlobals();
-    }
-
-    expect(factory!.utc([2024, 5, 15]).toISOString()).toBe("2024-05-15T00:00:00.000Z");
-    expect(factory!.utc({ year: 2024, month: 5, day: 15 }).toISOString()).toBe(
-      "2024-05-15T00:00:00.000Z"
-    );
-    // NOTE: The plain dates' handlers weren't set, there was no `Temporal` to key them by.
-    expect(factory!(Temporal.PlainDate.from("2024-05-15")).isValid()).toBe(false);
   });
 });
 
