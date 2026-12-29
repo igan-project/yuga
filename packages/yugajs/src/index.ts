@@ -18,6 +18,7 @@ import {
   wallEpoch,
   wallOf,
   zoneIdOf,
+  lengths,
   type Writable,
 } from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
@@ -112,23 +113,32 @@ const derive = (instance: yuga.Yuga, epoch: number, nanoseconds?: number): yuga.
   classOf(instance).create(epoch, instance.$z, instance.$l, instance.$k, nanoseconds);
 
 /**
- * A valid instance moved by microseconds or nanoseconds, invalid for any other unit: what
- * `valueOfAdd` doesn't move (it gives `NaN`).
+ * A valid instance moved by microseconds, nanoseconds or an amount with a fraction of a
+ * millisecond, invalid for any other unit: what `valueOfAdd` doesn't move (it gives `NaN`).
  *
- * NOTE: perf, out of `add` and `subtract` so the other units pay nothing for these two.
+ * NOTE: perf, out of `add` and `subtract` so whole milliseconds pay nothing for these.
  */
 const addFiner = (
   instance: yuga.Yuga,
   value: number,
   uglyUnit: yuga.Unit | undefined
 ): yuga.Yuga => {
-  const unit = shortUnit(uglyUnit);
+  const unit = uglyUnit == null ? "ms" : shortUnit(uglyUnit);
+  // NOTE: How many of the unit a millisecond has, the other units are milliseconds first.
+  const size = unit === "us" ? 1e3 : unit === "ns" ? 1e6 : 1;
 
-  if (unit !== "us" && unit !== "ns") return derive(instance, NaN);
+  if (size === 1) {
+    const length = lengths[unit!]!;
+    // NOTE: Days and longer are calendar units.
+    const ms = length < 864e5 ? value * length : NaN;
+    const whole = Math.round(ms);
 
-  // NOTE: How many of the unit a millisecond has. The remainder is exact for any number, a fraction
-  // of the unit goes to the nearest nanosecond.
-  const size = unit === "us" ? 1e3 : 1e6;
+    // NOTE: `msOf`, a rounding error away from a whole millisecond is that millisecond.
+    value = Math.abs(ms / whole - 1) > Number.EPSILON ? ms : whole;
+  }
+
+  // NOTE: The remainder is exact for any number, a fraction of the unit goes to the nearest
+  // nanosecond.
   const rest = value % size;
   // NOTE: Half a nanosecond goes away from zero, `Math.round` takes it up.
   const fine = rest * (1e6 / size);
@@ -529,7 +539,7 @@ export class Yuga {
     if (!this.$v) return this;
     if (typeof value === "object") return shiftBy(this, value, unit, 1);
 
-    const epoch = valueOfAdd(this, value, unit);
+    const epoch = valueOfAdd(this, value, unit, false);
 
     return epoch === epoch ? derive(this, epoch, this.$n) : addFiner(this, toNumber(value), unit);
   }
@@ -538,7 +548,7 @@ export class Yuga {
     if (!this.$v) return this;
     if (typeof value === "object") return shiftBy(this, value, unit, -1);
 
-    const epoch = valueOfAdd(this, -toNumber(value), unit);
+    const epoch = valueOfAdd(this, -toNumber(value), unit, false);
 
     return epoch === epoch ? derive(this, epoch, this.$n) : addFiner(this, -toNumber(value), unit);
   }
@@ -1157,10 +1167,9 @@ declare namespace yuga {
      *   a year of 365 days, the same as `yugajs/addons/interval`. A quarter is 3 months, a half of
      *   it a month and 15 days, where Luxon's fraction of a quarter is of 91 days. Temporal throws
      *   for a fraction.
-     * - `h`, `m`, `s` and `ms` are absolute time (an hour across DST is 60 minutes later), fractions
-     *   are kept to the millisecond.
-     * - `us` and `ns` (`microsecond`, `nanosecond`) are absolute time too, a fraction finer than a
-     *   nanosecond is dropped.
+     * - `h`, `m`, `s` and `ms` are absolute time (an hour across DST is 60 minutes later). `us` and
+     *   `ns` (`microsecond`, `nanosecond`) are absolute time too. Fractions of all of these are
+     *   kept to the nearest nanosecond, a half away from zero.
      *
      * NOTE: Units are case-insensitive. Lowercase `q` is a quarter (Day.js adds milliseconds). An
      * unknown unit (Day.js adds milliseconds), or a value that isn't a number (a bigint is its

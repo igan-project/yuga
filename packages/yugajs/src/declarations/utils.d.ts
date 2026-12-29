@@ -189,7 +189,8 @@ declare module "yugajs" {
       /**
        * The epoch milliseconds of an instance moved by a value of a unit (`add`'s, in the
        * instance's time zone and calendar), `NaN` when out of the range of dates. Without creating
-       * an instance.
+       * an instance. With `prefer` `false` (`add`'s), also `NaN` for an amount of `h`, `m`, `s` or
+       * `ms` with a fraction of a millisecond.
        */
       readonly valueOfAdd: (
         instance: yuga.Yuga,
