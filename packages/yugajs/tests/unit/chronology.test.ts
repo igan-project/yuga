@@ -289,11 +289,11 @@ describe("Quarters of years of 13 months", () => {
     expect(last.format("Q")).toBe("4");
     expect(last.startOf("quarter").toISOString()).toBe(next.toISOString());
     expect(last.endOf("quarter").toISOString()).toBe(date.endOf("year").toISOString());
-    expect(last.endOf("quarter").add(1).toISOString()).toBe(
-      date.endOf("year").add(1).startOf("quarter").toISOString()
+    expect(last.endOf("quarter").add(1, "ns").toISOString()).toBe(
+      date.endOf("year").add(1, "ns").startOf("quarter").toISOString()
     );
     expect(last.isSame(next, "quarter")).toBe(true);
-    expect(last.isSame(date.endOf("year").add(1), "quarter")).toBe(false);
+    expect(last.isSame(date.endOf("year").add(1, "ns"), "quarter")).toBe(false);
   });
 });
 

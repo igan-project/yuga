@@ -103,7 +103,7 @@ describe("Addons", () => {
       "2024-05-01T00:00:00.000Z"
     );
     expect(utc("2024-05-15T10:20:30").endOf("isoWeek").toISOString()).toBe(
-      "2024-05-19T23:59:59.999Z"
+      "2024-05-19T23:59:59.999999999Z"
     );
     expect(utc("2024-05-15").isSame("2024-05-31", "month")).toBe(true);
     expect(utc("2024-05-15").isBefore("2024-05-16", "day")).toBe(true);
