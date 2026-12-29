@@ -1338,14 +1338,14 @@ const loadWithoutTemporal = async () => {
   vi.resetModules();
 
   const { yuga: core } = await import("@/index.js");
-  const addons = await Promise.all([
+  const modules = await Promise.all([
     import("@/addons/bounds/index.js"),
     import("@/addons/weeks/index.js"),
     import("@/addons/day-of-year/index.js"),
     import("@/addons/periods/index.js"),
   ]);
 
-  return core.with(addons[0].bounds, addons[1].weeks, addons[2].dayOfYear, addons[3].periods);
+  return core.with(modules[0].bounds, modules[1].weeks, modules[2].dayOfYear, modules[3].periods);
 };
 
 // NOTE: Fresh modules (`vi.resetModules`) are Node only, a browser keeps the ones it loaded.
@@ -1391,11 +1391,12 @@ describe.runIf(isNode)("UTC without Temporal", () => {
     vi.resetModules();
 
     const { yuga: core } = await import("@/index.js");
+    const { bounds: extension } = await import("@/addons/bounds/index.js");
     const { periods: addon } = await import("@/addons/periods/index.js");
     // NOTE: Built with `Temporal`, without it building one throws before `startOf`. Its year starts
     // at another offset, which hasn't been read.
     const value = core
-      .with(addon)
+      .with(extension, addon)
       .periods("2024-12-15", { year: "04-06" }, { zone: "America/New_York" });
 
     await loadWithoutTemporal();
