@@ -119,6 +119,31 @@ export type Yuga = ReturnType<typeof yuga>;
 `locale` and `tz.default` return a new factory: use it where the old global setting applied. A form
 the codemod can't rewrite safely stays, with a TODO.
 
+## Fields
+
+yugajs reads a field as a property and changes one with `set()`. On dates and durations it
+recognizes, the codemod rewrites both, with Day.js's results:
+
+| Day.js                                             | yugajs                                                                |
+| -------------------------------------------------- | --------------------------------------------------------------------- |
+| `d.year()`, `d.hour()`, `d.daysInMonth()`, …       | `d.year`, `d.hour`, `d.daysInMonth`                                   |
+| `d.month()`, `d.date()`, `d.day()`                 | `d.month - 1`, `d.day`, `d.dayOfWeek % 7`                             |
+| `d.week()`, `d.weekYear()`, `d.weekday()`          | `d.localeWeek`, `d.localeWeekYear`, `d.localeDayOfWeek - 1`           |
+| `d.isoWeek()`, `d.isoWeekYear()`, `d.isoWeekday()` | `d.weekOfYear`, `d.yearOfWeek`, `d.dayOfWeek`                         |
+| `d.locale()`                                       | `d.localeName`                                                        |
+| `d.utcOffset()`                                    | `d.utcOffset(0, true).diff(d, "minute")`                              |
+| `d.year(2025)`, `d.month(0)`                       | `d.set("year", 2025)`, `d.set("month", 1)`                            |
+| `d.month(n)`, `d.date(31)`                         | `d.set("month", 1).add(n, "month")`, `d.set("day", 1).add(30, "day")` |
+| `d.day(1)`                                         | `d.add(1 - d.dayOfWeek % 7, "day")`                                   |
+| `d.get("month")`, `d.set("date", 3)`               | `d.month - 1`, `d.set("day", 3)`                                      |
+| `dayjs({ year, month: 0, date: 1 })`               | `yuga({ year, month: 1, day: 1 })`                                    |
+| `duration.hours()`                                 | `duration.hours`                                                      |
+
+It leaves a TODO where the result could differ: an hour, minute, second or millisecond that isn't
+known to be in range, a setter that needs the date twice on a chain, `?.`, a getter passed without
+being called, `toObject()`, `toArray()`, a unit that isn't a literal, and a getter on a value it
+doesn't know to be a date.
+
 ## Your own modules around Day.js
 
 A module such as `date.ts` that extends the plugins and has `export default dayjs` is followed to the
@@ -155,7 +180,7 @@ the converted module.
 ## What it flags
 
 The TODOs link to the [parity page](https://yuga.igan.dev/about/dayjs-parity/). It finds, among
-others: `toString()`, `toISOString(true)`, `tz()` without a zone, `format("...q...")`, parsing with a
+others: the field calls above that it can't rewrite, `toString()`, `toISOString(true)`, `tz()` without a zone, `format("...q...")`, parsing with a
 format, adding a duration, `duration.format()`, negative or non-ISO durations, `weeks()`,
 `longDateFormat`, `updateLocale`, plugin configs, Day.js internals (`.$d`, `.$L`) and
 `require("dayjs")` (yugajs is ESM only).
@@ -163,7 +188,10 @@ format, adding a duration, `duration.format()`, negative or non-ISO durations, `
 ## Limitations
 
 - Check the code it didn't flag too. It reads patterns, not types: a method is flagged when the chain
-  starts at `dayjs`, so `d.toString()` or `d.tz()` on a variable isn't.
+  starts at `dayjs` or on a date your types name, so `d.toString()` or `d.tz()` on another variable
+  isn't.
+- Objects and arrays built away from the `dayjs()` call that reads them are not rewritten: their
+  months count from 1 in yugajs.
 - With `advancedFormat`, `buddhistEra` or `localizedFormat`, Day.js's `format()` without a template
   ends a UTC date with `+00:00`; yuga prints `Z`. The module has a TODO for it.
 - `import dayjs = require("dayjs")` is flagged, not rewritten. Other re-exports from `dayjs` and a

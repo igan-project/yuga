@@ -1,0 +1,598 @@
+import type { ASTPath, JSCodeshift, Node } from "jscodeshift";
+
+// NOTE: yugajs reads a field as a property (`d.year`) and changes one with `set()`, Day.js has a
+// method for both. A few fields also count differently: the month from 1, the weekday from Monday 1.
+
+// NOTE: A structural view of the nodes, the builders check the real ones.
+// oxlint-disable-next-line typescript/no-explicit-any
+type Loose = any;
+
+/**
+ * A Day.js getter or setter: the yugajs property, how Day.js's value differs from it, and the
+ * values `set()` takes with Day.js's result. Past them Day.js rolls over, `set()` clamps.
+ */
+interface Field {
+  property: string;
+  /**
+   * Day.js's value in terms of the property.
+   */
+  read?: "minusOne" | "sundayZero";
+  /**
+   * The range of Day.js's argument that `set()` takes, `any` when yugajs clamps as Day.js does.
+   */
+  set?: readonly [number, number] | "any";
+  /**
+   * The unit of the `add` that rolls over as Day.js's setter does.
+   */
+  add?: "day" | "month";
+}
+
+const fields: Readonly<Record<string, Field>> = {
+  year: { property: "year", set: "any" },
+  month: { property: "month", read: "minusOne", set: [0, 11], add: "month" },
+  date: { property: "day", set: [1, 28], add: "day" },
+  day: { property: "dayOfWeek", read: "sundayZero", add: "day" },
+  hour: { property: "hour", set: [0, 23] },
+  minute: { property: "minute", set: [0, 59] },
+  second: { property: "second", set: [0, 59] },
+  millisecond: { property: "millisecond", set: [0, 999] },
+  quarter: { property: "quarter", set: [1, 4], add: "month" },
+  daysInMonth: { property: "daysInMonth" },
+  dayOfYear: { property: "dayOfYear", set: [1, 365], add: "day" },
+  week: { property: "localeWeek", add: "day" },
+  isoWeek: { property: "weekOfYear", add: "day" },
+  weekYear: { property: "localeWeekYear" },
+  isoWeekYear: { property: "yearOfWeek" },
+  isoWeekday: { property: "dayOfWeek", set: [1, 7], add: "day" },
+  weekday: { property: "localeDayOfWeek", read: "minusOne", set: [0, 6], add: "day" },
+  isoWeeksInYear: { property: "weeksInYear" },
+  businessDaysIntoMonth: { property: "businessDaysIntoMonth" },
+};
+
+// The units of Day.js's `get` and `set`, by the method that reads them.
+const units: Readonly<Record<string, string>> = {
+  y: "year",
+  year: "year",
+  M: "month",
+  month: "month",
+  D: "date",
+  date: "date",
+  d: "day",
+  day: "day",
+  h: "hour",
+  hour: "hour",
+  m: "minute",
+  minute: "minute",
+  s: "second",
+  second: "second",
+  ms: "millisecond",
+  millisecond: "millisecond",
+  Q: "quarter",
+  quarter: "quarter",
+  week: "week",
+  w: "week",
+  weekday: "weekday",
+};
+
+const unitOf = (text: string): string | undefined =>
+  units[text] ?? units[text.toLowerCase().replace(/s$/, "")];
+
+const durationFields = new Set([
+  "years",
+  "months",
+  "weeks",
+  "days",
+  "hours",
+  "minutes",
+  "seconds",
+  "milliseconds",
+]);
+
+// The keys of Day.js's objects (`objectSupport`) and `add` objects that yugajs names differently.
+const dateKeys = new Set(["date", "dates", "D"]);
+const monthKeys = new Set(["month", "months", "M"]);
+const weekdayKeys = new Set(["day", "days", "d"]);
+const boundaries = new Set([
+  "startOf",
+  "endOf",
+  "isSame",
+  "isBefore",
+  "isAfter",
+  "isSameOrBefore",
+  "isSameOrAfter",
+  "isBetween",
+]);
+
+export interface FieldsContext {
+  j: JSCodeshift;
+  root: ReturnType<JSCodeshift>;
+  isDate: (path: ASTPath<Node>, node: Loose) => boolean;
+  isFactory: (path: ASTPath<Node>, name: string) => boolean;
+  bindingOf: (path: ASTPath<Node>, name: string) => Loose;
+  flag: (path: ASTPath<Node>, code: string, message: string) => void;
+  change: () => void;
+}
+
+const nameOf = (node: Loose): string | undefined =>
+  node?.type === "Identifier" ? node.name : undefined;
+const textOf = (node: Loose): string | undefined =>
+  node?.type === "StringLiteral" || (node?.type === "Literal" && typeof node.value === "string")
+    ? node.value
+    : node?.type === "TemplateLiteral" && node.expressions.length === 0
+      ? node.quasis[0]?.value.cooked // cspell:disable-line
+      : undefined;
+const numberOf = (node: Loose): number | undefined => {
+  if (node?.type === "UnaryExpression" && node.operator === "-") {
+    const value = numberOf(node.argument);
+    return value === undefined ? undefined : -value;
+  }
+  return (node?.type === "NumericLiteral" || node?.type === "Literal") &&
+    typeof node.value === "number"
+    ? node.value
+    : undefined;
+};
+const isMember = (node: Loose): boolean =>
+  node?.type === "MemberExpression" || node?.type === "OptionalMemberExpression";
+// NOTE: An expression that can be written twice: no call, no assignment.
+const isPure = (node: Loose): boolean =>
+  node.type === "Identifier" ||
+  node.type === "ThisExpression" ||
+  (node.type === "TSNonNullExpression" && isPure(node.expression)) ||
+  (isMember(node) &&
+    isPure(node.object) &&
+    (!node.computed || /Literal$|^Identifier$/.test(node.property.type)));
+
+export const rewriteFields = ({
+  j,
+  root,
+  isDate,
+  isFactory,
+  bindingOf,
+  flag,
+  change,
+}: FieldsContext): void => {
+  const literal = (value: number): Loose =>
+    value < 0 ? j.unaryExpression("-", j.numericLiteral(-value)) : j.numericLiteral(value);
+  const plus = (node: Loose, amount: number): Loose => {
+    const value = numberOf(node);
+    return value === undefined
+      ? j.binaryExpression(amount < 0 ? "-" : "+", node, j.numericLiteral(Math.abs(amount)))
+      : literal(value + amount);
+  };
+  const call = (object: Loose, method: string, ...args: Loose[]): Loose =>
+    j.callExpression(j.memberExpression(object, j.identifier(method)), args);
+  const set = (object: Loose, unit: string, value: Loose): Loose =>
+    call(object, "set", j.stringLiteral(unit), value);
+
+  /**
+   * Whether `node` is a duration: made by `dayjs.duration`, or typed as one.
+   */
+  const isDuration = (path: ASTPath<Node>, node: Loose, seen = new Set<Loose>()): boolean => {
+    switch (node.type) {
+      case "TSNonNullExpression":
+      case "ParenthesizedExpression":
+        return isDuration(path, node.expression, seen);
+      case "CallExpression":
+      case "OptionalCallExpression": {
+        const { callee } = node;
+        if (!isMember(callee)) {
+          return false;
+        }
+        if (nameOf(callee.property) === "duration") {
+          return true;
+        }
+        // NOTE: A duration's methods that give a duration.
+        return (
+          /^(add|subtract|clone|locale|abs)$/.test(nameOf(callee.property) ?? "") &&
+          isDuration(path, callee.object, seen)
+        );
+      }
+      case "Identifier": {
+        const binding = bindingOf(path, node.name);
+        if (binding === undefined || seen.has(binding.node)) {
+          return false;
+        }
+        seen.add(binding.node);
+        const type = binding.node.typeAnnotation?.typeAnnotation?.typeName;
+        if ((type?.right ?? type)?.name === "Duration") {
+          return true;
+        }
+        const declarator = binding.parent?.node;
+        return (
+          declarator?.type === "VariableDeclarator" &&
+          declarator.init != null &&
+          isDuration(binding.parent, declarator.init, seen)
+        );
+      }
+      default:
+        return false;
+    }
+  };
+
+  const onFactory = (path: ASTPath<Node>, node: Loose): boolean =>
+    node.type === "Identifier" && isFactory(path, node.name);
+
+  /**
+   * Whether `node` starts at something imported from a package: `z.date()` is not a date's.
+   */
+  const fromPackage = (node: Loose): boolean => {
+    let current = node;
+    while (current.object ?? current.callee) {
+      current = current.object ?? current.callee;
+    }
+    if (current.type !== "Identifier") {
+      return false;
+    }
+    return root
+      .find(j.ImportDeclaration)
+      .nodes()
+      .some(
+        (declaration: Loose) =>
+          /^(?![./~#]|@\/)/.test(String(declaration.source.value)) &&
+          !String(declaration.source.value).startsWith("yugajs") &&
+          declaration.specifiers?.some((item: Loose) => item.local.name === current.name)
+      );
+  };
+
+  // A method of a date passed around without being called: in yugajs it's the value.
+  root.find(j.MemberExpression).forEach((path) => {
+    const node: Loose = path.node;
+    const parent: Loose = path.parent.node;
+    const name = node.computed ? undefined : nameOf(node.property);
+    if (
+      name === undefined ||
+      !Object.hasOwn(fields, name) ||
+      (String(parent.type).endsWith("CallExpression") && parent.callee === node) ||
+      (parent.type === "AssignmentExpression" && parent.left === node) ||
+      onFactory(path, node.object) ||
+      !isDate(path, node.object)
+    ) {
+      return;
+    }
+    flag(
+      path,
+      "field-reference",
+      `${name} is a method in Day.js and a property (${fields[name]!.property}) in yugajs, this isn't a function any more: write (date) => date.${fields[name]!.property}.`
+    );
+  });
+
+  /**
+   * The call that does what Day.js's setter of `method` does with `value`, or a TODO.
+   */
+  const setter = (path: ASTPath<Node>, object: Loose, method: string, value: Loose): Loose => {
+    const field = fields[method]!;
+    const number = numberOf(value);
+    const fits =
+      field.set === "any" ||
+      (field.set !== undefined &&
+        number !== undefined &&
+        Number.isInteger(number) &&
+        number >= field.set[0] &&
+        number <= field.set[1]);
+    // NOTE: A value read from the same field of a date is in its range.
+    const same =
+      field.set !== undefined &&
+      isMember(value) &&
+      nameOf(value.property) === field.property &&
+      field.read === undefined &&
+      isDate(path, value.object);
+    const readBack =
+      field.read === "minusOne" &&
+      value.type === "BinaryExpression" &&
+      value.operator === "-" &&
+      numberOf(value.right) === 1 &&
+      isMember(value.left) &&
+      nameOf(value.left.property) === field.property &&
+      isDate(path, value.left.object);
+    if (fits || same || readBack) {
+      if (method === "weekday") {
+        return set(object, field.property, plus(value, 1));
+      }
+      if (method === "month") {
+        return set(object, field.property, readBack ? value.left : plus(value, 1));
+      }
+      return set(object, field.property, value);
+    }
+    if (textOf(value) !== undefined) {
+      flag(path, "field-set", `${method}("text") is not a number set() takes: rewrite this call.`);
+      return undefined;
+    }
+    if (method === "month") {
+      // NOTE: January has 31 days, so no day is lost on the way.
+      return call(set(object, "month", literal(1)), "add", value, j.stringLiteral("month"));
+    }
+    if (method === "date") {
+      return call(set(object, "day", literal(1)), "add", plus(value, -1), j.stringLiteral("day"));
+    }
+    if (field.add !== undefined) {
+      if (!isPure(object)) {
+        flag(
+          path,
+          "field-set",
+          `${method}(value) rolls over in Day.js, keep the date in a variable d and use d.add(value - <its ${field.property}>, "${field.add}").`
+        );
+        return undefined;
+      }
+      let current: Loose = j.memberExpression(object, j.identifier(field.property));
+      if (method === "day") {
+        current = j.binaryExpression("%", current, j.numericLiteral(7));
+      } else if (field.read === "minusOne") {
+        current = plus(current, -1);
+      }
+      let amount: Loose = j.binaryExpression("-", value, current);
+      if (method === "week" || method === "isoWeek") {
+        amount = j.binaryExpression("*", amount, j.numericLiteral(7));
+      } else if (method === "quarter") {
+        amount = j.binaryExpression("*", amount, j.numericLiteral(3));
+      }
+      return call(object, "add", amount, j.stringLiteral(field.add));
+    }
+    flag(
+      path,
+      "field-set",
+      `Day.js rolls over a value of ${method}() out of its range, set() clamps it: check the value, or use add().`
+    );
+    return set(object, field.property, value);
+  };
+
+  /**
+   * Day.js's value of the field, read from the property.
+   */
+  const getter = (member: Loose, method: string): Loose => {
+    const field = fields[method]!;
+    const object = member.object;
+    member.property = j.identifier(field.property);
+    member.computed = false;
+    if (method === "isoWeeksInYear") {
+      // NOTE: Of the calendar year: July is always in the week year of the same number.
+      member.object = set(object, "month", literal(7));
+    }
+    if (field.read === "minusOne") {
+      return plus(member, -1);
+    }
+    return field.read === "sundayZero"
+      ? j.binaryExpression("%", member, j.numericLiteral(7))
+      : member;
+  };
+
+  /**
+   * Puts `next` where `path` is, `x.month() + 1` is the property itself.
+   */
+  const put = (path: ASTPath<Node>, next: Loose): void => {
+    const parent: Loose = path.parent.node;
+    next.comments = (path.node as Loose).comments;
+    change();
+    if (
+      next.type === "BinaryExpression" &&
+      next.operator === "-" &&
+      numberOf(next.right) === 1 &&
+      parent.type === "BinaryExpression" &&
+      parent.operator === "+" &&
+      parent.left === path.node &&
+      numberOf(parent.right) === 1
+    ) {
+      next.left.comments = parent.comments;
+      path.parent.replace(next.left);
+      return;
+    }
+    path.replace(next);
+  };
+
+  /**
+   * The object Day.js's `objectSupport` reads, in yugajs's keys and months. `add` has no months to
+   * shift.
+   */
+  const keys = (path: ASTPath<Node>, object: Loose, amounts: boolean): void => {
+    for (const property of object.properties) {
+      if (!/^(Object)?Property$/.test(property.type) || property.computed) {
+        if (!amounts) {
+          flag(
+            path,
+            "field-object",
+            "months are 1 to 12 and the day of the month is `day` in yugajs's objects, check what is spread into this one."
+          );
+        }
+        continue;
+      }
+      const key = nameOf(property.key) ?? textOf(property.key) ?? "";
+      const rename = (name: string): void => {
+        property.key = j.identifier(name);
+        property.shorthand = false;
+        change();
+      };
+      if (dateKeys.has(key)) {
+        rename("day");
+      } else if (amounts) {
+        continue;
+      } else if (monthKeys.has(key)) {
+        const value = plus(property.value, 1);
+        rename("month");
+        property.value = value;
+      } else if (weekdayKeys.has(key)) {
+        flag(
+          path,
+          "field-object",
+          `"${key}" is the day of the month in yugajs's objects, the weekday in Day.js's set() (and nothing when parsing).`
+        );
+      }
+    }
+  };
+
+  const calls = root.find(j.CallExpression).paths().toReversed();
+  for (const path of calls) {
+    const node: Loose = path.node;
+    const { callee, arguments: args } = node;
+    const [first] = args;
+
+    // The factory's object and array input.
+    if (
+      (callee.type === "Identifier" && isFactory(path, callee.name)) ||
+      (isMember(callee) && nameOf(callee.property) === "utc" && onFactory(path, callee.object))
+    ) {
+      if (first?.type === "ObjectExpression") {
+        keys(path, first, false);
+      } else if (first?.type === "ArrayExpression") {
+        const month = first.elements[1];
+        if (first.elements.some((item: Loose) => item?.type === "SpreadElement")) {
+          flag(path, "field-array", "months are 1 to 12 in yugajs's arrays, from 0 in Day.js's.");
+        } else if (month) {
+          first.elements[1] = plus(month, 1);
+          change();
+        }
+      }
+      continue;
+    }
+    if (!isMember(callee) || callee.computed || onFactory(path, callee.object)) {
+      continue;
+    }
+    const method = nameOf(callee.property) ?? "";
+    const { object } = callee;
+    const spread = args.some((item: Loose) => item.type === "SpreadElement");
+    const optional =
+      node.type === "OptionalCallExpression" || callee.type === "OptionalMemberExpression";
+
+    if (isDuration(path, object)) {
+      const unit = textOf(first);
+      if (durationFields.has(method) && args.length === 0) {
+        put(path, callee);
+      } else if (method === "locale" && args.length === 0) {
+        callee.property = j.identifier("localeName");
+        put(path, callee);
+      } else if (method === "get" && /^(d|D|date|dates)$/.test(unit ?? "")) {
+        args[0] = j.stringLiteral("day");
+        change();
+      }
+      continue;
+    }
+
+    // NOTE: "date" and "D" are gone as units, a boundary's unit is the day.
+    if (boundaries.has(method)) {
+      const at = method === "isBetween" ? 2 : method.startsWith("is") ? 1 : 0;
+      if (/^(D|[Dd][Aa][Tt][Ee][Ss]?)$/.test(textOf(args[at]) ?? "")) {
+        args[at] = j.stringLiteral("day");
+        change();
+      }
+    }
+
+    const dated = isDate(path, object);
+    if (
+      dated &&
+      (method === "add" || method === "subtract") &&
+      first?.type === "ObjectExpression"
+    ) {
+      keys(path, first, true);
+      continue;
+    }
+
+    // `get` and `set` by a unit are the getters and setters.
+    let name = method;
+    let values: Loose[] = args;
+    if ((method === "get" && args.length === 1) || (method === "set" && args.length === 2)) {
+      const unit = textOf(first);
+      const known = unit === undefined ? undefined : unitOf(unit);
+      if (!dated) {
+        if ((known === "month" || known === "day") && !fromPackage(object)) {
+          flag(
+            path,
+            "field-unknown",
+            `if this is a date: "${unit}" ${known === "month" ? "counts from 1 in yugajs, from 0 in Day.js" : "is the day of the month in yugajs, the weekday in Day.js"}.`
+          );
+        }
+        continue;
+      }
+      if (known === undefined) {
+        flag(
+          path,
+          "field-unit",
+          `check the unit of ${method}(): in yugajs months count from 1, "day" is the day of the month and "dayOfWeek" (Monday 1) the weekday, "date" is gone.`
+        );
+        continue;
+      }
+      name = known;
+      values = args.slice(1);
+    } else if (method === "set" && args.length === 1 && dated) {
+      if (first.type === "ObjectExpression") {
+        keys(path, first, false);
+      } else {
+        flag(
+          path,
+          "field-object",
+          "months are 1 to 12 and the day of the month is `day` in set()."
+        );
+      }
+      continue;
+    }
+
+    if (dated && (method === "toObject" || method === "toArray")) {
+      flag(
+        path,
+        "field-convert",
+        method === "toObject"
+          ? "toObject() gives year, month (1 to 12), day, hour, minute, second, millisecond in yugajs, not years, months (0 to 11), date, hours, …: check the reads of it."
+          : "toArray()'s month is 1 to 12 in yugajs, 0 to 11 in Day.js: check the reads of it."
+      );
+      continue;
+    }
+    if (dated && args.length === 0 && method === "locale") {
+      callee.property = j.identifier("localeName");
+      put(path, callee);
+      continue;
+    }
+    if (dated && args.length === 0 && method === "utcOffset") {
+      // NOTE: yugajs's `offset` is text: the minutes are how far the wall-clock time, read as UTC, is.
+      if (isPure(object) && !optional) {
+        put(
+          path,
+          call(
+            call(object, "utcOffset", literal(0), j.booleanLiteral(true)),
+            "diff",
+            object,
+            j.stringLiteral("minute")
+          )
+        );
+      } else {
+        flag(
+          path,
+          "field-offset",
+          'utcOffset() is gone, offset is text ("-04:00"): for Day.js\'s minutes use d.utcOffset(0, true).diff(d, "minute").'
+        );
+      }
+      continue;
+    }
+
+    if (!Object.hasOwn(fields, name) || values.length > 1) {
+      continue;
+    }
+    const field = fields[name]!;
+    if (!dated) {
+      if (method !== "get" && method !== "set" && !fromPackage(object)) {
+        flag(
+          path,
+          "field-unknown",
+          `if this is a date: ${method}() is the property ${field.property} in yugajs${field.read ? ", which counts differently" : ""}, set with set().`
+        );
+      }
+      continue;
+    }
+    if (spread) {
+      flag(path, "field-set", `${method}() is the property ${field.property} in yugajs.`);
+      continue;
+    }
+    if (optional && (values.length > 0 || field.read !== undefined || name === "isoWeeksInYear")) {
+      flag(
+        path,
+        "field-optional",
+        `${method}() on a date that may be missing: ${field.property} is a property in yugajs${field.read ? " that counts differently" : ""}, rewrite this by hand.`
+      );
+      continue;
+    }
+    if (values.length === 0) {
+      put(path, getter(callee, name));
+      continue;
+    }
+    const next = setter(path, object, name, values[0]);
+    if (next !== undefined) {
+      put(path, next);
+    }
+  }
+};

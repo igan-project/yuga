@@ -54,7 +54,7 @@ export const plugins: Readonly<Record<string, Mapping>> = {
   negativeYear: core,
   objectSupport: inputs,
   pluralGetSet: unsupported(
-    "yuga has no plural getters and setters (pluralGetSet is not planned): use the singular method, minutes() is minute()"
+    "yuga has no plural getters and setters (pluralGetSet is not planned): use the singular property, minutes() is minute"
   ),
   preParsePostFormat: addon("pre-parse-post-format", "preParsePostFormat"),
   quarterOfYear: core,

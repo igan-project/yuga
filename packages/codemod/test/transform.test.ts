@@ -1979,7 +1979,8 @@ export const c = dayjs().subtract(1, "${unit}");
 `);
     expect(todos(output)).toEqual(
       ["diff", "add", "subtract"].map(
-        (method) => `"${unit}" is a day in ${method}(), Day.js counts it as milliseconds.`
+        (method) =>
+          `"${unit}" is ${unit === "D" ? "a day in" : "not a unit of"} ${method}()${unit === "D" ? "" : " in yugajs"}, Day.js counts it as milliseconds.`
       )
     );
   });
@@ -2035,7 +2036,7 @@ export const c = a.format("[Q]Q YYYY");
 export const d = messages.format("FAQ %s");
 `);
     expect(todos(output)).toEqual([
-      `"date" is a day in diff(), Day.js counts it as milliseconds.`,
+      `"date" is not a unit of diff() in yugajs, Day.js counts it as milliseconds.`,
       "Q in a format is the quarter, Day.js without advancedFormat prints the letter Q.",
     ]);
   });
@@ -2096,7 +2097,7 @@ describe("a name that isn't the date it looks like", () => {
 });
 
 describe("dates known by what the file says", () => {
-  const todo = `"date" is a day in diff(), Day.js counts it as milliseconds.`;
+  const todo = `"date" is not a unit of diff() in yugajs, Day.js counts it as milliseconds.`;
   const header = `import dayjs, { Dayjs, type Dayjs as Day } from "dayjs";\n`;
 
   test.each([
@@ -2161,5 +2162,102 @@ export const f = (d: Date, day, form: FormData, schema: Schema, e: Dayjs | strin
 ];
 `);
     expect(todos(output)).not.toContain(todo);
+  });
+});
+
+const convert = (line: string): string =>
+  migrate(
+    `import dayjs from "dayjs";\nexport const run = (n: number) => {\n  const d = dayjs();\n  ${line}\n};\n`
+  )
+    .split("\n")
+    .slice(3, -2)
+    .join("\n")
+    .trim();
+
+describe("fields are properties", () => {
+  test.each([
+    ["d.year();", "d.year;"],
+    ["d.month();", "d.month - 1;"],
+    ["d.month() + 1;", "d.month;"],
+    ["n - d.month();", "n - (d.month - 1);"],
+    ["d.month().toString();", "(d.month - 1).toString();"],
+    ["d.date();", "d.day;"],
+    ["d.day();", "d.dayOfWeek % 7;"],
+    ["d.hour();", "d.hour;"],
+    ["d.minute();", "d.minute;"],
+    ["d.second();", "d.second;"],
+    ["d.millisecond();", "d.millisecond;"],
+    ["d.quarter();", "d.quarter;"],
+    ["d.daysInMonth();", "d.daysInMonth;"],
+    ["d.dayOfYear();", "d.dayOfYear;"],
+    ["d.week();", "d.localeWeek;"],
+    ["d.weekYear();", "d.localeWeekYear;"],
+    ["d.isoWeek();", "d.weekOfYear;"],
+    ["d.isoWeekYear();", "d.yearOfWeek;"],
+    ["d.isoWeekday();", "d.dayOfWeek;"],
+    ["d.weekday();", "d.localeDayOfWeek - 1;"],
+    ["d.isoWeeksInYear();", 'd.set("month", 7).weeksInYear;'],
+    ["d.locale();", "d.localeName;"],
+    ["d.utcOffset();", 'd.utcOffset(0, true).diff(d, "minute");'],
+    ["d?.year();", "d?.year;"],
+    ['d.get("month");', "d.month - 1;"],
+    ['d.get("dates");', "d.day;"],
+    ['d.get("d");', "d.dayOfWeek % 7;"],
+    ['d.startOf("date");', 'd.startOf("day");'],
+    ["d.year(n);", 'd.set("year", n);'],
+    ["d.month(0);", 'd.set("month", 1);'],
+    ["d.month(d.month());", 'd.set("month", d.month);'],
+    ["d.month(n);", 'd.set("month", 1).add(n, "month");'],
+    ["d.date(28);", 'd.set("day", 28);'],
+    ["d.date(31);", 'd.set("day", 1).add(30, "day");'],
+    ["d.date(n);", 'd.set("day", 1).add(n - 1, "day");'],
+    ["d.day(1);", 'd.add(1 - d.dayOfWeek % 7, "day");'],
+    ["d.hour(23);", 'd.set("hour", 23);'],
+    ["d.hour(d.hour());", 'd.set("hour", d.hour);'],
+    ["d.quarter(n);", 'd.add((n - d.quarter) * 3, "month");'],
+    ["d.week(3);", 'd.add((3 - d.localeWeek) * 7, "day");'],
+    ["d.isoWeek(n);", 'd.add((n - d.weekOfYear) * 7, "day");'],
+    ["d.dayOfYear(60);", 'd.set("dayOfYear", 60);'],
+    ["d.isoWeekday(7);", 'd.set("dayOfWeek", 7);'],
+    ["d.weekday(0);", 'd.set("localeDayOfWeek", 1);'],
+    ['d.set("date", 3);', 'd.set("day", 3);'],
+    ['d.set("month", 11);', 'd.set("month", 12);'],
+    ["dayjs().month(1).year();", 'yuga().set("month", 2).year;'],
+    ["dayjs.duration(5).hours();", "yuga.duration(5).hours;"],
+    ["dayjs({ year: 2024, month: 0, date: 1 });", "yuga({ year: 2024, month: 1, day: 1 });"],
+    ["dayjs([2024, n, 1]);", "yuga([2024, n + 1, 1]);"],
+    ["d.add({ date: 1 });", "d.add({ day: 1 });"],
+  ])("%s", (line, expected) => {
+    expect(convert(line)).toBe(expected);
+  });
+
+  test.each([
+    ["d.hour(24);", "out of its range"],
+    ["d.minute(n);", "out of its range"],
+    ["dayjs().day(1);", "rolls over in Day.js"],
+    ["d?.month();", "may be missing"],
+    ["[d].map(d.year);", "isn't a function any more"],
+    ["d.set(n, 1);", "check the unit of set()"],
+    ["d.toObject();", "toObject() gives year"],
+    ["d.toArray();", "month is 1 to 12"],
+    ["dayjs().utcOffset();", "offset is text"],
+    ["((x) => x.month())(n);", "if this is a date"],
+    ['((x) => x.set("day", 1))(n);', "if this is a date"],
+    ['d.month("May");', "not a number"],
+    ["dayjs([...n]);", "months are 1 to 12"],
+  ])("%s gets a TODO", (line, message) => {
+    expect(convert(line)).toContain(message);
+  });
+
+  test("a schema of another package is not a date", () => {
+    const source = `import dayjs from "dayjs";\nimport { z } from "zod";\nexport const s = z.date();\n`;
+    expect(migrate(source)).toContain("z.date();");
+    expect(migrate(source)).not.toContain("TODO");
+  });
+
+  test("a date typed with Day.js's type, with no other use of it", () => {
+    expect(
+      migrate(`import type { Dayjs } from "dayjs";\nexport const f = (d: Dayjs) => d.date();\n`)
+    ).toContain("d.day;");
   });
 });
