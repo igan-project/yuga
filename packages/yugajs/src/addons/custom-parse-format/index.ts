@@ -543,12 +543,12 @@ const fromMatch = (
 
   const [year, month, date] = wall;
   // NOTE: Only read without a year, the rest default to the start of the year (or month).
-  // NOTE: The system's time zone is core's (read once), in the chronology of the config (see
-  // `yuga.$.calendar`). `Date.now` so fake timers apply.
+  // NOTE: Today's fields depend on the time zone and chronology, not the locale's text.
+  // Use core's system zone (read once) and `Date.now` so fake timers apply.
   const now =
     year === undefined
       ? ((today) => [today.y, today.M, today.D])(
-          create(Date.now(), timeZone, $.localeOf(config).name, $.calendar.chronology?.(config))
+          create(Date.now(), timeZone, undefined, $.calendar.chronology?.(config))
         )
       : [];
   const values = [
@@ -651,10 +651,12 @@ const parseOne = (
   );
   const strict = parser[2].replace(/\0/g, () => raws[at++]!);
 
+  // NOTE: A locale may keep the name of the locale it extends. Format with its registered key,
+  // or let create use the factory's locale if the config doesn't pick one.
+  const key = $.localeName!(<string>config.locale) ?? undefined;
+
   return String(config.parsable) ===
-    (<yuga.Yuga<Id>>(
-      create(epoch, timeZone, $.localeOf(config).name, $.calendar.chronology?.(config))
-    )).format(strict)
+    (<yuga.Yuga<Id>>create(epoch, timeZone, key, $.calendar.chronology?.(config))).format(strict)
     ? epoch
     : NaN;
 };
