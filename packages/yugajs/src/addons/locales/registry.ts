@@ -50,6 +50,49 @@ const partOf = (
  */
 const getters: PropertyDescriptorMap = {};
 
+// NOTE: Whether a locale under the one that has `key`, names in a date (`$months`), gives its own
+// names (`months`): those are used in a date too, as with a copy.
+const overridden = (locale: object, key: string): boolean => {
+  for (
+    let level: object | null = locale;
+    level && !Object.hasOwn(level, key);
+    level = <object | null>Object.getPrototypeOf(level)
+  )
+    if (Object.hasOwn(level, key.slice(1))) return true;
+
+  return false;
+};
+
+// NOTE: An assignment, over an accessor: the same as over a writable property.
+function assign(this: object, key: string, value: yuga.Locale[keyof yuga.Locale]): void {
+  Object.defineProperty(
+    this,
+    key,
+    Object.hasOwn(this, key)
+      ? { value, writable: true }
+      : { value, writable: true, enumerable: true, configurable: true }
+  );
+}
+
+/**
+ * The names in a date of an `Intl` locale or a pack: an accessor, `undefined` for a locale that
+ * inherits it and has its own names. Nothing is written to that locale.
+ */
+export const namesInDate = (
+  key: string,
+  value: yuga.Locale[keyof yuga.Locale],
+  holder?: object
+): PropertyDescriptor => ({
+  configurable: true,
+  // NOTE: perf, the locale that has it is checked first, it's what `format` reads.
+  get(this: yuga.Locale) {
+    return this === holder || !overridden(this, key) ? value : undefined;
+  },
+  set(this: yuga.Locale, next: yuga.Locale[keyof yuga.Locale]) {
+    assign.call(this, key, next);
+  },
+});
+
 /**
  * Adds a getter that reads its value once, then replaces itself with it (`yuga.$.lazy`). Returns
  * the getters of every `Intl` locale, the locales addon builds them with it.
@@ -58,20 +101,42 @@ export const lazy = (
   key: string,
   read: (locale: yuga.Locale) => yuga.Locale[keyof yuga.Locale]
 ): PropertyDescriptorMap => {
+  const inDate = key[0] === "$";
+  // NOTE: The values of the locales that inherit the getter, they are kept here and not written to
+  // them (they can be frozen).
+  const inherited = new WeakMap<object, yuga.Locale[keyof yuga.Locale]>();
+
   getters[key] = {
     configurable: true,
     // NOTE: The names in a date (`$months`) aren't enumerable, so spreading an `Intl` locale into a
     // custom one doesn't keep them.
     enumerable: key[0] !== "$",
     get(this: yuga.Locale) {
+      const own = Object.hasOwn(this, key);
+
+      if (!own && inDate && overridden(this, key)) return undefined;
+      // NOTE: Also a frozen locale's own, which can't be replaced by its value.
+      if (inherited.has(this)) return inherited.get(this);
+
       const value = read(this);
 
       // NOTE: The lists are read-only (`months[0] = "X"`), every factory shares them.
       if (Array.isArray(value)) Object.freeze(value);
 
-      Object.defineProperty(this, key, { value, writable: true });
+      if (
+        !own ||
+        !Reflect.defineProperty(
+          this,
+          key,
+          inDate ? namesInDate(key, value, this) : { value, writable: true }
+        )
+      )
+        inherited.set(this, value);
 
       return value;
+    },
+    set(this: yuga.Locale, value: yuga.Locale[keyof yuga.Locale]) {
+      assign.call(this, key, value);
     },
   };
 

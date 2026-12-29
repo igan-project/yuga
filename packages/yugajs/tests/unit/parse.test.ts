@@ -1317,3 +1317,32 @@ describe("A factory passed to an array method", () => {
     ).toEqual(numbers);
   });
 });
+
+describe("The year -000000", () => {
+  const forms = [
+    "-000000",
+    "-000000-01",
+    "-000000-01-01",
+    "-000000-01-01 10:20",
+    "-000000-01-01T10:20:30.000",
+    "-000000-01-01T10:20:30.000Z",
+    "-000000-01-01t10:20:30z",
+    "-000000-01-01T10:20:30+01:00",
+    "-000000-01-01+01:00",
+  ];
+
+  it.each(forms)("is invalid in %s, with and without lenientParse", (form) => {
+    for (const factory of [base, base.with(lenientParse)]) {
+      expect(factory(form).isValid()).toBe(false);
+      expect(factory.utc(form).isValid()).toBe(false);
+    }
+  });
+
+  it.each(["-000000/01/01", "-0000000101"])("is invalid in the loose %s", (form) => {
+    expect(base.with(lenientParse)(form).isValid()).toBe(false);
+  });
+
+  it.each(["+000000-01-01T00:00:00Z", "0000-01-01T00:00:00Z"])("is not %s", (form) => {
+    expect(base(form).toISOString()).toBe("0000-01-01T00:00:00.000Z");
+  });
+});

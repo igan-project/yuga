@@ -34,7 +34,9 @@ export const lenientParse: Addon<undefined, "lenientParse"> = defineAddon<
 
     // NOTE: Same as Day.js, local time, a field out of range overflows ("2024/05/00") and only the first 3
     // digits of the fraction are read as is ("5" is 5ms), with an offset as ISO 8601 (500ms).
-    if (match && (!match[8] || text.charCodeAt(0) < 48)) return wallOfMatch(match, timeZone, $);
+    if (match && (!match[8] || text.charCodeAt(0) < 48)) {
+      return match[1] === "-000000" ? NaN : wallOfMatch(match, timeZone, $);
+    }
 
     // NOTE: Strings in UTC or with an offset are read at it (as written, see `yuga.$.offset`) by
     // `Date` before the hooks, as in Day.js (`202411 10:20-08:00` is not ISO 8601's). When `Date`

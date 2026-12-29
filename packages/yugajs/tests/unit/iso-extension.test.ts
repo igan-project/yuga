@@ -473,3 +473,22 @@ describe("ISO strings of expanded years with annotations", () => {
     expect(parsed.tz()).toBe(zone);
   });
 });
+
+describe("The year -000000", () => {
+  it.each([
+    "-000000-01-01T10:20:30,5",
+    "-0000000101T1020",
+    "-000000-01-01T10:20+01",
+    "-000000-01-01T10:20:30+01:00[Europe/Paris]",
+    "-000000-01-01[Europe/Paris]",
+    "-000000-W01-1",
+    "-000000-001",
+  ])("is invalid in %s", (form) => {
+    expect(yuga(form).isValid()).toBe(false);
+    expect(yuga.utc(form).isValid()).toBe(false);
+  });
+
+  it("is not +000000", () => {
+    expect(yuga.utc("+000000-01-01T10:20+00").toISOString()).toBe("0000-01-01T10:20:00.000Z");
+  });
+});

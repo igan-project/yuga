@@ -792,3 +792,14 @@ describe("A list of formats and text after a format", () => {
     expect(zoned.valueOf()).toBe(Date.UTC(2024, 0, 1, 5));
   });
 });
+
+describe("The year -000000", () => {
+  it.each([
+    ["-000000-01-01", "YYYY-MM-DD"],
+    ["-000000-01-01", "Y-MM-DD"],
+    ["-0-01-01", "Y-MM-DD"],
+  ])("is invalid in %s as %s", (text, format) => {
+    expect(yuga.utc(text, format).isValid()).toBe(false);
+    expect(yuga.utc(text, format, true).isValid()).toBe(false);
+  });
+});
