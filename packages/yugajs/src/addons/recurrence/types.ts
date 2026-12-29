@@ -175,4 +175,8 @@ type Calculation<R extends Rule> = [
   piecesOf: (windows: number[][], from: number, to: number) => [number, number, boolean][],
   wallsOf: (rule: Compiled, from: number, to: number) => number[],
   cycleOf: (shape: Shape, rule: Compiled) => bigint,
+  gcd: (a: bigint, b: bigint) => bigint,
+  isList: (shape: Shape) => shape is Progressions,
+  ascending: (a: number, b: number) => number,
+  mod: (value: number, divisor: number) => number,
 ];

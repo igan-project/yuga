@@ -7,6 +7,7 @@ import { zoneNames } from "yugajs/addons/zone-names";
 import { format } from "yugajs/addons/format";
 import { type Calendar, calendarOf } from "./calendar.js";
 import { dateOf, dayNumber, mod } from "./days.js";
+import { pad } from "../../text.js";
 import { takePacks } from "../../shared/packs.js";
 import { humanize, weekdayNames as weekdays } from "./humanize.js";
 import type { Calc, Compiled, Engine, Profile, Progressions, Shape } from "./types.js";
@@ -2488,8 +2489,6 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       if (value == null) return fallback;
       return Number.isInteger(value) && value > 0 ? value : fail();
     };
-
-    const pad = (value: number, length = 2) => String(value).padStart(length, "0");
 
     /**
      * An instance as an RFC 5545 date (`20240101`) or date-time (`20240101T090000`, UTC ones with a
@@ -6119,6 +6118,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             piecesOf,
             wallsOf,
             cycleOf,
+            gcd,
+            isList,
+            ascending,
+            mod,
           ],
         ],
       }

@@ -17,11 +17,11 @@ What is shared between addons and what is duplicated:
   (`../../shared/week-year.js`, so a build shares one chunk and an unbundled import loads only
   what it needs): a helper that owns shared state or behavior that must not
   fork (`templateFor`, `rtfOf`, `intlNameOf`, `relativeWords`), or one the copies of which would
-  drift (`weekYear`). An addon imports another addon only when it depends on it (`duration` for
+  drift (`weekYear`, `localeWeek`, Hinnant's day numbers in `days.ts`). An addon imports another addon only when it depends on it (`duration` for
   `duration-format`, `interval` and `precise-diff`).
-- Tiny pure helpers (`pad`, the leap-year test, `localeWeek`, Hinnant's day numbers of chronology
-  and recurrence, the regex of a locale tag's calendar of core's `withoutCalendar` and
-  chronology's `CA`) stay duplicated, importing one would load a module for a few lines. Each
-  copy has a NOTE naming the original, and `tests/unit/duplicated-helpers.test.ts` pins the
-  copies against each other (Hinnant's copies live in a `days.ts` next to each entry, not
-  exported from it).
+- Addons use what there is (`yuga.$`, this folder, `src/text.ts`, `src/internal.ts`, another
+  addon's through what it gives its dependents) rather than a wrapper or a copy of it. A helper stays
+  duplicated only where sharing it made an addon more than about 30 B of brotli bigger (the import
+  of a chunk): periods' day numbers, `timeOf` of bounds and precise-diff, the weekday of a day
+  number, the leap-year test, the regex of a locale tag's calendar. Each copy has a NOTE where it
+  matters, and `tests/unit/duplicated-helpers.test.ts` pins the copies that can differ.

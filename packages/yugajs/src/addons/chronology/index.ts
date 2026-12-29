@@ -2,7 +2,7 @@ import { defineAddon, type yuga, type Addon } from "yugajs";
 import { wallOf, fieldsAt, type Writable } from "../../internal.js";
 import { locales } from "yugajs/addons/locales";
 import { format as formatAddon } from "yugajs/addons/format";
-import { dayOf, isoOf } from "./days.js";
+import { dayOf, isoOf } from "../../shared/days.js";
 import { intlName, intlTag } from "../locales/intl-name.js";
 import { propertyOf } from "../../shared/property-of.js";
 import { settingsOf } from "../../shared/set-field.js";
@@ -138,8 +138,8 @@ declare module "yugajs" {
  * The `-u` extension of a locale tag (`-u-nu-arab-ca-persian`), or its private use part (`-x-…`,
  * whose `-u-ca` isn't an extension) when that comes first, the second group.
  *
- * NOTE: A copy of the regex of core's `withoutCalendar` (`src/locale.ts`), which takes the calendar
- * out of the locale's name. `tests/unit/duplicated-helpers.test.ts` pins them against
+ * NOTE: A copy of the regex of `withoutCalendar` of `yugajs/addons/locales`, which takes the
+ * calendar out of the locale's name. `tests/unit/duplicated-helpers.test.ts` pins them against
  * `Intl.Locale`.
  */
 const U = /(-x-.*)|-u(-\w\w+)+/;

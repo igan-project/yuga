@@ -1,14 +1,13 @@
-// NOTE: Hinnant's day numbers of `yugajs/addons/periods`, a copy of the ones of
-// `yugajs/addons/chronology` in a module of their own (not an entry point, bundled into the entry,
-// two entries sharing a module would make a chunk of it). `tests/unit/duplicated-helpers.test.ts`
-// pins the copies.
+// NOTE: Hinnant's day numbers of `yugajs/addons/periods`, a copy of `src/shared/days.ts`: importing
+// it made the addon 55 B of brotli bigger (3,569 to 3,624 B, the import of its chunk), the copy
+// costs less. `tests/unit/duplicated-helpers.test.ts` pins them against each other.
 
 const { floor } = Math;
 
 /**
  * The days since 1970-01-01 of an ISO date (the month from 1), in any year: `days_from_civil` of
  * Howard Hinnant's date algorithms, on 400-year eras whose years start in March. The same as
- * `dayOf` of `yugajs/addons/chronology` (`tests/unit/duplicated-helpers.test.ts` pins the copies).
+ * `dayOf` of `src/shared/days.ts`.
  */
 export const dayOf = (year: number, month: number, date: number): number => {
   const y = year - +(month < 3);
@@ -28,7 +27,7 @@ export const dayOf = (year: number, month: number, date: number): number => {
 
 /**
  * The ISO date `[year, month, date]` (the month from 1) of days since 1970-01-01, `dayOf` reversed
- * (`civil_from_days`, the same as `isoOf` of `yugajs/addons/chronology`).
+ * (`civil_from_days`, the same as `isoOf` of `src/shared/days.ts`).
  */
 export const isoOf = (day: number): number[] => {
   const shifted = day + 719468;

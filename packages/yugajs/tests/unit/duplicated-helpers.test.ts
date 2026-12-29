@@ -2,15 +2,14 @@ import { conversions } from "@/addons/conversions/index.js";
 import { advancedFormat } from "@/addons/advanced-format/index.js";
 import { format } from "@/addons/format/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
-import { dayOf, isoOf } from "@/addons/chronology/days.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { dayOfYear } from "@/addons/day-of-year/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { type yuga as Types, yuga as base } from "@/index.js";
 import * as fc from "fast-check";
-import { dateOf, dayNumber } from "@/addons/recurrence/days.js";
 import { dayOf as shiftDayOf, isoOf as shiftIsoOf } from "@/addons/periods/days.js";
+import { isoOf } from "@/shared/days.js";
 import { describe, expect, it } from "vitest";
 
 const yuga = base.with(
@@ -26,11 +25,11 @@ const yuga = base.with(
 
 /**
  * Pins the helpers addons duplicate rather than import (see the helper policy in
- * `src/shared/README.md`): every copy of the leap-year test and of Hinnant's day numbers gives the
- * same as the others, and as Temporal, and the regex of the `-u` extension of core's `locale` and
- * of chronology's the same calendar as `Intl.Locale`. `weekYear` is shared (`src/shared`), the
- * tests of its year of a week are a regression test that `gggg` and `GGGG` of advanced-format agree
- * with `weekYear()` and `isoWeekYear()` of weeks, and with Temporal.
+ * `src/shared/README.md`): the leap-year tests give the same as each other and as Temporal,
+ * periods' copy of Hinnant's day numbers the same as `src/shared/days.ts`, and the regex of the
+ * `-u` extension of chronology the same calendar as `Intl.Locale`. `weekYear` is shared
+ * (`src/shared`), the tests of its year of a week are a regression test that `gggg` and `GGGG` of
+ * advanced-format agree with `weekYear()` and `isoWeekYear()` of weeks, and with Temporal.
  */
 
 /**
@@ -150,53 +149,33 @@ describe("the year of a week", () => {
   });
 });
 
-describe("the day numbers of chronology and recurrence", () => {
-  // NOTE: Hinnant's `days_from_civil` and `civil_from_days`, `dayOf` and `isoOf` (months from 1) and
-  // `dayNumber` and `dateOf` (months from 0), and the copy of `dayOf` and `isoOf` of `yugajs/addons/periods`. Every day of two 400-year eras around the epoch and
-  // the year 0, then samples across Temporal's whole range of dates.
+describe("the day numbers of periods", () => {
+  // NOTE: A copy of `src/shared/days.ts` (`tests/unit/days.test.ts`). Every day of two 400-year
+  // eras around the epoch and the year 0, then samples across Temporal's whole range of dates.
   const days: number[] = [];
 
   for (let day = -719_528 - 146_097; day <= 146_097; day += 1) days.push(day);
   for (let day = -100_000_001; day <= 100_000_001; day += 9973) days.push(day);
 
-  it("should agree with each other", () => {
+  it("should agree with the shared ones", () => {
     const mismatches: number[] = [];
 
     for (const day of days) {
-      const [year, month, date] = dateOf(day);
+      const [year, month, date] = isoOf(day);
 
       // NOTE: The mismatches only, `expect` for every day is slow.
       if (
-        dayNumber(year, month, date) !== day ||
-        dayOf(year, month + 1, date) !== day ||
-        shiftDayOf(year, month + 1, date) !== day ||
-        shiftIsoOf(day).join() !== [year, month + 1, date].join() ||
-        isoOf(day).join() !== [year, month + 1, date].join()
+        shiftDayOf(year, month, date) !== day ||
+        shiftIsoOf(day).join() !== [year, month, date].join()
       )
         mismatches.push(day);
     }
 
     expect(mismatches).toEqual([]);
   });
-
-  it("should be Temporal's dates", () => {
-    const epoch = Temporal.PlainDate.from("1970-01-01");
-
-    for (const day of days.filter((_, index) => index % 97 === 0)) {
-      const plain = epoch.add({ days: day });
-
-      expect([day, isoOf(day)]).toEqual([day, [plain.year, plain.month, plain.day]]);
-      expect([day, dayNumber(plain.year, plain.month - 1, plain.day)]).toEqual([day, day]);
-    }
-  });
-
-  it("should carry an overflowing month of recurrence's", () => {
-    expect(dayNumber(2023, 12, 1)).toBe(dayOf(2024, 1, 1));
-    expect(dayNumber(2024, -1, 31)).toBe(dayOf(2023, 12, 31));
-  });
 });
 
-describe("the calendar of a locale tag in core and chronology", () => {
+describe("the calendar of a locale tag in locales and chronology", () => {
   const calendar = fc.constantFrom("hebrew", "persian", "islamic-umalqura", "roc", "ethioaa");
   const keys = fc.array(
     fc.oneof(

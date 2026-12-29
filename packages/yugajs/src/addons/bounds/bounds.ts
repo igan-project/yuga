@@ -22,6 +22,8 @@ import {
  * The time of the day in milliseconds, from the fields.
  */
 // NOTE: The milliseconds into its day of an instance's fields (see `fieldsAt`).
+// NOTE: The same as `timeOf` of `yugajs/addons/precise-diff`: a shared module made this addon 39 B
+// of brotli bigger and precise-diff 52 B.
 const timeOf = (c: number[]): number => ((c[3]! * 60 + c[4]!) * 60 + c[5]!) * 1e3 + c[6]!;
 
 /**

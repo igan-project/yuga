@@ -50,6 +50,16 @@ export const weekOfYear = (instance: yuga.Yuga, weekStart: number, minimalDays: 
 };
 
 /**
+ * The week of the year of an instance in a locale's weeks (its `weekStart`, read with the factory's
+ * `yuga.$`, and `yearStart`).
+ */
+export const localeWeek = (
+  { weekStart }: yuga.Utils,
+  instance: yuga.Yuga,
+  locale: yuga.Locale
+): number => weekOfYear(instance, weekStart(locale), yearStartOf(locale));
+
+/**
  * The year the week of an instance belongs to, for weeks starting on `weekStart` (0 is Sunday)
  * whose first week of the year has at least `yearStart` days in it (the same arguments as
  * `weekOfYear`, ISO weeks are 1 and 4). `NaN` when invalid.

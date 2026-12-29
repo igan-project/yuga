@@ -1,6 +1,5 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { recurrence as recurrenceAddon } from "yugajs/addons/recurrence";
-import { mod } from "../recurrence/days.js";
 import type {
   Compiled,
   Engine,
@@ -191,7 +190,6 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         strict?: boolean
       ) => Recurrence
     >RuleClass;
-    const ascending = (a: number, b: number) => a - b;
     const margin = 2.592e8;
     // NOTE: Test hooks (`yuga.recurrence.$x`): `force` makes `conflicts` generate (the oracle of the
     // tests), `work` counts the occurrences it generated, `cap` is the work a calculation does before
@@ -213,9 +211,11 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       piecesOf,
       wallsOf,
       cycleOf,
+      gcd,
+      isList,
+      ascending,
+      mod,
     ] = tools;
-
-    const gcd = (a: bigint, b: bigint): bigint => (b ? gcd(b, a % b) : a);
 
     const ceilDiv = (a: bigint, b: bigint): bigint => (a + b - 1n) / b;
 
@@ -238,8 +238,6 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
     const farthest = 8.64e15 + 1;
 
     type Span = [start: number, end: number];
-
-    const isList = (shape: Shape): shape is Progressions => Array.isArray(shape);
 
     /**
      * The window of an occurrence of a rule.
