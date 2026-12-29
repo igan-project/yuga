@@ -30,6 +30,8 @@ The repo is a pnpm workspace: `packages/yugajs` is the library (published as `yu
 
 Filter tests with `pnpm test:raw -t "name"`, or pass a file path.
 
+Benchmarks run on `main`. To run them on a pull request, add the label `benchmark` (again, after removing it, for a newer commit; not on a fork's pull request).
+
 CircleCI doesn't build pull requests from forks on its own: a maintainer reads the diff and approves the workflows on the pull request to run CI on that commit (again after every push).
 
 `packages/yugajs/tests/bundle/published/` checks the packed package the way an app uses it, after `pnpm build`: every entry alone, a library's emitted declarations, every unit spelling against the runtime, no `any` or `unknown`, the examples of the README and the doc comments, functions as callbacks, and TypeScript 5. `YUGA_PACKAGE=<tarball>` runs them on a published version. A change to the public types also changes `packages/yugajs/types-snapshot.txt`: run `pnpm --filter yugajs types:snapshot` and commit it.
