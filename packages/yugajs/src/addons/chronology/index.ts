@@ -79,15 +79,15 @@ declare module "yugajs" {
            *
            * NOTE: Months are 1-based like the core's, `month` is the ordinal month of the year (the
            * Hebrew Adar I is 5 in a leap year) and `monthCode` names it. The time and the day of
-           * the week are the same in every calendar. These are ISO's: the weeks ( `weekOfYear`,
-           * `localeWeekYear`, the `W` and `w` tokens), `toPlainDate()`, `toTemporal()`,
-           * `toString()`, the default `format()` and the dates of the recurrences of
-           * `yugajs/addons/recurrence` (its rules recur in the ISO calendar, or in another one with
-           * `calendar`, RFC 7529), `diff(…, "year")` is whole months over 12 (the months are the
-           * calendar's), and `exact: true` (an option of `diff` that needs the `precise-diff`
-           * addon) counts ISO months. In the repeated hour of a fall back, setting a date keeps the
-           * earlier offset. A two-digit `YY` of a parsed format is read as a year of the ISO
-           * century (`"03"` is the year 2003 of the calendar), use `YYYY`.
+           * the week are the same in every calendar. `toTemporal()`, `toPlainDate()`, `toString()`
+           * and `toLocaleString()` keep the chronology. These are ISO's: the weeks ( `weekOfYear`,
+           * `localeWeekYear`, the `W` and `w` tokens), the default `format()` and the dates of the
+           * recurrences of `yugajs/addons/recurrence` (its rules recur in the ISO calendar, or in
+           * another one with `calendar`, RFC 7529), `diff(…, "year")` is whole months over 12 (the
+           * months are the calendar's), and `exact: true` (an option of `diff` that needs the
+           * `precise-diff` addon) counts ISO months. In the repeated hour of a fall back, setting a
+           * date keeps the earlier offset. A two-digit `YY` of a parsed format is read as a year of
+           * the ISO century (`"03"` is the year 2003 of the calendar), use `YYYY`.
            *
            * NOTE: Not `calendar(id)`: that is the calendar time of `yugajs/addons/calendar`
            * ("Tomorrow at 10:20 AM"), both addons can be installed together.

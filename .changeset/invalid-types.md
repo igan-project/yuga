@@ -47,7 +47,7 @@ New on dates, durations, intervals and rules:
 - `isValid()` narrows the type both ways.
 - `or(fallback)` gives the value, or the fallback (a valid value or `null`) when it's invalid.
 - `reason` says why an invalid value is invalid:
-  - date and rule: `"unreadable"`, `"unknown-zone"`, `"out-of-range"`
+  - date and rule: `"unreadable"`, `"unknown-zone"`, `"unknown-calendar"`, `"out-of-range"`
   - duration: `"unreadable"`, `"out-of-range"`
   - interval: those of a date, and `"end-before-start"`
 

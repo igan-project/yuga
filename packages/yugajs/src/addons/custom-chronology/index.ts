@@ -276,7 +276,8 @@ const firstOf = (calendar: CustomChronology, year: number) =>
  *
  * NOTE: A registered id replaces a built-in calendar of the same id (`"persian"`, `"coptic"`…),
  * except `"gregory"` and `"iso8601"` (in any casing), the ISO calendar the others are read from:
- * those are refused, like any unusable registration.
+ * those are refused, like any unusable registration. `Temporal` doesn't have a registered calendar:
+ * `toTemporal()`, `toPlainDate()`, `toString()` and `toLocaleString()` of its dates are ISO's.
  */
 export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, Yuga, factory) => {
