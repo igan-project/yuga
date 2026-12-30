@@ -2409,7 +2409,8 @@ describe("Invalid durations", () => {
     ["adding unreadable text", () => factory.duration(1).add("nope"), "unreadable"],
     ["adding NaN", () => factory.duration(1).subtract(Number.NaN, "day"), "unreadable"],
   ];
-  const reasonOf = (value: unknown) => (<yugaType.Duration.Invalid>value).reason;
+  const reasonOf = (value: yugaType.Duration | yugaType.Duration.Invalid) =>
+    (<yugaType.Duration.Invalid>value).reason;
 
   it.each(invalid)("should say why: %s", (_, make, reason) => {
     const made = make();
@@ -2419,7 +2420,7 @@ describe("Invalid durations", () => {
   });
 
   it.each(invalid)("should keep the reason through the methods: %s", (_, make, reason) => {
-    const made = <yugaType.Duration<"duration">>(<unknown>make());
+    const made = <yugaType.Duration<"duration">>make();
     const results = [
       made.clone(),
       made.add(1, "day"),
