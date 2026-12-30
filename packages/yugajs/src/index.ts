@@ -739,8 +739,11 @@ export class Yuga {
    * @internal
    */
   toISOString(keepOffset?: boolean): string {
+    let epoch = this.$e;
+    let offset = "Z";
+
     // NOTE: At the offset in whole minutes, the wall clock moves by it so the string is the same
-    // moment (Moment.js's). Apart from the UTC string, which is the hot path.
+    // moment (Moment.js's).
     if (keepOffset && this.$v) {
       const minutes = Math.trunc(secondsOf(this) / 60);
 
@@ -750,10 +753,11 @@ export class Yuga {
         isoOffset = offsetString(minutes, ":");
       }
 
-      return utcString(this.$e + minutes * 6e4, finer(this, isoOffset));
+      epoch += minutes * 6e4;
+      offset = isoOffset;
     }
 
-    return utcString(this.$e, finer(this, "Z"));
+    return utcString(epoch, finer(this, offset));
   }
 
   /**
