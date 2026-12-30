@@ -29,6 +29,9 @@ declare module "yugajs" {
            * difference (`2024-05-15` to `2024-01-31` is 3.48 months), days and weeks discount the
            * change of the UTC offset, and the result is truncated toward zero.
            *
+           * For the parts of the time between (years, months, days...), `until` and `since` of
+           * `yugajs/addons/duration` give a duration: `until` has the opposite sign of `diff`.
+           *
            * NOTE: The parsable is compared in the instance's time zone, the same as Moment.js.
            * Temporal's arithmetic (`{ exact: true }`) is the `precise-diff` addon's: `diff` takes
            * the option with that addon only.
