@@ -4,7 +4,7 @@ import { chainOf } from "../../shared/locale-chain.js";
 import localeTags from "../../shared/locale-tags.js";
 import type { Settings } from "../../utils.js";
 import { ancestorOf, has } from "./ancestor.js";
-import { dateText } from "./date-text.js";
+import { dateText, packText } from "./date-text.js";
 import { cldrText, intlLocales, useAncestor, weekOf } from "./intl-name.js";
 import { extension } from "../../shared/locale-extension.js";
 import { takePacks, takesPack } from "../../shared/packs.js";
@@ -748,8 +748,20 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
     prototype.toLocaleString = function (this: yuga.Yuga, requested, options) {
       const tag = intlLocales(requested ?? $.intlOf!((<yuga.Mutable>this).$l));
 
+      const { $l } = <yuga.Mutable>this;
+      // NOTE: `intlOf` first, it shares the locale with the factory that chose it.
+      const name = $.intlOf!($l);
+
       return cldrText(
-        dateText(this, tag, options) ?? toLocaleString.call(this, tag, options),
+        packText(
+          this,
+          tag,
+          options,
+          (<{ date?: yuga.RangeRules } | undefined>own[$l])?.date,
+          name
+        ) ??
+          dateText(this, tag, options) ??
+          toLocaleString.call(this, tag, options),
         String(tag)
       );
     };
@@ -802,6 +814,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
     // NOTE: The factory keeps the word packs it is given (names, templates, day periods and relative
     // words), the other addons say the kinds they read.
     takePacks(factory, "words");
+    takePacks(factory, "date");
 
     /**
      * In development, tells when an instance asks for a locale built out of `Intl` that this

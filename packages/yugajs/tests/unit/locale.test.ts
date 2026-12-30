@@ -1632,7 +1632,7 @@ describe("yuga.locale, a tag, a pack or packs", () => {
     const app = intl.locale("fr", [frRange, frDuration, frRecurrence]);
 
     expect(app.locale()).toBe("fr");
-    expect(app.locales["fr"]).not.toHaveProperty("range");
+    expect(app.locales["fr"]).not.toHaveProperty("duration");
     expect(app.locales["fr"]).not.toHaveProperty("recurrence");
     expect(intl.locale(frPack).locale()).toBe("fr");
   });
@@ -1874,22 +1874,6 @@ describe("date.locale, the warning of a factory without packs", () => {
       warn.mockRestore();
     }
   });
-
-  it.skipIf(!has("zu"))(
-    "should not warn when the entry holds only kinds of packs the factory does not take",
-    () => {
-      const intl = make();
-      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-
-      try {
-        intl("2024-05-15").locale("zu");
-
-        expect(about(warn, "zu")).toEqual([]);
-      } finally {
-        warn.mockRestore();
-      }
-    }
-  );
 
   it("should not name the pack of a language for a region that has none of its own", () => {
     const intl = make();
@@ -3449,5 +3433,47 @@ describe("toLocaleString with the native digits of every engine", () => {
     const date = made.utc("2024-05-15T00:05Z");
 
     expect(date.toLocaleString("en_US")).toBe(date.toString());
+  });
+});
+
+describe("toLocaleString with a date pack's patterns", () => {
+  // NOTE: Its own locale name, no other test reads it.
+  const pack = <Types.DatePack>{
+    kind: "date",
+    tag: "en-NR",
+    range: {},
+    date: { y1M3d1: "E\\/5\\/1", ".d": "D\\/3\\/1", "5y1M3d1": "Jan>Janu" },
+  };
+  const own = base.with(localesAddon).locale("en-NR", [pack]);
+  const date = checked(own("2024-01-05T12:00:00Z")).tz("UTC");
+  const short = <const>{ year: "numeric", month: "short", day: "numeric" };
+  const engine = (options: Intl.DateTimeFormatOptions, tag = "en-NR") =>
+    new Intl.DateTimeFormat(tag, { timeZone: "UTC", ...options }).format(date.valueOf());
+
+  it("writes the pattern of the options, with the pack's names", () => {
+    expect(date.toLocaleString("en-NR", short)).toBe("05/Janu/2024");
+    expect(date.toLocaleString(undefined, short)).toBe("05/Janu/2024");
+  });
+
+  it("writes the pattern of a date without options", () => {
+    expect(date.toLocaleString("en-NR")).toBe("5/1/2024");
+  });
+
+  it("keeps the engine's text for what the pack does not cover", () => {
+    for (const options of <Intl.DateTimeFormatOptions[]>[
+      { year: "numeric", month: "long", day: "numeric" },
+      { ...short, era: "short" },
+      { ...short, hour12: false },
+      { ...short, hourCycle: "h23" },
+      { ...short, timeZoneName: "long" },
+      { ...short, calendar: "hebrew" },
+      { dateStyle: "medium" },
+    ])
+      expect(date.toLocaleString("en-NR", options)).toBe(engine(options));
+    expect(date.toLocaleString("en-NR-u-ca-buddhist", short)).toBe(
+      engine(short, "en-NR-u-ca-buddhist")
+    );
+    // NOTE: Another locale than the pack's.
+    expect(date.toLocaleString("en-US", short)).toBe(engine(short, "en-US"));
   });
 });

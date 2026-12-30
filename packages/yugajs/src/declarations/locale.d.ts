@@ -136,13 +136,14 @@ declare module "yugajs" {
 
     /**
      * What a date pack (`yugajs/locale/date/en`) holds: CLDR's patterns of the ranges `formatRange`
-     * writes, where the engine's own data differs. A partial locale to register under the
-     * language's name (`yuga.define({ locales: { en } })`), or given to a factory with
-     * `yuga.locale("en", [en])`.
+     * writes (`range`) and of `toLocaleString`'s dates (`date`, read by the `locales` addon), where
+     * an engine's own data differs. A partial locale to register under the language's name
+     * (`yuga.define({ locales: { en } })`), or given to a factory with `yuga.locale("en", [en])`.
      */
     export interface DatePack extends Pack {
       readonly kind: "date";
       range: RangeRules;
+      date?: RangeRules;
     }
 
     /**
