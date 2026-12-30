@@ -1751,7 +1751,7 @@ describe("The start and end of an invalid date", () => {
   });
 });
 
-// oxlint-disable typescript/no-restricted-types, vitest/valid-expect, vitest/no-conditional-expect -- values are what the methods
+// oxlint-disable typescript/no-restricted-types, vitest/valid-expect, vitest/no-conditional-expect, unicorn/consistent-function-scoping -- values are what the methods
 // give, of any type, and an assertion names the method it is for.
 // NOTE: Every kind of value an addon creates has the same contract (#733). The kinds are found in the
 // source, so a new one fails here until it has its examples.
@@ -1828,6 +1828,84 @@ describe("values that may be invalid", () => {
     },
   };
   // NOTE: Vite reads the call, and the types declared here know no options.
+  // NOTE: Arguments for the methods that need them, or that move a value with them: a method
+  // without a sample here fails the test.
+  const day = () => date().add(1, "day");
+  const span = () => between(date(), day());
+  const rule = () => built.recurrence("FREQ=DAILY;COUNT=2", date());
+  const onDate = () => [date()];
+  const onSpan = () => [span()];
+  const byUnit = () => ["day"];
+  const moved = () => [1, "day"];
+  const flag = () => [true];
+  // NOTE: `Kind.method` where one kind's method takes something else.
+  const samples: Record<string, () => unknown[]> = {
+    abuts: onSpan,
+    add: moved,
+    all: () => [1],
+    as: byUnit,
+    between: () => [date(), day()],
+    businessAdd: () => [1],
+    businessDiff: onDate,
+    businessSubtract: () => [1],
+    calendar: onDate,
+    cancel: onDate,
+    ceil: byUnit,
+    chronology: () => ["hebrew"],
+    conflicts: () => [rule()],
+    contains: onDate,
+    count: byUnit,
+    diff: onDate,
+    divideEqually: () => [2],
+    duration: () => [{ hours: 1 }],
+    endOf: byUnit,
+    engulfs: onSpan,
+    floor: byUnit,
+    format: () => ["D"],
+    formatRange: () => ["D"],
+    from: onDate,
+    fromNow: flag,
+    get: byUnit,
+    humanize: flag,
+    intersection: onSpan,
+    intervals: () => [date(), day()],
+    isAfter: onDate,
+    isBefore: onDate,
+    isBetween: () => [date(), day()],
+    isSame: onDate,
+    "Interval.isSame": onSpan,
+    isSameOrAfter: onDate,
+    isSameOrBefore: onDate,
+    iterate: moved,
+    "Recurrence.iterate": onDate,
+    local: flag,
+    locale: () => ["fr"],
+    move: () => [date(), day()],
+    next: onDate,
+    observe: () => [{}],
+    offsetName: () => ["long"],
+    overlaps: onSpan,
+    preciseDiff: onDate,
+    previous: onDate,
+    round: byUnit,
+    set: () => ["day", 1],
+    splitBy: moved,
+    startOf: byUnit,
+    subscribe: () => [() => {}],
+    subtract: moved,
+    to: onDate,
+    toISOString: () => [],
+    toLocaleString: () => [],
+    toNow: flag,
+    tz: () => ["UTC"],
+    union: onSpan,
+    utc: flag,
+    utcOffset: () => [60],
+    with: () => [{ count: 1 }],
+    withEnd: () => [day()],
+    withStart: onDate,
+  };
+
   const sources = <Record<string, string>>(<object>import.meta.glob(
     ["../../src/*.ts", "../../src/{addons,shared}/**/*.ts"],
     // @ts-expect-error -- the options are Vite's.
@@ -1857,8 +1935,6 @@ describe("values that may be invalid", () => {
     });
 
     it(`should keep the reason of an invalid ${name} through its methods`, () => {
-      const known = Object.keys(invalid);
-
       for (const [reason, broken] of Object.entries(<Record<string, () => unknown>>invalid)) {
         const value = <Value>broken();
         const fallback = make();
@@ -1867,25 +1943,26 @@ describe("values that may be invalid", () => {
         expect(value.reason).toBe(reason);
         expect(value.or(<never>fallback)).toBe(fallback);
 
-        const methods = methodsOf(value);
-        // NOTE: Every method that needs no argument, and calls that move a value with one. `$…` are
-        // not for users.
-        const calls = [
-          ...methods
-            .filter(
-              (method) =>
-                !method.startsWith("$") &&
-                (<Record<string, () => void>>(<object>value))[method]!.length === 0
+        const methods = methodsOf(value).filter((method) => !method.startsWith("$"));
+        const needsArguments = (method: string) =>
+          (<Record<string, () => void>>(<object>value))[method]!.length > 0;
+        // NOTE: A `Map`, so `toString` and the like aren't found on a prototype.
+        const table = new Map(Object.entries(samples));
+        const sampleOf = (method: string) => table.get(`${name}.${method}`) ?? table.get(method);
+        const missing = methods.filter(
+          (method) => method !== "or" && needsArguments(method) && !sampleOf(method)
+        );
+
+        expect(missing, "methods with no sample arguments").toEqual([]);
+
+        // NOTE: Every method, with its samples when it has them. `or` gives the fallback, above.
+        const calls = methods
+          .filter((method) => method !== "or")
+          .flatMap((method) =>
+            (<unknown[][]>(needsArguments(method) ? [] : [[method]])).concat(
+              sampleOf(method) ? [[method, ...sampleOf(method)!()]] : []
             )
-            .map((method) => [method]),
-          ...[
-            ["add", 1, "day"],
-            ["subtract", 1, "day"],
-            ["startOf", "day"],
-            ["tz", "UTC"],
-            ["locale", "fr"],
-          ].filter(([method]) => methods.includes(<string>method)),
-        ];
+          );
 
         for (const [called, ...args] of calls) {
           const method = <string>called;
@@ -1900,15 +1977,28 @@ describe("values that may be invalid", () => {
             `${method}(${String(args)})`
           ).not.toThrow();
 
-          if (isValue(result) && !result.isValid()) {
-            expect(known, method).toContain(result.reason);
-            // oxlint-disable-next-line vitest/no-conditional-expect -- only values of this kind.
-            if (result.constructor === value.constructor)
-              expect(result.reason, `${method}(${String(args)})`).toBe(reason);
+          for (const given of Array.isArray(result) ? <unknown[]>result : [result]) {
+            if (!isValue(given)) continue;
+            // NOTE: These replace an end, which may be the bad one.
+            if (given.isValid() && ["withStart", "withEnd"].includes(method)) continue;
+
+            expect(given.isValid(), `${method}(${String(args)})`).toBe(false);
+            // NOTE: Another kind may not have the reason (a duration has no zone). `preciseDiff`
+            // says "unreadable" for a date out of range, a known gap.
+            const own = Object.keys(kinds[<keyof typeof kinds>given.constructor.name].invalid);
+            // NOTE: And `union` of an interval that ends before it starts has invalid ends, so it
+            // says "out-of-range".
+            const kept =
+              own.includes(reason) &&
+              method !== "preciseDiff" &&
+              !(method === "union" && reason === "end-before-start");
+
+            expect(own, `${method}(${String(args)})`).toContain(given.reason);
+            if (kept) expect(given.reason, `${method}(${String(args)})`).toBe(reason);
           }
         }
       }
     });
   }
 });
-// oxlint-enable typescript/no-restricted-types, vitest/valid-expect, vitest/no-conditional-expect
+// oxlint-enable typescript/no-restricted-types, vitest/valid-expect, vitest/no-conditional-expect, unicorn/consistent-function-scoping

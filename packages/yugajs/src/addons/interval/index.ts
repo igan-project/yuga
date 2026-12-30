@@ -396,8 +396,6 @@ const at = (
   nanoseconds?: number
 ): yugaType.Yuga<Id> => constructor.create(epoch, $z, $l, $k, nanoseconds);
 
-const never: Moment = { $e: NaN, $n: 0 };
-
 /**
  * Negative, 0 or positive as `a` is before, at or after `b`, `NaN` with an invalid one.
  */
@@ -406,14 +404,18 @@ const order = (a: Moment, b: Moment): number => (a.$e === b.$e ? a.$n - b.$n : a
 const earlier = (a: Moment, b: Moment): Moment => {
   const apart = order(a, b);
 
-  return apart <= 0 ? a : apart > 0 ? b : never;
+  // NOTE: The invalid one when there is one, so its reason is kept.
+  return apart <= 0 ? a : apart > 0 || a.$e === a.$e ? b : a;
 };
 
 const later = (a: Moment, b: Moment): Moment => {
   const apart = order(a, b);
 
-  return apart >= 0 ? a : apart < 0 ? b : never;
+  // NOTE: The invalid one when there is one, so its reason is kept.
+  return apart >= 0 ? a : apart < 0 || a.$e === a.$e ? b : a;
 };
+
+const never: Moment = { $e: NaN, $n: 0 };
 
 // NOTE: perf, a number isn't made into a date.
 const momentOf = (factory: Factory, date: yugaType.Parsable<Id>): Moment =>
@@ -743,7 +745,12 @@ const bounds = (
   unit?: yugaType.Unit | "isoWeek",
   reference = start
 ): Bounds => {
-  if (!(order(start, end) <= 0)) return [never, never];
+  if (!(order(start, end) <= 0)) {
+    // NOTE: An invalid end is passed on, so its reason is kept.
+    const bad = start.$e !== start.$e ? start : end.$e !== end.$e ? end : never;
+
+    return [bad, bad];
+  }
   if (unit == null) return [start, end];
 
   // NOTE: Units are in the zone and locale of the interval compared against, the same as `isSame`.

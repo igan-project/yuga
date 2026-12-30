@@ -497,9 +497,11 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
         // NOTE: A fixed offset is a time zone of its own ("-04:00"), so DST doesn't apply to it, and
         // "+00:00" is UTC. An offset of a day or more (or not a number) is no time zone, an invalid
         // instance (see `tz`).
-        const result = this.tz(
-          offsetString(Math.round(Math.abs(value) <= 16 ? value * 60 : value), ":"),
-          keepLocalTime
+        const result = <yuga.Yuga>(
+          this.tz(
+            offsetString(Math.round(Math.abs(value) <= 16 ? value * 60 : value), ":"),
+            keepLocalTime
+          )
         );
 
         // NOTE: A number that is no offset is out of range, not the unknown zone `tz` says.
