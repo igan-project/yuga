@@ -4,7 +4,6 @@ import {
   daysInMonth,
   fromWall,
   isoWallOf,
-  stringObjectValue,
   isYuga,
   isDate,
   timeOf,
@@ -267,9 +266,6 @@ export const createUtils = (settings: Settings): yuga.Utils => {
       // NOTE: `Date.now` rather than `Temporal.Now` so fake timers apply.
       if (isUndefined(parsable)) return Date.now();
       if (typeof parsable === "number") return timeClip(parsable);
-      const text = stringObjectValue(parsable);
-
-      if (text !== null) parsable = text;
       if (typeof parsable === "string") {
         // NOTE: The config keeps the string as given, strict parsing compares it with the result.
         if (this.preparse) parsable = this.preparse(parsable, config);
