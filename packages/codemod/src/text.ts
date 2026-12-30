@@ -249,7 +249,9 @@ export const rewriteText = (context: TextContext): void => {
     const visit = (node: Loose): Loose => {
       if (node.type === "ObjectExpression") {
         for (const property of node.properties) {
-          if (property.type === "ObjectProperty" || property.type === "Property") {
+          if (property.type === "SpreadElement") {
+            visit(property);
+          } else if (property.type === "ObjectProperty" || property.type === "Property") {
             const next = visit(property.value);
             if (next !== property.value) {
               property.value = next;
@@ -266,6 +268,10 @@ export const rewriteText = (context: TextContext): void => {
       } else if (node.type === "ConditionalExpression") {
         replace(node, "consequent", visit(node.consequent));
         replace(node, "alternate", visit(node.alternate));
+      } else if (node.type === "SpreadElement") {
+        if (values.elements(path, node.argument)?.date) {
+          flag(path, "to-json", `${json}: write toISOString() for the date here.`);
+        }
       } else {
         const found = values.possible(path, node);
         if (!read && surely(found)) {

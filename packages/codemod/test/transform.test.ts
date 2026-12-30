@@ -2704,3 +2704,27 @@ interface Props {
     expect(reports).toHaveLength(1);
   });
 });
+
+describe("a copy of a list of dates", () => {
+  const header = `import dayjs, { Dayjs } from "dayjs";\n`;
+
+  test.each([
+    ["a spread", "[...l]"],
+    ["slice()", "l.slice()"],
+    ["Array.from()", "Array.from(l)"],
+  ])("%s is a list of dates", (_, copy) => {
+    const { output, reports } = run(
+      `${header}export const g = (l: Dayjs[]) => ${copy}.map((d) => String(d));\n`
+    );
+    expect(output).toContain(".map((d) => d.toUTCString());");
+    expect(reports).toEqual([]);
+  });
+
+  test.each(["l", "{ l }", "[...l]", "l.slice()", "Array.from(l)", "{ ...o, l }"])(
+    "JSON.stringify(%s) gets a TODO",
+    (value) => {
+      const source = `${header}export const g = (l: Dayjs[]) => JSON.stringify(${value});\n`;
+      expect(run(source).reports).toEqual([expect.stringContaining("toISOString()")]);
+    }
+  );
+});
