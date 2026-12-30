@@ -32,6 +32,7 @@ const subpaths = [
   ...durationPacks.map((tag) => `./locale/duration/${tag}`),
   ...rangePacks.map((tag) => `./locale/range/${tag}`),
   ...wordPacks.map((tag) => `./locale/words/${tag}`),
+  "./zones/windows",
 ];
 
 const declarations = distFiles("dist/declarations/*.d.ts");
@@ -104,7 +105,7 @@ describe("Package contents", () => {
   });
 
   // NOTE: One compile each: an addon imported by any file of a program declares its types for all.
-  it.each(["base", "words", "duration", "range", "recurrence"])(
+  it.each(["base", "words", "duration", "range", "recurrence", "zones"])(
     "should have types of a %s pack that compile without its addon",
     (kind) => {
       expect(compile("ES2022", "", [`packs/${kind}.ts`])).toEqual({ status: 0, stdout: "" });

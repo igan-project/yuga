@@ -81,6 +81,10 @@
       "types": "./dist/locale/*.d.ts",
       "default": "./dist/locale/*.js"
     },
+    "./zones/*": {
+      "types": "./dist/zones/*.d.ts",
+      "default": "./dist/zones/*.js"
+    },
     "./declarations/*": {
       "types": "./dist/declarations/*.d.ts"
     },
@@ -100,6 +104,7 @@
     "parent-locales:update": "node scripts/parent-locales.ts",
     "locale-packs:update": "node scripts/locale-packs.ts",
     "types:snapshot": "tsdown && node scripts/types-snapshot.ts",
+    "windows-zones:update": "node scripts/windows-zones.ts",
     "word-packs:update": "node scripts/word-packs.ts",
     "range-packs:update": "node scripts/range-packs.ts update",
     "range-packs:probe": "node scripts/range-packs.ts probe",
