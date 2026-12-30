@@ -3056,3 +3056,18 @@ describe("a file with a yuga of yugajs and Day.js's", () => {
     expect(output).toContain("`${dayjs(x).toUTCString()}`, dayjs().month - 1, yuga()");
   });
 });
+
+describe("a Yuga the file imports from yugajs already", () => {
+  test.each(["import type { Yuga }", "import { type Yuga }", "import { yuga, type Yuga }"])(
+    "%s: the new one gets a free name",
+    (clause) => {
+      const source = `import type { Dayjs } from "dayjs";\n${clause} from "yugajs";\nimport dayjs from "dayjs";\nexport const f = (a: Dayjs) => dayjs(a);\n`;
+      for (const options of [{}, { module: "src/yuga.ts" }]) {
+        const output = migrate(source, "src/file.ts", options);
+        expect(output).toContain("Yuga as YugaYuga");
+        expect(output).toContain("(a: YugaYuga)");
+        expect(output).toContain(`${clause} from "yugajs";`);
+      }
+    }
+  );
+});

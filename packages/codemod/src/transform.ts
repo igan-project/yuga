@@ -2577,6 +2577,14 @@ export default function transform(
       .nodes()
       .map((node) => node.name)
   );
+  // NOTE: An import's name is taken where nothing reads it too, as a `Yuga` from yugajs may be.
+  root
+    .find(j.ImportDeclaration)
+    .filter((path) => !isDayjsSource(String(path.node.source.value)))
+    .nodes()
+    .flatMap((node) => node.specifiers ?? [])
+    .filter((specifier) => !own.has(specifier.local!))
+    .forEach((specifier) => used.add(idName(specifier.local)!));
   const aliases = new Map<string, string>();
   for (const [key, entry] of wanted) {
     let local = entry.name;
