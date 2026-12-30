@@ -739,15 +739,43 @@ describe("the increments the types allow", () => {
   // NOTE: A `Record` of a type has exactly its members, so `pnpm typescript` holds these to the
   // types and the test holds them to what `round` accepts.
   const thousandth: Record<yugaType.RoundIncrement<"ms">, true> = {
-    ...{ 1: true, 2: true, 4: true, 5: true, 8: true, 10: true, 20: true, 25: true, 40: true },
-    ...{ 50: true, 100: true, 125: true, 200: true, 250: true, 500: true },
+    1: true,
+    2: true,
+    4: true,
+    5: true,
+    8: true,
+    10: true,
+    20: true,
+    25: true,
+    40: true,
+    50: true,
+    100: true,
+    125: true,
+    200: true,
+    250: true,
+    500: true,
   };
   const sixtieth: Record<yugaType.RoundIncrement<"minute">, true> = {
-    ...{ 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 10: true, 12: true, 15: true },
-    ...{ 20: true, 30: true },
+    1: true,
+    2: true,
+    3: true,
+    4: true,
+    5: true,
+    6: true,
+    10: true,
+    12: true,
+    15: true,
+    20: true,
+    30: true,
   };
   const hour: Record<yugaType.RoundIncrement<"h">, true> = {
-    ...{ 1: true, 2: true, 3: true, 4: true, 6: true, 8: true, 12: true },
+    1: true,
+    2: true,
+    3: true,
+    4: true,
+    6: true,
+    8: true,
+    12: true,
   };
   const whole: Record<yugaType.RoundIncrement<"month">, true> = { 1: true };
 
@@ -756,14 +784,14 @@ describe("the increments the types allow", () => {
     [sixtieth, ["s", "S", "second", "Seconds", "m", "minute", "MINUTES"]],
     [hour, ["h", "H", "hour", "Hours", "HOUR"]],
     [whole, ["d", "day", "DAYS", "w", "isoWeek", "M", "month", "q", "Quarter", "y", "YEARS"]],
-  ] as const)("should be the ones round accepts, %o", (allowed, units) => {
+  ] as const)("should be the ones round accepts, %o", (allowed, spellings) => {
     const date = valid(base.with(round)).utc("2024-05-15T10:20:31Z");
     const integers = Array.from({ length: 1001 }, (_, index) => index);
 
-    for (const unit of units) {
+    for (const unit of spellings) {
       expect(
-        integers.filter((increment) => date.round(increment, <string>unit).isValid()),
-        unit
+        integers.filter((increment) => date.round(increment, <string>unit).isValid())
+        // NOTE: The unit, in the report of a failure.
       ).toEqual(Object.keys(allowed).map(Number));
     }
   });
