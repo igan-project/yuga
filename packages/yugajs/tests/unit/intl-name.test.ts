@@ -487,7 +487,40 @@ describe("cldrText's thin space of Traditional Chinese and Cantonese", () => {
     }
   );
 
+  // NOTE: As CLDR's short date and time: month and day, a day or a year alone, after the era, and
+  // before the zone name in front of the time.
+  it.each([
+    "5/5 上午11時",
+    "5日 上午3時",
+    "2024年 上午11時",
+    "民國113/5/5 凌晨3:04",
+    "西元 2024/5/5 上午11時",
+    "24/05/05 04",
+    "2024/5/5 UTC 上午3:04:05",
+    "2024/5/5 GMT+8 上午11:04",
+    "5/5 GMT+8上午11時",
+    "2024/5/5 台北標準時間 上午11:00:00",
+    "5日 上午11 台北標準時間",
+  ])("goes before the time of %s", (text) => {
+    // NOTE: The last space after the date, `西元 2024/5/5`'s own stays.
+    expect(cldrText(text, "zh-Hant-MY")).toBe(text.replace(/(?<=[\d日年]) /, "\u2009"));
+  });
+
+  it.each([
+    "2024/5/5 [台北標準時間]",
+    "2024/5/5 GMT+8",
+    "2024/5/5 GMT+10",
+    "三月27日 上午11時",
+    "5月 上午11時",
+    "週日 上午11 GMT+8",
+    "2024年 5日週日",
+    "2024年5月5日 星期日 上午11時",
+  ])("isn't in %s", (text) => {
+    expect(cldrText(text, "zh-TW")).toBe(text);
+  });
+
   it("leaves other spaces", () => {
+    expect(cldrText("2024/5/15 09:06", "yue-CN")).toBe("2024/5/15 09:06");
     expect(cldrText("2027年12月31日 下午11:05", "zh-TW")).toBe("2027年12月31日 下午11:05");
     expect(cldrText("2024/5/15 上午9:00 – 下午5:30", "zh-TW")).toBe(
       "2024/5/15 上午9:00 – 下午5:30"

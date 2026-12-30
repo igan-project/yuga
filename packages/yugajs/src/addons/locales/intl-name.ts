@@ -87,6 +87,17 @@ export const intlLocales = (
   return tag ? intlName(tag, of) : locales;
 };
 
+// NOTE: Chinese and Cantonese written in Traditional characters, `yue-CN` isn't (`yue-Hans-CN`).
+const traditional = /^(?:yue(?!-Hans|-CN)|zh-(?:Hant|HK|MO|TW))(?:-|$)/i;
+
+// NOTE: CLDR's thin space is that of its short date and time, a date written with numbers: after
+// `2024/5/5` or `5/5` (with its era and weekday, `民國113/5/5（週日）`), a day or a year alone (`5日`,
+// `2024年`), before the time or the zone name in front of it (`UTC 上午3:04`).
+// Where the text doesn't tell (a month or a weekday alone, `5月`, whose long form reads the same and
+// has a plain space, and `2024年5月5日 星期日`), it is left as the engine writes it.
+const glue =
+  /^((?:(?:(?!月)\p{Script=Han}){1,4} ?)?(?:\d{1,4}(?:\/\d{1,4}){1,2}|\d{1,4}[年日])(?:（[^）]*）)?) (?=(?:(?:UTC|GMT[-+\d:]*|\p{Script=Han}+時間)(?![-+\d:]) ?)?\p{Script=Han}{0,2}\d{1,2}(?:[:點時]| (?:[[(G]|\p{Script=Han}+時間)|$))/u;
+
 /**
  * The engine's text of a date, a range or a duration as CLDR writes it, where Apple's data (Safari
  * on macOS) differs: no isolates, no direction marks before Urdu's time (those next to a minus are
@@ -105,13 +116,7 @@ export const cldrText = (text: string, locale: string): string => {
   );
 
   // NOTE: Only a date's own text: CLDR's ranges (`至`, `–`) have a plain space there.
-  if (/^(?:yue(?!-Hans)|zh-(?:Hant|HK|MO|TW))(?:-|$)/i.test(locale))
-    return /[至–～]/.test(plain)
-      ? plain
-      : plain.replace(
-          /^((?:西元)?\d{1,4}\/\d{1,2}(?:\/\d{1,4})?(?:（[^）]*）)?) (?=\p{Script=Han}{0,2}\d)/u,
-          "$1\u2009"
-        );
+  if (traditional.test(locale)) return /[至–～]/.test(plain) ? plain : plain.replace(glue, "$1\u2009");
 
   if (/^es(-|$)/i.test(locale)) return plain.replace(/(?<=[ap]\.)\u00A0(?=m\.)/g, " ");
 
