@@ -86,6 +86,13 @@ const callbacks: Readonly<Record<string, readonly number[]>> = {
   toSorted: [0, 1],
 };
 
+// NOTE: The array's methods that put nothing into the list.
+const readsOnly = new Set(
+  "at find findLast findIndex findLastIndex filter map flatMap forEach some every reduce reduceRight sort toSorted reverse toReversed slice join concat includes indexOf lastIndexOf entries keys values toString toLocaleString pop shift flat with".split(
+    " "
+  )
+);
+
 const isMember = (node: Loose): boolean =>
   node?.type === "MemberExpression" || node?.type === "OptionalMemberExpression";
 export const isOptional = (node: Loose): boolean =>
@@ -117,6 +124,8 @@ const isBlock = (node: Loose): boolean =>
     node.type
   );
 
+type Source = (seen: Set<object>, loose: boolean) => Possible;
+
 interface Declaration {
   id: Loose;
   /**
@@ -126,11 +135,11 @@ interface Declaration {
   /**
    * What each declaration and assignment of the name gives it.
    */
-  sources: ((seen: Set<object>, loose: boolean) => Possible)[];
+  sources: Source[];
   /**
    * The same, of what is written in the file: not a parameter's own value.
    */
-  written: ((seen: Set<object>, loose: boolean) => Possible)[];
+  written: Source[];
   /**
    * The value of a declaration that is the only thing the name is ever given.
    */
@@ -139,6 +148,10 @@ interface Declaration {
    * What a type says of the name: its own annotation, or what it takes out of a typed value.
    */
   type?: (seen: Set<object>) => Shape | undefined;
+  /**
+   * What is put into the list the name holds, beside what it is given.
+   */
+  puts?: Source[];
   /**
    * Of a `var`, seen in the whole function: the block it is written in and where it ends there.
    */
@@ -245,8 +258,6 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
     }
     return undefined;
   };
-
-  type Source = Declaration["sources"][number];
 
   // NOTE: A default is read where its pattern is.
   let defaults: ASTPath<Node>;
@@ -565,9 +576,126 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
     }
   };
 
+  /**
+   * Whether the function or constructor `callee` leaves a list it is handed as it is.
+   */
+  const leaves = (path: ASTPath<Node>, callee: Loose): boolean => {
+    if (callee.type === "Identifier") {
+      return /^(String|Set|Map)$/.test(callee.name) || isFactory(path, callee.name);
+    }
+    if (!isMember(callee) || callee.computed) {
+      return false;
+    }
+    const owner: string = callee.object.name;
+    const name: string = callee.property.name;
+    return (
+      name === "concat" ||
+      /^(JSON|console|Math|Promise)$/.test(owner) ||
+      (owner === "Object" && name !== "assign") ||
+      (owner === "Array" && /^(from|isArray)$/.test(name)) ||
+      isFactory(path, owner)
+    );
+  };
+
+  /**
+   * Whether the list named at `path` may be changed from where it goes: it gets another name, or a
+   * function that isn't known to leave it gets it.
+   */
+  const escapes = (path: ASTPath<Node>): boolean => {
+    let current = path;
+    for (;;) {
+      const parent: Loose = current.parent.node;
+      if (/^(CallExpression|OptionalCallExpression|NewExpression)$/.test(parent.type)) {
+        return parent.callee !== current.node && !leaves(current, parent.callee);
+      }
+      if (parent.type === "VariableDeclarator") {
+        return parent.init === current.node && parent.id.type === "Identifier";
+      }
+      if (parent.type === "AssignmentExpression") {
+        return parent.right === current.node;
+      }
+      if (
+        !/^(ObjectExpression|ArrayExpression|ConditionalExpression|LogicalExpression|TS\w+Expression|ParenthesizedExpression)$/.test(
+          parent.type
+        ) &&
+        !(/^(ObjectProperty|Property)$/.test(parent.type) && parent.value === current.node)
+      ) {
+        return false;
+      }
+      current = current.parent;
+    }
+  };
+
+  /**
+   * What is put into the list a name holds where it is read at `path`, without a type that says
+   * what it holds.
+   */
+  const listWrites = (path: ASTPath<Node>): void => {
+    const node: Loose = path.node;
+    const parent: Loose = path.parent?.node;
+    if (
+      node.type !== "Identifier" ||
+      (isMember(parent) && !parent.computed && parent.property === node) ||
+      (/Property|Method/.test(parent.type) && !parent.computed && parent.value !== node)
+    ) {
+      return;
+    }
+    const declaration = find(path, node.name);
+    if (declaration === undefined || annotated.shapes.has(declaration.id)) {
+      return;
+    }
+    const put = (source: Source): void => {
+      (declaration.puts ??= []).push(source);
+    };
+    const value =
+      (at: ASTPath<Node>, next: Loose): Source =>
+      (seen, loose) => {
+        if (next.type !== "SpreadElement") {
+          return possible(at, next, loose, seen);
+        }
+        return elements(at, next.argument) ?? unknown;
+      };
+    if (!isMember(parent) || parent.object !== node) {
+      if (escapes(path)) {
+        put(() => unknown);
+      }
+      return;
+    }
+    const member = path.parent as ASTPath<Node>;
+    const outer: Loose = member.parent.node;
+    const written = outer.type === "AssignmentExpression" && outer.left === parent;
+    if (parent.computed) {
+      if (written) {
+        put(outer.operator === "=" ? value(member, outer.right) : () => scalar);
+      } else if (outer.type === "UpdateExpression") {
+        put(() => scalar);
+      } else if (outer.type === "UnaryExpression" && outer.operator === "delete") {
+        put(() => missing);
+      }
+      return;
+    }
+    const name: string = parent.property.name;
+    if (outer.type.endsWith("CallExpression") && outer.callee === parent) {
+      const added = /^(push|unshift|fill)$/.test(name)
+        ? outer.arguments.slice(0, name === "fill" ? 1 : undefined)
+        : name === "splice"
+          ? outer.arguments.slice(2)
+          : undefined;
+      for (const each of added ?? []) {
+        put(value(member.parent, each));
+      }
+      if (added === undefined && !readsOnly.has(name)) {
+        put(() => unknown);
+      }
+    } else if (written) {
+      put(() => unknown);
+    }
+  };
+
   for (const path of paths) {
     const node: Loose = path.node;
     hookWrites(path);
+    listWrites(path);
     if (node.type === "AssignmentExpression") {
       // NOTE: `??=`, `||=` and `&&=` keep the value or take the right one, the others make a text or
       // a number.
@@ -647,6 +775,35 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
     return union(ends ? all : [...all, missing]);
   };
 
+  // NOTE: The lists whose puts are being read: `l.push(l[0])` adds nothing.
+  const filling = new Set<Declaration>();
+
+  /**
+   * The shape of a list, with what is put into it.
+   */
+  const filled = (
+    declaration: Declaration,
+    shape: Shape | undefined,
+    seen: Set<object>
+  ): Shape | undefined => {
+    const { element } = shape ?? {};
+    const { puts } = declaration;
+    if (element === undefined || puts === undefined) {
+      return shape;
+    }
+    if (filling.has(declaration)) {
+      cycles++;
+      return shape;
+    }
+    filling.add(declaration);
+    const all = union([of(element), ...puts.map((source) => source(new Set(seen), false))]);
+    filling.delete(declaration);
+    return {
+      ...shape!,
+      element: { ...element, date: all.date, other: all.other, nullish: all.nullish },
+    };
+  };
+
   /**
    * What a type says `node` is, read at `path`.
    */
@@ -666,7 +823,7 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
         if (declaration?.type === undefined || seen.has(declaration)) {
           return undefined;
         }
-        return declaration.type(new Set(seen).add(declaration));
+        return filled(declaration, declaration.type(new Set(seen).add(declaration)), seen);
       }
       case "TSNonNullExpression": {
         const shape = inside(node.expression);

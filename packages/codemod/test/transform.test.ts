@@ -2841,3 +2841,41 @@ describe("calls that may give no date", () => {
     expect(reports).toEqual([]);
   });
 });
+
+describe("a list without a type is of dates only when all that is put in it is one", () => {
+  const header = `import dayjs from "dayjs";\nconst l = [dayjs()];\n`;
+  const read = "f(l.map((d) => `${d}`));";
+
+  test.each([
+    ["push of what may be null", "l.push(x ? dayjs(x) : null);"],
+    ["push of a text", 'l.push("x");'],
+    ["unshift", "l.unshift(x);"],
+    ["splice", 'l.splice(0, 1, "x");'],
+    ["an index", 'l[1] = "x";'],
+    ["a function it is passed to", "change(l);"],
+    ["a property of an argument", "change({ l });"],
+    ["another name", 'const m = l;\nm.push("x");'],
+    ["a method that isn't an array's", "l.add(x);"],
+  ])("%s gets a TODO", (_, change) => {
+    const { output, reports } = run(`${header}${change}\n${read}\n`);
+    expect(output).toContain(read);
+    expect(reports).toHaveLength(1);
+  });
+
+  test.each([
+    ["push of a date", 'l.push(dayjs(x), l[0].add(1, "day"));'],
+    ["spread of its own", "l.push(...l);"],
+    ["passed where it stays", "f(String(l), JSON.stringify({ n: l.length }), dayjs.max(l));"],
+  ])("with %s it is one of dates", (_, change) => {
+    const { output } = run(`${header}${change}\n${read}\n`);
+    expect(output).toContain("f(l.map((d) => `${d.toUTCString()}`));");
+  });
+
+  test("its JSON gets a TODO, not a call on null", () => {
+    const { output, reports } = run(
+      `${header}l.push(null);\nfor (const d of l) f(JSON.stringify({ d }));\n`
+    );
+    expect(output).toContain("JSON.stringify({ d })");
+    expect(reports).toHaveLength(1);
+  });
+});
