@@ -8,8 +8,68 @@ type Id = "round" | "bounds" | "setters";
 
 type Instance = yuga.Yuga<Id>;
 
+/**
+ * Every spelling of a unit that has a short one (`"m"`, `"minutes"`, `"MINUTE"`). `"M"` is the
+ * month.
+ */
+type Spelled<K extends keyof yuga.Unit.Map> = K extends K
+  ? | K
+    | yuga.Unit.Map[K]
+    | `${yuga.Unit.Map[K]}s`
+    | Capitalize<yuga.Unit.Map[K] | `${yuga.Unit.Map[K]}s`>
+    | Exclude<Uppercase<K | yuga.Unit.Map[K] | `${yuga.Unit.Map[K]}s`>, "M">
+  : never;
+
+type Thousandth = Spelled<"ms" | "us" | "ns">;
+type Sixtieth = Spelled<"s" | "m">;
+
+/**
+ * The increments that divide the next larger unit (`clock` below), by the unit.
+ */
+interface Divisors {
+  thousandth: 1 | 2 | 4 | 5 | 8 | 10 | 20 | 25 | 40 | 50 | 100 | 125 | 200 | 250 | 500;
+  sixtieth: 1 | 2 | 3 | 4 | 5 | 6 | 10 | 12 | 15 | 20 | 30;
+  hour: 1 | 2 | 3 | 4 | 6 | 8 | 12;
+}
+
+/**
+ * The increments every unit of `U` allows.
+ */
+type Always<U> = [U] extends [Thousandth]
+  ? Divisors["thousandth"]
+  : [U] extends [Sixtieth]
+    ? Divisors["sixtieth"]
+    : [U] extends [Spelled<"h">]
+      ? Divisors["hour"]
+      : 1;
+
+/**
+ * An increment written in the code that a unit of `U` allows, or any `number`.
+ */
+type Increment<I extends number, U> = number extends I
+  ? number
+  : I extends yuga.RoundIncrement<U>
+    ? I
+    : yuga.RoundIncrement<U>;
+
+/**
+ * A date for an increment every unit of `U` allows, one that may be invalid for any `number`.
+ */
+type Rounded<I extends number, U, Ids extends string> = yuga.Written<
+  I,
+  [I] extends [Always<U>] ? yuga.Yuga<Ids> : yuga.Yuga.Unchecked<Ids>,
+  yuga.Yuga.Unchecked<Ids>
+>;
+
 declare module "yugajs" {
   export namespace yuga {
+    /**
+     * The increments `round`, `floor` and `ceil` take for a unit: those that divide the next larger
+     * unit evenly (`yuga.RoundIncrement<"minute">` is 1, 2, 3, 4, 5, 6, 10, 12, 15, 20 or 30), 1
+     * for a day and longer.
+     */
+    export type RoundIncrement<U> = U extends U ? Always<U> : never;
+
     /**
      * What the round addon adds to the types of a factory that has it.
      */
@@ -47,21 +107,33 @@ declare module "yugajs" {
            *   argument).
            *
            *   NOTE: An unknown unit, a direction that isn't one of the three or an increment the
-           *   unit doesn't allow is an invalid instance (Temporal throws a `RangeError`).
+           *   unit doesn't allow is an invalid instance (Temporal throws a `RangeError`). Such an
+           *   increment written in the code is a type error (see `yuga.RoundIncrement`), and with a
+           *   `number` the result may be invalid.
            */
           round(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
-          round(
+          // NOTE: The two argument forms are the same as `floor`'s and `ceil`'s, so that
+          // `date[method](15, "minute")` compiles for a `method` that is any of the three.
+          round<U extends string>(
             increment: number,
-            unit: yuga.Unit | "isoWeek",
-            direction?: "round" | "ceil" | "floor"
-          ): yuga.Yuga<Ids>;
-          // NOTE: A unit from a `string` variable may be no unit.
-          round<U extends string>(unit: string extends U ? U : never): yuga.Yuga.Unchecked<Ids>;
+            unit: string extends U ? U : never
+          ): yuga.Yuga.Unchecked<Ids>;
+          round<I extends number, U extends yuga.Unit | "isoWeek">(
+            increment: Increment<I, U>,
+            unit: U
+          ): Rounded<I, U, Ids>;
           round<U extends string>(
             increment: number,
             unit: string extends U ? U : never,
-            direction?: "round" | "ceil" | "floor"
+            direction: "round" | "ceil" | "floor" | undefined
           ): yuga.Yuga.Unchecked<Ids>;
+          round<I extends number, U extends yuga.Unit | "isoWeek">(
+            increment: Increment<I, U>,
+            unit: U,
+            direction: "round" | "ceil" | "floor" | undefined
+          ): Rounded<I, U, Ids>;
+          // NOTE: A unit from a `string` variable may be no unit.
+          round<U extends string>(unit: string extends U ? U : never): yuga.Yuga.Unchecked<Ids>;
 
           /**
            * Rounds down to a unit, or to an increment of a unit (`floor(15, "minute")`), see
@@ -69,12 +141,15 @@ declare module "yugajs" {
            * for.
            */
           floor(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
-          floor(increment: number, unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
-          floor<U extends string>(unit: string extends U ? U : never): yuga.Yuga.Unchecked<Ids>;
           floor<U extends string>(
             increment: number,
             unit: string extends U ? U : never
           ): yuga.Yuga.Unchecked<Ids>;
+          floor<I extends number, U extends yuga.Unit | "isoWeek">(
+            increment: Increment<I, U>,
+            unit: U
+          ): Rounded<I, U, Ids>;
+          floor<U extends string>(unit: string extends U ? U : never): yuga.Yuga.Unchecked<Ids>;
 
           /**
            * Rounds up to a unit, or to an increment of a unit (`ceil(15, "minute")`), see `round`:
@@ -83,12 +158,15 @@ declare module "yugajs" {
            * nanosecond of the unit). Invalid for the arguments `round` is invalid for.
            */
           ceil(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
-          ceil(increment: number, unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
-          ceil<U extends string>(unit: string extends U ? U : never): yuga.Yuga.Unchecked<Ids>;
           ceil<U extends string>(
             increment: number,
             unit: string extends U ? U : never
           ): yuga.Yuga.Unchecked<Ids>;
+          ceil<I extends number, U extends yuga.Unit | "isoWeek">(
+            increment: Increment<I, U>,
+            unit: U
+          ): Rounded<I, U, Ids>;
+          ceil<U extends string>(unit: string extends U ? U : never): yuga.Yuga.Unchecked<Ids>;
         };
       };
     }

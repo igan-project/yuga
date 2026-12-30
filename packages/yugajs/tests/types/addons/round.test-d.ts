@@ -62,3 +62,43 @@ test("addons/round types, a unit from a `string` variable may be no unit", () =>
   expectTypeOf(factory().ceil(1, "day")).toEqualTypeOf(factory());
   expectTypeOf(factory().round(1, "day")).toEqualTypeOf(factory());
 });
+
+// NOTE: An increment written in the code is checked by its unit.
+declare const count: number;
+declare const someUnit: yuga.Unit;
+declare const clockUnit: "second" | "minutes";
+
+export const increments: (typeof day)[] = [
+  day.round(500, "ms"),
+  day.round(30, "Seconds"),
+  day.floor(15, "MINUTES"),
+  day.ceil(12, "h"),
+  day.round(20, clockUnit),
+  day.round(1, "M"),
+  day.round(1, "isoWeek"),
+  day.floor(1, someUnit),
+];
+export const unchecked: yuga.Yuga.Unchecked<"round">[] = [
+  day.round(count, "minute"),
+  day.floor(count, "h"),
+  day.ceil(count, "day"),
+  day.round(15, someUnit),
+];
+// @ts-expect-error -- may be invalid, the increment is any number.
+export const notChecked: typeof day = day.round(count, "minute");
+// @ts-expect-error -- 7 minutes don't divide an hour.
+day.round(7, "minute");
+// @ts-expect-error -- 24 hours is the next unit.
+day.floor(24, "hour");
+// @ts-expect-error -- 2 days.
+day.ceil(2, "day");
+// @ts-expect-error -- "M" is the month, not the minute.
+day.round(15, "M");
+// @ts-expect-error -- no increment.
+day.round(0, "s", "floor");
+// @ts-expect-error -- no unit of this unit's next one.
+day.round(3, "ms");
+
+export const fifteen: yuga.RoundIncrement<"minute"> = 15;
+// @ts-expect-error -- 7 doesn't divide 60.
+export const seven: yuga.RoundIncrement<"minute"> = 7;
