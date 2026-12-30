@@ -52,6 +52,9 @@ case "${1-}" in
     cp site/benchmarks.json site/profiles.json site/meta.json site/index.html "${out}/" 2> /dev/null || true
     if [ "${passed}" = true ]; then
       mkdir -p "${cached}" && cp "${out}"/* "${cached}/"
+    else
+      # NOTE: `deploy-benchmarks` turns the pipeline red on it, after publishing the page.
+      touch ".benchmarks/failed-${index}"
     fi
     ;;
   timings)

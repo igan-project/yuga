@@ -147,6 +147,59 @@ const settle = <T>(result: T): T | number => {
 const collect = (): void => (<{ gc?: () => void }>globalThis).gc?.();
 
 /**
+ * NOTE: `BENCH_CHECK=1` (`pnpm bench:check`, CI's `test-bundle` job) calls every benchmarked
+ * function once and measures nothing, so a benchmark that throws fails the pull request that breaks
+ * it: most are compiled from strings or use other libraries' types loosely, the type check doesn't
+ * see them.
+ */
+const checking = Boolean(process.env["BENCH_CHECK"]);
+
+let differing: Set<string> | undefined;
+
+/**
+ * Under `BENCH_CHECK`, the dates and texts a benchmark of this file returns must be the same in
+ * every library, so each does the same work. Numbers aren't compared (yugajs's months count from
+ * 1), nor the benchmarks named in `except`.
+ */
+export const sameResults = (...except: string[]): void => {
+  differing = new Set(except);
+};
+
+/**
+ * What a benchmarked function returns.
+ */
+type Result = object | string | number | boolean | null | undefined | void;
+
+const comparable = (result: Result): string | undefined => {
+  if (typeof result === "string") return result;
+  if (typeof result !== "object" || result === null) return undefined;
+  // NOTE: Temporal's objects throw on `valueOf`.
+  if ("epochMilliseconds" in result) return String(result.epochMilliseconds);
+
+  return String(result.valueOf());
+};
+
+const runOnce = async (name: string, fns: Record<string, () => Result>): Promise<void> => {
+  const results = await Promise.all(
+    Object.entries(fns).map(async ([library, fn]) => [library, await fn()] as const)
+  );
+
+  if (!differing || differing.has(name)) return;
+
+  const compared = results.flatMap(([library, result]) => {
+    const value = comparable(result);
+
+    return value === undefined ? [] : [[library, value] as const];
+  });
+
+  if (new Set(compared.map(([, value]) => value)).size > 1) {
+    throw new Error(
+      `The libraries' results differ: ${JSON.stringify(Object.fromEntries(compared))}`
+    );
+  }
+};
+
+/**
  * A benchmark comparing the libraries that have an equivalent (keyed by name: yugajs, dayjs, luxon,
  * moment, date-fns and js-joda), in a short time so the whole suite stays fast. Each result is read
  * (see `settle`). Libraries without an equivalent are left out, a single one runs on its own.
@@ -166,6 +219,8 @@ export const compare = (
   floor?: () => void,
   iterations?: number
 ): ((context: TestContext) => Promise<void>) => {
+  if (checking) return ({ task: { name } }) => runOnce(name, fns);
+
   const floored =
     import.meta.env["REPORT"] && !import.meta.env["VITEST_REPORT_PROFILE"]
       ? Object.keys(fns).length > 1
@@ -322,6 +377,9 @@ export const batch = (
   fns: Record<string, () => void>,
   time?: number
 ): ((context: TestContext) => Promise<void>) => {
+  // NOTE: The check reads the results themselves, `repeat` returns what `settle` reads of them.
+  if (checking) return compare(fns);
+
   const tasks = Object.fromEntries(Object.entries(fns).map(([name, fn]) => [name, repeat(fn)]));
 
   return compare(tasks, time, baseline);
