@@ -90,7 +90,10 @@ import { diff } from "yugajs/addons/diff";
 import { plain } from "yugajs/addons/plain";
 
 const yuga = base.with(plain, bounds, diff);
-const birthday = yuga.plainDate("2024-05-10").or(yuga.plainDate(yuga()));
+const birthday = yuga.plainDate("2024-05-10");
+
+if (!birthday.isValid()) throw new Error(birthday.reason); // text may be invalid
+
 
 birthday.add(1, "month").toString(); // "2024-06-10"
 birthday.diff("2024-05-01"); // 9, in days
