@@ -195,16 +195,22 @@ declare module "yugajs" {
       locale(preset: string | yugaType.Locale<Ids>): Interval<Ids>;
 
       /**
-       * ISO 8601, `"start/end"` with both ends' `toISOString()`. `"Invalid Date"` for an invalid
-       * interval whose end is invalid, the same as `Yuga#toISOString`.
+       * ISO 8601 in UTC, `"start/end"` with both ends' `toISOString()` (with a `Z`, no time zone or
+       * calendar). `"Invalid Date"` for an invalid interval whose end is invalid, the same as
+       * `Yuga#toISOString`.
        */
       toISOString(): string;
       /**
-       * `toISOString()` (`JSON.stringify` gets `null` for an invalid interval).
+       * The text of `toString()` (used by `JSON.stringify`, which gets `null` for an invalid
+       * interval).
        */
       toJSON(): string;
       /**
-       * `toISOString()`, `"Invalid Interval"` when invalid.
+       * `"start/end"` with both ends' `toString()`: the offset, the time zone and the calendar,
+       * such as
+       * `2024-05-15T10:00:00-04:00[America/New_York]/2024-05-16T10:00:00-04:00[America/New_York]`.
+       * `yuga.interval(text)` reads it back (a calendar other than ISO's needs `chronology`).
+       * `"Invalid Interval"` when invalid.
        */
       toString(): string;
       /**
@@ -255,7 +261,10 @@ declare module "yugajs" {
            * not its end), the `interval` addon. Two parsables, an object with two of `start`, `end`
            * and `duration`, or an ISO 8601 interval (`"2024-05-15T10:00Z/2024-05-15T12:00Z"`,
            * `"2024-05-15T10:00Z/PT2H"`, `"PT2H/2024-05-15T12:00Z"`, or `"2024-05-15T10:00/12:00"`
-           * where the end's missing parts come from the start).
+           * where the end's missing parts come from the start). An end without an offset or a time
+           * zone of its own is wall-clock time in the start's
+           * (`"2024-05-15T10:00[Europe/Paris]/12:00"` ends at 12:00 in Paris, `"…/2024-05-17"` at
+           * its midnight).
            *
            * A duration is added to the start (or subtracted from the end) the same as Luxon's
            * `plus`: whole years, months, weeks and days on the wall clock in its time zone,
@@ -695,36 +704,72 @@ const fromParts = (
   );
 };
 
-// NOTE: The offset at the end of an ISO 8601 time (`Z`, `+02`, `-05:00`), before an RFC 9557
-// annotation (`[Europe/Paris]`) if there is one. Its first group is the offset.
-const offsetPattern = /(z|[+-]\d\d(:?\d\d)?)(\[[^\]]*\])?$/i;
+// NOTE: The offset at the end of an ISO 8601 time (`+02`, `-05:00`), and a date with its year. `Z` is
+// not wall-clock time (`10:00Z[Europe/Paris]` is 12:00 there), so an end that has it from the start
+// keeps it.
+const offsetPattern = /[+-]\d\d(?::?\d\d)?$/;
+const fullPattern = /^(?:[+-]\d{6}|\d{4})/;
 
 /**
- * The end of an ISO 8601 interval with its missing parts from the start: the date's from the left
- * (`2024-05-15/17` is the 17th), the time and offset of the start when it has none.
+ * A date or time, and its RFC 9557 annotations (`[America/Toronto][u-ca=hebrew]`, `""` without). A
+ * zone's name is not searched for a `T`, a `:` or an offset.
  */
-const complete = (start: string, end: string): string => {
-  if (/^([+-]\d{6}|\d{4})/.test(end)) return end;
+const annotated = (text: string): [local: string, annotations: string] => {
+  const open = text.indexOf("[");
 
-  // NOTE: The date and the time are apart by a `T` or a space, the same as core's parsing.
-  const [date, time] = <[string, string?]>start.split(/[t ]/i);
+  return open < 0 ? [text, ""] : [text.slice(0, open), text.slice(open)];
+};
+
+// NOTE: The date and the time are apart by a `T` or a space, the same as core's parsing.
+const dateAndTime = (text: string): [date: string, time?: string] =>
+  <[string, string?]>text.split(/[t ]/i);
+
+/**
+ * The text of the end of an ISO 8601 interval, a short one with its missing parts from the start:
+ * the date's from the left (`2024-05-15/17` is the 17th), and the time when it has none, without
+ * its offset (not `Z`) when the end is read in the start's time zone (`zoned`).
+ */
+const complete = (start: string, end: string, zoned: boolean): string => {
+  if (fullPattern.test(end)) return end;
+
+  const [date, time] = dateAndTime(annotated(start)[0]);
+  const [clock, note] = annotated(end);
   // NOTE: A time alone (`12:00`) has no date, a date alone (`17`, `05-17`) has the start's time.
-  let [endDate, endTime = time] = <[string, string?]>(
-    (/[t ]/i.test(end) || !end.includes(":") ? end.split(/[t ]/i) : ["", end])
-  );
+  const [endDate, endTime = zoned ? time?.replace(offsetPattern, "") : time] =
+    /[t ]/i.test(clock) || !clock.includes(":") ? dateAndTime(clock) : ["", clock];
+  // NOTE: A `T` with no time is kept before annotations, core refuses it.
+  const rest = endTime || (note && endTime === "") ? `T${endTime}` : "";
 
-  if (endTime && time) {
-    // NOTE: The offset goes before the end's annotation.
-    const note = endTime.indexOf("[");
-    const clock = note < 0 ? endTime : endTime.slice(0, note);
+  return date.slice(0, date.length - endDate.length) + endDate + rest + note;
+};
 
-    if (!offsetPattern.test(clock)) {
-      endTime =
-        clock + (offsetPattern.exec(time)?.[1] ?? "") + (note < 0 ? "" : endTime.slice(note));
-    }
+/**
+ * An interval of a start and an end written in ISO 8601. An end without an offset or a time zone of
+ * its own is wall-clock time in the start's time zone (its offset without one), which the factory
+ * reads the whole end in.
+ */
+const fromEnds = (start: string, end: string, factory: Factory): Interval => {
+  const { $ } = factory;
+
+  // NOTE: The offset as the factory read it (see `yuga.$.offset`), `""` when `Date` did.
+  $.offset = undefined;
+  const first = instanceOf(start, factory);
+  const written = <string | undefined>$.offset;
+  const named = $.zoneOf!({ parsable: start });
+  // NOTE: `Z` and the names of UTC sort after the digits. An offset with seconds is no time zone.
+  const zone = named || (written && $.zone({ zone: written < "0" ? written : "UTC" }));
+  const text = complete(start, end, !!zone);
+  const read = (timeZone: string) => <yugaType.Yuga<Id>>factory.tz(text, timeZone);
+  let last = zone ? read(zone) : instanceOf(text, factory);
+
+  // NOTE: A wall clock the zone has twice is at the start's offset, as the end of the same day is.
+  if (named && first.isValid() && last.offset !== first.offset) {
+    const other = read(first.offset);
+
+    if (moved(other, "tz", named).offset === first.offset) last = other;
   }
 
-  return date.slice(0, date.length - endDate.length) + endDate + (endTime ? `T${endTime}` : "");
+  return fromParts(factory, first, last);
 };
 
 const isDuration = (part: string): boolean => {
@@ -738,19 +783,13 @@ const isDuration = (part: string): boolean => {
  * An ISO 8601 interval, `start/end`, `start/duration` or `duration/end`.
  */
 const fromISO = (text: string, factory: Factory): Interval => {
-  // NOTE: A `/` in an annotation (`[Europe/Paris]`) is not the interval's.
-  // NOTE: perf, without a `]` no `/` is in an annotation, the split needs no regex.
-  const [start, end, extra] = <[string, string?, string?]>(
-    (text.includes("]") ? text.split(/\/(?![^[]*\])/) : text.split("/"))
-  );
+  const [start, end, extra] = <[string, string?, string?]>text.split(/\/(?![^[\]]{0,99}\])/);
 
-  return end === undefined || extra !== undefined
-    ? fromParts(factory, null, null)
-    : isDuration(start)
-      ? fromParts(factory, undefined, end, start)
-      : isDuration(end)
-        ? fromParts(factory, start, undefined, end)
-        : fromParts(factory, start, complete(start, end));
+  if (end === undefined || extra !== undefined) return fromParts(factory, null, null);
+  if (isDuration(start)) return fromParts(factory, undefined, end, start);
+  if (isDuration(end)) return fromParts(factory, start, undefined, end);
+
+  return fromEnds(start, end, factory);
 };
 
 /**
@@ -1174,11 +1213,11 @@ class Interval {
   }
 
   toJSON(): string {
-    return this.isValid() ? this.toISOString() : <never>null;
+    return this.isValid() ? this.toString() : <never>null;
   }
 
   toString(): string {
-    return this.isValid() ? this.toISOString() : invalid;
+    return this.isValid() ? `${this.start.toString()}/${this.end.toString()}` : invalid;
   }
 
   format(template?: string, separator?: string): string {
@@ -1321,7 +1360,7 @@ const isoOf = (end: yugaType.Yuga<Id>): string =>
 // NOTE: How `console.log` and `util.inspect` print intervals in Node.js
 // (`Interval<2024-05-15T10:20:00.000-04:00/2024-05-16T10:20:00.000-04:00 America/New_York>`),
 // assigned here since the key isn't a `unique symbol` TypeScript can declare. The ends have their
-// offsets where `toString` has UTC, and share the start's time zone.
+// offsets and milliseconds, and the start's time zone is written once.
 // Development only, production builds drop it (`console.log` shows the raw object).
 try {
   if (
