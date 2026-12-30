@@ -6,17 +6,11 @@ import { recurrence } from "yugajs/addons/recurrence";
 // the duration addon's types reads it as a `yugaType.Duration`, see `recurrence.test-d.ts`).
 const yuga = base.with(recurrence);
 
-export const text: string | null = yuga
-  .recurrence({
-    frequency: "day",
-    duration: "P1D",
-  })
-  .duration();
+const read = yuga.recurrence({ frequency: "day" });
+const rule = <Exclude<typeof read, yugaType.Unchecked>>read;
+
+export const text: string | null = rule.duration();
 // @ts-expect-error not a duration without the duration addon
-export const notDuration: yugaType.Duration | null = yuga
-  .recurrence({
-    frequency: "day",
-  })
-  .duration();
+export const notDuration: yugaType.Duration | null = rule.duration();
 
 test("recurrence duration without the duration plugin", () => {});
