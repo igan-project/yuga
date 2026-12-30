@@ -64,6 +64,126 @@ console.log(
 );
 `;
 
+// NOTE: Every field, read and set, over dates where the two count differently: ends of months,
+// Sundays, the turn of a year and a change of the clocks.
+const fieldsSnippet = `
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc.js";
+import isBetween from "dayjs/plugin/isBetween.js";
+import timezone from "dayjs/plugin/timezone.js";
+import weekOfYear from "dayjs/plugin/weekOfYear.js";
+import weekYear from "dayjs/plugin/weekYear.js";
+import weekday from "dayjs/plugin/weekday.js";
+import isoWeek from "dayjs/plugin/isoWeek.js";
+import isoWeeksInYear from "dayjs/plugin/isoWeeksInYear.js";
+import isLeapYear from "dayjs/plugin/isLeapYear.js";
+import dayOfYear from "dayjs/plugin/dayOfYear.js";
+import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
+import objectSupport from "dayjs/plugin/objectSupport.js";
+import arraySupport from "dayjs/plugin/arraySupport.js";
+import duration from "dayjs/plugin/duration.js";
+
+dayjs.extend(utc);
+dayjs.extend(isBetween);
+dayjs.extend(timezone);
+dayjs.extend(weekOfYear);
+dayjs.extend(weekYear);
+dayjs.extend(weekday);
+dayjs.extend(isoWeek);
+dayjs.extend(isoWeeksInYear);
+dayjs.extend(isLeapYear);
+dayjs.extend(dayOfYear);
+dayjs.extend(quarterOfYear);
+dayjs.extend(objectSupport);
+dayjs.extend(arraySupport);
+dayjs.extend(duration);
+
+const results = [];
+const at = (date) => results.push(date.format("YYYY-MM-DDTHH:mm:ss.SSS Z"));
+for (const text of [
+  "2024-01-31T00:00:00",
+  "2024-02-29T23:59:59.999",
+  "2024-03-10T12:30:15.500",
+  "2023-12-31T01:02:03",
+  "2021-01-03T08:00:00",
+  "2025-06-01T17:45:00",
+]) {
+  const d = dayjs(text);
+  results.push([d.year(), d.month(), d.month() + 1, d.date(), d.day(), 12 - d.month()]);
+  results.push([d.hour(), d.minute(), d.second(), d.millisecond(), d.quarter(), d.daysInMonth()]);
+  results.push([d.dayOfYear(), d.week(), d.weekYear(), d.isoWeek(), d.isoWeekYear()]);
+  results.push([d.isoWeekday(), d.weekday(), d.isoWeeksInYear(), d.utcOffset()]);
+  results.push([d.get("month"), d.get("date"), d.get("day"), d.get("y"), d.get("hours")]);
+  for (const value of [-1, 0, 1, 2, 7, 13, 31, 45]) {
+    at(d.year(2000 + value));
+    at(d.month(value));
+    at(d.date(value));
+    at(d.day(value));
+    at(d.quarter(value));
+    at(d.dayOfYear(value));
+    at(d.week(value));
+    at(d.isoWeek(value));
+    at(d.isoWeekday(value));
+    at(d.weekday(value));
+    at(d.set("month", value));
+    at(d.set("date", value));
+    at(d.set("day", value));
+  }
+  at(d.month(0));
+  at(d.month(11));
+  at(d.date(28));
+  at(d.date(31));
+  at(d.hour(23));
+  at(d.minute(0));
+  at(d.second(59));
+  at(d.millisecond(1));
+  at(d.quarter(2));
+  at(d.dayOfYear(60));
+  at(d.isoWeekday(7));
+  at(d.weekday(0));
+  at(d.set("year", 2023));
+  at(d.set("month", 1));
+  at(d.startOf("date"));
+}
+at(dayjs({ year: 2024, month: 0, date: 15, hour: 3 }));
+const month = 11;
+at(dayjs([2024, month, 5]));
+at(dayjs().year(2024).month(1).date(2).hour(3).minute(4).second(5).millisecond(6));
+const span = dayjs.duration({ years: 1, months: 2, days: 3, hours: 4, minutes: 5, seconds: 6 });
+results.push([span.years(), span.months(), span.days(), span.hours(), span.minutes()]);
+results.push([span.seconds(), span.milliseconds()]);
+
+const last = dayjs("2024-12-31T00:00:00");
+const short = dayjs("2023-02-28T00:00:00");
+at(short.date(last.date()));
+at(short.dayOfYear(last.dayOfYear()));
+at(short.date(dayjs("2024-01-31").date()));
+at(dayjs({ year: 2024, month: 11, date: 31 }));
+at(dayjs({ year: 2024, month: "3" }));
+at(dayjs([2024, "3", 2]));
+const nine = dayjs("2024-01-15T00:00:00");
+results.push([nine.isSame({ year: 2024, month: 0, date: 15 }, "day"), nine.diff([2024, 0, 1], "day")]);
+results.push([nine.isBefore({ year: 2024, month: 0 }), nine.isAfter([2024, 0])]);
+results.push(nine.isBetween([2024, 0], { year: 2024, month: 1 }));
+at(dayjs.tz([2024, 1, 1], "Europe/Paris"));
+const parts = { year: 2024, month: 0, date: 2 };
+const list = [2024, 4, 3];
+at(dayjs(parts));
+at(dayjs(parts));
+at(dayjs(list));
+at(dayjs(month > 0 ? { year: 2024, month: 1 } : [2024, 1]));
+at(dayjs(month < 0 ? { year: 2024, month: 1 } : [2024, 1]));
+class Held {
+  span = dayjs.duration(90, "minutes");
+  get minutes() {
+    return this.span.minutes();
+  }
+}
+results.push([new Held().minutes, dayjs.duration({ weeks: 3 }).weeks()]);
+
+console.log(JSON.stringify(results));
+`;
+
 const execute = (file: string): string => {
   const result = spawnSync(process.execPath, [file], {
     encoding: "utf8",
@@ -75,31 +195,43 @@ const execute = (file: string): string => {
   return result.stdout;
 };
 
+const compare = (source: string, name: string) => {
+  const collect: Install[] = [];
+  const { output, reports } = run(source, `${folder}${name}.mjs`, {
+    module: `${folder}yuga.mjs`,
+    collect,
+  });
+  expect(output).toBeDefined();
+  expect(output).not.toMatch(/["']dayjs["'/]/);
+  expect(output).toContain(`from "./yuga.mjs"`);
+
+  mkdirSync(`${folder}node_modules`, { recursive: true });
+  rmSync(`${folder}node_modules/yugajs`, { force: true });
+  symlinkSync(
+    fileURLToPath(new URL("../../yugajs/", import.meta.url)),
+    `${folder}node_modules/yugajs`
+  );
+  writeFileSync(`${folder}original.mjs`, source);
+  writeFileSync(`${folder}migrated.mjs`, output!);
+  writeFileSync(`${folder}yuga.mjs`, buildModule(collect, `${folder}yuga.mjs`).source);
+
+  const expected = execute(`${folder}original.mjs`);
+  return { expected, actual: execute(`${folder}migrated.mjs`), reports };
+};
+
 describe("end to end", () => {
   afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
   test("the output gives the same results as Day.js", () => {
-    const collect: Install[] = [];
-    const { output } = run(snippet, `${folder}snippet.mjs`, {
-      module: `${folder}yuga.mjs`,
-      collect,
-    });
-    expect(output).toBeDefined();
-    expect(output).not.toMatch(/["']dayjs/);
-    expect(output).toContain(`from "./yuga.mjs"`);
-
-    mkdirSync(`${folder}node_modules`, { recursive: true });
-    symlinkSync(
-      fileURLToPath(new URL("../../yugajs/", import.meta.url)),
-      `${folder}node_modules/yugajs`
-    );
-    writeFileSync(`${folder}original.mjs`, snippet);
-    writeFileSync(`${folder}migrated.mjs`, output!);
-    writeFileSync(`${folder}yuga.mjs`, buildModule(collect, `${folder}yuga.mjs`).source);
-
-    const expected = execute(`${folder}original.mjs`);
+    const { expected, actual } = compare(snippet, "snippet");
     expect(JSON.parse(expected)).toMatchObject({ hours: 1.5, week: 20 });
-    expect(execute(`${folder}migrated.mjs`)).toBe(expected);
+    expect(actual).toBe(expected);
+  });
+
+  test("fields read and set as in Day.js", () => {
+    const { expected, actual, reports } = compare(fieldsSnippet, "fields");
+    expect(reports).toEqual([]);
+    expect(JSON.parse(actual)).toEqual(JSON.parse(expected));
   });
 });
 
