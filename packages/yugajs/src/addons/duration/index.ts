@@ -141,7 +141,7 @@ declare module "yugajs" {
        */
       add(value: Temporal.Duration | Duration, unit?: yuga.Unit): Duration<Ids>;
       add<const N extends number = never>(
-        value: (N | DurationObject<N>) & yugaType.Written<N, unknown, never>,
+        value: (N | DurationObject<N>) & yugaType.WrittenOnly<N>,
         unit?: yuga.Unit
       ): Duration<Ids>;
       add(
@@ -155,7 +155,7 @@ declare module "yugajs" {
       ): yuga.Duration.Unchecked<Ids>;
       subtract(value: Temporal.Duration | Duration, unit?: yuga.Unit): Duration<Ids>;
       subtract<const N extends number = never>(
-        value: (N | DurationObject<N>) & yugaType.Written<N, unknown, never>,
+        value: (N | DurationObject<N>) & yugaType.WrittenOnly<N>,
         unit?: yuga.Unit
       ): Duration<Ids>;
       subtract(
@@ -312,7 +312,7 @@ declare module "yugajs" {
             unit?: yuga.Unit
           ): yugaType.Written<N, Duration<Ids>, yuga.Duration.Unchecked<Ids>>;
           duration<const N extends number>(
-            value: DurationObject<N> & yugaType.Written<N, unknown, never>
+            value: DurationObject<N> & yugaType.WrittenOnly<N>
           ): Duration<Ids>;
           duration(value: DurationObject): yuga.Duration.Unchecked<Ids>;
           /**

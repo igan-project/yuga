@@ -44,13 +44,14 @@ type WithinADay<N extends number> = N extends N
     : "an offset is less than 1440 minutes"
   : never;
 
-// NOTE: `unknown` for numbers and texts written in the code, each a right offset.
+// NOTE: Nothing added for numbers and texts written in the code, each a right offset.
 type EitherOffset<T> = number extends T
   ? never
   : string extends T
     ? never
     : [Exclude<Extract<T, number>, WithinADay<Extract<T, number>>>] extends [never]
-      ? unknown
+      ? // oxlint-disable-next-line typescript/no-restricted-types -- an empty part of an intersection
+        unknown
       : never;
 
 declare module "yugajs" {
@@ -123,7 +124,7 @@ declare module "yugajs" {
             options?: SetOptions
           ): yuga.Yuga.Unchecked<Ids>;
           set<const N extends number = never>(
-            values: UnitValues<Ids, N> & yuga.Written<N, unknown, never>,
+            values: UnitValues<Ids, N> & yuga.WrittenOnly<N>,
             options?: ConstrainOptions
           ): yuga.Yuga<Ids>;
           set(values: UnitValues<Ids>, options?: ConstrainOptions): yuga.Yuga.Unchecked<Ids>;
@@ -146,7 +147,7 @@ declare module "yugajs" {
           ): yuga.Yuga<Ids>;
           set<const N extends number = never>(
             values: (object & UnitValues<Ids, N> & Partial<Record<MonthCode<Ids>, string>>) &
-              yuga.Written<N, unknown, never>,
+              yuga.WrittenOnly<N>,
             options?: ConstrainOptions
           ): yuga.Yuga<Ids>;
           set(

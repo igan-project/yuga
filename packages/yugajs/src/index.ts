@@ -1153,6 +1153,14 @@ declare namespace yuga {
    */
   export type Written<N extends number, Valid, Unchecked> = number extends N ? Unchecked : Valid;
 
+  // NOTE: For a parameter that holds amounts (an object): intersected, it takes only written ones.
+  export type WrittenOnly<N extends number> = Written<
+    N,
+    // oxlint-disable-next-line typescript/no-restricted-types -- an empty part of an intersection
+    unknown,
+    never
+  >;
+
   /**
    * `N` when it's written in the code, `never` for any `number` or `bigint`: the parameter of the
    * signature that gives a valid value, the next one takes the rest and gives one that may be

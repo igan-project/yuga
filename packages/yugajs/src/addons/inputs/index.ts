@@ -58,7 +58,7 @@ declare module "yugajs" {
           ): yuga.Yuga.Unchecked<Ids>;
           add(value: Temporal.Duration, unit?: yuga.Unit): yuga.Yuga<Ids>;
           add<const N extends number = never>(
-            value: (N | bigint | AllUnitValues<N>) & yugaType.Written<N, unknown, never>,
+            value: (N | bigint | AllUnitValues<N>) & yugaType.WrittenOnly<N>,
             unit?: yuga.Unit
           ): yuga.Yuga<Ids>;
           add(
@@ -75,7 +75,7 @@ declare module "yugajs" {
           ): yuga.Yuga.Unchecked<Ids>;
           subtract(value: Temporal.Duration, unit?: yuga.Unit): yuga.Yuga<Ids>;
           subtract<const N extends number = never>(
-            value: (N | bigint | AllUnitValues<N>) & yugaType.Written<N, unknown, never>,
+            value: (N | bigint | AllUnitValues<N>) & yugaType.WrittenOnly<N>,
             unit?: yuga.Unit
           ): yuga.Yuga<Ids>;
           subtract(

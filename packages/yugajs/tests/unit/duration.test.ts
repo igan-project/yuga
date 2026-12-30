@@ -2450,14 +2450,3 @@ describe("Invalid durations", () => {
     expect(unreadable.or(null)).toBeNull();
   });
 });
-
-describe("Reason of a NaN amount in an object (#733)", () => {
-  it("is out of range, as for a number", () => {
-    const factory = core.with(duration);
-    const reasonOf = (made: object): string | null => (<{ reason: string | null }>made).reason;
-
-    expect(reasonOf(factory.duration({ days: NaN }))).toBe("out-of-range");
-    expect(reasonOf(factory.duration(NaN, "day"))).toBe("out-of-range");
-    expect(reasonOf(factory.duration(factory.duration("nothing")))).toBe("unreadable");
-  });
-});

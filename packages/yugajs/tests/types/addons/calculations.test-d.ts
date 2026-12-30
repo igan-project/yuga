@@ -105,18 +105,28 @@ test("an interval of a date and a duration", () => {
   ).toEqualTypeOf<MaybeSpan>();
 });
 
-test("generic wrappers compile", () => {
-  const add = <N extends number>(x: N): Unchecked => date.add(x, "day");
-  const subtract = <N extends number>(x: N): Unchecked => date.subtract(x);
-  const set = <N extends number>(x: N): Unchecked => date.set("hour", x);
-  const business = <N extends number>(x: N): Unchecked => date.businessAdd(x);
-  const grow = <N extends number>(x: N): yuga.Duration.Unchecked<Ids> => length.add(x, "day");
-  const half = <const N extends 15 | 30>(x: N): Unchecked => date.round(x, "minute");
-  const floor = <const N extends 15 | 30>(x: N): Unchecked => date.floor(x, "minute");
-  const ceil = <const N extends 15 | 30>(x: N): Unchecked => date.ceil(x, "minute");
-  const unit = <U extends yuga.Unit>(u: U): Unchecked => date.round(1, u);
+const wrapAdd = <N extends number>(x: N): Unchecked => date.add(x, "day");
+const wrapSubtract = <N extends number>(x: N): Unchecked => date.subtract(x);
+const wrapSet = <N extends number>(x: N): Unchecked => date.set("hour", x);
+const wrapBusiness = <N extends number>(x: N): Unchecked => date.businessAdd(x);
+const wrapGrow = <N extends number>(x: N): yuga.Duration.Unchecked<Ids> => length.add(x, "day");
+const wrapHalf = <const N extends 15 | 30>(x: N): Unchecked => date.round(x, "minute");
+const wrapFloor = <const N extends 15 | 30>(x: N): Unchecked => date.floor(x, "minute");
+const wrapCeil = <const N extends 15 | 30>(x: N): Unchecked => date.ceil(x, "minute");
+const wrapUnit = <U extends yuga.Unit>(u: U): Unchecked => date.round(1, u);
 
-  for (const made of [add, subtract, set, business, grow, half, floor, ceil, unit])
+test("generic wrappers compile", () => {
+  for (const made of [
+    wrapAdd,
+    wrapSubtract,
+    wrapSet,
+    wrapBusiness,
+    wrapGrow,
+    wrapHalf,
+    wrapFloor,
+    wrapCeil,
+    wrapUnit,
+  ])
     expectTypeOf(made).toBeFunction();
 });
 
