@@ -12,6 +12,7 @@
   "addons/custom-parse-format": 2400,
   "addons/day-of-year": 750,
   "addons/diff": 900,
+  "addons/disambiguation": 620,
   "addons/duration": 7300,
   "addons/duration-format": 3700,
   "addons/format": 1300,

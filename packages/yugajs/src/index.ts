@@ -1846,7 +1846,7 @@ declare namespace yuga {
    */
   type Sure<Ids extends string> = "disambiguation" extends keyof Options<Ids>
     ? { disambiguation?: "compatible" | "earlier" | "later" | undefined }
-    : unknown;
+    : object;
 
   /**
    * The options of `yuga(parsable, options)` of a factory with the addons `Ids`: the fields of

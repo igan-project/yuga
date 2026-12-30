@@ -37,3 +37,12 @@ test("the reasons of a rejected time", () => {
     expectTypeOf<"skipped-time" | "repeated-time">().toExtend<typeof date.reason>();
   }
 });
+
+test("the booking form of the README", () => {
+  const typed: string = "2026-11-01 01:30";
+  const found = (["earlier", "later"] as const)
+    .map((choice) => f(typed, { zone, disambiguation: choice }))
+    .filter((date) => date.isValid());
+
+  expectTypeOf(found[0]!.year).toEqualTypeOf<number>();
+});

@@ -77,6 +77,33 @@ Type your own functions with `yuga.Yuga.Unchecked` (a date that may be invalid) 
 
 **Why not just use Temporal?** Temporal has no format tokens, throws on loose strings, and its only start of a unit is `startOfDay()`. yuga adds those, makes calendars and durations easier to work with, and stays Day.js-compatible in its core, so moving from Day.js takes far less work than a rewrite. [More on when each fits](https://yuga.igan.dev/about/why-not-temporal/).
 
+## Times that happen twice, or not at all
+
+Clocks that spring forward skip a time, clocks that fall back repeat one. Reading takes `Temporal`'s `"compatible"` choice: a skipped time moves forward, a repeated one is the earlier. `yugajs/addons/disambiguation` adds the choice to the options: `"compatible"`, `"earlier"`, `"later"` or `"reject"`, which gives an invalid date whose `reason` is `"skipped-time"` or `"repeated-time"`.
+
+```ts
+import { yuga as base } from "yugajs";
+import { disambiguation } from "yugajs/addons/disambiguation";
+
+const yuga = base.with(disambiguation);
+const zone = "America/New_York";
+
+// The times a booking form can offer for a typed one: one, two, or none.
+const timesOf = (typed: string) => {
+  const date = yuga(typed, { zone, disambiguation: "reject" });
+
+  if (date.isValid()) return [date];
+  if (date.reason !== "repeated-time") return []; // "skipped-time", or unreadable text
+
+  return (["earlier", "later"] as const)
+    .map((choice) => yuga(typed, { zone, disambiguation: choice }))
+    .filter((found) => found.isValid());
+};
+
+timesOf("2026-11-01 01:30").map((date) => date.toISOString(true)); // ["2026-11-01T01:30:00.000-04:00", "2026-11-01T01:30:00.000-05:00"]
+timesOf("2026-03-08 02:30"); // []
+```
+
 ## Calendar files from Outlook
 
 Outlook and Exchange name time zones as Windows does (`TZID=Pacific Standard Time`), which `Temporal` doesn't know: such a rule is invalid, its `reason` `"unknown-zone"`. The names are a pack of their own, from CLDR, only apps that import it pay for it (about 1.5 kB of brotli):
