@@ -77,15 +77,22 @@ const formatter = <Format extends Intl.DateTimeFormat | Intl.NumberFormat>(
   return own;
 };
 
+// NOTE: perf, a pattern reads the same date's fields once for each of them.
+let read: [string, number, { [type: string]: string }] | undefined;
+
 /**
  * The fields of a date in a time zone and calendar as numbers in text (the hours 0 to 23).
  */
 const parts = (timeZone: string, calendar: string, date: number): { [type: string]: string } => {
+  const zone = `${timeZone} ${calendar}`;
+
+  if (read?.[0] === zone && read[1] === date) return read[2];
+
   const result: { [type: string]: string } = {};
 
   // NOTE: perf, read in place (no array of entries to make an object of).
   for (const { type, value } of formatter(
-    `${timeZone} ${calendar} parts`,
+    `${zone} parts`,
     () =>
       new Intl.DateTimeFormat("en", {
         timeZone,
@@ -100,6 +107,8 @@ const parts = (timeZone: string, calendar: string, date: number): { [type: strin
       })
   ).formatToParts(date))
     result[type] = value;
+
+  read = [zone, date, result];
 
   return result;
 };

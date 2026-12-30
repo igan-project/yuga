@@ -61,6 +61,8 @@ const range = (
   return text;
 };
 
+const resolvedDates = new WeakMap<Intl.DateTimeFormat, Intl.ResolvedDateTimeFormatOptions>();
+
 /**
  * A date's `toLocaleString` written by a date pack's pattern for the options, in the pack's locale:
  * CLDR's order, literals and widths with the engine's own names, or the pack's where those are
@@ -118,7 +120,9 @@ const dateText = (
 
       return new Intl.DateTimeFormat(locales, settings);
     });
-    const resolved = format.resolvedOptions();
+    // NOTE: perf, what a formatter resolves to is read once, as for a range.
+    const resolved = resolvedDates.get(format) ?? format.resolvedOptions();
+    resolvedDates.set(format, resolved);
 
     if (calendar !== "iso8601" && resolved.calendar !== calendar) return undefined;
 
