@@ -501,13 +501,13 @@ declare module "yugajs" {
            * years or months of a calendar of `custom-chronology` (one that replaces a built-in id
            * too). An invalid date too.
            *
+           * NOTE: With a `largestUnit` below a second, the text, `toTemporal()` and `as()` are
+           * Temporal's, the `milliseconds` getter is the total modulo 1000, as in every duration.
+           * At the very ends of the range of dates, `a.add(a.until(b))` can be invalid, or a
+           * millisecond short of `b`.
+           *
            * @example
            *   yuga("2024-01-01").or(null)?.until(yuga(), { largestUnit: "year" }).toISOString();
-           *
-           *   NOTE: With a `largestUnit` below a second, the text, `toTemporal()` and `as()` are
-           *   Temporal's, the `milliseconds` getter is the total modulo 1000, as in every duration.
-           *   At the very ends of the range of dates, `a.add(a.until(b))` can be invalid, or a
-           *   millisecond short of `b`.
            *
            * @param other - A date or a `Temporal.ZonedDateTime` has its own time zone and calendar.
            *   Anything else (`yuga()` reads it) is a moment, counted in this date's, and a
