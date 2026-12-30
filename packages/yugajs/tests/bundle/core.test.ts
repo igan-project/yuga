@@ -91,7 +91,8 @@ describe("One copy of core", () => {
       (file) =>
         !entries.includes(file) &&
         file !== "dist/addons/index.js" &&
-        !file.startsWith("dist/locale/")
+        !file.startsWith("dist/locale/") &&
+        !file.startsWith("dist/zones/")
     );
 
     expect(chunks.length).toBeGreaterThan(0);

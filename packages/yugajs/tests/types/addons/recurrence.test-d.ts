@@ -6,6 +6,7 @@ import { interval } from "yugajs/addons/interval";
 import fr from "yugajs/locale/recurrence/fr";
 import { locales } from "yugajs/addons/locales";
 import { recurrence } from "yugajs/addons/recurrence";
+import windows from "yugajs/zones/windows";
 
 const yuga = base.with(duration, recurrence);
 
@@ -325,6 +326,15 @@ test("addons/recurrence with interval types", () => {
   valid(base.with(recurrence)).intervals("2024-01-01", "2024-01-08");
   // @ts-expect-error nor an interval for `between`
   valid(base.with(recurrence)).between(single[0]!);
+});
+
+test("addons/recurrence types, `define` takes names of zones", () => {
+  const withRule = base.with(recurrence);
+
+  expectTypeOf(withRule.define({ zones: windows })).toEqualTypeOf<null>();
+  withRule.define({ zones: { "Head Office": "Europe/Paris" } });
+  // @ts-expect-error a name is a zone's id
+  withRule.define({ zones: { "Head Office": 2 } });
 });
 
 test("addons/recurrence types, a locale takes `recurrence` only with the addon", () => {
