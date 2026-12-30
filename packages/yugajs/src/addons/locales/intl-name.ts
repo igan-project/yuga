@@ -116,7 +116,8 @@ export const cldrText = (text: string, locale: string): string => {
   );
 
   // NOTE: Only a date's own text: CLDR's ranges (`至`, `–`) have a plain space there.
-  if (traditional.test(locale)) return /[至–～]/.test(plain) ? plain : plain.replace(glue, "$1\u2009");
+  if (traditional.test(locale))
+    return /[至–～]/.test(plain) ? plain : plain.replace(glue, "$1\u2009");
 
   if (/^es(-|$)/i.test(locale)) return plain.replace(/(?<=[ap]\.)\u00A0(?=m\.)/g, " ");
 
