@@ -1666,7 +1666,8 @@ declare namespace yuga {
      * `Temporal.ZonedDateTime#toLocaleString` (`"5/15/2024, 6:00:00 AM EDT"`), "Invalid Date" when
      * invalid. A locale or options that are refused (`timeZone`) give the text of `toString()`.
      * With core alone in Node.js it is `Temporal`'s, whose patterns differ from
-     * `Intl.DateTimeFormat`'s in some locales (the `locales` addon writes `Intl`'s).
+     * `Intl.DateTimeFormat`'s in some locales (with the `locales` addon, options of a field, a
+     * style, an hour cycle or an era write `Intl`'s).
      *
      * @example
      *   yuga().toLocaleString("he-IL", { dateStyle: "full" });
