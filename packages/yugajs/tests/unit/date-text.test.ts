@@ -75,12 +75,26 @@ describe("toLocaleString with the locales addon", () => {
     expect(date.locale("ja").toLocaleString(undefined, long)).toBe("2024年5月15日");
   });
 
+  it("writes the host's locale for a list Intl has none of", () => {
+    const long: Intl.DateTimeFormatOptions = { dateStyle: "long" };
+
+    expect(date.toLocaleString(["xx"], long)).toBe(intl(["xx"], long));
+  });
+
   it("reads an option each time", () => {
     const options: Intl.DateTimeFormatOptions = { dateStyle: "long" };
 
     expect(date.toLocaleString("en-US", options)).toBe("May 15, 2024");
     options.dateStyle = "short";
     expect(date.toLocaleString("en-US", options)).toBe("5/15/24");
+  });
+
+  it("reads an option that isn't a primitive", () => {
+    const option = <never>{ dateStyle: new String("long"), timeStyle: "short" };
+
+    expect(date.toLocaleString("en-US", option)).toBe(
+      intl("en-US", { dateStyle: "long", timeStyle: "short" })
+    );
   });
 
   it.each(["+05:30", "-09:45", "UTC", "Pacific/Chatham"])("writes the time in %s", (zone) => {
@@ -102,10 +116,16 @@ describe("toLocaleString with the locales addon", () => {
       date.toString()
     );
     expect(date.toLocaleString("en-US", <never>null)).toBe(date.toString());
+    expect(date.toLocaleString("en-US", { month: <never>"nope" })).toBe(date.toString());
+    // NOTE: Options that aren't an object are `Temporal`'s to read.
+    expect(date.toLocaleString("en-US", <never>"long")).toBe("5/15/2024, 10:03:05 AM EDT");
     // NOTE: A locale of another calendar than the date's.
     expect(date.chronology("hebrew").toLocaleString("en-US", { calendar: "persian" })).toBe(
       date.chronology("hebrew").toString()
     );
+    expect(
+      date.chronology("hebrew").toLocaleString("en-US", { calendar: "persian", dateStyle: "long" })
+    ).toBe(date.chronology("hebrew").toString());
     expect(yuga.utc("nope").toLocaleString("ja")).toBe("Invalid Date");
   });
 });
