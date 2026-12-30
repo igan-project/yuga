@@ -200,3 +200,17 @@ describe("iso fractions", () => {
     expect(read(base.with(isoAddon).utc(value)).toISOString()).toBe(expected);
   });
 });
+
+describe("Reasons of iso (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { iso } = await import("@/addons/iso/index.js");
+    const { yuga: core } = await import("@/index.js");
+    const factory = valid(core.with(iso));
+
+    for (const [made, reason] of <const>[
+      [factory("2024-01-01T00:00[No/Zone]"), "unknown-zone"],
+      [factory("2024-01-01T00:00+05:00[Europe/Paris]"), "unreadable"],
+    ])
+      expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});

@@ -89,3 +89,14 @@ describe("The lenientParse addon", () => {
     expect(values.map(yuga).map(Number)).toEqual(values.map((value) => dayjs(value).valueOf()));
   });
 });
+
+describe("Reasons of lenient-parse (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { lenientParse } = await import("@/addons/lenient-parse/index.js");
+    const { yuga: core } = await import("@/index.js");
+    const factory = valid(core.with(lenientParse));
+
+    for (const [made, reason] of <const>[[factory("garbage"), "unreadable"]])
+      expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});

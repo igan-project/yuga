@@ -753,3 +753,19 @@ it.runIf(typeof window === "undefined")(
     expect(yuga.utc("2024-05-15").set(foreign).hour).toBe(9);
   }
 );
+
+describe("Reasons of setters (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { setters } = await import("@/addons/setters/index.js");
+    const { yuga: core } = await import("@/index.js");
+    const factory = valid(core.with(setters));
+
+    for (const [made, reason] of <const>[
+      [factory().set("day", 40, { overflow: "reject" }), "out-of-range"],
+      [factory().set("year", 1e9), "out-of-range"],
+      [factory().utcOffset(6000), "unknown-zone"],
+      [factory.tz("2024-01-01", "No/Zone").set("day", 2), "unknown-zone"],
+    ])
+      expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});

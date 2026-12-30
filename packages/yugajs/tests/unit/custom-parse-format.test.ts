@@ -826,3 +826,17 @@ describe("The year -000000", () => {
     expect(yuga.utc(text, format, true).isValid()).toBe(false);
   });
 });
+
+describe("Reasons of custom-parse-format (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { customParseFormat } = await import("@/addons/custom-parse-format/index.js");
+    const { yuga: core } = await import("@/index.js");
+    const factory = valid(core.with(customParseFormat));
+
+    for (const [made, reason] of <const>[
+      [factory("nope", "YYYY"), "unreadable"],
+      [factory.tz("2024", "YYYY", "No/Zone"), "unknown-zone"],
+    ])
+      expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});

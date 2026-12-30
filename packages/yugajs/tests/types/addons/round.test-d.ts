@@ -49,3 +49,16 @@ day.round("minute", 15);
 day.floor(15, "minute", "ceil");
 // @ts-expect-error -- a unit is needed.
 day.ceil();
+
+test("addons/round types, a unit from a `string` variable may be no unit", () => {
+  const unit: string = "day";
+
+  expectTypeOf(factory().round(unit)).toEqualTypeOf(factory("2024"));
+  expectTypeOf(factory().floor(unit)).toEqualTypeOf(factory("2024"));
+  expectTypeOf(factory().ceil(1, unit)).toEqualTypeOf(factory("2024"));
+  expectTypeOf(factory().round(1, unit)).toEqualTypeOf(factory("2024"));
+  expectTypeOf(factory().round("day")).toEqualTypeOf(factory());
+  expectTypeOf(factory().floor("day")).toEqualTypeOf(factory());
+  expectTypeOf(factory().ceil(1, "day")).toEqualTypeOf(factory());
+  expectTypeOf(factory().round(1, "day")).toEqualTypeOf(factory());
+});

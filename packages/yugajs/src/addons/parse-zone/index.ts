@@ -31,10 +31,10 @@ declare module "yugajs" {
            * seconds (`+05:30:15`) or of a day or more is invalid.
            *
            * @example
-           *   yuga.parseZone("2024-01-01T10:00:00+05:00").offset; // "+05:00"
+           *   yuga.parseZone("2024-01-01T10:00:00+05:00").or(null)?.offset; // "+05:00"
            *
            * @example
-           *   yuga.parseZone("2024-01-01 10:00 +0530", "YYYY-MM-DD HH:mm ZZ").offset; // "+05:30"
+           *   yuga.parseZone("2024-01-01 10:00 +0530", "YYYY-MM-DD HH:mm ZZ").or(null)?.offset; // "+05:30"
            */
           parseZone(parsable?: yugaType.Known<Ids>): yugaType.Yuga<Ids>;
           // NOTE: Text and the rest may not be a date.
@@ -65,7 +65,7 @@ type Id = "parseZone" | "locales";
  * import { parseZone } from "yugajs/addons/parse-zone";
  *
  * yuga.with(parseZone);
- * yuga.parseZone("2024-01-01T10:00:00+05:00").offset; // "+05:00"
+ * yuga.parseZone("2024-01-01T10:00:00+05:00").or(null)?.offset; // "+05:00"
  * ```
  *
  * NOTE: There is no `instance.parseZone()`. An instance doesn't keep the string it was parsed from,

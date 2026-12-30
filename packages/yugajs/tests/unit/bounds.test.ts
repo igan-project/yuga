@@ -228,3 +228,17 @@ describe("The end of a unit", () => {
     expect(yuga.utc(NaN).endOf("day").isValid()).toBe(false);
   });
 });
+
+describe("Reasons of bounds (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { bounds } = await import("@/addons/bounds/index.js");
+    const { yuga: core } = await import("@/index.js");
+    const factory = valid(core.with(bounds));
+
+    for (const [made, reason] of <const>[
+      [factory("nope").startOf("day"), "unreadable"],
+      [factory.tz("2024-01-01", "No/Zone").endOf("day"), "unknown-zone"],
+    ])
+      expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});

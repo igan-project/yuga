@@ -705,3 +705,17 @@ describe("Rounding the end of a unit", () => {
     expect(end.floor("month").toISOString()).toBe("2024-05-01T00:00:00.000Z");
   });
 });
+
+describe("Reasons of round (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { round } = await import("@/addons/round/index.js");
+    const { yuga: core } = await import("@/index.js");
+    const factory = valid(core.with(round));
+
+    for (const [made, reason] of <const>[
+      [factory().round(<never>"nope"), "out-of-range"],
+      [factory.tz("2024-01-01", "No/Zone").round("day"), "unknown-zone"],
+    ])
+      expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});

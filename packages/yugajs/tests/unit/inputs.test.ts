@@ -843,3 +843,19 @@ describe("half nanoseconds added to dates", () => {
     }
   });
 });
+
+describe("Reasons of inputs (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { inputs } = await import("@/addons/inputs/index.js");
+    const { yuga: core } = await import("@/index.js");
+    const factory = valid(core.with(inputs));
+
+    for (const [made, reason] of <const>[
+      [factory([Number.NaN]), "unreadable"],
+      [factory(10n ** 30n), "out-of-range"],
+      [factory(Temporal.PlainDate.from("-271821-04-19")), "out-of-range"],
+      [factory.tz([2024], "No/Zone"), "unknown-zone"],
+    ])
+      expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});

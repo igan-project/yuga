@@ -1568,3 +1568,18 @@ describe("set with a day start, around transitions", () => {
     }
   });
 });
+
+describe("Reasons of periods (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { periods } = await import("@/addons/periods/index.js");
+    const { yuga: core } = await import("@/index.js");
+    const factory = valid(core.with(periods));
+
+    for (const [made, reason] of <const>[
+      [factory.periods("2024-01-01", { year: "99-99" }), "unreadable"],
+      [factory.periods("nope", { year: "07-01" }), "unreadable"],
+      [factory.periods(1e20), "out-of-range"],
+    ])
+      expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});

@@ -2846,3 +2846,17 @@ describe("The fields in every calendar", () => {
     expect(fields.map((name) => date[name])).toEqual(fields.map((name) => temporal[name]));
   });
 });
+
+describe("Reasons of chronology (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { chronology } = await import("@/addons/chronology/index.js");
+    const { yuga: core } = await import("@/index.js");
+    const factory = valid(core.with(chronology));
+
+    for (const [made, reason] of <const>[
+      [factory("nope").chronology("hebrew"), "unreadable"],
+      [factory.tz("2024-01-01", "No/Zone").chronology("hebrew"), "unknown-zone"],
+    ])
+      expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});

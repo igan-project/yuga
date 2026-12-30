@@ -1378,3 +1378,17 @@ describe("A holidays function at the end of the range of dates", () => {
     expect(seen).not.toContain(false);
   });
 });
+
+describe("Reasons of business-days (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { businessDays } = await import("@/addons/business-days/index.js");
+    const { yuga: core } = await import("@/index.js");
+    const factory = valid(core.with(businessDays));
+
+    for (const [made, reason] of <const>[
+      [factory().businessAdd(1e12), "out-of-range"],
+      [factory("nope").businessAdd(1), "unreadable"],
+    ])
+      expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});

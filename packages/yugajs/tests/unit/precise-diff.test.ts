@@ -1594,3 +1594,14 @@ describe("an instance without nanoseconds, of an older copy of the library", () 
     expect(old.preciseDiff(start).toISOString()).toBe("P2M1D");
   });
 });
+
+describe("Reasons of precise-diff (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { preciseDiff } = await import("@/addons/precise-diff/index.js");
+    const { yuga: core } = await import("@/index.js");
+    const factory = valid(core.with(preciseDiff));
+
+    for (const [made, reason] of <const>[[factory().preciseDiff("nope"), "unreadable"]])
+      expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});

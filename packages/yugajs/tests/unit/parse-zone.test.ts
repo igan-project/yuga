@@ -611,3 +611,14 @@ describe("nanoseconds of parsed zones", () => {
     );
   });
 });
+
+describe("Reasons of parse-zone (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { parseZone } = await import("@/addons/parse-zone/index.js");
+    const { yuga: core } = await import("@/index.js");
+    const factory = valid(core.with(parseZone));
+
+    for (const [made, reason] of <const>[[factory.parseZone("nope"), "unreadable"]])
+      expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});

@@ -132,10 +132,10 @@ declare module "yugajs" {
            *
            * @example
            *   // NOTE: The UK tax year, from April 6th.
-           *   yuga.periods("2024-05-15", { year: "04-06" }).year; // 2025
+           *   yuga.periods("2024-05-15", { year: "04-06" }).or(null)?.year; // 2025
            *
            * @example
-           *   yuga.periods("2024-08-12", { year: "08-01", month: 11 }).day; // 2 (August 11th is 1)
+           *   yuga.periods("2024-08-12", { year: "08-01", month: 11 }).or(null)?.day; // 2 (August 11th is 1)
            */
           // NOTE: From a date, with starts and a zone written in the code.
           periods<
@@ -378,7 +378,7 @@ type Id = "periods" | "diff" | "format" | "locales" | "setters";
  * import { periods } from "yugajs/addons/periods";
  *
  * const fiscal = yuga.with(periods);
- * fiscal.periods("2024-08-12", { year: "08-01" }).year; // 2025
+ * fiscal.periods("2024-08-12", { year: "08-01" }).or(null)?.year; // 2025
  * ```
  *
  * NOTE: An instance carries its period starts in its chronology (`$k`,

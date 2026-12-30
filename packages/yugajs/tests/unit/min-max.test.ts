@@ -221,3 +221,14 @@ describe("an instance without nanoseconds, of an older copy of the library", () 
     expect(older.median(late, old, late)).toBe(late);
   });
 });
+
+describe("Reasons of min-max (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { minMax } = await import("@/addons/min-max/index.js");
+    const { yuga: core } = await import("@/index.js");
+    const factory = valid(core.with(minMax));
+
+    for (const [made, reason] of <const>[[factory.min("nope", "2024-01-01")!, "unreadable"]])
+      expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});

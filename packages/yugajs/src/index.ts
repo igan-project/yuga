@@ -644,9 +644,9 @@ export class Yuga {
 const prototype: yuga.Mutable = Yuga.prototype;
 
 prototype.or = <yuga.Yuga["or"]>(
-  function (this: yuga.Yuga, fallback: yuga.Yuga | null): yuga.Yuga | null {
+  (<object>function (this: yuga.Yuga, fallback: object | null): object | null {
     return this.$v ? this : fallback;
-  }
+  })
 );
 
 prototype.$isYugaClass = true;
