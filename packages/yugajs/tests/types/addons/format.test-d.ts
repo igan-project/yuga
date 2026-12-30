@@ -4,7 +4,7 @@ import { format } from "yugajs/addons/format";
 import { isLeapYear } from "yugajs/addons/is-leap-year";
 
 const factory = yuga.with(format);
-const day = factory("2024-05-15 10:20");
+const day = factory();
 
 export const texts: string[] = [
   day.format(),
@@ -51,8 +51,8 @@ test("addons/format types, it installs the locales addon", () => {
     Readonly<Record<string, yuga.Locale<"format" | "locales">>>
   >();
   expectTypeOf(factory.en).toEqualTypeOf<yuga.Locale<"format" | "locales">>();
-  expectTypeOf(factory("2024-05-15", { locale: "fr" }).localeName).toEqualTypeOf<string | null>();
-  expectTypeOf(day.localeName).toEqualTypeOf<string | null>();
+  expectTypeOf(factory(factory(), { locale: "fr" }).localeName).toEqualTypeOf<string>();
+  expectTypeOf(day.localeName).toEqualTypeOf<string>();
 });
 
 test("addons/format types, core and a factory with another addon have none of it", () => {
@@ -105,7 +105,7 @@ test("addons/format types, a generic factory or instance that requires the addon
 });
 
 // NOTE: An addon's method has to stay a method, a subclass can't override a property with one.
-declare const Base: new () => ReturnType<typeof factory>;
+declare const Base: new () => yuga.Yuga<"format" | "locales">;
 
 class Sub extends Base {
   override format(template?: string): string {

@@ -8,7 +8,7 @@ export const names: string[] = [
   factory().offsetName(),
   factory().offsetName("short"),
   factory().offsetName("long"),
-  factory.tz("2024-05-15 10:00", "Asia/Tokyo").offsetName("long"),
+  factory.tz(factory(), "Asia/Tokyo").offsetName("long"),
 ];
 
 test("addons/zone-names types, a factory with the addon has it", () => {

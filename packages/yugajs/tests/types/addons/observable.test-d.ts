@@ -82,7 +82,7 @@ test("addons/observable types, the clock emits the factory's instances", () => {
 test("addons/observable types, subscribe keeps the factory through a chain", () => {
   const f = base.with(inputs, observable);
 
-  f.utc([2024, 4, 15])
+  f.utc()
     .startOf("day")
     .add({ days: 1 })
     .subscribe(
@@ -121,4 +121,15 @@ test("addons/observable types, a rule has `observe` only with both addons, in ei
   base.with(recurrence).recurrence("FREQ=DAILY").observe();
   // @ts-expect-error -- the observable addon alone: no rules.
   void base.with(observable).recurrence;
+});
+
+test("addons/observable types, a zone from a `string` variable may be unknown", () => {
+  const zone: string = "Europe/Paris";
+
+  expectTypeOf(yuga.every("minute", { zone }).current).toEqualTypeOf<
+    yugaType.Yuga<"observable" | "bounds"> | yugaType.Yuga.Invalid
+  >();
+  expectTypeOf(yuga.every("minute", { zone: "UTC" }).current).toEqualTypeOf<
+    yugaType.Yuga<"observable" | "bounds">
+  >();
 });

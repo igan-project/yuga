@@ -10,6 +10,10 @@ declare module "yugajs" {
     export interface AddonKinds<Ids extends string> {
       bounds: {
         Yuga: {
+          // NOTE: A unit from a `string` variable may be no unit.
+          startOf<U extends string>(
+            unit: string extends U ? U : never
+          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
           /**
            * The start of a unit in the instance's time zone (`startOf("month")` is the 1st at
            * 00:00).
@@ -31,11 +35,11 @@ declare module "yugajs" {
            * add an hour.
            */
           startOf(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
+
           // NOTE: A unit from a `string` variable may be no unit.
-          startOf<U extends string>(
+          endOf<U extends string>(
             unit: string extends U ? U : never
           ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
-
           /**
            * The end of a unit, the start of the next one minus 1 ns (`endOf("day")` is
            * 23:59:59.999999999), the same as Temporal. `endOf("nanosecond")` is the same moment.
@@ -51,10 +55,6 @@ declare module "yugajs" {
            * @see startOf
            */
           endOf(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
-          // NOTE: A unit from a `string` variable may be no unit.
-          endOf<U extends string>(
-            unit: string extends U ? U : never
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
 
           /**
            * Checks if the instance is before a parsable, with a unit: if the end of the instance's
