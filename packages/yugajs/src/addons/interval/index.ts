@@ -323,7 +323,7 @@ declare module "yugajs" {
           isInterval(value: unknown): value is yuga.Interval.Unchecked<Ids>;
         };
         // oxlint-disable-next-line typescript/no-empty-object-type
-        Recurrence: "recurrence" extends Ids
+        ZonedRecurrence: "recurrence" extends Ids
           ? {
               /**
                * The occurrences in a range as intervals: each starts at the occurrence and lasts
@@ -357,6 +357,30 @@ declare module "yugajs" {
                * into it isn't one, see `intervals()`.
                */
               between(range: Interval, inclusive?: boolean): yugaType.Yuga<Ids>[];
+            }
+          : {};
+        // oxlint-disable-next-line typescript/no-empty-object-type
+        DateRecurrence: "recurrence" extends Ids
+          ? {
+              /**
+               * The occurrences that start in an interval (its start and end), `inclusive` as for
+               * two dates. Without it the interval is half-open, as `contains`: one at its start is
+               * in, one at its end is out. An occurrence that starts before the range and lasts
+               * into it isn't one, see `intervals()`.
+               */
+              between(range: Interval, inclusive?: boolean): yugaType.PlainDate<Ids>[];
+            }
+          : {};
+        // oxlint-disable-next-line typescript/no-empty-object-type
+        DateTimeRecurrence: "recurrence" extends Ids
+          ? {
+              /**
+               * The occurrences that start in an interval (its start and end), `inclusive` as for
+               * two dates. Without it the interval is half-open, as `contains`: one at its start is
+               * in, one at its end is out. An occurrence that starts before the range and lasts
+               * into it isn't one, see `intervals()`.
+               */
+              between(range: Interval, inclusive?: boolean): yugaType.PlainDateTime<Ids>[];
             }
           : {};
       };

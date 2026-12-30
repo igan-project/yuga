@@ -1195,9 +1195,32 @@ declare module "yugajs" {
      * that are the same whatever its factory (its options, the count and the text).
      */
     export type AnyRecurrence = Pick<
-      RecurrenceMembers<string, RecurrenceKind>,
-      "options" | "count" | "toString" | "toJSON" | "humanize"
-    >;
+      RecurrenceMembers<string>,
+      "count" | "toString" | "toJSON" | "humanize"
+    > & {
+      readonly kind: RecurrenceKind;
+      readonly options: Omit<
+        RecurrenceRule<string>,
+        "start" | "until" | "dates" | "exclude" | "overrides"
+      > & {
+        readonly start: RecurrenceAnyValue;
+        readonly until: RecurrenceAnyValue | null;
+        readonly dates: readonly RecurrenceAnyValue[];
+        readonly exclude: readonly RecurrenceAnyValue[];
+        readonly overrides: readonly {
+          readonly date: RecurrenceAnyValue;
+          readonly start: RecurrenceAnyValue;
+          readonly duration: RecurrenceIsoDuration | null;
+        }[];
+      };
+    };
+
+    /**
+     * A date of a rule of any kind and factory.
+     */
+    export type RecurrenceAnyValue =
+      | yugaType.Yuga<string>
+      | Pick<yugaType.PlainDate, "year" | "month" | "day" | "toString">;
 
     /**
      * A rule of a factory with the addons `Ids`: its occurrences are that factory's instances, and
@@ -1207,8 +1230,19 @@ declare module "yugajs" {
       Ids extends string = never,
       K extends RecurrenceKind = RecurrenceKind,
     > = K extends RecurrenceKind
-      ? RecurrenceMembers<Ids, K> & yugaType.Kinds<Ids, "Recurrence">
+      ? RecurrenceMembers<Ids, K> &
+          yugaType.Kinds<Ids, "Recurrence"> &
+          yugaType.Kinds<Ids, RecurrenceKindEntry[K]>
       : never;
+
+    /**
+     * Where an addon adds members to the rules of one kind only (`Recurrence` is for every kind).
+     */
+    export interface RecurrenceKindEntry {
+      zoned: "ZonedRecurrence";
+      date: "DateRecurrence";
+      "date-time": "DateTimeRecurrence";
+    }
 
     export namespace Recurrence {
       /**
@@ -2728,6 +2762,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       let f = frequencies.indexOf(<(typeof frequencies)[number]>name);
 
       if (f < 0) f = frequencyUnits.indexOf(<string>factory.$.unit(frequency));
+      // NOTE: `$day`: a date rule read in a time zone, for `conflicts` (see `$z`).
+      const bound = !!(<{ $day?: boolean }>input).$day;
       // NOTE: RFC 5545 has no rule faster than a day for dates.
       if (f < 0 || ((input.allDay || (<Given>input.start)?.$plain === "date") && f > 3)) fail();
 
@@ -2748,6 +2784,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: A start of another factory takes a chosen locale, as any date given to this one. The
       // rule's own start (`with`, `locale`) keeps its own.
       const locale = (kind || input.start instanceof Yuga ? base : <yugaType.Yuga>factory(base)).$l;
+      const days = bound || kind === "date";
       // NOTE: Every date is in the rule's time zone and locale, to the second (at its start of day in an
       // all-day rule).
       const instance = (given: yugaType.RecurrenceDate<Id>, read = epochOf) => {
@@ -2759,7 +2796,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: RFC 5545 writes the years 0000 to 9999.
         if (date.year < 0 || date.year > 9999) fail("out-of-range");
 
-        return kind === "date" ? date.startOf("day") : date;
+        return days ? date.startOf("day") : date;
       };
       // NOTE: RFC 5545 reads `RDATE`, `EXDATE` and `UNTIL` in the start's time zone: a wall clock (a string
       // without an offset) is read in it, as `yuga.tz(parsable, zone)` does (a gap or overlap resolves
@@ -2808,7 +2845,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: perf, a part that isn't set (nearly all of them) is none. So is a time part of an
         // all-day rule, RFC 5545 3.3.10: "MUST be ignored" with a `DATE` start.
         options[key] = <never>(input[key] == null ||
-        (kind === "date" && (key === "byHour" || key === "byMinute" || key === "bySecond"))
+        (days && (key === "byHour" || key === "byMinute" || key === "bySecond"))
           ? null
           : key === "byDay"
             ? // NOTE: An empty list is no list, as with the other keys.
@@ -2898,7 +2935,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       options.includeStart = !!input.includeStart;
-      options.allDay = kind === "date";
+      options.allDay = days;
       // NOTE: The caps of a Gregorian rule default to the guard of its long cycles (200,000 periods and
       // 2,000,000 days and times), those of a rule in a calendar to 10,000 and 1,000,000. A cap given is
       // used as it is on either, at most 200,000 and 2,000,000, so a query ends within a second (and
@@ -3445,9 +3482,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // `exclude` and `overrides` stay on their occurrences (see `rezoned`).
       $m(
         to: (date: yugaType.Yuga<Id>, keepLocalTime: boolean) => yugaType.Yuga<Id>,
-        keepLocalTime?: boolean
+        keepLocalTime?: boolean,
+        bind?: boolean
       ): Recurrence {
-        if (!this.$r || this.$k === "date") return this;
+        // NOTE: A date rule has no zone to move to, `bind` gives it one (see `$z`).
+        if (!this.$r || (this.$k === "date" && !bind)) return this;
 
         const { start, until, dates, exclude, overrides } = this.$i;
         const keep = !!(keepLocalTime || this.$k);
@@ -3455,11 +3494,23 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const changed = { start: move(start), until: until && move(until), dates: dates.map(move) };
 
         return this.with({
+          ...(bind && <object>{ allDay: false, $day: true }),
           ...changed,
           ...(exclude.length || overrides.length
             ? rezoned(this, changed, to, keep)
             : { exclude: [], overrides: [] }),
         });
+      }
+
+      // NOTE: A rule without a time zone read in one, the same clock times (whole days for dates),
+      // for `conflicts`.
+      $z(zone: string): Recurrence {
+        return this.$m((date) => <yugaType.Yuga<Id>>date.tz(zone, true), true, true);
+      }
+
+      // NOTE: The moment an occurrence arrives, without a zone in the default one (`observe`).
+      $ms(occurrence: yugaType.Yuga<Id>): number {
+        return +(this.$k ? factory(String(occurrence)) : occurrence);
       }
 
       cancel(date: yugaType.Parsable<Id>): Recurrence {
@@ -6393,7 +6444,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
     ));
     // NOTE: A rule of any factory, the same as `isDuration` and `isInterval`.
-    factory.isRecurrence = (value): value is yugaType.Recurrence<Id, "zoned"> => {
+    factory.isRecurrence = (value): value is yugaType.Recurrence<Id> => {
       try {
         return typeof value === "object" && (<RuleBase | null>value)?.$isRecurrenceClass === true;
       } catch {
