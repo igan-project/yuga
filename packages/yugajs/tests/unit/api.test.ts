@@ -2059,6 +2059,30 @@ describe("equals", () => {
     ).toBe(true);
   });
 
+  it("should compare the calendar of a Temporal.ZonedDateTime in equals", () => {
+    const calendared = valid(core.with(calendars));
+    const start = calendared("2024-05-15T10:00:00.000000001");
+    const hebrew = checked(start.chronology("hebrew"));
+
+    for (const calendar of <const>["iso8601", "hebrew", "gregory", "japanese", "islamic-civil"]) {
+      const other = checked(start.chronology(calendar));
+      const zoned = other.toTemporal();
+
+      expect(other.equals(zoned)).toBe(true);
+      expect(start.equals(zoned)).toBe(calendar === "iso8601");
+      expect(other.equals(zoned.withCalendar("buddhist"))).toBe(false);
+      expect(other.equals(zoned.add({ nanoseconds: 1 }))).toBe(false);
+      expect(other.equals(zoned.withTimeZone("Pacific/Marquesas"))).toBe(false);
+    }
+
+    expect(valid(core)(start.valueOf()).equals(hebrew.toTemporal())).toBe(false);
+    expect(checked(core(NaN)).equals(start.toTemporal())).toBe(false);
+
+    const zulu = valid(calendared)("2024-05-15T10:00:00+00:00[UTC]");
+
+    expect(zulu.equals(zulu.toTemporal().withTimeZone("+00:00"))).toBe(true);
+  });
+
   it("should not count the locale, and count the calendar", () => {
     const english = core.with(locales, calendars, conversions);
     const one = checked(english(new Temporal.ZonedDateTime(instant, "UTC")));

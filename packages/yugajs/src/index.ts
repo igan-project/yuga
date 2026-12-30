@@ -543,7 +543,16 @@ export class Yuga {
    * @internal
    */
   equals(that: yuga.Parsable): boolean {
-    const other = <yuga.Yuga>(<object>(isYuga(that) ? that : classOf(this).f(that)));
+    const zoned = that instanceof Temporal.ZonedDateTime;
+
+    // NOTE: The calendar of a `ZonedDateTime` is compared with `toTemporal`'s (ISO for a custom
+    // one). An invalid date has none.
+    if (zoned && that.calendarId !== this.toTemporal()?.calendarId) return false;
+
+    // NOTE: Then it is read as ISO's, every factory reads that one.
+    const other = <yuga.Yuga>(
+      (<object>(isYuga(that) ? that : classOf(this).f(zoned ? that.withCalendar("iso8601") : that)))
+    );
     // NOTE: Different ids can name one zone (links), `Temporal` knows which, the same in every
     // engine that has it.
     const zone = (date: yuga.Yuga) => new Temporal.ZonedDateTime(0n, zoneOf(date));
@@ -552,7 +561,7 @@ export class Yuga {
     return (
       this.$e === other.$e &&
       this.$n === other.$n &&
-      this.$k === other.$k &&
+      (zoned || this.$k === other.$k) &&
       zone(<yuga.Yuga>(<object>this)).equals(zone(other))
     );
   }
@@ -1479,8 +1488,10 @@ declare namespace yuga {
      *
      * @param that - Read the same as `yuga(that)`, a date is taken as it is.
      *
-     *   NOTE: An invalid date equals nothing, itself included. The calendar of a `Temporal` value
-     *   isn't compared: it's read into the factory's.
+     *   The calendar of a `Temporal.ZonedDateTime` is compared with the one of `toTemporal()`, so
+     *   `date.equals(date.toTemporal())` is `true` in every calendar.
+     *
+     *   NOTE: An invalid date equals nothing, itself included.
      */
     equals(that: yuga.Parsable<Ids>): boolean;
 
