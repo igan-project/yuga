@@ -835,6 +835,7 @@ export const render = (
   const files: { [file: string]: string } = {};
   const made: { [tag: string]: true } = {};
   const served: Record<string, string> = {};
+  const bodies: { [tag: string]: string } = {};
 
   for (const tag of [...new Set([...Object.keys(ranges), ...Object.keys(dates)])].toSorted(
     (a, b) => a.split("-").length - b.split("-").length || (a < b ? -1 : 1)
@@ -852,6 +853,14 @@ export const render = (
         .some((name) => name in made)
     )
       continue;
+
+    // NOTE: A pack the same as the one its locale would get without it is no file.
+    const ancestor = chainOf(tag)
+      .slice(1)
+      .find((name) => name in made);
+
+    bodies[tag] = JSON.stringify([lines.toSorted(([a], [b]) => (a < b ? -1 : 1)), date]);
+    if (ancestor && bodies[ancestor] === bodies[tag]) continue;
 
     made[tag] = true;
     served[`${tag}.ts`] = servesOf(tag, chainOf);

@@ -17,7 +17,7 @@ export type DateEngine = (typeof dateEngines)[number];
 
 const time = { hour: "numeric", minute: "2-digit" } as const;
 const full = { year: "numeric", day: "numeric" } as const;
-export const dateOptions: Engine.Options[] = [
+const dateOptions: Engine.Options[] = [
   null,
   { dateStyle: "full" },
   { dateStyle: "long" },
@@ -79,7 +79,7 @@ const dates: number[] = [
 /**
  * Dates none of the patterns were made with, for the check of the packs.
  */
-export const checkDates: number[] = [
+const checkDates: number[] = [
   ...Array.from({ length: 12 }, (_, month) => utc(2031, month + 1, 1, 0, 0, 0)),
   ...Array.from({ length: 12 }, (_, month) => utc(2029, month + 1, 17, 12, 0, 0)),
   ...Array.from({ length: 24 }, (_, hour) => utc(2025, 2, 3 + hour, hour, 3, 9)),
@@ -126,11 +126,11 @@ const usable = (tag: string) => !/^gd(-|$)/.test(tag);
 /**
  * Runs `work` for each tag, in Node.js or in a browser's page.
  */
-const inEngine = async (
+const inEngine = async <Work, Result>(
   engine: DateEngine,
-  list: readonly (readonly [string, unknown])[],
-  work: (args: unknown) => unknown
-): Promise<unknown[]> => {
+  list: readonly (readonly [string, Work])[],
+  work: (args: Work) => Result
+): Promise<(Result | null)[]> => {
   const module = await build();
 
   if (engine === "node") {
@@ -147,17 +147,18 @@ const inEngine = async (
     await page.addScriptTag({
       content: readFileSync(
         new URL(
-          readdirSync(built).find((one) => /engine\.iife\.js$/.test(one))!,
+          readdirSync(built).find((one) => one.endsWith("engine.iife.js"))!,
           built
         ),
         "utf8"
       ),
     });
 
-    const results: unknown[] = [];
+    const results: (Result | null)[] = [];
 
-    // oxlint-disable-next-line no-await-in-loop
-    for (const [, args] of list) results.push(await page.evaluate(work, args));
+    for (const [, args] of list)
+      // oxlint-disable-next-line no-await-in-loop
+      results.push(await page.evaluate(work as (args: object) => Result, args as object));
     return results;
   } finally {
     await browser.close();
@@ -167,7 +168,7 @@ const inEngine = async (
 /**
  * What `engine` writes for every tag, with `records` (a pack's) or with Node.js's patterns alone.
  */
-export const ask = async (
+const ask = async (
   engine: DateEngine,
   checked: number[],
   truths: Truths,
@@ -185,8 +186,8 @@ export const ask = async (
         },
       ] as const
   );
-  const results = await inEngine(engine, list, (args) => {
-    const { yugaDates } = globalThis as unknown as { yugaDates: typeof Engine };
+  const results = await inEngine(engine, list, (args): Answers[string] | null => {
+    const { yugaDates } = globalThis as object as { yugaDates: typeof Engine };
     const {
       locale,
       sets,
@@ -210,23 +211,18 @@ export const ask = async (
     );
   });
 
-  return Object.fromEntries(
-    list.flatMap(([tag], at) => (results[at] ? [[tag, results[at] as Answers[string]]] : []))
-  );
+  return Object.fromEntries(list.flatMap(([tag], at) => (results[at] ? [[tag, results[at]]] : [])));
 };
 
 /**
  * Node.js's patterns and texts for `checked`.
  */
-export const truthsOf = async (checked: number[]): Promise<Truths> => {
-  const list = allTags.filter(usable).map((tag) => [tag, tag] as const);
-  const results = await inEngine("node", list, () => null);
+const truthsOf = async (checked: number[], extra: string[] = []): Promise<Truths> => {
+  const list = [...allTags.filter(usable), ...extra].map((tag) => [tag, tag] as const);
   const module = await build();
 
   return Object.fromEntries(
-    list.map(([tag], at) => {
-      void results[at];
-
+    list.map(([tag]) => {
       const seen = new Set<string>();
 
       return [
@@ -304,7 +300,9 @@ const mapOf = (pairs: [string, string][]): string | undefined => {
  * The `date` record of every tag: a pattern where an engine's text differs and the pattern, with
  * the pack's names, writes Node.js's in every engine asked.
  */
-export const dateRecords = async (): Promise<{
+export const dateRecords = async (
+  chainOf: (tag: string) => string[]
+): Promise<{
   records: { [tag: string]: { [key: string]: string } };
   dropped: { [reason: string]: number };
 }> => {
@@ -370,6 +368,21 @@ export const dateRecords = async (): Promise<{
     if (wanted.length) records[tag] = record;
   }
 
+  // NOTE: A locale with no record of its own takes the one of a locale before it in its chain
+  // where Node.js writes the same patterns for both.
+  for (const [tag, sets] of Object.entries(truths)) {
+    const from = chainOf(tag)
+      .slice(1)
+      .find((name) => records[name]);
+
+    if (
+      !records[tag] &&
+      from &&
+      sets.every(({ key, pattern }) => !records[from]![key] || records[from]![key] === pattern)
+    )
+      records[tag] = { ...records[from] };
+  }
+
   // NOTE: The last word is the engines': a pattern that doesn't write Node.js's text in one of them,
   // with the pack's names, is left out.
   const failed: { [tag: string]: Map<string, string> } = {};
@@ -397,4 +410,55 @@ export const dateRecords = async (): Promise<{
   }
 
   return { records, dropped };
+};
+
+/**
+ * Numbering systems a tag can ask for, checked with its language's patterns.
+ */
+const numbered = ["en", "de", "fr", "ar", "fa", "hi", "ja", "ru"].map((tag) => `${tag}-u-nu-arab`);
+
+/**
+ * What still differs from Node.js in each browser with the packs' records, on dates none of them
+ * were made with.
+ */
+export const checkPacks = async (records: {
+  [tag: string]: { [key: string]: string };
+}): Promise<void> => {
+  const truths = await truthsOf(checkDates, numbered);
+  const all = { ...records };
+
+  for (const tag of numbered) all[tag] = records[tag.split("-u-")[0]!] ?? {};
+  for (const [tag, sets] of Object.entries(truths))
+    for (const set of sets) {
+      const pattern = all[tag]?.[set.key];
+
+      if (pattern) set.pattern = pattern;
+      else delete set.pattern;
+      set.names = {};
+    }
+
+  for (const engine of dateEngines.slice(1).filter((one) => existsSync(file(one)))) {
+    // oxlint-disable-next-line no-await-in-loop
+    const answers = await ask(engine, checkDates, truths, all);
+    const counts: { [reason: string]: number } = {};
+    const add = (reason: string) => (counts[reason] = (counts[reason] ?? 0) + 1);
+    const wrongTags: string[] = [];
+
+    for (const [tag, sets] of Object.entries(truths))
+      for (const { key } of sets) {
+        const answer = answers[tag]?.[key];
+
+        if (!answer) add("not asked: the browser has no data of the locale");
+        else if (all[tag]?.[key]) {
+          add(answer.differs ? "entry, the engine differed" : "entry, the engine already right");
+          if (answer.wrong) {
+            add(`entry still differs: ${answer.reason}`);
+            wrongTags.push(`${tag} ${key} ${answer.wrong}`);
+          }
+        } else if (answer.differs) add("differs, no entry");
+        else add("same without an entry");
+      }
+
+    console.log(engine, counts, wrongTags.slice(0, 6));
+  }
 };

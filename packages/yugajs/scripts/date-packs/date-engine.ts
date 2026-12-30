@@ -40,7 +40,8 @@ const tokens: { [type: string]: string[] } = {
   timeZoneName: ["Z"],
 };
 const named = new Set(["5", "6", "7", "9", "0", "M", "W", "X", "8", "P", "B", "Q", "Z"]);
-const special = new Set([..."1234DEHIJKNOS567890WXGPBQMZF\\"]);
+// cspell:ignore DEHIJKNOS WXGPBQMZF
+const special = new Set("1234DEHIJKNOS567890WXGPBQMZF\\");
 const units = ["year", "month", "day", "hour", "minute", "second"] as const;
 const fieldNames = [
   "weekday",
@@ -63,7 +64,10 @@ const clean = (text: string, locale: string): string =>
  * The format `packText` writes a pattern with, and the pattern's key.
  */
 const prepare = (locale: string, options: Options) => {
-  const settings: Record<string, unknown> = { timeZone: "UTC", ...options };
+  const settings: Record<string, Intl.DateTimeFormatOptions[keyof Intl.DateTimeFormatOptions]> = {
+    timeZone: "UTC",
+    ...options,
+  };
   const fielded = fieldNames.some((name) => settings[name] !== undefined);
 
   if (!fielded) {
@@ -71,7 +75,7 @@ const prepare = (locale: string, options: Options) => {
     settings["timeZoneName"] ??= "short";
   }
 
-  let format = new Intl.DateTimeFormat(locale, settings as Intl.DateTimeFormatOptions);
+  let format = new Intl.DateTimeFormat(locale, settings);
   let resolved = format.resolvedOptions();
   const style = fielded ? keyOf(resolved, options ?? undefined) : ".d";
 
@@ -82,7 +86,7 @@ const prepare = (locale: string, options: Options) => {
   if (style === ".d" && temporal) {
     const modern = Date.UTC(2000, 0, 15, 5);
     const padded = new Intl.DateTimeFormat(locale, {
-      ...(settings as Intl.DateTimeFormatOptions),
+      ...settings,
       hour: "2-digit",
     });
     const text = temporal.Instant.fromEpochMilliseconds(modern)
@@ -96,7 +100,7 @@ const prepare = (locale: string, options: Options) => {
     }
   }
 
-  return { settings: settings as Intl.DateTimeFormatOptions, format, resolved, style };
+  return { settings: settings, format, resolved, style };
 };
 
 /**
@@ -128,6 +132,9 @@ const write = (
     locale
   );
 
+const shape = (list: Intl.DateTimeFormatPart[]): string =>
+  list.map(({ type, value }) => (type === "literal" ? value : type)).join("\u0001");
+
 export const derive = (
   locale: string,
   options: Options,
@@ -138,8 +145,6 @@ export const derive = (
   const result = { key: own.style, texts, names: {} as Truth["names"] };
 
   const parts = dates.map((date) => own.format.formatToParts(date));
-  const shape = (list: Intl.DateTimeFormatPart[]) =>
-    list.map(({ type, value }) => (type === "literal" ? value : type)).join("\u0001");
 
   if (parts.some((list) => shape(list) !== shape(parts[0]!)))
     return { ...result, reason: "parts differ by date" };

@@ -1878,7 +1878,7 @@ describe("Date packs", () => {
     const loaders = rangeLoaders;
     const tags = Object.keys(loaders);
 
-    expect(tags).toHaveLength(288);
+    expect(tags).toHaveLength(289);
 
     const packs = await Promise.all(
       tags.map(async (tag) => [tag, (await loaders[tag]!()).default.range])

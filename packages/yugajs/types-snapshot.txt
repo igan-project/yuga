@@ -1719,6 +1719,7 @@ declare module "yugajs" {
         export interface DatePack extends Pack {
             readonly kind: "date";
             range: RangeRules;
+            date?: RangeRules;
         }
         export interface DurationFormatPack extends Pack {
             readonly kind: "duration";
@@ -2656,6 +2657,7 @@ dist/locale/date/eu.d.ts
 dist/locale/date/fa.d.ts
 dist/locale/date/fi.d.ts
 dist/locale/date/fil.d.ts
+dist/locale/date/fr-BE.d.ts
 dist/locale/date/fr-CA.d.ts
 dist/locale/date/fr-CD.d.ts
 dist/locale/date/fr-CH.d.ts

@@ -152,7 +152,9 @@ export const packText = (
     if (/-u.*-hc-/i.test(locales)) return undefined;
 
     const { timeZoneId: timeZone, calendarId: calendar } = date.toTemporal();
-    const settings: Record<string, unknown> = { timeZone };
+    const settings: Record<string, Intl.DateTimeFormatOptions[keyof Intl.DateTimeFormatOptions]> = {
+      timeZone,
+    };
 
     if (calendar !== "iso8601") settings["calendar"] = calendar;
 
@@ -181,7 +183,7 @@ export const packText = (
         settings["timeZoneName"] ??= "short";
       }
 
-      return new Intl.DateTimeFormat(locales, <Intl.DateTimeFormatOptions>settings);
+      return new Intl.DateTimeFormat(locales, settings);
     });
     const resolved = format.resolvedOptions();
 
@@ -203,7 +205,7 @@ export const packText = (
       time,
       time,
       patterns,
-      <Intl.DateTimeFormatOptions>settings
+      settings
     ).replaceAll("\u202f", " ");
   } catch {
     return undefined;

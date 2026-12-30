@@ -38,7 +38,13 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { dateEngines, dateRecords, probeDates, type DateEngine } from "./date-packs/dates.ts";
+import {
+  dateEngines,
+  checkPacks,
+  dateRecords,
+  probeDates,
+  type DateEngine,
+} from "./date-packs/dates.ts";
 import {
   generate,
   render,
@@ -196,12 +202,34 @@ if (command === "probe") {
     // oxlint-disable-next-line no-await-in-loop
     await probeDates(engine);
   }
+} else if (command === "dates-check") {
+  const { chainOf } = await load();
+  const records = await current("date");
+
+  // NOTE: A tag without a file is served the pack of a locale before it in its chain.
+  for (const tag of tags)
+    records[tag] ??=
+      records[
+        chainOf(tag)
+          .slice(1)
+          .find((name) => name in records) ?? ""
+      ] ?? {};
+  await checkPacks(records);
 } else if (command === "dates") {
   const { chainOf } = await load();
-  const { records, dropped } = await dateRecords();
+  const { records, dropped } = await dateRecords(chainOf);
   const ranges = await current("range");
 
-  for (const tag of tags) ranges[tag] ??= {};
+  // NOTE: A tag without a file takes the ranges its locale was getting.
+  const existing = { ...ranges };
+
+  for (const tag of tags)
+    ranges[tag] ??=
+      existing[
+        chainOf(tag)
+          .slice(1)
+          .find((name) => name in existing) ?? ""
+      ] ?? {};
   save(own, render(ranges, records, chainOf), false);
   console.log("Left to the engine, by reason:", dropped);
 } else

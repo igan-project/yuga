@@ -3436,6 +3436,7 @@ describe("toLocaleString with the native digits of every engine", () => {
   });
 });
 
+// cspell:ignore Janu
 describe("toLocaleString with a date pack's patterns", () => {
   // NOTE: Its own locale name, no other test reads it.
   const pack = <Types.DatePack>{
