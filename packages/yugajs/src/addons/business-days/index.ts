@@ -116,11 +116,19 @@ declare module "yugajs" {
            *   yuga("2024-05-17").or(yuga()).businessAdd(1); // Friday to Monday, 2024-05-20
            */
           businessAdd(n: number, unit?: yuga.Unit): yuga.Yuga<Ids>;
+          businessAdd<U extends string>(
+            n: number,
+            unit: string extends U ? U : never
+          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
 
           /**
            * `businessAdd` of `-n`.
            */
           businessSubtract(n: number, unit?: yuga.Unit): yuga.Yuga<Ids>;
+          businessSubtract<U extends string>(
+            n: number,
+            unit: string extends U ? U : never
+          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
 
           /**
            * The next working day, `businessAdd(1)`.
@@ -511,9 +519,11 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
       return skipped(day) ? this.businessAdd(n + sign) : onDay(moved, day, this);
     };
 
-    prototype.businessSubtract = function (this: Instance, n, unit) {
-      return this.businessAdd(-$.number(n), unit);
-    };
+    prototype.businessSubtract = <typeof prototype.businessSubtract>(
+      function (this: Instance, n: number, unit?: yuga.Unit): yuga.Yuga<Id> {
+        return this.businessAdd(-$.number(n), unit);
+      }
+    );
 
     prototype.nextBusinessDay = function (this: Instance) {
       return this.businessAdd(1);

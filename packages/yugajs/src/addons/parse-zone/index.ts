@@ -36,12 +36,14 @@ declare module "yugajs" {
            * @example
            *   yuga.parseZone("2024-01-01 10:00 +0530", "YYYY-MM-DD HH:mm ZZ").offset; // "+05:30"
            */
+          parseZone(parsable?: yugaType.Known<Ids>): yugaType.Yuga<Ids>;
+          // NOTE: Text and the rest may not be a date.
           parseZone(
-            parsable?: yugaType.Parsable<Ids>,
+            parsable?: yugaType.Parsable<Ids> | yugaType.Yuga.Invalid,
             format?: string | readonly string[],
             locale?: string | boolean,
             strict?: boolean
-          ): yugaType.Yuga<Ids>;
+          ): yugaType.Yuga<Ids> | yugaType.Yuga.Invalid;
         };
       };
     }
@@ -73,73 +75,83 @@ export const parseZone: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, { create }, yuga) => {
     const { $ } = yuga;
 
-    yuga.parseZone = (parsable, format, preset, strict) => {
-      // NOTE: A number is no format, the same as `yuga()`: `Array#map` passes the index and the array.
-      if (typeof format === "number") format = preset = undefined;
+    yuga.parseZone = <typeof yuga.parseZone>(
+      ((
+        parsable?: yugaType.Parsable<Id>,
+        format?: string | readonly string[],
+        preset?: string | boolean,
+        strict?: boolean
+      ) => {
+        // NOTE: A number is no format, the same as `yuga()`: `Array#map` passes the index and the array.
+        if (typeof format === "number") format = preset = undefined;
 
-      if (typeof parsable !== "string")
-        return (<yugaType.Factory<Id | "customParseFormat">>yuga)(
+        if (typeof parsable !== "string")
+          return (<yugaType.Factory<Id | "customParseFormat">>yuga)(
+            parsable,
+            <string>format,
+            <string>preset,
+            strict
+          );
+
+        const config: yugaType.Config = {
           parsable,
-          <string>format,
-          <string>preset,
-          strict
-        );
+          format,
+          locale: typeof preset === "boolean" ? undefined : preset,
+          strict: preset === true || strict,
+        };
+        // NOTE: An RFC 9557 annotation's time zone (`yugajs/addons/iso`), the offset otherwise.
+        let zone = $.zoneOf?.(config);
 
-      const config: yugaType.Config = {
-        parsable,
-        format,
-        locale: typeof preset === "boolean" ? undefined : preset,
-        strict: preset === true || strict,
-      };
-      // NOTE: An RFC 9557 annotation's time zone (`yugajs/addons/iso`), the offset otherwise.
-      let zone = $.zoneOf?.(config);
+        // NOTE: perf, the offset is the one `parse` read (see `yuga.$.offset`), the string is read once.
+        // Without one the wall clock is read in UTC.
+        $.offset = undefined;
 
-      // NOTE: perf, the offset is the one `parse` read (see `yuga.$.offset`), the string is read once.
-      // Without one the wall clock is read in UTC.
-      $.offset = undefined;
-
-      let epoch = $.parse(config, zone ?? "UTC");
-
-      if (!zone) {
-        let text: string | undefined = $.offset;
-
-        // NOTE: `Date` read the string, at the zone it names or in the system's time zone, whose
-        // wall clock is then read in UTC.
-        if (text === "") {
-          const match = DATE_ZONE.exec(parsable.toUpperCase());
-
-          if (!match) epoch -= new Date(epoch).getTimezoneOffset() * 6e4;
-          // NOTE: `EST` is `-05`, one hour less in each zone westward and one more in daylight time.
-          text =
-            match?.[1] ?? (match?.[2] && `-0${5 + "ECMP".indexOf(match[2]) - +(match[3] === "D")}`);
-        }
-
-        // NOTE: `+05`, `+0530` and `+05:30` are time zones, `zone` validates them (an offset with
-        // seconds or of a day or more is unknown, `""`) and makes them canonical (`+00:00` is UTC).
-        // `Z` and names of UTC are after the digits.
-        zone = $.zone({ zone: text && text < "0" ? text : "UTC" });
+        let epoch = $.parse(config, zone ?? "UTC");
 
         if (!zone) {
-          zone = "UTC";
-          epoch = NaN;
-        }
-        // NOTE: Strict parsing formats the result back in the time zone it read the string in (the
-        // `Z` token too), so a string at another offset than UTC is read again at its own.
-        else if (config.strict && zone !== "UTC") epoch = $.parse(config, zone);
-      }
+          let text: string | undefined = $.offset;
 
-      // NOTE: The locale of the config, or the factory's (unknown locales are the factory's too),
-      // and the chronology the string was read in (`yugajs/addons/chronology`).
-      return create(
-        epoch,
-        zone,
-        yuga.$.localeName!(<string>config.locale) ?? yuga.locale(),
-        $.calendar.chronology?.(config),
-        // NOTE: A format's reader leaves them on the config, core reads them from a date and time
-        // string (the same at any offset).
-        format === undefined ? (<yugaType.Yuga>yuga.utc(parsable)).$n : (<{ $n?: number }>config).$n
-      );
-    };
+          // NOTE: `Date` read the string, at the zone it names or in the system's time zone, whose
+          // wall clock is then read in UTC.
+          if (text === "") {
+            const match = DATE_ZONE.exec(parsable.toUpperCase());
+
+            if (!match) epoch -= new Date(epoch).getTimezoneOffset() * 6e4;
+            // NOTE: `EST` is `-05`, one hour less in each zone westward and one more in daylight time.
+            text =
+              match?.[1] ??
+              (match?.[2] && `-0${5 + "ECMP".indexOf(match[2]) - +(match[3] === "D")}`);
+          }
+
+          // NOTE: `+05`, `+0530` and `+05:30` are time zones, `zone` validates them (an offset with
+          // seconds or of a day or more is unknown, `""`) and makes them canonical (`+00:00` is UTC).
+          // `Z` and names of UTC are after the digits.
+          zone = $.zone({ zone: text && text < "0" ? text : "UTC" });
+
+          if (!zone) {
+            zone = "UTC";
+            epoch = NaN;
+          }
+          // NOTE: Strict parsing formats the result back in the time zone it read the string in (the
+          // `Z` token too), so a string at another offset than UTC is read again at its own.
+          else if (config.strict && zone !== "UTC") epoch = $.parse(config, zone);
+        }
+
+        // NOTE: The locale of the config, or the factory's (unknown locales are the factory's too),
+        // and the chronology the string was read in (`yugajs/addons/chronology`).
+        return create(
+          epoch,
+          zone,
+          yuga.$.localeName!(<string>config.locale) ?? yuga.locale(),
+          $.calendar.chronology?.(config),
+          // NOTE: A format's reader leaves them on the config, core reads them from a date and time
+          // string (the same at any offset).
+          format === undefined
+            ? (<yugaType.Yuga>yuga.utc(parsable)).$n
+            : (<{ $n?: number }>config).$n
+        );
+      })
+    );
   },
   [locales]
 );

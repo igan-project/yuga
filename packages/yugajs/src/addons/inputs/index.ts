@@ -207,12 +207,26 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
 
     handlers.set(BigInt, {
       // NOTE: Read as the number it is (out of range is invalid).
-      parse: ({ parsable }, timeZone) => factory.$.parse({ parsable: Number(parsable) }, timeZone),
+      parse(config, timeZone) {
+        const number = Number(config.parsable);
+        const epoch = factory.$.parse({ parsable: number }, timeZone);
+
+        // NOTE: An invalid one is "out-of-range" as a number's, core reads the config for it.
+        if (epoch !== epoch) config.parsable = number;
+
+        return epoch;
+      },
     });
 
     const plain = {
-      parse: (config: yugaType.Config, timeZone: string | undefined) =>
-        parse(factory, config, timeZone),
+      parse(config: yugaType.Config, timeZone: string | undefined) {
+        const epoch = parse(factory, config, timeZone);
+
+        // NOTE: A plain date past the range of dates is "out-of-range", as a number's (above).
+        if (epoch !== epoch) config.parsable = NaN;
+
+        return epoch;
+      },
     };
 
     handlers.set(Temporal.PlainDateTime, plain);

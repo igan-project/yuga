@@ -31,6 +31,10 @@ declare module "yugajs" {
            * add an hour.
            */
           startOf(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
+          // NOTE: A unit from a `string` variable may be no unit.
+          startOf<U extends string>(
+            unit: string extends U ? U : never
+          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
 
           /**
            * The end of a unit, the start of the next one minus 1 ns (`endOf("day")` is
@@ -47,6 +51,10 @@ declare module "yugajs" {
            * @see startOf
            */
           endOf(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
+          // NOTE: A unit from a `string` variable may be no unit.
+          endOf<U extends string>(
+            unit: string extends U ? U : never
+          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
 
           /**
            * Checks if the instance is before a parsable, with a unit: if the end of the instance's

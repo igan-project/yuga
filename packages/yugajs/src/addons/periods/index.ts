@@ -137,11 +137,30 @@ declare module "yugajs" {
            * @example
            *   yuga.periods("2024-08-12", { year: "08-01", month: 11 }).day; // 2 (August 11th is 1)
            */
+          // NOTE: From a date, with starts and a zone written in the code.
+          periods<
+            M extends DayOfMonth = never,
+            W extends DayOfWeek = never,
+            Year extends string = never,
+            Day extends string = never,
+            Zone extends string = never,
+          >(
+            parsable?: yugaType.Known<Ids>,
+            periods?: {
+              year?: string extends Year ? never : Year;
+              month?: number extends M ? never : M;
+              day?: string extends Day ? never : Day;
+              week?: number extends W ? never : W;
+            },
+            options?: yugaType.Options<Ids> & {
+              zone?: string extends Zone ? never : Zone | undefined;
+            }
+          ): yugaType.Yuga<Ids>;
           periods<M extends number = DayOfMonth, W extends number = DayOfWeek>(
-            parsable?: yugaType.Parsable<Ids>,
+            parsable?: yugaType.Parsable<Ids> | yugaType.Yuga.Invalid,
             periods?: yugaType.Periods<M, W>,
             options?: yugaType.Options<Ids>
-          ): yugaType.Yuga<Ids>;
+          ): yugaType.Yuga<Ids> | yugaType.Yuga.Invalid;
         };
         Yuga: {
           /**
@@ -412,8 +431,9 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * An invalid instance in the zone and locale of another (it keeps its chronology, so it is
      * still one with periods).
      */
+    // NOTE: -1 is "unreadable" (see `Yuga#reason`), an invalid instance keeps its own.
     const invalid = (instance: Instance): Instance =>
-      yugaClass.create(NaN, instance.$z, instance.$l, instance.$k);
+      yugaClass.create(NaN, instance.$z, instance.$l, instance.$k, instance.$v ? -1 : instance.$n);
 
     /**
      * The epoch of a time (milliseconds since the start of the day, overflowing) of a custom day
@@ -861,23 +881,32 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
         : this;
     };
 
-    factory.periods = (parsable, starts, options) => {
-      // NOTE: A number is no period starts: `Array#map` passes the index, and the array as options.
-      if (typeof starts === "number") starts = options = undefined;
+    factory.periods = <typeof factory.periods>(
+      ((parsable?: yugaType.Parsable, starts?: yugaType.Periods, options?: yugaType.Options) => {
+        // NOTE: A number is no period starts: `Array#map` passes the index, and the array as options.
+        if (typeof starts === "number") starts = options = undefined;
 
-      const p = starts === undefined ? read({}) : read(starts);
-      const base = <yugaType.Yuga>factory(<yugaType.Parsable>parsable, <yugaType.Options>options);
-      // NOTE: an instance with periods (or a normal one in the ISO calendar) is at its epoch, in the
-      // chronology of the config.
-      const iso = paramsOf(base.$k) || base.$k === "iso8601" || base.$k === "gregory";
-      const result = yugaClass.create(p && iso ? base.$e : NaN, base.$z, base.$l, p?.id, base.$n);
+        const p = starts === undefined ? read({}) : read(starts);
+        const base = <yugaType.Yuga>factory(<yugaType.Parsable>parsable, <yugaType.Options>options);
+        // NOTE: an instance with periods (or a normal one in the ISO calendar) is at its epoch, in the
+        // chronology of the config.
+        const iso = paramsOf(base.$k) || base.$k === "iso8601" || base.$k === "gregory";
+        const isRead = p && iso;
+        const result = yugaClass.create(
+          isRead ? base.$e : NaN,
+          base.$z,
+          base.$l,
+          p?.id,
+          isRead || !base.$v ? base.$n : -1
+        );
 
-      // NOTE: Without the hooks installed (a calendar hook of another addon replaced them) the
-      // fields would be the real ones, which isn't an instance with periods.
-      return !p || !iso || !result.$v || hasCalendar(result)
-        ? result
-        : <WithPeriods>invalid(result);
-    };
+        // NOTE: Without the hooks installed (a calendar hook of another addon replaced them) the
+        // fields would be the real ones, which isn't an instance with periods.
+        return !p || !iso || !result.$v || hasCalendar(result)
+          ? result
+          : <WithPeriods>invalid(result);
+      })
+    );
   },
   [diff, formatAddon, setters]
 );
