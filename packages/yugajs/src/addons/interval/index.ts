@@ -702,126 +702,97 @@ const fromParts = (
   );
 };
 
-// NOTE: The offset at the end of an ISO 8601 time (`Z`, `+02`, `-05:00`), before an RFC 9557
-// annotation if there is one (its first group is the offset), the time zone's annotation
-// (`[Europe/Paris]`, not `[u-ca=hebrew]`) at the start of them, and a date with its year.
-const offsetPattern = /(z|[+-]\d\d(?::?\d\d)?)(?:\[[^[\]]*\])?$/i;
+// NOTE: The offset at the end of an ISO 8601 time (`Z`, `+02`, `-05:00`), without annotations, the
+// time zone's annotation (`[Europe/Paris]`, not `[u-ca=hebrew]`) at the start of them, and a date
+// with its year.
+const offsetPattern = /(?:z|[+-]\d\d(?::?\d\d)?)$/i;
 const zonePattern = /^\[[^\]=]*\]/;
 const fullPattern = /^(?:[+-]\d{6}|\d{4})/;
 
-// NOTE: An end in a shape core reads, whole or short: a date and time or a time alone (groups: the
-// date, the time, the offset) or a date alone (the 4th), then the annotations (the 5th).
+// NOTE: An end in a shape core reads, whole or short: a date, a date and time or a time alone, then
+// annotations.
 const endPattern =
-  /^(?:(?:((?:[+-]\d{6}|\d{4})-\d\d-\d\d|(?:-?\d\d-)?\d\d)[t ]|(?=\d\d:))(\d\d(?::\d\d(?::\d\d(?:\.\d+)?)?)?)(z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?|((?:[+-]\d{6}|\d{4})-\d\d-\d\d|(?:-?\d\d-)?\d\d))((?:\[[^[\]]*\])*)$/i;
+  /^(?:(?:(?:[+-]\d{6}|\d{4}|(?:-?\d\d)?)-)?(?:\d\d-)?\d\d(?:[t ](?=\d)|(?![^[]))|(?=\d\d:))(?:\d\d(?::\d\d(?::\d\d(?:\.\d+)?)?)?(?:z|[+-]\d\d:?\d\d)?)?(?:\[[^[\]]*\])*$/i;
+
+/**
+ * A date or time, and its RFC 9557 annotations (`[America/Toronto][u-ca=hebrew]`, `""` without). A
+ * zone's name is not searched for a `T`, a `:` or an offset.
+ */
+const annotated = (text: string): [local: string, annotations: string] => {
+  const open = text.indexOf("[");
+
+  return open < 0 ? [text, ""] : [text.slice(0, open), text.slice(open)];
+};
 
 // NOTE: The date and the time are apart by a `T` or a space, the same as core's parsing.
 const dateAndTime = (text: string): [date: string, time?: string] =>
   <[string, string?]>text.split(/[t ]/i);
 
-// NOTE: The date's parts an end leaves out, from the left of the start's.
-const fromLeft = (date: string, end: string): string =>
-  date.slice(0, date.length - end.length) + end;
-
-/**
- * An end in another shape than `endPattern`'s (the loose forms of `yugajs/addons/lenient-parse`): a
- * full one is read as written, a short one has the start's date from the left, and the start's time
- * and offset when it has none.
- */
-const completeLoose = (start: string, end: string): string => {
-  if (fullPattern.test(end)) return end;
-
-  const [date, time] = dateAndTime(start);
-  // NOTE: A time alone (`12:00`) has no date, a date alone (`17`, `05-17`) has the start's time.
-  let [endDate, endTime = time] = <[string, string?]>(
-    (/[t ]/i.test(end) || !end.includes(":") ? dateAndTime(end) : ["", end])
-  );
-
-  if (endTime && time) {
-    // NOTE: The offset goes before the end's annotation.
-    const note = endTime.indexOf("[");
-    const clock = note < 0 ? endTime : endTime.slice(0, note);
-
-    if (!offsetPattern.test(clock)) {
-      endTime =
-        clock + (offsetPattern.exec(time)?.[1] ?? "") + (note < 0 ? "" : endTime.slice(note));
-    }
-  }
-
-  return fromLeft(date, endDate) + (endTime ? `T${endTime}` : "");
-};
-
 /**
  * The end of an ISO 8601 interval with its missing parts from the start: the date's from the left
  * (`2024-05-15/17` is the 17th), a short one's time when it has none, and, without an offset or a
- * time zone of its own, the start's (and its calendar).
+ * time zone of its own, the start's (and its calendar). An end in another shape than `endPattern`'s
+ * (the loose forms of `yugajs/addons/lenient-parse`) takes no zone or calendar, and a full one is
+ * read as written.
  *
  * NOTE: With the start's time zone, the start's offset is only preferred: `second` has none, for an
  * end where the zone doesn't have it (across a clock change).
  */
 const complete = (start: string, end: string): [first: string, second?: string] => {
-  const match = endPattern.exec(end);
+  const iso = endPattern.test(end);
+  const full = fullPattern.test(end);
 
-  if (!match) return [completeLoose(start, end)];
+  if (full && !iso) return [end];
 
-  const [, datePart, ownTime, ownOffset, dateAlone, note] = <string[]>(<unknown>match);
-  const endDate = datePart || dateAlone || "";
-  const full = fullPattern.test(endDate);
+  const [local, startNote] = annotated(start);
+  const [date, time] = dateAndTime(local);
+  const offset = offsetPattern.exec(time ?? "")?.[0] ?? "";
+  // NOTE: The annotations of another shape stay in its time.
+  const [clock, note] = iso ? annotated(end) : [end, ""];
+  // NOTE: A time alone (`12:00`) has no date, a date alone (`17`, `05-17`) has no time.
+  const [endDate, endTime] = <[string, string?]>(
+    (/[t ]/i.test(clock) || !clock.includes(":") ? dateAndTime(clock) : ["", clock])
+  );
+  // NOTE: The date's parts an end leaves out are the start's, from the left.
+  const head = full ? endDate : date.slice(0, date.length - endDate.length) + endDate;
+
+  if (!iso) {
+    let rest = endTime ?? time;
+
+    if (rest && time) {
+      // NOTE: The offset goes before the end's annotation.
+      const [own, after] = annotated(rest);
+
+      if (!offsetPattern.test(own)) rest = own + offset + after;
+    }
+
+    return [head + (rest ? `T${rest}` : "")];
+  }
 
   // NOTE: A start that isn't ISO 8601 (RFC 2822) has nothing to give a full end.
   if (full && !fullPattern.test(start)) return [end];
+  if (endTime && offsetPattern.test(endTime)) return [`${head}T${endTime}${note}`];
 
-  // NOTE: A zone's name is not searched for a `T`, a `:` or an offset.
-  const open = start.indexOf("[");
-  const startNote = open < 0 ? "" : start.slice(open);
-  const [date, time] = dateAndTime(open < 0 ? start : start.slice(0, open));
-  const head = full ? endDate : fromLeft(date, endDate);
-  const zoned = zonePattern.test(note!);
+  const zoned = zonePattern.test(note);
   const zone = zonePattern.exec(startNote)?.[0];
-  const notes = zoned ? note! : note ? (zone ?? "") + note : startNote;
+  const notes = zoned ? note : note ? (zone ?? "") + note : startNote;
   // NOTE: A full date alone is its midnight, a short one has the start's time.
-  const clock = ownTime || (full ? "00:00" : time);
+  const wallTime = endTime ?? (full ? "00" : time?.replace(offsetPattern, ""));
 
-  if (clock === undefined) return [head + notes];
-  if (ownOffset) return [`${head}T${clock}${ownOffset}${note}`];
+  if (wallTime === undefined) return [head + notes];
 
-  const local = clock.replace(offsetPattern, "");
   // NOTE: Core reads an hour alone without an offset only.
-  const wall = `${head}T${local.length === 2 ? `${local}:00` : local}`;
-
-  if (zoned) return [wall + note];
-
-  const offset = offsetPattern.exec(time ?? "")?.[1] ?? "";
+  const wall = `${head}T${wallTime.length === 2 ? `${wallTime}:00` : wallTime}`;
+  const inherited = zoned ? "" : offset;
 
   // NOTE: A full end with nothing to take is read as written.
-  if (full && !offset && !notes) return [end];
+  if (full && !inherited && !notes) return [end];
 
   return [
-    wall + offset + notes,
+    wall + inherited + notes,
     // NOTE: `Z` is the time itself, not the zone's offset.
-    zone && offset.length > 1 ? wall + notes : undefined,
+    zone && inherited.length > 1 ? wall + notes : undefined,
   ];
-};
-
-/**
- * The two sides of the `/` of an interval, `null` without exactly one. A `/` in an annotation
- * (`[Europe/Paris]`), where the next bracket is a `]`, is not it.
- */
-const sides = (text: string): [start: string, end: string] | null => {
-  let inside = false;
-  let separator = -1;
-
-  // NOTE: From the end, one pass (a lookahead for the `]` is quadratic on hostile text).
-  for (let index = text.length; index--;) {
-    const char = text[index];
-
-    if (char === "]" || char === "[") inside = char === "]";
-    else if (char === "/" && !inside) {
-      if (separator >= 0) return null;
-      separator = index;
-    }
-  }
-
-  return separator < 0 ? null : [text.slice(0, separator), text.slice(separator + 1)];
 };
 
 const isDuration = (part: string): boolean => {
@@ -835,12 +806,9 @@ const isDuration = (part: string): boolean => {
  * An ISO 8601 interval, `start/end`, `start/duration` or `duration/end`.
  */
 const fromISO = (text: string, factory: Factory): Interval => {
-  const parts = sides(text);
+  const [start, end, extra] = <[string, string?, string?]>text.split(/\/(?![^[\]]{0,99}\])/);
 
-  if (!parts) return fromParts(factory, null, null);
-
-  const [start, end] = parts;
-
+  if (end === undefined || extra !== undefined) return fromParts(factory, null, null);
   if (isDuration(start)) return fromParts(factory, undefined, end, start);
   if (isDuration(end)) return fromParts(factory, start, undefined, end);
 
