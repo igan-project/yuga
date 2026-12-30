@@ -323,6 +323,13 @@ const localeStrings = (tag: string): Entry[] =>
         () => yuga.utc(instant).toLocaleString(tag, options),
       ])
     ),
+    // NOTE: Before the Gregorian calendar (Node.js's `Temporal` writes the Julian day), and a day and
+    // an hour alone (CLDR's thin space of Traditional Chinese).
+    ["date old default", () => yuga.utc("1500-05-15T15:06:07Z").toLocaleString(tag)],
+    [
+      "date noon day-hour",
+      () => yuga.utc(instants.noon).toLocaleString(tag, { day: "numeric", hour: "numeric" }),
+    ],
     ...durationStyles.flatMap((style): [string, () => Sample][] => [
       [`duration ${style}`, () => yuga.duration(longSpans[1]).toLocaleString(tag, { style })],
       [`negative ${style}`, () => yuga.duration(longSpans.at(-1)).toLocaleString(tag, { style })],
