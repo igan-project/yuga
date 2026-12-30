@@ -2989,7 +2989,7 @@ describe("ISO strings with an RFC 9557 annotation (#279)", () => {
     useSystemZone("America/New_York");
 
     expect(yuga.interval("2024-05-15T10:00:00[Zulu]/12:00").toISOString()).toBe(
-      yuga.interval("2024-05-15T10:00:00[Zulu]/2024-05-15T12:00:00-04:00").toISOString()
+      "2024-05-15T10:00:00.000Z/2024-05-15T12:00:00.000Z"
     );
   });
 });
@@ -3619,12 +3619,17 @@ describe("interval surviving mutants", () => {
     });
 
     // NOTE: Temporal rejects an offset the time zone doesn't have at that time, the same as here.
-    it("should keep the annotation of the end, whose offset must fit", () => {
+    it("should read an end with its own time zone in that zone", () => {
       expect(() => Temporal.ZonedDateTime.from("2024-05-17T12:00+02:00[Japan]")).toThrow(
         RangeError
       );
       expect(() => Temporal.ZonedDateTime.from("2024-05-17T12:00+09:00[Japan]")).not.toThrow();
-      expect(yuga.interval("2024-05-15T10:00:00+02:00/17T12:00[Japan]").isValid()).toBe(false);
+      expect(yuga.interval("2024-05-15T10:00:00+02:00/17T12:00[Japan]").toISOString()).toBe(
+        "2024-05-15T08:00:00.000Z/2024-05-17T03:00:00.000Z"
+      );
+      expect(yuga.interval("2024-05-15T10:00:00+02:00/17T12:00+02:00[Japan]").isValid()).toBe(
+        false
+      );
       expect(yuga.interval("2024-05-15T10:00:00+09:00/17T12:00[Japan]").toISOString()).toBe(
         "2024-05-15T01:00:00.000Z/2024-05-17T03:00:00.000Z"
       );
@@ -4359,6 +4364,60 @@ describe("An interval's text", () => {
     expect(asValid(yuga.interval("2024-05-15[America/Toronto]/17")).toString()).toBe(
       "2024-05-15T00:00:00-04:00[America/Toronto]/2024-05-17T00:00:00-04:00[America/Toronto]"
     );
+  });
+
+  it("should read an end without an offset or zone in the start's, short or full", () => {
+    const start = "2024-05-15T10:00:00+02:00[Europe/Paris]";
+    const paris = `${start}/2024-05-16T12:00:00+02:00[Europe/Paris]`;
+
+    for (const form of [
+      "2024-05-15T10:00[Europe/Paris]/16T12:00",
+      "2024-05-15T10:00[Europe/Paris]/2024-05-16T12:00",
+      `${start}/16T12:00`,
+      `${start}/2024-05-16 12:00`,
+    ])
+      expect([form, yuga.interval(form).or(null)?.toString()]).toEqual([form, paris]);
+
+    expect(yuga.interval("2024-05-15T10:00[Europe/Paris]/12:00").or(null)?.toString()).toBe(
+      `${start}/2024-05-15T12:00:00+02:00[Europe/Paris]`
+    );
+    expect(yuga.interval("2024-05-15T10:00+09:00/2024-05-15T12:00").toISOString()).toBe(
+      "2024-05-15T01:00:00.000Z/2024-05-15T03:00:00.000Z"
+    );
+    expect(yuga.interval("2024-05-15T10:00Z[Europe/Paris]/2024-05-15T12:00").toISOString()).toBe(
+      "2024-05-15T10:00:00.000Z/2024-05-15T12:00:00.000Z"
+    );
+    // NOTE: An end's own offset or zone is kept.
+    for (const end of ["12:00+01:00", "2024-05-15T12:00+01:00", "12:00[Africa/Lagos]"])
+      expect([end, yuga.interval(`${start}/${end}`).toISOString()]).toEqual([
+        end,
+        "2024-05-15T08:00:00.000Z/2024-05-15T11:00:00.000Z",
+      ]);
+  });
+
+  it("should take the zone's offset at the end across a clock change", () => {
+    const start = "2024-11-02T10:00:00-04:00[America/New_York]";
+
+    for (const end of ["03T12:00", "2024-11-03T12:00"])
+      expect(yuga.interval(`${start}/${end}`).or(null)?.toString()).toBe(
+        `${start}/2024-11-03T12:00:00-05:00[America/New_York]`
+      );
+
+    // NOTE: In the repeated hour, the start's offset where the zone has it then.
+    const second = "2024-11-03T01:00:00-05:00[America/New_York]";
+
+    expect(yuga.interval(`${second}/01:30`).or(null)?.toString()).toBe(
+      `${second}/2024-11-03T01:30:00-05:00[America/New_York]`
+    );
+  });
+
+  it("should give an end without a calendar the start's", () => {
+    const start = "2024-05-15T10:00:00+02:00[Europe/Paris][u-ca=hebrew]";
+
+    for (const end of ["12:00", "2024-05-15T12:00"])
+      expect(yuga.interval(`${start}/${end}`).or(null)?.toString()).toBe(
+        `${start}/2024-05-15T12:00:00+02:00[Europe/Paris][u-ca=hebrew]`
+      );
   });
 
   it("should need chronology to read another calendar", () => {
