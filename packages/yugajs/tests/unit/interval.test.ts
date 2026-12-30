@@ -4283,7 +4283,7 @@ describe("An interval's text", () => {
 
     expect([exact(read.start), exact(read.end)]).toEqual([exact(value.start), exact(value.end)]);
     expect(read.toString()).toBe(value.toString());
-    expect(asValid(yuga.interval(<string>value.toJSON())).toString()).toBe(value.toString());
+    expect(asValid(yuga.interval(value.toJSON())).toString()).toBe(value.toString());
   });
 
   it("should keep slashes in zone names, and move an end of another zone into the start's", () => {
