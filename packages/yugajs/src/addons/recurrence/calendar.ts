@@ -204,7 +204,7 @@ export const calendarOf = (
 
         for (let day = from; day < to && months.length < 400;) {
           const month = at(day);
-          const code = month.monthCode!;
+          const code = month.monthCode;
           const length = month.daysInMonth;
 
           months.push({

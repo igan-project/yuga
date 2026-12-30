@@ -1229,7 +1229,7 @@ const write = (
  * whatever its chronology, the same as `toString`'s.
  */
 const isoOf = (end: yugaType.Yuga<Id>): string =>
-  end.toTemporal()!.toString({
+  end.toTemporal().toString({
     fractionalSecondDigits: 3,
     timeZoneName: "never",
     calendarName: "never",

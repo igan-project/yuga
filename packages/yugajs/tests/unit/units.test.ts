@@ -673,7 +673,7 @@ describe("ISO weeks and quarters (Moment.js)", () => {
 
       expect(instance.weekOfYear).toBe(zoned.weekOfYear);
       expect(instance.quarter).toBe(Math.ceil(zoned.month / 3));
-      expect(instance.set("weekOfYear", 10).toTemporal()!.weekOfYear).toBe(10);
+      expect(instance.set("weekOfYear", 10).toTemporal().weekOfYear).toBe(10);
       expect(instance.set("weekOfYear", 10).dayOfWeek).toBe(instance.dayOfWeek);
     }
   );
@@ -806,12 +806,12 @@ describe("Ends of the range", () => {
       instance.hour,
       instance.minute,
     ]).toEqual([
-      temporal!.year,
-      temporal!.month,
-      temporal!.day,
-      temporal!.dayOfWeek % 7,
-      temporal!.hour,
-      temporal!.minute,
+      temporal.year,
+      temporal.month,
+      temporal.day,
+      temporal.dayOfWeek % 7,
+      temporal.hour,
+      temporal.minute,
     ]);
   });
 });
@@ -847,7 +847,7 @@ describe("Fields", () => {
     expect(date.quarter).toBe(Math.ceil(temporal.month / 3));
     expect(date.calendarId).toBe("iso8601");
     // NOTE: Temporal rounds the offset to minutes where a zone's local mean time has seconds.
-    expect(date.offset!.slice(0, 6)).toBe(temporal.offset.slice(0, 6));
+    expect(date.offset.slice(0, 6)).toBe(temporal.offset.slice(0, 6));
   });
 
   it("should be NaN and null for an invalid date", () => {

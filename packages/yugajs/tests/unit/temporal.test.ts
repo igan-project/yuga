@@ -100,26 +100,26 @@ const roundTrips = (epoch: number, zone: string) => {
   const expected = at(epoch, zone);
   const zoned = instance.toTemporal();
 
-  expect(zoned!.equals(expected)).toBe(true);
-  expect(zoned!.equals(instance.toTemporal()!)).toBe(true);
-  expect(zoned!.equals(instance.$T!)).toBe(true);
+  expect(zoned.equals(expected)).toBe(true);
+  expect(zoned.equals(instance.toTemporal())).toBe(true);
+  expect(zoned.equals(instance.$T!)).toBe(true);
   expect(+yuga(zoned)).toBe(epoch);
   expect(yuga(zoned).$z).toBe(expected.timeZoneId);
 
   const instant = instance.toInstant();
 
-  expect(instant!.equals(expected.toInstant())).toBe(true);
+  expect(instant.equals(expected.toInstant())).toBe(true);
   expect(+yuga(instant)).toBe(epoch);
-  expect(yuga(instant, { zone }).toTemporal()!.equals(expected)).toBe(true);
+  expect(yuga(instant, { zone }).toTemporal().equals(expected)).toBe(true);
 
   const date = instance.toPlainDate();
 
-  expect(date!.equals(expected.toPlainDate())).toBe(true);
-  expect(instance.format("YYYY-MM-DD")).toBe(date!.toString());
+  expect(date.equals(expected.toPlainDate())).toBe(true);
+  expect(instance.format("YYYY-MM-DD")).toBe(date.toString());
   // NOTE: The start of the first day can be before the range.
   expect(+yuga(date, { zone })).toBe(epochOr(() => expected.startOfDay()));
 
-  const wall = zoned!.toPlainDateTime();
+  const wall = zoned.toPlainDateTime();
 
   expect(+yuga.tz(wall, zone)).toBe(wall.toZonedDateTime(zone).epochMilliseconds);
 };
@@ -153,7 +153,7 @@ const convertsTo = (epoch: number, zone: string) => {
  */
 const keepsTheLocalTime = (epoch: number, zone: string) => {
   const source = yuga(epoch, { zone: "Asia/Tokyo" });
-  const wall = source.toTemporal()!.toPlainDateTime();
+  const wall = source.toTemporal().toPlainDateTime();
   const instance = source.tz(zone, true);
 
   // NOTE: The wall clock of the edges of the range can be out of the range in another zone.
@@ -656,17 +656,15 @@ describe("Conversions", () => {
   it("should keep the date in the instance's time zone", () => {
     const epoch = Date.UTC(2024, 4, 15, 22);
 
-    expect(yuga(epoch).toPlainDate()!.toString()).toBe(
+    expect(yuga(epoch).toPlainDate().toString()).toBe(
       Temporal.Instant.fromEpochMilliseconds(epoch)
         .toZonedDateTimeISO(Temporal.Now.timeZoneId())
         .toPlainDate()
         .toString()
     );
-    expect(yuga(epoch, { zone: "Asia/Tokyo" }).toPlainDate()!.toString()).toBe("2024-05-16");
-    expect(yuga(epoch, { zone: "Pacific/Kiritimati" }).toPlainDate()!.toString()).toBe(
-      "2024-05-16"
-    );
-    expect(yuga(epoch, { zone: "Etc/GMT+12" }).toPlainDate()!.toString()).toBe("2024-05-15");
+    expect(yuga(epoch, { zone: "Asia/Tokyo" }).toPlainDate().toString()).toBe("2024-05-16");
+    expect(yuga(epoch, { zone: "Pacific/Kiritimati" }).toPlainDate().toString()).toBe("2024-05-16");
+    expect(yuga(epoch, { zone: "Etc/GMT+12" }).toPlainDate().toString()).toBe("2024-05-15");
   });
 
   it("should be null when invalid", () => {
@@ -684,11 +682,11 @@ describe("Conversions", () => {
   });
 
   it("should convert the edges of the range", () => {
-    expect(yuga(8.64e15, { utc: true }).toTemporal()!.toString()).toBe(
+    expect(yuga(8.64e15, { utc: true }).toTemporal().toString()).toBe(
       "+275760-09-13T00:00:00+00:00[UTC]"
     );
-    expect(yuga(-8.64e15, { utc: true }).toInstant()!.toString()).toBe("-271821-04-20T00:00:00Z");
-    expect(yuga(8.64e15, { utc: true }).toPlainDate()!.toString()).toBe("+275760-09-13");
+    expect(yuga(-8.64e15, { utc: true }).toInstant().toString()).toBe("-271821-04-20T00:00:00Z");
+    expect(yuga(8.64e15, { utc: true }).toPlainDate().toString()).toBe("+275760-09-13");
   });
 });
 
@@ -756,7 +754,7 @@ describe("Time zone conversions", () => {
     // NOTE: Kiritimati was -10:40 until 1979, `Z` rounds it the same as Day.js.
     const kiritimati = yuga(Date.UTC(1978, 0, 1), { zone: "Pacific/Kiritimati" });
 
-    expect(kiritimati.toTemporal()!.offset).toBe("-10:40");
+    expect(kiritimati.toTemporal().offset).toBe("-10:40");
     expect(kiritimati.offset).toBe("-10:40");
     expect(kiritimati.format("Z")).toBe("-10:45");
     expect(kiritimati.hour).toBe(13);
@@ -886,7 +884,7 @@ describe("UTC and local", () => {
     expect(instance.$z).toBe("UTC");
     expect(instance.offset).toBe("+00:00");
     expect(instance.format()).toBe("2024-05-15T14:20:00Z");
-    expect(instance.toTemporal()!.timeZoneId).toBe("UTC");
+    expect(instance.toTemporal().timeZoneId).toBe("UTC");
     expect(instance.tz("UTC").$e).toBe(instance.$e);
   });
 });
@@ -1088,7 +1086,7 @@ describe("Fast paths", () => {
     for (const epoch of epochs) {
       for (const instance of instancesOf(epoch)) {
         const exact = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(
-          instance.timeZoneId!
+          instance.timeZoneId
         ).offsetNanoseconds;
         // NOTE: The system's time zone reads the offset off `Date`, which truncates one in seconds
         // to minutes (Los Angeles's local mean time, -07:52:58, is -07:52), then both are rounded
@@ -1105,7 +1103,7 @@ describe("Fast paths", () => {
     for (const epoch of epochs) {
       for (const instance of instancesOf(epoch).filter(({ $z }) => $z)) {
         const zoned = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(
-          instance.timeZoneId!
+          instance.timeZoneId
         );
         // NOTE: From Temporal's fields, a `Date` shifted by the offset can leave its range.
         const weekday = "MonTueWedThuFriSatSun".slice(zoned.dayOfWeek * 3 - 3, zoned.dayOfWeek * 3);
@@ -1164,8 +1162,8 @@ describe("Other calendars", () => {
   it("should keep the ISO calendar for zoned date times of other calendars", () => {
     const instance = yuga(zoned.withCalendar("hebrew"));
 
-    expect(instance.toTemporal()!.calendarId).toBe("iso8601");
-    expect(instance.toTemporal()!.equals(zoned)).toBe(true);
+    expect(instance.toTemporal().calendarId).toBe("iso8601");
+    expect(instance.toTemporal().equals(zoned)).toBe(true);
     expect(instance.diff("2024-01-01", "M", { exact: true })).toBeCloseTo(
       yuga(zoned).diff("2024-01-01", "M", { exact: true })
     );
@@ -1174,7 +1172,7 @@ describe("Other calendars", () => {
   it("should keep the sub-millisecond part of zoned date times", () => {
     const precise = zoned.add({ microseconds: 789, nanoseconds: 12 });
 
-    expect(yuga(precise).toTemporal()!.equals(precise)).toBe(true);
+    expect(yuga(precise).toTemporal().equals(precise)).toBe(true);
   });
 });
 
@@ -1234,7 +1232,7 @@ describe("offsets of several time zones in turn", () => {
   });
 });
 
-const exact = (instance: Types.Yuga) => instance.toTemporal()!.epochNanoseconds;
+const exact = (instance: Types.Yuga) => instance.toTemporal().epochNanoseconds;
 
 describe("Nanoseconds", () => {
   const nano = base.with(bounds, get, iso);
@@ -1298,7 +1296,7 @@ describe("Nanoseconds", () => {
   it("should read and give back Temporal values as they are", () => {
     const zoned = Temporal.ZonedDateTime.from("1969-07-20T20:17:40.000000001+00:00[UTC]");
 
-    expect(nano(zoned).toTemporal()!.equals(zoned)).toBe(true);
+    expect(nano(zoned).toTemporal().equals(zoned)).toBe(true);
     expect(exact(nano(zoned.toInstant()))).toBe(zoned.epochNanoseconds);
   });
 

@@ -1344,7 +1344,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // month the year lacks is the one Temporal's `"constrain"` takes, Adar (`M06`) for Adar I.
     settingsOf(factory.$)["monthCode"] = (first, value, values, reject) => {
       const code = String(value);
-      const id = first.calendarId!;
+      const id = first.calendarId;
       const common = reject
         ? ""
         : id === "hebrew"

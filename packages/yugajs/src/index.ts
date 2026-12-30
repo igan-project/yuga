@@ -269,7 +269,7 @@ const initializeFrom = (instance: Writable, config: yuga.Config): void => {
 
   // NOTE: Why it's invalid is kept apart, valid instances have no slot for it.
   if (instance.$e !== instance.$e) {
-    blame(<yuga.Yuga>(<unknown>instance), reasonOf(config, zone), parsable);
+    blame(instance, reasonOf(config, zone), parsable);
   }
   // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`),
   // else a date's own, unless the factory's was chosen.
@@ -549,7 +549,7 @@ export class Yuga {
     // NOTE: Instances are immutable, a clone has the same caches.
     instance.$h = (<Writable>(<yuga.Yuga>this)).$h;
 
-    return blame(<yuga.Yuga>instance, "unreadable", <yuga.Yuga>(<unknown>this));
+    return blame(instance, "unreadable", this);
   }
 
   // NOTE: perf, numbers pay one `typeof`, objects go through `shiftBy`.
@@ -671,7 +671,7 @@ try {
     ] = function (this: yuga.Yuga) {
       const [y, M, D, h, m, s, ms] = fieldsOf(this);
 
-      return `Yuga<${this.$v ? `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}.${pad(ms!, 3)}${finer(this, this.offset!)}` : "Invalid Date"} ${zoneOf(this)}>`;
+      return `Yuga<${this.$v ? `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}.${pad(ms!, 3)}${finer(this, this.offset)}` : "Invalid Date"} ${zoneOf(this)}>`;
     };
 } catch {}
 

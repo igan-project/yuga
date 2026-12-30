@@ -2070,7 +2070,7 @@ describe("nanoseconds of a long duration", () => {
       const moved = nano.utc(0).add(value);
 
       expect(value.toISOString()).toBe(text);
-      expect(moved.toTemporal()!.epochNanoseconds).toBe(
+      expect(moved.toTemporal().epochNanoseconds).toBe(
         Temporal.Duration.from(text).total("nanoseconds") === 0
           ? 0n
           : BigInt(text.replace(/[^-\d]/g, ""))
@@ -2225,7 +2225,7 @@ describe("durations against bigint nanoseconds", () => {
 
   const same = (result: yugaType.Duration<"duration">, value: bigint): void => {
     expect(read(result.toISOString())).toBe(value);
-    expect(read(result.toJSON()!)).toBe(value);
+    expect(read(result.toJSON())).toBe(value);
     expect(read(nano.duration(result.toISOString()).toISOString())).toBe(value);
     expect(read(result.clone().locale("fr").toISOString())).toBe(value);
 
@@ -2263,8 +2263,8 @@ describe("durations against bigint nanoseconds", () => {
   test.prop([made], { numRuns: 500 })("should move a date exactly", ([value, span]) => {
     const start = nano.utc(0);
 
-    expect(start.add(span).toInstant()!.epochNanoseconds).toBe(value);
-    expect(start.subtract(span).toInstant()!.epochNanoseconds).toBe(-value);
+    expect(start.add(span).toInstant().epochNanoseconds).toBe(value);
+    expect(start.subtract(span).toInstant().epochNanoseconds).toBe(-value);
   });
 });
 
@@ -2399,7 +2399,7 @@ describe("Invalid durations", () => {
     ["text that isn't a duration", () => factory.duration("nope"), "unreadable"],
     ["NaN", () => factory.duration(Number.NaN), "unreadable"],
     ["a part that is NaN", () => factory.duration({ days: Number.NaN }), "unreadable"],
-    ["an unknown unit", () => factory.duration(1, <never>"dayz"), "unreadable"],
+    ["an unknown unit", () => factory.duration(1, <never>"fortnights"), "unreadable"],
     ["an infinite number", () => factory.duration(Infinity), "out-of-range"],
     ["too many of a unit", () => factory.duration(long, "year"), "out-of-range"],
     ["an object too large", () => factory.duration({ years: long }), "out-of-range"],

@@ -259,11 +259,11 @@ test("addons/duration types, only numbers written in the code skip the check", (
   expectTypeOf(dates.duration({ minutes: 5 }, "hours")).toEqualTypeOf<Read>();
 
   // @ts-expect-error -- not a unit.
-  dates.duration({ minuts: 5 });
+  dates.duration({ mins: 5 });
   // @ts-expect-error -- not a unit.
-  dates.duration({ minutes: 5, minuts: 1 });
+  dates.duration({ minutes: 5, minute: 1 });
   // @ts-expect-error -- not a unit.
-  dates.duration(5, "minuts");
+  dates.duration(5, "minute");
   // @ts-expect-error -- a bigint isn't taken.
   dates.duration(5n, "minutes");
   // @ts-expect-error -- a part is a number.
@@ -309,5 +309,5 @@ test("addons/duration types, methods", () => {
   // @ts-expect-error -- not checked.
   dates().add(broken);
   // @ts-expect-error -- not a unit.
-  span.add(1, "dayz");
+  span.add(1, "fortnights");
 });

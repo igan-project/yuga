@@ -920,7 +920,7 @@ test("core types, which results may be invalid", () => {
   expectTypeOf(valid.subtract(1, word)).toEqualTypeOf<Read>();
   expectTypeOf(valid.tz(word)).toEqualTypeOf<Read>();
   // @ts-expect-error -- not a unit.
-  valid.add(1, "dayz");
+  valid.add(1, "fortnights");
 
   expectTypeOf(valid.toJSON()).toEqualTypeOf<string>();
   expectTypeOf(valid.offset).toEqualTypeOf<string>();

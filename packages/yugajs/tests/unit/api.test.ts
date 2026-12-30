@@ -1181,7 +1181,7 @@ describe("Time zones", () => {
       const instance = yuga.tz(value, zone);
 
       expect(+instance).toBe(+yuga(value));
-      expect(instance.$T?.equals(yuga(value).toTemporal()!.withTimeZone(zone))).toBe(true);
+      expect(instance.$T?.equals(yuga(value).toTemporal().withTimeZone(zone))).toBe(true);
     }
   });
 
@@ -1202,7 +1202,7 @@ describe("Time zones", () => {
         instance.hour,
         instance.minute,
       ]).toEqual([expected.year, expected.month - 1, expected.day, expected.hour, expected.minute]);
-      expect(instance.toTemporal()!.equals(expected)).toBe(true);
+      expect(instance.toTemporal().equals(expected)).toBe(true);
     }
   });
 
@@ -1268,14 +1268,14 @@ describe("Temporal conversions", () => {
   const zoned = Temporal.ZonedDateTime.from("2024-05-15T10:20:30.040+09:00[Asia/Tokyo]");
 
   it("should convert to a zoned date time", () => {
-    expect(yuga(zoned).toTemporal()!.equals(zoned)).toBe(true);
+    expect(yuga(zoned).toTemporal().equals(zoned)).toBe(true);
     // NOTE: The system's time zone (`TZ`, `YUGA_TZ` in the nightly run).
-    expect(yuga("2024-05-15 10:20").toTemporal()!.toString()).toBe(
+    expect(yuga("2024-05-15 10:20").toTemporal().toString()).toBe(
       Temporal.PlainDateTime.from("2024-05-15T10:20")
         .toZonedDateTime(Temporal.Now.timeZoneId())
         .toString()
     );
-    expect(yuga("2024-05-15 10:20", { utc: true }).toTemporal()!.timeZoneId).toBe("UTC");
+    expect(yuga("2024-05-15 10:20", { utc: true }).toTemporal().timeZoneId).toBe("UTC");
   });
 
   it("should be null when invalid", () => {
@@ -1680,7 +1680,7 @@ describe("Invalid dates", () => {
     ["adding milliseconds past the range", () => base(8.64e15).add(1), "out-of-range"],
     ["adding nanoseconds past the range", () => base(8.64e15).add(1, "ns"), "out-of-range"],
     ["adding NaN", () => base(0).add(Number.NaN, "day"), "unreadable"],
-    ["adding an unknown unit", () => base(0).add(1, <never>"dayz"), "unreadable"],
+    ["adding an unknown unit", () => base(0).add(1, <never>"fortnights"), "unreadable"],
     ["an unknown time zone", () => base(0).tz("Mars/Olympus"), "unknown-zone"],
     ["a zone option", () => base("2024-05-15", { zone: "Mars/Olympus" }), "unknown-zone"],
     ["yuga.tz", () => base.tz("2024-05-15", "Mars/Olympus"), "unknown-zone"],
