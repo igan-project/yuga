@@ -35,7 +35,11 @@ export interface BusinessDaysConfig<W extends number = number, Ids extends strin
    * counts are 0.
    */
   workingDays?:
-    | readonly (number extends yuga.Unbranded<W> ? number : W extends yuga.DayOfWeek ? W : yuga.DayOfWeek)[]
+    | readonly (number extends yuga.Unbranded<W>
+        ? number
+        : W extends yuga.DayOfWeek
+          ? W
+          : yuga.DayOfWeek)[]
     | undefined;
 
   /**

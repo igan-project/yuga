@@ -114,7 +114,9 @@ declare module "yugajs" {
        * line up with the `year`, the year starts on the first month start on or after it (`{ year:
        * "08-01", month: 11 }` starts on August 11th).
        */
-      month?: (number extends yugaType.Unbranded<M> ? number : M extends DayOfMonth ? M : DayOfMonth) | undefined;
+      month?:
+        | (number extends yugaType.Unbranded<M> ? number : M extends DayOfMonth ? M : DayOfMonth)
+        | undefined;
 
       /**
        * The time of day a day starts at, `"HH:mm"` or `"HH:mm:ss"` (`"06:00"`).
@@ -125,7 +127,9 @@ declare module "yugajs" {
        * The day of the week a week starts on, as `dayOfWeek`: 1 (Monday) to 7 (Sunday). The
        * locale's `weekStart` by default.
        */
-      week?: (number extends yugaType.Unbranded<W> ? number : W extends DayOfWeek ? W : DayOfWeek) | undefined;
+      week?:
+        | (number extends yugaType.Unbranded<W> ? number : W extends DayOfWeek ? W : DayOfWeek)
+        | undefined;
     }
 
     /**

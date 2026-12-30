@@ -410,22 +410,30 @@ export class Yuga {
   // NOTE: perf, every getter is its own function literal. Closures of one literal (created in a
   // loop) share their type feedback and optimized code, reading one field slowed the others (3x on
   // `quarter`).
-  /** @internal */
+  /**
+   * @internal
+   */
   get year(): number {
     return fieldsOf(this)[0]!;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   get month(): number {
     return fieldsOf(this)[1]! + 1;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   get day(): number {
     return fieldsOf(this)[2]!;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   get dayOfWeek(): number {
     // NOTE: Sunday is 0 in the fields. `NaN` isn't 0.
     const day = fieldsOf(this)[7]!;
@@ -433,37 +441,51 @@ export class Yuga {
     return day === 0 ? 7 : day;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   get hour(): number {
     return fieldsOf(this)[3]!;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   get minute(): number {
     return fieldsOf(this)[4]!;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   get second(): number {
     return fieldsOf(this)[5]!;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   get millisecond(): number {
     return fieldsOf(this)[6]!;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   get microsecond(): number {
     return this.$v ? ~~(this.$n / 1e3) : NaN;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   get nanosecond(): number {
     return this.$v ? this.$n % 1e3 : NaN;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   get quarter(): number {
     // NOTE: perf, no `%`: once it has seen the `NaN` of an invalid instance, V8 computes it on
     // doubles, a call into C (~2 ns). A division and a floor stay a couple of instructions. A year
@@ -471,7 +493,9 @@ export class Yuga {
     return Math.min(4, Math.floor(fieldsOf(this)[1]! / 3) + 1);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   get daysInMonth(): number {
     const fields = fieldsOf(this);
 
@@ -479,7 +503,9 @@ export class Yuga {
     return daysInMonth(fields[0]!, fields[1]!);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   get offset(): string {
     // NOTE: `null` when invalid, which the type of an invalid instance doesn't show (the same
     // for the three below, `toJSON` and `toTemporal`).
@@ -493,17 +519,23 @@ export class Yuga {
     return past ? `${text}:${pad(Math.abs(past))}` : text;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   get timeZoneId(): string {
     return this.$v ? zoneOf(this) : <never>null;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   get calendarId(): string {
     return this.$v ? this.$k : <never>null;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   get localeName(): string {
     return this.$v ? this.$l : <never>null;
   }
@@ -549,7 +581,9 @@ export class Yuga {
     nanoseconds?: number
   ) => yuga.Yuga;
 
-  /** @internal */
+  /**
+   * @internal
+   */
   clone(): yuga.Yuga {
     // NOTE: Copying the caches skips the cascade, instances are immutable so they still match.
     const instance = <Writable>classOf(this).create(this.$e, this.$z, this.$l, this.$k, this.$n);
@@ -561,7 +595,9 @@ export class Yuga {
     return instance;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   // NOTE: perf, numbers pay one `typeof`, objects go through `shiftBy`.
   add(value: number | bigint, unit?: yuga.Unit): yuga.Yuga {
     // NOTE: perf, an invalid instance is immutable and every result is invalid, the same as `set`.
@@ -573,7 +609,9 @@ export class Yuga {
     return epoch === epoch ? derive(this, epoch, this.$n) : addFiner(this, toNumber(value), unit);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   subtract(value: number | bigint, unit?: yuga.Unit): yuga.Yuga {
     if (!this.$v) return this;
     if (typeof value === "object") return shiftBy(this, value, unit, -1);
@@ -583,7 +621,9 @@ export class Yuga {
     return epoch === epoch ? derive(this, epoch, this.$n) : addFiner(this, -toNumber(value), unit);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   isValid(): this is yuga.Yuga {
     return this.$v;
   }
@@ -601,7 +641,9 @@ export class Yuga {
       : <yuga.Yuga.Reason>["", "unreadable", "unknown-zone"][-this.$n] || "out-of-range";
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   tz(zone: string, keepLocalTime?: boolean): yuga.Yuga {
     const id = zoneIdOf(zone);
 
@@ -609,38 +651,52 @@ export class Yuga {
     return id ? move(this, id, keepLocalTime) : derive(this, NaN, this.$v ? -2 : this.$n);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   utc(keepLocalTime?: boolean): yuga.Yuga {
     // NOTE: perf, a known time zone, not looked up.
     return move(this, "UTC", keepLocalTime);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   local(keepLocalTime?: boolean): yuga.Yuga {
     return move(this, undefined, keepLocalTime);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   isUTC(): boolean {
     return this.$z === "UTC";
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   toDate(): Date {
     return new Date(this.valueOf());
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   toTemporal(): Temporal.ZonedDateTime {
     return this.$T!;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   valueOf(): number {
     return this.$e;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   toISOString(keepOffset?: boolean): string {
     // NOTE: At the offset in whole minutes, the wall clock moves by it so the string is the same
     // moment (Moment.js's). Apart from the UTC string, which is the hot path.
@@ -659,12 +715,16 @@ export class Yuga {
     return utcString(this.$e, finer(this, "Z"));
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   toJSON(): string {
     return this.$v ? this.toISOString() : <never>null;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   */
   toString(): string {
     // NOTE: Built from the fields of the real moment, not the instance's (another calendar,
     // `shift`), with the numeric offset instead of the name, so it's the same in every engine.
@@ -1217,11 +1277,8 @@ declare namespace yuga {
    * signature that gives a valid value, the next one takes the rest and gives one that may be
    * invalid. A generic `N` takes that one too.
    */
-  export type Literal<N extends number | bigint> = number extends Unbranded<N>
-    ? never
-    : bigint extends Unbranded<N>
-      ? never
-      : N;
+  export type Literal<N extends number | bigint> =
+    number extends Unbranded<N> ? never : bigint extends Unbranded<N> ? never : N;
 
   /**
    * What the class of a kind of value implements, so TypeScript checks it has `isValid()`, `or()`

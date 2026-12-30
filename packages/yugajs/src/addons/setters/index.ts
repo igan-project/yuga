@@ -45,14 +45,15 @@ type WithinADay<N extends number> = N extends N
   : never;
 
 // NOTE: Adds nothing to numbers and texts written in the code, each a right offset.
-type EitherOffset<T> = number extends yuga.Unbranded<T>
-  ? never
-  : string extends T
+type EitherOffset<T> =
+  number extends yuga.Unbranded<T>
     ? never
-    : [Exclude<Extract<T, number>, WithinADay<Extract<T, number>>>] extends [never]
-      ? // oxlint-disable-next-line typescript/no-empty-object-type -- an empty part of an intersection
-        {}
-      : never;
+    : string extends T
+      ? never
+      : [Exclude<Extract<T, number>, WithinADay<Extract<T, number>>>] extends [never]
+        ? // oxlint-disable-next-line typescript/no-empty-object-type -- an empty part of an intersection
+          {}
+        : never;
 
 declare module "yugajs" {
   export namespace yuga {

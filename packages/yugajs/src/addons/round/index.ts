@@ -46,11 +46,12 @@ type Always<U> = [U] extends [Thousandth]
 /**
  * An increment written in the code that a unit of `U` allows, or any `number`.
  */
-type Increment<I extends number, U> = number extends yuga.Unbranded<I>
-  ? number
-  : I extends yuga.RoundIncrement<U>
-    ? I
-    : yuga.RoundIncrement<U>;
+type Increment<I extends number, U> =
+  number extends yuga.Unbranded<I>
+    ? number
+    : I extends yuga.RoundIncrement<U>
+      ? I
+      : yuga.RoundIncrement<U>;
 
 /**
  * A date for an increment every unit of `U` allows, one that may be invalid for any `number`.
