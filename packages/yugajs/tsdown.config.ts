@@ -253,6 +253,7 @@ export default defineConfig({
           observable: ["bounds"],
           "parse-format": ["locales"],
           "parse-zone": ["locales"],
+          plain: ["duration", "diff"],
           "pre-parse-post-format": ["locales"],
           "precise-diff": ["diff", "duration", "locales", "setters"],
           recurrence: ["zone-names", "bounds", "format", "setters"],
