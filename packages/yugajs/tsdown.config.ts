@@ -201,6 +201,7 @@ export default defineConfig({
     "src/locale/words/*.ts",
     "src/locale/recurrence/*.ts",
     "src/locale/duration/*.ts",
+    "src/zones/*.ts",
   ],
   // NOTE: Class names are kept (`constructor.name` is `"Yuga"` rather than a letter), the minifier
   // renames everything else.

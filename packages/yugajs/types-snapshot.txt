@@ -1209,6 +1209,9 @@ import "yugajs/addons/zone-names";
 import { Addon, yuga as yuga$1 } from "yugajs";
 declare module "yugajs" {
     namespace yuga {
+        export interface Definitions<Ids extends string = never, W extends number = number, Y extends number = number> {
+            zones?: Readonly<Record<string, string>> | undefined;
+        }
         export interface RecurrenceHumanizeOptions {
             start?: boolean | undefined;
             zone?: boolean | undefined;
@@ -2436,6 +2439,10 @@ export interface RelativeTimeConfig {
     rounding?: ((value: number) => number) | undefined;
     numeric?: RelativeTimeNumeric | undefined;
 }
+
+// dist/zones/windows.d.ts
+declare const zones: Readonly<Record<string, string>>;
+export { zones as default };
 
 // locale packs
 dist/locale/af-NA.d.ts
