@@ -1044,6 +1044,16 @@ describe("main, workspaces and files outside the run", () => {
     await codemod(`${root}/a.ts`);
     expect(read(`${root}/a.ts`)).toContain("d.isYuga(");
   });
+
+  test("a later run flags Day.js's getters and setters of a converted wrapper", async () => {
+    const root = project("later-fields", {
+      "date.ts": wrapper,
+      "a.ts": `import d from "./date";\nexport const a = d().month(1);\nexport const b = d().year();\n`,
+    });
+    await codemod(`${root}/date.ts`);
+    await codemod(`${root}/a.ts`);
+    expect(read(`${root}/a.ts`).split("TODO(yuga):")).toHaveLength(3);
+  });
 });
 
 const plugin = (name: string): string =>

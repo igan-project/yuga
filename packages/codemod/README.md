@@ -172,7 +172,9 @@ TODO.
 A workspace package is followed by its name, through its `exports`, `types` or `main` to the source
 file. The summary also names the files of the same workspace (else package) that import a converted
 module but are outside the paths, with the command that converts them. A later run over them follows
-the converted module.
+the converted module, but can't tell their Day.js dates from yugajs's: it rewrites none of their
+fields, objects or arrays, and flags only a getter or setter called as a method. Run it over the
+whole project at once.
 
 ## Plugins
 
