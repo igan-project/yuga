@@ -493,15 +493,16 @@ describe("values", () => {
   });
 });
 
+// NOTE: ISO's months and days, the years a thousand on.
+const later = ({ year, month, day }: CustomChronologyDate): CustomChronologyDate => ({
+  year: year + 1000,
+  month,
+  day,
+});
+const daysInMonth = (year: number, month: number): number =>
+  new Date(Date.UTC(year - 1000, month, 0)).getUTCDate();
+
 describe("plain values in a calendar of the app", () => {
-  // NOTE: ISO's months and days, the years a thousand on.
-  const later = ({ year, month, day }: CustomChronologyDate): CustomChronologyDate => ({
-    year: year + 1000,
-    month,
-    day,
-  });
-  const daysInMonth = (year: number, month: number): number =>
-    new Date(Date.UTC(year - 1000, month, 0)).getUTCDate();
   const addMonths = ({ year, month, day }: CustomChronologyDate, months: number) => {
     const index = year * 12 + month - 1 + months;
     const to = ((index % 12) + 12) % 12;
@@ -529,7 +530,7 @@ describe("plain values in a calendar of the app", () => {
     ["a factory of the calendar", shifted],
   ])("should read parts and set the time, with %s", (_, factory) => {
     const day = factory.plainDate({ year: 3024, month: 1, day: 31, calendar: "shift" });
-    const at = day.toPlainDateTime({ hour: 2 }).or(null)!;
+    const at = day.or(null)!.toPlainDateTime({ hour: 2 }).or(null)!;
 
     // NOTE: As a date, a calendar of the app is printed as ISO's, without its id.
     expect(day.toString()).toBe("2024-01-31");
@@ -544,12 +545,16 @@ describe("plain values in a calendar of the app", () => {
     ["date", "plainDate"],
     ["date-time", "plainDateTime"],
   ] as const)("should give a %s every method", (_, make) => {
-    const value = app[make](
+    // NOTE: Typed as a date-time, which has what a date has.
+    const value = <
+      yugaType.PlainDateTime<"bounds" | "chronology" | "diff" | "duration" | "setters">
+    >(<object>app[make](
       app("2024-01-31T02:00:00Z")
+        .or(null)!
         .utc()
         .chronology(<never>"shift")
-    );
-    const iso = app[make]("2024-01-31T02:00:00");
+    ));
+    const inIso = <yugaType.PlainDateTime>(<object>app[make]("2024-01-31T02:00:00"));
     const same = app[make]({
       year: 3024,
       month: 1,
@@ -568,7 +573,7 @@ describe("plain values in a calendar of the app", () => {
     ]);
     expect([value.quarter, value.daysInMonth]).toEqual([1, 31]);
     expect(value.equals(same as never)).toBe(true);
-    expect(value.equals(iso as never)).toBe(false);
+    expect(value.equals(inIso as never)).toBe(false);
     expect(value.add(1, "month").month).toBe(2);
     expect(value.add(1, "month").day).toBe(29);
     expect(value.subtract(1, "year").year).toBe(3023);
@@ -581,21 +586,21 @@ describe("plain values in a calendar of the app", () => {
     expect(value.diff(value.add(1, "day") as never, "day")).toBe(-1);
     expect(value.until(value.add(1, "day") as never).toString()).toBe("P1D");
     expect(value.since(value.add(1, "day") as never).toString()).toBe("-P1D");
-    expect(String(value)).toBe(String(iso));
+    expect(String(value)).toBe(String(inIso));
     expect(value.toJSON()).toBe(String(value));
-    expect(value.toTemporal()).toEqual(iso.toTemporal());
-    expect(String(value.toTemporal())).toBe(String(iso.toTemporal()));
+    expect(value.toTemporal()).toEqual(inIso.toTemporal());
+    expect(String(value.toTemporal())).toBe(String(inIso.toTemporal()));
     expect(value.in("Asia/Tokyo").calendarId).toBe("shift");
   });
 
   it("should go to an ordinary date and back", () => {
     const day = app.plainDate({ year: 3024, month: 1, day: 31, calendar: "shift" });
     const at = app.plainDateTime(day.or(null)!.toPlainDateTime({ hour: 2 }));
-    const date = at.or(null)!.in("UTC");
+    const moment = at.or(null)!.in("UTC");
 
-    expect([date.year, date.calendarId]).toEqual([3024, "shift"]);
-    expect(app.plainDateTime(date).toString()).toBe(at.toString());
-    expect(app.plainDate(date).toString()).toBe(day.toString());
+    expect([moment.year, moment.calendarId]).toEqual([3024, "shift"]);
+    expect(app.plainDateTime(moment).toString()).toBe(at.toString());
+    expect(app.plainDate(moment).toString()).toBe(day.toString());
     const midnight = app.plainDate(at).toPlainDateTime().or(null)!;
 
     expect([midnight.year, midnight.hour, midnight.calendarId]).toEqual([3024, 0, "shift"]);
@@ -606,30 +611,32 @@ describe("plain values in a calendar of the app", () => {
 describe("plain values at the ends of the range", () => {
   it.each(["+275760-01-01", "+275760-09-13", "-271821-04-20", "-271821-12-31", "-271821-05-01"])(
     "should make %s from text and from parts",
-    (text) => {
-      const of = Temporal.PlainDate.from(text);
+    (stamp) => {
+      const of = Temporal.PlainDate.from(stamp);
       const parts = { year: of.year, month: of.month, day: of.day };
 
-      for (const value of [yuga.plainDate(text), yuga.plainDate(parts)]) {
-        expect(value.toString()).toBe(text);
-        expect(String(value.toTemporal())).toBe(text);
-        expect(value.toPlainDateTime().toString()).toBe(`${text}T00:00:00`);
+      for (const read of [yuga.plainDate(stamp), yuga.plainDate(parts)]) {
+        const value = read.or(null)!;
+
+        expect(value.toString()).toBe(stamp);
+        expect(String(value.toTemporal())).toBe(stamp);
+        expect(value.toPlainDateTime().toString()).toBe(`${stamp}T00:00:00`);
       }
 
-      expect(yuga.plainDateTime(parts).toString()).toBe(`${text}T00:00:00`);
+      expect(yuga.plainDateTime(parts).toString()).toBe(`${stamp}T00:00:00`);
     }
   );
 
   it.each(["+275760-01-01T01:00:00", "+275760-09-12T23:59:59", "-271821-04-20T01:00:00"])(
     "should make %s from text, parts and a time",
-    (text) => {
-      const of = Temporal.PlainDateTime.from(text);
+    (stamp) => {
+      const of = Temporal.PlainDateTime.from(stamp);
       const { year, month, day, hour, minute, second } = of;
-      const date = yuga.plainDate({ year, month, day }).or(null)!;
+      const start = yuga.plainDate({ year, month, day }).or(null)!;
 
-      expect(yuga.plainDateTime(text).toString()).toBe(text);
-      expect(yuga.plainDateTime({ year, month, day, hour, minute, second }).toString()).toBe(text);
-      expect(date.toPlainDateTime({ hour, minute, second }).toString()).toBe(text);
+      expect(yuga.plainDateTime(stamp).toString()).toBe(stamp);
+      expect(yuga.plainDateTime({ year, month, day, hour, minute, second }).toString()).toBe(stamp);
+      expect(start.toPlainDateTime({ hour, minute, second }).toString()).toBe(stamp);
     }
   );
 
@@ -638,30 +645,30 @@ describe("plain values at the ends of the range", () => {
     ["-271821-04-19", -271_821, 4, 19, 0],
     ["-271821-04-19T12:00", -271_821, 4, 19, 12],
     ["+275760-09-13T12:00", 275_760, 9, 13, 12],
-  ])("should say %s is out of range", (text, year, month, day, hour) => {
-    const temporal = hour ? Temporal.PlainDateTime.from(text) : Temporal.PlainDate.from(text);
+  ])("should say %s is out of range", (stamp, year, month, day, hour) => {
+    const temporal = hour ? Temporal.PlainDateTime.from(stamp) : Temporal.PlainDate.from(stamp);
 
     for (const value of [
-      yuga.plainDateTime(text),
+      yuga.plainDateTime(stamp),
       yuga.plainDateTime(temporal),
       yuga.plainDateTime({ year, month, day, hour }),
     ]) {
-      expect([value.isValid(), value.reason]).toEqual([false, "out-of-range"]);
+      expect([value.isValid(), "reason" in value && value.reason]).toEqual([false, "out-of-range"]);
     }
   });
 
   it("should keep a constrained date past the last day out of range", () => {
     const value = yuga.plainDate({ year: 275760, month: 9, day: 31 });
 
-    expect([value.isValid(), value.reason]).toEqual([false, "out-of-range"]);
+    expect([value.isValid(), "reason" in value && value.reason]).toEqual([false, "out-of-range"]);
   });
 });
 
 describe("plain date-times with < and >", () => {
   it.each(["2024-05-10T00:00:00", "1969-12-31T23:59:59.999999", "1700-01-01T00:00:00"])(
     "should see a microsecond after %s",
-    (text) => {
-      const of = Temporal.PlainDateTime.from(text);
+    (stamp) => {
+      const of = Temporal.PlainDateTime.from(stamp);
       const at = yuga.plainDateTime(of);
       const after = yuga.plainDateTime(of.add({ microseconds: 1 }));
       const before = yuga.plainDateTime(of.subtract({ microseconds: 1 }));
@@ -699,7 +706,7 @@ describe("plain date-times with < and >", () => {
     const order = Temporal.PlainDateTime.compare(a, b);
 
     expect(Math.sign(+x - +y) * order).toBeGreaterThanOrEqual(0);
-    expect(order < 0 ? x > y : order > 0 ? x < y : x < y || x > y).toBe(false);
+    expect(order < 0 ? x > y : order > 0 ? x < y : +x !== +y).toBe(false);
   });
 
   it("should sort by subtraction", () => {
@@ -709,7 +716,7 @@ describe("plain date-times with < and >", () => {
       "1969-12-31T23:59:59.999998",
       "2024-05-10T00:00:00.000001",
     ];
-    const sorted = texts.map((text) => yuga.plainDateTime(text)).sort((a, b) => +a - +b);
+    const sorted = texts.map((stamp) => yuga.plainDateTime(stamp)).toSorted((a, b) => +a - +b);
 
     expect(sorted.map(String)).toEqual([texts[2], texts[0], texts[3], texts[1]]);
   });
