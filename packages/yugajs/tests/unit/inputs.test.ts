@@ -676,8 +676,8 @@ describe("plain objects of another realm", () => {
     expect(factory(object).hour).toBe(9);
     expect(factory.utc(object).hour).toBe(9);
     expect(read(start.set(object)).format("YYYY-MM-DD HH")).toBe("2024-05-15 09");
-    expect(start.add(object).format("YYYY-MM-DD HH")).toBe("2024-05-15 09");
-    expect(start.subtract(object).format("YYYY-MM-DD HH")).toBe("2024-05-14 15");
+    expect(read(start.add(object)).format("YYYY-MM-DD HH")).toBe("2024-05-15 09");
+    expect(read(start.subtract(object)).format("YYYY-MM-DD HH")).toBe("2024-05-14 15");
   });
 
   it("should keep a class instance invalid, and not throw", () => {
@@ -799,7 +799,7 @@ describe("an object, its duration and the end of an interval of it", () => {
       nano.interval({ start, duration: span }).end,
       nano.interval({ start, duration: values }).end,
     ])
-      expect(end.toInstant().epochNanoseconds).toBe(expected);
+      expect(read(end).toInstant().epochNanoseconds).toBe(expected);
   });
 
   it("should not lose a fraction of a millisecond, a microsecond or a nanosecond", () => {
@@ -834,7 +834,7 @@ describe("half nanoseconds added to dates", () => {
       const expected = `2024-05-15T${text}Z`;
 
       expect(start.add(amount, unit).toISOString()).toBe(expected);
-      expect(start.add({ [plural]: amount }).toISOString()).toBe(expected);
+      expect(read(start.add({ [plural]: amount })).toISOString()).toBe(expected);
       expect(start.add(exact.duration(amount, unit)).toISOString()).toBe(expected);
       expect(start.add(amount, unit).subtract(amount, unit).valueOf()).toBe(start.valueOf());
       expect(start.add(amount, unit).subtract(amount, unit).toISOString()).toBe(

@@ -87,3 +87,10 @@ test("addons/inputs types, what is read may not be a date, a plain date is one",
   // Amounts written in the code or in a variable, the date stays valid.
   expectTypeOf(factory().add({ days: Math.random() })).toEqualTypeOf(factory());
 });
+
+test("addons/inputs types, keys from a `string` variable may be no unit", () => {
+  const amounts: Record<string, number> = { days: 1 };
+
+  expectTypeOf(factory().add(amounts)).toEqualTypeOf(factory([2024]));
+  expectTypeOf(factory().subtract(amounts)).toEqualTypeOf(factory([2024]));
+});

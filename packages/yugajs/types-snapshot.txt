@@ -600,7 +600,9 @@ declare module "yugajs" {
                 Requires: Id;
                 Input: readonly number[] | bigint | Temporal.PlainDateTime | Temporal.PlainDate | UnitValues;
                 Yuga: {
+                    add<T extends object>(values: string extends keyof T ? T : never): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
                     add(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
+                    subtract<T extends object>(values: string extends keyof T ? T : never): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
                     subtract(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
                 };
             };

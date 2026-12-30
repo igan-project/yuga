@@ -52,11 +52,19 @@ declare module "yugajs" {
            * as `add(1.5, "day")`. A unit named twice (`{ day: 1, days: 1 }`) adds up, and an
            * `undefined` amount makes the date invalid: a duration keeps the last and ignores it.
            */
+          // NOTE: Keys from a `string` variable may be no unit.
+          add<T extends object>(
+            values: string extends keyof T ? T : never
+          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
           add(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
 
           /**
            * Subtracts several units, `add` with the amounts negated.
            */
+          // NOTE: Keys from a `string` variable may be no unit.
+          subtract<T extends object>(
+            values: string extends keyof T ? T : never
+          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
           subtract(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
         };
       };
