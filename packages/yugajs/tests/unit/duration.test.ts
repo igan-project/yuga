@@ -2510,7 +2510,7 @@ const temporalText = (
   options?: object
 ) => {
   try {
-    return a[name](b, <never>options).toString();
+    return a[name](b, options).toString();
   } catch {
     return "Invalid Duration";
   }
@@ -2521,7 +2521,7 @@ const yugaText = (
   b: Temporal.ZonedDateTime,
   options?: object
 ) => {
-  const result = differences(a)[name](differences(b), <yugaType.DifferenceOptions>options);
+  const result = differences(a)[name](differences(b), options);
 
   return result.isValid() ? result.toTemporal()!.toString() : "Invalid Duration";
 };

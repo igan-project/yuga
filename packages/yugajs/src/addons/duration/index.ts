@@ -1552,7 +1552,7 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
           const zoned = other instanceof Temporal.ZonedDateTime;
           // NOTE: `null` for an invalid date, `until` throws then.
           let from = this.toTemporal();
-          let to = zoned ? <Temporal.ZonedDateTime>other : date.toTemporal();
+          let to = zoned ? other : date.toTemporal();
 
           if (dated) {
             if (date.calendarId !== calendar) return failed();
