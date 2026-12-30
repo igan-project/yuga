@@ -92,11 +92,7 @@ export const disambiguation: Addon<undefined, "disambiguation"> = defineAddon<
       const found = reason.call(this);
 
       // NOTE: A valid instance has nanoseconds in `$n`, never below 0.
-      return this.$n === SKIPPED
-        ? "skipped-time"
-        : this.$n === REPEATED
-          ? "repeated-time"
-          : found;
+      return this.$n === SKIPPED ? "skipped-time" : this.$n === REPEATED ? "repeated-time" : found;
     },
   });
 

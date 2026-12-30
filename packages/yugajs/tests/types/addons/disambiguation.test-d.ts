@@ -7,9 +7,9 @@ const f = core.with(disambiguation, inputs);
 const zone = "America/New_York";
 
 test("the options of a factory with the addon have `disambiguation`", () => {
-  expectTypeOf(f("2026-11-01 01:30", { zone, disambiguation: "reject" })).toExtend<
-    yuga.Yuga.Unchecked
-  >();
+  expectTypeOf(
+    f("2026-11-01 01:30", { zone, disambiguation: "reject" })
+  ).toExtend<yuga.Yuga.Unchecked>();
   expectTypeOf(f.tz("2026-11-01 01:30", zone)).toExtend<yuga.Yuga.Unchecked>();
 
   // @ts-expect-error not one of Temporal's choices
