@@ -23,7 +23,6 @@ import {
 } from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
 import { coreMethods, defined, onFactory } from "./methods.js";
-import { dateYear, dayName, monthName } from "./date-text.js";
 import { isoYear, nanoDigits, offsetString, pad } from "./text.js";
 import { createUtils, defaultZone, reasonOf, type Settings } from "./utils.js";
 
@@ -634,11 +633,12 @@ export class Yuga {
    */
   get reason(): yuga.Yuga.Reason | null {
     // NOTE: An invalid instance has no time past its milliseconds, its `$n` says why where reading
-    // failed: -1 unreadable, -2 an unknown time zone. Without one it came out of a valid instance or
+    // failed: -1 unreadable, -2 an unknown time zone, -3 an unknown calendar. Without one it came out of a valid instance or
     // a number: out of range. Every method passes it on.
     return this.$v
       ? null
-      : <yuga.Yuga.Reason>["", "unreadable", "unknown-zone"][-this.$n] || "out-of-range";
+      : <yuga.Yuga.Reason>["", "unreadable", "unknown-zone", "unknown-calendar"][-this.$n] ||
+          "out-of-range";
   }
 
   /**
@@ -684,7 +684,36 @@ export class Yuga {
    * @internal
    */
   toTemporal(): Temporal.ZonedDateTime {
-    return this.$T!;
+    // NOTE: In the instance's calendar. One Temporal doesn't have (a custom one) stays ISO's, and
+    // an invalid instance has no value to move (`null`).
+    try {
+      return this.$T!.withCalendar(this.$k);
+    } catch {
+      return this.$T!;
+    }
+  }
+
+  /**
+   * @internal
+   */
+  toLocaleString(locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions): string {
+    if (!this.$v) return "Invalid Date";
+
+    const zoned = this.toTemporal();
+
+    // NOTE: Temporal's, the calendar is named since it refuses a locale of another one. Its narrow
+    // no-break spaces are written as spaces, only some engines have them. A locale or options it
+    // throws for give `toString`'s text.
+    try {
+      return zoned
+        .toLocaleString(
+          locales ?? this.$l,
+          zoned.calendarId === "iso8601" ? options : { calendar: zoned.calendarId, ...options }
+        )
+        .replaceAll("\u202f", " ");
+    } catch {
+      return this.toString();
+    }
   }
 
   /**
@@ -719,20 +748,15 @@ export class Yuga {
    * @internal
    */
   toJSON(): string {
-    return this.$v ? this.toISOString() : <never>null;
+    return this.$v ? this.toString() : <never>null;
   }
 
   /**
    * @internal
    */
   toString(): string {
-    // NOTE: Built from the fields of the real moment, not the instance's (another calendar,
-    // `shift`), with the numeric offset instead of the name, so it's the same in every engine.
-    const [y, M, D, h, m, s, , d, seconds] = fieldsAt(this.$e, this.$z);
-
-    return this.$v
-      ? `${dayName(d!)} ${monthName(M!)} ${pad(D!)} ${dateYear(y!)} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT${offsetString(seconds! / 60, "")}`
-      : "Invalid Date";
+    // NOTE: Temporal's, with the offset, the time zone and the calendar, so it reads back.
+    return this.$v ? this.toTemporal().toString() : "Invalid Date";
   }
 }
 
@@ -1521,10 +1545,11 @@ declare namespace yuga {
     toDate(): Date;
 
     /**
-     * The `Temporal.ZonedDateTime` of the instance (its time zone, the system's when it has none),
-     * exact to the nanosecond.
+     * The `Temporal.ZonedDateTime` of the instance (its time zone, the system's when it has none,
+     * and its calendar), exact to the nanosecond.
      *
-     * NOTE: Two calls give equal values, not always the same object.
+     * NOTE: Two calls give equal values, not always the same object. A calendar of
+     * `yugajs/addons/custom-chronology`, which Temporal doesn't have, gives the ISO one.
      */
     toTemporal(): Temporal.ZonedDateTime;
 
@@ -1544,29 +1569,41 @@ declare namespace yuga {
      * (`"2024-05-15T10:00:00.000000001Z"`).
      *
      * NOTE: Otherwise equivalent to `yuga().toDate().toISOString()`, `"Invalid Date"` when invalid
-     * (`Date` and Day.js throw a `RangeError`). For the time zone too, RFC 9557's
-     * `"2024-05-15T12:00:00+02:00[Europe/Paris]"`, use `toTemporal().toString()`: `yuga()` of a
-     * factory with `yugajs/addons/iso` parses it back to the same moment and time zone, for the
-     * years 0000 to 9999. The calendar of `yugajs/addons/chronology` and the locale aren't in the
-     * string.
+     * (`Date` and Day.js throw a `RangeError`). The time zone and the calendar aren't in the
+     * string, they are in `toString()`'s.
      */
     toISOString(keepOffset?: boolean): string;
 
     /**
-     * Serializes to the ISO 8601 string of `toISOString()` (used by `JSON.stringify`, which gets
-     * `null` for an invalid date).
+     * The text of `toString()` (used by `JSON.stringify`, which gets `null` for an invalid date).
+     *
+     * NOTE: For a server or a column that takes only UTC (`Z`), use `toISOString()`.
      */
     toJSON(): string;
 
     /**
-     * Formats to a string in the instance's time zone with its numeric offset (`"Wed May 15 2024
-     * 06:00:00 GMT-0400"`), the same in every engine, "Invalid Date" when invalid.
+     * The text of `toTemporal().toString()` (ISO 8601 and RFC 9557): the wall clock, the offset,
+     * the time zone and, unless it is ISO's, the calendar
+     * (`"2024-05-15T06:00:00-04:00[America/New_York]"`), "Invalid Date" when invalid. `yuga()`
+     * reads it back to the same moment, time zone and calendar (another calendar than ISO's needs
+     * `yugajs/addons/chronology`). The locale isn't in the text.
      *
-     * NOTE: Like `Date#toString` without the zone's name in parentheses (that is
-     * `yugajs/addons/zone-names`, which adds it: `"Wed May 15 2024 06:00:00 GMT-0400 (Eastern
-     * Daylight Time)"`). Day.js returns the UTC string instead, see `toUTCString` of the addon.
+     * NOTE: As Temporal, an offset with seconds (before time zones) is written to the nearest
+     * minute, a year outside of 0000-9999 with a sign and 6 digits.
      */
     toString(): string;
+
+    /**
+     * The date and time in a locale's words, in the instance's time zone and calendar, the same as
+     * `Temporal.ZonedDateTime#toLocaleString` (`"5/15/2024, 6:00:00 AM EDT"`), "Invalid Date" when
+     * invalid. A locale or options that are refused (`timeZone`) give the text of `toString()`.
+     *
+     * @example
+     *   yuga().toLocaleString("he-IL", { dateStyle: "full" });
+     *
+     * @param locales - The instance's locale by default.
+     */
+    toLocaleString(locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions): string;
   }
 
   /**
@@ -1595,12 +1632,12 @@ declare namespace yuga {
     export type Unchecked<Ids extends string = never> = OrInvalid<yuga.Yuga<Ids>, Invalid>;
 
     /**
-     * Why a date is invalid: `"unknown-zone"` for an unknown time zone, `"unreadable"` for text or
-     * a value that can't be read (a calendar that isn't read and a year past the range of dates
-     * too), `"out-of-range"` for a number or a `Date` (`NaN` too) or a result past the range of
-     * dates.
+     * Why a date is invalid: `"unknown-zone"` for an unknown time zone, `"unknown-calendar"` for
+     * text or a `Temporal` value in a calendar that isn't read, `"unreadable"` for text or a value
+     * that can't be read (a year past the range of dates too), `"out-of-range"` for a number or a
+     * `Date` (`NaN` too) or a result past the range of dates.
      */
-    export type Reason = "unreadable" | "out-of-range" | "unknown-zone";
+    export type Reason = "unreadable" | "out-of-range" | "unknown-zone" | "unknown-calendar";
 
     /**
      * A date that can't be used until it's checked: `yuga(text)` gives a `Yuga | Yuga.Invalid`.

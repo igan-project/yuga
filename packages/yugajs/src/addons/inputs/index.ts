@@ -144,6 +144,14 @@ const parse = (
   const { parsable } = config;
   // NOTE: The handler of `Temporal.PlainDateTime` calls this, `Parsable` has no such type.
   const plain = <typeof parsable & Temporal.PlainDateTime>parsable;
+  // NOTE: Another calendar than ISO's is kept by `yugajs/addons/chronology`, invalid without it
+  // (`-3`, `"unknown-calendar"`, the same as core's).
+  if (!factory.$.calendar.chronology && plain.calendarId !== "iso8601") {
+    (<{ $n?: number }>config).$n = -3;
+
+    return NaN;
+  }
+
   // NOTE: The fields of other calendars (Hebrew, …) aren't the ISO wall clock.
   const {
     year,

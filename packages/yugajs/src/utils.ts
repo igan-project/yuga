@@ -154,15 +154,48 @@ const scan = (text: string, end = text.length): Wall | undefined => {
  * -1 unreadable, -2 an unknown time zone, 0 out of the range of dates (a number or a `Date`, `NaN`
  * too).
  */
-export const reasonOf = ({ parsable }: yuga.Config, timeZone: string | undefined): number =>
-  timeZone === ""
+export const reasonOf = (config: yuga.Config, timeZone: string | undefined): number => {
+  const { parsable } = config;
+
+  return timeZone === ""
     ? -2
     : // NOTE: An invalid instance keeps its own.
       isYuga(parsable)
       ? parsable.$n
       : typeof parsable === "number" || parsable instanceof Date
         ? 0
-        : -1;
+        : // NOTE: `-3` when what was read names another calendar (see `epochOf`).
+          (<{ $n?: number }>config).$n || -1;
+};
+
+/**
+ * The time zone of the RFC 9557 annotation of a date string (`2024-05-15T10:00[Europe/Paris]`),
+ * `""` for an unknown one, `undefined` without one. Core's `zoneOf`, which addons wrap.
+ */
+const zoneOf = ({ parsable, format }: yuga.Config): string | undefined => {
+  // NOTE: perf, the regex only for text that ends with an annotation.
+  const name =
+    !format &&
+    (<string>parsable).endsWith("]") &&
+    /^[+\d-][^[]*\[!?([^=\]]+)\]/.exec(<string>parsable)?.[1];
+
+  return name ? zoneIdOf(name) : undefined;
+};
+
+/**
+ * The epoch of a Temporal value. One in another calendar than ISO's is `NaN` without a calendar
+ * addon to read it, and the reason is left on the config (see `reasonOf`).
+ */
+const epochOf = (
+  value: Temporal.ZonedDateTime | Temporal.Instant,
+  { calendar }: yuga.Utils,
+  config: yuga.Config
+): number =>
+  calendar.chronology ||
+  // NOTE: An `Instant` has no calendar.
+  ((<Temporal.ZonedDateTime>value).calendarId || "iso8601") === "iso8601"
+    ? value.epochMilliseconds
+    : (((<{ $n?: number }>config).$n = -3), NaN);
 
 export const createUtils = (settings: Settings): yuga.Utils => {
   const utils = <yuga.Utils>{
@@ -172,6 +205,7 @@ export const createUtils = (settings: Settings): yuga.Utils => {
     weekStart: weekStartOf,
     daysInMonth,
     valueOfAdd,
+    zoneOf,
     fromWall: <yuga.Utils["fromWall"]>fromWall,
     zone(config) {
       const { parsable, utc, zone } = config;
@@ -180,13 +214,13 @@ export const createUtils = (settings: Settings): yuga.Utils => {
       // instance is invalid.
       if (!isUndefined(zone)) return zoneIdOf(zone);
       // NOTE: Most parsables have no time zone of their own, skip the checks for them. Only a string
-      // can (`zoneOf`, an RFC 9557 annotation with `yugajs/addons/iso`), the others never reach the
-      // hook, so installing one keeps the fast path of numbers, dates and now.
+      // can (an RFC 9557 annotation, or `zoneOf` of an addon), the others never reach the hook, so
+      // installing one keeps the fast path of numbers, dates and now.
       if (typeof parsable !== "object" || parsable === null || parsable instanceof Date) {
         // NOTE: `??`, an unknown time zone (`""`) of an annotation is kept.
         return utc
           ? "UTC"
-          : ((typeof parsable === "string" ? this.zoneOf?.(config) : null) ?? settings.z);
+          : ((typeof parsable === "string" ? this.zoneOf!(config) : null) ?? settings.z);
       }
       if (isYuga(parsable)) return parsable.$z;
       if (parsable instanceof Temporal.ZonedDateTime) {
@@ -250,6 +284,18 @@ export const createUtils = (settings: Settings): yuga.Utils => {
         const wall = scan(parsable);
 
         if (wall) return fromWall(wall, timeZone);
+
+        // NOTE: Text with annotations (RFC 9557, ends with `]`), Temporal's `toString`: Temporal
+        // reads it, and refuses an offset the time zone doesn't have at that wall clock. What it
+        // refuses is left to `parseString` (week dates of `yugajs/addons/iso`).
+        if (parsable.charCodeAt(parsable.length - 1) === 93) {
+          // NOTE: Outside the `try`: without `Temporal` it throws, it doesn't give an invalid date.
+          const { ZonedDateTime } = Temporal;
+
+          try {
+            return epochOf(ZonedDateTime.from(parsable), this, config);
+          } catch {}
+        }
 
         // NOTE: perf, the same by position for an ISO 8601 string in UTC (`YYYY-MM-DDTHH:mm[:ss[.SSS]]Z`,
         // upper case): no regex and no `Date.parse`.
@@ -328,7 +374,7 @@ export const createUtils = (settings: Settings): yuga.Utils => {
       }
       if (isYuga(parsable)) return parsable.$e;
       if (parsable instanceof Temporal.ZonedDateTime || parsable instanceof Temporal.Instant) {
-        return parsable.epochMilliseconds;
+        return epochOf(parsable, this, config);
       }
 
       // NOTE: Any `Date` (see `isDate`), after the checks the other common inputs take.
