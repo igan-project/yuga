@@ -560,7 +560,8 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
           return inheritedDiff.f!.call(this, that, uglyUnit, options);
 
         // NOTE: An instance of an older copy of the library has no `$n`, the factory gives it one.
-        const other = factory.isYuga(that) && that.$n !== undefined ? that : factory(that);
+        const other =
+          factory.isYuga(that) && that.$n !== undefined ? that : <yuga.Yuga>factory(that);
         // NOTE: In the zone and chronology of this one.
         const from =
           other.$z === this.$z && other.$k === this.$k
@@ -608,7 +609,7 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
           if (this.$z !== undefined) that = <yuga.Yuga>that.tz(this.$z);
           else {
             // NOTE: The factory's own zone, a number has no microseconds or nanoseconds.
-            const local = factory(that.$e);
+            const local = <yuga.Yuga>factory(that.$e);
 
             that = Class.create(local.$e, local.$z, local.$l, local.$k, that.$n);
           }
@@ -678,7 +679,7 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
       };
 
       factory.preciseDiff = (a, b) =>
-        Object.entries(factory(a).preciseDiff(b, true))
+        Object.entries((<yuga.Yuga<"preciseDiff">>factory(a)).preciseDiff(b, true))
           // NOTE: The parts in order, the last entry is `firstDateWasLater`.
           .slice(0, 6)
           .filter(([, count]) => count)

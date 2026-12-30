@@ -2336,7 +2336,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * The epoch milliseconds of a parsable, read the same as `isBefore` reads its argument.
      */
     const epochIn = (parsable: yugaType.Parsable<Id> | undefined, zone: string | undefined) =>
-      factory.$.epoch(readIn(parsable, zone));
+      factory.$.epoch(<yugaType.Parsable>readIn(parsable, zone));
     let system: yugaType.Factory<Id> | undefined;
 
     const readable = (epoch: number): number => (epoch === epoch ? epoch : fail());
@@ -2582,14 +2582,14 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: RFC 5545 has no rule faster than a day for dates.
       if (f < 0 || (input.allDay && f > 3)) fail();
 
-      const base = factory.isYuga(input.start) ? input.start : factory(input.start);
+      const base = factory.isYuga(input.start) ? input.start : <yugaType.Yuga>factory(input.start);
 
       if (!base.isValid()) fail();
 
       const { $z: zone } = base;
       // NOTE: A start of another factory takes a chosen locale, as any date given to this one. The
       // rule's own start (`with`, `locale`) keeps its own.
-      const locale = (input.start instanceof Yuga ? base : factory(base)).$l;
+      const locale = (input.start instanceof Yuga ? base : <yugaType.Yuga>factory(base)).$l;
       // NOTE: Every date is in the rule's time zone and locale, to the second (at its start of day in an
       // all-day rule).
       const instance = (parsable: yugaType.Parsable<Id>, read = epochOf) => {
@@ -5529,7 +5529,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: The rule's time zone is the start's: its `TZID`, UTC for a `Z`, or floating.
       const zone =
         start !== undefined
-          ? factory(start).$z
+          ? (<yugaType.Yuga>factory(start)).$z
           : startLine?.[2] !== undefined
             ? startLine[2]
             : options["allDay"] && allDayZone !== undefined

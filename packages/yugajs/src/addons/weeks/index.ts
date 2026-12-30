@@ -106,7 +106,7 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
     ): void => {
       const week = +raw;
       const weekOn = (date: number): number =>
-        localeWeek($, factory.utc(epochOf(config, [wall[0]!, wall[1]!, date])), locale);
+        localeWeek($, <yuga.Yuga>factory.utc(epochOf(config, [wall[0]!, wall[1]!, date])), locale);
 
       if (read[2] !== undefined) {
         if (weekOn(wall[2]!) !== week) wall[2] = NaN;

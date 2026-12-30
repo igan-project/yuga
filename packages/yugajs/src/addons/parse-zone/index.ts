@@ -137,7 +137,7 @@ export const parseZone: Addon<undefined, Id> = defineAddon<undefined, Id>(
         $.calendar.chronology?.(config),
         // NOTE: A format's reader leaves them on the config, core reads them from a date and time
         // string (the same at any offset).
-        format === undefined ? yuga.utc(parsable).$n : (<{ $n?: number }>config).$n
+        format === undefined ? (<yugaType.Yuga>yuga.utc(parsable)).$n : (<{ $n?: number }>config).$n
       );
     };
   },

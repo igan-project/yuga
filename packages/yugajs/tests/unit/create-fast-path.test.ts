@@ -22,8 +22,8 @@ describe("creating from a number, a Date or nothing", () => {
   });
 
   const creators: [string, (factory: yuga.Factory) => yuga.Yuga][] = [
-    ["a number", (factory) => factory(1.7e12)],
-    ["a Date", (factory) => factory(new Date(1.7e12))],
+    ["a number", (factory) => read(factory(1.7e12))],
+    ["a Date", (factory) => read(factory(new Date(1.7e12)))],
     ["nothing", (factory) => factory()],
     ["unix seconds", (factory) => read(factory.unix(1.7e9))],
   ];
@@ -68,10 +68,10 @@ describe("creating from a number, a Date or nothing", () => {
 
     factory.$.zoneOf = zoneOf;
 
-    expect(factory("2024-05-15 10:20").offset).toBe("+09:00");
+    expect(read(factory("2024-05-15 10:20")).offset).toBe("+09:00");
     expect(zoneOf).toHaveBeenCalledTimes(1);
     // NOTE: `utc` and a `zone` of the config come first.
-    expect(factory.utc("2024-05-15 10:20").offset).toBe("+00:00");
+    expect(read(factory.utc("2024-05-15 10:20")).offset).toBe("+00:00");
     expect(read(factory("2024-05-15 10:20", { zone: "Europe/Paris" })).offset).toBe("+02:00");
     expect(zoneOf).toHaveBeenCalledTimes(1);
   });
@@ -88,13 +88,13 @@ describe("creating from a number, a Date or nothing", () => {
     expect(create(base).offset).toBe(create(base).local().offset);
     expect(zoneOf).not.toHaveBeenCalled();
     expect(tokyoZoneOf).not.toHaveBeenCalled();
-    expect(base("2024-05-15T10:20:30+02:00[Europe/Paris]").timeZoneId).toBe("Europe/Paris");
+    expect(read(base("2024-05-15T10:20:30+02:00[Europe/Paris]")).timeZoneId).toBe("Europe/Paris");
     expect(zoneOf).toHaveBeenCalledTimes(1);
   });
 
   it("compares with a Date through a wrapped yuga.$.parse", () => {
     const compare = own().with(bounds);
-    const zero = compare(0);
+    const zero = read(compare(0));
 
     compare.$.parse = vi.fn<typeof parse>(() => 42);
 
@@ -118,6 +118,6 @@ describe("creating from a number, a Date or nothing", () => {
     expect(yuga.unix(NaN).isValid()).toBe(false);
     vi.useFakeTimers({ now: 1e12 });
     expect(yuga().valueOf()).toBe(1e12);
-    expect(yuga.with(bounds)(0).isBefore(new Date(1))).toBe(true);
+    expect(read(yuga.with(bounds)(0)).isBefore(new Date(1))).toBe(true);
   });
 });

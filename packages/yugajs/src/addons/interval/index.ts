@@ -398,7 +398,7 @@ const momentOf = (factory: Factory, date: yugaType.Parsable<Id>): Moment =>
     ? date
     : typeof date === "number" || date instanceof Date
       ? { $e: factory.$.epoch(date), $n: 0 }
-      : factory(date);
+      : <yugaType.Yuga<Id>>factory(date);
 
 /**
  * The instance in a factory: one of its own is kept, an instance of another factory (or anything
@@ -407,7 +407,7 @@ const momentOf = (factory: Factory, date: yugaType.Parsable<Id>): Moment =>
 const instanceOf = (value: yugaType.Parsable<Id>, factory: Factory): yugaType.Yuga<Id> =>
   factory.isYuga(value) && factoryOf(<yugaType.Yuga<Id>>value) === factory
     ? <yugaType.Yuga<Id>>value
-    : factory(value);
+    : <yugaType.Yuga<Id>>factory(value);
 
 /**
  * A method called through the prototype of the instance, so an `observable` instance the caller

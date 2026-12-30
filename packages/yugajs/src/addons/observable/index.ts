@@ -683,7 +683,7 @@ export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     yuga.every = (unit, options) => {
       const { zone, immediate, signal } = options ?? {};
-      const origin = zone == null ? yuga() : yuga.tz(Date.now(), zone);
+      const origin = <yugaType.Yuga>(zone == null ? yuga() : yuga.tz(Date.now(), zone));
       const now = () => yugaClass.create(Date.now(), origin.$z, origin.$l, origin.$k);
       const source = makeSource<yugaType.Yuga<Id>>(
         () => {

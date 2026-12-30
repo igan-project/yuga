@@ -656,7 +656,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       );
       // NOTE: Read once, a missing one is the current time.
       // NOTE: An instance of an older copy of the library has no `$n`, the factory gives it one.
-      const end = factory.isYuga(that) && that.$n !== undefined ? that : factory(that);
+      const end = factory.isYuga(that) && that.$n !== undefined ? that : <yuga.Yuga>factory(that);
       // NOTE: The milliseconds from the other instance, `NaN` for an invalid pair.
       const gap =
         !!pick(this.$k) && !exact && factory.$.unit(unit ?? "") === "y"

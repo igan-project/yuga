@@ -13,7 +13,7 @@ import { minMax } from "@/addons/min-max/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
 // cspell:disable -- Month and weekday names in other languages.
-import { type Addon, defineAddon, yuga as base, type yuga as yugaType } from "@/index.js";
+import { type Addon, defineAddon, yuga as core, type yuga as yugaType } from "@/index.js";
 import dayjs from "dayjs";
 import enGb from "dayjs/locale/en-gb.js";
 import es from "dayjs/locale/es.js";
@@ -35,6 +35,8 @@ import {
 } from "vitest";
 import { utcOffsetOf, isNode } from "./helpers.js";
 import { read, valid } from "../shared/valid.js";
+
+const base = valid(core);
 
 const yuga = valid(base.with(customParseFormat, inputs, diff, locales, bounds, conversions, weeks));
 
@@ -235,8 +237,8 @@ describe("augment", () => {
     const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
     const { isDST: dst } = await import("@/addons/is-dst/index.js");
 
-    expect(core.with(dst).with(root.with(leap))("2024-05-15").isLeapYear()).toBe(true);
-    expect(core.with(leap)(root)("2024-05-15").isLeapYear()).toBe(true);
+    expect(read(core.with(dst).with(root.with(leap))("2024-05-15")).isLeapYear()).toBe(true);
+    expect(read(core.with(leap)(root)("2024-05-15")).isLeapYear()).toBe(true);
   });
 
   it.runIf(isNode)("changes every factory, the ones made before too", async () => {
@@ -338,7 +340,7 @@ describe("augment", () => {
       const after = root.with(durations, periods).with(chronology);
 
       for (const factory of [before, after]) {
-        const date = factory("2024-05-15");
+        const date = read(factory("2024-05-15"));
 
         expect(date.add(1, "day")).toBe("core add");
         expect(date.add(factory.duration(1, "day"))).toBe("core add");
@@ -369,7 +371,7 @@ describe("augment", () => {
     const after = root.with(customChronology);
 
     for (const factory of [before, after]) {
-      expect(factory("2024-05-15").daysInMonth).toBe("core daysInMonth");
+      expect(read(factory("2024-05-15")).daysInMonth).toBe("core daysInMonth");
     }
   });
 
@@ -414,7 +416,7 @@ describe("augment", () => {
     expect(ran).toEqual([]);
     expect("isLeapYear" in root("2024-05-15")).toBe(false);
     expect(augmentWarnings()).toEqual([]);
-    expect(root.with(leap)("2024-05-15").isLeapYear()).toBe(true);
+    expect(read(root.with(leap)("2024-05-15")).isLeapYear()).toBe(true);
   });
 });
 
@@ -655,7 +657,7 @@ describe("with", () => {
   it("has no format or locale in core, and ignores the locale option without locales", () => {
     expect(typeof (<yugaType.Yuga<"format">>base()).format).toBe("undefined");
     expect(typeof (<yugaType.Yuga<"locales">>base()).locale).toBe("undefined");
-    expect(typeof (<yugaType.Factory<"locales">>base).locale).toBe("undefined");
+    expect(typeof (<yugaType.Factory<"locales">>(<unknown>base)).locale).toBe("undefined");
     // @ts-expect-error core has no locale option
     expect(base("2024-05-15", { locale: "fr" }).valueOf()).toBe(base("2024-05-15").valueOf());
   });
@@ -680,7 +682,7 @@ describe("with", () => {
     const child = parent.with(isDST);
 
     expect(child.locale()).toBe("fr");
-    expect(child("2024-05-15T00:00:00Z").timeZoneId).toBe("Asia/Tokyo");
+    expect(read(child("2024-05-15T00:00:00Z")).timeZoneId).toBe("Asia/Tokyo");
 
     const other = (await child.locale("de")).tz.default("America/New_York");
     const spanish = await parent.locale("es");
@@ -689,11 +691,11 @@ describe("with", () => {
     expect(child.locale()).toBe("fr");
     expect(other.locale()).toBe("de");
     expect(spanish.locale()).toBe("es");
-    expect(other("2024-05-15").localeName).toBe("de");
-    expect(spanish("2024-05-15").localeName).toBe("es");
-    expect(parent("2024-05-15T00:00:00Z").timeZoneId).toBe("Asia/Tokyo");
-    expect(spanish("2024-05-15T00:00:00Z").timeZoneId).toBe("Asia/Tokyo");
-    expect(other("2024-05-15T00:00:00Z").timeZoneId).toBe("America/New_York");
+    expect(read(other("2024-05-15")).localeName).toBe("de");
+    expect(read(spanish("2024-05-15")).localeName).toBe("es");
+    expect(read(parent("2024-05-15T00:00:00Z")).timeZoneId).toBe("Asia/Tokyo");
+    expect(read(spanish("2024-05-15T00:00:00Z")).timeZoneId).toBe("Asia/Tokyo");
+    expect(read(other("2024-05-15T00:00:00Z")).timeZoneId).toBe("America/New_York");
     // NOTE: Not the root's.
     expect(root.locale()).toBe("en");
     expect(root.tz.default()).toBeNull();
@@ -723,7 +725,7 @@ describe("with", () => {
     expect(named.locale()).toBe("with-test");
     expect(first.locale()).toBe("en");
     expect(second.locale()).toBe("en");
-    expect(named("2024-05-15").localeName).toBe("with-test");
+    expect(read(named("2024-05-15")).localeName).toBe("with-test");
     expect(first("2024-05-15").localeName).toBe("en");
     expect(second("2024-05-15").localeName).toBe("en");
   });
@@ -912,12 +914,12 @@ describe("Locale on instances", () => {
 
     expect(before.localeName).toBe("en");
     expect(yuga("2024-05-15").localeName).toBe("en");
-    expect(fr("2024-05-15").localeName).toBe("fr");
+    expect(read(fr("2024-05-15")).localeName).toBe("fr");
     expect(
       (<yugaType.Yuga<"locales">>(<yugaType.YugaClass>fr().constructor).create(0, undefined))
         .localeName
     ).toBe("fr");
-    expect(fr("2024-05-15").format("dddd")).toBe("mercredi");
+    expect(read(fr("2024-05-15")).format("dddd")).toBe("mercredi");
   });
 
   it("should carry the locale through every derived instance", () => {
@@ -1467,7 +1469,7 @@ type Probe = {
 };
 // NOTE: What a config does, through the factory: `from` rounds as the config says.
 const from = (factory: yugaType.Factory<"relativeTime">) =>
-  factory("2024-05-15T10:00:00Z").from("2024-05-15T11:40:00Z");
+  read(factory("2024-05-15T10:00:00Z")).from("2024-05-15T11:40:00Z");
 const optionAddon = defineAddon<{ option: number } | undefined>((config, Class) => {
   Object.assign(Class.prototype, { option: () => config?.option ?? null });
 });
@@ -1559,7 +1561,7 @@ describe("combining factories", () => {
     const b = base.with([relativeTime, floor]);
 
     expect(from(a(b))).toBe("an hour ago");
-    expect(a(b)("2024-05-15").isLeapYear()).toBe(true);
+    expect(read(a(b)("2024-05-15")).isLeapYear()).toBe(true);
     expect(from(base.with([relativeTime, floor])(base.with([relativeTime, ceil])))).toBe(
       "2 hours ago"
     );
@@ -1571,7 +1573,7 @@ describe("combining factories", () => {
     expect(a(a)).toBe(a);
     expect(a(base)).toBe(a);
     expect(base(base)).toBe(base);
-    expect(base(a)("2024-05-15").isLeapYear()).toBe(true);
+    expect(read(base(a)("2024-05-15")).isLeapYear()).toBe(true);
   });
 
   it("a factory called with an addon or another function parses it as invalid", () => {
@@ -1603,7 +1605,7 @@ describe("combining factories and configs", () => {
   });
 
   it("a factory called with a factory keeps the config of an addon it has when the other has it only as a dependency", () => {
-    expect(option(base.with([optionAddon, { option: 1 }])(base.with(dependent)))).toBe(1);
+    expect(option(valid(core.with([optionAddon, { option: 1 }])(core.with(dependent))))).toBe(1);
   });
 
   it("with(factory) installs an addon b has as a dependency when a lacks it", () => {
@@ -1655,7 +1657,7 @@ describe("Mistakes a factory reports", () => {
   it("should say how an addon takes its config", () => {
     for (const entries of [[formatAddon, {}], [{}], [[{}, 1]], [undefined, formatAddon]])
       // @ts-expect-error entries the types refuse
-      expect(() => base.with(...entries)).toThrow("with([addon, config])");
+      expect(() => core.with(...entries)).toThrow("with([addon, config])");
   });
 });
 

@@ -5,7 +5,7 @@ import { duration as durations } from "@/addons/duration/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { format } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
-import { yuga as base } from "@/index.js";
+import { yuga as core } from "@/index.js";
 import { boundsOf } from "@/addons/bounds/bounds.js";
 import dayjs from "dayjs";
 import moment from "moment";
@@ -15,6 +15,8 @@ import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
 import { read, valid } from "../shared/valid.js";
+
+const base = valid(core);
 
 const yuga = valid(base.with(bounds, format, locales, setters, weeks));
 
@@ -118,7 +120,7 @@ const boundaries: Record<string, [string, string]> = {
 /**
  * Whether a start of a unit has the wall clock of the unit's start, a DST gap didn't move it.
  */
-const onBoundary = (start: base.Yuga<"bounds" | "format">, unit: string) => {
+const onBoundary = (start: core.Yuga<"bounds" | "format">, unit: string) => {
   const [template, value] = boundaries[unit === "q" ? "M" : unit]!;
 
   return start.format(template) === value && (unit !== "q" || (start.month - 1) % 3 === 0);
@@ -245,7 +247,7 @@ const partlyRepeated = (epoch: number, zone = Temporal.Now.timeZoneId()) => {
 /**
  * The ISO date of an instance (`YYYY-MM-DD`, years 0-99 included).
  */
-const ymd = (instance: base.Yuga<"bounds">) =>
+const ymd = (instance: core.Yuga<"bounds">) =>
   (instance.$T as Temporal.ZonedDateTime).toPlainDate().toString();
 
 describe("Manipulate", () => {
@@ -306,8 +308,8 @@ describe("Manipulate", () => {
               .epochMilliseconds;
           };
 
-          expect(+instance.add(amount, unit as base.Unit)).toBe(moved(1));
-          expect(+instance.subtract(amount, unit as base.Unit)).toBe(moved(-1));
+          expect(+instance.add(amount, unit as core.Unit)).toBe(moved(1));
+          expect(+instance.subtract(amount, unit as core.Unit)).toBe(moved(-1));
         }
       }
     );
@@ -357,8 +359,8 @@ describe("Manipulate", () => {
 
       expect(+instance.add(5)).toBe(+expected.add(5));
       // NOTE: Day.js adds milliseconds.
-      expect(instance.add(5, "foo" as base.Unit).isValid()).toBe(false);
-      expect(instance.subtract(5, "foo" as base.Unit).isValid()).toBe(false);
+      expect(instance.add(5, "foo" as core.Unit).isValid()).toBe(false);
+      expect(instance.subtract(5, "foo" as core.Unit).isValid()).toBe(false);
       expect(+instance.add(1.9)).toBe(+expected.add(1.9));
       expect(+instance.add(-1.9)).toBe(+expected.add(-1.9));
     });
@@ -552,9 +554,9 @@ describe("Manipulate", () => {
           ? startZoned.add({ [`${startUnits[unit]}s`]: 1 }).epochMilliseconds - 1
           : next.toZonedDateTime(zone).epochMilliseconds - 1;
 
-        expect(+instance.startOf(unit as base.Unit)).toBe(expectedStart);
-        expect(+instance.endOf(unit as base.Unit)).toBe(expectedEnd);
-        expect(boundsOf(instance, unit as base.Unit, 0, 1)[0]).toBe(expectedStart);
+        expect(+instance.startOf(unit as core.Unit)).toBe(expectedStart);
+        expect(+instance.endOf(unit as core.Unit)).toBe(expectedEnd);
+        expect(boundsOf(instance, unit as core.Unit, 0, 1)[0]).toBe(expectedStart);
       }
     );
 
@@ -804,16 +806,16 @@ describe("Manipulate", () => {
       const instance = yuga("2024-05-15 10:20:30.040");
 
       for (const unit of ["ms", "millisecond"]) {
-        expect(+instance.startOf(unit as base.Unit)).toBe(+instance);
-        expect(+instance.endOf(unit as base.Unit)).toBe(+instance);
+        expect(+instance.startOf(unit as core.Unit)).toBe(+instance);
+        expect(+instance.endOf(unit as core.Unit)).toBe(+instance);
       }
 
       // NOTE: Day.js returns the same moment.
       for (const unit of ["foo", ""]) {
-        expect(instance.startOf(unit as base.Unit).isValid()).toBe(false);
-        expect(instance.endOf(unit as base.Unit).isValid()).toBe(false);
-        expect(instance.isSame(instance, unit as base.Unit)).toBe(false);
-        expect(instance.isSameOrBefore(instance, unit as base.Unit)).toBe(false);
+        expect(instance.startOf(unit as core.Unit).isValid()).toBe(false);
+        expect(instance.endOf(unit as core.Unit).isValid()).toBe(false);
+        expect(instance.isSame(instance, unit as core.Unit)).toBe(false);
+        expect(instance.isSameOrBefore(instance, unit as core.Unit)).toBe(false);
       }
     });
 

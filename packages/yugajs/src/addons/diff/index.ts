@@ -203,7 +203,7 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
       options?: boolean | yuga.DiffOptions
     ): number {
       // NOTE: An instance of an older copy of the library has no `$n`, the factory gives it one.
-      const other = factory.isYuga(that) && that.$n !== undefined ? that : factory(that);
+      const other = factory.isYuga(that) && that.$n !== undefined ? that : <yuga.Yuga>factory(that);
 
       // NOTE: In the zone and chronology of this one.
       return between(

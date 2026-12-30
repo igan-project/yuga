@@ -7,7 +7,7 @@ import { diff } from "@/addons/diff/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { inputs } from "@/addons/inputs/index.js";
-import { type yuga as Types, yuga as base } from "@/index.js";
+import { type yuga as Types, yuga as core } from "@/index.js";
 import { shortUnits, spellings as memo } from "@/internal.js";
 import dayjs from "dayjs";
 import isoWeek from "dayjs/plugin/isoWeek.js";
@@ -20,6 +20,8 @@ import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
 import { read, valid } from "../shared/valid.js";
+
+const base = valid(core);
 
 const yuga = valid(
   base.with(bounds, customParseFormat, inputs, diff, locales, get, setters, weeks, conversions)

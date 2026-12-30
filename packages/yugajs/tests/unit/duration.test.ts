@@ -674,7 +674,11 @@ describe("duration humanize options", () => {
     "Should write the counts of the word packs with numeric %s",
     async (numeric) => {
       const humanize = async (tag: string, iso: string) =>
-        read((await packed(yuga.with(), tag)).duration(iso))
+        read(
+          (await packed(<yugaType.Factory<"duration" | "locales">>(<unknown>yuga), tag)).duration(
+            iso
+          )
+        )
           .locale(tag)
           .humanize({ withSuffix: true, numeric });
 
@@ -1719,7 +1723,9 @@ describe("word packs of relative words in humanize (#444)", () => {
   it.skipIf(Intl.RelativeTimeFormat.supportedLocalesOf("nn").length === 0)(
     "should write CLDR's words of Nynorsk's days",
     async () => {
-      const nn = valid(await packed(yuga.with(), "nn"));
+      const nn = valid(
+        await packed(<yugaType.Factory<"duration" | "locales">>(<unknown>yuga), "nn")
+      );
 
       expect(nn.duration("P3D").locale("nn").humanize(true)).toBe("om 3 døgn");
       expect(nn.duration("P3D").locale("nn").humanize()).toBe("3 døgn");
@@ -1736,7 +1742,7 @@ describe("Duration addon without setters", () => {
   });
 
   it("should set fields when setters is added with duration", () => {
-    const both = core.with(duration, setters).utc("2024-01-31T10:20");
+    const both = read(core.with(duration, setters).utc("2024-01-31T10:20"));
 
     expect(both.set("month", 2).toISOString()).toBe("2024-02-29T10:20:00.000Z");
     expect(both.set("month", 6).add(1, "month").month).toBe(7);

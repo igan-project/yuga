@@ -8,12 +8,13 @@ type Loose<Ids extends string> = yuga.Parsable<Ids> | yuga.Yuga.Invalid | undefi
 // NOTE: Only what core reads: the calls with a format are the addons' own signatures, so a factory
 // without the addon still refuses them.
 interface Readers<Ids extends string> {
-  (parsable?: Loose<Ids>, options?: yuga.Options<Ids>): yuga.Yuga<Ids>;
+  // NOTE: `Array#map` gives an index.
+  (parsable?: Loose<Ids>, options?: yuga.Options<Ids> | number): yuga.Yuga<Ids>;
   unix(value: number | bigint): yuga.Yuga<Ids>;
   utc(parsable?: Loose<Ids>): yuga.Yuga<Ids>;
-  tz: yuga.Factory<Ids>["tz"] & {
+  tz: {
     (parsable: Loose<Ids>, zone?: string): yuga.Yuga<Ids>;
-  };
+  } & yuga.Factory<Ids>["tz"];
 }
 
 interface DurationReader<Ids extends string> {
@@ -23,7 +24,16 @@ interface DurationReader<Ids extends string> {
   ): yuga.Duration<Ids>;
 }
 
+// NOTE: The factories made from one are typed the same.
+interface Makers<Ids extends string> {
+  with<const Entries extends readonly unknown[]>(
+    ...entries: Entries
+  ): ValidFactory<Ids | yuga.WithIds<Entries[number]>>;
+  tz: { default(zone: string | null): ValidFactory<Ids> };
+}
+
 export type ValidFactory<Ids extends string> = Readers<Ids> &
+  Makers<Ids> &
   ("duration" extends Ids ? DurationReader<Ids> : unknown) &
   yuga.Factory<Ids>;
 

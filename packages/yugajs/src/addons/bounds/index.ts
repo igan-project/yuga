@@ -165,7 +165,8 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
       return unit && short !== "us" && short !== "ns"
         ? 0
         : // NOTE: An instance has the nanoseconds of the parsable, as the factory reads it.
-          nanosAt(instance, unit, which) - (factory.isYuga(that) ? that.$n || 0 : factory(that).$n);
+          nanosAt(instance, unit, which) -
+            (factory.isYuga(that) ? that.$n || 0 : (<yuga.Yuga>factory(that)).$n);
     };
 
     prototype.startOf = function (

@@ -578,6 +578,10 @@ export class Yuga {
     return this.$v;
   }
 
+  // NOTE: Not in the class's type: only a `Yuga.Invalid` has `reason` there.
+  /**
+   * @internal
+   */
   get reason(): yuga.Yuga.Reason | null {
     return this.$v ? null : (reasons.get(this) ?? "unreadable");
   }
@@ -1574,7 +1578,7 @@ declare namespace yuga {
      *   yuga("2024-05-15 10:20");
      *   yuga("2026-02-30").isValid(); // false
      */
-    (parsable?: Parsable<Ids>): Yuga<Ids>;
+    (parsable?: Known<Ids>): Yuga<Ids>;
     /**
      * A factory given to a factory combines them, the same as `with(factory)`: a new factory with
      * the addons of both (the given one's configs win), or this one when nothing is new. An addon
@@ -1636,7 +1640,14 @@ declare namespace yuga {
      *   as the `zone` option.
      */
     tz: {
-      (parsable: Parsable<Ids>, zone?: string): Yuga<Ids>;
+      <Zone extends string>(
+        parsable: Known<Ids> | undefined,
+        zone?: string extends Zone ? never : Zone
+      ): Yuga<Ids>;
+      /**
+       * Text and the rest may not be a date, and a zone from a `string` variable may be unknown.
+       */
+      (parsable: Parsable<Ids> | yuga.Yuga.Invalid, zone?: string): Yuga<Ids> | yuga.Yuga.Invalid;
       /**
        * The system's time zone id (`"America/New_York"`). It is read once, and the fields of
        * instances in the system's time zone come from it. Changing `TZ` at runtime isn't supported
@@ -1678,7 +1689,11 @@ declare namespace yuga {
      * `Temporal.ZonedDateTime`) is the same moment in UTC. A format, or a list of formats, needs
      * `yugajs/addons/custom-parse-format`.
      */
-    utc(parsable?: Parsable<Ids>): Yuga<Ids>;
+    utc(parsable?: Known<Ids>): Yuga<Ids>;
+    /**
+     * Text, a number, a `Date`, `null` and the rest may not be a date.
+     */
+    utc(parsable?: Parsable<Ids> | yuga.Yuga.Invalid): Yuga<Ids> | yuga.Yuga.Invalid;
 
     /**
      * Defines things globally, for every factory: `yuga.define({ locales: { pirate }, calendars: {

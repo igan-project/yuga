@@ -58,7 +58,7 @@ export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax
     const instanceOf = (item: yugaType.Parsable<"minMax">) => {
       if (item instanceof Class) return item;
 
-      return yuga(item);
+      return <yugaType.Yuga<"minMax">>yuga(item);
     };
 
     /**
