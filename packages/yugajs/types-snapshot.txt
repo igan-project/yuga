@@ -1133,7 +1133,7 @@ declare module "yugajs" {
                         week?: number extends yuga$1.Unbranded<W> ? never : W;
                     }, options?: yuga$1.Options<Ids> & {
                         zone?: string extends Zone ? never : Zone | undefined;
-                    }): yuga$1.Yuga<Ids>;
+                    } & yuga$1.Sure<Ids>): yuga$1.Yuga<Ids>;
                     periods<M extends number = DayOfMonth, W extends number = DayOfWeek, Year extends string = string, Day extends string = string>(parsable?: yuga$1.Readable<Ids>, periods?: yuga$1.Periods<M, W, Year, Day>, options?: yuga$1.Options<Ids>): yuga$1.Yuga.Unchecked<Ids>;
                 };
                 Yuga: {
@@ -2276,7 +2276,7 @@ declare namespace yuga {
         zone?: string | undefined;
         locale?: string | undefined;
     }
-    type Sure<Ids extends string> = "disambiguation" extends keyof Options<Ids> ? {
+    export type Sure<Ids extends string> = "disambiguation" extends keyof Options<Ids> ? {
         disambiguation?: "compatible" | "earlier" | "later" | undefined;
     } : object;
     export type Options<Ids extends string = never> = Omit<Config, "parsable" | "chronology" | "locale" | "format" | "strict"> & Kinds<Ids, "Options">;
