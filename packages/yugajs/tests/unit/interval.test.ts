@@ -12,6 +12,7 @@ import { iso as isoExtension } from "@/addons/iso/index.js";
 import { Yuga, yuga as core, type yuga as yugaType } from "@/index.js";
 import { interval } from "@/addons/interval/index.js";
 import { rfc2822 } from "@/addons/rfc2822/index.js";
+import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
@@ -3033,6 +3034,10 @@ describe("interval mutation gaps (#285)", () => {
     expect(yuga.interval("2024-05-15T10:00:00Z/2024-05-17").toISOString()).toBe(
       "2024-05-15T10:00:00.000Z/2024-05-17T04:00:00.000Z"
     );
+    // NOTE: Without an offset or zone in the start, the factory's for both ends.
+    expect(yuga.interval("2024-05-15T10:00:00/2024-05-17").toISOString()).toBe(
+      "2024-05-15T14:00:00.000Z/2024-05-17T04:00:00.000Z"
+    );
     expect(yuga.interval("2024-05-15T10:00:00Z/16T10:00:00.1234").toISOString()).toBe(
       "2024-05-15T10:00:00.000Z/2024-05-16T10:00:00.1234Z"
     );
@@ -4418,6 +4423,29 @@ describe("An interval's text", () => {
       expect(yuga.interval(`${start}/${end}`).or(null)?.toString()).toBe(
         `${start}/2024-05-15T12:00:00+02:00[Europe/Paris][u-ca=hebrew]`
       );
+  });
+
+  // NOTE: Only the ISO 8601 shapes core reads take the start's, any other text is the factory's.
+  it("should read any other full end as written", () => {
+    useSystemZone("America/New_York");
+
+    const loose = typedFactory(core.with(interval).with(isoExtension).with(lenientParse));
+    const start = "2024-05-15T10:00:00Z";
+
+    for (const end of [
+      "2024-05-16 3:00 PM",
+      "2024-5-16 12:00",
+      "20240516 1200",
+      "20240516T120000",
+      "2024-05-16T10:00:00 +02:00",
+      "2024-05-16T10:00:00+05:30:15",
+      "2024-05-16T10:00:00 garbage",
+    ]) {
+      const value = loose.interval(`${start}/${end}`);
+      const date = loose(end);
+
+      expect([end, value.end.valueOf()]).toEqual([end, date.valueOf()]);
+    }
   });
 
   it("should split only at a slash outside an annotation, also in hostile text", () => {
