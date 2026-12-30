@@ -1743,7 +1743,7 @@ declare module "yugajs" {
         }
         export interface DateWriter {
             range(format: Intl.DateTimeFormat, start: number, end: number, patterns: RangeRules, options: Intl.DateTimeFormatOptions | undefined, used: Intl.DateTimeFormatOptions | undefined): string;
-            date(date: Yuga, locales: Intl.LocalesArgument, options: Intl.DateTimeFormatOptions | undefined, patterns: RangeRules | undefined, locale: string): string | undefined;
+            date(date: Yuga, locales: Intl.LocalesArgument, options: Intl.DateTimeFormatOptions | undefined, patterns: RangeRules | undefined, tags: string[]): string | undefined;
         }
         export interface DurationFormatPack extends Pack {
             readonly kind: "duration";
