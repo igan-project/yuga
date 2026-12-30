@@ -393,6 +393,48 @@ console.log(
     JSON.stringify({ day, list: [d.utc("2024-05-15").toJSON()], text: \`\${day} \${d.utc().startOf("year").toString()}\` }),
   ])
 );
+import "./view";
+`,
+  // NOTE: As a React component reads its dates: props taken apart, hooks, lists.
+  "view.ts": `
+import d from "./date";
+import type { Dayjs } from "./lib/index";
+
+interface Props {
+  created: Dayjs;
+  rows: { at: Dayjs }[];
+  days: Dayjs[];
+}
+function useState<T>(initial: T): [T, (next: (previous: T) => T) => void] {
+  let value = initial;
+  return [value, (next) => void (value = next(value))];
+}
+function useRef<T>(current: T): { current: T } {
+  return { current };
+}
+function useMemo<T>(make: () => T): T {
+  return make();
+}
+
+const View = ({ created, rows, days: list }: Props) => {
+  const [selected, setSelected] = useState<Dayjs>(created);
+  setSelected((previous) => previous.add(1, "day"));
+  const anchor = useRef(d.utc().startOf("month"));
+  const end = useMemo(() => d.utc().endOf("year"));
+  return [
+    \`\${created}\`,
+    String(selected),
+    \`\${anchor.current}\`,
+    end.toString(),
+    rows.map(({ at }) => \`\${at}\`),
+    list.slice().map((each) => each.toJSON()),
+    [...list].map((each) => String(each)),
+    JSON.stringify({ created }),
+  ];
+};
+
+const at = d.utc().startOf("year");
+console.log(JSON.stringify(View({ created: at, rows: [{ at }], days: [at] })));
 `,
 };
 

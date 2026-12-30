@@ -79,6 +79,18 @@ const isFunction = (node: Loose): boolean =>
   /^(Function(Declaration|Expression)|ArrowFunctionExpression|ObjectMethod|Class(Private)?Method)$/.test(
     node.type
   );
+/**
+ * The name of React's hook a call is, `React.useState` too.
+ */
+const hookOf = (node: Loose): string | undefined => {
+  if (node?.type !== "CallExpression") {
+    return undefined;
+  }
+  const { callee } = node;
+  const name: unknown = callee.type === "Identifier" ? callee.name : callee.property?.name;
+  return typeof name === "string" && /^use(State|Ref|Memo)$/.test(name) ? name : undefined;
+};
+const isInline = (node: Loose): boolean => /^(Arrow)?FunctionExpression$/.test(node?.type ?? "");
 const isBlock = (node: Loose): boolean =>
   /^(Program|BlockStatement|StaticBlock|SwitchStatement|TSModuleBlock|ForStatement|ForInStatement|ForOfStatement|CatchClause)$/.test(
     node.type
@@ -282,6 +294,76 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
       : undefined;
   };
 
+  // NOTE: React's state by its setter, and refs: what they are given beside their declaration.
+  const stateOf = new Map<Declaration, Declaration>();
+  const refs = new Map<Declaration, Source[]>();
+
+  /**
+   * The value handed to a hook or a setter, at `node` of `holder`: a function is called for it.
+   */
+  const given = (
+    holder: ASTPath<Node>,
+    ...at: [string, number] | [string, string, number]
+  ): Source => {
+    const path = holder.get(...at) as ASTPath<Node>;
+    const node: Loose = path.value;
+    if (node === undefined) {
+      return () => missing;
+    }
+    return isInline(node)
+      ? (seen, loose) => resultOf(path, loose, seen) ?? unknown
+      : (seen, loose) => possible(path, node, loose, seen);
+  };
+
+  /**
+   * `const [at, setAt] = useState(…)`, `const at = useRef(…)` and `useMemo`, `false` for another
+   * declaration.
+   */
+  const hooked = (scope: object, at: ASTPath<Node>, declarator: Loose): boolean => {
+    const { id, init } = declarator;
+    const hook = hookOf(init);
+    const pair = hook === "useState" && id.type === "ArrayPattern";
+    const state = pair ? id.elements[0] : hook === "useState" ? undefined : id;
+    if (hook === undefined || state?.type !== "Identifier") {
+      return false;
+    }
+    const typeArgument = annotated.typeArguments.get(init);
+    const initial = given(at, "init", "arguments", 0);
+    const declaration = declare(scope, state);
+    if (hook === "useRef") {
+      const assigned: Source[] = [initial];
+      refs.set(declaration, assigned);
+      declaration.sources.push(() => scalar);
+      declaration.type = (seen) => {
+        const all = union(assigned.map((source) => source(seen, false)));
+        let current: Shape | undefined = typeArgument;
+        if (typeArgument?.date) {
+          current = {
+            date: true,
+            other: typeArgument.other || (all.other && !all.nullish),
+            nullish: typeArgument.nullish || all.nullish,
+          };
+        } else if (all.date) {
+          current = all;
+        }
+        return current && { ...scalar, properties: { current } };
+      };
+      return true;
+    }
+    declaration.sources.push(initial);
+    declaration.written.push(initial);
+    if (typeArgument !== undefined) {
+      declaration.type = () => typeArgument;
+    }
+    const setter = pair ? id.elements[1] : undefined;
+    if (setter?.type === "Identifier") {
+      const own = declare(scope, setter);
+      own.sources.push(() => unknown);
+      stateOf.set(own, declaration);
+    }
+    return true;
+  };
+
   const paths = root.find(j.Node).paths() as ASTPath<Node>[];
 
   // Declarations first, then what is assigned to them.
@@ -296,6 +378,9 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
         const at = path.get("declarations", index) as ASTPath<Node>;
         const { id } = declarator;
         if (id?.type === undefined) {
+          return;
+        }
+        if (!over && hooked(scope, at, declarator)) {
           return;
         }
         const plain = id.type === "Identifier";
@@ -337,11 +422,21 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
         declaration.fn = path;
         declaration.sources.push(() => unknown);
       }
+      // NOTE: `setAt((previous) => …)` is handed the state.
+      const call: Loose = path.parent?.node;
+      const setter =
+        call?.type === "CallExpression" &&
+        call.arguments[0] === node &&
+        call.callee.type === "Identifier"
+          ? find(path, call.callee.name)
+          : undefined;
+      const stated = setter && stateOf.get(setter);
       node.params.forEach((param: Loose, index: number) => {
         const pattern = param.type === "TSParameterProperty" ? param.parameter : param;
+        const state = index === 0 ? stated : undefined;
         bound(
           pattern,
-          () => unknown,
+          state ? (seen, loose) => valueOf(state, loose, seen) : () => unknown,
           (name, each) => {
             const declaration = declare(node, name);
             declaration.sources.push(each);
@@ -351,7 +446,7 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
           }
         );
         const list = handed(path, index);
-        typePattern(node, pattern, list ?? (() => undefined));
+        typePattern(node, pattern, list ?? ((seen) => state?.type?.(seen)));
       });
     } else if (node.type === "CatchClause" && node.param) {
       bound(
@@ -385,8 +480,59 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
       }
     });
   };
+  /**
+   * Whether the setter named at `path` is only called, or listed as a dependency, there.
+   */
+  const contained = (path: ASTPath<Node>): boolean => {
+    const parent: Loose = path.parent.node;
+    if (parent.type === "CallExpression") {
+      return parent.callee === path.node;
+    }
+    if (parent.type === "ArrayPattern") {
+      return true;
+    }
+    const call: Loose = path.parent.parent?.node;
+    return (
+      parent.type === "ArrayExpression" &&
+      call?.type === "CallExpression" &&
+      /^use[A-Z]/.test(call.callee.name ?? call.callee.property?.name ?? "") &&
+      call.arguments.at(-1) === parent
+    );
+  };
+
+  /**
+   * What React's setters and refs are given, away from their declaration.
+   */
+  const hookWrites = (path: ASTPath<Node>): void => {
+    const node: Loose = path.node;
+    if (node.type === "CallExpression" && node.callee.type === "Identifier") {
+      const setter = find(path, node.callee.name);
+      const state = setter && stateOf.get(setter);
+      if (state) {
+        const source = given(path, "arguments", 0);
+        state.sources.push(source);
+        state.written.push(source);
+      }
+    } else if (node.type === "Identifier") {
+      // NOTE: A setter passed on may be handed anything, unless the state's type says what.
+      const setter = find(path, node.name);
+      const state = setter && stateOf.get(setter);
+      if (state && !state.type && !contained(path)) {
+        state.sources.push(() => unknown);
+        state.written.push(() => unknown);
+      }
+    } else if (node.type === "AssignmentExpression") {
+      const { left } = node;
+      if (isMember(left) && !left.computed && left.property.name === "current") {
+        const ref = find(path, left.object.name);
+        refs.get(ref!)?.push((seen, loose) => possible(path, node.right, loose, seen));
+      }
+    }
+  };
+
   for (const path of paths) {
     const node: Loose = path.node;
+    hookWrites(path);
     if (node.type === "AssignmentExpression") {
       // NOTE: `??=`, `||=` and `&&=` keep the value or take the right one, the others make a text or
       // a number.
@@ -434,8 +580,17 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
     if (declared?.date && !awaited) {
       return of(declared);
     }
-    const node: Loose = fn?.node;
-    if (!fn || node.generator || Boolean(node.async) !== awaited) {
+    return fn && Boolean((fn.node as Loose).async) === awaited
+      ? resultOf(fn, loose, seen)
+      : undefined;
+  };
+
+  /**
+   * What the function at `fn` returns.
+   */
+  const resultOf = (fn: ASTPath<Node>, loose: boolean, seen: Set<object>): Possible | undefined => {
+    const node: Loose = fn.node;
+    if (node.generator) {
       return undefined;
     }
     if (seen.has(node)) {
@@ -556,6 +711,14 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
     if (declaration === undefined) {
       return name === "undefined" ? missing : unknown;
     }
+    if (seen.has(declaration)) {
+      cycles++;
+      return none;
+    }
+    return valueOf(declaration, loose, seen);
+  };
+
+  const valueOf = (declaration: Declaration, loose: boolean, seen: Set<object>): Possible => {
     if (seen.has(declaration)) {
       cycles++;
       return none;

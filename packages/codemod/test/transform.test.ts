@@ -2728,3 +2728,68 @@ describe("a copy of a list of dates", () => {
     }
   );
 });
+
+describe("dates held by React's hooks", () => {
+  const header = `import dayjs, { Dayjs } from "dayjs";\nimport { useMemo, useRef, useState } from "react";\n`;
+  const out = (body: string) => run(`${header}export function useIt() {\n${body}\n}\n`, "file.tsx");
+
+  test.each([
+    ["a typed state", "const [at] = useState<Dayjs>(dayjs());"],
+    ["an untyped state", "const [at] = useState(dayjs());"],
+    ["a lazy state", "const [at] = useState(() => dayjs());"],
+    ["a memo", "const at = useMemo(() => dayjs(), []);"],
+    [
+      "a state set to dates",
+      'const [at, setAt] = useState(dayjs());\n  setAt((p) => p.add(1, "day"));\n  setAt(dayjs());\n  useEffect(() => {}, [setAt]);',
+    ],
+    [
+      "a typed state whose setter is passed on",
+      "const [at, setAt] = useState<Dayjs>(dayjs());\n  on(setAt);",
+    ],
+  ])("%s is a date", (_, body) => {
+    const { output, reports } = out(`  ${body}\n  return [String(at), at.month()];`);
+    expect(output).toContain("return [at.toUTCString(), at.month - 1];");
+    expect(reports).toEqual([]);
+  });
+
+  test("a ref's current is a date", () => {
+    const { output, reports } = out(
+      "  const typed = useRef<Dayjs>(dayjs());\n  const bare = useRef(dayjs());\n  return [String(typed.current), String(bare.current)];"
+    );
+    expect(output).toContain("return [typed.current.toUTCString(), bare.current.toUTCString()];");
+    expect(reports).toEqual([]);
+  });
+
+  test.each([
+    ["a state that may be null", "const [at] = useState<Dayjs | null>(null);", "at"],
+    ["a state without a value", "const [at] = useState<Dayjs>();", "at"],
+    ["a state set to a text", 'const [at, setAt] = useState(dayjs());\n  setAt("");', "at"],
+    [
+      "an untyped state whose setter is passed on",
+      "const [at, setAt] = useState(dayjs());\n  on(setAt);",
+      "at",
+    ],
+    ["a ref without a value yet", "const at = useRef<Dayjs>(null);", "at.current"],
+    ["a ref set to anything", "const at = useRef(dayjs());\n  at.current = find();", "at.current"],
+  ])("%s gets a TODO", (_, body, value) => {
+    const { output, reports } = out(`  ${body}\n  return String(${value});`);
+    expect(output).toContain(`return String(${value});`);
+    expect(reports).toHaveLength(1);
+  });
+
+  test("a state of a list is a list", () => {
+    const { output } = out(
+      "  const [all] = useState<Dayjs[]>([]);\n  return all.map((d) => String(d));"
+    );
+    expect(output).toContain("all.map((d) => d.toUTCString())");
+  });
+
+  test("the dates of a list of objects", () => {
+    const { output, reports } = run(
+      `${header}export const f = (items: { at: Dayjs }[]) => {\n  for (const i of items) g(String(i.at));\n  return items.map(({ at }) => String(at));\n};\n`
+    );
+    expect(output).toContain("g(i.at.toUTCString())");
+    expect(output).toContain("return items.map(({ at }) => at.toUTCString());");
+    expect(reports).toEqual([]);
+  });
+});

@@ -27,9 +27,9 @@ export interface Annotated {
    */
   returns: WeakMap<object, Shape>;
   /**
-   * The type arguments of a call (`useState<Dayjs>`).
+   * The type argument of a call (`useState<Dayjs>`), by the call: its type is renamed later.
    */
-  shapeOf: (type: object | null | undefined) => Shape | undefined;
+  typeArguments: WeakMap<object, Shape>;
   /**
    * Whether a type with dates is imported through a local module.
    */
@@ -232,6 +232,7 @@ export const annotatedDates = (
   let imported = false;
   const shapes = new WeakMap<object, Shape>();
   const returns = new WeakMap<object, Shape>();
+  const typeArguments = new WeakMap<object, Shape>();
   // NOTE: The names `Dayjs` is imported as, and those of the whole module.
   const types = new Set<string>();
   const modules = new Set<string>();
@@ -287,6 +288,11 @@ export const annotatedDates = (
   walk(program as Node, (node, parents) => {
     if (/^(Identifier|ObjectPattern|ArrayPattern)$/.test(node.type)) {
       note(node, node.typeAnnotation);
+    } else if (node.type === "CallExpression") {
+      const shape = shapeOf((node.typeParameters ?? node.typeArguments)?.params[0]);
+      if (shape !== undefined) {
+        typeArguments.set(node, shape);
+      }
     } else if (node.type === "RestElement") {
       note(node.argument, node.typeAnnotation);
     } else if (node.type === "TSAsExpression" || node.type === "TSTypeAssertion") {
@@ -339,5 +345,5 @@ export const annotatedDates = (
       }
     });
   }
-  return { shapes, returns, shapeOf, imported };
+  return { shapes, returns, typeArguments, imported };
 };
