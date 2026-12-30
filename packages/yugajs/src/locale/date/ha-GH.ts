@@ -64,7 +64,7 @@ export default <yuga.DatePack>{
     M3d1: "5 D",
     M3d1j1m2: "5 D, H:N P",
     M4d1: "6 D",
-    P: "AM>SF|PM>YM",
+    P: "AM>SF|PM>YM|Safiya>SF|Yamma>YM",
     W: "Fri>Jum|Mon>Lit|Sat>Asa|Sun>Lah|Thu>Alh|Tue>Tal|Wed>Lar",
     X: "Fri>Jummaʼa|Mon>Litinin|Sat>Asabar|Sun>Lahadi|Thu>Alhamis|Tue>Talata|Wed>Laraba",
     Z: "Coordinated Universal Time>Hadewa Lokaci na Duniya",

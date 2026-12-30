@@ -21,6 +21,7 @@ export default <yuga.DatePack>{
   },
   date: {
     ".d": "D.3.1, K:N:S Z",
+    ".f": "K:N:S Z",
     M3d1j1m2: "D. 5, J:N",
     j1m2: "J:N",
     j1m2s2: "J:N:S",

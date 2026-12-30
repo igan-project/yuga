@@ -42,6 +42,7 @@ import {
   dateEngines,
   checkPacks,
   dateRecords,
+  answerDates,
   probeDates,
   type DateEngine,
 } from "./date-packs/dates.ts";
@@ -67,9 +68,9 @@ const [command = "update", ...rest] = process.argv.slice(2);
 const own = new URL("../src/locale/date/", import.meta.url);
 
 /**
- * The range patterns of the library, `src/shared/thin-space.ts` itself, and the chain a
- * locale's packs are looked up by (`src/shared/locale-chain.ts`): they are built (with `tsdown`, to
- * the cache) to be run, Node.js doesn't run the TypeScript of the file (its type assertions).
+ * The range patterns of the library, `src/shared/thin-space.ts` itself, and the chain a locale's
+ * packs are looked up by (`src/shared/locale-chain.ts`): they are built (with `tsdown`, to the
+ * cache) to be run, Node.js doesn't run the TypeScript of the file (its type assertions).
  */
 const load = async (): Promise<{ patterns: Patterns; chainOf: Chain }> => {
   const out = new URL("range/", cache);
@@ -202,6 +203,8 @@ if (command === "probe") {
     // oxlint-disable-next-line no-await-in-loop
     await probeDates(engine);
   }
+} else if (command === "dates-ask") {
+  await answerDates();
 } else if (command === "dates-check") {
   const { chainOf } = await load();
   const records = await current("date");

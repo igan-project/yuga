@@ -20,8 +20,10 @@ export default <yuga.DatePack>{
   },
   date: {
     ".d": "1-4-E K:N:S Z",
+    ".f": "K:N:S Z",
     E4M4d1: "6ཚེས་D, X",
     M3d1j1m2: "5ཚེས་D J:N",
+    Z: "GMT>GMT+00:00",
     j1m2: "J:N",
     j1m2s2: "J:N:S",
     y1M3d1j1m2: "1 ལོའི་5ཚེས་D J:N",

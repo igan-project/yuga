@@ -50,6 +50,11 @@ export default <yuga.DatePack>{
   date: {
     ".Fs": "X D 6 1 kl. K:N",
     ".Ls": "D 6 1 kl. K:N",
+    ".M": "D.3.1",
+    ".Mm": "D.3.1 K:N:S",
+    ".Ms": "D.3.1 K:N",
+    ".S": "D.3.1",
+    ".Ss": "D.3.1 K:N",
     ".d": "1-4-E K:N:S Z",
     ".f": "K:N:S Z",
     M3d1j1m2: "D 5 J:N",

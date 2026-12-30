@@ -40,7 +40,7 @@ export default <yuga.DatePack>{
     ".f": "K:N:S Z",
     ".l": "K:N:S Z",
     "5": "M01>Jan|M02>Feb|M03>Mar|M04>Abr|M05>May|M06>Jun|M07>Lul|M08>Ogs|M09>Seb|M10>Okt|M11>Nof|M12>Dis",
-    "6": "M01>Janaayo|M02>Febraayo|M03>Maarso|M04>Abriil|M05>Maayo|M06>Juun|M07>Luulyo|M08>Agosto|M09>Sebtembar|M10>Oktoobar|M11>Noofeembar|M12>Diseembar",
+    "6": "Bisha Afraad>Abriil|Bisha Koobaad>Janaayo|Bisha Kow iyo Tobnaad>Noofeembar|Bisha Laba iyo Tobnaad>Diseembar|Bisha Labaad>Febraayo|Bisha Lixaad>Juun|Bisha Saddexaad>Maarso|Bisha Sagaalaad>Sebtembar|Bisha Shanaad>Maayo|Bisha Sideedaad>Agosto|Bisha Tobnaad>Oktoobar|Bisha Todobaad>Luulyo|M01>Janaayo|M02>Febraayo|M03>Maarso|M04>Abriil|M05>Maayo|M06>Juun|M07>Luulyo|M08>Agosto|M09>Sebtembar|M10>Oktoobar|M11>Noofeembar|M12>Diseembar",
     E3M3d1: "W, 5 D",
     E3y1M3d1: "W, 5 D, 1",
     E4M4d1: "X, 6 D",

@@ -83,6 +83,7 @@ export default <yuga.DatePack>{
     M4d1: "D 6",
     j1m2: "J:N",
     j1m2s2: "J:N:S",
+    j2m2: "K:N",
     y1M1: "4/1",
     y1M1d1: "E/4/1",
     y1M2d2: "E/4/1",

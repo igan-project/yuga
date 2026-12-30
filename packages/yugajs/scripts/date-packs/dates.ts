@@ -166,6 +166,35 @@ const inEngine = async <Work, Result>(
 };
 
 /**
+ * A command of `scripts/date-packs.ts` in the Playwright container, with the repository mounted.
+ */
+const inLinux = (...command: string[]): void => {
+  const root = new URL("../../../../", import.meta.url).pathname;
+  const version = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"))
+    .devDependencies.playwright;
+
+  execFileSync(
+    "docker",
+    [
+      "run",
+      "--rm",
+      "--name=yuga-date-packs-linux",
+      "--memory=6g",
+      "--cpus=6",
+      "-v",
+      `${root}:/work`,
+      "-w",
+      "/work/packages/yugajs",
+      `mcr.microsoft.com/playwright:v${version}-noble`,
+      "node",
+      "scripts/date-packs.ts",
+      ...command,
+    ],
+    { stdio: "inherit" }
+  );
+};
+
+/**
  * What `engine` writes for every tag, with `records` (a pack's) or with Node.js's patterns alone.
  */
 const ask = async (
@@ -174,6 +203,15 @@ const ask = async (
   truths: Truths,
   records: { [tag: string]: { [key: string]: string } } = {}
 ): Promise<Answers> => {
+  // NOTE: On another system `webkit` is that system's: Linux's is asked in the container.
+  if (engine === "webkit-linux" && process.platform !== "linux") {
+    await build();
+    writeFileSync(file("asked"), JSON.stringify({ checked, truths, records }));
+    inLinux("dates-ask");
+
+    return readJson("answered");
+  }
+
   const list = Object.entries(truths).map(
     ([tag, sets]) =>
       [
@@ -239,35 +277,29 @@ const truthsOf = async (checked: number[], extra: string[] = []): Promise<Truths
   );
 };
 
+/**
+ * The container's side of `ask`: the question its host wrote, answered by Linux's WebKit.
+ */
+export const answerDates = async (): Promise<void> => {
+  const { checked, truths, records } = readJson<{
+    checked: number[];
+    truths: Truths;
+    records: Parameters<typeof ask>[3];
+  }>("asked");
+
+  writeFileSync(
+    file("answered"),
+    JSON.stringify(await ask("webkit-linux", checked, truths, records))
+  );
+};
+
 export const probeDates = async (engine: DateEngine): Promise<void> => {
   mkdirSync(cache, { recursive: true });
 
   if (engine === "webkit-linux" && process.platform !== "linux") {
     await build();
 
-    const root = new URL("../../../../", import.meta.url).pathname;
-    const version = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"))
-      .devDependencies.playwright;
-
-    execFileSync(
-      "docker",
-      [
-        "run",
-        "--rm",
-        "--memory=6g",
-        "--cpus=6",
-        "-v",
-        `${root}:/work`,
-        "-w",
-        "/work/packages/yugajs",
-        `mcr.microsoft.com/playwright:v${version}-noble`,
-        "node",
-        "scripts/date-packs.ts",
-        "dates-probe",
-        "webkit-linux",
-      ],
-      { stdio: "inherit" }
-    );
+    inLinux("dates-probe", "webkit-linux");
     return;
   }
 
@@ -309,6 +341,11 @@ export const dateRecords = async (
   const truths = readJson<Truths>("node");
   const engines = dateEngines.slice(1).filter((engine) => existsSync(file(engine)));
   const answers = engines.map((engine) => readJson<Answers>(engine));
+  // NOTE: A pack can't tell the engines apart: where Linux's WebKit writes a name another engine
+  // writes for something else, it is the other engine's, the Linux one's text stays its own.
+  const linux = engines.indexOf("webkit-linux");
+  // NOTE: The entries the other engines need, a Linux failure doesn't take them out.
+  const needed: { [tag: string]: Set<string> } = {};
   const records: { [tag: string]: { [key: string]: string } } = {};
   const dropped: { [reason: string]: number } = {};
   const drop = (reason: string) => (dropped[reason] = (dropped[reason] ?? 0) + 1);
@@ -317,11 +354,17 @@ export const dateRecords = async (
     const record: { [key: string]: string } = {};
     const wanted: { key: string; pattern: string; maps: { [token: string]: string } }[] = [];
     const all: { [token: string]: [string, string][] } = {};
+    const rest: { [token: string]: [string, string][] } = {};
 
     for (const { key, pattern } of sets) {
-      const own = answers.flatMap((answer) => (answer[tag] ? [answer[tag][key]!] : []));
+      const own = answers.flatMap((answer, at) =>
+        answer[tag] ? [{ ...answer[tag][key]!, linux: at === linux }] : []
+      );
 
       if (!own.some((answer) => answer.differs)) continue;
+
+      if (own.some((answer) => answer.differs && !answer.linux))
+        (needed[tag] ??= new Set()).add(key);
 
       if (!pattern) {
         drop(sets.find((set) => set.key === key)!.reason!);
@@ -329,15 +372,18 @@ export const dateRecords = async (
       }
 
       const pairs: { [token: string]: [string, string][] } = {};
+      const added: { [token: string]: [string, string][] } = {};
 
-      for (const { seen } of own)
-        for (const [token, list] of Object.entries(seen)) (pairs[token] ??= []).push(...list);
+      for (const answer of own)
+        for (const [token, list] of Object.entries(answer.seen))
+          ((answer.linux ? added : pairs)[token] ??= []).push(...list);
 
       const maps: { [token: string]: string } = {};
       let ambiguous = false;
 
-      for (const [token, list] of Object.entries(pairs)) {
-        const map = mapOf(list);
+      for (const token of new Set([...Object.keys(pairs), ...Object.keys(added)])) {
+        const list = pairs[token] ?? [];
+        const map = mapOf([...list, ...(added[token] ?? [])]) ?? mapOf(list);
 
         if (map === undefined) ambiguous = true;
         else maps[token] = map;
@@ -350,6 +396,7 @@ export const dateRecords = async (
 
       wanted.push({ key, pattern, maps });
       for (const [token, list] of Object.entries(pairs)) (all[token] ??= []).push(...list);
+      for (const [token, list] of Object.entries(added)) (rest[token] ??= []).push(...list);
     }
 
     for (const { key, pattern, maps } of wanted) {
@@ -357,11 +404,18 @@ export const dateRecords = async (
 
       for (const [token, map] of Object.entries(maps)) {
         // NOTE: One map for the token where every key agrees, else the key's own.
-        const shared = mapOf(all[token]!);
+        const list = all[token] ?? [];
+        const shared = mapOf([...list, ...(rest[token] ?? [])]) ?? mapOf(list);
 
         if (shared === undefined) {
           if (map) record[`${token}${key}`] = map;
-        } else if (shared) record[token] = shared;
+          continue;
+        }
+
+        if (shared) record[token] = shared;
+        // NOTE: A key with a name the shared map left out (Linux's) has its own.
+        if (map && !map.split("|").every((pair) => shared.split("|").includes(pair)))
+          record[`${token}${key}`] = map;
       }
     }
 
@@ -394,7 +448,7 @@ export const dateRecords = async (
 
     for (const [tag, keys] of Object.entries(answer))
       for (const [key, { wrong, reason }] of Object.entries(keys))
-        if (wrong && records[tag]![key])
+        if (wrong && records[tag]![key] && !(engine === "webkit-linux" && needed[tag]?.has(key)))
           (failed[tag] ??= new Map()).set(key, `${reason} (${engine})`);
   }
 

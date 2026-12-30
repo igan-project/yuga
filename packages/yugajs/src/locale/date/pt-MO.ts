@@ -61,7 +61,7 @@ export default <yuga.DatePack>{
     ".m": "H:N:S P",
     ".s": "H:N P",
     M3d1j1m2: "D/4, H:N P",
-    P: "AM>a.m.|PM>p.m.",
+    P: "AM>a.m.|PM>p.m.|da manhã>a.m.|da tarde>p.m.",
     j1m2: "H:N P",
     j1m2s2: "H:N:S P",
     j2m2: "I:N P",

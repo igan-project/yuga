@@ -18,8 +18,7 @@ import { servesOf } from "../serves.ts";
 import type { Probe, RawProbe } from "./probe.ts";
 
 /**
- * The module of the range patterns, `src/shared/thin-space.ts`: what writes the text of a
- * pattern.
+ * The module of the range patterns, `src/shared/thin-space.ts`: what writes the text of a pattern.
  */
 export type Patterns = Pick<typeof Range, "thinKey" | "thinOf"> &
   Pick<typeof Pattern, "difference" | "keyOf" | "patternText">;
