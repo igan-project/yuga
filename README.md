@@ -77,6 +77,24 @@ Type your own functions with `yuga.Yuga.Unchecked` (a date that may be invalid) 
 
 **Why not just use Temporal?** Temporal has no format tokens, throws on loose strings, and its only start of a unit is `startOfDay()`. yuga adds those, makes calendars and durations easier to work with, and stays Day.js-compatible in its core, so moving from Day.js takes far less work than a rewrite. [More on when each fits](https://yuga.igan.dev/about/why-not-temporal/).
 
+## Calendar files from Outlook
+
+Outlook and Exchange name time zones as Windows does (`TZID=Pacific Standard Time`), which `Temporal` doesn't know: such a rule is invalid, its `reason` `"unknown-zone"`. The names are a pack of their own, from CLDR, only apps that import it pay for it (about 1.5 kB of brotli):
+
+```ts
+import { yuga as base } from "yugajs";
+import { recurrence } from "yugajs/addons/recurrence";
+import windows from "yugajs/zones/windows";
+
+const yuga = base.with(recurrence);
+yuga.define({ zones: windows }); // for every factory that has `recurrence`
+
+yuga.recurrence("DTSTART;TZID=Pacific Standard Time:20240515T100000\nRRULE:FREQ=DAILY").or(null)
+  ?.timeZoneId; // "America/Los_Angeles"
+```
+
+`zones` also takes names of your own (`{ "Head Office": "Europe/Paris" }`). The old display names (`"(UTC-08:00) Pacific Time (US & Canada)"`) aren't in CLDR's data, define the ones your files have.
+
 ## Where Day.js gets it wrong
 
 Day.js's `timezone` plugin carries one offset on the instance, so arithmetic that crosses a DST change lands on the wrong instant or on a time that doesn't exist. yuga reads the zone's real offset at every step. Each result below was run with Day.js 1.11.23 and yuga, in `TZ=UTC` and `TZ=Asia/Tokyo` (same output in both):

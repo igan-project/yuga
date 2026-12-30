@@ -9,7 +9,7 @@
  *   import windows from "yugajs/zones/windows";
  *
  *   const factory = yuga.with(recurrence);
- *   factory.define({ zones: windows });
+ *   factory.define({ zones: windows }); // for every factory with the addon
  *   factory.recurrence("DTSTART;TZID=Pacific Standard Time:20240515T100000\\nRRULE:FREQ=DAILY");
  */
 const zones: Readonly<Record<string, string>> = Object.fromEntries(

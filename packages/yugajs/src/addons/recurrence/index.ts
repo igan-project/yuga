@@ -45,8 +45,8 @@ declare module "yugajs" {
        * @example
        *   import windows from "yugajs/zones/windows";
        *
-       *   factory.define({ zones: windows });
-       *   factory.define({ zones: { "Head office": "Europe/Paris" } });
+       *   yuga.define({ zones: windows });
+       *   yuga.define({ zones: { "Head office": "Europe/Paris" } });
        */
       zones?: Readonly<Record<string, string>> | undefined;
     }
