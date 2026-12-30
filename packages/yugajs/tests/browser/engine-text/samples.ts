@@ -324,7 +324,7 @@ const localeStrings = (tag: string): Entry[] =>
     ),
     ...durationStyles.map((style): [string, () => Sample] => [
       `duration ${style}`,
-      () => yuga.duration(longSpans[1]!).toLocaleString(tag, { style }),
+      () => yuga.duration(longSpans[1]).toLocaleString(tag, { style }),
     ]),
   ]);
 

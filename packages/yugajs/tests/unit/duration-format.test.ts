@@ -1659,7 +1659,7 @@ describe("duration toLocaleString of a locale not read before", () => {
     };
     const factory = valid(core.with(duration, durationFormat)).locale("nl", [pack]).locale("en");
 
-    for (const requested of ["nl-BE", ["nl-BE"]])
+    for (const requested of ["nl-NL", ["nl-NL"]])
       expect(factory.duration({ hours: 2 }).toLocaleString(requested)).toBe("packed");
   });
 });
