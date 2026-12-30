@@ -130,8 +130,15 @@ yuga.define({
 });
 
 // NOTE: The types of this factory's rules, the plain ones are another factory's.
-type Rule = Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>;
-type Pair = ReturnType<typeof yuga.recurrence.conflicts>[number];
+type Rule = Extract<
+  Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>,
+  { readonly kind: "zoned" }
+>;
+type AnyRule = Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>;
+type Pair = yugaType.RecurrencePair<
+  Exclude<keyof yugaType.AddonKinds<never>, never> & "recurrence",
+  "zoned"
+>;
 type Conflict = Omit<Pair, "a" | "b">;
 
 const wall = (time: string) =>
@@ -156,7 +163,10 @@ const allDayUntil = (day: "monday" | "tuesday") =>
   makeRule({ frequency: "weekly", byDay: [day], allDay: true, until: "2024-06-01" }, "2024-01-01");
 const timedMonday = (duration: core.RecurrenceIsoDuration = "PT1H") =>
   makeRule({ frequency: "weekly", byDay: ["monday"], duration }, "2024-01-01 10:00");
-const bothPaths = (a: Rule, b: Rule) => {
+// NOTE: Typed as zoned rules, so `at` is an instance: a test of two rules without a zone reads its
+// text.
+const bothPaths = (x: AnyRule, y: AnyRule) => {
+  const [a, b] = [<Rule>x, <Rule>y];
   const result = [a.conflicts(b)];
 
   hooks.force = true;
@@ -501,7 +511,7 @@ describe("conflicts", () => {
 
       for (const result of bothPaths(allDayMonday(), other)) {
         expect(result).toMatchObject({ conflict: true, decided: true });
-        expect(result.at!.format("YYYY-MM-DD HH:mm")).toBe("2024-01-08 00:00");
+        expect(String(result.at)).toBe("2024-01-08");
       }
     });
 
@@ -549,7 +559,7 @@ describe("conflicts", () => {
         ]) {
           const instant = yuga.recurrence(
             { frequency: "daily" },
-            new Date(start.valueOf() + hours * 36e5)
+            yuga.tz(start.valueOf() + hours * 36e5, zone)
           );
 
           for (const [x, y] of [
@@ -682,9 +692,10 @@ describe("conflicts", () => {
           { frequency: "weekly", byDay: daysB, duration: `PT${minutes}M`, until: end },
           `2024-01-01 ${String(hour).padStart(2, "0")}:00`
         );
+        // NOTE: A date rule is read in the zone of the other.
         const dayWindows = wholeDay
           .all()
-          .map((d) => [d.valueOf(), d.add(1, "d").valueOf()] as const);
+          .map((d) => [yuga(String(d)).valueOf(), yuga(String(d.add(1, "d"))).valueOf()] as const);
         const timedWindows = timed
           .all()
           .map((d) => [d.valueOf(), d.valueOf() + minutes * 6e4] as const);
@@ -762,11 +773,11 @@ const expected = (list: Rule[]) => {
 
   return pairs;
 };
-const plainPair = (pair: Pair) => ({
-  a: idOf(pair.a),
-  b: idOf(pair.b),
-  ...plain(pair),
-});
+const plainPair = (given: object) => {
+  const pair = <Pair>given;
+
+  return { a: idOf(<Rule>pair.a), b: idOf(<Rule>pair.b), ...plain(pair) };
+};
 
 const inNewYork = (input: string) => yuga.tz(input, "America/New_York");
 const weeklyHour = (options: Partial<yugaType.RecurrenceOptions> = {}) =>
@@ -3543,9 +3554,11 @@ describe("conflicts of rules without an end near clock changes", () => {
 });
 
 // NOTE: The windows of the occurrences, compared pair by pair.
-const windowsOfRule = (rule: Rule) =>
-  rule.all().map((date) => {
-    const text = rule.duration(date);
+// NOTE: A date rule is read in the zone of the other rule, the same days.
+const windowsOfRule = (rule: Rule, zone: string | null) =>
+  rule.all().map((given) => {
+    const text = rule.duration(given);
+    const date = rule.options.allDay && zone ? yuga.tz(String(given), zone) : given;
     const own = text === null ? null : yuga.duration(String(text));
     const allDay = rule.options.allDay;
     const end = own
@@ -3564,8 +3577,8 @@ const firstAt = (a: Rule, b: Rule) =>
 const firstOf = (a: Rule, b: Rule) => {
   let first = Infinity;
 
-  for (const [x, endX] of windowsOfRule(a)) {
-    for (const [y, endY] of windowsOfRule(b)) {
+  for (const [x, endX] of windowsOfRule(a, b.timeZoneId)) {
+    for (const [y, endY] of windowsOfRule(b, a.timeZoneId)) {
       if ((x < endY && y < endX) || x === y) first = Math.min(first, Math.max(x, y));
     }
   }
@@ -3615,7 +3628,7 @@ describe("conflicts of rules with overrides", () => {
         const date = dates[at % dates.length]!;
 
         return [
-          date.valueOf(),
+          String(date),
           {
             date,
             start: asValid(asValid(date.add(by, allDay ? "day" : "hour"))),
@@ -3656,7 +3669,7 @@ describe("conflicts of rules with overrides", () => {
 
       if (generated.conflict) {
         expect(calculated).toMatchObject({ conflict: true, decided: true });
-        expect(calculated.at!.valueOf()).toBe(generated.at!.valueOf());
+        expect(String(calculated.at)).toBe(String(generated.at));
       } else expect(calculated.conflict).toBe(false);
     },
     import.meta.env["MUTATION"] ? 120_000 : 30_000

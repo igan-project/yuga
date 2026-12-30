@@ -1579,6 +1579,7 @@ const wire = (rule: object): void => {
         yugaType.Recurrence<never, "zoned"> & {
           $q: (date: yugaType.Parsable<Id>, up?: boolean) => number;
           $rv: (from: yugaType.Parsable<Id>, to: yugaType.Parsable<Id>) => boolean;
+          $k?: string;
         }
       >this;
       // NOTE: The bounds in whole milliseconds, a date with microseconds or nanoseconds is between
@@ -1602,7 +1603,8 @@ const wire = (rule: object): void => {
       // `inclusive`) and starts before its end, so the first occurrence that can is one duration
       // before the range, and a day more when it has days (they are nominal: a DST change or a
       // skipped day makes them longer than 24 hours). `NaN` (a date it can't read) ends it at once.
-      if ((!span && !own) || !(query.$q(from) <= query.$q(to)) || query.$rv(from, to)) {
+      // NOTE: A rule without a time zone has days or clock times, no moments to make intervals of.
+      if (query.$k || (!span && !own) || !(query.$q(from) <= query.$q(to)) || query.$rv(from, to)) {
         return result;
       }
 
