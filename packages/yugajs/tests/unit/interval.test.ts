@@ -12,6 +12,7 @@ import { iso as isoExtension } from "@/addons/iso/index.js";
 import { Yuga, yuga as core, type yuga as yugaType } from "@/index.js";
 import { interval } from "@/addons/interval/index.js";
 import { rfc2822 } from "@/addons/rfc2822/index.js";
+import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
@@ -2373,13 +2374,17 @@ describe("Output", () => {
   const value = newYork("2024-05-15T10:00", "2024-05-17T12:00");
   const invalid = yuga.interval("2024-05-17", "2024-05-15");
 
-  it("should write ISO 8601", () => {
+  it("should write ISO 8601 in UTC with toISOString, and both ends' text with toString and toJSON", () => {
+    const written =
+      "2024-05-15T10:00:00-04:00[America/New_York]/2024-05-17T12:00:00-04:00[America/New_York]";
+
     expect(value.toISOString()).toBe("2024-05-15T14:00:00.000Z/2024-05-17T16:00:00.000Z");
-    expect(value.toJSON()).toBe(value.toISOString());
-    expect(JSON.stringify({ value })).toBe(`{"value":"${value.toISOString()}"}`);
-    expect(String(value)).toBe(value.toISOString());
+    expect(value.toJSON()).toBe(written);
+    expect(JSON.stringify({ value })).toBe(`{"value":"${written}"}`);
+    expect(String(value)).toBe(written);
     expect(yuga.interval(value.toISOString()).isSame(value)).toBe(true);
     expect(invalid.toJSON()).toBeNull();
+    expect(JSON.stringify({ invalid })).toBe('{"invalid":null}');
     expect(String(invalid)).toBe("Invalid Interval");
     expect(yuga.interval(null, "2024-05-15").toISOString()).toBe("Invalid Date");
   });
@@ -2960,14 +2965,14 @@ describe("ISO strings with an RFC 9557 annotation (#279)", () => {
   it("should carry the start's offset to a short end", () => {
     useSystemZone("America/New_York");
 
-    expect(String(yuga.interval("2024-05-15T10:00:00+09:00[Japan]/12:00"))).toBe(
+    expect(yuga.interval("2024-05-15T10:00:00+09:00[Japan]/12:00").toISOString()).toBe(
       "2024-05-15T01:00:00.000Z/2024-05-15T03:00:00.000Z"
     );
   });
 
   it("should put the offset before the end's annotation", () => {
     expect(yuga.interval("2024-05-15T10:00:00+09:00/12:00+09:00[Japan]").isValid()).toBe(true);
-    expect(String(yuga.interval("2024-05-15T10:00:00+09:00[Japan]/12:00[Japan]"))).toBe(
+    expect(yuga.interval("2024-05-15T10:00:00+09:00[Japan]/12:00[Japan]").toISOString()).toBe(
       "2024-05-15T01:00:00.000Z/2024-05-15T03:00:00.000Z"
     );
   });
@@ -2976,14 +2981,16 @@ describe("ISO strings with an RFC 9557 annotation (#279)", () => {
     const text = "2024-05-15T10:00:00+02:00[Europe/Paris]/2024-05-16T10:00:00+02:00[Europe/Paris]";
 
     expect(yuga.interval(text).isValid()).toBe(true);
-    expect(String(yuga.interval(text))).toBe("2024-05-15T08:00:00.000Z/2024-05-16T08:00:00.000Z");
+    expect(yuga.interval(text).toISOString()).toBe(
+      "2024-05-15T08:00:00.000Z/2024-05-16T08:00:00.000Z"
+    );
   });
 
   it("should not read an offset out of an annotation", () => {
     useSystemZone("America/New_York");
 
-    expect(String(yuga.interval("2024-05-15T10:00:00[Zulu]/12:00"))).toBe(
-      String(yuga.interval("2024-05-15T10:00:00[Zulu]/2024-05-15T12:00:00-04:00"))
+    expect(yuga.interval("2024-05-15T10:00:00[Zulu]/12:00").toISOString()).toBe(
+      "2024-05-15T10:00:00.000Z/2024-05-15T12:00:00.000Z"
     );
   });
 });
@@ -2991,12 +2998,12 @@ describe("ISO strings with an RFC 9557 annotation (#279)", () => {
 describe("interval mutation gaps (#285)", () => {
   it("should read a fraction of a year", () => {
     expect(
-      String(
-        yuga.interval({
+      yuga
+        .interval({
           start: "2024-01-01T00:00:00Z",
           duration: { years: 0.5 },
         })
-      )
+        .toISOString()
     ).toBe("2024-01-01T00:00:00.000Z/2024-07-01T12:00:00.000Z");
   });
 
@@ -3013,10 +3020,10 @@ describe("interval mutation gaps (#285)", () => {
   });
 
   it("should read the start's offset in the basic format or without minutes", () => {
-    expect(String(yuga.interval("2024-05-15T10:00:00+0200/12:00"))).toBe(
+    expect(yuga.interval("2024-05-15T10:00:00+0200/12:00").toISOString()).toBe(
       "2024-05-15T08:00:00.000Z/2024-05-15T10:00:00.000Z"
     );
-    expect(String(yuga.interval("2024-05-15T10:00+02/12:00"))).toBe(
+    expect(yuga.interval("2024-05-15T10:00+02/12:00").toISOString()).toBe(
       "2024-05-15T08:00:00.000Z/2024-05-15T10:00:00.000Z"
     );
   });
@@ -3024,22 +3031,26 @@ describe("interval mutation gaps (#285)", () => {
   it("should complete an end from the left", () => {
     useSystemZone("America/New_York");
 
-    expect(String(yuga.interval("2024-05-15T10:00:00Z/2024-05-17"))).toBe(
-      "2024-05-15T10:00:00.000Z/2024-05-17T04:00:00.000Z"
-    );
-    expect(String(yuga.interval("2024-05-15T10:00:00Z/16T10:00:00.1234"))).toBe(
-      "2024-05-15T10:00:00.000Z/2024-05-16T10:00:00.1234Z"
-    );
-    expect(String(yuga.interval("2024-05-15T10:00:00Z/+002024-05-17T00:00:00Z"))).toBe(
+    expect(yuga.interval("2024-05-15T10:00:00Z/2024-05-17").toISOString()).toBe(
       "2024-05-15T10:00:00.000Z/2024-05-17T00:00:00.000Z"
     );
-    expect(String(yuga.interval("2024-05-15T10:00:00Z/-05-17"))).toBe(
+    // NOTE: Without an offset or zone in the start, the factory's for both ends.
+    expect(yuga.interval("2024-05-15T10:00:00/2024-05-17").toISOString()).toBe(
+      "2024-05-15T14:00:00.000Z/2024-05-17T04:00:00.000Z"
+    );
+    expect(yuga.interval("2024-05-15T10:00:00Z/16T10:00:00.1234").toISOString()).toBe(
+      "2024-05-15T10:00:00.000Z/2024-05-16T10:00:00.1234Z"
+    );
+    expect(yuga.interval("2024-05-15T10:00:00Z/+002024-05-17T00:00:00Z").toISOString()).toBe(
+      "2024-05-15T10:00:00.000Z/2024-05-17T00:00:00.000Z"
+    );
+    expect(yuga.interval("2024-05-15T10:00:00Z/-05-17").toISOString()).toBe(
       "2024-05-15T10:00:00.000Z/2024-05-17T10:00:00.000Z"
     );
   });
 
   it("should keep the offset an end already has", () => {
-    expect(String(yuga.interval("2024-05-15T10:00:00Z/12:00+02:00"))).toBe(
+    expect(yuga.interval("2024-05-15T10:00:00Z/12:00+02:00").toISOString()).toBe(
       "2024-05-15T10:00:00.000Z/2024-05-15T10:00:00.000Z"
     );
   });
@@ -3048,7 +3059,7 @@ describe("interval mutation gaps (#285)", () => {
     expect(yuga.interval("Mon, 15 Apr 2024 10:00:00 +0000/2024-04-16T10:00:00Z").isValid()).toBe(
       true
     );
-    expect(String(yuga.interval("2024-05-15T00:00:00Z/+P1D"))).toBe(
+    expect(yuga.interval("2024-05-15T00:00:00Z/+P1D").toISOString()).toBe(
       "2024-05-15T00:00:00.000Z/2024-05-16T00:00:00.000Z"
     );
   });
@@ -3607,19 +3618,24 @@ describe("interval surviving mutants", () => {
     it("should be the start's date for an end of a `T` alone", () => {
       useSystemZone("America/New_York");
 
-      expect(String(yuga.interval("2024-05-15T10:00:00Z/17T"))).toBe(
-        "2024-05-15T10:00:00.000Z/2024-05-17T04:00:00.000Z"
+      expect(yuga.interval("2024-05-15T10:00:00Z/17T").toISOString()).toBe(
+        "2024-05-15T10:00:00.000Z/2024-05-17T00:00:00.000Z"
       );
     });
 
     // NOTE: Temporal rejects an offset the time zone doesn't have at that time, the same as here.
-    it("should keep the annotation of the end, whose offset must fit", () => {
+    it("should read an end with its own time zone in that zone", () => {
       expect(() => Temporal.ZonedDateTime.from("2024-05-17T12:00+02:00[Japan]")).toThrow(
         RangeError
       );
       expect(() => Temporal.ZonedDateTime.from("2024-05-17T12:00+09:00[Japan]")).not.toThrow();
-      expect(yuga.interval("2024-05-15T10:00:00+02:00/17T12:00[Japan]").isValid()).toBe(false);
-      expect(String(yuga.interval("2024-05-15T10:00:00+09:00/17T12:00[Japan]"))).toBe(
+      expect(yuga.interval("2024-05-15T10:00:00+02:00/17T12:00[Japan]").toISOString()).toBe(
+        "2024-05-15T08:00:00.000Z/2024-05-17T03:00:00.000Z"
+      );
+      expect(yuga.interval("2024-05-15T10:00:00+02:00/17T12:00+02:00[Japan]").isValid()).toBe(
+        false
+      );
+      expect(yuga.interval("2024-05-15T10:00:00+09:00/17T12:00[Japan]").toISOString()).toBe(
         "2024-05-15T01:00:00.000Z/2024-05-17T03:00:00.000Z"
       );
     });
@@ -4041,7 +4057,10 @@ describe("An interval to the end of a unit", () => {
   const span = whole.interval(date.startOf("day"), date.endOf("day"));
 
   it("should end at the last nanosecond", () => {
-    expect(span.toString()).toBe("2024-05-15T00:00:00.000Z/2024-05-15T23:59:59.999999999Z");
+    expect(span.toISOString()).toBe("2024-05-15T00:00:00.000Z/2024-05-15T23:59:59.999999999Z");
+    expect(span.toString()).toBe(
+      "2024-05-15T00:00:00+00:00[UTC]/2024-05-15T23:59:59.999999999+00:00[UTC]"
+    );
     expect(span.count()).toBe(86400000);
     expect(span.count("day")).toBe(1);
     expect(span.contains(date.endOf("day").subtract(1, "ns"))).toBe(true);
@@ -4243,5 +4262,293 @@ describe("an interval that keeps its wall clock", () => {
 
     expect(reasonOf(night.utc(true))).toBe("end-before-start");
     expect(reasonOf(night.tz("Europe/London", true))).toBe("end-before-start");
+  });
+});
+
+// NOTE: Temporal's text has the moment to the nanosecond, the time zone and the calendar.
+const exact = (date: yugaType.Yuga) => date.toTemporal().toString();
+
+describe("An interval's text", () => {
+  const places = [...zones, "America/Argentina/Buenos_Aires", "America/Indiana/Knox"];
+  const calendars = [
+    "iso8601",
+    "gregory",
+    "hebrew",
+    "persian",
+    "japanese",
+    "islamic-umalqura",
+  ] as const;
+
+  // NOTE: From 1850, offsets with seconds (LMT) included, with nanoseconds.
+  const moment = fc.record({
+    epoch: fc.integer({ min: Date.UTC(1850, 0, 1), max: Date.UTC(2100, 0, 1) }),
+    nanoseconds: fc.oneof(fc.constant(0), fc.integer({ min: 1, max: 999_999 })),
+    zone: fc.constantFrom(...places),
+    calendar: fc.constantFrom(...calendars),
+  });
+
+  type Drawn = typeof moment extends fc.Arbitrary<infer T> ? T : never;
+
+  const dateOf = ({ epoch, nanoseconds, zone, calendar }: Drawn) =>
+    asValid(yuga.tz(epoch, zone).add(nanoseconds, "ns")).chronology(calendar);
+
+  // NOTE: The end is in the start's time zone and calendar, the interval's.
+  test.prop([moment, moment])("should be read back as the same interval", (first, second) => {
+    const [a, b] = [dateOf(first), dateOf(second)];
+    const value = asValid(a.isAfter(b) ? yuga.interval(b, a) : yuga.interval(a, b));
+    const read = asValid(yuga.interval(value.toString()));
+
+    expect([exact(read.start), exact(read.end)]).toEqual([exact(value.start), exact(value.end)]);
+    expect(read.toString()).toBe(value.toString());
+    expect(asValid(yuga.interval(value.toJSON())).toString()).toBe(value.toString());
+  });
+
+  it("should keep slashes in zone names, and move an end of another zone into the start's", () => {
+    const start = "2024-05-15T10:00:00-03:00[America/Argentina/Buenos_Aires]";
+    const written = `${start}/2024-05-16T10:00:00-03:00[America/Argentina/Buenos_Aires]`;
+
+    expect(asValid(yuga.interval(written)).timeZoneId).toBe("America/Argentina/Buenos_Aires");
+    expect(asValid(yuga.interval(written)).toString()).toBe(written);
+    expect(
+      asValid(yuga.interval(`${start}/2024-05-16T22:00:00+09:00[Asia/Tokyo]`)).toString()
+    ).toBe(written);
+  });
+
+  it("should read a duration before or after a date with a time zone", () => {
+    const date = "2024-05-15T10:00:00-04:00[America/New_York]";
+
+    expect(asValid(yuga.interval(`${date}/PT1H`)).toString()).toBe(
+      `${date}/2024-05-15T11:00:00-04:00[America/New_York]`
+    );
+    expect(asValid(yuga.interval(`PT1H/${date}`)).toString()).toBe(
+      `2024-05-15T09:00:00-04:00[America/New_York]/${date}`
+    );
+  });
+
+  // NOTE: Zone names with a `T`, a `Z`, a `P`, `+` or `-` (`America/Toronto`, `Etc/GMT+12`, `UTC`).
+  it("should read every zone's text with a short end, a duration and a full end", () => {
+    const names = [...Intl.supportedValuesOf("timeZone"), "UTC", "Etc/GMT+12", "Etc/GMT-14"];
+    const wrong: string[] = [];
+
+    for (const zone of names) {
+      const start = asValid(yuga.tz("2024-05-15T10:00:00", zone));
+      const later = start.add(2, "hour").toString();
+      const twoDays = start.add(2, "day").toString();
+
+      for (const [end, expected] of [
+        ["12:00", later],
+        ["15T12:00", later],
+        [`12:00[${zone}]`, later],
+        ["17", twoDays],
+        [`17[${zone}]`, twoDays],
+        ["PT2H", later],
+        [later, later],
+      ]) {
+        const read = yuga.interval(`${start.toString()}/${end}`).or(null);
+
+        if (read?.toString() !== `${start.toString()}/${expected}`)
+          wrong.push(`${zone} ${end}: ${String(read)}`);
+      }
+
+      if (asValid(yuga.interval(`PT2H/${later}`)).toString() !== `${start.toString()}/${later}`)
+        wrong.push(`${zone} PT2H/`);
+    }
+
+    expect(wrong).toEqual([]);
+  });
+
+  it("should carry the offset of a start with a calendar to a short end", () => {
+    const start = "2024-05-15T10:00:00-04:00[America/Toronto][u-ca=hebrew]";
+
+    expect(asValid(yuga.interval(`${start}/12:00`)).toString()).toBe(
+      `${start}/2024-05-15T12:00:00-04:00[America/Toronto][u-ca=hebrew]`
+    );
+  });
+
+  it("should read a date without a time with its time zone before a shortened end", () => {
+    expect(asValid(yuga.interval("2024-05-15[America/Toronto]/17")).toString()).toBe(
+      "2024-05-15T00:00:00-04:00[America/Toronto]/2024-05-17T00:00:00-04:00[America/Toronto]"
+    );
+  });
+
+  it("should read an end without an offset or zone in the start's, short or full", () => {
+    const start = "2024-05-15T10:00:00+02:00[Europe/Paris]";
+    const paris = `${start}/2024-05-16T12:00:00+02:00[Europe/Paris]`;
+
+    for (const form of [
+      "2024-05-15T10:00[Europe/Paris]/16T12:00",
+      "2024-05-15T10:00[Europe/Paris]/2024-05-16T12:00",
+      `${start}/16T12:00`,
+      `${start}/2024-05-16 12:00`,
+    ])
+      expect([form, yuga.interval(form).or(null)?.toString()]).toEqual([form, paris]);
+
+    expect(yuga.interval("2024-05-15T10:00[Europe/Paris]/12:00").or(null)?.toString()).toBe(
+      `${start}/2024-05-15T12:00:00+02:00[Europe/Paris]`
+    );
+    expect(yuga.interval("2024-05-15T10:00+09:00/2024-05-15T12:00").toISOString()).toBe(
+      "2024-05-15T01:00:00.000Z/2024-05-15T03:00:00.000Z"
+    );
+    expect(yuga.interval("2024-05-15T10:00Z[Europe/Paris]/2024-05-15T12:00").toISOString()).toBe(
+      "2024-05-15T10:00:00.000Z/2024-05-15T10:00:00.000Z"
+    );
+    // NOTE: An end's own offset or zone is kept.
+    for (const end of ["12:00+01:00", "2024-05-15T12:00+01:00", "12:00[Africa/Lagos]"])
+      expect([end, yuga.interval(`${start}/${end}`).toISOString()]).toEqual([
+        end,
+        "2024-05-15T08:00:00.000Z/2024-05-15T11:00:00.000Z",
+      ]);
+  });
+
+  it("should read a full date end at midnight in the start's zone or offset", () => {
+    const paris = "2024-05-15T10:00:00+02:00[Europe/Paris]";
+
+    for (const start of ["2024-05-15T10:00[Europe/Paris]", paris])
+      expect(yuga.interval(`${start}/2024-05-17`).or(null)?.toString()).toBe(
+        `${paris}/2024-05-17T00:00:00+02:00[Europe/Paris]`
+      );
+    for (const end of ["2024-05-17T00", "17 00"])
+      expect(yuga.interval(`2024-05-15T10:00Z/${end}`).toISOString()).toBe(
+        "2024-05-15T10:00:00.000Z/2024-05-17T00:00:00.000Z"
+      );
+    expect(yuga.interval("2024-05-15[Europe/Paris]/2024-05-17").or(null)?.toString()).toBe(
+      "2024-05-15T00:00:00+02:00[Europe/Paris]/2024-05-17T00:00:00+02:00[Europe/Paris]"
+    );
+    expect(yuga.interval("2024-05-15T10:00+09:00/2024-05-17").toISOString()).toBe(
+      "2024-05-15T01:00:00.000Z/2024-05-16T15:00:00.000Z"
+    );
+  });
+
+  it("should take the zone's offset at the end across a clock change", () => {
+    const start = "2024-11-02T10:00:00-04:00[America/New_York]";
+
+    for (const end of ["03T12:00", "2024-11-03T12:00"])
+      expect(yuga.interval(`${start}/${end}`).or(null)?.toString()).toBe(
+        `${start}/2024-11-03T12:00:00-05:00[America/New_York]`
+      );
+
+    // NOTE: In the repeated hour, the start's offset where the zone has it then.
+    const second = "2024-11-03T01:00:00-05:00[America/New_York]";
+
+    expect(yuga.interval(`${second}/01:30`).or(null)?.toString()).toBe(
+      `${second}/2024-11-03T01:30:00-05:00[America/New_York]`
+    );
+  });
+
+  it("should give an end without a calendar the start's", () => {
+    const start = "2024-05-15T10:00:00+02:00[Europe/Paris][u-ca=hebrew]";
+
+    for (const end of ["12:00", "2024-05-15T12:00"])
+      expect(yuga.interval(`${start}/${end}`).or(null)?.toString()).toBe(
+        `${start}/2024-05-15T12:00:00+02:00[Europe/Paris][u-ca=hebrew]`
+      );
+  });
+
+  // NOTE: Any text the factory reads without an offset or zone is wall-clock time in the start's.
+  it("should keep the Z of a start whose time the end has", () => {
+    for (const [input, expected] of <const>[
+      ["2024-05-15T10:00Z[Europe/Paris]/17", "2024-05-15T10:00:00.000Z/2024-05-17T10:00:00.000Z"],
+      ["2024-05-15T23:00Z[Europe/Paris]/16", "2024-05-15T23:00:00.000Z/2024-05-16T23:00:00.000Z"],
+      [
+        "2024-05-15T10:00Z[Europe/Paris]/13:00",
+        "2024-05-15T10:00:00.000Z/2024-05-15T11:00:00.000Z",
+      ],
+      ["2024-05-15T10:00Z/17", "2024-05-15T10:00:00.000Z/2024-05-17T10:00:00.000Z"],
+      // NOTE: An offset is only the start's, the end is at the same wall-clock time.
+      [
+        "2024-03-30T10:00+01:00[Europe/Paris]/31",
+        "2024-03-30T09:00:00.000Z/2024-03-31T08:00:00.000Z",
+      ],
+    ])
+      expect([input, asValid(yuga.interval(input)).toISOString()]).toEqual([input, expected]);
+  });
+
+  it("should read every form of an end in the start's zone", () => {
+    useSystemZone("America/New_York");
+
+    const loose = typedFactory(core.with(interval).with(isoExtension).with(lenientParse));
+    const start = "2024-05-15T10:00:00+02:00";
+
+    for (const end of [
+      "2024-05-16T12:00",
+      "2024-05-16T1200",
+      "2024-05-16T12",
+      "2024-05-16T12:00:00,0",
+      "2024-W20-4T12:00",
+      "2024-137T12:00",
+      "20240516T1200",
+      "20240516 1200",
+      "2024-5-16 12:00",
+      "16T1200",
+      "16T12",
+    ])
+      expect([end, loose.interval(`${start}/${end}`).toISOString()]).toEqual([
+        end,
+        "2024-05-15T08:00:00.000Z/2024-05-16T10:00:00.000Z",
+      ]);
+    for (const end of ["T12:00", "T1200", "T12"])
+      expect([end, loose.interval(`${start}/${end}`).toISOString()]).toEqual([
+        end,
+        "2024-05-15T08:00:00.000Z/2024-05-15T10:00:00.000Z",
+      ]);
+    // NOTE: An end with its own offset is read as written, what the factory can't read is invalid.
+    for (const end of [
+      "2024-05-16T12:00Z",
+      "2024-05-16T12:00:00+05:30:15",
+      "2024-05-16T10:00:00 garbage",
+    ])
+      expect([end, loose.interval(`${start}/${end}`).end.valueOf()]).toEqual([
+        end,
+        loose(end).valueOf(),
+      ]);
+  });
+
+  it("should keep the end's own reading after an invalid start", () => {
+    const value = yuga.interval("2024-05-15T10:00-04:00[Asia/Tokyo]/2024-05-16T12:00Z");
+
+    expect([value.start.isValid(), value.end.isValid()]).toEqual([false, true]);
+  });
+
+  it("should split only at a slash outside an annotation, also in hostile text", () => {
+    for (const hostile of ["]/".repeat(1e5), "/".repeat(1e5) + "]", "[/".repeat(1e5)])
+      expect(yuga.interval(hostile).isValid()).toBe(false);
+  });
+
+  it("should need chronology to read another calendar", () => {
+    const plain = typedFactory(core.with(interval));
+    const written =
+      "2024-05-15T10:00:00-04:00[America/New_York]/2024-05-16T10:00:00-04:00[America/New_York]";
+
+    const hebrew = written.replaceAll("]", "][u-ca=hebrew]");
+
+    for (const other of [
+      hebrew,
+      written.replace("]/", "][u-ca=hebrew]/"),
+      `${written}[u-ca=hebrew]`,
+    ]) {
+      const read = plain.interval(other);
+
+      expect([read.isValid(), (<{ reason: string }>(<object>read)).reason]).toEqual([
+        false,
+        "unknown-calendar",
+      ]);
+    }
+    expect(yuga.interval(hebrew).toString()).toBe(hebrew);
+  });
+
+  it("should read an end as the factory reads its text", () => {
+    const tokyo = typedFactory(core.with(interval).tz.default("Asia/Tokyo"));
+
+    for (const [start, end] of [
+      ["2024-05-15T10:00:00Z", "2024-05-16T10:00:00+02:00"],
+      ["2024-05-15T10:00:00", "2024-05-16"],
+      [
+        "2024-05-15T10:00:00-04:00[America/New_York]",
+        "2024-05-16T10:00:00-04:00[America/New_York]",
+      ],
+    ] as const)
+      expect(tokyo.interval(`${start}/${end}`).toString()).toBe(
+        `${tokyo(start).toString()}/${tokyo(end).toString()}`
+      );
   });
 });
