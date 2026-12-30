@@ -192,7 +192,7 @@ export const zoneIds: Map<string, string> = new Map();
  * The ids Temporal keeps as written (case-normalized) that are UTC (`"Etc/GMT+0"`, `"GMT0"`,
  * `"+00:00"`).
  */
-export const utcNames: RegExp = /^(Etc\/)?(UTC|UCT|Zulu|Universal|Greenwich|GMT[+-]?0?)$|^\+00:00$/;
+const utcNames: RegExp = /^(Etc\/)?(UTC|UCT|Zulu|Universal|Greenwich|GMT[+-]?0?)$|^\+00:00$/;
 
 /**
  * The canonical id of a time zone (an IANA name or an offset such as `"+05:30"`), `"UTC"` for the
