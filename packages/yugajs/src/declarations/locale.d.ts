@@ -135,13 +135,13 @@ declare module "yugajs" {
     export type RangeRules = { [key: string]: string };
 
     /**
-     * What a range pack (`yugajs/locale/range/en`) holds: CLDR's patterns of the ranges
-     * `formatRange` writes, where the engine's own data differs. A partial locale to register under
-     * the language's name (`yuga.define({ locales: { en } })`), or given to a factory with
+     * What a date pack (`yugajs/locale/date/en`) holds: CLDR's patterns of the ranges `formatRange`
+     * writes, where the engine's own data differs. A partial locale to register under the
+     * language's name (`yuga.define({ locales: { en } })`), or given to a factory with
      * `yuga.locale("en", [en])`.
      */
-    export interface RangePack extends Pack {
-      readonly kind: "range";
+    export interface DatePack extends Pack {
+      readonly kind: "date";
       range: RangeRules;
     }
 

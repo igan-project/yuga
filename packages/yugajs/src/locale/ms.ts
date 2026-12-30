@@ -1,6 +1,6 @@
 import { type yuga } from "yugajs";
 import duration from "./duration/ms.js";
-import range from "./range/ms.js";
+import date from "./date/ms.js";
 import recurrence from "./recurrence/ms.js";
 
-export default <yuga.LocalePack>{ tag: "ms", packs: [duration, range, recurrence] };
+export default <yuga.LocalePack>{ tag: "ms", packs: [duration, date, recurrence] };

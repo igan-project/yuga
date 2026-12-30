@@ -26,7 +26,7 @@ import frDuration from "@/locale/duration/fr.js";
 import elPack from "@/locale/el.js";
 import frPack from "@/locale/fr.js";
 import huPack from "@/locale/hu.js";
-import frRange from "@/locale/range/fr.js";
+import frRange from "@/locale/date/fr.js";
 import frRecurrence from "@/locale/recurrence/fr.js";
 import mrPack from "@/locale/mr.js";
 import ptAoPack from "@/locale/pt-AO.js";
@@ -2056,7 +2056,7 @@ describe("packs of another tag of the same locale (#598)", () => {
 
   for (const [kind, key, pack] of <const>[
     ["duration", "duration", frDuration],
-    ["range", "range", frRange],
+    ["date", "range", frRange],
     ["recurrence", "recurrence", frRecurrence],
   ])
     it.skipIf(!has("he") || !has("iw"))(`should give a ${kind} pack of a tag to its alias`, () => {
@@ -2822,7 +2822,7 @@ describe("a partial locale of define and a pack (#612)", () => {
   });
 });
 
-describe("a range pack for a tag with a Unicode extension (#601)", () => {
+describe("a date pack for a tag with a Unicode extension (#601)", () => {
   // NOTE: CLDR's text in every engine, the pack's thin spaces around the dash with it.
   it.each([
     ["fr-u-nu-latn", "15 mai 2024, 09:00\u2009–\u200911:00"],
@@ -2861,8 +2861,8 @@ describe("what a pack leaves to the engine (#601, #612)", () => {
   );
 
   // NOTE: Range patterns of one word, what no engine writes.
-  const rangePack = <const>{
-    kind: "range",
+  const datePack = <const>{
+    kind: "date",
     tag: "fr",
     range: { ".L": "\\X|~|~|~|~", ".Ls": "\\X H|~|~|~|~" },
   };
@@ -2873,7 +2873,7 @@ describe("what a pack leaves to the engine (#601, #612)", () => {
         .interval("2024-05-15T09:00:00", "2024-05-18T11:00:00")
         .locale("fr-u-hc-h12")
         .formatRange({ dateStyle: "long", timeStyle });
-    const loaded = makeRanges().locale("fr", [rangePack]);
+    const loaded = makeRanges().locale("fr", [datePack]);
 
     expect(rangeUnder(loaded)).toBe("X");
     expect(rangeUnder(loaded, "short")).toBe(rangeUnder(makeRanges(), "short"));
@@ -2914,12 +2914,12 @@ describe("what a pack leaves to the engine (#601, #612)", () => {
   });
 });
 
-describe("a range pack for a region named NU (#601)", () => {
+describe("a date pack for a region named NU (#601)", () => {
   it.each(["en-NU-u-nu-latn", "en-NU-u-hc-h12", "en-NU-u-fw-mon"])(
     "should keep the range patterns without an hour for %s",
     (tag) => {
       const loaded = makeRanges().locale("en-NU", [
-        <never>{ kind: "range", tag: "en-NU", range: { ".L": "\\X|~|~|~|~" } },
+        <never>{ kind: "date", tag: "en-NU", range: { ".L": "\\X|~|~|~|~" } },
       ]);
 
       expect(

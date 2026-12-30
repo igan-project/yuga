@@ -20,7 +20,7 @@ beforeAll(() => {
  */
 const packs = distFiles("dist/locale/recurrence/*.js").map((file) => file.slice(23, -3));
 const durationPacks = distFiles("dist/locale/duration/*.js").map((file) => file.slice(21, -3));
-const rangePacks = distFiles("dist/locale/range/*.js").map((file) => file.slice(18, -3));
+const datePacks = distFiles("dist/locale/date/*.js").map((file) => file.slice(17, -3));
 const wordPacks = distFiles("dist/locale/words/*.js").map((file) => file.slice(18, -3));
 const localeEntries = distFiles("dist/locale/*.js").map((file) => file.slice(12, -3));
 const subpaths = [
@@ -30,7 +30,7 @@ const subpaths = [
   ...localeEntries.map((tag) => `./locale/${tag}`),
   ...packs.map((tag) => `./locale/recurrence/${tag}`),
   ...durationPacks.map((tag) => `./locale/duration/${tag}`),
-  ...rangePacks.map((tag) => `./locale/range/${tag}`),
+  ...datePacks.map((tag) => `./locale/date/${tag}`),
   ...wordPacks.map((tag) => `./locale/words/${tag}`),
   "./zones/windows",
 ];
@@ -105,7 +105,7 @@ describe("Package contents", () => {
   });
 
   // NOTE: One compile each: an addon imported by any file of a program declares its types for all.
-  it.each(["base", "words", "duration", "range", "recurrence", "zones"])(
+  it.each(["base", "words", "duration", "date", "recurrence", "zones"])(
     "should have types of a %s pack that compile without its addon",
     (kind) => {
       expect(compile("ES2022", "", [`packs/${kind}.ts`])).toEqual({ status: 0, stdout: "" });
@@ -259,7 +259,7 @@ describe("Exports", () => {
     expect(packs).toHaveLength(99);
     // NOTE: An app imports a pack by the canonical tag.
     for (const tag of packs) expect(new Intl.Locale(tag).baseName).toBe(tag);
-    for (const tag of rangePacks) expect(new Intl.Locale(tag).baseName).toBe(tag);
+    for (const tag of datePacks) expect(new Intl.Locale(tag).baseName).toBe(tag);
     for (const tag of wordPacks) expect(new Intl.Locale(tag).baseName).toBe(tag);
     for (const tag of localeEntries) expect(new Intl.Locale(tag).baseName).toBe(tag);
     expect(wordPacks.toSorted()).toEqual(
@@ -267,8 +267,8 @@ describe("Exports", () => {
         .map((file) => file.replace(/\.ts$/, ""))
         .toSorted()
     );
-    expect(rangePacks.toSorted()).toEqual(
-      readdirSync(fromRoot("src/locale/range"))
+    expect(datePacks.toSorted()).toEqual(
+      readdirSync(fromRoot("src/locale/date"))
         .map((file) => file.replace(/\.ts$/, ""))
         .toSorted()
     );
@@ -285,7 +285,7 @@ describe("Exports", () => {
     );
     // NOTE: The list the development warning reads is made with the entries (`locale-packs:update`): each
     // tag with the kinds its entry imports.
-    const kinds = ["words", "duration", "range", "recurrence"];
+    const kinds = ["words", "duration", "date", "recurrence"];
 
     expect(read("src/shared/locale-tags.ts").match(/(?<=export default ").*(?=")/)?.[0]).toBe(
       localeEntries

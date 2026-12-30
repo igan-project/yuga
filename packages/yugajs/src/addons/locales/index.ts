@@ -140,7 +140,7 @@ declare module "yugajs" {
              * (`words`, `duration`, `range`, `recurrence`) the app imports.
              *
              * @example
-             *   import frRange from "yugajs/locale/range/fr";
+             *   import frRange from "yugajs/locale/date/fr";
              *   import frWords from "yugajs/locale/words/fr-CA";
              *   yuga.locale("fr-CA", [frRange, frWords]);
              */
@@ -666,7 +666,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
               ([entry, value]) =>
                 // NOTE: Nor the short form (`lll`) of a template the app defined.
                 !formats?.[entry.toUpperCase()] &&
-                // NOTE: A range pack writes other numbers as Latin ones, and its numbering system
+                // NOTE: A date pack writes other numbers as Latin ones, and its numbering system
                 // (`n`) would replace the one the tag asks for.
                 !(
                   part === "range" &&
@@ -862,7 +862,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
         if (
           mask &&
-          ["words", "duration", "range", "recurrence"].some(
+          ["words", "duration", "date", "recurrence"].some(
             (kind, bit) => mask & (1 << bit) && takesPack(factory, kind)
           ) &&
           base &&

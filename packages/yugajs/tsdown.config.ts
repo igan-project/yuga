@@ -197,7 +197,7 @@ export default defineConfig({
     "src/addons/index.ts",
     "src/addons/*/index.ts",
     "src/locale/*.ts",
-    "src/locale/range/*.ts",
+    "src/locale/date/*.ts",
     "src/locale/words/*.ts",
     "src/locale/recurrence/*.ts",
     "src/locale/duration/*.ts",

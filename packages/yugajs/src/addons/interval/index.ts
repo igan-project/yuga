@@ -225,7 +225,7 @@ declare module "yugajs" {
        * The engine's own data is CLDR's in Chromium, Firefox and Node.js, and differs in Safari
        * (`"May 15, 2024 at 10:00 AM"` for `"May 15, 2024, 10:00 AM"`, German's missing `Uhr`,
        * Russian's em dash, Czech's and Korean's years, Catalan's `de`) and in older WebKit. A pack
-       * of the language (`import de from "yugajs/locale/range/de"; yuga.define({ locales: { de }
+       * of the language (`import de from "yugajs/locale/date/de"; yuga.define({ locales: { de }
        * })`, or `yuga.locale("de", [de])`) holds CLDR's interval patterns where they differ and
        * writes the range from them, the fields in the engine's own digits and names: the same text
        * in every engine; without one the text is the engine's own, in every locale. Arabic's
@@ -251,7 +251,7 @@ declare module "yugajs" {
         Locale: {
           /**
            * The patterns of `interval.formatRange()` in CLDR's words, from a pack
-           * (`yugajs/locale/range/en`); without it, the engine's own text.
+           * (`yugajs/locale/date/en`); without it, the engine's own text.
            */
           range?: RangeRules;
         };
@@ -1300,9 +1300,9 @@ const resolvedOf = new WeakMap<
 >();
 
 /**
- * The text of a range: the one a range pack's pattern writes for the format and the dates, CLDR's
- * in every engine, else the engine's own with CLDR's thin spaces around the dash (the pack's `t`,
- * so without a pack there are none). Apple's marks and spaces are CLDR's with or without a pack
+ * The text of a range: the one a date pack's pattern writes for the format and the dates, CLDR's in
+ * every engine, else the engine's own with CLDR's thin spaces around the dash (the pack's `t`, so
+ * without a pack there are none). Apple's marks and spaces are CLDR's with or without a pack
  * (`cldrText`).
  */
 const write = (
@@ -1637,8 +1637,8 @@ const wire = (rule: object): void => {
  */
 export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, yuga) => {
-    // NOTE: The factory keeps the range packs it is given (`yuga.locale(tag, packs)`).
-    takePacks(yuga, "range");
+    // NOTE: The factory keeps the date packs it is given (`yuga.locale(tag, packs)`).
+    takePacks(yuga, "date");
     yuga.interval = Object.assign(
       (
         start: yugaType.Readable<Id> | yugaType.IntervalObject<Id>,

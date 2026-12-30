@@ -23,12 +23,12 @@ import { zones } from "./arbitraries.js";
 import { checkRatio, inspect, packed, useSystemZone } from "./helpers.js";
 import { read as asValid, valid as typedFactory } from "../shared/valid.js";
 
-// NOTE: The range packs by tag, what `yugajs/locale/range/<tag>` exports.
+// NOTE: The date packs by tag, what `yugajs/locale/date/<tag>` exports.
 const rangeLoaders = Object.fromEntries(
-  Object.entries(import.meta.glob<{ default: object }>("../../src/locale/range/*.ts")).map(
+  Object.entries(import.meta.glob<{ default: object }>("../../src/locale/date/*.ts")).map(
     ([path, load]) => [/([^/]+)\.ts$/.exec(path)![1]!, load]
   )
-) as Record<string, () => Promise<{ default: yugaType.RangePack }>>;
+) as Record<string, () => Promise<{ default: yugaType.DatePack }>>;
 
 const yuga = typedFactory(
   core.with(
@@ -1176,14 +1176,14 @@ const registerPack = (pack: Pack, tag = "en") => {
   return `${tag}-x-range`;
 };
 /**
- * Registers the range pack, the ranges of the same two instants in the same options, the text of
+ * Registers the date pack, the ranges of the same two instants in the same options, the text of
  * CLDR in every engine with the pack of the language: the patterns of a pack write the fields in
  * the engine's own names and digits (Safari's data differs from CLDR's in 85 of the 193 locales
  * measured, older WebKit's in more).
  */
 const withPack = (range: Record<string, string>, tag = "en") => registerPack({ range }, tag);
 
-describe("Range packs", () => {
+describe("Date packs", () => {
   // NOTE: Every engine writes the same range here (Node.js, Chromium, Firefox and WebKit), from CLDR
   // 48 with the thin spaces plain. The locales are only loaded with a pack in this describe, so the
   // others are the engine's own: `load` merges the pack over the locale of the tag and its language.
@@ -2317,8 +2317,8 @@ describe("Range packs", () => {
   });
 
   it("should load the pack of the tag itself, its language's when it has none", async () => {
-    const loaded = yuga.locale("en-GB", [(await import("@/locale/range/en-GB.js")).default]);
-    const taiwan = yuga.locale("zh-TW", [(await import("@/locale/range/zh-Hant.js")).default]);
+    const loaded = yuga.locale("en-GB", [(await import("@/locale/date/en-GB.js")).default]);
+    const taiwan = yuga.locale("zh-TW", [(await import("@/locale/date/zh-Hant.js")).default]);
 
     const gb = loaded.interval(
       loaded.utc("2024-05-15T10:00:00Z"),
@@ -2326,10 +2326,10 @@ describe("Range packs", () => {
     );
 
     expect(loaded.locales["en-gb"]?.range).toEqual(
-      (await import("@/locale/range/en-GB.js")).default.range
+      (await import("@/locale/date/en-GB.js")).default.range
     );
     expect(taiwan.locales["zh-tw"]?.range).toEqual(
-      (await import("@/locale/range/zh-Hant.js")).default.range
+      (await import("@/locale/date/zh-Hant.js")).default.range
     );
     expect(
       spaces(gb.locale("en-GB").formatRange({ dateStyle: "medium", timeStyle: "short" }))
@@ -2337,13 +2337,13 @@ describe("Range packs", () => {
   });
 
   it("should load Arabic's own pack for `ar`, not Egyptian Arabic's", async () => {
-    const loaded = yuga.locale("ar", [(await import("@/locale/range/ar.js")).default]);
+    const loaded = yuga.locale("ar", [(await import("@/locale/date/ar.js")).default]);
 
     expect(loaded.locales["ar"]?.range).toEqual(
-      (await import("@/locale/range/ar.js")).default.range
+      (await import("@/locale/date/ar.js")).default.range
     );
     expect(loaded.locales["ar"]?.range).not.toEqual(
-      (await import("@/locale/range/ar-EG.js")).default.range
+      (await import("@/locale/date/ar-EG.js")).default.range
     );
   });
 

@@ -69,9 +69,9 @@
       "types": "./dist/locale/words/*.d.ts",
       "default": "./dist/locale/words/*.js"
     },
-    "./locale/range/*": {
-      "types": "./dist/locale/range/*.d.ts",
-      "default": "./dist/locale/range/*.js"
+    "./locale/date/*": {
+      "types": "./dist/locale/date/*.d.ts",
+      "default": "./dist/locale/date/*.js"
     },
     "./locale/recurrence/*": {
       "types": "./dist/locale/recurrence/*.d.ts",
@@ -107,8 +107,8 @@
     "types:snapshot": "tsdown && node scripts/types-snapshot.ts",
     "windows-zones:update": "node scripts/windows-zones.ts",
     "word-packs:update": "node scripts/word-packs.ts",
-    "range-packs:update": "node scripts/range-packs.ts update",
-    "range-packs:probe": "node scripts/range-packs.ts probe",
+    "date-packs:update": "node scripts/date-packs.ts update",
+    "date-packs:probe": "node scripts/date-packs.ts probe",
     "engine-text:update": "ENGINE_TEXT_UPDATE=1 vitest run --config vitest.engines.config.ts --project \"engines (node)\" tests/browser/engine-text/update.test.ts",
     "test:edge-cases": "FC_STATS=1 vitest run --project=unit tests/unit/recurrence.test.ts tests/unit/duration-format.test.ts -t \"edge cases\"",
     "test:watch": "vitest watch --project=unit --project=bundle",

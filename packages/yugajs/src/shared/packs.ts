@@ -10,7 +10,7 @@ const kinds = new WeakMap<object, Set<string>>();
  * factory then keeps the packs of that kind (`yugajs/locale/recurrence/*`) it is given.
  *
  * @param factory - The factory the addon is installed on.
- * @param kind - The kind of pack the addon reads: `words`, `duration`, `range` or `recurrence`.
+ * @param kind - The kind of pack the addon reads: `words`, `duration`, `date` or `recurrence`.
  */
 export const takePacks = (factory: object, kind: string): void => {
   (kinds.get(factory) ?? kinds.set(factory, new Set()).get(factory)!).add(kind);

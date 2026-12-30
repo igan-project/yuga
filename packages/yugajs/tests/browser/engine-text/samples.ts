@@ -50,7 +50,7 @@ export type Entry = readonly [label: string, text: string];
 
 /**
  * Every tag yuga has a pack for, in any addon (the files of `src/locale/recurrence`,
- * `src/locale/duration` and `src/locale/range`), plus a few tags without one: those are written out
+ * `src/locale/duration` and `src/locale/date`), plus a few tags without one: those are written out
  * of `Intl` alone. Every API is held to CLDR's text for every one of them.
  */
 export const locales: string[] = [
@@ -58,7 +58,7 @@ export const locales: string[] = [
     [
       ...Object.keys(import.meta.glob("../../../src/locale/recurrence/*.ts")),
       ...Object.keys(import.meta.glob("../../../src/locale/duration/*.ts")),
-      ...Object.keys(import.meta.glob("../../../src/locale/range/*.ts")),
+      ...Object.keys(import.meta.glob("../../../src/locale/date/*.ts")),
     ]
       .map((path) => /([^/]+)\.ts$/.exec(path)![1]!)
       // NOTE: Chromium has no data of `yo-BJ` (it writes the date as English's, with Yoruba's names), its
@@ -114,7 +114,7 @@ const packFiles = import.meta.glob<{ default: Types.Pack }>(
  */
 const packsOf = (tag: string): Promise<Types.Pack[]> =>
   Promise.all(
-    ["words", "duration", "range", "recurrence"].flatMap((kind) => {
+    ["words", "duration", "date", "recurrence"].flatMap((kind) => {
       const load = chainOf(tag)
         .map((name) => packFiles[`../../../src/locale/${kind}/${name}.ts`])
         .find((found) => found !== undefined);
@@ -365,7 +365,7 @@ const packOptions: Record<string, Intl.DateTimeFormatOptions> = {
   numeric: { year: "numeric", month: "numeric", day: "numeric" },
 };
 
-// NOTE: The options with a key of their own in the range packs (the engine's words, in CLDR's order
+// NOTE: The options with a key of their own in the date packs (the engine's words, in CLDR's order
 // and with CLDR's spaces around the dash): a time zone name, an era, a day period, fractional seconds,
 // an hour cycle with a style, a numbering system and a calendar other than the Gregorian.
 const engineOptions: Record<string, Intl.DateTimeFormatOptions> = {
