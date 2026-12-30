@@ -34,15 +34,11 @@ type BelowOne = "0" | `-${string}` | `0.${string}`;
 /**
  * What `options` must be: an error for a text or a number written in the code that isn't allowed.
  *
- * NOTE: Unions, not a conditional type of the whole value, so a `U extends yuga.DifferenceUnit` of a
- * generic function is accepted.
+ * NOTE: Unions, not a conditional type of the whole value, so a `U extends yuga.DifferenceUnit` of
+ * a generic function is accepted.
  */
 type CheckedOptions<O> = {
-  largestUnit?:
-    | yugaType.DifferenceUnit
-    | "auto"
-    | Wide<Option<O, "largestUnit">>
-    | undefined;
+  largestUnit?: yugaType.DifferenceUnit | "auto" | Wide<Option<O, "largestUnit">> | undefined;
   smallestUnit?: yugaType.DifferenceUnit | Wide<Option<O, "smallestUnit">> | undefined;
   roundingMode?: yugaType.DifferenceRoundingMode | Wide<Option<O, "roundingMode">> | undefined;
   roundingIncrement?:
@@ -63,9 +59,9 @@ type CheckedOptions<O> = {
 /**
  * The increments every one of the units takes.
  */
-type EveryIncrement<U> = (U extends unknown ? (increment: Increments<U>) => void : never) extends (
-  increment: infer N
-) => void
+type EveryIncrement<U> = (
+  U extends string | undefined ? (increment: Increments<U>) => void : never
+) extends (increment: infer N) => void
   ? N
   : never;
 
@@ -664,12 +660,13 @@ const lengthOf = (unit: string, factory: yugaType.Factory): number => {
 
 // NOTE: The whole `size`s of an amount, exact: the quotient of a long one (nanoseconds of centuries)
 // can round up to the next whole number.
-const whole = (value: number, size: number): number => Math.round((value - (value % size)) / size);
+const quotient = (value: number, size: number): number =>
+  Math.round((value - (value % size)) / size);
 
 // NOTE: Milliseconds, microseconds and nanoseconds as milliseconds and the nanoseconds left (`ns`).
 const split = (ms: number, us: number, ns: number): Parts => {
   const rest = (us % 1e3) * 1e3 + (ns % 1e6);
-  const total = ms + whole(us, 1e3) + whole(ns, 1e6) + Math.trunc(rest / 1e6);
+  const total = ms + quotient(us, 1e3) + quotient(ns, 1e6) + Math.trunc(rest / 1e6);
   const left = rest % 1e6;
 
   return left ? { ms: total, ns: left } : { ms: total };

@@ -792,7 +792,14 @@ describe("duration locale and clone", () => {
       "PT3600000000.000000001S",
     ]) {
       const one = read(yuga.duration(text));
-      const temporal = text.includes(".") ? null : Temporal.Duration.from(text).toString();
+      const parts = (of: typeof one) => [
+        text,
+        of.toISOString(),
+        of.valueOf(),
+        of.format("Y M D H m s"),
+        ...(<const>["y", "M", "d", "h", "m", "s", "ms", "us", "ns"]).map((unit) => of.get(unit)),
+        of.toTemporal()?.toString(),
+      ];
 
       for (const copy of [
         one.clone(),
@@ -802,14 +809,14 @@ describe("duration locale and clone", () => {
         french.duration(one),
         read(french.duration(text)),
         read(french.duration(text)).clone(),
-      ]) {
-        expect(copy.toISOString(), text).toBe(one.toISOString());
-        expect(copy.valueOf(), text).toBe(one.valueOf());
-        for (const unit of <const>["y", "M", "d", "h", "m", "s", "ms", "us", "ns"])
-          expect(copy.get(unit), `${text} ${unit}`).toBe(one.get(unit));
-        expect(copy.format("Y M D H m s"), text).toBe(one.format("Y M D H m s"));
-        if (temporal) expect(copy.toTemporal()!.toString(), text).toBe(temporal);
-      }
+      ])
+        expect(parts(copy)).toEqual(parts(one));
+
+      // NOTE: Temporal takes no fraction of its own.
+      expect([text, one.locale("fr").toTemporal()?.toString()]).toEqual([
+        text,
+        text.includes(".") ? one.toTemporal()?.toString() : Temporal.Duration.from(text).toString(),
+      ]);
     }
 
     expect(read(yuga.duration("PT24H")).locale("fr").hours).toBe(24);
@@ -2723,10 +2730,10 @@ describe("until and since", () => {
   });
 
   it("should count an ISO Temporal value in the calendar of the date", () => {
-    const zoned = zonedOf("2024-01-15T10:00[Asia/Tokyo]");
+    const earlier = zonedOf("2024-01-15T10:00[Asia/Tokyo]");
     const later = zonedOf("2025-03-20T12:30[Asia/Tokyo]");
-    const hebrew = yg(zoned).chronology("hebrew");
-    const expected = zoned
+    const hebrew = yg(earlier).chronology("hebrew");
+    const expected = earlier
       .withCalendar("hebrew")
       .until(later.withCalendar("hebrew"), { largestUnit: "year" })
       .toString();
