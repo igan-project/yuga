@@ -507,6 +507,15 @@ jobs:
           # NOTE: Every commit's reports at https://vitest.igan.dev/yuga/<sha>/ (the codemod's at
           # `/yuga-codemod/<sha>/`), main's at the root too.
           command: .circleci/deploy-reports.sh<<# parameters.latest >> --latest-on-main<</ parameters.latest >>
+      - run:
+          name: Failed Benchmarks ❌
+          # NOTE: Published above all the same. `benchmarks.sh` leaves the marker, only the workspace
+          # of the benchmarks' runs has one.
+          command: |
+            if compgen -G "packages/yugajs/.benchmarks/failed-*" > /dev/null; then
+              echo "A benchmark failed, see the published page and the benchmarks job."
+              exit 1
+            fi
 
 workflows:
   # NOTE: `test` and `test-browser-*` upload to Flakiness.io (`flakiness.ts`), the `flakiness` context
