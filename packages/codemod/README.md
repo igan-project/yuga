@@ -139,10 +139,21 @@ recognizes, the codemod rewrites both, with Day.js's results:
 | `dayjs({ year, month: 0, date: 1 })`               | `yuga({ year, month: 1, day: 1 })`                                    |
 | `duration.hours()`                                 | `duration.hours`                                                      |
 
-It leaves a TODO where the result could differ: an hour, minute, second or millisecond that isn't
-known to be in range, a setter that needs the date twice on a chain, `?.`, a getter passed without
-being called, `toObject()`, `toArray()`, a unit that isn't a literal, and a getter on a value it
-doesn't know to be a date.
+It leaves a TODO where it can't keep Day.js's result, among others:
+
+- a value that may be out of range, which Day.js rolls over and `set()` clamps: an hour, minute,
+  second or millisecond that isn't known to fit, and a month or a day in an object;
+- a setter that needs the date twice on a chain of calls, `?.`, a getter passed without being
+  called, a unit that isn't a literal, `toObject()`, `toArray()`, `add({ date })`;
+- a getter on a value it doesn't know to be a date;
+- an object or array it can't rewrite: one that is also used otherwise, or spread. With
+  `arraySupport` or `objectSupport`, so is a parameter, an import or a variable passed as a date,
+  unless its type or its value says it's a text, a number or a date.
+
+Objects and arrays are rewritten where they are written in the call, or in a `const` of the same
+file that is only passed as a date. One reached through a property (`dayjs(props.start)`) or returned
+by a call written in the argument is not looked at: with `arraySupport` or `objectSupport`, check
+those yourself.
 
 ## Your own modules around Day.js
 
@@ -190,8 +201,6 @@ format, adding a duration, `duration.format()`, negative or non-ISO durations, `
 - Check the code it didn't flag too. It reads patterns, not types: a method is flagged when the chain
   starts at `dayjs` or on a date your types name, so `d.toString()` or `d.tz()` on another variable
   isn't.
-- Objects and arrays built away from the `dayjs()` call that reads them are not rewritten: their
-  months count from 1 in yugajs.
 - With `advancedFormat`, `buddhistEra` or `localizedFormat`, Day.js's `format()` without a template
   ends a UTC date with `+00:00`; yuga prints `Z`. The module has a TODO for it.
 - `import dayjs = require("dayjs")` is flagged, not rewritten. Other re-exports from `dayjs` and a

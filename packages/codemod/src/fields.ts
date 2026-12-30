@@ -760,6 +760,15 @@ export const rewriteFields = ({
     }
     seen.add(binding.node);
     const declarator = binding.parent?.node;
+    // NOTE: A loop over a list of texts and numbers.
+    const loop = binding.parent?.parent?.parent?.node;
+    if (
+      loop?.type === "ForOfStatement" &&
+      loop.right.type === "ArrayExpression" &&
+      loop.right.elements.every((item: Loose) => isScalar(path, item))
+    ) {
+      return;
+    }
     const type = binding.node.typeAnnotation?.typeAnnotation;
     if (type !== undefined && type !== null && isScalarType(type)) {
       return;
@@ -809,6 +818,20 @@ export const rewriteFields = ({
     }
   };
 
+  /**
+   * Whether `value` is an object or an array, written here or in a const of the file.
+   */
+  const isListed = (path: ASTPath<Node>, value: Loose): boolean => {
+    if (value.type !== "Identifier") {
+      return /^(Object|Array)Expression$/.test(value.type);
+    }
+    const declarator = bindingOf(path, value.name)?.parent?.node;
+    return (
+      declarator?.type === "VariableDeclarator" &&
+      /^(Object|Array)Expression$/.test(declarator.init?.type ?? "")
+    );
+  };
+
   const calls = root.find(j.CallExpression).paths().toReversed();
   for (const path of calls) {
     const node: Loose = path.node;
@@ -832,6 +855,18 @@ export const rewriteFields = ({
       if (args[at] !== undefined) {
         input(path, args[at]);
       }
+    }
+    // NOTE: Day.js reads an object or array of `tz` in the system's zone and then converts,
+    // yugajs's `tz` reads its wall-clock time in the zone.
+    if (
+      args.length === 2 &&
+      isMember(callee) &&
+      nameOf(callee.property) === "tz" &&
+      onFactory(path, callee.object) &&
+      isListed(path, first)
+    ) {
+      put(path, call(j.callExpression(callee.object, [first]), "tz", args[1]));
+      continue;
     }
     if (
       isMember(callee) &&

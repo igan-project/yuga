@@ -2274,7 +2274,7 @@ describe("fields are properties: no silent difference", () => {
     ["d.isSame({ month: 0 });", "d.isSame({ month: 1 });"],
     ["d.diff([2024, 0, 1]);", "d.diff([2024, 1, 1]);"],
     ["d.isBetween([2024, 0], { month: 1 });", "d.isBetween([2024, 1], { month: 2 });"],
-    ['dayjs.tz([2024, 1, 1], "Europe/Paris");', 'yuga.tz([2024, 2, 1], "Europe/Paris");'],
+    ['dayjs.tz([2024, 1, 1], "Europe/Paris");', 'yuga([2024, 2, 1]).tz("Europe/Paris");'],
     ["const parts = { month: 0 };\n  dayjs(parts);", "month: 1"],
     ["dayjs(n ? { month: 1 } : [2024, 1]);", "yuga(n ? { month: 2 } : [2024, 2]);"],
   ])("%s", (line, expected) => {

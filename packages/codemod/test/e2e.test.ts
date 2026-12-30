@@ -69,6 +69,8 @@ console.log(
 const fieldsSnippet = `
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc.js";
+import isBetween from "dayjs/plugin/isBetween.js";
+import timezone from "dayjs/plugin/timezone.js";
 import weekOfYear from "dayjs/plugin/weekOfYear.js";
 import weekYear from "dayjs/plugin/weekYear.js";
 import weekday from "dayjs/plugin/weekday.js";
@@ -82,6 +84,8 @@ import arraySupport from "dayjs/plugin/arraySupport.js";
 import duration from "dayjs/plugin/duration.js";
 
 dayjs.extend(utc);
+dayjs.extend(isBetween);
+dayjs.extend(timezone);
 dayjs.extend(weekOfYear);
 dayjs.extend(weekYear);
 dayjs.extend(weekday);
@@ -148,6 +152,34 @@ at(dayjs().year(2024).month(1).date(2).hour(3).minute(4).second(5).millisecond(6
 const span = dayjs.duration({ years: 1, months: 2, days: 3, hours: 4, minutes: 5, seconds: 6 });
 results.push([span.years(), span.months(), span.days(), span.hours(), span.minutes()]);
 results.push([span.seconds(), span.milliseconds()]);
+
+const last = dayjs("2024-12-31T00:00:00");
+const short = dayjs("2023-02-28T00:00:00");
+at(short.date(last.date()));
+at(short.dayOfYear(last.dayOfYear()));
+at(short.date(dayjs("2024-01-31").date()));
+at(dayjs({ year: 2024, month: 11, date: 31 }));
+at(dayjs({ year: 2024, month: "3" }));
+at(dayjs([2024, "3", 2]));
+const nine = dayjs("2024-01-15T00:00:00");
+results.push([nine.isSame({ year: 2024, month: 0, date: 15 }, "day"), nine.diff([2024, 0, 1], "day")]);
+results.push([nine.isBefore({ year: 2024, month: 0 }), nine.isAfter([2024, 0])]);
+results.push(nine.isBetween([2024, 0], { year: 2024, month: 1 }));
+at(dayjs.tz([2024, 1, 1], "Europe/Paris"));
+const parts = { year: 2024, month: 0, date: 2 };
+const list = [2024, 4, 3];
+at(dayjs(parts));
+at(dayjs(parts));
+at(dayjs(list));
+at(dayjs(month > 0 ? { year: 2024, month: 1 } : [2024, 1]));
+at(dayjs(month < 0 ? { year: 2024, month: 1 } : [2024, 1]));
+class Held {
+  span = dayjs.duration(90, "minutes");
+  get minutes() {
+    return this.span.minutes();
+  }
+}
+results.push([new Held().minutes, dayjs.duration({ weeks: 3 }).weeks()]);
 
 console.log(JSON.stringify(results));
 `;
