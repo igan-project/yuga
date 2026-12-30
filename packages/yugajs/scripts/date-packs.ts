@@ -31,7 +31,7 @@
 // make the packs. The packs are the same for the same probes: a run without a change in them
 // leaves `git diff` empty. The files are formatted (`oxfmt`) when written.
 //
-// The patterns use the characters of `src/addons/interval/range.ts`, the generator checks every
+// The patterns use the characters of `src/shared/date-pattern.ts`, the generator checks every
 // pattern with that file's own `patternText`: a change there that changes the text of a pattern
 // shows as a pattern that fails the check or as a diff in the packs.
 import { execFileSync } from "node:child_process";
@@ -65,6 +65,7 @@ const load = async (): Promise<{ patterns: Patterns; chainOf: Chain }> => {
   await build({
     entry: {
       range: fileURLToPath(new URL("../src/addons/interval/range.ts", import.meta.url)),
+      pattern: fileURLToPath(new URL("../src/shared/date-pattern.ts", import.meta.url)),
       chain: fileURLToPath(new URL("../src/shared/locale-chain.ts", import.meta.url)),
     },
     outDir: fileURLToPath(out),
@@ -85,7 +86,7 @@ const load = async (): Promise<{ patterns: Patterns; chainOf: Chain }> => {
     );
 
   return {
-    patterns: (await built("range")) as Patterns,
+    patterns: { ...(await built("range")), ...(await built("pattern")) } as Patterns,
     chainOf: ((await built("chain")) as { chainOf: Chain }).chainOf,
   };
 };

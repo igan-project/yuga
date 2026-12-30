@@ -7,7 +7,8 @@ import { format as formatAddon } from "yugajs/addons/format";
 import { cldrText, intlName } from "../locales/intl-name.js";
 import { cached } from "../../shared/formatters.js";
 import { takePacks } from "../../shared/packs.js";
-import { difference, patternText, thinOf } from "./range.js";
+import { difference, patternText } from "../../shared/date-pattern.js";
+import { thinOf } from "./range.js";
 import { utcOffsetOf } from "../../shared/utc-offset.js";
 
 declare module "yugajs" {

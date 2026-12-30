@@ -1,8 +1,9 @@
 // NOTE: Makes the date packs (`src/locale/date/*.ts`) out of the probes of the engines (`probe.ts`): the
 // patterns of CLDR (what Node.js writes, its ICU) for every range, as the characters of
-// `src/addons/interval/range.ts`, and for each locale the patterns and names where an engine writes
+// `src/shared/date-pattern.ts`, and for each locale the patterns and names where an engine writes
 // something else. The text of Firefox, Chromium and both WebKits is made the text of Node.js.
 import type * as Range from "../../src/addons/interval/range.ts";
+import type * as Pattern from "../../src/shared/date-pattern.ts";
 import {
   hourPeriodLocales,
   latePairs,
@@ -20,10 +21,8 @@ import type { Probe, RawProbe } from "./probe.ts";
  * The module of the range patterns, `src/addons/interval/range.ts`: what writes the text of a
  * pattern.
  */
-export type Patterns = Pick<
-  typeof Range,
-  "difference" | "keyOf" | "patternText" | "thinKey" | "thinOf"
->;
+export type Patterns = Pick<typeof Range, "thinKey" | "thinOf"> &
+  Pick<typeof Pattern, "difference" | "keyOf" | "patternText">;
 
 /**
  * The chain a tag's locale data is looked up by (\`chainOf\` of \`src/shared/locale-chain.ts\`).
