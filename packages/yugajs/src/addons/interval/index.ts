@@ -703,8 +703,10 @@ const fromParts = (
   );
 };
 
-// NOTE: The offset at the end of an ISO 8601 time (`Z`, `+02`, `-05:00`), and a date with its year.
-const offsetPattern = /(?:z|[+-]\d\d(?::?\d\d)?)$/i;
+// NOTE: The offset at the end of an ISO 8601 time (`+02`, `-05:00`), and a date with its year. `Z` is
+// not wall-clock time (`10:00Z[Europe/Paris]` is 12:00 there), so an end that has it from the start
+// keeps it.
+const offsetPattern = /[+-]\d\d(?::?\d\d)?$/;
 const fullPattern = /^(?:[+-]\d{6}|\d{4})/;
 
 /**
@@ -724,7 +726,7 @@ const dateAndTime = (text: string): [date: string, time?: string] =>
 /**
  * The text of the end of an ISO 8601 interval, a short one with its missing parts from the start:
  * the date's from the left (`2024-05-15/17` is the 17th), and the time when it has none, without
- * its offset when the end is read in the start's time zone (`zoned`).
+ * its offset (not `Z`) when the end is read in the start's time zone (`zoned`).
  */
 const complete = (start: string, end: string, zoned: boolean): string => {
   if (fullPattern.test(end)) return end;
