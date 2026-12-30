@@ -51,7 +51,8 @@ export const dateText = (
 
     const { timeZoneId: timeZone, calendarId: calendar } = date.toTemporal();
     const iso = calendar === "iso8601";
-    const settings: Record<string, unknown> = iso ? { timeZone } : { timeZone, calendar };
+    const settings: Record<string, Intl.DateTimeFormatOptions[keyof Intl.DateTimeFormatOptions]> =
+      iso ? { timeZone } : { timeZone, calendar };
     let first = names.length;
     // NOTE: Only a tag and primitive values are a key, the others are read every time.
     let key = typeof locales === "string" ? `date ${locales} ${timeZone} ${calendar}` : undefined;
