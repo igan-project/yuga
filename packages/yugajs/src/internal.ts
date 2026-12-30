@@ -843,11 +843,8 @@ export const fieldsOf = (instance: yuga.Yuga): number[] =>
  * The wall-clock values of an instance.
  */
 export const wallOf = (instance: yuga.Yuga): Wall => {
-  // NOTE: perf, reads the fields cache rather than going through seven accessors, and copies it
-  // into an array literal (faster than `slice`).
-  const c = fieldsOf(instance);
-
-  return [c[0]!, c[1]!, c[2]!, c[3]!, c[4]!, c[5]!, c[6]!];
+  // NOTE: perf, reads the fields cache rather than going through seven accessors.
+  return <Wall>fieldsOf(instance).slice(0, 7);
 };
 
 /**
