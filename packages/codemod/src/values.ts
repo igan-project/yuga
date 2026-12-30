@@ -104,6 +104,19 @@ interface Declaration {
   only?: { path: ASTPath<Node>; node: () => Loose };
 }
 
+// NOTE: The node that scopes a declaration at `path`: `var` (`hoisted`) goes up to its function.
+const scopeOf = (path: ASTPath<Node>, hoisted: boolean): object => {
+  let current: ASTPath<Node> = path;
+  while (current.parent) {
+    const node: Loose = current.node;
+    if (isFunction(node) || node.type === "Program" || (!hoisted && isBlock(node))) {
+      return node;
+    }
+    current = current.parent;
+  }
+  return current.node;
+};
+
 export interface ValuesContext {
   j: JSCodeshift;
   root: ReturnType<JSCodeshift>;
@@ -143,18 +156,6 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
   // NOTE: By the node that scopes them.
   const scopes = new Map<object, Map<string, Declaration>>();
   const returns = new Map<object, ASTPath<Node>[]>();
-
-  const scopeOf = (path: ASTPath<Node>, hoisted: boolean): object => {
-    let current: ASTPath<Node> = path;
-    while (current.parent) {
-      const node: Loose = current.node;
-      if (isFunction(node) || node.type === "Program" || (!hoisted && isBlock(node))) {
-        return node;
-      }
-      current = current.parent;
-    }
-    return current.node;
-  };
 
   const declare = (scope: object, id: Loose): Declaration => {
     const names = scopes.get(scope) ?? new Map<string, Declaration>();

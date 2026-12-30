@@ -947,14 +947,14 @@ export const rewriteFields = ({
 
     const dated = isDate(path, object);
     // NOTE: A date in some cases only is left, with a TODO where Day.js's call isn't yugajs's.
-    const differs =
+    const converts =
       (/^(add|subtract|set)$/.test(method) && first?.type === "ObjectExpression") ||
       (/^(toObject|toArray|utcOffset|locale)$/.test(method) && args.length === 0) ||
       (/^(isSame|isBefore|isAfter|isSameOrBefore|isSameOrAfter|isBetween|diff|from|to)$/.test(
         method
       ) &&
         args.some((item: Loose) => /^(Object|Array)Expression$/.test(item.type)));
-    if (differs && isMixed(path, object)) {
+    if (converts && isMixed(path, object)) {
       flag(
         path,
         "field-unknown",
