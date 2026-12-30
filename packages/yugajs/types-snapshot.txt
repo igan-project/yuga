@@ -321,6 +321,23 @@ declare module "yugajs" {
 }
 export declare const diff: Addon<undefined, "diff">;
 
+// dist/addons/disambiguation/index.d.ts
+import { Addon } from "yugajs";
+export type Disambiguation = "compatible" | "earlier" | "later" | "reject";
+declare module "yugajs" {
+    namespace yuga {
+        export interface AddonKinds<Ids extends string> {
+            disambiguation: {
+                Requires: "disambiguation";
+                Options: {
+                    disambiguation?: Disambiguation | undefined;
+                };
+            };
+        }
+    }
+}
+export declare const disambiguation: Addon<undefined, "disambiguation">;
+
 // dist/addons/duration-format/index.d.ts
 import "yugajs/addons/duration";
 import "yugajs/addons/locales";
@@ -593,6 +610,7 @@ export declare const get: Addon<undefined, "get">;
 import { BusinessDaysConfig, businessDays } from "./business-days/index.js";
 import { CalendarFormat, CalendarFormats, calendar } from "./calendar/index.js";
 import { CustomChronology, CustomChronologyDate, CustomChronologyFields, CustomChronologyNames, customChronology } from "./custom-chronology/index.js";
+import { Disambiguation, disambiguation } from "./disambiguation/index.js";
 import { RelativeTimeConfig, RelativeTimeFormatter, RelativeTimeNumeric, RelativeTimeOptions, RelativeTimeStrings, RelativeTimeThreshold, RelativeTimeWrapper } from "../relative-words.js";
 import { advancedFormat } from "./advanced-format/index.js";
 import { augment } from "./augment/index.js";
@@ -635,7 +653,7 @@ import { toArray } from "./to-array/index.js";
 import { toObject } from "./to-object/index.js";
 import { weeks } from "./weeks/index.js";
 import { zoneNames } from "./zone-names/index.js";
-export { type BusinessDaysConfig, type CalendarFormat, type CalendarFormats, type CustomChronology, type CustomChronologyDate, type CustomChronologyFields, type CustomChronologyNames, type RelativeTimeConfig, type RelativeTimeFormatter, type RelativeTimeNumeric, type RelativeTimeOptions, type RelativeTimeStrings, type RelativeTimeThreshold, type RelativeTimeWrapper, advancedFormat, augment, bounds, buddhistEra, businessDays, calendar, chronology, conversions, customChronology, customParseFormat, dayOfYear, diff, duration, durationFormat, format, get, inputs, interval, isBetween, isDST, isLeapYear, isToday, iso, lenientParse, localeData, locales, localizedFormat, minMax, observable, parseFormat, parseZone, periods, preParsePostFormat, preciseDiff, addon as recurrence, recurrenceConflicts, relativeTime, rfc2822, round, setters, toArray, toObject, weeks, zoneNames };
+export { type BusinessDaysConfig, type CalendarFormat, type CalendarFormats, type CustomChronology, type CustomChronologyDate, type CustomChronologyFields, type CustomChronologyNames, type Disambiguation, type RelativeTimeConfig, type RelativeTimeFormatter, type RelativeTimeNumeric, type RelativeTimeOptions, type RelativeTimeStrings, type RelativeTimeThreshold, type RelativeTimeWrapper, advancedFormat, augment, bounds, buddhistEra, businessDays, calendar, chronology, conversions, customChronology, customParseFormat, dayOfYear, diff, disambiguation, duration, durationFormat, format, get, inputs, interval, isBetween, isDST, isLeapYear, isToday, iso, lenientParse, localeData, locales, localizedFormat, minMax, observable, parseFormat, parseZone, periods, preParsePostFormat, preciseDiff, addon as recurrence, recurrenceConflicts, relativeTime, rfc2822, round, setters, toArray, toObject, weeks, zoneNames };
 
 // dist/addons/inputs/index.d.ts
 import "yugajs/addons/setters";
@@ -1115,7 +1133,7 @@ declare module "yugajs" {
                         week?: number extends yuga$1.Unbranded<W> ? never : W;
                     }, options?: yuga$1.Options<Ids> & {
                         zone?: string extends Zone ? never : Zone | undefined;
-                    }): yuga$1.Yuga<Ids>;
+                    } & yuga$1.Sure<Ids>): yuga$1.Yuga<Ids>;
                     periods<M extends number = DayOfMonth, W extends number = DayOfWeek, Year extends string = string, Day extends string = string>(parsable?: yuga$1.Readable<Ids>, periods?: yuga$1.Periods<M, W, Year, Day>, options?: yuga$1.Options<Ids>): yuga$1.Yuga.Unchecked<Ids>;
                 };
                 Yuga: {
@@ -1885,6 +1903,7 @@ declare module "yugajs" {
             };
             zone(config: Config): string | undefined;
             parse(config: Config, timeZone: string | undefined): number;
+            choose?: (config: Config, timeZone: string | undefined) => number | undefined;
             epoch(parsable: Parsable): number;
             readonly handlers: Handlers;
             hook<K extends "parseString" | "zoneOf" | "preparse" | "postformat" | "parseFormat">(name: K, wrap: (previous: NonNullable<UtilsMembers<Ids>[K]> | undefined) => NonNullable<UtilsMembers<Ids>[K]>): void;
@@ -2224,7 +2243,7 @@ declare namespace yuga {
     export type Yuga<Ids extends string = never> = YugaMembers<Ids> & Kinds<Ids, "Yuga"> & OpenMembers<Ids>;
     export namespace Yuga {
         export type Unchecked<Ids extends string = never> = OrInvalid<yuga.Yuga<Ids>, Invalid>;
-        export type Reason = "unreadable" | "out-of-range" | "unknown-zone" | "unknown-calendar";
+        export type Reason = "unreadable" | "out-of-range" | "unknown-zone" | "unknown-calendar" | "skipped-time" | "repeated-time";
         export interface Invalid extends InvalidValue<yuga.Yuga, Reason> {
         }
     }
@@ -2258,6 +2277,9 @@ declare namespace yuga {
         zone?: string | undefined;
         locale?: string | undefined;
     }
+    export type Sure<Ids extends string> = "disambiguation" extends keyof Options<Ids> ? {
+        disambiguation?: "compatible" | "earlier" | "later" | undefined;
+    } : object;
     export type Options<Ids extends string = never> = Omit<Config, "parsable" | "chronology" | "locale" | "format" | "strict"> & Kinds<Ids, "Options">;
     export interface Definitions<Ids extends string = never, W extends number = number, Y extends number = number> {
     }
@@ -2273,7 +2295,7 @@ declare namespace yuga {
         (parsable?: yuga.Readable<Ids>): yuga.Yuga.Unchecked<Ids>;
         <Zone extends string>(parsable: Known<Ids> | undefined, options: Options<Ids> & {
             zone?: string extends Zone ? never : Zone | undefined;
-        }): Yuga<Ids>;
+        } & Sure<Ids>): Yuga<Ids>;
         (parsable?: yuga.Readable<Ids>, options?: Options<Ids>): yuga.Yuga.Unchecked<Ids>;
         isYuga(that: unknown): that is yuga.Yuga.Unchecked;
         unix(value: number | bigint): yuga.Yuga.Unchecked<Ids>;

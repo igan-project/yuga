@@ -598,6 +598,15 @@ describe("Addons that read other addons", () => {
     );
   });
 
+  it("disambiguation: a choice for the time that happens twice", async () => {
+    await load("disambiguation", "disambiguation");
+
+    const zone = "America/New_York";
+
+    expect(yuga("2026-11-01 01:30", { zone, disambiguation: "later" }).format("Z")).toBe("-05:00");
+    expect(yuga("2026-03-08 02:30", { zone, disambiguation: "reject" }).isValid()).toBe(false);
+  });
+
   it("observable: clocks and recurrence rules as sources, and subscribers hear the instances made from an instance", async () => {
     await load("recurrence", "recurrence");
     await load("observable", "observable");
