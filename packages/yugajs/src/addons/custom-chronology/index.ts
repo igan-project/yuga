@@ -646,6 +646,14 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       return (year < 0 ? "-" : "") + pad(Math.abs(year), 4);
     });
 
+    const inheritedTemporal = previous("toTemporal");
+
+    // NOTE: A registered calendar is none of Temporal's, one with the id of a built-in one
+    // (`"persian"`) neither: its dates are ISO's in `Temporal`, and so are their texts.
+    prototype.toTemporal = function (this: Instance) {
+      return pick(this.$k) ? this.$T! : inheritedTemporal.f!.call(this);
+    };
+
     const inheritedDiff = previous("diff");
 
     // NOTE: Core counts years as months over 12, a calendar's years have their own months. The exact
