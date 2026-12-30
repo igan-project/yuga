@@ -8,6 +8,101 @@ import {
 } from "../../shared/relative-words.js";
 import { moveParts, msOf, roundOut } from "../../shared/move-parts.js";
 
+/**
+ * The increments `until` and `since` take for a smallest unit.
+ */
+type Increments<U> = U extends "hour" | "hours"
+  ? 1 | 2 | 3 | 4 | 6 | 8 | 12
+  : U extends "minute" | "second" | "minutes" | "seconds"
+    ? 1 | 2 | 3 | 4 | 5 | 6 | 10 | 12 | 15 | 20 | 30
+    : U extends "year" | "month" | "week" | "day" | "years" | "months" | "weeks" | "days"
+      ? number
+      : 1 | 2 | 4 | 5 | 8 | 10 | 20 | 25 | 40 | 50 | 100 | 125 | 200 | 250 | 500;
+
+type Option<O, K extends string> = K extends keyof O ? O[K] : undefined;
+
+/**
+ * A `string` is accepted, a text written in the code isn't.
+ */
+type Wide<V> = V extends string ? (string extends V ? V : never) : never;
+
+/**
+ * The numbers no unit takes as an increment: below 1.
+ */
+type BelowOne = "0" | `-${string}` | `0.${string}`;
+
+/**
+ * What `options` must be: an error for a text or a number written in the code that isn't allowed.
+ *
+ * NOTE: Unions, not a conditional type of the whole value, so a `U extends yuga.DifferenceUnit` of
+ * a generic function is accepted.
+ */
+type CheckedOptions<O> = {
+  largestUnit?: yugaType.DifferenceUnit | "auto" | Wide<Option<O, "largestUnit">> | undefined;
+  smallestUnit?: yugaType.DifferenceUnit | Wide<Option<O, "smallestUnit">> | undefined;
+  roundingMode?: yugaType.DifferenceRoundingMode | Wide<Option<O, "roundingMode">> | undefined;
+  roundingIncrement?:
+    // NOTE: Every unit takes these, so a generic smallest unit does.
+    | 1
+    | 2
+    | 4
+    | (number extends Option<O, "roundingIncrement">
+        ? number
+        : `${Option<O, "roundingIncrement"> & number}` extends BelowOne
+          ? never
+          : string extends Option<O, "smallestUnit">
+            ? number
+            : Increments<Option<O, "smallestUnit">>)
+    | undefined;
+} & { [K in Exclude<keyof O, keyof yugaType.DifferenceOptions>]: never };
+
+/**
+ * The increments every one of the units takes.
+ */
+type EveryIncrement<U> = (
+  U extends string | undefined ? (increment: Increments<U>) => void : never
+) extends (increment: infer N) => void
+  ? N
+  : never;
+
+/**
+ * The increments of `V` one of the units refuses.
+ */
+type Refused<V, U> = V extends number
+  ? `${V}` extends BelowOne
+    ? V
+    : V extends EveryIncrement<U>
+      ? never
+      : V
+  : never;
+
+/**
+ * Whether no option is from a `string` or `number` variable, and the increment is one every
+ * smallest unit takes (with a union of units it's one of them).
+ */
+type IsWritten<O> = string extends
+  | Option<O, "largestUnit">
+  | Option<O, "smallestUnit">
+  | Option<O, "roundingMode">
+  ? false
+  : number extends Option<O, "roundingIncrement">
+    ? false
+    : [Refused<Option<O, "roundingIncrement">, Option<O, "smallestUnit">>] extends [never]
+      ? true
+      : false;
+
+/**
+ * The duration between two dates: valid from a date (or a `Temporal` value) and options written in
+ * the code.
+ */
+type Difference<T, O, Ids extends string> = [T] extends [
+  yugaType.Yuga | Temporal.ZonedDateTime | Temporal.Instant,
+]
+  ? IsWritten<O> extends true
+    ? yugaType.Duration<Ids>
+    : yugaType.Duration.Unchecked<Ids>
+  : yugaType.Duration.Unchecked<Ids>;
+
 declare module "yugajs" {
   export namespace yuga {
     /**
@@ -52,6 +147,63 @@ declare module "yugajs" {
        * a second is `"a few seconds"` (`Intl` locales count it, `"0 seconds"`). `true` by default.
        */
       round?: boolean | undefined;
+    }
+
+    /**
+     * What `until` and `since` count in, `Temporal`'s spellings.
+     */
+    export type DifferenceUnit = `${
+      | "year"
+      | "month"
+      | "week"
+      | "day"
+      | "hour"
+      | "minute"
+      | "second"
+      | "millisecond"
+      | "microsecond"
+      | "nanosecond"}${"" | "s"}`;
+
+    /**
+     * The rounding modes of `until` and `since`, `Temporal`'s.
+     */
+    export type DifferenceRoundingMode =
+      | "ceil"
+      | "floor"
+      | "expand"
+      | "trunc"
+      | "halfCeil"
+      | "halfFloor"
+      | "halfExpand"
+      | "halfTrunc"
+      | "halfEven";
+
+    /**
+     * The options of `until` and `since`, those of `Temporal.ZonedDateTime`'s. With a `string` or a
+     * `number` variable in one, the duration may be invalid.
+     *
+     * NOTE: A function of your own takes them as `yuga.DifferenceOptions`, `until` doesn't take a
+     * type parameter of the whole object (`<O extends yuga.DifferenceOptions>`).
+     */
+    export interface DifferenceOptions {
+      /**
+       * The largest unit of the result, `"hour"` by default (`"auto"` too, and then the
+       * `smallestUnit` when it is larger).
+       */
+      largestUnit?: DifferenceUnit | "auto" | (string & {}) | undefined;
+      /**
+       * The smallest unit of the result, what it is rounded to. `"nanosecond"` by default.
+       */
+      smallestUnit?: DifferenceUnit | (string & {}) | undefined;
+      /**
+       * `"trunc"` by default.
+       */
+      roundingMode?: DifferenceRoundingMode | (string & {}) | undefined;
+      /**
+       * The increment of `smallestUnit` to round to, 1 by default. Of a unit shorter than a day it
+       * divides the next larger unit evenly.
+       */
+      roundingIncrement?: number | undefined;
     }
 
     /**
@@ -336,6 +488,56 @@ declare module "yugajs" {
         };
         Yuga: {
           /**
+           * The time from this date to another, as `Temporal.ZonedDateTime#until`: positive when
+           * the other is later, hours and smaller by default. Years, months, weeks and days are
+           * calendar units, counted in the time zone and calendar of the date.
+           *
+           * `diff` gives a number of one unit and takes the other sign (`a.diff(b)` is positive
+           * when `a` is later): use it for "how many days", `until` and `since` for the parts of
+           * the time between.
+           *
+           * Invalid, where `Temporal` throws: two calendars, two time zones with a calendar unit,
+           * options that aren't allowed (a `largestUnit` smaller than the `smallestUnit`), and
+           * years or months of a calendar of `custom-chronology` (one that replaces a built-in id
+           * too). An invalid date too.
+           *
+           * NOTE: With a `largestUnit` below a second, the text, `toTemporal()` and `as()` are
+           * Temporal's, the `milliseconds` getter is the total modulo 1000, as in every duration.
+           * At the very ends of the range of dates, `a.add(a.until(b))` can be invalid, or a
+           * millisecond short of `b`.
+           *
+           * @example
+           *   yuga("2024-01-01").or(null)?.until(yuga(), { largestUnit: "year" }).toISOString();
+           *
+           * @param other - A date or a `Temporal.ZonedDateTime` has its own time zone and calendar.
+           *   Anything else (`yuga()` reads it) is a moment, counted in this date's, and a
+           *   `Temporal.ZonedDateTime` in the ISO calendar is counted in this date's calendar.
+           */
+          until<
+            const T extends yugaType.Parsable<Ids>,
+            const O extends yugaType.DifferenceOptions | undefined = {},
+          >(
+            other: T,
+            options?: (O & CheckedOptions<O>) | undefined
+          ): Difference<T, O, Ids>;
+          /**
+           * The time from another date to this one, as `Temporal.ZonedDateTime#since`: positive
+           * when this date is later (`a.since(b)` has the sign of `a.diff(b)`). Otherwise as
+           * `until`, with the calendar units counted from this date.
+           *
+           * @example
+           *   const now = yuga();
+           *
+           *   now.or(null)?.since(now.subtract(90, "minute")).toISOString(); // "PT1H30M"
+           */
+          since<
+            const T extends yugaType.Parsable<Ids>,
+            const O extends yugaType.DifferenceOptions | undefined = {},
+          >(
+            other: T,
+            options?: (O & CheckedOptions<O>) | undefined
+          ): Difference<T, O, Ids>;
+          /**
            * Adds a duration the same as Temporal: years and months (the end of a month clamped
            * once, after both), then weeks and days move the date, the wall clock is resolved once
            * at the new date (a time the time zone skips moves forward, a repeated one is the
@@ -456,13 +658,18 @@ const lengthOf = (unit: string, factory: yugaType.Factory): number => {
   return short ? lengths[short]! : NaN;
 };
 
+// NOTE: The whole `size`s of an amount, exact: the quotient of a long one (nanoseconds of centuries)
+// can round up to the next whole number.
+const quotient = (value: number, size: number): number =>
+  Math.round((value - (value % size)) / size);
+
 // NOTE: Milliseconds, microseconds and nanoseconds as milliseconds and the nanoseconds left (`ns`).
 const split = (ms: number, us: number, ns: number): Parts => {
   const rest = (us % 1e3) * 1e3 + (ns % 1e6);
-  const whole = ms + Math.trunc(us / 1e3) + Math.trunc(ns / 1e6) + Math.trunc(rest / 1e6);
+  const total = ms + quotient(us, 1e3) + quotient(ns, 1e6) + Math.trunc(rest / 1e6);
   const left = rest % 1e6;
 
-  return left ? { ms: whole, ns: left } : { ms: whole };
+  return left ? { ms: total, ns: left } : { ms: total };
 };
 
 // NOTE: Whole milliseconds and nanoseconds as `split`'s, both of one sign.
@@ -606,12 +813,10 @@ class Duration {
       );
       nominal = nominalOf(key, input);
     }
-    // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
-    else if (isDuration(input)) {
-      nominal = input.$n;
-      // NOTE: With something below a millisecond, `read` copies its exact parts.
-      if (!input.$e && Math.trunc(input.$ms) === input.$ms) input = input.$ms;
-    } else if (typeof input === "bigint") input = Number(input);
+    // NOTE: A copy (`clone`, `locale`) keeps every part (Day.js balances them again from the
+    // milliseconds).
+    else if (isDuration(input)) nominal = input.$n;
+    else if (typeof input === "bigint") input = Number(input);
 
     // NOTE: perf, the other inputs are parsed and the exact amounts balanced outside, a small
     // constructor is inlined (and its object optimized away when unused).
@@ -803,7 +1008,6 @@ class Duration {
   locale(preset: string): Duration {
     if (!preset) return this;
 
-    // NOTE: Rebalanced from the milliseconds, the same as Day.js.
     return new (<typeof Duration>this.constructor)(
       this,
       undefined,
@@ -1134,12 +1338,13 @@ const read = (
   }
 
   if (isDuration(input)) {
-    // NOTE: A fraction of a millisecond has no `$e`, unless it is below a nanosecond it is in `$d`.
-    const parts = input.$e ?? input.$d;
-
-    if (input.$e || exactOf(parts)[1]) balanceExact(duration, parts);
-    else balance(duration, input.$ms);
-    if (!input.isValid()) keep(duration, input);
+    // NOTE: In the order of `balance`, one shape for every duration. The parts are never changed
+    // once set, so they are shared. What has no parts (`Object.create(Duration.prototype)`) is
+    // invalid.
+    setTotal(duration, input.$d ? input.$ms : NaN);
+    duration.$d = input.$d || {};
+    duration.$e = input.$e;
+    keep(duration, input);
 
     return input.$n;
   }
@@ -1373,6 +1578,76 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return Reflect.apply(method.f!, this, [own(value), unit]);
       };
     }
+
+    /**
+     * `until` and `since`: `Temporal`'s, between the two dates as `Temporal` values.
+     */
+    const between = (name: "until" | "since") =>
+      function (
+        this: yugaType.Yuga,
+        other: yugaType.Parsable,
+        options?: yugaType.DifferenceOptions
+      ): yugaType.Duration.Unchecked {
+        const dated = yuga.isYuga(other);
+        const date = <yugaType.Yuga>(<object>(dated ? other : yuga(other)));
+        const failed = () => {
+          const unreadable = [this, date].some(
+            (of) => (<{ reason: string }>(<object>of)).reason === "unreadable"
+          );
+
+          // NOTE: What can't be read is `unreadable`, `NaN` is `out-of-range`.
+          return yuga.duration(<never>(unreadable ? "?" : NaN));
+        };
+
+        try {
+          const calendar = this.calendarId;
+          const zoned = other instanceof Temporal.ZonedDateTime;
+          // NOTE: `null` for an invalid date, `until` throws then.
+          let from = this.toTemporal();
+          let to = zoned ? other : date.toTemporal();
+
+          if (dated) {
+            if (date.calendarId !== calendar) return failed();
+          } else if (!zoned) to = to.withTimeZone(from.timeZoneId);
+
+          // NOTE: What `Temporal` counts in: ISO for a calendar it hasn't (one of
+          // `custom-chronology`, or with periods) and for a custom one of a built-in id
+          // (`"persian"`), days and shorter are the same in every calendar, years and months not.
+          let counted = yuga.$.calendar.known?.(calendar) ? "iso8601" : calendar;
+
+          try {
+            from = from.withCalendar(counted);
+          } catch {
+            counted = "iso8601";
+            from = from.withCalendar(counted);
+          }
+
+          if (counted !== calendar) {
+            const { largestUnit, smallestUnit } = options ?? {};
+
+            if (/^(year|month)/.test(`${largestUnit}`) || /^(year|month)/.test(`${smallestUnit}`))
+              return failed();
+          }
+
+          // NOTE: A `Temporal` value of the ISO calendar is a moment, as text and a `Date`, one of
+          // another calendar keeps its own, which `Temporal` refuses.
+          if (!zoned || to.calendarId === "iso8601" || to.calendarId === calendar)
+            to = to.withCalendar(counted);
+
+          const made = yuga.duration(
+            from[name](to, <Parameters<Temporal.ZonedDateTime["until"]>[1]>options)
+          );
+
+          (<Duration>(<object>made)).$locale = this.localeName;
+
+          return made;
+        } catch {
+          return failed();
+        }
+      };
+
+    Class.prototype.until = <never>between("until");
+    Class.prototype.since = <never>between("since");
 
     yuga.$.handlers.set(Own, {
       add: (instance, { $d, $e }: Duration, sign) => moveParts(instance, $e ?? $d, sign),

@@ -70,6 +70,8 @@ declare module "yugajs" {
            * is within the instance's unit (`isSame(x, "week")` is the same Sunday to Saturday week
            * in `en`).
            *
+           * Only the moment counts: `equals` also asks for the same time zone and calendar.
+           *
            * NOTE: The unit is in the instance's time zone and locale (see `startOf`).
            */
           isSame(that: yuga.Parsable<Ids>, unit?: yuga.Unit | "isoWeek"): boolean;

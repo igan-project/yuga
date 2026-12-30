@@ -536,6 +536,24 @@ export class Yuga {
   /**
    * @internal
    */
+  equals(that: yuga.Parsable): boolean {
+    const other = <yuga.Yuga>(<object>(isYuga(that) ? that : classOf(this).f(that)));
+    // NOTE: Different ids can name one zone (links), `Temporal` knows which, the same in every
+    // engine that has it.
+    const zone = (date: yuga.Yuga) => new Temporal.ZonedDateTime(0n, zoneOf(date));
+
+    // NOTE: An invalid date has a `NaN` epoch, which equals nothing.
+    return (
+      this.$e === other.$e &&
+      this.$n === other.$n &&
+      this.$k === other.$k &&
+      zone(<yuga.Yuga>(<object>this)).equals(zone(other))
+    );
+  }
+
+  /**
+   * @internal
+   */
   get localeName(): string {
     return this.$v ? this.$l : <never>null;
   }
@@ -1407,6 +1425,26 @@ declare namespace yuga {
      * The name of the locale (`"en"`).
      */
     readonly localeName: string;
+
+    /**
+     * Whether the two dates are the same moment (to the nanosecond), in the same time zone and of
+     * the same calendar. `isSame` compares the moment only, or a unit of it: use it to ask whether
+     * two dates are the same time, `equals` to ask whether they are the same value. The locale
+     * doesn't count.
+     *
+     * Time zones are the same as in `Temporal`: names of one zone (`"Asia/Calcutta"` and
+     * `"Asia/Kolkata"`) are equal, two zones that only agree on the offset aren't. Every name of
+     * UTC is `"UTC"`, `"+00:00"` too.
+     *
+     * @example
+     *   yuga().equals(yuga().tz("Asia/Tokyo")); // false
+     *
+     * @param that - Read the same as `yuga(that)`, a date is taken as it is.
+     *
+     *   NOTE: An invalid date equals nothing, itself included. The calendar of a `Temporal` value
+     *   isn't compared: it's read into the factory's.
+     */
+    equals(that: yuga.Parsable<Ids>): boolean;
 
     /**
      * Creates a clone of the current `Yuga` class.

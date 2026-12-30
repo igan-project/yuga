@@ -9,6 +9,7 @@ import { format as formatAddon } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { duration } from "@/addons/duration/index.js";
+import { chronology as calendars } from "@/addons/chronology/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
 import { isDST } from "@/addons/is-dst/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
@@ -1858,6 +1859,7 @@ describe("values that may be invalid", () => {
     duration: () => [{ hours: 1 }],
     endOf: byUnit,
     engulfs: onSpan,
+    equals: onDate,
     floor: byUnit,
     format: () => ["D"],
     formatRange: () => ["D"],
@@ -1887,6 +1889,7 @@ describe("values that may be invalid", () => {
     previous: onDate,
     round: byUnit,
     set: () => ["day", 1],
+    since: onDate,
     splitBy: moved,
     startOf: byUnit,
     subscribe: () => [() => {}],
@@ -1897,6 +1900,7 @@ describe("values that may be invalid", () => {
     toNow: flag,
     tz: () => ["UTC"],
     union: onSpan,
+    until: onDate,
     utc: flag,
     utcOffset: () => [60],
     with: () => [{ count: 1 }],
@@ -2002,3 +2006,79 @@ describe("values that may be invalid", () => {
   }
 });
 // oxlint-enable typescript/no-restricted-types, vitest/valid-expect, vitest/no-conditional-expect, unicorn/consistent-function-scoping
+
+describe("equals", () => {
+  const instant = 1_718_000_000_123_456_789n;
+  const zones = [
+    "UTC",
+    "Etc/UTC",
+    "GMT",
+    "+05:30",
+    "+0530",
+    "Asia/Kolkata",
+    "Asia/Calcutta",
+    "asia/kolkata",
+    "America/New_York",
+    "US/Eastern",
+    "Europe/Kyiv",
+    "Europe/Kiev",
+    "Atlantic/Reykjavik",
+    "Africa/Abidjan",
+  ];
+  const factory = core.with(conversions);
+  const date = (value: yugaType.Parsable) => checked(factory(value));
+
+  it("should agree with Temporal on every pair of zones", () => {
+    for (const a of zones)
+      for (const b of zones) {
+        const one = new Temporal.ZonedDateTime(instant, a);
+        const other = new Temporal.ZonedDateTime(instant, b);
+
+        expect(date(one).equals(date(other)), `${a} ${b}`).toBe(one.equals(other));
+      }
+  });
+
+  it("should compare the moment to the nanosecond", () => {
+    const one = date(new Temporal.ZonedDateTime(instant, "UTC"));
+
+    expect(one.equals(factory(new Temporal.ZonedDateTime(instant, "UTC")))).toBe(true);
+    expect(one.equals(one.add(1, "ns"))).toBe(false);
+    expect(one.equals(one.add(1, "ms"))).toBe(false);
+  });
+
+  it("should read its argument the same as the factory", () => {
+    const one = date("2024-05-15T10:00:00.000Z");
+
+    expect(one.equals("2024-05-15T10:00:00Z")).toBe(true);
+    expect(one.equals(one.valueOf())).toBe(true);
+    expect(one.equals(new Date(one.valueOf()))).toBe(true);
+    // NOTE: A string is read in the factory's zone, not in the date's.
+    expect(one.tz("Asia/Tokyo").equals("2024-05-15T10:00:00Z")).toBe(
+      one.timeZoneId === "Asia/Tokyo"
+    );
+    expect(
+      date(Temporal.ZonedDateTime.from("2024-05-15T10:00[Asia/Tokyo]")).equals(
+        Temporal.ZonedDateTime.from("2024-05-15T10:00[Asia/Tokyo]")
+      )
+    ).toBe(true);
+  });
+
+  it("should not count the locale, and count the calendar", () => {
+    const english = core.with(locales, calendars, conversions);
+    const one = checked(english(new Temporal.ZonedDateTime(instant, "UTC")));
+
+    expect(one.equals(one.locale("fr"))).toBe(true);
+    expect(one.equals(one.chronology("hebrew"))).toBe(false);
+    expect(one.chronology("hebrew").equals(one.chronology("hebrew"))).toBe(true);
+    expect(checked(core(one.valueOf())).equals(one.chronology("hebrew"))).toBe(false);
+  });
+
+  it("should be false for an invalid date, itself included", () => {
+    const invalid = <yugaType.Yuga<"conversions">>(<object>factory("no date"));
+
+    expect(invalid.equals(invalid)).toBe(false);
+    expect(invalid.equals("no date")).toBe(false);
+    expect(factory().equals(invalid)).toBe(false);
+    expect(invalid.equals(factory())).toBe(false);
+  });
+});
