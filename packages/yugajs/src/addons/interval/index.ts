@@ -702,17 +702,17 @@ const fromParts = (
   );
 };
 
-// NOTE: The offset at the end of an ISO 8601 time (`Z`, `+02`, `-05:00`), without annotations, the
-// time zone's annotation (`[Europe/Paris]`, not `[u-ca=hebrew]`) at the start of them, and a date
-// with its year.
-const offsetPattern = /(?:z|[+-]\d\d(?::?\d\d)?)$/i;
+// NOTE: The offset at the end of an ISO 8601 time (`Z`, `+02`, `-05:00`), before an annotation if
+// there is one (its first group is the offset), the time zone's annotation (`[Europe/Paris]`, not
+// `[u-ca=hebrew]`) at the start of them, and a date with its year.
+const offsetPattern = /(z|[+-]\d\d(?::?\d\d)?)(?:\[[^[\]]*\])?$/i;
 const zonePattern = /^\[[^\]=]*\]/;
 const fullPattern = /^(?:[+-]\d{6}|\d{4})/;
 
 // NOTE: An end in a shape core reads, whole or short: a date, a date and time or a time alone, then
 // annotations.
 const endPattern =
-  /^(?:(?:(?:[+-]\d{6}|\d{4}|(?:-?\d\d)?)-)?(?:\d\d-)?\d\d(?:[t ](?=\d)|(?![^[]))|(?=\d\d:))(?:\d\d(?::\d\d(?::\d\d(?:\.\d+)?)?)?(?:z|[+-]\d\d:?\d\d)?)?(?:\[[^[\]]*\])*$/i;
+  /^(?:(?:(?:[+-]\d{6}|\d{4})-\d\d-|(?:-?\d\d-)?)\d\d(?:[t ](?=\d)|(?![^[]))|(?=\d\d:))(?:\d\d(?::\d\d(?::\d\d(?:\.\d+)?)?)?(?:z|[+-]\d\d:?\d\d)?)?(?:\[[^[\]]*\])*$/i;
 
 /**
  * A date or time, and its RFC 9557 annotations (`[America/Toronto][u-ca=hebrew]`, `""` without). A
@@ -745,8 +745,9 @@ const complete = (start: string, end: string): [first: string, second?: string] 
   if (full && !iso) return [end];
 
   const [local, startNote] = annotated(start);
-  const [date, time] = dateAndTime(local);
-  const offset = offsetPattern.exec(time ?? "")?.[0] ?? "";
+  // NOTE: Another shape is completed with the whole start's text, annotations and all.
+  const [date, time] = dateAndTime(iso ? local : start);
+  const offset = offsetPattern.exec(time ?? "")?.[1] ?? "";
   // NOTE: The annotations of another shape stay in its time.
   const [clock, note] = iso ? annotated(end) : [end, ""];
   // NOTE: A time alone (`12:00`) has no date, a date alone (`17`, `05-17`) has no time.
@@ -783,7 +784,8 @@ const complete = (start: string, end: string): [first: string, second?: string] 
 
   // NOTE: Core reads an hour alone without an offset only.
   const wall = `${head}T${wallTime.length === 2 ? `${wallTime}:00` : wallTime}`;
-  const inherited = zoned ? "" : offset;
+  // NOTE: Core reads no offset of hours alone (`+02`).
+  const inherited = zoned ? "" : offset.length === 3 ? `${offset}:00` : offset;
 
   // NOTE: A full end with nothing to take is read as written.
   if (full && !inherited && !notes) return [end];

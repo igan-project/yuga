@@ -4459,12 +4459,22 @@ describe("An interval's text", () => {
       "2024-05-16T10:00:00 +02:00",
       "2024-05-16T10:00:00+05:30:15",
       "2024-05-16T10:00:00 garbage",
+      "2024-06",
+      "2025",
     ]) {
       const value = loose.interval(`${start}/${end}`);
       const date = loose(end);
 
       expect([end, value.end.valueOf()]).toEqual([end, date.valueOf()]);
     }
+  });
+
+  it("should carry a start's offset of hours alone as core reads it", () => {
+    const loose = typedFactory(core.with(interval).with(lenientParse));
+
+    expect(loose.interval("2024-05-15 10:00+02/2024-05-16T12:00").toISOString()).toBe(
+      "2024-05-15T08:00:00.000Z/2024-05-16T10:00:00.000Z"
+    );
   });
 
   it("should split only at a slash outside an annotation, also in hostile text", () => {
