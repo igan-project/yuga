@@ -237,7 +237,7 @@ A value that is a date in some cases only, such as `x || dayjs()`, `dayjs.max(li
 also set to a text, keeps its call and gets a TODO.
 
 `textContent`, `innerText`, `innerHTML`, `outerHTML`, `"".concat()` and `<time dateTime={…}>` are
-rewritten as a template literal is.
+rewritten as a template literal is. The dates of a `yuga` the file already imports from yugajs are left as they are.
 
 Elsewhere the codemod can't tell whether a date becomes text: a template or `JSON.stringify` of a
 value it doesn't know, or a date handed to another function (`res.json({ at })`,

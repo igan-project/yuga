@@ -2950,6 +2950,21 @@ describe("a date handed to where it may be written as text or JSON", () => {
     expect(reports).toEqual([]);
   });
 
+  test("the dates of a yuga imported from yugajs are left", () => {
+    const body = `const d = dayjs();
+const y = yuga();
+export const a = [yuga().toJSON(), yuga().toLocaleString(), y.add(1, "day").toString(), \`\${y}\`, String(yuga())];
+export const b = [JSON.stringify({ y, z: yuga.utc() }), y.year, d.toJSON()];`;
+    const { output, reports } = run(`${header}import { yuga } from "yugajs";\n${body}\n`);
+    expect(output).toContain(
+      'export const a = [yuga().toJSON(), yuga().toLocaleString(), y.add(1, "day").toString(), `${y}`, String(yuga())];'
+    );
+    expect(output).toContain(
+      "export const b = [JSON.stringify({ y, z: yuga.utc() }), y.year, d.toISOString()];"
+    );
+    expect(reports).toEqual([]);
+  });
+
   test("a date that may be missing gets a TODO there", () => {
     const { reports } = run(`${header}export const f = (d?: Dayjs) => (el.textContent = d);\n`);
     expect(reports).toHaveLength(1);

@@ -207,6 +207,11 @@ export interface ValuesContext {
   annotated: Annotated;
   isFactory: (path: ASTPath<Node>, name: string) => boolean;
   /**
+   * Whether `node` is a chain of a yuga the file imported from yugajs: what it makes keeps yugajs's
+   * text, JSON and fields.
+   */
+  isYugajs: (node: Loose) => boolean;
+  /**
    * The names a destructuring takes out of the factory.
    */
   methods: ReadonlySet<string>;
@@ -250,7 +255,8 @@ export interface Values {
  * Follows the values of a file, over every assignment and in any order: a name is a date only when
  * all it is ever given is one.
  */
-export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesContext): Values => {
+export const dateValues = (context: ValuesContext): Values => {
+  const { j, root, annotated, isFactory, isYugajs, methods } = context;
   // NOTE: By the node that scopes them.
   const scopes = new Map<object, Map<string, Declaration>>();
   const returns = new Map<object, ASTPath<Node>[]>();
@@ -980,6 +986,9 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
     seen = new Set<object>()
   ): Possible => {
     const value = (next: Loose): Possible => possible(path, next, loose, seen);
+    if (isYugajs(node)) {
+      return scalar;
+    }
     const casted = annotated.shapes.get(node);
     const cast = casted !== undefined && casted.date && !casted.other;
     switch (node.type) {

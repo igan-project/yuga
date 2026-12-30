@@ -2080,7 +2080,15 @@ export default function transform(
   /**
    * Whether `node` is a chain that starts at the factory: `yuga(…)`, `yuga.utc(…).add(…)`.
    */
-  const values = dateValues({ j, root, annotated, isFactory, methods });
+  const isYugajs = (node: AstNode): boolean => {
+    let current = node as { object?: AstNode; callee?: AstNode; expression?: AstNode };
+    let next: AstNode | undefined;
+    while ((next = current.object ?? current.callee ?? current.expression)) {
+      current = next as typeof current;
+    }
+    return ofYugajs.has(current);
+  };
+  const values = dateValues({ j, root, annotated, isFactory, isYugajs, methods });
   /**
    * Whether `node` is a date in every case the file shows, `mixed` in some cases only.
    */
@@ -2437,6 +2445,7 @@ export default function transform(
       typescript: /\.[cm]?tsx?$/.test(file.path),
       isFactory,
       rooted: fromYuga,
+      isYugajs,
       flag: (path, code, message) => flag(path, code, message, diffs),
       zoneNames: (line) => need("zoneNames", line),
       change: () => {

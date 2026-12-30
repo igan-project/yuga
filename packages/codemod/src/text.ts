@@ -17,6 +17,10 @@ export interface TextContext {
    * Whether `node` is a chain that starts at the factory.
    */
   rooted: (path: ASTPath<Node>, node: Loose) => boolean;
+  /**
+   * Whether `node` is a chain of a yuga the file imported from yugajs before the run.
+   */
+  isYugajs: (node: Loose) => boolean;
   flag: (path: ASTPath<Node>, code: string, message: string) => void;
   zoneNames: (line: number) => void;
   change: () => void;
@@ -270,6 +274,7 @@ export const rewriteText = (context: TextContext): void => {
         } else if (
           mixed ||
           (context.rooted(path, object) &&
+            !context.isYugajs(object) &&
             !isDuration(path, object) &&
             isCall(object) &&
             !others.has(object.callee.property?.name))
