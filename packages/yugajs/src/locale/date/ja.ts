@@ -24,4 +24,10 @@ export default <yuga.DatePack>{
     y1M4: "1/4～1/4|~",
     y1M4d1: "1/4/E～1/4/E|~|~",
   },
+  date: {
+    ".F": "1年3月D日X",
+    ".Fs": "1年3月D日X J:N",
+    E4M4d1: "3月D日X",
+    E4y1M4d1: "1年3月D日X",
+  },
 };

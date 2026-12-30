@@ -1,6 +1,6 @@
 import { type yuga } from "yugajs";
 import words from "./words/az.js";
-import date from "./date/az.js";
+import date from "./date/az-Latn.js";
 import recurrence from "./recurrence/az.js";
 
 export default <yuga.LocalePack>{ tag: "az", packs: [words, date, recurrence] };

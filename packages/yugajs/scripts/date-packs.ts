@@ -38,7 +38,15 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { generate, type Chain, type Patterns } from "./date-packs/generate.ts";
+import { dateEngines, dateRecords, probeDates, type DateEngine } from "./date-packs/dates.ts";
+import {
+  generate,
+  render,
+  type Chain,
+  type Patterns,
+  type Records,
+} from "./date-packs/generate.ts";
+import { tags } from "./date-packs/options.ts";
 import {
   cache,
   type Engine,
@@ -91,6 +99,65 @@ const load = async (): Promise<{ patterns: Patterns; chainOf: Chain }> => {
   };
 };
 
+/**
+ * A record of the packs as they are: the one the other command doesn't make stays.
+ */
+const current = async (part: "range" | "date"): Promise<Records> => {
+  const out = new URL("current/", cache);
+  const { build } = await import("tsdown");
+  const names = readdirSync(own).filter((file) => file.endsWith(".ts"));
+
+  await build({
+    entry: Object.fromEntries(
+      names.map((name) => [name.slice(0, -3), fileURLToPath(new URL(name, own))])
+    ),
+    outDir: fileURLToPath(out),
+    format: "esm",
+    platform: "node",
+    dts: false,
+    clean: true,
+    config: false,
+    logLevel: "silent",
+  });
+
+  const built = readdirSync(out);
+  const records: Records = {};
+
+  for (const name of names) {
+    const tag = name.slice(0, -3);
+    const file = built.find((one) => one === `${tag}.js` || one === `${tag}.mjs`)!;
+    // oxlint-disable-next-line no-await-in-loop
+    const pack = await import(new URL(file, out).href);
+
+    records[tag] = pack.default[part] ?? {};
+  }
+
+  return records;
+};
+
+const save = (directory: URL, files: { [file: string]: string }, temporary: boolean): void => {
+  mkdirSync(directory, { recursive: true });
+
+  for (const [file, text] of Object.entries(files)) writeFileSync(new URL(file, directory), text);
+
+  if (!temporary)
+    execFileSync("pnpm", ["exec", "oxfmt", "packages/yugajs/src/locale/date"], {
+      cwd: new URL("../../../", import.meta.url),
+      stdio: "inherit",
+    });
+
+  // NOTE: Every file of `src/locale/date` is made here: a pack that is no longer needed (no engine writes another
+  // text than CLDR's) is removed.
+  const stale = !temporary
+    ? readdirSync(directory).filter((file) => file.endsWith(".ts") && !(file in files))
+    : [];
+
+  for (const file of stale) rmSync(new URL(file, directory));
+
+  console.log(`${Object.keys(files).length} packs in ${directory.pathname}`);
+  if (stale.length) console.log(`Removed, no longer needed: ${stale.join(" ")}`);
+};
+
 if (command === "probe") {
   const asked = rest[0] === "all" ? engines : [rest[0]];
 
@@ -114,28 +181,29 @@ if (command === "probe") {
       chromium: read<RawProbe>("chromium"),
     },
     patterns,
-    chainOf
+    chainOf,
+    await current("date")
   );
 
-  mkdirSync(directory, { recursive: true });
+  save(directory, files, at >= 0);
+} else if (command === "dates-probe") {
+  const asked = rest[0] === "all" ? dateEngines.slice(0, 4) : [rest[0] as DateEngine];
 
-  for (const [file, text] of Object.entries(files)) writeFileSync(new URL(file, directory), text);
+  for (const engine of asked) {
+    if (!dateEngines.includes(engine))
+      throw new Error(`Probe one of ${dateEngines.join(", ")} or all, not ${engine}.`);
 
-  if (at < 0)
-    execFileSync("pnpm", ["exec", "oxfmt", "packages/yugajs/src/locale/date"], {
-      cwd: new URL("../../../", import.meta.url),
-      stdio: "inherit",
-    });
+    // oxlint-disable-next-line no-await-in-loop
+    await probeDates(engine);
+  }
+} else if (command === "dates") {
+  const { chainOf } = await load();
+  const { records, dropped } = await dateRecords();
+  const ranges = await current("range");
 
-  // NOTE: Every file of `src/locale/date` is made here: a pack that is no longer needed (no engine writes another
-  // text than CLDR's) is removed.
-  const stale =
-    at < 0 ? readdirSync(directory).filter((file) => file.endsWith(".ts") && !(file in files)) : [];
-
-  for (const file of stale) rmSync(new URL(file, directory));
-
-  console.log(`${Object.keys(files).length} packs in ${directory.pathname}`);
-  if (stale.length) console.log(`Removed, no longer needed: ${stale.join(" ")}`);
+  for (const tag of tags) ranges[tag] ??= {};
+  save(own, render(ranges, records, chainOf), false);
+  console.log("Left to the engine, by reason:", dropped);
 } else
   throw new Error(
     `Run \`pnpm date-packs:update\` or \`pnpm date-packs:probe <engine>\`, not ${command}.`

@@ -4,6 +4,7 @@ export default <yuga.DatePack>{
   kind: "date",
   tag: "es-CO",
   range: {
+    "5": "ene.>ene|feb.>feb|mar.>mar|abr.>abr|may.>may|jun.>jun|jul.>jul|ago.>ago|sep.>sept|oct.>oct|nov.>nov|dic.>dic",
     ".Fm":
       "X, D de 6 de 1, H:N:S P al X, D de 6 de 1, H:N:S P|~|~|X, D de 6 de 1, H:N:S P al H:N:S P|~|~",
     ".Fs":
@@ -49,10 +50,33 @@ export default <yuga.DatePack>{
     y1M3d1j1m2:
       "D de 5 de 1, H:N P al D de 5 de 1, H:N P|~|~|D de 5 de 1, H:N P a H:N P|D de 5 de 1, H:N a H:N P|~|D de 5 de 1, H:N P",
     y1M4d1: "||D–D de 6 de 1",
-    "5": "ene.>ene|feb.>feb|mar.>mar|abr.>abr|may.>may|jun.>jun|jul.>jul|ago.>ago|sep.>sept|oct.>oct|nov.>nov|dic.>dic",
     P: "a.m.>a. m.|p.m.>p. m.|a. m.>a. m.|p. m.>p. m.",
     "P.sH": "a.m.>a. m.|p.m.>p. m.|a. m.>a. m.|p. m.>p. m.|>",
     PBj1: "a.m.>a. m.|p.m.>p. m.|a. m.>a. m.|p. m.>p. m.|de la mañana>de la mañana|m.>m.|de la tarde>de la tarde|de la noche>de la noche",
     t: "00000000003000000000300000000000037371313000000000700000000070000000000000707070700000000070000000007000000000000070707077300000000000000370013130000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000737700370037330037003737000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000077770000000000003700131300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007377000000000000000000000000000000000010000000000000001",
+  },
+  date: {
+    ".Fs": "X, D de 6 de 1, H:N P",
+    ".Ls": "D de 6 de 1 a las H:N P",
+    ".Mm": "D/4/1, H:N:S P",
+    ".Ms": "D/4/1, H:N P",
+    ".Ss": "D/4/2, H:N P",
+    ".d": "D/3/1, H:N:S P Z",
+    ".f": "H:N:S P Z",
+    ".l": "H:N:S P Z",
+    ".m": "H:N:S P",
+    ".s": "H:N P",
+    "5": "abr.>abr|ago.>ago|dic.>dic|ene.>ene|feb.>feb|jul.>jul|jun.>jun|mar.>mar|may.>may|nov.>nov|oct.>oct|sep.>sept",
+    E3M3d1: "W, D de 5",
+    E3y1M3d1: "W, D 5 1",
+    M3d1: "D de 5",
+    M3d1j1m2: "D de 5, H:N P",
+    P: "a.m.>a. m.|p.m.>p. m.",
+    j1m2: "H:N P",
+    j1m2s2: "H:N:S P",
+    j2m2: "I:N P",
+    y1M3: "5 de 1",
+    y1M3d1: "D de 5 de 1",
+    y1M3d1j1m2: "D de 5 de 1, H:N P",
   },
 };

@@ -151,8 +151,6 @@ export const packText = (
     if (locales.replace(/-u-.*/i, "").toLowerCase() !== locale.toLowerCase()) return undefined;
     if (/-u.*-hc-/i.test(locales)) return undefined;
 
-    if (options !== undefined && (typeof options !== "object" || !options)) return undefined;
-
     const { timeZoneId: timeZone, calendarId: calendar } = date.toTemporal();
     const settings: Record<string, unknown> = { timeZone };
 
@@ -166,8 +164,7 @@ export const packText = (
       const value = options?.[<keyof Intl.DateTimeFormatOptions>name];
 
       if (value === undefined) continue;
-      if (/^(?:hour(?:12|Cycle)|era)$/.test(name) || !primitives.has(typeof value))
-        return undefined;
+      if (/^(?:hour(?:12|Cycle)|era)$/.test(name)) return undefined;
 
       settings[name] = value;
       if (at < fields) fielded = true;

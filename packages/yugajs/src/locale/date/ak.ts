@@ -4,6 +4,7 @@ export default <yuga.DatePack>{
   kind: "date",
   tag: "ak",
   range: {
+    "5": "S-Ɔ>Ɔpɛpɔn|K-Ɔ>Ɔgyefoɔ|E-Ɔ>Ɔbɛnem|E-O>Oforisuo|E-K>Kɔtɔnimma|O-A>Ayɛwohomumu|A-K>Kutawonsa|D-Ɔ>Ɔsanaa|F-Ɛ>Ɛbɔ|Ɔ-A>Ahinime|Ɔ-O>Obubuo|M-Ɔ>Ɔpɛnimma",
     ".F": "1 5 D, W – 1 5 D, W|W, 5 D – W, 5 D, 1|~|W, D, 5, 1|~|~|~",
     ".Fm": "W, D, 5, 1 wɔ H:N:S P – W, D, 5, 1 wɔ H:N:S P|~|~|W, D, 5, 1, H:N:S P – H:N:S P|~|~",
     ".Fs":
@@ -52,11 +53,14 @@ export default <yuga.DatePack>{
       "5 D, 1, H:N P – 5 D, 1, H:N P|~|~|5 D, 1, H:N P – H:N P|5 D, 1, H:N–H:N P|~|5 D, 1, H:N P",
     y1M4: "1 5 – 1 5|1 5–5|5 1|~|~|~|~",
     y1M4d1: "5 D, 1 – 5 D, 1|5 D – 5 D, 1|5 D – D, 1|D, 5, 1|~|~|~",
-    "5": "S-Ɔ>Ɔpɛpɔn|K-Ɔ>Ɔgyefoɔ|E-Ɔ>Ɔbɛnem|E-O>Oforisuo|E-K>Kɔtɔnimma|O-A>Ayɛwohomumu|A-K>Kutawonsa|D-Ɔ>Ɔsanaa|F-Ɛ>Ɛbɔ|Ɔ-A>Ahinime|Ɔ-O>Obubuo|M-Ɔ>Ɔpɛnimma",
     P: "EW>ANW",
     "P.sH": "EW>ANW|>",
     W: "Kwe>Kwa",
     X: "Kwesida>Sun|Dwowda>Dwoada|Wukuda>Wukuada|Yawda>Yawoada|Fida>Fiada",
     t: "17337373333073737371777373737370737373737777777777777777777777737773777777777777777777777777777777777773737373777777777777777773777333377377723137777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777733777377733337737773737777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777737773333773777231377777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777337777777777777777777777777777777771717173777777777171717777777777707070707777777770707070777777777",
+  },
+  date: {
+    ".f": "H:N:S P Z",
+    Z: "Coordinated Universal Time>Amansan Kɔdinatɛde Berɛ",
   },
 };

@@ -1,7 +1,7 @@
 import { type yuga } from "yugajs";
 import words from "./words/ru-MD.js";
 import duration from "./duration/ru.js";
-import date from "./date/ru.js";
+import date from "./date/ru-MD.js";
 import recurrence from "./recurrence/ru.js";
 
 export default <yuga.LocalePack>{ tag: "ru-MD", packs: [words, duration, date, recurrence] };

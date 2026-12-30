@@ -820,6 +820,80 @@ const thinsOf = ({ thinKey }: Patterns): { [locale: string]: string } => {
 };
 
 /**
+ * Records by tag: the `range` or `date` ones of the packs.
+ */
+export type Records = { [tag: string]: { [key: string]: string } };
+
+/**
+ * The files of the packs, of their `range` and `date` records.
+ */
+export const render = (
+  ranges: Records,
+  dates: Records,
+  chainOf: Chain
+): { [file: string]: string } => {
+  const files: { [file: string]: string } = {};
+  const made: { [tag: string]: true } = {};
+  const served: Record<string, string> = {};
+
+  for (const tag of [...new Set([...Object.keys(ranges), ...Object.keys(dates)])].toSorted(
+    (a, b) => a.split("-").length - b.split("-").length || (a < b ? -1 : 1)
+  )) {
+    const lines = Object.entries(ranges[tag] ?? {});
+    const date = Object.entries(dates[tag] ?? {}).toSorted(([a], [b]) => (a < b ? -1 : 1));
+
+    // NOTE: A pack with no style (every engine writes CLDR's text) is no file, unless it is there to have the locale
+    // not take the pack of a locale before it in its chain.
+    if (
+      !lines.length &&
+      !date.length &&
+      !chainOf(tag)
+        .slice(1)
+        .some((name) => name in made)
+    )
+      continue;
+
+    made[tag] = true;
+    served[`${tag}.ts`] = servesOf(tag, chainOf);
+    // NOTE: The list is a module the packs of the tag share (`locale-packs.ts` writes it).
+    const [imports, serves] = served[`${tag}.ts`]
+      ? [`import serves from "../serves/${tag}.js";\n`, "\n  serves,"]
+      : ["", ""];
+    files[`${tag}.ts`] =
+      `import { type yuga } from "yugajs";\n${imports}\nexport default <yuga.DatePack>{\n  kind: "date",\n  tag: ${JSON.stringify(tag)},${serves}\n  range: {\n${lines
+        .map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)},`)
+        .join("\n")}\n  },${
+        date.length
+          ? `\n  date: {\n${date
+              .map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)},`)
+              .join("\n")}\n  },`
+          : ""
+      }\n};\n`;
+  }
+
+  // NOTE: A pack the same as an earlier one (the least specific tag's) spreads it: the path of every
+  // locale stays, its text is kept once. The tag is the pack's own, so the comparison leaves it out.
+  const firsts = new Map<string, string>();
+
+  for (const [file, text] of Object.entries(files)) {
+    const body = text.replace(/^(?:import serves .*| {2}tag: .*| {2}serves,)\n/gm, "");
+    const first = firsts.get(body);
+
+    if (first) {
+      // NOTE: The list is the pack's own, not the one of the pack it spreads.
+      const tag = file.replace(/\.ts$/, "");
+      const own = served[file];
+      const inherited = served[first.replace(/js$/, "ts")] ? ", serves: undefined" : "";
+
+      files[file] =
+        `import { type yuga } from "yugajs";\nimport base from "./${first}";\n${own ? `import serves from "../serves/${tag}.js";\n` : ""}\nexport default <yuga.DatePack>{ ...base, tag: ${JSON.stringify(tag)}${own ? ", serves" : inherited} };\n`;
+    } else firsts.set(body, file.replace(/\.ts$/, ".js"));
+  }
+
+  return files;
+};
+
+/**
  * The text of the files of `src/locale/date`, by the file name: a pack as `{ range: { key: value }
  * }`, the patterns of a style as the choices by the place the dates differ the most (a pattern the
  * same as the one before it is `~`, the empty ones last are left out). It isn't formatted: the
@@ -828,17 +902,14 @@ const thinsOf = ({ thinKey }: Patterns): { [locale: string]: string } => {
 export const generate = (
   probes: Probes,
   range: Patterns,
-  chainOf: Chain
+  chainOf: Chain,
+  dates: Records = {}
 ): { files: { [file: string]: string } } => {
   const patterns = patternsOf(probes.node, range);
   const packs = packsOf(probes, patterns, thinsOf(range), chainOf);
-  const files: { [file: string]: string } = {};
-  const made: { [tag: string]: true } = {};
-  const served: Record<string, string> = {};
+  const ranges: Records = {};
 
-  for (const tag of Object.keys(packs).toSorted(
-    (a, b) => a.split("-").length - b.split("-").length || (a < b ? -1 : 1)
-  )) {
+  for (const tag of Object.keys(packs)) {
     const styles = new Map<string, string[]>();
     const extra: [string, string][] = [];
 
@@ -872,46 +943,8 @@ export const generate = (
 
     lines.push(...extra);
 
-    // NOTE: A pack with no style (every engine writes CLDR's text) is no file, unless it is there to have the locale
-    // not take the pack of a locale before it in its chain.
-    if (
-      !lines.length &&
-      !chainOf(tag)
-        .slice(1)
-        .some((name) => name in made)
-    )
-      continue;
-
-    made[tag] = true;
-    served[`${tag}.ts`] = servesOf(tag, chainOf);
-    // NOTE: The list is a module the packs of the tag share (`locale-packs.ts` writes it).
-    const [imports, serves] = served[`${tag}.ts`]
-      ? [`import serves from "../serves/${tag}.js";\n`, "\n  serves,"]
-      : ["", ""];
-    files[`${tag}.ts`] =
-      `import { type yuga } from "yugajs";\n${imports}\nexport default <yuga.DatePack>{\n  kind: "date",\n  tag: ${JSON.stringify(tag)},${serves}\n  range: {\n${lines
-        .map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)},`)
-        .join("\n")}\n  },\n};\n`;
+    ranges[tag] = Object.fromEntries(lines);
   }
 
-  // NOTE: A pack the same as an earlier one (the least specific tag's) spreads it: the path of every
-  // locale stays, its text is kept once. The tag is the pack's own, so the comparison leaves it out.
-  const firsts = new Map<string, string>();
-
-  for (const [file, text] of Object.entries(files)) {
-    const body = text.replace(/^(?:import serves .*| {2}tag: .*| {2}serves,)\n/gm, "");
-    const first = firsts.get(body);
-
-    if (first) {
-      // NOTE: The list is the pack's own, not the one of the pack it spreads.
-      const tag = file.replace(/\.ts$/, "");
-      const own = served[file];
-      const inherited = served[first.replace(/js$/, "ts")] ? ", serves: undefined" : "";
-
-      files[file] =
-        `import { type yuga } from "yugajs";\nimport base from "./${first}";\n${own ? `import serves from "../serves/${tag}.js";\n` : ""}\nexport default <yuga.DatePack>{ ...base, tag: ${JSON.stringify(tag)}${own ? ", serves" : inherited} };\n`;
-    } else firsts.set(body, file.replace(/\.ts$/, ".js"));
-  }
-
-  return { files };
+  return { files: render(ranges, dates, chainOf) };
 };
