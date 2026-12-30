@@ -94,7 +94,6 @@ const birthday = yuga.plainDate("2024-05-10");
 
 if (!birthday.isValid()) throw new Error(birthday.reason); // text may be invalid
 
-
 birthday.add(1, "month").toString(); // "2024-06-10"
 birthday.diff("2024-05-01"); // 9, in days
 birthday.isBefore("2025-01-01"); // true
