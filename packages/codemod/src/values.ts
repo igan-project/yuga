@@ -35,7 +35,9 @@ const union = (all: Possible[]): Possible => ({
 });
 
 // NOTE: What gives a date, of the factory and of a date. The setters only with an argument.
-const creators = new Set(["utc", "tz", "unix", "max", "min"]);
+const creators = new Set(["utc", "tz", "unix"]);
+// NOTE: Day.js's `max` and `min` give `null` or `undefined` when there is no date to pick from.
+const extremes = new Set(["max", "min"]);
 const movers = new Set(
   "add subtract startOf endOf set clone utc local tz nextBusinessDay prevBusinessDay previousBusinessDay businessDaysAdd businessDaysSubtract".split(
     " "
@@ -877,6 +879,26 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
     }
   };
 
+  /**
+   * `dayjs.max` and `min`: surely a date only when one of those listed surely is.
+   */
+  const extreme = (
+    path: ASTPath<Node>,
+    args: Loose[],
+    loose: boolean,
+    seen: Set<object>
+  ): Possible => {
+    const items = args.length === 1 && args[0].type === "ArrayExpression" ? args[0].elements : args;
+    const present = items.some((each: Loose) => {
+      if (!each || each.type === "SpreadElement") {
+        return false;
+      }
+      const value = possible(path, each, loose, seen);
+      return surely(value) && !value.nullish;
+    });
+    return { ...date, nullish: !present };
+  };
+
   const called = (
     path: ASTPath<Node>,
     node: Loose,
@@ -903,6 +925,9 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
     const name: string = callee.property.name;
     if (callee.object.type === "Identifier" && isFactory(path, callee.object.name)) {
       // NOTE: `dayjs.duration()`, `dayjs.locale()` and the like make no date.
+      if (extremes.has(name)) {
+        return extreme(path, node.arguments, loose, seen);
+      }
       return creators.has(name) ? date : scalar;
     }
     if (picks.has(name)) {

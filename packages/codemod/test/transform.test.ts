@@ -2816,3 +2816,28 @@ describe("a var is seen beyond its block", () => {
     expect(reports).toEqual([]);
   });
 });
+
+describe("calls that may give no date", () => {
+  const header = `import dayjs from "dayjs";\nimport minMax from "dayjs/plugin/minMax";\ndayjs.extend(minMax);\n`;
+
+  test.each([
+    ["the max of a list", "(l) => `${dayjs.max(l)}`"],
+    ["the min of a list", "(l) => String(dayjs.min(l))"],
+    ["a max of no date for sure", "(a) => `${dayjs.max(a, a)}`"],
+    ["a max in JSON", "(l) => JSON.stringify({ last: dayjs.max(l) })"],
+  ])("%s gets a TODO", (_, body) => {
+    const { output, reports } = run(`${header}export const f = ${body};\n`);
+    expect(output).not.toContain("toUTCString()}");
+    expect(output).not.toContain(".toISOString");
+    expect(reports.length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    ["a max of a date and another", "(a) => `${dayjs.max(dayjs(), a)}`"],
+    ["a min of a list written in place", "(a) => `${dayjs.min([dayjs(a), dayjs()])}`"],
+  ])("%s is a date", (_, body) => {
+    const { output, reports } = run(`${header}export const f = ${body};\n`);
+    expect(output).toContain(".toUTCString()}`");
+    expect(reports).toEqual([]);
+  });
+});
