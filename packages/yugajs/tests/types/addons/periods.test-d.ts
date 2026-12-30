@@ -117,3 +117,36 @@ test("addons/periods types, what may not be a date", () => {
   // @ts-expect-error: it may be invalid
   factory.periods("2024-08-12").withoutPeriods();
 });
+
+// NOTE: The first day of the year and the start of the day written in the code.
+declare const text: string;
+const madeEarlier = { year: "08-01", day: "06:00" };
+
+export const starts: (typeof results)[number][] = [
+  factory.periods(factory(), { year: "02-29" }),
+  factory.periods(factory(), { year: "12-31", day: "23:59:59" }),
+  factory.periods(factory(), { day: "00:00" }),
+];
+export const uncheckedStarts: yuga.Yuga.Unchecked<"periods">[] = [
+  factory.periods(factory(), { year: text }),
+  factory.periods(factory(), { day: text }),
+  factory.periods(factory(), madeEarlier),
+  factory.periods(factory(), periodStarts),
+];
+// @ts-expect-error -- may be invalid, the year is any text.
+export const anyYear: (typeof results)[number] = factory.periods(factory(), { year: text });
+// @ts-expect-error -- February 30th is no day.
+factory.periods(factory(), { year: "02-30" });
+// @ts-expect-error -- April has 30 days.
+factory.periods(factory(), { year: "04-31" });
+// @ts-expect-error -- no thirteenth month.
+factory.periods(factory(), { year: "13-01" }, { utc: true });
+// @ts-expect-error -- "MM-DD".
+factory.periods(factory(), { year: "8-1" });
+// @ts-expect-error -- the day has 24 hours.
+factory.periods(factory(), { day: "24:00" });
+// @ts-expect-error -- "HH:mm".
+factory.periods(factory(), { day: "6:00" });
+// @ts-expect-error -- a typo.
+factory.periods(factory(), { yaer: "08-01" });
+export const firstDay: yuga.YearStart = "10-01";
