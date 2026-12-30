@@ -70,7 +70,7 @@ describe("Units", () => {
     "set",
     compare(
       {
-        yugajs: () => read(yugaDate).set("month", 2),
+        yugajs: () => read(yugaDate).set("month", 1),
         dayjs: () => dayjsDate.month(0),
         luxon: () => luxonDate.set({ month: 1 }),
         // NOTE: moment is mutable, clone to match the immutable libraries.
@@ -235,7 +235,7 @@ describe("Units", () => {
   test(
     "set the year at the end of February",
     compare({
-      yugajs: () => read(yugaEnd).set("month", 3).set("year", 2023),
+      yugajs: () => read(yugaEnd).set("month", 2).set("year", 2023),
       dayjs: () => dayjsEnd.month(1).year(2023),
       luxon: () => luxonEnd.set({ month: 2 }).set({ year: 2023 }),
       moment: () => momentEnd.clone().month(1).year(2023),
@@ -357,28 +357,37 @@ describe("Units", () => {
     })
   );
 
-  // NOTE: Every unit accessor on its own, as a getter and as a setter (Day.js's `week()` is the
-  // locale week, its `isoWeek()` is the equivalent of yugajs's).
+  // NOTE: Every unit on its own, read and set (Day.js's `week()` is the locale week, its
+  // `isoWeek()` is the equivalent of yugajs's `weekOfYear`). yugajs's month counts from 1, it takes
+  // one more than Day.js's to set the same month, its `dayOfWeek` 2 is Tuesday as theirs is.
   const accessors = [
-    ["millisecond", "millisecond", "millisecond", 5, getMilliseconds, setMilliseconds],
-    ["second", "second", "second", 5, getSeconds, setSeconds],
-    ["minute", "minute", "minute", 5, getMinutes, setMinutes],
-    ["hour", "hour", "hour", 5, getHours, setHours],
-    ["day", "day", "weekday", 2, getDay, setDay],
-    ["week", "isoWeek", "weekNumber", 2, getISOWeek, setISOWeek],
-    ["date", "date", "day", 5, getDate, setDate],
-    ["month", "month", "month", 5, getMonth, setMonth],
-    ["quarter", "quarter", "quarter", 3, getQuarter, setQuarter],
-    ["year", "year", "year", 2020, getYear, setYear],
+    [
+      "millisecond",
+      "millisecond",
+      "millisecond",
+      "millisecond",
+      5,
+      getMilliseconds,
+      setMilliseconds,
+    ],
+    ["second", "second", "second", "second", 5, getSeconds, setSeconds],
+    ["minute", "minute", "minute", "minute", 5, getMinutes, setMinutes],
+    ["hour", "hour", "hour", "hour", 5, getHours, setHours],
+    ["day", "dayOfWeek", "day", "weekday", 2, getDay, setDay],
+    ["week", "weekOfYear", "isoWeek", "weekNumber", 2, getISOWeek, setISOWeek],
+    ["date", "day", "date", "day", 5, getDate, setDate],
+    ["month", "month", "month", "month", 5, getMonth, setMonth],
+    ["quarter", "quarter", "quarter", "quarter", 3, getQuarter, setQuarter],
+    ["year", "year", "year", "year", 2020, getYear, setYear],
   ] as const;
 
   // NOTE: Each case is compiled on its own (see `compile`), closures of the loop would share their
   // feedback and slow each other down.
-  for (const [name, other, luxonName, value, get, setter] of accessors) {
+  for (const [name, field, other, luxonName, value, get, setter] of accessors) {
     test(
       `${name}() (×100)`,
       batch({
-        yugajs: compile(`$.${name}()`, yugaDate),
+        yugajs: compile(`$.${field}`, yugaDate),
         dayjs: compile(`$.${other}()`, dayjsDate),
         luxon: compile(`$.${luxonName}`, luxonDate),
         moment: compile(`$.${other}()`, momentDate),
@@ -390,7 +399,7 @@ describe("Units", () => {
       `${name}(${value})`,
       compare(
         {
-          yugajs: compile(`$.${name}(${value})`, yugaDate),
+          yugajs: compile(`$.set("${field}", ${field === "month" ? value + 1 : value})`, yugaDate),
           dayjs: compile(`$.${other}(${value})`, dayjsDate),
           // NOTE: Luxon's weekday is 1 (Monday) to 7, the same day for 2 (Tuesday). Its month is
           // 1-indexed, it sets the same month as the others. Its `set` ignores `quarter`, it moves
@@ -415,7 +424,8 @@ describe("Units", () => {
     ["UTC", yugaUTC, dayjsUTC, luxonUTC, momentUTC, dateFnsUTC],
     ["a time zone", yugaZoned, dayjsZoned, luxonZoned, undefined, dateFnsZoned],
   ] as const) {
-    for (const [name, luxonName, get, setter] of [
+    for (const [name, field, get, setter] of [
+      // NOTE: `field` is yugajs's and luxon's name.
       ["millisecond", "millisecond", getMilliseconds, setMilliseconds],
       ["date", "day", getDate, setDate],
       ["month", "month", getMonth, setMonth],
@@ -423,9 +433,9 @@ describe("Units", () => {
       test(
         `${name}() in ${zoneName} (×100)`,
         batch({
-          yugajs: compile(`$.${name}()`, yugaValue),
+          yugajs: compile(`$.${field}`, yugaValue),
           dayjs: compile(`$.${name}()`, dayjsValue),
-          luxon: compile(`$.${luxonName}`, luxonValue),
+          luxon: compile(`$.${field}`, luxonValue),
           ...(momentValue && { moment: compile(`$.${name}()`, momentValue) }),
           "date-fns": compile("$.get($.date)", { get, date: dateFnsValue }),
         })
@@ -435,10 +445,10 @@ describe("Units", () => {
         `${name}(1) in ${zoneName}`,
         compare(
           {
-            yugajs: compile(`$.${name}(1)`, yugaValue),
+            yugajs: compile(`$.set("${field}", ${name === "month" ? 2 : 1})`, yugaValue),
             dayjs: compile(`$.${name}(1)`, dayjsValue),
             // NOTE: Luxon's month is 1-indexed, it sets the same month as the others.
-            luxon: compile(`$.set({ ${luxonName}: ${name === "month" ? 2 : 1} })`, luxonValue),
+            luxon: compile(`$.set({ ${field}: ${name === "month" ? 2 : 1} })`, luxonValue),
             ...(momentValue && { moment: compile(`$.clone().${name}(1)`, momentValue) }),
             "date-fns": compile("$.set($.date, 1)", { set: setter, date: dateFnsValue }),
           },
@@ -478,7 +488,7 @@ describe("Units", () => {
     "month(1) on January 31st (clamp)",
     compare(
       {
-        yugajs: () => read(yugaEnd).set("month", 3),
+        yugajs: () => read(yugaEnd).set("month", 2),
         dayjs: () => dayjsEnd.month(1),
         luxon: () => luxonEnd.set({ month: 2 }),
         moment: () => momentEnd.clone().month(1),
@@ -503,7 +513,8 @@ describe("Units", () => {
       `set("${unit}", 1)`,
       compare(
         {
-          yugajs: compile(`$.set("${unit}", 1)`, yugaDate),
+          // NOTE: yugajs's month counts from 1, 2 is the month the others set.
+          yugajs: compile(`$.set("${unit}", ${unit === "M" ? 2 : 1})`, yugaDate),
           dayjs: compile(`$.set("${unit}", 1)`, dayjsDate),
           moment: compile(`$.clone().set("${unit}", 1)`, momentDate),
         },
