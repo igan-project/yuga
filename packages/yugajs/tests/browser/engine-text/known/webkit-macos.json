@@ -183,7 +183,9 @@
       "date noon full": "الخميس، ٤ يوليو ٢٠٢٤ ١٢:٣٠",
       "date noon long": "٤ يوليو ٢٠٢٤ ١٢:٣٠:٤٥",
       "date noon medium": "٠٤‏/٠٧‏/٢٠٢٤ ١٢:٣٠",
-      "date noon short": "٤‏/٧‏/٢٠٢٤ ١٢:٣٠"
+      "date noon short": "٤‏/٧‏/٢٠٢٤ ١٢:٣٠",
+      "date old default": "١٥‏/٥‏/١٥٠٠ ١٥:٠٦:٠٧ UTC",
+      "date noon day-hour": "٤ ١٢"
     },
     "ar-IQ": {
       "date night full": "الجمعة، ٣١ كانون الأول، ٢٠٢٧، ١١:٠٥ م",
@@ -216,7 +218,9 @@
       "date noon full": "الخميس، ٤ يوليو ٢٠٢٤ ١٢:٣٠",
       "date noon long": "٤ يوليو ٢٠٢٤ ١٢:٣٠:٤٥",
       "date noon medium": "٠٤‏/٠٧‏/٢٠٢٤ ١٢:٣٠",
-      "date noon short": "٤‏/٧‏/٢٠٢٤ ١٢:٣٠"
+      "date noon short": "٤‏/٧‏/٢٠٢٤ ١٢:٣٠",
+      "date old default": "١٥‏/٥‏/١٥٠٠ ١٥:٠٦:٠٧ UTC",
+      "date noon day-hour": "٤ ١٢"
     },
     "ar-KW": {
       "date night full": "الجمعة، ٣١ ديسمبر، ٢٠٢٧، ١١:٠٥ م",
@@ -257,7 +261,9 @@
       "date noon full": "الخميس، 4 يوليوز 2024 12:30",
       "date noon long": "4 يوليوز 2024 12:30:45",
       "date noon medium": "04‏/07‏/2024 12:30",
-      "date noon short": "4‏/7‏/2024 12:30"
+      "date noon short": "4‏/7‏/2024 12:30",
+      "date old default": "15‏/5‏/1500 15:06:07 UTC",
+      "date noon day-hour": "4 12"
     },
     "ar-MR": {
       "date night full": "الجمعة، ٣١ دجمبر، ٢٠٢٧، ١١:٠٥ م",
@@ -306,7 +312,9 @@
       "date noon full": "الخميس، ٢٨ ذو الحجة، ١٤٤٥ هـ، ١٢:٣٠ م",
       "date noon long": "٢٨ ذو الحجة، ١٤٤٥ هـ، ١٢:٣٠:٤٥ م",
       "date noon medium": "٢٨ ذو الحجة، ١٤٤٥ هـ، ١٢:٣٠ م",
-      "date noon short": "٢٨ ذو الحجة، ١٤٤٥ هـ، ١٢:٣٠ م"
+      "date noon short": "٢٨ ذو الحجة، ١٤٤٥ هـ، ١٢:٣٠ م",
+      "date old default": "٦ شوال، ٩٠٥ هـ، ٣:٠٦:٠٧ م UTC",
+      "date noon day-hour": "٢٨، ١٢ م"
     },
     "ar-SD": {
       "date night full": "الجمعة، ٣١ ديسمبر، ٢٠٢٧، ١١:٠٥ م",
@@ -376,7 +384,9 @@
     "bg": {
       "date night default": "31.12.2027 г., 23:05:09 UTC",
       "date morning default": "5.03.2024 г., 0:00:00 UTC",
-      "date noon default": "4.07.2024 г., 12:30:45 UTC"
+      "date noon default": "4.07.2024 г., 12:30:45 UTC",
+      "date old default": "15.05.1500 г., 15:06:07 UTC",
+      "date noon day-hour": "4, 12"
     },
     "bo": {
       "date morning default": "2024-03-05 0:00:00 UTC"
@@ -475,7 +485,9 @@
       "date noon full": "Πέμπτη 4 Ιουλίου 2024 στις 12:30 μμ",
       "date noon long": "4 Ιουλίου 2024 στις 12:30:45 μμ",
       "date noon medium": "4 Ιουλ 2024, 12:30 μμ",
-      "date noon short": "4/7/24, 12:30 μμ"
+      "date noon short": "4/7/24, 12:30 μμ",
+      "date old default": "15/5/1500, 3:06:07 μμ UTC",
+      "date noon day-hour": "4, 12 μμ"
     },
     "el-polyton": {
       "date night default": "31/12/2027, 11:05:09 μμ UTC",
@@ -492,7 +504,9 @@
       "date noon full": "Πέμπτη 4 Ιουλίου 2024 στις 12:30 μμ",
       "date noon long": "4 Ιουλίου 2024 στις 12:30:45 μμ",
       "date noon medium": "4 Ιουλ 2024, 12:30 μμ",
-      "date noon short": "4/7/24, 12:30 μμ"
+      "date noon short": "4/7/24, 12:30 μμ",
+      "date old default": "15/5/1500, 3:06:07 μμ UTC",
+      "date noon day-hour": "4, 12 μμ"
     },
     "en": {
       "date night medium": "Dec 31, 2027 at 11:05 PM",
@@ -514,14 +528,17 @@
       "date noon full": "Thursday, 4 July 2024 at 12:30 PM",
       "date noon long": "4 July 2024 at 12:30:45 PM",
       "date noon medium": "4 Jul 2024 at 12:30 PM",
-      "date noon short": "04/07/2024, 12:30 PM"
+      "date noon short": "04/07/2024, 12:30 PM",
+      "date old default": "15/05/1500, 3:06:07 PM UTC",
+      "date noon day-hour": "4, 12 PM"
     },
     "en-150": {
       "date night medium": "31 Dec 2027 at 23:05",
       "date morning default": "5/3/2024, 0:00:00 UTC",
       "date morning medium": "5 Mar 2024 at 00:00",
       "date noon default": "4/7/2024, 12:30:45 UTC",
-      "date noon medium": "4 Jul 2024 at 12:30"
+      "date noon medium": "4 Jul 2024 at 12:30",
+      "date old default": "15/5/1500, 15:06:07 UTC"
     },
     "en-AE": {
       "date night medium": "31 Dec 2027 at 11:05 PM",
@@ -549,7 +566,8 @@
       "date noon full": "Thursday, 4. July 2024 at 12:30",
       "date noon long": "4. July 2024 at 12:30:45",
       "date noon medium": "04.07.2024 at 12:30",
-      "date noon short": "04.07.24, 12:30"
+      "date noon short": "04.07.24, 12:30",
+      "date old default": "15.5.1500, 15:06:07 UTC"
     },
     "en-AU": {
       "date night medium": "31 Dec 2027 at 11:05 pm",
@@ -559,7 +577,8 @@
       "date morning short": "5/3/2024, 12:00 am",
       "date noon default": "4/7/2024, 12:30:45 pm UTC",
       "date noon medium": "4 Jul 2024 at 12:30 pm",
-      "date noon short": "4/7/2024, 12:30 pm"
+      "date noon short": "4/7/2024, 12:30 pm",
+      "date old default": "15/5/1500, 3:06:07 pm UTC"
     },
     "en-BE": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -603,7 +622,9 @@
       "date noon full": "Thursday, July 4, 2024 at 12:30 PM",
       "date noon long": "July 4, 2024 at 12:30:45 PM",
       "date noon medium": "Jul 4, 2024 at 12:30 PM",
-      "date noon short": "2024-07-04, 12:30 PM"
+      "date noon short": "2024-07-04, 12:30 PM",
+      "date old default": "1500-05-15, 3:06:07 PM UTC",
+      "date noon day-hour": "4, 12 PM"
     },
     "en-CC": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -616,7 +637,8 @@
       "date morning default": "5.3.2024, 0:00:00 UTC",
       "date morning medium": "5 Mar 2024 at 00:00",
       "date noon default": "4.7.2024, 12:30:45 UTC",
-      "date noon medium": "4 Jul 2024 at 12:30"
+      "date noon medium": "4 Jul 2024 at 12:30",
+      "date old default": "15.5.1500, 15:06:07 UTC"
     },
     "en-CK": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -648,7 +670,8 @@
       "date noon default": "4. 7. 2024, 12:30:45 UTC",
       "date noon full": "Thursday 4 July 2024 at 12:30",
       "date noon medium": "4. 7. 2024 at 12:30",
-      "date noon short": "04.07.2024, 12:30"
+      "date noon short": "04.07.2024, 12:30",
+      "date old default": "15. 5. 1500, 15:06:07 UTC"
     },
     "en-DE": {
       "date night default": "31.12.2027, 23:05:09 UTC",
@@ -665,7 +688,8 @@
       "date noon full": "Thursday, 4. July 2024 at 12:30",
       "date noon long": "4. July 2024 at 12:30:45",
       "date noon medium": "4. Jul 2024 at 12:30",
-      "date noon short": "04.07.24, 12:30"
+      "date noon short": "04.07.24, 12:30",
+      "date old default": "15.5.1500, 15:06:07 UTC"
     },
     "en-DG": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -678,7 +702,8 @@
       "date morning default": "5/3/2024, 0.00.00 UTC",
       "date morning medium": "5 Mar 2024 at 00.00",
       "date noon default": "4/7/2024, 12.30.45 UTC",
-      "date noon medium": "4 Jul 2024 at 12.30"
+      "date noon medium": "4 Jul 2024 at 12.30",
+      "date old default": "15/5/1500, 15.06.07 UTC"
     },
     "en-EE": {
       "date night default": "31.12.2027, 23:05:09 UTC",
@@ -695,14 +720,16 @@
       "date noon full": "Thursday, 4. July 2024 at 12:30",
       "date noon long": "4. July 2024 at 12:30:45",
       "date noon medium": "4. Jul 2024 at 12:30",
-      "date noon short": "04.07.2024, 12:30"
+      "date noon short": "04.07.2024, 12:30",
+      "date old default": "15.05.1500, 15:06:07 UTC"
     },
     "en-ES": {
       "date night medium": "31 Dec 2027 at 23:05",
       "date morning default": "5/3/2024, 0:00:00 UTC",
       "date morning medium": "5 Mar 2024 at 00:00",
       "date noon default": "4/7/2024, 12:30:45 UTC",
-      "date noon medium": "4 Jul 2024 at 12:30"
+      "date noon medium": "4 Jul 2024 at 12:30",
+      "date old default": "15/5/1500, 15:06:07 UTC"
     },
     "en-FI": {
       "date night default": "31.12.2027, 23.05.09 UTC",
@@ -719,7 +746,8 @@
       "date noon full": "Thursday 4. July 2024 at 12.30",
       "date noon long": "4. July 2024 at 12.30.45",
       "date noon medium": "4. Jul 2024 at 12.30",
-      "date noon short": "4.7.2024, 12.30"
+      "date noon short": "4.7.2024, 12.30",
+      "date old default": "15.5.1500, 15.06.07 UTC"
     },
     "en-FK": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -747,7 +775,8 @@
       "date morning default": "5/3/2024, 0:00:00 UTC",
       "date morning medium": "5 Mar 2024 at 00:00",
       "date noon default": "4/7/2024, 12:30:45 UTC",
-      "date noon medium": "4 Jul 2024 at 12:30"
+      "date noon medium": "4 Jul 2024 at 12:30",
+      "date old default": "15/5/1500, 15:06:07 UTC"
     },
     "en-GG": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -782,7 +811,9 @@
       "date noon full": "Thursday, 4 July 2024 at 12:30 PM",
       "date noon long": "4 July 2024 at 12:30:45 PM",
       "date noon medium": "4 Jul 2024 at 12:30 PM",
-      "date noon short": "4/7/2024, 12:30 PM"
+      "date noon short": "4/7/2024, 12:30 PM",
+      "date old default": "15/5/1500, 3:06:07 PM UTC",
+      "date noon day-hour": "4, 12 PM"
     },
     "en-HU": {
       "date night default": "2027. 12. 31., 23:05:09 UTC",
@@ -799,7 +830,8 @@
       "date noon full": "2024. July 4., Thursday at 12:30",
       "date noon long": "2024. July 4. at 12:30:45",
       "date noon medium": "2024. Jul 4. at 12:30",
-      "date noon short": "2024. 07. 04., 12:30"
+      "date noon short": "2024. 07. 04., 12:30",
+      "date old default": "1500. 05. 15., 15:06:07 UTC"
     },
     "en-ID": {
       "date night medium": "31 Dec 2027 at 23.05",
@@ -844,7 +876,9 @@
       "date noon full": "Thursday, 4 July 2024 at 12:30 PM",
       "date noon long": "4 July 2024 at 12:30:45 PM",
       "date noon medium": "4 Jul 2024 at 12:30 PM",
-      "date noon short": "04/07/24, 12:30 PM"
+      "date noon short": "04/07/24, 12:30 PM",
+      "date old default": "15/5/1500, 3:06:07 PM UTC",
+      "date noon day-hour": "4, 12 PM"
     },
     "en-IO": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -857,7 +891,8 @@
       "date morning default": "5/3/2024, 0:00:00 UTC",
       "date morning medium": "5 Mar 2024 at 00:00",
       "date noon default": "4/7/2024, 12:30:45 UTC",
-      "date noon medium": "4 Jul 2024 at 12:30"
+      "date noon medium": "4 Jul 2024 at 12:30",
+      "date old default": "15/5/1500, 15:06:07 UTC"
     },
     "en-JE": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -881,14 +916,16 @@
       "date morning default": "5/3/2024, 0:00:00 UTC",
       "date morning medium": "5 Mar 2024 at 00:00",
       "date noon default": "4/7/2024, 12:30:45 UTC",
-      "date noon medium": "4 Jul 2024 at 12:30"
+      "date noon medium": "4 Jul 2024 at 12:30",
+      "date old default": "15/5/1500, 15:06:07 UTC"
     },
     "en-LV": {
       "date night medium": "31 Dec 2027 at 23:05",
       "date morning default": "5/3/2024, 0:00:00 UTC",
       "date morning medium": "5 Mar 2024 at 00:00",
       "date noon default": "4/7/2024, 12:30:45 UTC",
-      "date noon medium": "4 Jul 2024 at 12:30"
+      "date noon medium": "4 Jul 2024 at 12:30",
+      "date old default": "15/5/1500, 15:06:07 UTC"
     },
     "en-MG": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -937,14 +974,16 @@
       "date morning default": "5/3/2024, 0:00:00 UTC",
       "date morning medium": "5 Mar 2024 at 00:00",
       "date noon default": "4/7/2024, 12:30:45 UTC",
-      "date noon medium": "4 Jul 2024 at 12:30"
+      "date noon medium": "4 Jul 2024 at 12:30",
+      "date old default": "15/5/1500, 15:06:07 UTC"
     },
     "en-NO": {
       "date night medium": "31 Dec 2027 at 23:05",
       "date morning default": "5/3/2024, 0:00:00 UTC",
       "date morning medium": "5 Mar 2024 at 00:00",
       "date noon default": "4/7/2024, 12:30:45 UTC",
-      "date noon medium": "4 Jul 2024 at 12:30"
+      "date noon medium": "4 Jul 2024 at 12:30",
+      "date old default": "15/5/1500, 15:06:07 UTC"
     },
     "en-NR": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -973,7 +1012,9 @@
       "date noon full": "Thursday, 4 July 2024 at 12:30 PM",
       "date noon long": "4 July 2024 at 12:30:45 PM",
       "date noon medium": "4 Jul 2024 at 12:30 PM",
-      "date noon short": "04/07/2024, 12:30 PM"
+      "date noon short": "04/07/2024, 12:30 PM",
+      "date old default": "15/05/1500, 3:06:07 PM UTC",
+      "date noon day-hour": "4, 12 PM"
     },
     "en-PK": {
       "date night default": "31/12/2027, 11:05:09 PM UTC",
@@ -990,14 +1031,17 @@
       "date noon full": "Thursday, 4 July 2024 at 12:30 PM",
       "date noon long": "4 July 2024 at 12:30:45 PM",
       "date noon medium": "04-Jul-2024 at 12:30 PM",
-      "date noon short": "04/07/2024, 12:30 PM"
+      "date noon short": "04/07/2024, 12:30 PM",
+      "date old default": "15/05/1500, 3:06:07 PM UTC",
+      "date noon day-hour": "4, 12 PM"
     },
     "en-PL": {
       "date night medium": "31 Dec 2027 at 23:05",
       "date morning default": "5/3/2024, 0:00:00 UTC",
       "date morning medium": "5 Mar 2024 at 00:00",
       "date noon default": "4/7/2024, 12:30:45 UTC",
-      "date noon medium": "4 Jul 2024 at 12:30"
+      "date noon medium": "4 Jul 2024 at 12:30",
+      "date old default": "15/5/1500, 15:06:07 UTC"
     },
     "en-PN": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -1010,14 +1054,16 @@
       "date morning default": "5/3/2024, 0:00:00 UTC",
       "date morning medium": "5 Mar 2024 at 00:00",
       "date noon default": "4/7/2024, 12:30:45 UTC",
-      "date noon medium": "4 Jul 2024 at 12:30"
+      "date noon medium": "4 Jul 2024 at 12:30",
+      "date old default": "15/5/1500, 15:06:07 UTC"
     },
     "en-RO": {
       "date night medium": "31 Dec 2027 at 23:05",
       "date morning default": "5/3/2024, 0:00:00 UTC",
       "date morning medium": "5 Mar 2024 at 00:00",
       "date noon default": "4/7/2024, 12:30:45 UTC",
-      "date noon medium": "4 Jul 2024 at 12:30"
+      "date noon medium": "4 Jul 2024 at 12:30",
+      "date old default": "15/5/1500, 15:06:07 UTC"
     },
     "en-RW": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -1052,7 +1098,9 @@
       "date noon full": "Thursday, 4 July 2024 at 12:30 PM",
       "date noon long": "4 July 2024 at 12:30:45 PM",
       "date noon medium": "4 Jul 2024 at 12:30 PM",
-      "date noon short": "4/7/24, 12:30 PM"
+      "date noon short": "4/7/24, 12:30 PM",
+      "date old default": "15/05/1500, 3:06:07 PM UTC",
+      "date noon day-hour": "4, 12 PM"
     },
     "en-SH": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -1069,14 +1117,16 @@
       "date morning short": "5. 3. 2024, 00:00",
       "date noon default": "4. 7. 2024, 12:30:45 UTC",
       "date noon medium": "4 Jul 2024 at 12:30",
-      "date noon short": "4. 7. 2024, 12:30"
+      "date noon short": "4. 7. 2024, 12:30",
+      "date old default": "15. 5. 1500, 15:06:07 UTC"
     },
     "en-SK": {
       "date night medium": "31 Dec 2027 at 23:05",
       "date morning default": "5/3/2024, 0:00:00 UTC",
       "date morning medium": "5 Mar 2024 at 00:00",
       "date noon default": "4/7/2024, 12:30:45 UTC",
-      "date noon medium": "4 Jul 2024 at 12:30"
+      "date noon medium": "4 Jul 2024 at 12:30",
+      "date old default": "15/5/1500, 15:06:07 UTC"
     },
     "en-SX": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -1105,7 +1155,9 @@
       "date noon full": "Thursday, 4 July 2024 at 12:30 PM",
       "date noon long": "4 July 2024 at 12:30:45 PM",
       "date noon medium": "4 Jul 2024 at 12:30 PM",
-      "date noon short": "04/07/2024, 12:30 PM"
+      "date noon short": "04/07/2024, 12:30 PM",
+      "date old default": "15/05/1500, 3:06:07 PM UTC",
+      "date noon day-hour": "4, 12 PM"
     },
     "en-TV": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -1127,7 +1179,8 @@
       "date morning short": "05.03.2024, 00:00",
       "date noon default": "4/7/2024, 12:30:45 UTC",
       "date noon medium": "4 Jul 2024 at 12:30",
-      "date noon short": "04.07.2024, 12:30"
+      "date noon short": "04.07.2024, 12:30",
+      "date old default": "15/5/1500, 15:06:07 UTC"
     },
     "en-UG": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -1176,7 +1229,9 @@
       "date noon full": "jueves, 4 de julio de 2024, 12:30 p.m.",
       "date noon long": "4 de julio de 2024 a las 12:30:45 p.m.",
       "date noon medium": "04-07-2024, 12:30 p.m.",
-      "date noon short": "04-07-24, 12:30 p.m."
+      "date noon short": "04-07-24, 12:30 p.m.",
+      "date old default": "15-05-1500, 3:06:07 p.m. UTC",
+      "date noon day-hour": "4, 12 p.m."
     },
     "es-CO": {
       "date night default": "31/12/2027, 11:05:09 p.m. UTC",
@@ -1193,7 +1248,9 @@
       "date noon full": "jueves, 4 de julio de 2024, 12:30 p.m.",
       "date noon long": "4 de julio de 2024 a las 12:30:45 p.m.",
       "date noon medium": "4/07/2024, 12:30 p.m.",
-      "date noon short": "4/07/24, 12:30 p.m."
+      "date noon short": "4/07/24, 12:30 p.m.",
+      "date old default": "15/5/1500, 3:06:07 p.m. UTC",
+      "date noon day-hour": "4, 12 p.m."
     },
     "es-MX": {
       "date night default": "31/12/2027, 11:05:09 pm UTC",
@@ -1210,7 +1267,9 @@
       "date noon full": "jueves, 4 de julio de 2024, 12:30 pm",
       "date noon long": "4 de julio de 2024 a las 12:30:45 pm",
       "date noon medium": "4 jul 2024, 12:30 pm",
-      "date noon short": "04/07/24, 12:30 pm"
+      "date noon short": "04/07/24, 12:30 pm",
+      "date old default": "15/5/1500, 3:06:07 pm UTC",
+      "date noon day-hour": "4, 12 pm"
     },
     "es-US": {
       "date night default": "12/31/2027, 11:05:09 p.m. UTC",
@@ -1227,7 +1286,8 @@
       "date noon full": "jueves, julio 4, 2024, 12:30 p.m.",
       "date noon long": "julio 4, 2024 a las 12:30:45 p.m.",
       "date noon medium": "jul 4, 2024, 12:30 p.m.",
-      "date noon short": "7/4/24, 12:30 p.m."
+      "date noon short": "7/4/24, 12:30 p.m.",
+      "date old default": "5/15/1500, 3:06:07 p.m. UTC"
     },
     "et": {
       "date morning default": "5.3.2024, 0:00:00 UTC"
@@ -1261,7 +1321,8 @@
       "date noon full": "jeudi 4 juillet 2024 à 12:30",
       "date noon long": "4 juillet 2024 à 12:30:45",
       "date noon medium": "4 juill. 2024 à 12:30",
-      "date noon short": "2024-07-04 12:30"
+      "date noon short": "2024-07-04 12:30",
+      "date old default": "1500-05-15 15:06:07 UTC"
     },
     "fr-CD": {
       "date night medium": "31 déc. 2027 à 23:05",
@@ -1351,10 +1412,19 @@
       "date morning short": "05/03/24 12:00 AM",
       "date noon default": "04/07/2024 12:30:45 PM UTC",
       "date noon full": "4 જુલાઈ, 2024, ગુરુવાર 12:30 PM",
-      "date noon short": "04/07/24 12:30 PM"
+      "date noon short": "04/07/24 12:30 PM",
+      "date old default": "15/05/1500 3:06:07 PM UTC"
     },
     "ha": {
       "date morning default": "2024-03-05, 0:00:00 UTC"
+    },
+    "hi": {
+      "date old default": "15/5/1500, दोप॰ 3:06:07 UTC",
+      "date noon day-hour": "4, दोप॰ 12"
+    },
+    "hi-IN": {
+      "date old default": "15/5/1500, दोप॰ 3:06:07 UTC",
+      "date noon day-hour": "4, दोप॰ 12"
     },
     "hi-Latn": {
       "date night default": "31/12/2027, 11:05:09 raat UTC",
@@ -1371,7 +1441,9 @@
       "date noon full": "Guruwaar, 4 July 2024, 12:30 dopahar par",
       "date noon long": "4 July, 2024, 12:30:45 dopahar par",
       "date noon medium": "04 Jul, 2024 at 12:30 dopahar",
-      "date noon short": "04/07/2024, 12:30 dopahar"
+      "date noon short": "04/07/2024, 12:30 dopahar",
+      "date old default": "15/5/1500, 3:06:07 dopahar UTC",
+      "date noon day-hour": "4, 12 noon"
     },
     "hr": {
       "date night medium": "31.12.2027. 23:05",
@@ -1432,7 +1504,8 @@
       "date morning medium": "5 ಮಾರ್ಚ್ 2024, 12:00 AM",
       "date noon full": "ಗುರುವಾರ, 4 ಜುಲೈ 2024 ರಂದು 12:30 PM ಸಮಯಕ್ಕೆ",
       "date noon long": "4 ಜುಲೈ 2024 ರಂದು 12:30:45 PM ಸಮಯಕ್ಕೆ",
-      "date noon medium": "4 ಜುಲೈ 2024, 12:30 PM"
+      "date noon medium": "4 ಜುಲೈ 2024, 12:30 PM",
+      "date old default": "15/5/1500, 3:06:07 PM UTC"
     },
     "ko": {
       "date night short": "2027. 12. 31. 오후 11:05",
@@ -1508,7 +1581,8 @@
       "date noon full": "ଗୁରୁବାର, 4 ଜୁଲାଇ 2024, 12:30 PM",
       "date noon long": "4 ଜୁଲାଇ 2024, 12:30:45 PM",
       "date noon medium": "4 ଜୁଲାଇ 2024, 12:30 PM",
-      "date noon short": "4/7/24, 12:30 PM"
+      "date noon short": "4/7/24, 12:30 PM",
+      "date old default": "15/5/1500, 3:06:07 PM UTC"
     },
     "pl": {
       "date night full": "piątek, 31 grudnia 2027 o 23:05",
@@ -1537,7 +1611,9 @@
       "date noon full": "پينځنۍ د ۲۰۲۴ د جولای ۴ په ۱۲:۳۰ PM",
       "date noon long": "۲۰۲۴ جولای ۴ په ۱۲:۳۰:۴۵ PM",
       "date noon medium": "۲۰۲۴ جولای ۴ ۱۲:۳۰ PM",
-      "date noon short": "۲۰۲۴/۷/۴ ۱۲:۳۰ PM"
+      "date noon short": "۲۰۲۴/۷/۴ ۱۲:۳۰ PM",
+      "date old default": "۱۵۰۰-۰۵-۱۵ ۳:۰۶:۰۷ PM UTC",
+      "date noon day-hour": "۴ ۱۲ PM"
     },
     "pt": {
       "date morning default": "05/03/2024, 0:00:00 UTC"
@@ -1578,7 +1654,9 @@
       "date noon full": "quinta-feira, 4 de julho de 2024 às 12:30 PM",
       "date noon long": "4 de julho de 2024 às 12:30:45 PM",
       "date noon medium": "04/07/2024, 12:30 PM",
-      "date noon short": "04/07/24, 12:30 PM"
+      "date noon short": "04/07/24, 12:30 PM",
+      "date old default": "15/05/1500, 3:06:07 PM UTC",
+      "date noon day-hour": "4, 12 PM"
     },
     "pt-MZ": {
       "date morning default": "05/03/2024, 0:00:00 UTC"
@@ -1657,7 +1735,8 @@
       "date morning long": "5 mars 2024 00:00:00",
       "date noon default": "4.7.2024 12:30:45 UTC",
       "date noon full": "torsdag 4 juli 2024 12:30",
-      "date noon long": "4 juli 2024 12:30:45"
+      "date noon long": "4 juli 2024 12:30:45",
+      "date old default": "15.5.1500 15:06:07 UTC"
     },
     "sv-FI": {
       "date night full": "fredag 31 december 2027 23.05",
@@ -1720,10 +1799,17 @@
       "date noon full": "4 జులై 2024, గురువారం 12:30 PMకి",
       "date noon long": "4 జులై 2024 12:30:45 PMకి",
       "date noon medium": "4 జులై 2024 12:30 PM",
-      "date noon short": "4-7-24 12:30 PM"
+      "date noon short": "4-7-24 12:30 PM",
+      "date old default": "15/5/00 3:06:07 PM UTC"
     },
     "tg": {
       "date morning default": "5.3.2024, 0:00:00 UTC"
+    },
+    "th": {
+      "date old default": "15/5/2043 15 นาฬิกา 06 นาที 07 วินาที UTC"
+    },
+    "th-TH": {
+      "date old default": "15/5/2043 15 นาฬิกา 06 นาที 07 วินาที UTC"
     },
     "tk": {
       "date morning default": "05.03.2024, 0:00:00 UTC"
@@ -1738,6 +1824,14 @@
     },
     "uk": {
       "date morning default": "05.03.2024, 0:00:00 UTC"
+    },
+    "ur": {
+      "date old default": "15/5/1500، 3:06:07 دوپہر UTC",
+      "date noon day-hour": "4، دوپہر 12"
+    },
+    "ur-IN": {
+      "date old default": "۱۵/۵/۱۵۰۰، ۳:۰۶:۰۷ دوپہر UTC",
+      "date noon day-hour": "۴، دوپہر ۱۲"
     },
     "vi": {
       "date night full": "lúc 23:05 Thứ Sáu, ngày 31 tháng 12, 2027",
@@ -1773,12 +1867,13 @@
       "date noon full": "2024年7月4日 星期四 12:30"
     },
     "zh-HK": {
-      "date night default": "31/12/2027 UTC 下午11:05:09",
+      "date night default": "31/12/2027 UTC 下午11:05:09",
       "date night full": "2027年12月31日 星期五 下午11:05",
-      "date morning default": "5/3/2024 UTC 上午12:00:00",
+      "date morning default": "5/3/2024 UTC 上午12:00:00",
       "date morning full": "2024年3月5日 星期二 上午12:00",
-      "date noon default": "4/7/2024 UTC 下午12:30:45",
-      "date noon full": "2024年7月4日 星期四 下午12:30"
+      "date noon default": "4/7/2024 UTC 下午12:30:45",
+      "date noon full": "2024年7月4日 星期四 下午12:30",
+      "date old default": "15/5/1500 UTC 下午3:06:07"
     },
     "zh-Hans-HK": {
       "date night full": "2027年12月31日 星期五 下午11:05",
@@ -1800,7 +1895,8 @@
       "date noon full": "2024年7月4日 星期四 中午12:30",
       "date noon long": "2024年7月4日 中午12:30:45",
       "date noon medium": "2024年7月4日 中午12:30",
-      "date noon short": "4/7/24 中午12:30"
+      "date noon short": "4/7/24 中午12:30",
+      "date noon day-hour": "4日 中午12时"
     },
     "zh-Hans-MY": {
       "date night default": "2027/12/31 UTC 晚上11:05:09",
@@ -1817,7 +1913,8 @@
       "date noon full": "2024年7月4日 星期四 中午12:30",
       "date noon long": "2024年7月4日 中午12:30:45",
       "date noon medium": "2024年7月4日 中午12:30",
-      "date noon short": "2024/7/4 中午12:30"
+      "date noon short": "2024/7/4 中午12:30",
+      "date noon day-hour": "4日 中午12时"
     },
     "zh-Hans-SG": {
       "date night default": "2027年12月31日 UTC 晚上11:05:09",
@@ -1834,93 +1931,106 @@
       "date noon full": "2024年7月4日 星期四 中午12:30",
       "date noon long": "2024年7月4日 中午12:30:45",
       "date noon medium": "2024年7月4日 中午12:30",
-      "date noon short": "04/07/24 中午12:30"
+      "date noon short": "04/07/24 中午12:30",
+      "date noon day-hour": "4日 中午12时"
     },
     "zh-Hant": {
-      "date night default": "2027/12/31 UTC 晚上11:05:09",
-      "date morning default": "2024/3/5 UTC 凌晨12:00:00",
-      "date noon default": "2024/7/4 UTC 中午12:30:45"
+      "date night default": "2027/12/31 UTC 晚上11:05:09",
+      "date morning default": "2024/3/5 UTC 凌晨12:00:00",
+      "date noon default": "2024/7/4 UTC 中午12:30:45",
+      "date old default": "1500/5/15 UTC 下午3:06:07",
+      "date noon day-hour": "4日 中午12時"
     },
     "zh-Hant-CN": {
-      "date night default": "2027/12/31 UTC 23:05:09",
+      "date night default": "2027/12/31 UTC 23:05:09",
       "date night full": "2027年12月31日 星期五 23:05",
       "date night long": "2027年12月31日 23:05:09",
       "date night medium": "2027年12月31日 23:05",
       "date night short": "2027/12/31 23:05",
-      "date morning default": "2024/3/5 UTC 0:00:00",
+      "date morning default": "2024/3/5 UTC 0:00:00",
       "date morning full": "2024年3月5日 星期二 00:00",
       "date morning long": "2024年3月5日 00:00:00",
       "date morning medium": "2024年3月5日 00:00",
       "date morning short": "2024/3/5 00:00",
-      "date noon default": "2024/7/4 UTC 12:30:45",
+      "date noon default": "2024/7/4 UTC 12:30:45",
       "date noon full": "2024年7月4日 星期四 12:30",
       "date noon long": "2024年7月4日 12:30:45",
       "date noon medium": "2024年7月4日 12:30",
-      "date noon short": "2024/7/4 12:30"
+      "date noon short": "2024/7/4 12:30",
+      "date old default": "1500/5/15 UTC 15:06:07",
+      "date noon day-hour": "4日 12時"
     },
     "zh-Hant-HK": {
-      "date night default": "31/12/2027 UTC 下午11:05:09",
+      "date night default": "31/12/2027 UTC 下午11:05:09",
       "date night full": "2027年12月31日 星期五 下午11:05",
-      "date morning default": "5/3/2024 UTC 上午12:00:00",
+      "date morning default": "5/3/2024 UTC 上午12:00:00",
       "date morning full": "2024年3月5日 星期二 上午12:00",
-      "date noon default": "4/7/2024 UTC 下午12:30:45",
-      "date noon full": "2024年7月4日 星期四 下午12:30"
+      "date noon default": "4/7/2024 UTC 下午12:30:45",
+      "date noon full": "2024年7月4日 星期四 下午12:30",
+      "date old default": "15/5/1500 UTC 下午3:06:07"
     },
     "zh-Hant-MO": {
-      "date night default": "31/12/2027 UTC 晚上11:05:09",
+      "date night default": "31/12/2027 UTC 晚上11:05:09",
       "date night full": "2027年12月31日 星期五 晚上11:05",
       "date night long": "2027年12月31日 晚上11:05:09",
       "date night medium": "2027年12月31日 晚上11:05",
       "date night short": "31/12/2027 晚上11:05",
-      "date morning default": "5/3/2024 UTC 凌晨12:00:00",
+      "date morning default": "5/3/2024 UTC 凌晨12:00:00",
       "date morning full": "2024年3月5日 星期二 凌晨12:00",
       "date morning long": "2024年3月5日 凌晨12:00:00",
       "date morning medium": "2024年3月5日 凌晨12:00",
       "date morning short": "5/3/2024 凌晨12:00",
-      "date noon default": "4/7/2024 UTC 中午12:30:45",
+      "date noon default": "4/7/2024 UTC 中午12:30:45",
       "date noon full": "2024年7月4日 星期四 中午12:30",
       "date noon long": "2024年7月4日 中午12:30:45",
       "date noon medium": "2024年7月4日 中午12:30",
-      "date noon short": "4/7/2024 中午12:30"
+      "date noon short": "4/7/2024 中午12:30",
+      "date old default": "15/5/1500 UTC 下午3:06:07",
+      "date noon day-hour": "4日 中午12時"
     },
     "zh-Hant-MY": {
-      "date night default": "2027/12/31 UTC 晚上11:05:09",
+      "date night default": "2027/12/31 UTC 晚上11:05:09",
       "date night full": "2027年12月31日 星期五 晚上11:05",
       "date night long": "2027年12月31日 晚上11:05:09",
       "date night medium": "2027年12月31日 晚上11:05",
       "date night short": "2027/12/31 晚上11:05",
-      "date morning default": "2024/3/5 UTC 凌晨12:00:00",
+      "date morning default": "2024/3/5 UTC 凌晨12:00:00",
       "date morning full": "2024年3月5日 星期二 凌晨12:00",
       "date morning long": "2024年3月5日 凌晨12:00:00",
       "date morning medium": "2024年3月5日 凌晨12:00",
       "date morning short": "2024/3/5 凌晨12:00",
-      "date noon default": "2024/7/4 UTC 中午12:30:45",
+      "date noon default": "2024/7/4 UTC 中午12:30:45",
       "date noon full": "2024年7月4日 星期四 中午12:30",
       "date noon long": "2024年7月4日 中午12:30:45",
       "date noon medium": "2024年7月4日 中午12:30",
-      "date noon short": "2024/7/4 中午12:30"
+      "date noon short": "2024/7/4 中午12:30",
+      "date noon day-hour": "4日 中午12時"
     },
     "zh-Hant-TW": {
-      "date night default": "2027/12/31 UTC 晚上11:05:09",
-      "date morning default": "2024/3/5 UTC 凌晨12:00:00",
-      "date noon default": "2024/7/4 UTC 中午12:30:45"
+      "date night default": "2027/12/31 UTC 晚上11:05:09",
+      "date morning default": "2024/3/5 UTC 凌晨12:00:00",
+      "date noon default": "2024/7/4 UTC 中午12:30:45",
+      "date old default": "1500/5/15 UTC 下午3:06:07",
+      "date noon day-hour": "4日 中午12時"
     },
     "zh-MO": {
-      "date night default": "31/12/2027 UTC 晚上11:05:09",
+      "date night default": "31/12/2027 UTC 晚上11:05:09",
       "date night full": "2027年12月31日 星期五 晚上11:05",
       "date night long": "2027年12月31日 晚上11:05:09",
       "date night medium": "2027年12月31日 晚上11:05",
       "date night short": "31/12/2027 晚上11:05",
-      "date morning default": "5/3/2024 UTC 凌晨12:00:00",
+      "date morning default": "5/3/2024 UTC 凌晨12:00:00",
       "date morning full": "2024年3月5日 星期二 凌晨12:00",
       "date morning long": "2024年3月5日 凌晨12:00:00",
       "date morning medium": "2024年3月5日 凌晨12:00",
       "date morning short": "5/3/2024 凌晨12:00",
-      "date noon default": "4/7/2024 UTC 中午12:30:45",
+      "date noon default": "4/7/2024 UTC 中午12:30:45",
       "date noon full": "2024年7月4日 星期四 中午12:30",
       "date noon long": "2024年7月4日 中午12:30:45",
       "date noon medium": "2024年7月4日 中午12:30",
-      "date noon short": "4/7/2024 中午12:30"
+      "date noon short": "4/7/2024 中午12:30",
+      "date old default": "15/5/1500 UTC 下午3:06:07",
+      "date noon day-hour": "4日 中午12時"
     },
     "zh-SG": {
       "date night default": "2027年12月31日 UTC 晚上11:05:09",
@@ -1937,17 +2047,22 @@
       "date noon full": "2024年7月4日 星期四 中午12:30",
       "date noon long": "2024年7月4日 中午12:30:45",
       "date noon medium": "2024年7月4日 中午12:30",
-      "date noon short": "04/07/24 中午12:30"
+      "date noon short": "04/07/24 中午12:30",
+      "date noon day-hour": "4日 中午12时"
     },
     "zh-TW": {
-      "date night default": "2027/12/31 UTC 晚上11:05:09",
-      "date morning default": "2024/3/5 UTC 凌晨12:00:00",
-      "date noon default": "2024/7/4 UTC 中午12:30:45"
+      "date night default": "2027/12/31 UTC 晚上11:05:09",
+      "date morning default": "2024/3/5 UTC 凌晨12:00:00",
+      "date noon default": "2024/7/4 UTC 中午12:30:45",
+      "date old default": "1500/5/15 UTC 下午3:06:07",
+      "date noon day-hour": "4日 中午12時"
     },
     "zh-TW-u-nu-latn": {
-      "date night default": "2027/12/31 UTC 晚上11:05:09",
-      "date morning default": "2024/3/5 UTC 凌晨12:00:00",
-      "date noon default": "2024/7/4 UTC 中午12:30:45"
+      "date night default": "2027/12/31 UTC 晚上11:05:09",
+      "date morning default": "2024/3/5 UTC 凌晨12:00:00",
+      "date noon default": "2024/7/4 UTC 中午12:30:45",
+      "date old default": "1500/5/15 UTC 下午3:06:07",
+      "date noon day-hour": "4日 中午12時"
     },
     "zu": {
       "date morning default": "2024-03-05 0:00:00 UTC"

@@ -2,12 +2,5 @@
   "engine-ranges": {
     "he": {"day hebrew": "07 באייר 5784, 9:00 AM – 5:30 PM", "am-pm hebrew": "07 באייר 5784, 10:15 AM – 1:45 PM"},
     "he-IL": {"day hebrew": "07 באייר 5784, 9:00 AM – 5:30 PM", "am-pm hebrew": "07 באייר 5784, 10:15 AM – 1:45 PM"}
-  },
-  "to-locale-string": {
-    "zh-Hant-MY": {
-      "date night default": "2027/12/31 UTC 下午11:05:09",
-      "date morning default": "2024/3/5 UTC 上午12:00:00",
-      "date noon default": "2024/7/4 UTC 下午12:30:45"
-    }
   }
 }
