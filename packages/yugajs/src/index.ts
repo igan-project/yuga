@@ -8,6 +8,7 @@ import {
   isDate,
   timeOf,
   isYuga,
+  stringObjectValue,
   isUndefined,
   shortUnit,
   systemZoneId,
@@ -207,6 +208,11 @@ const shiftBy = (
 // `node --trace-turbo-inlining` says "exceeds bytecode limit" for it.
 const initializeFrom = (instance: Writable, config: yuga.Config): void => {
   const { $, s } = classOf(instance);
+
+  // NOTE: A `String` object is read as its string, by the same path (the zone of an annotation too).
+  const text = stringObjectValue(config.parsable);
+
+  if (text !== null) config = { ...config, parsable: text };
 
   const zone = $.zone(config);
   const { parsable } = config;
