@@ -1,118 +1,108 @@
 {
-"format": {
-  "fr-CM": {"morning A": "MAT.", "morning a": "mat.", "night A": "SOIR", "night a": "soir", "noon A": "SOIR", "noon a": "soir"}
-},
-"engine-ranges": {
-  "ar": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
-  "ar-AE": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
-  "ar-BH": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-DJ": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-DZ": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
-  "ar-EG": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-EH": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
-  "ar-ER": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-IL": {"days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص"},
-  "ar-IQ": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-JO": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-KM": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-KW": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-LB": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-LY": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
-  "ar-MA": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
-  "ar-MR": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-OM": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-PS": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-QA": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-SA": {"day era": "مايو ٢٠٢٤ هـ", "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days era": "مايو ٢٠٢٤ هـ", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months era": "مايو – يونيو ٢٠٢٤ هـ", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years era": "ديسمبر ٢٠٢٤ – يناير ٢٠٢٥ هـ", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm era": "مايو ٢٠٢٤ هـ", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-SD": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-SO": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-SS": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-SY": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-TD": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "ar-TN": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
-  "ar-YE": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-  "de": {"day hebrew": "07.09.5784", "days hebrew": "07.09.5784 – 09.09.5784 AM", "months hebrew": "07.09.5784 – 25.09.5784 AM", "years hebrew": "29.03.5785 – 02.04.5785 AM", "am-pm hebrew": "07.09.5784"},
-  "de-AT": {"day hebrew": "07.09.5784", "days hebrew": "07.09.5784 – 09.09.5784 AM", "months hebrew": "07.09.5784 – 25.09.5784 AM", "years hebrew": "29.03.5785 – 02.04.5785 AM", "am-pm hebrew": "07.09.5784"},
-  "de-CH": {"day hebrew": "07.09.5784", "days hebrew": "07.09.5784 – 09.09.5784 AM", "months hebrew": "07.09.5784 – 25.09.5784 AM", "years hebrew": "29.03.5785 – 02.04.5785 AM", "am-pm hebrew": "07.09.5784"},
-  "de-DE": {"day hebrew": "07.09.5784", "days hebrew": "07.09.5784 – 09.09.5784 AM", "months hebrew": "07.09.5784 – 25.09.5784 AM", "years hebrew": "29.03.5785 – 02.04.5785 AM", "am-pm hebrew": "07.09.5784"},
-  "en-CZ": {"day numbering": "١٥ ٥ ٢٠٢٤", "days numbering": "١٥–١٧ ٥ ٢٠٢٤", "months numbering": "١٥ ٥ – ٢ ٦ ٢٠٢٤", "years numbering": "٣٠ ١٢ ٢٠٢٤ – ٢ ١ ٢٠٢٥", "am-pm numbering": "١٥ ٥ ٢٠٢٤"},
-  "es": {"day hebrew": "7 de iyar de 5784 ", "days hebrew": "7–9 de iyar de 5784 ", "months hebrew": "7–25 de iyar de 5784 ", "years hebrew": "29 de kislev – 2 de tevet de 5785 ", "am-pm hebrew": "7 de iyar de 5784 "},
-  "es-419": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "es-AR": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "es-BO": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "es-BR": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "es-BZ": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "es-CL": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7 – 9 Iyar 5784 AM", "months hebrew": "7 – 25 Iyar 5784 AM", "years hebrew": "29 de Kislev al 2 de Tevet de 5785 AM", "am-pm hebrew": "7 de Iyar de 5784"},
-  "es-CO": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7 a 9 de Iyar de 5784 AM", "months hebrew": "7 a 25 de Iyar de 5784 AM", "years hebrew": "29 de Kislev al 2 de Tevet 5785 AM", "am-pm hebrew": "7 de Iyar de 5784"},
-  "es-CR": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "es-CU": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "es-DO": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7 – 9 Iyar 5784 AM", "months hebrew": "7 – 25 Iyar 5784 AM", "years hebrew": "29 Kislev – 2 Tevet 5785 AM", "am-pm hebrew": "7 de Iyar de 5784"},
-  "es-EC": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "es-ES": {"day hebrew": "7 de iyar de 5784 ", "days hebrew": "7–9 de iyar de 5784 ", "months hebrew": "7–25 de iyar de 5784 ", "years hebrew": "29 de kislev – 2 de tevet de 5785 ", "am-pm hebrew": "7 de iyar de 5784 "},
-  "es-GT": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7 – 9 de Iyar de 5784", "months hebrew": "7 – 25 de Iyar de 5784", "years hebrew": "29 de Kislev al 2 de Tevet de 5785", "am-pm hebrew": "7 de Iyar de 5784"},
-  "es-HN": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "es-MX": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "es-NI": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "es-PA": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7–9 de Iyar de 5784", "months hebrew": "7–25 de Iyar de 5784", "years hebrew": "29 de Kislev al 2 de Tevet de 5785", "am-pm hebrew": "7 de Iyar de 5784"},
-  "es-PE": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "es-PH": {"day hebrew": "7 de iyar de 5784 ", "days hebrew": "7–9 de iyar de 5784 ", "months hebrew": "7–25 de iyar de 5784 ", "years hebrew": "29 de kislev – 2 de tevet de 5785 ", "am-pm hebrew": "7 de iyar de 5784 "},
-  "es-PR": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7 – 9 Iyar 5784 AM", "months hebrew": "7 – 25 Iyar 5784 AM", "years hebrew": "29 Kislev – 2 Tevet 5785 AM", "am-pm hebrew": "7 de Iyar de 5784"},
-  "es-PY": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "es-SV": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "es-US": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "es-UY": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "es-VE": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-  "fr": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-  "fr-BE": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-  "fr-CA": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "am-pm hebrew": "7 iyar 5784 "},
-  "fr-CD": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-  "fr-CH": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-  "fr-CM": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-  "fr-DJ": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-  "fr-DZ": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-  "fr-FR": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-  "fr-LU": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-  "fr-MA": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-  "fr-MR": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-  "fr-SY": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-  "fr-TD": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-  "fr-TN": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-  "fr-VU": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-  "he": {"day hebrew": "7 באייר 5784", "am-pm hebrew": "7 באייר 5784"},
-  "he-IL": {"day hebrew": "7 באייר 5784", "am-pm hebrew": "7 באייר 5784"},
-  "zh": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"},
-  "zh-CN": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"},
-  "zh-Hans-HK": {"days hebrew": "希伯来历 5784-09-07 – 5784-09-09", "months hebrew": "希伯来历 5784-09-07 – 5784-09-25", "years hebrew": "希伯来历 5785-03-29 – 5785-04-02"},
-  "zh-Hans-MO": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"},
-  "zh-Hans-MY": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"},
-  "zh-Hans-SG": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"},
-  "zh-Hant-CN": {"day zone name": "9:00至5:30 [UTC]", "day day period": "09–17", "days zone name": "2024/5/15 12:00 [UTC] – 2024/5/17 12:00 [UTC]", "days day period": "2024/5/15 12時 – 2024/5/17 12時", "months zone name": "2024/5/15 9:00 [UTC] – 2024/6/2 9:30 [UTC]", "months day period": "2024/5/15 9時 – 2024/6/2 9時", "years zone name": "2024/12/30 9:00 [UTC] – 2025/1/2 9:30 [UTC]", "years day period": "2024/12/30 9時 – 2025/1/2 9時", "am-pm zone name": "10:15至1:45 [UTC]", "am-pm day period": "10–13"},
-  "zh-SG": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"}
-},
-"interval": {
-  "zh-Hant-CN": {"day time short": "09:00–17:30", "day time medium": "9:00:00 – 5:30:00", "day medium short": "2024/5/15 09:00–17:30", "day full short": "2024年5月15日 星期三 09:00–17:30", "day hm": "9:00至5:30", "days time short": "2024/5/15 12:00 – 2024/5/17 12:00", "days time medium": "2024/5/15 12:00:00 – 2024/5/17 12:00:00", "days medium short": "2024/5/15 12:00 – 2024/5/17 12:00", "days full short": "2024年5月15日 星期三 12:00 – 2024年5月17日 星期五 12:00", "days hm": "2024/5/15 12:00 – 2024/5/17 12:00", "months time short": "2024/5/15 9:00 – 2024/6/2 9:30", "months time medium": "2024/5/15 9:00:00 – 2024/6/2 9:30:00", "months medium short": "2024/5/15 9:00 – 2024/6/2 9:30", "months full short": "2024年5月15日 星期三 9:00 – 2024年6月2日 星期日 9:30", "months hm": "2024/5/15 9:00 – 2024/6/2 9:30", "years time short": "2024/12/30 9:00 – 2025/1/2 9:30", "years time medium": "2024/12/30 9:00:00 – 2025/1/2 9:30:00", "years medium short": "2024/12/30 9:00 – 2025/1/2 9:30", "years full short": "2024年12月30日 星期一 9:00 – 2025年1月2日 星期四 9:30", "years hm": "2024/12/30 9:00 – 2025/1/2 9:30", "am-pm time short": "10:15–13:45", "am-pm time medium": "10:15:00 – 1:45:00", "am-pm medium short": "2024/5/15 10:15–13:45", "am-pm full short": "2024年5月15日 星期三 10:15–13:45", "am-pm hm": "10:15至1:45"}
-},
-"relative-time": {
-  "es-MX": {"from auto 2 day": "antier", "from never 2 day": "antier"},
-  "id": {"from auto 2 day": "kemarin lusa", "from never 2 day": "kemarin lusa"},
-  "it": {"from auto 2 day": "l'altro ieri", "from never 2 day": "l'altro ieri"},
-  "it-CH": {"from auto 2 day": "l'altro ieri", "from never 2 day": "l'altro ieri"},
-  "ur": {"from ago auto 2 day": "آئندہ پرسوں", "from auto 2 day": "پرسوں", "from never 2 day": "پرسوں"},
-  "ur-IN": {"from ago auto 2 day": "آئندہ پرسوں", "from auto 2 day": "پرسوں", "from never 2 day": "پرسوں"}
-},
+  "format": {
+    "fr-CM": {"morning A": "MAT.", "morning a": "mat.", "night A": "SOIR", "night a": "soir", "noon A": "SOIR", "noon a": "soir"}
+  },
+  "engine-ranges": {
+    "ar": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
+    "ar-AE": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
+    "ar-BH": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-DJ": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-DZ": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
+    "ar-EG": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-EH": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
+    "ar-ER": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-IL": {"days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص"},
+    "ar-IQ": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-JO": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-KM": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-KW": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-LB": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-LY": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
+    "ar-MA": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
+    "ar-MR": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-OM": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-PS": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-QA": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-SA": {"day era": "مايو ٢٠٢٤ هـ", "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days era": "مايو ٢٠٢٤ هـ", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months era": "مايو – يونيو ٢٠٢٤ هـ", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years era": "ديسمبر ٢٠٢٤ – يناير ٢٠٢٥ هـ", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm era": "مايو ٢٠٢٤ هـ", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-SD": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-SO": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-SS": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-SY": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-TD": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "ar-TN": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
+    "ar-YE": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
+    "de": {"day hebrew": "07.09.5784", "days hebrew": "07.09.5784 – 09.09.5784 AM", "months hebrew": "07.09.5784 – 25.09.5784 AM", "years hebrew": "29.03.5785 – 02.04.5785 AM", "am-pm hebrew": "07.09.5784"},
+    "de-AT": {"day hebrew": "07.09.5784", "days hebrew": "07.09.5784 – 09.09.5784 AM", "months hebrew": "07.09.5784 – 25.09.5784 AM", "years hebrew": "29.03.5785 – 02.04.5785 AM", "am-pm hebrew": "07.09.5784"},
+    "de-CH": {"day hebrew": "07.09.5784", "days hebrew": "07.09.5784 – 09.09.5784 AM", "months hebrew": "07.09.5784 – 25.09.5784 AM", "years hebrew": "29.03.5785 – 02.04.5785 AM", "am-pm hebrew": "07.09.5784"},
+    "de-DE": {"day hebrew": "07.09.5784", "days hebrew": "07.09.5784 – 09.09.5784 AM", "months hebrew": "07.09.5784 – 25.09.5784 AM", "years hebrew": "29.03.5785 – 02.04.5785 AM", "am-pm hebrew": "07.09.5784"},
+    "en-CZ": {"day numbering": "١٥ ٥ ٢٠٢٤", "days numbering": "١٥–١٧ ٥ ٢٠٢٤", "months numbering": "١٥ ٥ – ٢ ٦ ٢٠٢٤", "years numbering": "٣٠ ١٢ ٢٠٢٤ – ٢ ١ ٢٠٢٥", "am-pm numbering": "١٥ ٥ ٢٠٢٤"},
+    "es": {"day hebrew": "7 de iyar de 5784 ", "days hebrew": "7–9 de iyar de 5784 ", "months hebrew": "7–25 de iyar de 5784 ", "years hebrew": "29 de kislev – 2 de tevet de 5785 ", "am-pm hebrew": "7 de iyar de 5784 "},
+    "es-419": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "es-AR": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "es-BO": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "es-BR": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "es-BZ": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "es-CL": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7 – 9 Iyar 5784 AM", "months hebrew": "7 – 25 Iyar 5784 AM", "years hebrew": "29 de Kislev al 2 de Tevet de 5785 AM", "am-pm hebrew": "7 de Iyar de 5784"},
+    "es-CO": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7 a 9 de Iyar de 5784 AM", "months hebrew": "7 a 25 de Iyar de 5784 AM", "years hebrew": "29 de Kislev al 2 de Tevet 5785 AM", "am-pm hebrew": "7 de Iyar de 5784"},
+    "es-CR": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "es-CU": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "es-DO": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7 – 9 Iyar 5784 AM", "months hebrew": "7 – 25 Iyar 5784 AM", "years hebrew": "29 Kislev – 2 Tevet 5785 AM", "am-pm hebrew": "7 de Iyar de 5784"},
+    "es-EC": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "es-ES": {"day hebrew": "7 de iyar de 5784 ", "days hebrew": "7–9 de iyar de 5784 ", "months hebrew": "7–25 de iyar de 5784 ", "years hebrew": "29 de kislev – 2 de tevet de 5785 ", "am-pm hebrew": "7 de iyar de 5784 "},
+    "es-GT": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7 – 9 de Iyar de 5784", "months hebrew": "7 – 25 de Iyar de 5784", "years hebrew": "29 de Kislev al 2 de Tevet de 5785", "am-pm hebrew": "7 de Iyar de 5784"},
+    "es-HN": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "es-MX": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "es-NI": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "es-PA": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7–9 de Iyar de 5784", "months hebrew": "7–25 de Iyar de 5784", "years hebrew": "29 de Kislev al 2 de Tevet de 5785", "am-pm hebrew": "7 de Iyar de 5784"},
+    "es-PE": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "es-PH": {"day hebrew": "7 de iyar de 5784 ", "days hebrew": "7–9 de iyar de 5784 ", "months hebrew": "7–25 de iyar de 5784 ", "years hebrew": "29 de kislev – 2 de tevet de 5785 ", "am-pm hebrew": "7 de iyar de 5784 "},
+    "es-PR": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7 – 9 Iyar 5784 AM", "months hebrew": "7 – 25 Iyar 5784 AM", "years hebrew": "29 Kislev – 2 Tevet 5785 AM", "am-pm hebrew": "7 de Iyar de 5784"},
+    "es-PY": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "es-SV": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "es-US": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "es-UY": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "es-VE": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
+    "fr": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
+    "fr-BE": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
+    "fr-CA": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "am-pm hebrew": "7 iyar 5784 "},
+    "fr-CD": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
+    "fr-CH": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
+    "fr-CM": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
+    "fr-DJ": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
+    "fr-DZ": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
+    "fr-FR": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
+    "fr-LU": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
+    "fr-MA": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
+    "fr-MR": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
+    "fr-SY": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
+    "fr-TD": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
+    "fr-TN": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
+    "fr-VU": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
+    "he": {"day hebrew": "7 באייר 5784", "am-pm hebrew": "7 באייר 5784"},
+    "he-IL": {"day hebrew": "7 באייר 5784", "am-pm hebrew": "7 באייר 5784"},
+    "zh": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"},
+    "zh-CN": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"},
+    "zh-Hans-HK": {"days hebrew": "希伯来历 5784-09-07 – 5784-09-09", "months hebrew": "希伯来历 5784-09-07 – 5784-09-25", "years hebrew": "希伯来历 5785-03-29 – 5785-04-02"},
+    "zh-Hans-MO": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"},
+    "zh-Hans-MY": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"},
+    "zh-Hans-SG": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"},
+    "zh-Hant-CN": {"day zone name": "9:00至5:30 [UTC]", "day day period": "09–17", "days zone name": "2024/5/15 12:00 [UTC] – 2024/5/17 12:00 [UTC]", "days day period": "2024/5/15 12時 – 2024/5/17 12時", "months zone name": "2024/5/15 9:00 [UTC] – 2024/6/2 9:30 [UTC]", "months day period": "2024/5/15 9時 – 2024/6/2 9時", "years zone name": "2024/12/30 9:00 [UTC] – 2025/1/2 9:30 [UTC]", "years day period": "2024/12/30 9時 – 2025/1/2 9時", "am-pm zone name": "10:15至1:45 [UTC]", "am-pm day period": "10–13"},
+    "zh-SG": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"}
+  },
+  "interval": {
+    "zh-Hant-CN": {"day time short": "09:00–17:30", "day time medium": "9:00:00 – 5:30:00", "day medium short": "2024/5/15 09:00–17:30", "day full short": "2024年5月15日 星期三 09:00–17:30", "day hm": "9:00至5:30", "days time short": "2024/5/15 12:00 – 2024/5/17 12:00", "days time medium": "2024/5/15 12:00:00 – 2024/5/17 12:00:00", "days medium short": "2024/5/15 12:00 – 2024/5/17 12:00", "days full short": "2024年5月15日 星期三 12:00 – 2024年5月17日 星期五 12:00", "days hm": "2024/5/15 12:00 – 2024/5/17 12:00", "months time short": "2024/5/15 9:00 – 2024/6/2 9:30", "months time medium": "2024/5/15 9:00:00 – 2024/6/2 9:30:00", "months medium short": "2024/5/15 9:00 – 2024/6/2 9:30", "months full short": "2024年5月15日 星期三 9:00 – 2024年6月2日 星期日 9:30", "months hm": "2024/5/15 9:00 – 2024/6/2 9:30", "years time short": "2024/12/30 9:00 – 2025/1/2 9:30", "years time medium": "2024/12/30 9:00:00 – 2025/1/2 9:30:00", "years medium short": "2024/12/30 9:00 – 2025/1/2 9:30", "years full short": "2024年12月30日 星期一 9:00 – 2025年1月2日 星期四 9:30", "years hm": "2024/12/30 9:00 – 2025/1/2 9:30", "am-pm time short": "10:15–13:45", "am-pm time medium": "10:15:00 – 1:45:00", "am-pm medium short": "2024/5/15 10:15–13:45", "am-pm full short": "2024年5月15日 星期三 10:15–13:45", "am-pm hm": "10:15至1:45"}
+  },
+  "relative-time": {
+    "es-MX": {"from auto 2 day": "antier", "from never 2 day": "antier"},
+    "id": {"from auto 2 day": "kemarin lusa", "from never 2 day": "kemarin lusa"},
+    "it": {"from auto 2 day": "l'altro ieri", "from never 2 day": "l'altro ieri"},
+    "it-CH": {"from auto 2 day": "l'altro ieri", "from never 2 day": "l'altro ieri"},
+    "ur": {"from ago auto 2 day": "آئندہ پرسوں", "from auto 2 day": "پرسوں", "from never 2 day": "پرسوں"},
+    "ur-IN": {"from ago auto 2 day": "آئندہ پرسوں", "from auto 2 day": "پرسوں", "from never 2 day": "پرسوں"}
+  },
   "to-locale-string": {
     "af": {
       "date morning default": "2024-03-05 0:00:00 UTC"
-    },
-    "ak": {
-      "date night medium": "31, Ɔpɛnimma, 2027, 11:05 ANW",
-      "date morning medium": "5, Ɔbɛnem, 2024, 12:00 AN",
-      "date noon medium": "4, Kutawonsa, 2024, 12:30 ANW"
-    },
-    "am": {
-      "date night medium": "31 ዲሴም 2027 11:05 ከሰዓት",
-      "date morning medium": "5 ማርች 2024 12:00 ጥዋት",
-      "date noon medium": "4 ጁላይ 2024 12:30 ከሰዓት"
     },
     "ar": {
       "date night full": "الجمعة، 31 ديسمبر، 2027، 11:05 م",
@@ -374,24 +364,14 @@
       "date noon full": "الخميس، ٤ يوليو، ٢٠٢٤، ١٢:٣٠ م",
       "date noon long": "٤ يوليو، ٢٠٢٤، ١٢:٣٠:٤٥ م"
     },
-    "as": {
-      "date morning short": "৫-৩-২০২৪, পূৰ্বাহ্ন ১২.০০",
-      "date noon short": "৪-৭-২০২৪, অপৰাহ্ন ১২.৩০"
-    },
     "az": {
       "date morning default": "05.03.2024, 0:00:00 UTC"
     },
     "be": {
-      "date night medium": "31 сне 2027 г., 23:05",
-      "date morning default": "5.3.2024, 0:00:00 UTC",
-      "date morning medium": "5 сак 2024 г., 00:00",
-      "date noon medium": "4 ліп 2024 г., 12:30"
+      "date morning default": "5.3.2024, 0:00:00 UTC"
     },
     "be-tarask": {
-      "date night medium": "31 сне 2027 г., 23:05",
-      "date morning default": "5.3.2024, 0:00:00 UTC",
-      "date morning medium": "5 сак 2024 г., 00:00",
-      "date noon medium": "4 ліп 2024 г., 12:30"
+      "date morning default": "5.3.2024, 0:00:00 UTC"
     },
     "bg": {
       "date night default": "31.12.2027 г., 23:05:09 UTC",
@@ -572,15 +552,12 @@
       "date noon short": "04.07.24, 12:30"
     },
     "en-AU": {
-      "date night full": "Friday, 31 December 2027 at 11:05 pm",
       "date night medium": "31 Dec 2027 at 11:05 pm",
       "date night short": "31/12/2027, 11:05 pm",
       "date morning default": "5/3/2024, 12:00:00 am UTC",
-      "date morning full": "Tuesday, 5 March 2024 at 12:00 am",
       "date morning medium": "5 Mar 2024 at 12:00 am",
       "date morning short": "5/3/2024, 12:00 am",
       "date noon default": "4/7/2024, 12:30:45 pm UTC",
-      "date noon full": "Thursday, 4 July 2024 at 12:30 pm",
       "date noon medium": "4 Jul 2024 at 12:30 pm",
       "date noon short": "4/7/2024, 12:30 pm"
     },
@@ -939,12 +916,9 @@
     },
     "en-MV": {
       "date night medium": "31-12-2027 at 23:05",
-      "date night short": "31-12-27, 23:05",
       "date morning default": "05/03/2024, 0:00:00 UTC",
       "date morning medium": "05-03-2024 at 00:00",
-      "date morning short": "5-3-24, 00:00",
-      "date noon medium": "04-07-2024 at 12:30",
-      "date noon short": "4-7-24, 12:30"
+      "date noon medium": "04-07-2024 at 12:30"
     },
     "en-NF": {
       "date night medium": "31 Dec 2027 at 23:05",
@@ -1181,16 +1155,6 @@
     "eo": {
       "date morning default": "2024-03-05 0:00:00 UTC"
     },
-    "es-AR": {
-      "date night medium": "31 dic 2027, 11:05 p. m.",
-      "date morning medium": "5 mar 2024, 12:00 a. m.",
-      "date noon medium": "4 jul 2024, 12:30 p. m."
-    },
-    "es-BO": {
-      "date night medium": "31 dic de 2027, 11:05 p. m.",
-      "date morning medium": "5 mar de 2024, 12:00 a. m.",
-      "date noon medium": "4 jul de 2024, 12:30 p. m."
-    },
     "es-BR": {
       "date morning default": "5/3/2024, 0:00:00 UTC"
     },
@@ -1231,11 +1195,6 @@
       "date noon medium": "4/07/2024, 12:30 p.m.",
       "date noon short": "4/07/24, 12:30 p.m."
     },
-    "es-DO": {
-      "date night medium": "31 dic 2027, 11:05 p. m.",
-      "date morning medium": "5 mar 2024, 12:00 a. m.",
-      "date noon medium": "4 jul 2024, 12:30 p. m."
-    },
     "es-MX": {
       "date night default": "31/12/2027, 11:05:09 pm UTC",
       "date night full": "viernes, 31 de diciembre de 2027, 11:05 pm",
@@ -1274,10 +1233,7 @@
       "date morning default": "5.3.2024, 0:00:00 UTC"
     },
     "eu": {
-      "date night medium": "2027(e)ko abe. 31(a) (23:05)",
-      "date morning default": "2024/3/5 (0:00:00 (UTC))",
-      "date morning medium": "2024(e)ko mar. 5(a) (00:00)",
-      "date noon medium": "2024(e)ko uzt. 4(a) (12:30)"
+      "date morning default": "2024/3/5 (0:00:00 (UTC))"
     },
     "fr": {
       "date night medium": "31 déc. 2027 à 23:05",
@@ -1382,10 +1338,7 @@
       "date morning default": "05/03/2024, 0:00:00 UTC"
     },
     "gd": {
-      "date night medium": "31mh Dùbh 2027, 23:05",
-      "date morning default": "5/3/2024, 0:00:00 UTC",
-      "date morning medium": "5mh Màrt 2024, 00:00",
-      "date noon medium": "4mh Iuch 2024, 12:30"
+      "date morning default": "5/3/2024, 0:00:00 UTC"
     },
     "gl": {
       "date morning default": "5/3/2024, 0:00:00 UTC"
@@ -1455,11 +1408,8 @@
     },
     "ja": {
       "date night full": "2027年12月31日 金曜日 23:05",
-      "date night long": "2027年12月31日 23:05:09",
       "date morning full": "2024年3月5日 火曜日 0:00",
-      "date morning long": "2024年3月5日 0:00:00",
-      "date noon full": "2024年7月4日 木曜日 12:30",
-      "date noon long": "2024年7月4日 12:30:45"
+      "date noon full": "2024年7月4日 木曜日 12:30"
     },
     "jv": {
       "date morning default": "05-03-2024, 0:00:00 UTC"
@@ -1471,10 +1421,7 @@
       "date morning default": "05.03.2024, 0:00:00 UTC"
     },
     "kk-Arab": {
-      "date night medium": "2027، 31- جەلتوقسان, 23:05",
-      "date morning default": "2024-5-3, 0:00:00 UTC",
-      "date morning medium": "2024، 5- ناۋرىز, 00:00",
-      "date noon medium": "2024، 4- شىلدە, 12:30"
+      "date morning default": "2024-5-3, 0:00:00 UTC"
     },
     "kn": {
       "date night full": "ಶುಕ್ರವಾರ, 31 ಡಿಸೆಂಬರ್ 2027 ರಂದು 11:05 PM ಸಮಯಕ್ಕೆ",
@@ -1498,28 +1445,17 @@
       "date morning short": "2024. 3. 5. 00:00",
       "date noon short": "2024. 7. 4. 12:30"
     },
-    "kok": {
-      "date night medium": "31-डिसें-2027, 11:05 PM",
-      "date morning medium": "5-मार्च-2024, 12:00 AM",
-      "date noon medium": "4-जुल-2024, 12:30 PM"
-    },
     "ku": {
       "date morning default": "05.03.2024 0:00:00 SGH"
     },
     "ky": {
-      "date night medium": "2027-ж., 31-дек. 23:05",
-      "date morning default": "2024-05-03 0:00:00 UTC",
-      "date morning medium": "2024-ж., 5-мар. 00:00",
-      "date noon medium": "2024-ж., 4-июл. 12:30"
+      "date morning default": "2024-05-03 0:00:00 UTC"
     },
     "lt": {
       "date morning default": "2024-03-05 0:00:00 UTC"
     },
     "lv": {
-      "date night medium": "2027. gada 31. dec. 23:05",
-      "date morning default": "5.03.2024. 0:00:00 UTC",
-      "date morning medium": "2024. gada 5. marts 00:00",
-      "date noon medium": "2024. gada 4. jūl. 12:30"
+      "date morning default": "5.03.2024. 0:00:00 UTC"
     },
     "mk": {
       "date morning default": "5.3.2024 г., 0:00:00 UTC"
@@ -1669,10 +1605,7 @@
       "date noon medium": "4 июля 2024 г., 12:30"
     },
     "rw": {
-      "date night medium": "2027 Uku. 31 23:05",
-      "date morning default": "05-03-2024 0:00:00 UTC",
-      "date morning medium": "2024 Wer. 5 00:00",
-      "date noon medium": "2024 Nya. 4 12:30"
+      "date morning default": "05-03-2024 0:00:00 UTC"
     },
     "si": {
       "date morning default": "2024-3-5, 0.00.00 UTC"
@@ -1680,15 +1613,12 @@
     "sk": {
       "date night full": "piatok, 31. decembra 2027, 23:05",
       "date night long": "31. decembra 2027, 23:05:09",
-      "date night medium": "31. 12. 2027, 23:05",
       "date night short": "31.12.2027 23:05",
       "date morning full": "utorok, 5. marca 2024, 0:00",
       "date morning long": "5. marca 2024, 0:00:00",
-      "date morning medium": "5. 3. 2024, 0:00",
       "date morning short": "5.3.2024 0:00",
       "date noon full": "štvrtok, 4. júla 2024, 12:30",
       "date noon long": "4. júla 2024, 12:30:45",
-      "date noon medium": "4. 7. 2024, 12:30",
       "date noon short": "4.7.2024 12:30"
     },
     "sl": {
@@ -1722,18 +1652,12 @@
       "date night default": "31.12.2027 23:05:09 UTC",
       "date night full": "fredag 31 december 2027 23:05",
       "date night long": "31 december 2027 23:05:09",
-      "date night medium": "31.12.2027 23:05",
-      "date night short": "31.12.2027 23:05",
       "date morning default": "5.3.2024 0:00:00 UTC",
       "date morning full": "tisdag 5 mars 2024 00:00",
       "date morning long": "5 mars 2024 00:00:00",
-      "date morning medium": "5.3.2024 00:00",
-      "date morning short": "5.3.2024 00:00",
       "date noon default": "4.7.2024 12:30:45 UTC",
       "date noon full": "torsdag 4 juli 2024 12:30",
-      "date noon long": "4 juli 2024 12:30:45",
-      "date noon medium": "4.7.2024 12:30",
-      "date noon short": "4.7.2024 12:30"
+      "date noon long": "4 juli 2024 12:30:45"
     },
     "sv-FI": {
       "date night full": "fredag 31 december 2027 23.05",
@@ -1827,121 +1751,39 @@
       "date noon long": "lúc 12:30:45 ngày 4 tháng 7, 2024",
       "date noon medium": "12:30 ngày 4 thg 7, 2024"
     },
-    "yo": {
-      "date night full": "Ọjọ́ Ẹtì, 31 Oṣù Ọ̀pẹ̀ 2027 ní 23:5",
-      "date night long": "31 Oṣù Ọ̀pẹ̀ 2027 ní 23:5:9",
-      "date night medium": "31 12 2027, 23:5",
-      "date night short": "31/12/2027, 23:5",
-      "date morning full": "Ọjọ́ Ìsẹ́gun, 5 Oṣù Ẹrẹ̀nà 2024 ní 0:0",
-      "date morning long": "5 Oṣù Ẹrẹ̀nà 2024 ní 0:0:0",
-      "date morning medium": "5 03 2024, 0:0",
-      "date morning short": "5/3/2024, 0:0",
-      "date noon full": "Ọjọ́bọ, 4 Oṣù Agẹmọ 2024 ní 12:30",
-      "date noon long": "4 Oṣù Agẹmọ 2024 ní 12:30:45"
-    },
-    "yue": {
-      "date night default": "2027/12/31 下晝11:05:09 [UTC]",
-      "date night full": "2027年12月31日 星期五 下晝11:05",
-      "date night long": "2027年12月31日 下晝11:05:09",
-      "date night medium": "2027年12月31日 下晝11:05",
-      "date night short": "2027/12/31 下晝11:05",
-      "date morning default": "2024/3/5 上晝12:00:00 [UTC]",
-      "date morning full": "2024年3月5日 星期二 上晝12:00",
-      "date morning long": "2024年3月5日 上晝12:00:00",
-      "date morning medium": "2024年3月5日 上晝12:00",
-      "date morning short": "2024/3/5 上晝12:00",
-      "date noon default": "2024/7/4 下晝12:30:45 [UTC]",
-      "date noon full": "2024年7月4日 星期四 下晝12:30",
-      "date noon long": "2024年7月4日 下晝12:30:45",
-      "date noon medium": "2024年7月4日 下晝12:30",
-      "date noon short": "2024/7/4 下晝12:30"
-    },
     "yue-Hans": {
-      "date night long": "2027年12月31日 23:05:09",
-      "date night medium": "2027年12月31日 23:05",
-      "date morning default": "2024/3/5 0:00:00 [UTC]",
-      "date morning long": "2024年3月5日 00:00:00",
-      "date morning medium": "2024年3月5日 00:00",
-      "date noon long": "2024年7月4日 12:30:45",
-      "date noon medium": "2024年7月4日 12:30"
+      "date morning default": "2024/3/5 0:00:00 [UTC]"
     },
     "yue-Hans-CN": {
-      "date night long": "2027年12月31日 23:05:09",
-      "date night medium": "2027年12月31日 23:05",
-      "date morning default": "2024/3/5 0:00:00 [UTC]",
-      "date morning long": "2024年3月5日 00:00:00",
-      "date morning medium": "2024年3月5日 00:00",
-      "date noon long": "2024年7月4日 12:30:45",
-      "date noon medium": "2024年7月4日 12:30"
+      "date morning default": "2024/3/5 0:00:00 [UTC]"
     },
     "yue-Hant-CN": {
-      "date night default": "2027/12/31 23:05:09 [UTC]",
-      "date night full": "2027年12月31日 星期五 23:05",
-      "date night long": "2027年12月31日 23:05:09",
-      "date night medium": "2027年12月31日 23:05",
-      "date night short": "2027/12/31 23:05",
-      "date morning default": "2024/3/5 0:00:00 [UTC]",
-      "date morning full": "2024年3月5日 星期二 00:00",
-      "date morning long": "2024年3月5日 00:00:00",
-      "date morning medium": "2024年3月5日 00:00",
-      "date morning short": "2024/3/5 00:00",
-      "date noon default": "2024/7/4 12:30:45 [UTC]",
-      "date noon full": "2024年7月4日 星期四 12:30",
-      "date noon long": "2024年7月4日 12:30:45",
-      "date noon medium": "2024年7月4日 12:30",
-      "date noon short": "2024/7/4 12:30"
+      "date morning default": "2024/3/5 0:00:00 [UTC]"
     },
     "zh": {
       "date night full": "2027年12月31日 星期五 23:05",
-      "date night long": "2027年12月31日 23:05:09",
-      "date night medium": "2027年12月31日 23:05",
       "date morning default": "2024/3/5 UTC 0:00:00",
       "date morning full": "2024年3月5日 星期二 00:00",
-      "date morning long": "2024年3月5日 00:00:00",
-      "date morning medium": "2024年3月5日 00:00",
-      "date noon full": "2024年7月4日 星期四 12:30",
-      "date noon long": "2024年7月4日 12:30:45",
-      "date noon medium": "2024年7月4日 12:30"
+      "date noon full": "2024年7月4日 星期四 12:30"
     },
     "zh-CN": {
       "date night full": "2027年12月31日 星期五 23:05",
-      "date night long": "2027年12月31日 23:05:09",
-      "date night medium": "2027年12月31日 23:05",
       "date morning default": "2024/3/5 UTC 0:00:00",
       "date morning full": "2024年3月5日 星期二 00:00",
-      "date morning long": "2024年3月5日 00:00:00",
-      "date morning medium": "2024年3月5日 00:00",
-      "date noon full": "2024年7月4日 星期四 12:30",
-      "date noon long": "2024年7月4日 12:30:45",
-      "date noon medium": "2024年7月4日 12:30"
+      "date noon full": "2024年7月4日 星期四 12:30"
     },
     "zh-HK": {
       "date night default": "31/12/2027 UTC 下午11:05:09",
       "date night full": "2027年12月31日 星期五 下午11:05",
-      "date night long": "2027年12月31日 下午11:05:09",
-      "date night medium": "2027年12月31日 下午11:05",
-      "date night short": "31/12/2027 下午11:05",
       "date morning default": "5/3/2024 UTC 上午12:00:00",
       "date morning full": "2024年3月5日 星期二 上午12:00",
-      "date morning long": "2024年3月5日 上午12:00:00",
-      "date morning medium": "2024年3月5日 上午12:00",
-      "date morning short": "5/3/2024 上午12:00",
       "date noon default": "4/7/2024 UTC 下午12:30:45",
-      "date noon full": "2024年7月4日 星期四 下午12:30",
-      "date noon long": "2024年7月4日 下午12:30:45",
-      "date noon medium": "2024年7月4日 下午12:30",
-      "date noon short": "4/7/2024 下午12:30"
+      "date noon full": "2024年7月4日 星期四 下午12:30"
     },
     "zh-Hans-HK": {
       "date night full": "2027年12月31日 星期五 下午11:05",
-      "date night long": "2027年12月31日 下午11:05:09",
-      "date night medium": "2027年12月31日 下午11:05",
       "date morning full": "2024年3月5日 星期二 上午12:00",
-      "date morning long": "2024年3月5日 上午12:00:00",
-      "date morning medium": "2024年3月5日 上午12:00",
-      "date noon full": "2024年7月4日 星期四 下午12:30",
-      "date noon long": "2024年7月4日 下午12:30:45",
-      "date noon medium": "2024年7月4日 下午12:30"
+      "date noon full": "2024年7月4日 星期四 下午12:30"
     },
     "zh-Hans-MO": {
       "date night default": "2027年12月31日 UTC 晚上11:05:09",
@@ -1996,122 +1838,89 @@
     },
     "zh-Hant": {
       "date night default": "2027/12/31 UTC 晚上11:05:09",
-      "date night full": "2027年12月31日 星期五 晚上11:05",
-      "date night long": "2027年12月31日 晚上11:05:09",
-      "date night medium": "2027年12月31日 晚上11:05",
-      "date night short": "2027/12/31 晚上11:05",
       "date morning default": "2024/3/5 UTC 凌晨12:00:00",
-      "date morning full": "2024年3月5日 星期二 凌晨12:00",
-      "date morning long": "2024年3月5日 凌晨12:00:00",
-      "date morning medium": "2024年3月5日 凌晨12:00",
-      "date morning short": "2024/3/5 凌晨12:00",
-      "date noon default": "2024/7/4 UTC 中午12:30:45",
-      "date noon full": "2024年7月4日 星期四 中午12:30",
-      "date noon long": "2024年7月4日 中午12:30:45",
-      "date noon medium": "2024年7月4日 中午12:30",
-      "date noon short": "2024/7/4 中午12:30"
+      "date noon default": "2024/7/4 UTC 中午12:30:45"
     },
     "zh-Hant-CN": {
       "date night default": "2027/12/31 UTC 23:05:09",
       "date night full": "2027年12月31日 星期五 23:05",
       "date night long": "2027年12月31日 23:05:09",
       "date night medium": "2027年12月31日 23:05",
-      "date night short": "2027/12/31 23:05",
+      "date night short": "2027/12/31 23:05",
       "date morning default": "2024/3/5 UTC 0:00:00",
       "date morning full": "2024年3月5日 星期二 00:00",
       "date morning long": "2024年3月5日 00:00:00",
       "date morning medium": "2024年3月5日 00:00",
-      "date morning short": "2024/3/5 00:00",
+      "date morning short": "2024/3/5 00:00",
       "date noon default": "2024/7/4 UTC 12:30:45",
       "date noon full": "2024年7月4日 星期四 12:30",
       "date noon long": "2024年7月4日 12:30:45",
       "date noon medium": "2024年7月4日 12:30",
-      "date noon short": "2024/7/4 12:30"
+      "date noon short": "2024/7/4 12:30"
     },
     "zh-Hant-HK": {
       "date night default": "31/12/2027 UTC 下午11:05:09",
       "date night full": "2027年12月31日 星期五 下午11:05",
-      "date night long": "2027年12月31日 下午11:05:09",
-      "date night medium": "2027年12月31日 下午11:05",
-      "date night short": "31/12/2027 下午11:05",
       "date morning default": "5/3/2024 UTC 上午12:00:00",
       "date morning full": "2024年3月5日 星期二 上午12:00",
-      "date morning long": "2024年3月5日 上午12:00:00",
-      "date morning medium": "2024年3月5日 上午12:00",
-      "date morning short": "5/3/2024 上午12:00",
       "date noon default": "4/7/2024 UTC 下午12:30:45",
-      "date noon full": "2024年7月4日 星期四 下午12:30",
-      "date noon long": "2024年7月4日 下午12:30:45",
-      "date noon medium": "2024年7月4日 下午12:30",
-      "date noon short": "4/7/2024 下午12:30"
+      "date noon full": "2024年7月4日 星期四 下午12:30"
     },
     "zh-Hant-MO": {
       "date night default": "31/12/2027 UTC 晚上11:05:09",
       "date night full": "2027年12月31日 星期五 晚上11:05",
       "date night long": "2027年12月31日 晚上11:05:09",
       "date night medium": "2027年12月31日 晚上11:05",
-      "date night short": "31/12/2027 晚上11:05",
+      "date night short": "31/12/2027 晚上11:05",
       "date morning default": "5/3/2024 UTC 凌晨12:00:00",
       "date morning full": "2024年3月5日 星期二 凌晨12:00",
       "date morning long": "2024年3月5日 凌晨12:00:00",
       "date morning medium": "2024年3月5日 凌晨12:00",
-      "date morning short": "5/3/2024 凌晨12:00",
+      "date morning short": "5/3/2024 凌晨12:00",
       "date noon default": "4/7/2024 UTC 中午12:30:45",
       "date noon full": "2024年7月4日 星期四 中午12:30",
       "date noon long": "2024年7月4日 中午12:30:45",
       "date noon medium": "2024年7月4日 中午12:30",
-      "date noon short": "4/7/2024 中午12:30"
+      "date noon short": "4/7/2024 中午12:30"
     },
     "zh-Hant-MY": {
       "date night default": "2027/12/31 UTC 晚上11:05:09",
       "date night full": "2027年12月31日 星期五 晚上11:05",
       "date night long": "2027年12月31日 晚上11:05:09",
       "date night medium": "2027年12月31日 晚上11:05",
-      "date night short": "2027/12/31 晚上11:05",
+      "date night short": "2027/12/31 晚上11:05",
       "date morning default": "2024/3/5 UTC 凌晨12:00:00",
       "date morning full": "2024年3月5日 星期二 凌晨12:00",
       "date morning long": "2024年3月5日 凌晨12:00:00",
       "date morning medium": "2024年3月5日 凌晨12:00",
-      "date morning short": "2024/3/5 凌晨12:00",
+      "date morning short": "2024/3/5 凌晨12:00",
       "date noon default": "2024/7/4 UTC 中午12:30:45",
       "date noon full": "2024年7月4日 星期四 中午12:30",
       "date noon long": "2024年7月4日 中午12:30:45",
       "date noon medium": "2024年7月4日 中午12:30",
-      "date noon short": "2024/7/4 中午12:30"
+      "date noon short": "2024/7/4 中午12:30"
     },
     "zh-Hant-TW": {
       "date night default": "2027/12/31 UTC 晚上11:05:09",
-      "date night full": "2027年12月31日 星期五 晚上11:05",
-      "date night long": "2027年12月31日 晚上11:05:09",
-      "date night medium": "2027年12月31日 晚上11:05",
-      "date night short": "2027/12/31 晚上11:05",
       "date morning default": "2024/3/5 UTC 凌晨12:00:00",
-      "date morning full": "2024年3月5日 星期二 凌晨12:00",
-      "date morning long": "2024年3月5日 凌晨12:00:00",
-      "date morning medium": "2024年3月5日 凌晨12:00",
-      "date morning short": "2024/3/5 凌晨12:00",
-      "date noon default": "2024/7/4 UTC 中午12:30:45",
-      "date noon full": "2024年7月4日 星期四 中午12:30",
-      "date noon long": "2024年7月4日 中午12:30:45",
-      "date noon medium": "2024年7月4日 中午12:30",
-      "date noon short": "2024/7/4 中午12:30"
+      "date noon default": "2024/7/4 UTC 中午12:30:45"
     },
     "zh-MO": {
       "date night default": "31/12/2027 UTC 晚上11:05:09",
       "date night full": "2027年12月31日 星期五 晚上11:05",
       "date night long": "2027年12月31日 晚上11:05:09",
       "date night medium": "2027年12月31日 晚上11:05",
-      "date night short": "31/12/2027 晚上11:05",
+      "date night short": "31/12/2027 晚上11:05",
       "date morning default": "5/3/2024 UTC 凌晨12:00:00",
       "date morning full": "2024年3月5日 星期二 凌晨12:00",
       "date morning long": "2024年3月5日 凌晨12:00:00",
       "date morning medium": "2024年3月5日 凌晨12:00",
-      "date morning short": "5/3/2024 凌晨12:00",
+      "date morning short": "5/3/2024 凌晨12:00",
       "date noon default": "4/7/2024 UTC 中午12:30:45",
       "date noon full": "2024年7月4日 星期四 中午12:30",
       "date noon long": "2024年7月4日 中午12:30:45",
       "date noon medium": "2024年7月4日 中午12:30",
-      "date noon short": "4/7/2024 中午12:30"
+      "date noon short": "4/7/2024 中午12:30"
     },
     "zh-SG": {
       "date night default": "2027年12月31日 UTC 晚上11:05:09",
@@ -2132,37 +1941,13 @@
     },
     "zh-TW": {
       "date night default": "2027/12/31 UTC 晚上11:05:09",
-      "date night full": "2027年12月31日 星期五 晚上11:05",
-      "date night long": "2027年12月31日 晚上11:05:09",
-      "date night medium": "2027年12月31日 晚上11:05",
-      "date night short": "2027/12/31 晚上11:05",
       "date morning default": "2024/3/5 UTC 凌晨12:00:00",
-      "date morning full": "2024年3月5日 星期二 凌晨12:00",
-      "date morning long": "2024年3月5日 凌晨12:00:00",
-      "date morning medium": "2024年3月5日 凌晨12:00",
-      "date morning short": "2024/3/5 凌晨12:00",
-      "date noon default": "2024/7/4 UTC 中午12:30:45",
-      "date noon full": "2024年7月4日 星期四 中午12:30",
-      "date noon long": "2024年7月4日 中午12:30:45",
-      "date noon medium": "2024年7月4日 中午12:30",
-      "date noon short": "2024/7/4 中午12:30"
+      "date noon default": "2024/7/4 UTC 中午12:30:45"
     },
     "zh-TW-u-nu-latn": {
       "date night default": "2027/12/31 UTC 晚上11:05:09",
-      "date night full": "2027年12月31日 星期五 晚上11:05",
-      "date night long": "2027年12月31日 晚上11:05:09",
-      "date night medium": "2027年12月31日 晚上11:05",
-      "date night short": "2027/12/31 晚上11:05",
       "date morning default": "2024/3/5 UTC 凌晨12:00:00",
-      "date morning full": "2024年3月5日 星期二 凌晨12:00",
-      "date morning long": "2024年3月5日 凌晨12:00:00",
-      "date morning medium": "2024年3月5日 凌晨12:00",
-      "date morning short": "2024/3/5 凌晨12:00",
-      "date noon default": "2024/7/4 UTC 中午12:30:45",
-      "date noon full": "2024年7月4日 星期四 中午12:30",
-      "date noon long": "2024年7月4日 中午12:30:45",
-      "date noon medium": "2024年7月4日 中午12:30",
-      "date noon short": "2024/7/4 中午12:30"
+      "date noon default": "2024/7/4 UTC 中午12:30:45"
     },
     "zu": {
       "date morning default": "2024-03-05 0:00:00 UTC"
