@@ -3134,18 +3134,30 @@ describe("what a reduce of dates gives", () => {
     return existsSync(log) && readFileSync(log, "utf8").includes(uncheckedText);
   };
 
-  test.each(["(a, b) => b, 0", '(a, b) => b, ""', "(a, b) => (a > b ? a : b), 0", "pick, 0"])(
-    "l.reduce(%s) may be a date: the file is named",
-    (args) => {
-      expect(named(`const r = l.reduce(${args});\nf(\`\${r}\`);`)).toBe(true);
-      expect(named(`f(JSON.stringify({ r: l.reduceRight(${args}) }));`)).toBe(true);
-    }
-  );
+  test.each([
+    "(a, b) => b, 0",
+    '(a, b) => b, ""',
+    "(a, b) => (a > b ? a : b), 0",
+    "pick, 0",
+    "(a, b) => a + b",
+    '(a, b) => a + "," + b',
+    '(text, d) => text + d, ""',
+    '(text, d) => " " + d, "seen:"',
+    "(a) => a + 1",
+  ])("l.reduce(%s) may be a date: the file is named", (args) => {
+    expect(named(`const r = l.reduce(${args});\nf(\`\${r}\`);`)).toBe(true);
+    expect(named(`f(JSON.stringify({ r: l.reduceRight(${args}) }));`)).toBe(true);
+  });
 
-  test.each(["(n, d) => n + d.year(), 0", '(s, d) => `n${d.year()}`, ""', "(n) => !n, false"])(
-    "l.reduce(%s) is no date",
-    (args) => {
-      expect(named(`const r = l.reduce(${args});\nf(\`\${r}\`);`)).toBe(false);
-    }
-  );
+  test.each([
+    "(n, d) => n + d.year(), 0",
+    '(s, d) => `n${d.year()}`, ""',
+    "(n) => !n, false",
+    "(n) => n + 1, 0",
+    "(n, d) => n + d.valueOf(), 0",
+    '(text) => text + "x", ""',
+    "(n, d) => n - d, 0",
+  ])("l.reduce(%s) is no date", (args) => {
+    expect(named(`const r = l.reduce(${args});\nf(\`\${r}\`);`)).toBe(false);
+  });
 });

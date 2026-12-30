@@ -145,15 +145,31 @@ const hookOf = (node: Loose): string | undefined => {
 };
 const surely = (value: Possible): boolean => value.date && !value.other;
 /**
- * Whether what the function `callback` returns is surely a number, a text or a boolean.
+ * What a date has that is a number or a text the codemod doesn't change.
  */
-const isPrimitive = (callback: Loose): boolean => {
+const PLAIN_MEMBER =
+  /^(valueOf|unix|diff|getTime|format|year|month|date|day|hour|minute|second|millisecond|daysInMonth|length)$/;
+/**
+ * Whether what a `reduce` with `callback` and `start` gives is surely a number, a text or a boolean
+ * that no date's text went into.
+ */
+const isPrimitive = (callback: Loose, start: Loose): boolean => {
+  // NOTE: `+` writes a date's text (`text + date`), so both of its sides have to be known.
+  const addend = (node: Loose): boolean =>
+    plain(node) ||
+    (node?.type === "Identifier" &&
+      node.name === callback.params[0]?.name &&
+      Boolean(start) &&
+      plain(start)) ||
+    PLAIN_MEMBER.test((node?.callee ?? node)?.property?.name ?? "");
   const plain = (node: Loose): boolean =>
     /^((String|Numeric|Boolean|Template)Literal|UnaryExpression|UpdateExpression)$/.test(
       node?.type ?? ""
     ) ||
     (node?.type === "Literal" && node.value !== null) ||
-    (node?.type === "BinaryExpression" && node.operator !== "|>") ||
+    (node?.type === "BinaryExpression" &&
+      node.operator !== "|>" &&
+      (node.operator !== "+" || (addend(node.left) && addend(node.right)))) ||
     (node?.type === "ConditionalExpression" && plain(node.consequent) && plain(node.alternate));
   if (!isInline(callback)) {
     return false;
@@ -1221,7 +1237,9 @@ export const dateValues = (context: ValuesContext): Values => {
     // NOTE: What these make of a list of dates may be one, or hold them, unless a reduce starts from
     // a text or a number.
     if (/^(concat|flatMap|reduce|reduceRight)$/.test(name) && elements(path, callee.object)) {
-      return name.startsWith("reduce") && isPrimitive(node.arguments[0]) ? scalar : unknown;
+      return name.startsWith("reduce") && isPrimitive(node.arguments[0], node.arguments[1])
+        ? scalar
+        : unknown;
     }
     // NOTE: A list's text is its elements'.
     if (name === "join") {
