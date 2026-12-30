@@ -167,6 +167,12 @@ const canonicals = new Map<string, string>();
 let isWarned = false;
 
 /**
+ * The calendar a string names (`[u-ca=hebrew]`, not one read by a format), `undefined` without one.
+ */
+const annotation = ({ parsable, format }: yuga.Config): string | undefined =>
+  typeof parsable === "string" && !format ? /\[!?u-ca=([^\]]*)\]/i.exec(parsable)?.[1] : undefined;
+
+/**
  * The instance as a zoned date time in its calendar. It must be valid.
  */
 const zonedOf = (instance: Instance, id: string): Temporal.ZonedDateTime =>
@@ -903,15 +909,6 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return id && factory.$.localeName!(<string>tag) ? id : "";
     };
-    /**
-     * The calendar a string names (`[u-ca=hebrew]`, not one read by a format), `undefined` without
-     * one.
-     */
-    const annotation = ({ parsable, format }: yuga.Config): string | undefined =>
-      typeof parsable === "string" && !format
-        ? /\[!?u-ca=([^\]]*)\]/i.exec(parsable)?.[1]
-        : undefined;
-
     /**
      * The calendar a parsable is in: an instance's, the one its text names, or a Temporal value's
      * other than ISO's (a value in ISO's is read in the factory's chronology).

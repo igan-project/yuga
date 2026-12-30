@@ -337,15 +337,16 @@ const formatterOf = (
  */
 function toLocaleString(
   this: yugaType.Duration<"duration" | "locales">,
-  locales?: Intl.LocalesArgument,
+  requested?: Intl.LocalesArgument,
   options?: Intl.DurationFormatOptions
 ): string {
   const factory = factoryOf(this);
   // NOTE: Not `localeName`, `null` when invalid: its invalid date is the locale's.
   const own = (<yugaType.Duration & { readonly $locale: string }>this).$locale;
   // NOTE: A locale asked for has its own pack's words when the factory has one by that name.
-  const name = locales === undefined ? own : String(Array.isArray(locales) ? locales[0] : locales);
-  const tag = locales === undefined ? factory.$.intlOf!(own) : <string>locales;
+  const name =
+    requested === undefined ? own : String(Array.isArray(requested) ? requested[0] : requested);
+  const tag = requested === undefined ? factory.$.intlOf!(own) : <string>requested;
   // NOTE: A name that isn't registered (`Yuga.create` with any name) has no pack's builder.
   const build = (<{ duration?: yugaType.DurationFormatter } | undefined>factory.locales[name])
     ?.duration;

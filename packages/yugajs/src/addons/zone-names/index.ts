@@ -85,7 +85,7 @@ export const zoneNames: Addon<undefined, "zoneNames"> = defineAddon<undefined, "
       if (y! !== y!) return "Invalid Date";
 
       // NOTE: The year as `Date` writes it: signed when negative, 4 digits at least.
-      const year = (y! < 0 ? "-" : "") + pad(Math.abs(y!), 4);
+      const year = (y < 0 ? "-" : "") + pad(Math.abs(y), 4);
 
       return `${DAYS.slice(d! * 3, d! * 3 + 3)}, ${pad(D!)} ${MONTHS.slice(M! * 3, M! * 3 + 3)} ${year} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT`;
     };

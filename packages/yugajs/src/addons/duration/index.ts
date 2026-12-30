@@ -804,11 +804,11 @@ class Duration {
     return this.isValid() ? this.toISOString() : <never>null;
   }
 
-  toLocaleString(locales?: Intl.LocalesArgument, options?: Intl.DurationFormatOptions): string {
+  toLocaleString(tags?: Intl.LocalesArgument, options?: Intl.DurationFormatOptions): string {
     if (!this.isValid()) return invalid;
 
     try {
-      return this.toTemporal()!.toLocaleString(locales ?? this.$locale, options);
+      return this.toTemporal()!.toLocaleString(tags ?? this.$locale, options);
     } catch {
       return this.toISOString();
     }

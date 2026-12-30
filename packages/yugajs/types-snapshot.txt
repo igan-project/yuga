@@ -505,7 +505,7 @@ declare class Duration {
     toISOString(): string;
     toString(): string;
     toJSON(): string;
-    toLocaleString(locales?: Intl.LocalesArgument, options?: Intl.DurationFormatOptions): string;
+    toLocaleString(tags?: Intl.LocalesArgument, options?: Intl.DurationFormatOptions): string;
     humanize(withSuffix?: boolean | yuga$1.HumanizeOptions): string;
     get localeName(): string;
     locale(preset: string): Duration;

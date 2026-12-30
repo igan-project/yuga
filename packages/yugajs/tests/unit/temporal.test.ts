@@ -1353,9 +1353,11 @@ describe("Nanoseconds", () => {
   );
 });
 
+const readText = (text: string, zone?: string) =>
+  <Types.Yuga>(<object>core(text, zone === undefined ? {} : { zone }));
+const reasonOf = (text: string) => Reflect.get(readText(text), "reason");
+
 describe("Text follows Temporal (#735)", () => {
-  const read = (text: string, zone?: string) =>
-    <Types.Yuga>(<object>core(text, zone === undefined ? {} : { zone }));
   const zones = [...Intl.supportedValuesOf("timeZone"), "UTC", "+05:30", "-03:00", "+14:00"];
   const epochs = [
     "1850-06-15T12:00:00Z",
@@ -1373,9 +1375,9 @@ describe("Text follows Temporal (#735)", () => {
     for (const zone of zones) {
       for (const epoch of epochs) {
         const zoned = new Temporal.ZonedDateTime(epoch, zone);
-        const written = <Types.Yuga>(<object>core(zoned));
+        const written = core(zoned);
         const text = written.toString();
-        const back = read(text);
+        const back = readText(text);
 
         expect(text).toBe(written.toTemporal().toString());
         expect(written.toJSON()).toBe(text);
@@ -1393,7 +1395,7 @@ describe("Text follows Temporal (#735)", () => {
       const zoned = Temporal.ZonedDateTime.from("2024-05-15T10:00[Europe/Paris]").add({
         nanoseconds,
       });
-      const back = read(zoned.toString());
+      const back = readText(zoned.toString());
 
       expect(back.toString()).toBe(zoned.toString());
       expect(back.toTemporal().equals(zoned)).toBe(true);
@@ -1408,12 +1410,12 @@ describe("Text follows Temporal (#735)", () => {
     for (const disambiguation of ["earlier", "later"] as const) {
       const zoned = Temporal.PlainDateTime.from(wall).toZonedDateTime(zone, { disambiguation });
 
-      expect(read(zoned.toString()).valueOf()).toBe(zoned.epochMilliseconds);
+      expect(readText(zoned.toString()).valueOf()).toBe(zoned.epochMilliseconds);
     }
   });
 
   it("should put the moment in a zone asked for", () => {
-    const date = read("2024-05-15T10:00:00-04:00[America/New_York]", "Asia/Tokyo");
+    const date = readText("2024-05-15T10:00:00-04:00[America/New_York]", "Asia/Tokyo");
 
     expect(date.toString()).toBe("2024-05-15T23:00:00+09:00[Asia/Tokyo]");
   });
@@ -1445,7 +1447,7 @@ describe("Text follows Temporal (#735)", () => {
       zoned = Temporal.ZonedDateTime.from(text);
     } catch {}
 
-    const date = read(text);
+    const date = readText(text);
 
     expect(date.isValid()).toBe(!!zoned);
     expect(date.valueOf()).toBe(zoned ? zoned.epochMilliseconds : Number.NaN);
@@ -1453,24 +1455,22 @@ describe("Text follows Temporal (#735)", () => {
   });
 
   it("should say why annotated text is invalid", () => {
-    const reason = (text: string) => Reflect.get(read(text), "reason");
-
-    expect(reason("2024-05-15T10:00[No/Zone]")).toBe("unknown-zone");
-    expect(reason("2024-05-15T10:00[UTC][u-ca=hebrew]")).toBe("unknown-calendar");
-    expect(reason("2024-05-15T10:00+05:00[America/New_York]")).toBe("unreadable");
+    expect(reasonOf("2024-05-15T10:00[No/Zone]")).toBe("unknown-zone");
+    expect(reasonOf("2024-05-15T10:00[UTC][u-ca=hebrew]")).toBe("unknown-calendar");
+    expect(reasonOf("2024-05-15T10:00+05:00[America/New_York]")).toBe("unreadable");
   });
 
   it("should print toLocaleString as Temporal, with spaces for narrow ones", () => {
     const date = <Types.Yuga>(<object>core.tz("2024-05-15 10:00", "America/New_York"));
     const zoned = date.toTemporal();
 
-    for (const [locales, options] of <const>[
+    for (const [tags, options] of <const>[
       ["en-US", undefined],
       ["he-IL", { dateStyle: "full" }],
       ["de", { hour: "2-digit" }],
     ]) {
-      expect(date.toLocaleString(locales, options)).toBe(
-        zoned.toLocaleString(locales, options).replaceAll("\u202f", " ")
+      expect(date.toLocaleString(tags, options)).toBe(
+        zoned.toLocaleString(tags, options).replaceAll("\u202f", " ")
       );
     }
 
