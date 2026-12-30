@@ -79,6 +79,32 @@ Type your own functions with `yuga.Yuga.Unchecked` (a date that may be invalid) 
 
 **Why not just use Temporal?** Temporal has no format tokens, throws on loose strings, and its only start of a unit is `startOfDay()`. yuga adds those, makes calendars and durations easier to work with, and stays Day.js-compatible in its core, so moving from Day.js takes far less work than a rewrite. [More on when each fits](https://yuga.igan.dev/about/why-not-temporal/).
 
+## Dates without a time zone
+
+A birthday or a holiday is a date, not a moment: as a date at midnight it moves to the day before when converted to a zone further west. The `plain` addon has two values without a time zone, which follow `Temporal.PlainDate` and `Temporal.PlainDateTime`:
+
+```ts
+import { yuga as base } from "yugajs";
+import { bounds } from "yugajs/addons/bounds";
+import { diff } from "yugajs/addons/diff";
+import { plain } from "yugajs/addons/plain";
+
+const yuga = base.with(plain, bounds, diff);
+const birthday = yuga.plainDate("2024-05-10").or(yuga.plainDate(yuga()));
+
+birthday.add(1, "month").toString(); // "2024-06-10"
+birthday.diff("2024-05-01"); // 9, in days
+birthday.isBefore("2025-01-01"); // true
+JSON.stringify(birthday); // "\"2024-05-10\""
+
+const alarm = birthday.toPlainDateTime({ hour: 7 });
+
+alarm.toString(); // "2024-05-10T07:00:00"
+alarm.in("Asia/Jerusalem").toString(); // "2024-05-10T07:00:00+03:00[Asia/Jerusalem]"
+```
+
+Text with an offset or a zone is read as the clock it shows, text with a `Z` is a moment and no plain value. Comparing a plain value with a date of `yuga()` is a type error: `yuga.plainDate(date)` takes its date in its own zone. `set` comes with `setters`, `until` and `since` with `duration`, and other calendars with `chronology`.
+
 ## Calendar files from Outlook
 
 Outlook and Exchange name time zones as Windows does (`TZID=Pacific Standard Time`), which `Temporal` doesn't know: such a rule is invalid, its `reason` `"unknown-zone"`. The names are a pack of their own, from CLDR, only apps that import it pay for it (about 1.5 kB of brotli):

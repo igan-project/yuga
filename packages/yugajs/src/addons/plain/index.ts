@@ -775,14 +775,6 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         };
       }
 
-      try {
-        // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-        if (process.env.NODE_ENV !== "production")
-          prototype[Symbol.for("nodejs.util.inspect.custom")] = function (this: PlainValue) {
-            return `${isDate ? "PlainDate" : "PlainDateTime"}<${this.toString()}>`;
-          };
-      } catch {}
-
       return PlainValue;
     };
 
