@@ -1756,6 +1756,12 @@ declare namespace yuga {
     Recurrence: F extends { recurrence: (...args: never[]) => infer R }
       ? Exclude<R, InvalidBrand>
       : never;
+    PlainDate: F extends { plainDate: (...args: never[]) => infer R }
+      ? Exclude<R, InvalidBrand>
+      : never;
+    PlainDateTime: F extends { plainDateTime: (...args: never[]) => infer R }
+      ? Exclude<R, InvalidBrand>
+      : never;
   };
 
   /**

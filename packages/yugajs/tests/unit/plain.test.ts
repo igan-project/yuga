@@ -136,7 +136,7 @@ describe("plainDate and plainDateTime against Temporal", () => {
       const method = isAdd ? "add" : "subtract";
 
       expect(value[method](by).toString()).toBe(temporal[method](by).toString());
-      expect(value[method](calendared.duration(by)).toString()).toBe(
+      expect(value[method](calendared.duration(by).or(null)!).toString()).toBe(
         temporal[method](by).toString()
       );
       expect(value[method](Temporal.Duration.from(by)).toString()).toBe(
@@ -423,8 +423,8 @@ describe("values", () => {
     expect(
       yuga
         .plainDate(day)
-        .or(null)
-        ?.until(later, <never>{ largestUnit: "hour" })
+        .or(null)!
+        .until(<never>later, <never>{ largestUnit: "hour" })
         .isValid()
     ).toBe(false);
   });

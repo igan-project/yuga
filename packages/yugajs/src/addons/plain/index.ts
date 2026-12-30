@@ -70,17 +70,23 @@ declare module "yugajs" {
     };
 
     /**
-     * What `plainDate` and `plainDateTime` both have. `Self` is the value, `Other` what its
-     * comparisons take, `Unit` its units.
+     * What `plainDate` and `plainDateTime` both have. `Self` is the value, `Base` it with no
+     * addons, `Other` what its comparisons take, `Unit` its units.
      */
-    export interface PlainValue<Self, Other, Unit, Ids extends string> extends Checkable<Self> {
+    export interface PlainValue<
+      Self,
+      Base,
+      Other,
+      Unit,
+      Ids extends string,
+    > extends Checkable<Base> {
       /**
        * In types only: a value of a factory with more addons is assignable to the type of one with
        * fewer, and not the other way.
        */
       readonly $ids?: { [Key in Ids]: true };
       // NOTE: In types only: keeps a plain value from being read as an object of units (`inputs`).
-      readonly WEEK?: { readonly [plainKind]: true };
+      readonly YEARS?: { readonly [plainKind]: true };
 
       readonly year: number;
       /**
@@ -195,12 +201,14 @@ declare module "yugajs" {
      * What a `PlainDate` compares with: another one, or input that is read as one.
      */
     export type PlainDateInput<Ids extends string = never> =
+      | PlainDate
       | PlainDate<Ids>
       | string
       | PlainDateParts
       | Temporal.PlainDate;
 
     export type PlainDateTimeInput<Ids extends string = never> =
+      | PlainDateTime
       | PlainDateTime<Ids>
       | string
       | PlainDateTimeParts
@@ -208,6 +216,7 @@ declare module "yugajs" {
 
     export interface PlainDateMembers<Ids extends string = never> extends PlainValue<
       PlainDate<Ids>,
+      yuga.PlainDate,
       PlainDateInput<Ids>,
       PlainDateUnit,
       Ids
@@ -261,6 +270,7 @@ declare module "yugajs" {
 
     export interface PlainDateTimeMembers<Ids extends string = never> extends PlainValue<
       PlainDateTime<Ids>,
+      yuga.PlainDateTime,
       PlainDateTimeInput<Ids>,
       yuga.Unit,
       Ids
@@ -330,27 +340,27 @@ declare module "yugajs" {
            * @example
            *   yuga.plainDate("2024-05-10").or(null)?.add(1, "month").toString(); // "2024-06-10"
            */
-          plainDate: {
-            (
-              value:
-                | yuga.Yuga<Ids>
-                | yuga.Yuga
-                | PlainDate<Ids>
-                | PlainDateTime<Ids>
-                | Temporal.PlainDate
-                | Temporal.PlainDateTime
-                | Temporal.ZonedDateTime
-            ): PlainDate<Ids>;
-            (
-              value:
-                | string
-                | PlainDateParts
-                | null
-                | Yuga.Unchecked<Ids>
-                | PlainDate.Unchecked<Ids>
-                | PlainDateTime.Unchecked<Ids>
-            ): PlainDate.Unchecked<Ids>;
-          };
+          plainDate(
+            value:
+              | yuga.Yuga<Ids>
+              | yuga.Yuga
+              | PlainDate
+              | PlainDateTime
+              | PlainDate<Ids>
+              | PlainDateTime<Ids>
+              | Temporal.PlainDate
+              | Temporal.PlainDateTime
+              | Temporal.ZonedDateTime
+          ): PlainDate<Ids>;
+          plainDate(
+            value:
+              | string
+              | PlainDateParts
+              | null
+              | Yuga.Unchecked<Ids>
+              | PlainDate.Unchecked<Ids>
+              | PlainDateTime.Unchecked<Ids>
+          ): PlainDate.Unchecked<Ids>;
           /**
            * A date and time without a zone, such as "Dec 31, 23:59". Reads the same as `plainDate`,
            * a date is at midnight.
@@ -359,27 +369,27 @@ declare module "yugajs" {
            *   yuga.plainDateTime("2024-12-31 23:59").or(null)?.in("Asia/Tokyo").toString();
            *   // "2024-12-31T23:59:00+09:00[Asia/Tokyo]"
            */
-          plainDateTime: {
-            (
-              value:
-                | yuga.Yuga<Ids>
-                | yuga.Yuga
-                | PlainDate<Ids>
-                | PlainDateTime<Ids>
-                | Temporal.PlainDate
-                | Temporal.PlainDateTime
-                | Temporal.ZonedDateTime
-            ): PlainDateTime<Ids>;
-            (
-              value:
-                | string
-                | PlainDateTimeParts
-                | null
-                | Yuga.Unchecked<Ids>
-                | PlainDate.Unchecked<Ids>
-                | PlainDateTime.Unchecked<Ids>
-            ): PlainDateTime.Unchecked<Ids>;
-          };
+          plainDateTime(
+            value:
+              | yuga.Yuga<Ids>
+              | yuga.Yuga
+              | PlainDate
+              | PlainDateTime
+              | PlainDate<Ids>
+              | PlainDateTime<Ids>
+              | Temporal.PlainDate
+              | Temporal.PlainDateTime
+              | Temporal.ZonedDateTime
+          ): PlainDateTime<Ids>;
+          plainDateTime(
+            value:
+              | string
+              | PlainDateTimeParts
+              | null
+              | Yuga.Unchecked<Ids>
+              | PlainDate.Unchecked<Ids>
+              | PlainDateTime.Unchecked<Ids>
+          ): PlainDateTime.Unchecked<Ids>;
         };
       };
     }
@@ -561,7 +571,8 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
     const make = (kind: "date" | "date-time") => {
       const isDate = kind === "date";
 
-      class Value implements Plain {
+      class PlainValue implements Plain {
+        declare or: yuga.ValueClass<yuga.PlainDate, yuga.PlainDate.Reason>["or"];
         declare readonly $plain: Kind;
         declare readonly $u: Dated;
 
@@ -580,13 +591,13 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         isValid(): boolean {
           return this.$u.$v;
         }
-        add(value: number | object, unit?: yuga.Unit): Value {
+        add(value: number | object, unit?: yuga.Unit): PlainValue {
           return this.$move("add", value, unit);
         }
-        subtract(value: number | object, unit?: yuga.Unit): Value {
+        subtract(value: number | object, unit?: yuga.Unit): PlainValue {
           return this.$move("subtract", value, unit);
         }
-        $move(method: "add" | "subtract", value: number | object, unit?: yuga.Unit): Value {
+        $move(method: "add" | "subtract", value: number | object, unit?: yuga.Unit): PlainValue {
           const u = this.$u;
           const move = (on: yuga.Yuga, amount: number | object, of?: yuga.Unit): yuga.Yuga =>
             call(on, method, amount, of!);
@@ -594,8 +605,8 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
           if (typeof value === "object" && value !== null) {
             const duration = dates.duration?.(<yuga.DurationInput>value);
 
-            if (!duration?.isValid()) return new Value(move(u, NaN));
-            if (!isDate) return new Value(move(u, duration));
+            if (!duration?.isValid()) return new PlainValue(move(u, NaN));
+            if (!isDate) return new PlainValue(move(u, duration));
 
             // NOTE: As Temporal: the whole days of the time, and of a fraction, rounded toward zero.
             const { $d, $e } = <{ $d: Parts; $e?: Parts }>(<object>duration);
@@ -624,15 +635,15 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
               d: Math.trunc(d) + Math.trunc(rest),
             });
 
-            return new Value(move(u, whole));
+            return new PlainValue(move(u, whole));
           }
 
-          if (!isDate) return new Value(move(u, value, unit));
+          if (!isDate) return new PlainValue(move(u, value, unit));
 
           let short = shortUnit(unit) ?? "";
           let amount = toNumber(value);
 
-          if (dateUnits[short] === undefined) return new Value(move(u, NaN));
+          if (dateUnits[short] === undefined) return new PlainValue(move(u, NaN));
 
           if (short === "q") {
             amount *= 3;
@@ -642,15 +653,15 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
           const whole = Math.trunc(amount);
           const days = Math.trunc((amount - whole) * dateUnits[short]!);
 
-          return new Value(move(move(u, whole, <yuga.Unit>short), days, "d"));
+          return new PlainValue(move(move(u, whole, <yuga.Unit>short), days, "d"));
         }
-        set(first: string | object, ...rest: (number | object)[]): Value {
+        set(first: string | object, ...rest: (number | object)[]): PlainValue {
           const units = typeof first === "string" ? [first] : Object.keys(Object(first));
           // NOTE: A date has no time to set.
           const isTime =
             isDate && units.some((unit) => /^(h|m|s|ms|us|ns)$/.test(shortUnit(unit) ?? ""));
 
-          return new Value(
+          return new PlainValue(
             isTime ? call(this.$u, "add", NaN) : call(this.$u, "set", first, ...rest)
           );
         }
@@ -661,7 +672,7 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
             factory.isYuga(<yuga.Parsable>other) ||
             tagOf(other) === (isDate ? "Temporal.PlainDateTime" : "Temporal.PlainDate")
             ? invalid(-1)
-            : new Value(read(other)).$u;
+            : new PlainValue(read(other)).$u;
         }
         equals(other: Source): boolean {
           const of = this.$other(other);
@@ -684,9 +695,12 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
             largestUnit = /^(year|month|week)/.test(smallestUnit) ? smallestUnit : "day";
           }
 
-          return isDate && /^(hour|min|sec|milli|micro|nano)/.test(largestUnit + smallestUnit)
+          // NOTE: An invalid value's own reason, whatever the other one is.
+          const of = this.$u.$v ? this.$other(other) : this.$u;
+
+          return isDate && /(hour|min|sec|milli|micro|nano)/.test(largestUnit + smallestUnit)
             ? dates.duration(<number>NaN)
-            : call(this.$u, name, this.$other(other), { ...options, largestUnit });
+            : call(this.$u, name, of, { ...options, largestUnit });
         }
         until(other: Source, options?: yuga.DifferenceOptions): yuga.Duration.Unchecked {
           return this.$between("until", other, options);
@@ -716,10 +730,10 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         toJSON(): string | null {
           return this.$u.$v ? this.toString() : null;
         }
-        toPlainDate(): Value {
+        toPlainDate(): PlainValue {
           return new PlainDate(at(this.$u.$e, this.$u));
         }
-        toPlainDateTime(time?: object): Value {
+        toPlainDateTime(time?: object): PlainValue {
           const value = new PlainDateTime(at(this.$u.$e, this.$u));
 
           if (!time || !this.$u.$v) return value;
@@ -730,28 +744,33 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         }
       }
 
-      const prototype = <Record<string | symbol, Kind | Function>>(<object>Value.prototype);
+      // NOTE: One class for each kind, named for it.
+      Object.defineProperty(PlainValue, "name", { value: isDate ? "PlainDate" : "PlainDateTime" });
+
+      const prototype = <Record<string | symbol, Kind | Function>>(<object>PlainValue.prototype);
 
       prototype["$plain"] = kind;
-      prototype["or"] = function (this: Value, fallback: Value | null): Value | null {
-        return this.$u.$v ? this : fallback;
-      };
+      prototype["or"] = <yuga.ContractOr<PlainValue, yuga.PlainDate, yuga.PlainDate.Reason>>(
+        (<object>function (this: PlainValue, fallback: PlainValue | null): PlainValue | null {
+          return this.$u.$v ? this : fallback;
+        })
+      );
       // NOTE: `<` and `>` compare the wall clocks (`valueOf` isn't in the types), text is text.
-      prototype[Symbol.toPrimitive] = function (this: Value, hint: string): number | string {
+      prototype[Symbol.toPrimitive] = function (this: PlainValue, hint: string): number | string {
         return hint === "number" ? this.$u.$e : this.toString();
       };
 
       for (const name of isDate ? getters : [...getters, ...timeGetters]) {
         Object.defineProperty(prototype, name, {
           configurable: true,
-          get(this: Value): number | string {
+          get(this: PlainValue): number | string {
             return (<Record<string, number | string>>(<object>this.$u))[name]!;
           },
         });
       }
 
       for (const name of comparisons) {
-        prototype[name] = function (this: Value, other: Source, unit?: yuga.Unit): boolean {
+        prototype[name] = function (this: PlainValue, other: Source, unit?: yuga.Unit): boolean {
           return !(isDate && isTimeUnit(unit)) && call(this.$u, name, this.$other(other), unit!);
         };
       }
@@ -759,12 +778,12 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
       try {
         // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
         if (process.env.NODE_ENV !== "production")
-          prototype[Symbol.for("nodejs.util.inspect.custom")] = function (this: Value) {
+          prototype[Symbol.for("nodejs.util.inspect.custom")] = function (this: PlainValue) {
             return `${isDate ? "PlainDate" : "PlainDateTime"}<${this.toString()}>`;
           };
       } catch {}
 
-      return Value;
+      return PlainValue;
     };
 
     const PlainDate = make("date");
