@@ -5,6 +5,7 @@ import { diff } from "yugajs/addons/diff";
 import { duration } from "yugajs/addons/duration";
 import { format as formatAddon } from "yugajs/addons/format";
 import { cldrText, intlName } from "../locales/intl-name.js";
+import { cached } from "../../shared/formatters.js";
 import { takePacks } from "../../shared/packs.js";
 import { difference, patternText, thinOf } from "./range.js";
 import { utcOffsetOf } from "../../shared/utc-offset.js";
@@ -1342,26 +1343,6 @@ try {
 const primitives = new Set(["boolean", "number", "string", "undefined"]);
 
 /**
- * The formatters of `formatRange`, by locale, time zone and options, at most 1000.
- */
-const formats = new Map<string, Intl.DateTimeFormat>();
-
-/**
- * The formatter of a key, made by `make` the first time.
- */
-const cached = (key: string, make: () => Intl.DateTimeFormat): Intl.DateTimeFormat => {
-  let format = formats.get(key);
-
-  if (!format) {
-    format = make();
-    if (formats.size > 999) formats.clear();
-    formats.set(key, format);
-  }
-
-  return format;
-};
-
-/**
  * The formatter of `formatRange` in the locale and time zone of an instance, in English (the
  * built-in locale) when `Intl` has no data for the locale's name (a custom locale's, see
  * `yuga.$.intlName`).
@@ -1385,12 +1366,9 @@ const formatter = (
     const timeZone = $z ?? factory.tz.guess();
     const key = `${intl()} ${$k} ${timeZone}`;
 
-    return (
-      formats.get(key) ??
-      cached(
-        key,
-        () => new Intl.DateTimeFormat(intlName(intl()), settingsOf($k, timeZone, options))
-      )
+    return cached(
+      key,
+      () => new Intl.DateTimeFormat(intlName(intl()), settingsOf($k, timeZone, options))
     );
   }
 
