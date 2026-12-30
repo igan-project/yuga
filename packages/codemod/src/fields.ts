@@ -123,6 +123,10 @@ export interface FieldsContext {
    */
   ofYugajs: ReadonlySet<object>;
   change: () => void;
+  /**
+   * No module is written: yuga has none of `setters`, what `set()` and `utcOffset()` come from.
+   */
+  bare: boolean;
 }
 
 const nameOf = (node: Loose): string | undefined =>
@@ -180,6 +184,9 @@ const isName = (path: ASTPath<Node>): boolean => {
         !parent.computed;
 };
 
+const needsSetters =
+  'needs set() here, of the setters addon (yuga.with(setters), from "yugajs/addons"): rewrite this call.';
+
 export const rewriteFields = ({
   j,
   root,
@@ -191,6 +198,7 @@ export const rewriteFields = ({
   objectInput,
   ofYugajs,
   change,
+  bare,
 }: FieldsContext): void => {
   const literal = (value: number): Loose =>
     value < 0 ? j.unaryExpression("-", j.numericLiteral(-value)) : j.numericLiteral(value);
@@ -202,8 +210,12 @@ export const rewriteFields = ({
   };
   const call = (object: Loose, method: string, ...args: Loose[]): Loose =>
     j.callExpression(j.memberExpression(object, j.identifier(method)), args);
-  const set = (object: Loose, unit: string, value: Loose): Loose =>
-    call(object, "set", j.stringLiteral(unit), value);
+  // NOTE: How many `set()` calls were written, of those a bare yuga can't have.
+  let written = 0;
+  const set = (object: Loose, unit: string, value: Loose): Loose => {
+    written++;
+    return call(object, "set", j.stringLiteral(unit), value);
+  };
 
   /**
    * Whether `node` is a duration: made by `dayjs.duration`, or typed as one.
@@ -1029,6 +1041,12 @@ export const rewriteFields = ({
       put(path, callee);
       continue;
     }
+    // NOTE: `isoWeeksInYear()` is read through `set()`.
+    const sets = (dated && method === "utcOffset") || method === "isoWeeksInYear";
+    if (bare && dated && args.length === 0 && sets) {
+      flag(path, "field-set", `${method}() ${needsSetters}`);
+      continue;
+    }
     if (dated && args.length === 0 && method === "utcOffset") {
       // NOTE: yugajs's `offset` is text: the minutes are how far the wall-clock time, read as UTC, is.
       if (isPure(object) && !optional) {
@@ -1081,8 +1099,11 @@ export const rewriteFields = ({
       put(path, getter(callee, name));
       continue;
     }
+    const before = written;
     const next = setter(path, object, name, values[0]);
-    if (next !== undefined) {
+    if (bare && next !== undefined && written > before) {
+      flag(path, "field-set", `${method}() ${needsSetters}`);
+    } else if (next !== undefined) {
       put(path, next);
     }
   }

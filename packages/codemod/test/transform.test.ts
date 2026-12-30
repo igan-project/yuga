@@ -3071,3 +3071,53 @@ describe("a Yuga the file imports from yugajs already", () => {
     }
   );
 });
+
+// NOTE: jscodeshift run on the transform alone gives no module and no `collect`.
+describe("without a configured module, nothing is written that a bare yuga throws on", () => {
+  const source = `import dayjs from "dayjs";
+const d = dayjs(0);
+export const out = [
+  \`\${d}\`,
+  String(d),
+  d.toString(),
+  d.toLocaleString(),
+  d.toLocaleString("x"),
+  "".concat(d),
+  d.toJSON(),
+  JSON.stringify({ d }),
+  d.month(),
+  d.month(3),
+  d.date(2),
+  d.quarter(2),
+  d.day(1),
+  d.day(),
+  d.isoWeekday(),
+  d.isoWeeksInYear(),
+  d.utcOffset(),
+  dayjs({ year: 2024, month: 1 }),
+  d.add({ days: 1 }),
+  d.isValid(),
+  dayjs.isDayjs(d),
+];
+`;
+
+  test("the calls it writes are yugajs's own", async () => {
+    // NOTE: The built library: this package doesn't depend on it, and doesn't check its types.
+    const library = new URL("../../yugajs/dist/index.js", import.meta.url).href;
+    const { yuga } = await import(library);
+    const output = migrate(source, "file.ts", {});
+    const bareCode = output.replaceAll(/\/\/.*$/gm, "");
+    const calls = [...bareCode.matchAll(/\.(\w+)\??\.?\(/g)].map((match) => match[1]!);
+    const bare = yuga(0);
+    for (const name of new Set(calls)) {
+      // NOTE: What is left is the user's own call, under Day.js's name.
+      const own = source.includes(`.${name}(`);
+      const found = name in bare || name in yuga || name === "stringify";
+      expect([name, own || found]).toEqual([name, true]);
+    }
+    expect(bareCode).not.toContain("toUTCString");
+    expect(bareCode).not.toContain(".set(");
+    expect(output).toContain("yuga.with(zoneNames)");
+    expect(output).toContain("yuga.with(setters)");
+  });
+});

@@ -380,6 +380,9 @@ export default function transform(
   const root = j(file.source);
   let changed = false;
   // NOTE: Where the file imports `yuga` from: the configured module, or yugajs when there is none.
+  // NOTE: jscodeshift run on the transform alone writes no module: yuga is the bare one of yugajs, so
+  // what only an addon has gets a TODO instead of a call that would throw.
+  const bare = configured === undefined && options.collect === undefined;
   const yugaSource =
     configured === undefined
       ? "yugajs"
@@ -2420,6 +2423,7 @@ export default function transform(
   // yugajs's already.
   if (hasDates()) {
     rewriteFields({
+      bare,
       j,
       root,
       isDate: (path, node) => isDate(path, node),
@@ -2450,6 +2454,7 @@ export default function transform(
       isYugajs,
       flag: (path, code, message) => flag(path, code, message, diffs),
       zoneNames: (line) => need("zoneNames", line),
+      bare,
       change: () => {
         changed = true;
       },

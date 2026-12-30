@@ -317,8 +317,8 @@ npm install --save-dev @yugajs/codemod
 npx jscodeshift -t node_modules/@yugajs/codemod/dist/transform.js --parser=tsx --extensions=js,jsx,ts,tsx src
 ```
 
-This way no module is written: the imports come from `yugajs`, without any addon. Prefer
-`npx @yugajs/codemod`.
+This way no module is written: the imports come from `yugajs`, without any addon. What needs one, such as `toUTCString()` or `set()`, gets a
+TODO naming it instead. Prefer `npx @yugajs/codemod`.
 
 <br>
 

@@ -19,7 +19,8 @@ export interface Result {
 export const run = (
   source: string,
   path = "file.ts",
-  options: { module?: string; collect?: Install[] } = {}
+  // NOTE: As the codemod runs it. `{}` is jscodeshift on the transform alone: no module is written.
+  options: { module?: string; collect?: Install[] } = { collect: [] }
 ): Result => {
   const j = jscodeshift.withParser("tsx");
   const reports: string[] = [];
@@ -40,7 +41,9 @@ export const run = (
     const second = transform(
       { path, source: output },
       { jscodeshift: j, j, stats: () => {}, report: () => {} },
-      { module: options.module }
+      options.module === undefined && options.collect === undefined
+        ? {}
+        : { module: options.module, collect: [] }
     );
     expect(second ?? output).toBe(output);
   }

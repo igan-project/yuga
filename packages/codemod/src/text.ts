@@ -23,6 +23,10 @@ export interface TextContext {
   isYugajs: (node: Loose) => boolean;
   flag: (path: ASTPath<Node>, code: string, message: string) => void;
   zoneNames: (line: number) => void;
+  /**
+   * No module is written: yuga has no `toUTCString()`.
+   */
+  bare: boolean;
   change: () => void;
   /**
    * A value written as text or JSON that may be a date the file doesn't show, or a date that goes
@@ -33,7 +37,7 @@ export interface TextContext {
 
 const json =
   "Day.js writes a date in JSON as toISOString() (null when invalid), yugajs as its local time with the zone";
-const text = "a date as text is Day.js's toUTCString(), yugajs's is its local time with the zone";
+const asText = "a date as text is Day.js's toUTCString(), yugajs's is its local time with the zone";
 
 const isMember = (node: Loose): boolean =>
   (node?.type === "MemberExpression" || node?.type === "OptionalMemberExpression") &&
@@ -92,6 +96,9 @@ const replace = (holder: Loose, key: string | number, next: Loose): void => {
  */
 export const rewriteText = (context: TextContext): void => {
   const { j, root, values, isFactory, flag, change, untold } = context;
+  const text = context.bare
+    ? `${asText}: toUTCString() needs the zoneNames addon (yuga.with(zoneNames), from "yugajs/addons")`
+    : asText;
 
   /**
    * Notes a value that nothing shows to be a date, or not to be one.
@@ -203,7 +210,7 @@ export const rewriteText = (context: TextContext): void => {
       if (callee.type === "Identifier" && callee.name === "String" && args.length === 1) {
         const [date] = args;
         const value = values.possible(path, date);
-        if (surely(value)) {
+        if (!context.bare && surely(value)) {
           path.replace(utcText(lineOf(node), date));
         } else if (value.date) {
           flag(path, "date-text", `${text}: call toUTCString() here.`);
@@ -259,6 +266,10 @@ export const rewriteText = (context: TextContext): void => {
           );
           return;
         }
+        if (context.bare) {
+          flag(path, "date-text", `${text}: call toUTCString() here.`);
+          return;
+        }
         node.arguments = [];
         property.name = "toUTCString";
         context.zoneNames(lineOf(node));
@@ -269,7 +280,9 @@ export const rewriteText = (context: TextContext): void => {
         return;
       }
       if (name === "toString") {
-        if (date) {
+        if (date && context.bare) {
+          flag(path, "to-string", `${text}: call toUTCString() here.`);
+        } else if (date) {
           property.name = "toUTCString";
           context.zoneNames(lineOf(node));
           change();
@@ -308,7 +321,7 @@ export const rewriteText = (context: TextContext): void => {
    */
   function written(path: ASTPath<Node>, holder: Loose, key: string | number, node: Loose): void {
     const value = values.possible(path, node);
-    if (surely(value)) {
+    if (!context.bare && surely(value)) {
       holder[key] = utcText(lineOf(node), node);
     } else if (value.date) {
       flag(path, "date-text", `${text}: call toUTCString() here.`);
@@ -512,7 +525,7 @@ export const rewriteText = (context: TextContext): void => {
     const node = path.node as Loose;
     node.expressions.forEach((date: Loose, index: number) => {
       const value = values.possible(path, date);
-      if (surely(value)) {
+      if (!context.bare && surely(value)) {
         node.expressions[index] = utcText(lineOf(node), date);
       } else if (value.date) {
         flag(path, "date-text", `${text}: call toUTCString() here.`);
