@@ -5,7 +5,8 @@ import { offsetString } from "../../text.js";
  * Temporal's choices for a wall clock that a time zone skips (a spring forward) or repeats (a fall
  * back):
  *
- * - `"compatible"` (the default): the earlier of a repeated time, and a skipped time moves forward.
+ * - `"compatible"` (the default): the earlier of a repeated time, and a skipped time moves forward. A
+ *   strict format refuses a skipped time unless the choice is given.
  * - `"earlier"`: the earlier of a repeated time, and a skipped time moves back by the gap.
  * - `"later"`: the later of a repeated time, and a skipped time moves forward by the gap.
  * - `"reject"`: an invalid instance, whose `reason` is `"skipped-time"` or `"repeated-time"`.
@@ -24,8 +25,8 @@ declare module "yugajs" {
           /**
            * The moment of a wall clock that the time zone skips or repeats, see `Disambiguation`.
            * Moments (numbers, dates, instants, text with an offset) have one already, it changes
-           * nothing for them. It is read with the value only: setters and other later changes are
-           * "compatible", and text only `Date` reads is in the system's time zone, as without it.
+           * nothing for them. It is read with the value only: setters and other later changes work
+           * as without it, and text only `Date` reads is in the system's time zone.
            *
            * @example
            *   yuga("2026-11-01 01:30", { zone: "America/New_York", disambiguation: "later" });
