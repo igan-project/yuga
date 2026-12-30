@@ -1,11 +1,15 @@
-// cspell:ignore Kwajalein Sitka
+// cspell:ignore Kwajalein Sitka Kiritimati Pago
+import { rfc2822 } from "@/addons/rfc2822/index.js";
+import { lenientParse } from "@/addons/lenient-parse/index.js";
+import { preParsePostFormat } from "@/addons/pre-parse-post-format/index.js";
+import { periods } from "@/addons/periods/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { disambiguation, type Disambiguation } from "@/addons/disambiguation/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { iso } from "@/addons/iso/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { yuga as core, type yuga as yugaType } from "@/index.js";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const yuga = core.with(disambiguation);
 const MODES = ["compatible", "earlier", "later", "reject"] as const;
@@ -212,14 +216,6 @@ describe("disambiguation", () => {
       expect(result(read)).toBe(later);
 
     expect(all(<never>[], { disambiguation: "reject" }).isValid()).toBe(true);
-    expect(
-      all("2026-03-08 02:30", {
-        ...options,
-        format: "YYYY-MM-DD HH:mm",
-        strict: true,
-        disambiguation: "reject",
-      }).isValid()
-    ).toBe(false);
   });
 
   it("should ignore a choice that isn't one", () => {
@@ -231,6 +227,145 @@ describe("disambiguation", () => {
   it("should leave factories without it as they were", () => {
     expect(core("2026-11-01 01:30", <never>{ zone: NY, disambiguation: "later" }).valueOf()).toBe(
       Date.parse("2026-11-01T05:30:00Z")
+    );
+  });
+
+  describe("with a time without its date", () => {
+    afterEach(() => vi.useRealTimers());
+
+    const all = core.with(disambiguation, customParseFormat, inputs);
+
+    it.each([
+      ["2026-10-04T15:00:00Z", "Australia/Sydney", 2, "2026-10-05"],
+      ["2026-10-03T13:59:59Z", "Australia/Sydney", 2, "2026-10-03"],
+      ["2026-10-03T14:00:00Z", "Australia/Sydney", 2, "2026-10-04"],
+      ["2026-04-04T13:30:00Z", "Australia/Sydney", 2, "2026-04-05"],
+      ["2026-11-02T01:00:00Z", NY, 1, "2026-11-01"],
+      ["2026-03-09T01:00:00Z", NY, 2, "2026-03-08"],
+      ["2026-09-26T13:30:00Z", "Pacific/Chatham", 3, "2026-09-27"],
+      ["2026-09-26T09:00:00Z", "Pacific/Kiritimati", 2, "2026-09-26"],
+      ["2026-05-01T23:30:00Z", "Pacific/Pago_Pago", 2, "2026-05-01"],
+    ])("at %s in %s should be today's there", (now, zone, hour, date) => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+
+      const wall = `${date}T0${hour}:30`;
+      const time = `0${hour}:30`;
+
+      for (const mode of MODES) {
+        const options = { zone, disambiguation: mode };
+
+        for (const read of [
+          all(<never>{ hour, minute: 30 }, options),
+          all(time, { ...options, format: "HH:mm" }),
+          all(time, { ...options, format: "HH:mm", strict: true }),
+        ]) {
+          const expected = oracle(wall, zone, mode);
+          const skipped = oracle(wall, zone, "reject") === "skipped-time";
+
+          // NOTE: Without a choice a strict format refuses a skipped time.
+          expect([mode, result(read)]).toEqual([mode, expected]);
+          expect(
+            skipped ||
+              result(read) === all(time, { zone, format: "HH:mm" }).valueOf() ||
+              mode !== "compatible"
+          ).toBe(true);
+        }
+      }
+    });
+  });
+
+  it("should apply to annotated week dates and rewritten text", () => {
+    const all = core.with(disambiguation, iso, preParsePostFormat, locales);
+    const later = Date.parse("2026-11-01T06:30:00Z");
+
+    for (const text of ["2026-W44-7T01:30[America/New_York]", "2026-305T01:30[America/New_York]"]) {
+      expect(result(all(text, { disambiguation: "later" }))).toBe(later);
+      expect(result(all(text, { zone: "Asia/Tokyo", disambiguation: "reject" }))).toBe(
+        "repeated-time"
+      );
+    }
+
+    all.define({
+      locales: { "x-digits": <never>{ preparse: (text: string) => text.replaceAll("!", "1") } },
+    });
+
+    expect(
+      result(
+        all("2026-!!-0! 0!:30[America/New_York]", { locale: "x-digits", disambiguation: "reject" })
+      )
+    ).toBe("repeated-time");
+    expect(
+      result(all("2026-!!-0! 0!:30", { locale: "x-digits", zone: NY, disambiguation: "later" }))
+    ).toBe(later);
+  });
+
+  it.each([
+    "Nov 1, 2026 01:30",
+    "Sun, 01 Nov 2026 01:30:00",
+    "Mar 8, 2026 02:30",
+    "Mar 8, 2026 03:30",
+    "May 1, 2026 01:30",
+    "Nov 1, 2026 01:30 EST",
+    "Nov 1, 2026 01:30 -0400",
+    "Nov 1, 2026 01:30 GMT-4",
+    "Nov 1, 2026 01:30 Z",
+  ])("should apply to %s, which only `Date` reads, in the system's zone", (text) => {
+    const zone = yuga.tz.guess();
+    const all = core.with(disambiguation, rfc2822, lenientParse);
+    const own = /EST|-0400|GMT|Z$/.test(text);
+    const wall = new Date(`${text} UTC`).toISOString().slice(0, -1);
+
+    for (const read of [all])
+      for (const mode of MODES)
+        expect([mode, result(read(text, { zone: NY, disambiguation: mode }))]).toEqual([
+          mode,
+          own || mode === "compatible"
+            ? result(read(text, { zone: NY }))
+            : oracle(wall, zone, mode),
+        ]);
+  });
+
+  it("should apply a choice to a strict format on a skipped time", () => {
+    const all = core.with(disambiguation, customParseFormat);
+    const options = { zone: NY, format: "YYYY-MM-DD HH:mm", strict: true } as const;
+
+    for (const mode of MODES)
+      expect(result(all("2026-03-08 02:30", { ...options, disambiguation: mode }))).toBe(
+        oracle("2026-03-08T02:30", NY, mode)
+      );
+
+    expect(result(all("2026-03-08 02:30", options))).toBe("unreadable");
+    expect(result(all("2026-02-30 02:30", { ...options, disambiguation: "later" }))).toBe(
+      "unreadable"
+    );
+  });
+
+  it("should keep the reason in a factory without it", () => {
+    const rejected = yuga("2026-11-01 01:30", { zone: NY, disambiguation: "reject" });
+
+    expect(result(core(<never>rejected))).toBe("repeated-time");
+    expect(result(core.with(iso)(<never>rejected))).toBe("repeated-time");
+  });
+
+  it("should refuse a time of periods too", () => {
+    const all = core.with(disambiguation, periods);
+    const plain = Temporal.PlainDateTime.from("2026-11-01T01:30");
+
+    expect(
+      result(all.with(inputs).periods(plain, {}, { zone: NY, disambiguation: "reject" }))
+    ).toBe("repeated-time");
+  });
+
+  it("should keep a plain date time at the end of the range valid", () => {
+    const all = core.with(disambiguation, inputs);
+    const plain = Temporal.PlainDateTime.from("+275760-09-13T01:00");
+
+    expect(all(plain, { zone: "Europe/Paris", disambiguation: "later" }).isValid()).toBe(true);
+  });
+
+  it("should not throw for an unknown zone in an annotation", () => {
+    expect(result(yuga("2026-11-01T01:30[No/Zone]", { zone: NY, disambiguation: "reject" }))).toBe(
+      result(yuga("2026-11-01T01:30[No/Zone]", { zone: NY }))
     );
   });
 });
