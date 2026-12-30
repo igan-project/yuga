@@ -1,5 +1,6 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { dayOfYearSetting, settingsOf } from "../../shared/set-field.js";
+import { leapDay } from "../../internal.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -43,14 +44,10 @@ export const dayOfYear: Addon<undefined, "dayOfYear"> = defineAddon<undefined, "
         const { year, month, day } = this;
 
         // NOTE: perf, from the cached date fields, no instances or `Date`s: the days before the
-        // month plus a leap day after February. `NaN` fields (invalid) give `NaN`. The leap-year
-        // test is the same as `yugajs/addons/is-leap-year`'s (see the helper policy in
-        // `src/addons/index.ts`).
+        // month plus a leap day after February. `NaN` fields (invalid) give `NaN`.
         return (
           $.calendar.dayOfYear?.(this) ??
-          monthStart[month - 1]! +
-            day +
-            (month > 2 && ((year % 4 === 0 && year % 100 !== 0) || year % 400 === 0) ? 1 : 0)
+          monthStart[month - 1]! + day + (month > 2 ? leapDay(year) : 0)
         );
       },
     });

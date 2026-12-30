@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { pad } from "../../text.js";
 import { fieldsAt, type Writable } from "../../internal.js";
 import { propertyOf } from "../../shared/property-of.js";
 import { chronology } from "yugajs/addons/chronology";
@@ -610,7 +611,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       const own = fieldsOf(instance, calendar);
       const code = own?.monthCode;
 
-      return own ? (code ?? `M${String(instance.month).padStart(2, "0")}`) : null;
+      return own ? (code ?? `M${pad(instance.month)}`) : null;
     });
 
     hooks.names = (instance, type, style, withDay, locale) => {
@@ -642,7 +643,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       const year = own ? (Number.isInteger(own.eraYear) ? own.eraYear! : own.year) : NaN;
 
       // NOTE: The sign apart from the digits (`-0005`).
-      return (year < 0 ? "-" : "") + String(Math.abs(year)).padStart(4, "0");
+      return (year < 0 ? "-" : "") + pad(Math.abs(year), 4);
     });
 
     const inheritedDiff = previous("diff");

@@ -1,13 +1,15 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { leapDay } from "../../internal.js";
 import { format } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
-import { weekOfYear, weekYear, yearStartOf } from "../../shared/week-year.js";
+import { localeWeek, weekOfYear, weekYear, yearStartOf } from "../../shared/week-year.js";
 import {
   localeDayOfWeekSetting,
   localeWeekSetting,
   settingsOf,
   weekOfYearSetting,
 } from "../../shared/set-field.js";
+import { pad } from "../../text.js";
 
 type Instance = yuga.Yuga;
 
@@ -67,8 +69,6 @@ declare module "yugajs" {
   }
 }
 
-const pad = (value: number): string => String(value).padStart(2, "0");
-
 type Id = "weeks" | "format" | "locales" | "setters";
 
 /**
@@ -85,12 +85,6 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * The first day of the week of an instance's locale (0 is Sunday).
      */
     const weekStartOf = (instance: Instance): number => $.weekStart($.localeOf(instance));
-
-    /**
-     * The week of the year of an instance in a locale's weeks (its `weekStart` and `yearStart`).
-     */
-    const localeWeek = (instance: Instance, locale: yuga.Locale): number =>
-      weekOfYear(instance, $.weekStart(locale), yearStartOf(locale));
 
     /**
      * Parses `w` and `ww`: the date of the format moves to that week of the year, in the locale's
@@ -115,7 +109,7 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
     ): void => {
       const week = +raw;
       const weekOn = (date: number): number =>
-        localeWeek(factory.utc(epochOf(config, [wall[0]!, wall[1]!, date])), locale);
+        localeWeek($, factory.utc(epochOf(config, [wall[0]!, wall[1]!, date])), locale);
 
       if (read[2] !== undefined) {
         if (weekOn(wall[2]!) !== week) wall[2] = NaN;
@@ -144,8 +138,8 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // NOTE: Any order, tokens are read longest first (`ww` before `w`).
     const parseTokens = ($.parseTokens ??= {});
 
-    $.formatToken("w", localeWeek);
-    $.formatToken("ww", (instance, locale) => pad(localeWeek(instance, locale)));
+    $.formatToken("w", (instance, locale) => localeWeek($, instance, locale));
+    $.formatToken("ww", (instance, locale) => pad(localeWeek($, instance, locale)));
     // NOTE: Not `weekOfYear`: periods' is the week of the custom year, `W` stays the ISO week.
     $.formatToken("W", (instance) => weekOfYear(instance, 1, 4));
     $.formatToken("WW", (instance) => pad(weekOfYear(instance, 1, 4)));
@@ -184,14 +178,10 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const last = end.getUTCDay();
 
       // NOTE: A year has 53 ISO weeks when it ends on a Thursday, or on a Friday in a leap year.
-      return year !== year
-        ? NaN
-        : last === 4 || (last === 5 && !(year % 4) && (year % 100 || !(year % 400)))
-          ? 53
-          : 52;
+      return year !== year ? NaN : last === 4 || (last === 5 && leapDay(year)) ? 53 : 52;
     });
 
-    field("localeWeek", (instance) => localeWeek(instance, $.localeOf(instance)));
+    field("localeWeek", (instance) => localeWeek($, instance, $.localeOf(instance)));
 
     field("localeWeekYear", (instance) => {
       const locale = $.localeOf(instance);

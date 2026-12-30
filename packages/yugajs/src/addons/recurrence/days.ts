@@ -1,6 +1,7 @@
-// NOTE: Hinnant's day numbers of `yugajs/addons/recurrence`, a module of their own (not an entry
-// point, bundled into the entry) so `tests/unit/duplicated-helpers.test.ts` can pin them against
-// `yugajs/addons/chronology`'s copy without exporting them from the addon.
+// NOTE: The day arithmetic of `yugajs/addons/recurrence`, months 0-indexed, over the day numbers of
+// `src/shared/days.ts`.
+
+import { dayOf, isoOf } from "../../shared/days.js";
 
 /**
  * The remainder of a division, of the sign of the divisor.
@@ -10,54 +11,17 @@ export const mod = (value: number, divisor: number): number =>
 
 /**
  * The days since the Unix Epoch of a date (the month 0-indexed, it may overflow into the year).
- *
- * NOTE: perf, integer arithmetic rather than `Date` (and its reading of years 0-99): years start in
- * March (the leap day last), in 400-year eras of 146,097 days. The same as `dayOf` of
- * `yugajs/addons/chronology` (Hinnant's `days_from_civil`) (`tests/unit/duplicated-helpers.test.ts`
- * pins the copies).
  */
-export const dayNumber = (year: number, month: number, date: number): number => {
-  year += Math.floor(month / 12);
-  month = mod(month, 12);
-
-  const y = year - +(month < 2);
-  const era = Math.floor(y / 400);
-  const yearOfEra = y - era * 400;
-
-  return (
-    era * 146097 +
-    yearOfEra * 365 +
-    Math.floor(yearOfEra / 4) -
-    Math.floor(yearOfEra / 100) +
-    Math.floor((153 * (month < 2 ? month + 10 : month - 2) + 2) / 5) +
-    date -
-    719469
-  );
-};
+export const dayNumber = (year: number, month: number, date: number): number =>
+  dayOf(year + Math.floor(month / 12), mod(month, 12) + 1, date);
 
 /**
- * The year, month (0-indexed) and date of a day since the Unix Epoch, the reverse of `dayNumber`
- * (`civil_from_days`, the same as `isoOf` of `yugajs/addons/chronology`).
+ * The year, month (0-indexed) and date of a day since the Unix Epoch, `dayNumber` reversed.
  */
 export const dateOf = (day: number): [number, number, number] => {
-  const sinceMarch = day + 719468;
-  const era = Math.floor(sinceMarch / 146097);
-  const dayOfEra = sinceMarch - era * 146097;
-  const yearOfEra = Math.floor(
-    (dayOfEra -
-      Math.floor(dayOfEra / 1460) +
-      Math.floor(dayOfEra / 36524) -
-      Math.floor(dayOfEra / 146096)) /
-      365
-  );
-  const dayOfYear =
-    dayOfEra - 365 * yearOfEra - Math.floor(yearOfEra / 4) + Math.floor(yearOfEra / 100);
-  const marchMonth = Math.floor((5 * dayOfYear + 2) / 153);
-  const month = marchMonth < 10 ? marchMonth + 2 : marchMonth - 10;
+  const date = isoOf(day);
 
-  return [
-    yearOfEra + era * 400 + +(month < 2),
-    month,
-    dayOfYear - Math.floor((153 * marchMonth + 2) / 5) + 1,
-  ];
+  date[1]--;
+
+  return date;
 };

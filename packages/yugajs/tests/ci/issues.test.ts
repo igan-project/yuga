@@ -406,7 +406,7 @@ describe("areaOf", () => {
 });
 
 // NOTE: Excerpts of the outputs of CircleCI pipeline 2540's jobs 24382 (timed out) and 24384.
-const replay = "pnpm mutation --mutate 'src/addons/chronology/days.ts,src/locale/af.ts'";
+const replay = "pnpm mutation --mutate 'src/shared/days.ts,src/locale/af.ts'";
 const timedOut = {
   name: "mutation-1",
   url: "https://app.circleci.com/jobs/24382",
@@ -440,7 +440,7 @@ describe("mutationFailure", () => {
       survived: "120",
       minutes: 60,
       replay,
-      files: ["src/addons/chronology/days.ts", "src/locale/af.ts"],
+      files: ["src/shared/days.ts", "src/locale/af.ts"],
     });
   });
 

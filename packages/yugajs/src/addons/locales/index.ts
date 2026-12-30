@@ -5,6 +5,7 @@ import localeTags from "../../shared/locale-tags.js";
 import type { Settings } from "../../utils.js";
 import { ancestorOf, has } from "./ancestor.js";
 import { useAncestor, weekOf } from "./intl-name.js";
+import { extension } from "../../shared/locale-extension.js";
 import { takePacks, takesPack } from "../../shared/packs.js";
 import { en, lazy, locales as registry, namesInDate } from "./registry.js";
 import { hasIntlData, locale } from "./resolve.js";
@@ -254,14 +255,13 @@ let isWarned = false;
 
 // NOTE: A tag without its `-u-` extension: packs are for the words, the extension only sets options
 // (digits, calendar, hour cycle).
-const plain = (tag: string): string => tag.replace(/(-x-.*)|-u(-\w\w+)+/i, "$1");
+const plain = (tag: string): string => tag.replace(extension, "$1");
 
 /**
  * A lowercase locale tag without its calendar: every `ca` key of its `-u` extension, with or
  * without a value, and the `-u` when it had no other key (`Intl` rejects a `-u` alone).
  * `"de-u-nu-arab-ca-hebrew"` is `"de-u-nu-arab"`. The calendar of a locale is the instance's
- * chronology (`yugajs/addons/chronology` reads it with a copy of the regex of the addon), apart
- * from its language.
+ * chronology (`yugajs/addons/chronology` reads it with the same regex), apart from its language.
  *
  * NOTE: The private use part (`-x-`) matches first when it comes first, it stays as it is: its `-u`
  * isn't an extension. A `-ca` out of the `-u` extension is a region (Canada). Linear in the length
@@ -269,7 +269,7 @@ const plain = (tag: string): string => tag.replace(/(-x-.*)|-u(-\w\w+)+/i, "$1")
  */
 const withoutCalendar = (tag: string): string =>
   tag.replace(
-    /(-x-.*)|-u(-\w\w+)+/,
+    extension,
     (keys, privateUse?: string) =>
       privateUse || ((keys = keys.replace(/-ca(-\w{3,})*(?![^-])/g, "")) > "-u" ? keys : "")
   );

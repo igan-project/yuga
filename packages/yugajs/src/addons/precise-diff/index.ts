@@ -225,6 +225,9 @@ const temporalUnits: Partial<Record<yuga.Unit.Short, Temporal.DateUnit>> = {
 
 /**
  * The time of the day of a wall clock in milliseconds.
+ *
+ * NOTE: The same as `timeOf` of `yugajs/addons/bounds`: a shared module made this addon 52 B of
+ * brotli bigger and bounds 39 B.
  */
 const timeOf = (wall: number[]): number =>
   ((wall[3]! * 60 + wall[4]!) * 60 + wall[5]!) * 1e3 + wall[6]!;

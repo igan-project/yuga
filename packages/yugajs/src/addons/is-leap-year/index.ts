@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { leapDay } from "../../internal.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -30,10 +31,8 @@ export const isLeapYear: Addon<undefined, "isLeapYear"> = defineAddon<undefined,
     Class.prototype.isLeapYear = function (this: yuga.Yuga): boolean {
       const { year: y } = this;
 
-      // NOTE: The leap-year test is duplicated in `yugajs/addons/day-of-year` and in the
-      // `weeksInYear` of `yugajs/addons/weeks` (see the helper policy in `src/addons/index.ts`).
-      // Core's `leapDay` is for whole years, this one is `false` for the `NaN` of an invalid instance.
-      return $.calendar.inLeapYear?.(this) ?? ((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0);
+      // NOTE: `false` for the `NaN` year of an invalid instance, which `leapDay` counts as leap.
+      return $.calendar.inLeapYear?.(this) ?? (y === y && leapDay(y) === 1);
     };
   }
 );

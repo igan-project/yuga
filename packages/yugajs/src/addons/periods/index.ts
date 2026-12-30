@@ -1,10 +1,12 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { pad } from "../../text.js";
 import { diff } from "yugajs/addons/diff";
 import { format as formatAddon } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
 import { weekOfYear } from "../../shared/week-year.js";
 import { wallOf, fieldsAt, hasCalendar, type Writable } from "../../internal.js";
-import { dayOf, isoOf } from "./days.js";
+import { dayOf, isoOf } from "../../shared/days.js";
+import { weekdayOf } from "../../shared/weekday.js";
 import { propertyOf } from "../../shared/property-of.js";
 import { settingsOf, weekOfYearSetting } from "../../shared/set-field.js";
 
@@ -224,14 +226,14 @@ const monthStart = (p: Params, index: number): number => {
  * The calendar year that names the year that starts in a calendar year, the one it ends in.
  */
 const nameOf = (p: Params, start: number): number =>
-  isoOf(monthStart(p, start * 12 + p.first + 12) - 1)[0]!;
+  isoOf(monthStart(p, start * 12 + p.first + 12) - 1)[0];
 
 /**
  * The index of the custom month a day (days since 1970-01-01) is in.
  */
 const monthOf = (p: Params, day: number): number => {
   const [year, month] = isoOf(day);
-  const index = year! * 12 + month! - 1;
+  const index = year * 12 + month - 1;
 
   return day < monthStart(p, index) ? index - 1 : index;
 };
@@ -431,9 +433,9 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return fromWall(
         [
-          year!,
-          month! - 1,
-          date!,
+          year,
+          month - 1,
+          date,
           floor(left / 36e5),
           floor(left / 6e4) % 60,
           floor(left / 1e3) % 60,
@@ -564,7 +566,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const [y, M, D] = isoOf(start);
 
       f[10] = y!;
-      f[11] = M! - 1;
+      f[11] = M - 1;
       f[12] = D!;
       f[13] = index - floor(index / 12) * 12;
       f[MONTH] = index;
@@ -575,7 +577,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       f[4] = (floor(time / 6e4) % 60) | 0;
       f[5] = (floor(time / 1e3) % 60) | 0;
       f[6] = (time % 1e3) | 0;
-      f[7] = (((start + 4) % 7) + 7) % 7;
+      f[7] = weekdayOf(start);
 
       return f;
     });
@@ -706,7 +708,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const day = dayOf(f[10]!, f[11]! + 1, f[12]!);
       const begin = monthStart(p, f[MONTH]! - f[1]!);
       // NOTE: The weekday of the year's first day, 1970-01-01 was a Thursday.
-      const lead = (((begin + 4 - first) % 7) + 7) % 7;
+      const lead = weekdayOf(begin - first);
 
       return floor((day - begin + lead) / 7) + 1;
     };
@@ -740,7 +742,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         const value = weekOf(instance, p);
 
-        return name === "w" ? value : String(value).padStart(2, "0");
+        return name === "w" ? value : pad(value);
       });
     }
 

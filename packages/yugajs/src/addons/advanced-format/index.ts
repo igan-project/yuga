@@ -1,13 +1,8 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { pad } from "../../text.js";
 import { zoneNames } from "yugajs/addons/zone-names";
 import { format } from "yugajs/addons/format";
-import { weekOfYear, weekYear, yearStartOf } from "../../shared/week-year.js";
-
-/**
- * The week of the year in the instance's locale (`w` of `yugajs/addons/weeks`).
- */
-const localeWeek = ({ $ }: yuga.Factory, instance: yuga.Yuga, locale: yuga.Locale): number =>
-  weekOfYear(instance, $.weekStart(locale), yearStartOf(locale));
+import { localeWeek, weekYear, yearStartOf } from "../../shared/week-year.js";
 
 type Id = "advancedFormat" | "zoneNames" | "format" | "locales";
 
@@ -37,10 +32,10 @@ export const advancedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
     $.formatToken("X", ({ $e }) => Math.floor($e / 1e3));
     $.formatToken("x", ({ $e }) => $e);
     $.formatToken("k", ({ hour }) => hour || 24);
-    $.formatToken("kk", ({ hour }) => String(hour || 24).padStart(2, "0"));
+    $.formatToken("kk", ({ hour }) => pad(hour || 24));
     // NOTE: Day.js-style locales wrap ordinals in brackets (`[20th]`), the same as `Do`.
     $.formatToken("wo", (instance, locale) =>
-      String(locale.ordinal(localeWeek(factory, instance, locale), "W")).replace(/^\[|]$/g, "")
+      String(locale.ordinal(localeWeek(factory.$, instance, locale), "W")).replace(/^\[|]$/g, "")
     );
     $.formatToken("gggg", (instance, locale) =>
       weekYear(instance, $.weekStart(locale), yearStartOf(locale))
