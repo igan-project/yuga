@@ -261,9 +261,9 @@ test("addons/duration types, only numbers written in the code skip the check", (
   // @ts-expect-error -- not a unit.
   dates.duration({ mins: 5 });
   // @ts-expect-error -- not a unit.
-  dates.duration({ minutes: 5, minute: 1 });
+  dates.duration({ minutes: 5, mins: 1 });
   // @ts-expect-error -- not a unit.
-  dates.duration(5, "minute");
+  dates.duration(5, "mins");
   // @ts-expect-error -- a bigint isn't taken.
   dates.duration(5n, "minutes");
   // @ts-expect-error -- a part is a number.
