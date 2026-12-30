@@ -1326,29 +1326,21 @@ describe("toISOString, toJSON and toString", () => {
 
   it("should serialize to JSON, null when invalid", () => {
     expect(JSON.stringify({ at: base.utc("2024-05-15") })).toBe(
-      '{"at":"2024-05-15T00:00:00.000Z"}'
+      '{"at":"2024-05-15T00:00:00+00:00[UTC]"}'
     );
     expect(base("garbage").toJSON()).toBeNull();
     expect(JSON.stringify(base("garbage"))).toBe("null");
   });
 
-  it("should write toString with the numeric offset, never the zone's name", () => {
+  it("should write toString as Temporal does", () => {
     expect(String(base.tz("2026-12-21 10:00", "Asia/Jerusalem"))).toBe(
-      "Mon Dec 21 2026 10:00:00 GMT+0200"
+      "2026-12-21T10:00:00+02:00[Asia/Jerusalem]"
     );
-    expect(`${base.tz("2024-05-15 12:00", "America/New_York")}`).toBe(
-      "Wed May 15 2024 12:00:00 GMT-0400"
+    expect(`${base.tz("2024-05-15 12:00:00.5", "America/New_York")}`).toBe(
+      "2024-05-15T12:00:00.5-04:00[America/New_York]"
     );
-    expect(base.tz(Date.UTC(-1, 0, 1), "UTC").toString()).toBe(
-      "Fri Jan 01 -0001 00:00:00 GMT+0000"
-    );
+    expect(base.tz(Date.UTC(-1, 0, 1), "UTC").toString()).toBe("-000001-01-01T00:00:00+00:00[UTC]");
     expect(base("garbage").toString()).toBe("Invalid Date");
-  });
-
-  it("should write toString the same as Date up to the zone's name, in the system's zone", () => {
-    for (const value of [0, Date.UTC(2024, 4, 15, 10, 20, 30), Date.UTC(2026, 11, 21)]) {
-      expect(base(value).toString()).toBe(new Date(value).toString().replace(/ \(.*\)$/, ""));
-    }
   });
 });
 
@@ -1783,6 +1775,7 @@ describe("values that may be invalid", () => {
   const date = () => built("2024-03-01T00:00:00Z").or(null)!;
   const badZone = () => date().tz("No/Zone" as string);
   const notANumber = () => built(nan);
+  const badCalendar = () => built("2024-03-01T00:00:00Z[UTC][u-ca=nope]");
   type Kind<Reason extends string> = {
     valid: () => unknown;
     invalid: Record<Reason, () => unknown>;
@@ -1790,6 +1783,7 @@ describe("values that may be invalid", () => {
   const dates: Record<yugaType.Yuga.Reason, () => unknown> = {
     unreadable: () => built("nope"),
     "unknown-zone": badZone,
+    "unknown-calendar": badCalendar,
     "out-of-range": notANumber,
   };
   const between = (start: unknown, end: unknown) => built.interval(<never>start, <never>end);
@@ -1812,6 +1806,7 @@ describe("values that may be invalid", () => {
       invalid: {
         unreadable: () => built.interval("nope"),
         "unknown-zone": () => between(badZone(), date()),
+        "unknown-calendar": () => between(badCalendar(), date()),
         "out-of-range": () => between(notANumber(), date()),
         "end-before-start": () => between(date().add(1, "day"), date()),
       },
@@ -1822,6 +1817,7 @@ describe("values that may be invalid", () => {
         unreadable: () => built.recurrence("nope"),
         "unknown-zone": () =>
           built.recurrence("DTSTART;TZID=No/Zone:20240101T000000\nRRULE:FREQ=DAILY"),
+        "unknown-calendar": () => built.recurrence("FREQ=DAILY", <never>badCalendar()),
         "out-of-range": () => built.recurrence("FREQ=DAILY", <never>notANumber()),
       },
     },
@@ -2061,6 +2057,30 @@ describe("equals", () => {
         Temporal.ZonedDateTime.from("2024-05-15T10:00[Asia/Tokyo]")
       )
     ).toBe(true);
+  });
+
+  it("should compare the calendar of a Temporal.ZonedDateTime in equals", () => {
+    const calendared = valid(core.with(calendars));
+    const start = calendared("2024-05-15T10:00:00.000000001");
+    const hebrew = checked(start.chronology("hebrew"));
+
+    for (const calendar of <const>["iso8601", "hebrew", "gregory", "japanese", "islamic-civil"]) {
+      const other = checked(start.chronology(calendar));
+      const zoned = other.toTemporal();
+
+      expect(other.equals(zoned)).toBe(true);
+      expect(start.equals(zoned)).toBe(calendar === "iso8601");
+      expect(other.equals(zoned.withCalendar("buddhist"))).toBe(false);
+      expect(other.equals(zoned.add({ nanoseconds: 1 }))).toBe(false);
+      expect(other.equals(zoned.withTimeZone("Pacific/Marquesas"))).toBe(false);
+    }
+
+    expect(valid(core)(start.valueOf()).equals(hebrew.toTemporal())).toBe(false);
+    expect(checked(core(NaN)).equals(start.toTemporal())).toBe(false);
+
+    const zulu = valid(calendared)("2024-05-15T10:00:00+00:00[UTC]");
+
+    expect(zulu.equals(zulu.toTemporal().withTimeZone("+00:00"))).toBe(true);
   });
 
   it("should not count the locale, and count the calendar", () => {

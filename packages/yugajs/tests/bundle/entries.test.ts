@@ -46,9 +46,11 @@ describe("Addons", () => {
     expect(utc("2024-05-15T10:20:30").toISOString(true)).toBe(
       "2024-05-15T10:20:30.000Z".slice(0, -1) + "+00:00"
     );
-    expect(JSON.stringify({ at: utc("2024-05-15") })).toBe('{"at":"2024-05-15T00:00:00.000Z"}');
+    expect(JSON.stringify({ at: utc("2024-05-15") })).toBe(
+      '{"at":"2024-05-15T00:00:00+00:00[UTC]"}'
+    );
     expect(utc("garbage").toJSON()).toBeNull();
-    expect(String(utc("2024-05-15T10:20:30"))).toBe("Wed May 15 2024 10:20:30 GMT+0000");
+    expect(String(utc("2024-05-15T10:20:30"))).toBe("2024-05-15T10:20:30+00:00[UTC]");
   });
 
   it("setters: set and the setter forms of the units", async () => {
@@ -166,7 +168,7 @@ describe("Addons", () => {
     expect(utc("2024-05-15").format("zz")).toBe("x");
   });
 
-  it("zone-names: offsetName and the name in toString", async () => {
+  it("zone-names: offsetName and toUTCString", async () => {
     expect("toUTCString" in yuga.tz("2024-05-15 12:00", "America/New_York")).toBe(false);
 
     await load("zone-names", "zoneNames");
@@ -174,9 +176,6 @@ describe("Addons", () => {
     expect(utc("2024-05-15T10:00").toUTCString()).toBe("Wed, 15 May 2024 10:00:00 GMT");
 
     expect(yuga.tz("2024-05-15 12:00", "America/New_York").offsetName()).toBe("EDT");
-    expect(yuga.tz("2024-05-15 12:00", "America/New_York").toString()).toBe(
-      "Wed May 15 2024 12:00:00 GMT-0400 (Eastern Daylight Time)"
-    );
   });
 
   it("advanced-format: week years, hours 1-24, Unix, zones and ordinals", async () => {
@@ -520,10 +519,12 @@ describe("Addons that read other addons", () => {
   it("duration-format: a duration in words with Intl.DurationFormat", async () => {
     await load("duration-format", "durationFormat");
 
-    expect(yuga.duration({ hours: 1, minutes: 30 }).toLocaleString({ style: "long" })).toBe(
-      "1 hour, 30 minutes"
+    expect(
+      yuga.duration({ hours: 1, minutes: 30 }).toLocaleString(undefined, { style: "long" })
+    ).toBe("1 hour, 30 minutes");
+    expect(yuga.duration(5_400_000).toLocaleString(undefined, { style: "digital" })).toBe(
+      "1:30:00"
     );
-    expect(yuga.duration(5_400_000).toLocaleString({ style: "digital" })).toBe("1:30:00");
     expect(yuga.duration({ days: 1.5 }).toLocaleString()).toBe("1 day, 12 hr");
     expect(yuga.duration("nonsense").toLocaleString()).toBe("Invalid Date");
   });

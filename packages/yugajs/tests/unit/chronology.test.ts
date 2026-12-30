@@ -1,4 +1,4 @@
-import { yuga as olderCore } from "@/index.js";
+import { type yuga as yugaType, yuga as olderCore } from "@/index.js";
 import { chronology as olderChronology } from "@/addons/chronology/index.js";
 import { inOlder, parentPack } from "./helpers.js";
 import { conversions } from "@/addons/conversions/index.js";
@@ -786,12 +786,12 @@ describe("format", () => {
   it("should print an instance in the ISO calendar", () => {
     const date = yuga.tz("2024-03-20T10:20:30", "Asia/Tokyo");
 
-    expect(String(date.chronology("persian"))).toBe(String(date));
+    expect(String(date.chronology("persian"))).toBe(`${String(date)}[u-ca=persian]`);
     expect(String(yuga("2024-03-20T10:20:30").chronology("persian"))).toBe(
-      String(yuga("2024-03-20T10:20:30"))
+      `${String(yuga("2024-03-20T10:20:30"))}[u-ca=persian]`
     );
     expect(date.chronology("persian").toISOString()).toBe(date.toISOString());
-    expect(date.chronology("persian").toPlainDate().toString()).toBe("2024-03-20");
+    expect(date.chronology("persian").toPlainDate().toString()).toBe("2024-03-20[u-ca=persian]");
   });
 });
 
@@ -1176,8 +1176,12 @@ describe("ISO instances", () => {
         expect(+other.startOf(unit)).toBe(+date.startOf(unit));
         expect(+other.endOf(unit)).toBe(+date.endOf(unit));
         expect(+other.set("month", 4)).toBe(+date.set("month", 4));
-        expect(other.toPlainDate().toString()).toBe(date.toPlainDate().toString());
-        expect(String(other)).toBe(String(date));
+        const named = calendar === "gregory" ? "[u-ca=gregory]" : "";
+
+        expect(other.toPlainDate().toString()).toBe(
+          date.toPlainDate().withCalendar(calendar).toString()
+        );
+        expect(String(other)).toBe(String(date) + named);
       }
     }
   );
@@ -1946,8 +1950,10 @@ describe("Never throws", () => {
       for (const at of [Date.UTC(2024, 4, 15), -8.64e15, 8.64e15]) {
         const instance = yuga(at).chronology(id);
 
-        expect(instance.toPlainDate()?.toString()).toBe(yuga(at).toPlainDate()?.toString());
-        expect(instance.toString()).toBe(yuga(at).toString());
+        expect(instance.toPlainDate()?.toString()).toBe(
+          yuga(at).toPlainDate()?.withCalendar(id).toString()
+        );
+        expect(instance.toString()).toBe(instance.toTemporal().toString());
         expect(instance.format()).toBe(yuga(at).format());
       }
     }
@@ -2865,5 +2871,38 @@ describe("Reasons of chronology (#733)", () => {
       [factory.tz("2024-01-01", "No/Zone").chronology("hebrew"), "unknown-zone"],
     ])
       expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});
+
+describe("Calendars in text and Temporal values (#736)", () => {
+  const factory = olderCore.with(olderChronology);
+  const read = (value: string | Temporal.ZonedDateTime) =>
+    <yugaType.Yuga<"chronology">>(<object>factory(<string>value));
+
+  it("should write and read back every calendar Temporal has here", () => {
+    for (const calendar of Intl.supportedValuesOf("calendar")) {
+      let zoned: Temporal.ZonedDateTime;
+
+      try {
+        zoned = Temporal.ZonedDateTime.from("2024-05-15T10:00[Asia/Tokyo]").withCalendar(calendar);
+      } catch {
+        continue;
+      }
+
+      const date = read(zoned);
+      const text = date.toString();
+
+      expect(text).toBe(zoned.toString());
+      expect(date.toTemporal().equals(zoned)).toBe(true);
+      expect(read(text).calendarId).toBe(zoned.calendarId);
+      expect(read(text).toString()).toBe(text);
+    }
+  });
+
+  it("should be unknown-calendar for one it doesn't have", () => {
+    const date = read("2024-05-15T10:00[UTC][u-ca=nope]");
+
+    expect(date.isValid()).toBe(false);
+    expect(Reflect.get(date, "reason")).toBe("unknown-calendar");
   });
 });

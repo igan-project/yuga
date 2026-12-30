@@ -1,11 +1,11 @@
-// cspell:ignore vendredi customz arabext Unkn
+// cspell:ignore vendredi customz arabext Unkn گھنٹے
 // NOTE: The locale every addon gives `Intl` (`intlName`): a custom locale `Intl`
 // has no data for is English everywhere, not the host's locale (what `Intl` falls back to for a
 // well-formed tag) in some places and English in others.
 import { format } from "@/addons/format/index.js";
 import { decimalsOf } from "@/addons/locales/decimals.js";
 import { inOlder, parentPack } from "./helpers.js";
-import { intlName } from "@/addons/locales/intl-name.js";
+import { cldrText, intlName } from "@/addons/locales/intl-name.js";
 import { hasIntlData } from "@/addons/locales/resolve.js";
 import { businessDays } from "@/addons/business-days/index.js";
 import { chronology } from "@/addons/chronology/index.js";
@@ -305,7 +305,7 @@ describe("a custom locale in every addon", () => {
         target["duration"] = yuga
           .duration(5_400_000)
           .locale(name)
-          .toLocaleString({ style: "long" });
+          .toLocaleString(undefined, { style: "long" });
         target["durationFormat"] = yuga
           .duration(1_234_567_000)
           .locale(name)
@@ -349,7 +349,7 @@ describe("a custom locale in every addon", () => {
     }
 
     const tags = tagsOf(() => {
-      yuga.duration(5_400_000).locale(french).toLocaleString({ style: "long" });
+      yuga.duration(5_400_000).locale(french).toLocaleString(undefined, { style: "long" });
       yuga.duration(1_234_567_000).locale(french).format("s", 0);
       yuga.utc("2024-05-15").locale(french).from(yuga.utc("2024-05-16"));
     });
@@ -400,6 +400,13 @@ describe("intlName numbering systems", () => {
     ["bn-Unkn", "bn-Unkn-u-nu-beng"],
     ["bn-t-en-u-ca-gregory", "bn-t-en-u-ca-gregory-nu-beng"],
     ["ur-u-ca-gregory", "ur-u-ca-gregory"],
+    ["ar", "ar-u-nu-latn"],
+    ["ar-001", "ar-001-u-nu-latn"],
+    ["ar-u-ca-gregory", "ar-u-ca-gregory-nu-latn"],
+    ["ar-x-private", "ar-u-nu-latn-x-private"],
+    ["ar-u-nu-arab", "ar-u-nu-arab"],
+    ["ar-EG", "ar-EG"],
+    ["ar-SA", "ar-SA"],
     ["en", "en"],
   ])("should give Intl %s as %s", (name, expected) => {
     expect(intlName(name)).toBe(expected);
@@ -409,6 +416,28 @@ describe("intlName numbering systems", () => {
     expect(new Intl.NumberFormat(intlName("bn")).format(2)).toBe("২");
     expect(new Intl.NumberFormat(intlName("mr")).format(2)).toBe("२");
     expect(new Intl.NumberFormat(intlName("ur-IN")).format(2)).toBe("۲");
+  });
+
+  it("should write Latin digits in Arabic unless others are asked for", () => {
+    expect(new Intl.NumberFormat(intlName("ar")).format(2)).toBe("2");
+    expect(new Intl.NumberFormat(intlName("ar-u-nu-arab")).format(2)).toBe("٢");
+    expect(new Intl.NumberFormat(intlName("ar"), { numberingSystem: "arab" }).format(2)).toBe("٢");
+  });
+});
+
+describe("cldrText", () => {
+  it.each([
+    ["es", "11:05 p.\u00a0m.", "11:05 p. m."],
+    ["es-AR", "12:00 a.\u00a0m. – 1:00 p.\u00a0m.", "12:00 a. m. – 1:00 p. m."],
+    ["es-US", "11:05 p.m.", "11:05 p.m."],
+    ["es-CO", "1\u00a0234 km, 11:05\u00a0p. m.", "1\u00a0234 km, 11:05\u00a0p. m."],
+    ["fr", "1\u202f234 p.\u00a0m.", "1\u202f234 p.\u00a0m."],
+    ["est", "p.\u00a0m.", "p.\u00a0m."],
+    ["ur", "\u2068\u200e-2 دن\u2069، 3 گھنٹے", "\u200e-2 دن، 3 گھنٹے"],
+    ["ur-IN", "\u200e-\u200e۲ دن", "\u200e-\u200e۲ دن"],
+    ["ur", "\u200e12:00", "12:00"],
+  ])("should write %s's %j as %j", (name, text, expected) => {
+    expect(cldrText(text, name)).toBe(expected);
   });
 });
 

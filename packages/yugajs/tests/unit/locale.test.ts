@@ -2,6 +2,7 @@ import { bounds } from "@/addons/bounds/index.js";
 import localeTags from "../../src/shared/locale-tags.js";
 import { chronology } from "@/addons/chronology/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { duration } from "@/addons/duration/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
 import { interval } from "@/addons/interval/index.js";
 import { localeData } from "@/addons/locale-data/index.js";
@@ -3425,5 +3426,28 @@ describe("your own month names without the ones in a date (#722)", () => {
 
     expect(own("2026-09-01").locale("ru-u-nu-latn").format("D MMM")).toBe("1 Sh9");
     expect(own("2026-09-01").locale("sl-u-nu-latn").format("D MMM")).toBe("1 Sh9");
+  });
+});
+
+describe("toLocaleString with the native digits of every engine", () => {
+  const made = base.with(localesAddon, duration);
+
+  it.each<[string, RegExp]>([
+    ["bn", /^[^0-9]*[০-৯][^0-9]*$/],
+    ["mr", /^[^0-9]*[०-९][^0-9]*$/],
+    ["ur-IN", /^[^0-9]*[۰-۹][^0-9]*$/],
+  ])("should write %s digits", (tag, digits) => {
+    const date = made.utc("2024-05-15T00:05Z");
+
+    for (const requested of [tag, [tag], new Intl.Locale(tag)])
+      expect(date.toLocaleString(requested)).toMatch(digits);
+
+    expect(made.duration({ hours: 2 }).toLocaleString(tag)).toMatch(digits);
+  });
+
+  it("should keep the text of a refused locale", () => {
+    const date = made.utc("2024-05-15T00:05Z");
+
+    expect(date.toLocaleString("en_US")).toBe(date.toString());
   });
 });

@@ -35,11 +35,11 @@ describe("Names the minifier keeps", () => {
     const named = yuga.with(zoneNames);
     const value = named.utc("2024-05-15T10:20:30.040");
 
-    expect(String(yuga.utc("2024-05-15T10:20:30.040"))).toBe("Wed May 15 2024 10:20:30 GMT+0000");
-    expect(String(value)).toBe("Wed May 15 2024 10:20:30 GMT+0000 (Coordinated Universal Time)");
+    expect(String(yuga.utc("2024-05-15T10:20:30.040"))).toBe("2024-05-15T10:20:30.04+00:00[UTC]");
+    expect(String(value)).toBe("2024-05-15T10:20:30.04+00:00[UTC]");
     expect(`${value}`).toBe(value.toString());
     expect(String(named("garbage"))).toBe("Invalid Date");
-    expect(JSON.stringify({ at: value })).toBe('{"at":"2024-05-15T10:20:30.040Z"}');
+    expect(JSON.stringify({ at: value })).toBe('{"at":"2024-05-15T10:20:30.04+00:00[UTC]"}');
     expect(JSON.stringify(named("garbage"))).toBe("null");
   });
 
@@ -106,7 +106,7 @@ describe("Names the minifier keeps", () => {
         year month day dayOfWeek hour minute second millisecond microsecond nanosecond
         quarter daysInMonth offset timeZoneId calendarId localeName
         toDate toTemporal equals
-        valueOf toISOString toJSON toString`
+        valueOf toISOString toJSON toString toLocaleString`
         .split(/\s+/)
         .toSorted()
     );
@@ -142,7 +142,7 @@ describe("Names the minifier keeps", () => {
     expect(
       Object.getOwnPropertyNames(Object.getPrototypeOf(Object.getPrototypeOf(value))).toSorted()
     ).toEqual(
-      `constructor $isDurationClass get as toString valueOf add subtract format toISOString toJSON isValid reason or humanize
+      `constructor $isDurationClass get as toString valueOf add subtract format toISOString toJSON isValid reason or toLocaleString humanize
         locale localeName clone toTemporal
         microseconds nanoseconds
         years asYears months asMonths weeks asWeeks days asDays hours asHours

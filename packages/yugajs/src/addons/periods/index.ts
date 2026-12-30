@@ -476,9 +476,16 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * An invalid instance in the zone and locale of another (it keeps its chronology, so it is
      * still one with periods).
      */
-    // NOTE: -1 is "unreadable" (see `Yuga#reason`), an invalid instance keeps its own.
-    const invalid = (instance: Instance): Instance =>
-      yugaClass.create(NaN, instance.$z, instance.$l, instance.$k, instance.$v ? -1 : instance.$n);
+    // NOTE: -1 is "unreadable", -3 "unknown-calendar" (see `Yuga#reason`), an invalid instance
+    // keeps its own.
+    const invalid = (instance: Instance, reason = -1): Instance =>
+      yugaClass.create(
+        NaN,
+        instance.$z,
+        instance.$l,
+        instance.$k,
+        instance.$v ? reason : instance.$n
+      );
 
     /**
      * The epoch of a time (milliseconds since the start of the day, overflowing) of a custom day
@@ -604,7 +611,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
           if (writable.$k === "iso8601" || writable.$k === "gregory") writable.$k = parsable.$k;
           else {
             writable.$e = NaN;
-            writable.$n = -1;
+            writable.$n = -3;
 
             return undefined;
           }
@@ -907,7 +914,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
           [id]
         );
 
-        return result.$k === "iso8601" || result.$k === "gregory" ? this : invalid(this);
+        return result.$k === "iso8601" || result.$k === "gregory" ? this : invalid(this, -3);
       };
 
     const locale = inherited("locale");
@@ -916,7 +923,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const result = locale.f!.call(this, <string>preset);
 
       return paramsOf(this.$k) && typeof result === "object" && result.$k !== this.$k
-        ? invalid(this)
+        ? invalid(this, -3)
         : result;
     };
 
@@ -945,7 +952,8 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
         base.$z,
         base.$l,
         p?.id,
-        isRead || !base.$v ? base.$n : -1
+        // NOTE: Valid period starts and another calendar: "unknown-calendar".
+        isRead || !base.$v ? base.$n : p ? -3 : -1
       );
 
       // NOTE: Without the hooks installed (a calendar hook of another addon replaced them) the

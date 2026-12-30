@@ -529,7 +529,9 @@ test("addons/recurrence types, yuga.recurrence may be invalid", () => {
     expectTypeOf(made.next()).toEqualTypeOf<Instance | null>();
   } else {
     expectTypeOf(made).toEqualTypeOf<yugaType.Recurrence.Invalid>();
-    expectTypeOf(made.reason).toEqualTypeOf<"unreadable" | "out-of-range" | "unknown-zone">();
+    expectTypeOf(made.reason).toEqualTypeOf<
+      "unreadable" | "out-of-range" | "unknown-zone" | "unknown-calendar"
+    >();
     // @ts-expect-error -- read only.
     made.reason = "unreadable";
     // @ts-expect-error -- an invalid rule has no members of a valid one.

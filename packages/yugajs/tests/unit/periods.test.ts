@@ -418,7 +418,7 @@ describe("What is custom", () => {
     const real = yuga("2024-08-12T09:15:30.250", { zone: "UTC" });
 
     expect(value.toISOString()).toBe("2024-08-12T09:15:30.250Z");
-    expect(value.toJSON()).toBe("2024-08-12T09:15:30.250Z");
+    expect(value.toJSON()).toBe("2024-08-12T09:15:30.25+00:00[UTC]");
     expect(value.valueOf()).toBe(real.valueOf());
     expect(value.toDate().getTime()).toBe(real.valueOf());
     expect(value.unix()).toBe(real.unix());
@@ -633,8 +633,8 @@ describe("Calendars", () => {
     const finer = value.add(500, "ns");
 
     expect(yuga(finer, { locale: "fa-u-ca-persian" }).isValid()).toBe(false);
-    expect(yuga(finer, { locale: "fa-u-ca-persian" }).$n).toBe(-1);
-    expect(yuga(finer, { chronology: "hebrew" }).$n).toBe(-1);
+    expect(yuga(finer, { locale: "fa-u-ca-persian" }).$n).toBe(-3);
+    expect(yuga(finer, { chronology: "hebrew" }).$n).toBe(-3);
     expect(yuga(value, { chronology: "hebrew" }).isValid()).toBe(false);
     expect(yuga(value, { locale: "fa-u-ca-persian" }).isValid()).toBe(false);
     expect(value.chronology(<never>"nope").year).toBe(2025);

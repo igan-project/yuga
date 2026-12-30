@@ -94,7 +94,7 @@ describe("Packs of duration", () => {
       readFileSync(join(output, "locale", "duration", "de.js"), "utf8")
     )![1]!;
 
-    expect(sizeOf(chunk)).toBeLessThanOrEqual(710);
+    expect(sizeOf(chunk)).toBeLessThanOrEqual(750);
     expect(
       readdirSync(join(output, "locale", "duration")).filter((file) => file.startsWith("_"))
     ).toEqual([]);

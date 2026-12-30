@@ -183,7 +183,8 @@ describe("parseZone", () => {
   const annotated = yuga.parseZone("2024-03-10T10:00:00-04:00[America/New_York]").isValid();
 
   it("should be invalid for invalid strings, never a throw", () => {
-    expect(annotated).toBe(false);
+    // NOTE: Core reads an annotation, without `iso`.
+    expect(annotated).toBe(true);
 
     for (const input of [
       "",

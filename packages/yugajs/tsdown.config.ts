@@ -37,7 +37,7 @@ const declarations = [
 // so the chunk that holds core is `index.js` itself and the addons import what they need from it.
 // A bundler keeps the names an entry exports, so `generateBundle` renames the ones the addons import
 // (`fieldsAt` is `$ab`, a name that starts with `$` is not API) in `index.js` and in what imports them.
-const coreModules = ["internal", "utils", "manipulate", "text", "date-text", "methods"];
+const coreModules = ["internal", "utils", "manipulate", "text", "methods"];
 const sourceDirectory = fileURLToPath(new URL("src/", import.meta.url));
 const sourceIndex = `${sourceDirectory}index.ts`;
 const coreFiles = new Set(coreModules.map((name) => `${sourceDirectory}${name}.ts`));

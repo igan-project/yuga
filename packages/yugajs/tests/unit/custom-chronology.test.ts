@@ -627,7 +627,10 @@ const isolated = async (calendars: object): Promise<Fresh> => {
   const { customChronology: ownCustom } = await import("@/addons/custom-chronology/index.js");
   const { customParseFormat: ownParse } = await import("@/addons/custom-parse-format/index.js");
   const { setters: ownSetters } = await import("@/addons/setters/index.js");
-  const factory = valid(own.with(ownBounds, ownParse, ownSetters, ownChronology, ownCustom));
+  const { conversions: ownConversions } = await import("@/addons/conversions/index.js");
+  const factory = valid(
+    own.with(ownBounds, ownParse, ownSetters, ownChronology, ownCustom, ownConversions)
+  );
 
   factory.define({ calendars: <never>calendars });
 
@@ -871,8 +874,9 @@ describe("customChronology registrations and years", () => {
       const copy = date.chronology(<never>id);
 
       expect(copy.format("YYYY-MM-DD MMMM")).toBe("2024-08-12 August");
-      expect(copy.toPlainDate()?.toString()).toBe("2024-08-12");
-      expect(copy.toString()).toBe(date.toString());
+      expect(copy.toPlainDate()?.toString().replace("[u-ca=gregory]", "")).toBe("2024-08-12");
+      // NOTE: The Gregorian calendar is named in the text, as Temporal does.
+      expect(copy.toString().replace("[u-ca=gregory]", "")).toBe(date.toString());
       expect(copy.add(1, "month").format("YYYY-MM-DD")).toBe("2024-09-12");
     }
 
@@ -1123,6 +1127,17 @@ describe("customChronology hardening", () => {
         .format("YYYY-MM-DD")
     ).toBe("2024-08-15");
     expect(own("2024-08-12", { zone: "UTC" }).chronology("persian").year).toBe(2024);
+  });
+
+  it.runIf(isNode)("should write a registered built-in id as ISO in Temporal", async () => {
+    const own = await isolated({ persian: fiscal });
+    const date = own("2024-05-15T10:00:00Z", { zone: "UTC" }).chronology("persian");
+    const text = "2024-05-15T10:00:00+00:00[UTC]";
+
+    expect([date.toTemporal().calendarId, date.toTemporal().year]).toEqual(["iso8601", 2024]);
+    expect([date.toString(), date.toJSON()]).toEqual([text, text]);
+    expect(date.toPlainDate()?.toString()).toBe("2024-05-15");
+    expect(date.toLocaleString("en", { dateStyle: "long" })).toBe("May 15, 2024");
   });
 
   it("should count years near the end of the range", () => {
