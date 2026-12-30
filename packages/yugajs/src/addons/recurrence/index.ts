@@ -2631,9 +2631,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // without an offset) is read in it, as `yuga.tz(parsable, zone)` does (a gap or overlap resolves
       // the same), a moment keeps its own.
       const inZone = (parsable: yugaType.Parsable<Id>) => {
-        const date = readIn(parsable, zone);
+        const date = <yugaType.Yuga | yugaType.Yuga.Invalid>readIn(parsable, zone);
 
-        return date.isValid() ? factory.$.epoch(date) : fail((<yugaType.Yuga.Invalid>date).reason);
+        return date.isValid() ? factory.$.epoch(date) : fail(date.reason);
       };
 
       const start = instance(base);
