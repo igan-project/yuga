@@ -1842,7 +1842,9 @@ describe("values that may be invalid", () => {
     const names = classes.map((part) => /class (\w+)/.exec(part)![1]);
 
     expect(names.toSorted()).toEqual(Object.keys(kinds).toSorted());
-    for (const part of classes) expect(part).toMatch(/^[^{]*implements \w+\.ValueClass</);
+    for (const name of names) {
+      expect(Object.values(sources).join("")).toMatch(new RegExp(`ContractOr<\\s*${name},`));
+    }
   });
 
   for (const [name, { valid: make, invalid }] of Object.entries(kinds)) {

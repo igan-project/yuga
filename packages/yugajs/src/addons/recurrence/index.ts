@@ -2804,10 +2804,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
     interface Recurrence extends yugaType.RecurrenceMembers<Id> {}
     // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
-    class Recurrence
-      extends RuleBase
-      implements yugaType.ValueClass<yugaType.Recurrence, yugaType.Recurrence.Reason>
-    {
+    class Recurrence extends RuleBase {
       declare or: yugaType.ValueClass<yugaType.Recurrence, yugaType.Recurrence.Reason>["or"];
 
       declare readonly options: yugaType.RecurrenceRule<Id>;
@@ -6139,11 +6136,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       };
     };
 
-    Recurrence.prototype.or = <never>(
-      function (this: Recurrence, fallback: Recurrence | null): Recurrence | null {
-        return this.$r ? this : fallback;
-      }
-    );
+    Recurrence.prototype.or = <
+      yugaType.ContractOr<Recurrence, yugaType.Recurrence, yugaType.Recurrence.Reason>
+    >function (this: Recurrence, fallback: Recurrence | null): Recurrence | null {
+      return this.$r ? this : fallback;
+    };
 
     // NOTE: `$p` is for the interval addon, which adds to the rules when it is installed second.
     // `$e` is for `recurrenceConflicts`, which reads the engine from it.

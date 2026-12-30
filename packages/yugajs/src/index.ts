@@ -316,7 +316,7 @@ const initialize = (
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 export interface Yuga extends yuga.Yuga {}
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
-export class Yuga implements yuga.ValueClass<yuga.Yuga, yuga.Yuga.Reason> {
+export class Yuga {
   declare or: yuga.ValueClass<yuga.Yuga, yuga.Yuga.Reason>["or"];
 
   /**
@@ -645,7 +645,7 @@ export class Yuga implements yuga.ValueClass<yuga.Yuga, yuga.Yuga.Reason> {
 
 const prototype: yuga.Mutable = Yuga.prototype;
 
-prototype.or = <yuga.Yuga["or"]>(
+prototype.or = <yuga.ContractOr<Yuga, yuga.Yuga, yuga.Yuga.Reason>>(
   (<object>function (this: yuga.Yuga, fallback: object | null): object | null {
     return this.$v ? this : fallback;
   })
@@ -1186,6 +1186,17 @@ declare namespace yuga {
      */
     readonly reason: Reason | null;
   }
+
+  /**
+   * The type of `or()` of `Class`, and a check that `Class` has the whole contract, `ValueClass`:
+   * TypeScript refuses a class that leaves a member out. For the kinds of yuga itself, whose
+   * published types hide `reason`, so they can't write `implements`.
+   */
+  export type ContractOr<
+    Class extends ValueClass<Base, Reason>,
+    Base,
+    Reason extends string,
+  > = Class["or"];
 
   /**
    * A value that can't be used as a valid one: `isValid()`, `or()` and `reason`. At run time it has

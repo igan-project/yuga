@@ -530,7 +530,7 @@ const nominalOf = (key: string | null, ms: number): number =>
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 interface Duration extends yugaType.DurationMembers<"duration"> {}
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
-class Duration implements yugaType.ValueClass<yugaType.Duration, yugaType.Duration.Reason> {
+class Duration {
   declare or: yugaType.ValueClass<yugaType.Duration, yugaType.Duration.Reason>["or"];
 
   // NOTE: perf, set once by `balance` or `assign` (no initial empty object).
@@ -871,11 +871,11 @@ class Duration implements yugaType.ValueClass<yugaType.Duration, yugaType.Durati
 
 Duration.prototype.$isDurationClass = true;
 
-Duration.prototype.or = <never>(
-  function (this: Duration, fallback: Duration | null): Duration | null {
-    return this.isValid() ? this : fallback;
-  }
-);
+Duration.prototype.or = <
+  yugaType.ContractOr<Duration, yugaType.Duration, yugaType.Duration.Reason>
+>function (this: Duration, fallback: Duration | null): Duration | null {
+  return this.isValid() ? this : fallback;
+};
 
 /**
  * Why an invalid duration is, `"unreadable"` without an entry.
