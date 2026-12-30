@@ -265,6 +265,11 @@ const installsOf = (
 
 const typescriptSource = /(?<!\.d)\.[cm]?tsx?$/;
 
+// NOTE: yugajs's types tell a date that may be invalid from a valid one, which the codemod leaves to
+// TypeScript: no TODO and no cast at those places.
+const invalidNote =
+  'Besides the TODOs, the type errors left are dates (durations) that may be invalid: each needs a check, see "Dates that may be invalid": https://github.com/igan-project/yuga/tree/main/packages/codemod#dates-that-may-be-invalid';
+
 /**
  * Whether there is a TypeScript file under `folder`, build output and dependencies skipped.
  */
@@ -841,6 +846,7 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
       "",
       "Your package.json is untouched: remove dayjs and add yugajs (for example `pnpm remove dayjs && pnpm add yugajs`).",
       "Search for TODO(yuga) to review the differences, see https://yuga.igan.dev/start/from-dayjs/",
+      ...(files.some((path) => typescriptSource.test(path)) ? [invalidNote] : []),
       "",
     ].join("\n")
   );

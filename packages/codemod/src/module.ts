@@ -89,10 +89,12 @@ export const isAbsoluteSpecifier = (specifier: string): boolean =>
  * The type of the module's factory, what files that had the `Dayjs` type import: TypeScript's own
  * `export type`, a JSDoc `@typedef` in a JavaScript module.
  */
-const typeOf = (module: string): string =>
-  tsFile.test(module)
-    ? "export type Yuga = ReturnType<typeof yuga>;"
-    : "/** @typedef {ReturnType<typeof yuga>} Yuga */";
+const typeOf = (module: string): string => {
+  // NOTE: A valid date, as Day.js's `Dayjs` is read. `ReturnType<typeof yuga>` would be what the
+  // factory reads, which may be invalid.
+  const type = `import("yugajs").yuga.Of<typeof yuga>["Yuga"]`;
+  return tsFile.test(module) ? `export type Yuga = ${type};` : `/** @typedef {${type}} Yuga */`;
+};
 
 /**
  * The first line of a module the codemod wrote: a later run recognizes its own module by it and

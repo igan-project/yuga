@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { main } from "../src/main.ts";
 import { addonsOf, mergeModule } from "../src/merge.ts";
@@ -84,6 +84,21 @@ describe("main", () => {
     vi.restoreAllMocks();
     rmSync(folder, { recursive: true, force: true });
   });
+
+  test.each([
+    ["ts", true],
+    ["js", false],
+  ])(
+    "main's summary of a .%s run names dates that may be invalid: %s",
+    async (extension, named) => {
+      const dir = mkdtempSync(join(tmpdir(), "yuga-codemod-"));
+      writeFileSync(join(dir, `a.${extension}`), `import dayjs from "dayjs";\ndayjs();\n`);
+      let out = "";
+      expect(await main([dir], (text) => void (out += text))).toBe(0);
+      expect(out.includes("#dates-that-may-be-invalid")).toBe(named);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  );
 
   test("main writes to stdout by default", async () => {
     const written: string[] = [];
