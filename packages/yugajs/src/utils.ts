@@ -16,6 +16,7 @@ import {
   weekStartOf,
   wallOfMatch,
   zoneIdOf,
+  utcNames,
   wallIndex,
 } from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
@@ -223,8 +224,12 @@ export const createUtils = (settings: Settings): yuga.Utils => {
           : ((typeof parsable === "string" ? this.zoneOf!(config) : null) ?? settings.z);
       }
       if (isYuga(parsable)) return parsable.$z;
-      // NOTE: Only the names of UTC change, `zoneIdOf` caches the answer.
-      if (parsable instanceof Temporal.ZonedDateTime) return zoneIdOf(parsable.timeZoneId);
+      if (parsable instanceof Temporal.ZonedDateTime) {
+        const id = parsable.timeZoneId;
+
+        // NOTE: Temporal already validated and case-normalized the id, only the names of UTC change.
+        return utcNames.test(id) ? "UTC" : id;
+      }
 
       return utc ? "UTC" : settings.z;
     },
