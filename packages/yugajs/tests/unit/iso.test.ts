@@ -1,3 +1,5 @@
+// cspell:ignore rgsa
+import { chronology } from "@/addons/chronology/index.js";
 import { format } from "@/addons/format/index.js";
 import { iso as isoAddon } from "@/addons/iso/index.js";
 import { lenientParse } from "@/addons/lenient-parse/index.js";
@@ -211,4 +213,38 @@ describe("Reasons of iso (#733)", () => {
     ])
       expect(Reflect.get(made, "reason")).toBe(reason);
   });
+});
+
+describe("A calendar without a time zone (#736)", () => {
+  const both = base.with(chronology, isoAddon);
+
+  // NOTE: Temporal has no plain "islamic" calendar, nor "islamic-rgsa".
+  it.each(Intl.supportedValuesOf("calendar").filter((id) => !/^islamic(-rgsa)?$/.test(id)))(
+    "should read the text of a PlainDate in %s",
+    (calendar) => {
+      const date = Temporal.PlainDate.from("2024-05-15").withCalendar(calendar);
+      const read = both(date.toString());
+
+      expect(read.isValid()).toBe(true);
+      expect(read.toTemporal().toPlainDate().toString()).toBe(date.toString());
+    }
+  );
+
+  it.each([
+    "2024-05-15T10:00[u-ca=hebrew]",
+    "20240515T100000[u-ca=hebrew]",
+    "2024-W20-3T10:00[u-ca=hebrew]",
+  ])("should read %s into the calendar", (value) => {
+    expect(both(value).toTemporal().toPlainDateTime().toString()).toBe(
+      "2024-05-15T10:00:00[u-ca=hebrew]"
+    );
+  });
+
+  it.each(["2024-05-15[u-ca=hebrew]", "2024-W20-3[u-ca=hebrew]"])(
+    "should say the calendar of %s is unknown without chronology",
+    (value) => {
+      expect(Reflect.get(base.with(isoAddon)(value), "reason")).toBe("unknown-calendar");
+      expect(Reflect.get(base.with(chronology)(value), "reason")).toBe("unreadable");
+    }
+  );
 });
