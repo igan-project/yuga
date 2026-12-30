@@ -15,6 +15,7 @@ import {
   inUTC,
   instances,
   libraries,
+  sameResults,
 } from "./libraries.js";
 import { read, valid } from "../tests/shared/valid.js";
 
@@ -50,6 +51,18 @@ const {
 const { date, later, monthEnd, zone } = fixtures;
 
 for (const plugin of [utc, timezone, isoWeek, quarterOfYear]) dayjs.extend(plugin);
+
+// NOTE: The libraries' results must be the same (see `sameResults`), except where they differ by
+// design: each instance of the alternating days is called once by another library, Day.js keeps the
+// offset of May when it sets January in a time zone, and yugajs's `set` constrains an overflowing
+// value where the others roll over.
+sameResults(
+  "toISOString on alternating days",
+  "set in a time zone",
+  "month(1) in a time zone",
+  "date(32) (overflow)",
+  "hour(25) (overflow)"
+);
 
 describe("Units", () => {
   const dateInstances = instances(date, (value) => yuga(value));

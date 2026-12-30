@@ -281,6 +281,12 @@ jobs:
           # `esm-only` profile skips the `node10` and CommonJS columns: the build is ES modules only
           # (`require` works through `require(esm)`, which `tests/bundle/package.test.ts` runs).
           command: pnpm turbo package:check
+      - run:
+          name: Benchmarks Run ⏱️
+          working_directory: packages/yugajs
+          # NOTE: Every benchmarked function is called once, nothing is measured or reported, so one
+          # that throws fails the pull request (see `compare` in `benchmarks/libraries.ts`).
+          command: pnpm bench:check
       - post
 
   # NOTE: One job per browser, each with the machine to itself: in one job the three shared 4 CPUs, and
