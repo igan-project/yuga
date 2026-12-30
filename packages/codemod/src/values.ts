@@ -144,6 +144,34 @@ const hookOf = (node: Loose): string | undefined => {
   return /^use(State|Ref|Memo)$/.test(name ?? "") ? name : undefined;
 };
 const surely = (value: Possible): boolean => value.date && !value.other;
+/**
+ * Whether what the function `callback` returns is surely a number, a text or a boolean.
+ */
+const isPrimitive = (callback: Loose): boolean => {
+  const plain = (node: Loose): boolean =>
+    /^((String|Numeric|Boolean|Template)Literal|UnaryExpression|UpdateExpression)$/.test(
+      node?.type ?? ""
+    ) ||
+    (node?.type === "Literal" && node.value !== null) ||
+    (node?.type === "BinaryExpression" && node.operator !== "|>") ||
+    (node?.type === "ConditionalExpression" && plain(node.consequent) && plain(node.alternate));
+  if (!isInline(callback)) {
+    return false;
+  }
+  const { body } = callback;
+  if (body.type !== "BlockStatement") {
+    return !callback.async && plain(body);
+  }
+  const [last] = body.body.slice(-1);
+  return (
+    !callback.async &&
+    !callback.generator &&
+    body.body.length === 1 &&
+    last?.type === "ReturnStatement" &&
+    plain(last.argument)
+  );
+};
+
 const isInline = (node: Loose): boolean => /^(Arrow)?FunctionExpression$/.test(node?.type ?? "");
 const isBlock = (node: Loose): boolean =>
   /^(Program|BlockStatement|StaticBlock|SwitchStatement|TSModuleBlock|ForStatement|ForInStatement|ForOfStatement|CatchClause)$/.test(
@@ -1193,10 +1221,7 @@ export const dateValues = (context: ValuesContext): Values => {
     // NOTE: What these make of a list of dates may be one, or hold them, unless a reduce starts from
     // a text or a number.
     if (/^(concat|flatMap|reduce|reduceRight)$/.test(name) && elements(path, callee.object)) {
-      const start = name.startsWith("reduce") ? node.arguments[1] : undefined;
-      return start && /^(String|Numeric|Boolean|Template)Literal$|^Literal$/.test(start.type)
-        ? scalar
-        : unknown;
+      return name.startsWith("reduce") && isPrimitive(node.arguments[0]) ? scalar : unknown;
     }
     // NOTE: A list's text is its elements'.
     if (name === "join") {

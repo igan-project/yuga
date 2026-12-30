@@ -3121,3 +3121,31 @@ export const out = [
     expect(output).toContain("yuga.with(setters)");
   });
 });
+
+describe("what a reduce of dates gives", () => {
+  const header = `import dayjs from "dayjs";\nconst l = [dayjs()];\n`;
+  const named = (body: string): boolean => {
+    const log = join(mkdtempSync(join(tmpdir(), "codemod-")), "log");
+    transform(
+      { path: "file.ts", source: `${header}${body}\n` },
+      { jscodeshift: tsx, j: tsx, stats: () => {}, report: () => {} },
+      { log, collect: [] }
+    );
+    return existsSync(log) && readFileSync(log, "utf8").includes(uncheckedText);
+  };
+
+  test.each(["(a, b) => b, 0", '(a, b) => b, ""', "(a, b) => (a > b ? a : b), 0", "pick, 0"])(
+    "l.reduce(%s) may be a date: the file is named",
+    (args) => {
+      expect(named(`const r = l.reduce(${args});\nf(\`\${r}\`);`)).toBe(true);
+      expect(named(`f(JSON.stringify({ r: l.reduceRight(${args}) }));`)).toBe(true);
+    }
+  );
+
+  test.each(["(n, d) => n + d.year(), 0", '(s, d) => `n${d.year()}`, ""', "(n) => !n, false"])(
+    "l.reduce(%s) is no date",
+    (args) => {
+      expect(named(`const r = l.reduce(${args});\nf(\`\${r}\`);`)).toBe(false);
+    }
+  );
+});
