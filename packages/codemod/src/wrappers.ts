@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, sep } from "node:path";
 import type { Expression, JSCodeshift, Node, Program } from "jscodeshift";
+import { hasDate, shapeReader, type Shape } from "./dates.ts";
 import { header } from "./module.ts";
 import { foldersUp, packageImport, resolveImport } from "./resolve.ts";
 
@@ -21,6 +22,10 @@ export interface Exports {
    * The exports that are Day.js's `Dayjs` type, under whatever name.
    */
   types?: string[];
+  /**
+   * The exported types that hold dates (`interface Row { at: Dayjs }`), by export name.
+   */
+  shapes?: Record<string, Shape>;
   /**
    * The factory comes from the configured module: an earlier run converted the module.
    */
@@ -255,6 +260,35 @@ export const exportsOf = (
     }
   };
 
+  // NOTE: The types of the module, those it declares and those it imports, for what holds dates.
+  const declared = new Map<string, object>();
+  const taken = new Map<string, Shape>();
+  const shapes = new Map<string, Shape>();
+  const shapeOf = shapeReader(
+    declared,
+    (reference) => {
+      const name = (reference as Loose)["typeName"] as Loose;
+      return name.type === "TSQualifiedName"
+        ? factories.has(nameOf(name["left"]) ?? "") && nameOf(name["right"]) === "Dayjs"
+        : typeNames.has(nameOf(name) ?? "");
+    },
+    (name) => taken.get(name)
+  );
+  /**
+   * The shape of the module's type `name`, when it holds a date.
+   */
+  const holding = (name: string): Shape | undefined => {
+    const shape =
+      taken.get(name) ??
+      shapeOf({ type: "TSTypeReference", typeName: { type: "Identifier", name } });
+    return hasDate(shape) && !typeNames.has(name) ? shape : undefined;
+  };
+  const share = (name: string, shape: Shape | undefined): void => {
+    if (shape !== undefined) {
+      shapes.set(name, shape);
+    }
+  };
+
   const pass = (name: string, what: "factory" | "opaque" | undefined): void => {
     if (what !== undefined) {
       (what === "factory" ? factory : hidden).add(name);
@@ -344,6 +378,13 @@ export const exportsOf = (
   };
   assignments(statements);
 
+  for (const statement of statements) {
+    const node = statement.type === "ExportNamedDeclaration" ? statement["declaration"] : statement;
+    if (isNode(node) && /^TS(Interface|TypeAlias)Declaration$/.test(node.type)) {
+      declared.set(nameOf(node["id"])!, node);
+    }
+  }
+
   // The bindings first: imports are hoisted, and an export may name what is declared after it.
   for (const statement of statements) {
     if (statement.type === "ImportDeclaration") {
@@ -352,8 +393,13 @@ export const exportsOf = (
         continue;
       }
       for (const specifier of (statement["specifiers"] ?? []) as Loose[]) {
-        if (exports.types?.includes(nameOf(specifier["imported"]) ?? "")) {
+        const imported = nameOf(specifier["imported"]) ?? "";
+        if (exports.types?.includes(imported)) {
           typeNames.add(nameOf(specifier["local"])!);
+        }
+        const shape = exports.shapes?.[imported];
+        if (shape) {
+          taken.set(nameOf(specifier["local"])!, shape);
         }
       }
       if (statement["importKind"] === "type") {
@@ -381,6 +427,14 @@ export const exportsOf = (
   }
 
   for (const statement of statements) {
+    const node = statement.type === "ExportNamedDeclaration" ? statement["declaration"] : undefined;
+    if (isNode(node) && /^TS(Interface|TypeAlias)Declaration$/.test(node.type)) {
+      const name = nameOf(node["id"])!;
+      share(name, holding(name));
+    }
+  }
+
+  for (const statement of statements) {
     if (statement.type === "ExportNamedDeclaration") {
       const source = nameOf(statement["source"]);
       const exports = source === undefined ? undefined : from(source);
@@ -392,6 +446,10 @@ export const exportsOf = (
         ) {
           types.add(exported);
         }
+        share(
+          exported,
+          source === undefined ? holding(local ?? "") : exports?.shapes?.[local ?? ""]
+        );
         if (specifier.type === "ExportNamespaceSpecifier") {
           pass(exported, exports && exports.factory.length > 0 ? "opaque" : undefined);
         } else if (source === undefined) {
@@ -412,6 +470,7 @@ export const exportsOf = (
       const exported = nameOf(statement["exported"]);
       if (exported === undefined && !dayjsSource.test(nameOf(statement["source"])!)) {
         exports?.types?.forEach((each) => types.add(each));
+        Object.entries(exports?.shapes ?? {}).forEach(([name, shape]) => share(name, shape));
       }
       if (!exports || dayjsSource.test(nameOf(statement["source"])!)) {
         continue;
@@ -487,6 +546,9 @@ export const exportsOf = (
   result.opaque.push(...hidden);
   if (types.size > 0) {
     result.types = [...types];
+  }
+  if (shapes.size > 0) {
+    result.shapes = Object.fromEntries(shapes);
   }
   return result;
 };
