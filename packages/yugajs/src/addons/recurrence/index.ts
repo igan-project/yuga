@@ -3333,7 +3333,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       tz(zone: string, keepLocalTime?: boolean): Recurrence {
-        return this.$m((date, keep) => date.tz(zone, keep), keepLocalTime);
+        return this.$m((date, keep) => <yugaType.Yuga<Id>>date.tz(zone, keep), keepLocalTime);
       }
 
       utc(keepLocalTime?: boolean): Recurrence {

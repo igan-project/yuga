@@ -18,6 +18,9 @@ import {
   wallEpoch,
   wallOf,
   zoneIdOf,
+  blame,
+  rangeReason,
+  reasons,
   lengths,
   type Writable,
 } from "./internal.js";
@@ -25,7 +28,7 @@ import { valueOfAdd } from "./manipulate.js";
 import { coreMethods, defined, onFactory } from "./methods.js";
 import { dateYear, dayName, monthName } from "./date-text.js";
 import { isoYear, nanoDigits, offsetString, pad } from "./text.js";
-import { createUtils, defaultZone, type Settings } from "./utils.js";
+import { createUtils, defaultZone, reasonOf, type Settings } from "./utils.js";
 
 /**
  * The offset of an instance in seconds east of UTC, cached along with its fields.
@@ -96,14 +99,19 @@ const finer = (instance: yuga.Yuga, offset: string): string =>
  * back.
  */
 const move = (instance: yuga.Yuga, zone: string | undefined, keepLocalTime?: boolean): yuga.Yuga =>
-  classOf(instance).create(
-    keepLocalTime && instance.$v
-      ? wallEpoch(instance, wallOf(instance), zone, instance)
-      : instance.$e,
-    zone,
-    instance.$l,
-    instance.$k,
-    instance.$n
+  // NOTE: Only a wall clock can leave the range of dates on the way.
+  blame(
+    classOf(instance).create(
+      keepLocalTime && instance.$v
+        ? wallEpoch(instance, wallOf(instance), zone, instance)
+        : instance.$e,
+      zone,
+      instance.$l,
+      instance.$k,
+      instance.$n
+    ),
+    "out-of-range",
+    instance
   );
 
 /**
@@ -126,6 +134,7 @@ const addFiner = (
   const unit = uglyUnit == null ? "ms" : shortUnit(uglyUnit);
   // NOTE: How many of the unit a millisecond has, the other units are milliseconds first.
   const size = unit === "us" ? 1e3 : unit === "ns" ? 1e6 : 1;
+  const amount = value;
 
   if (size === 1) {
     const length = lengths[unit!]!;
@@ -146,7 +155,10 @@ const addFiner = (
   const carry = Math.floor(nanoseconds / 1e6);
   const moved = timeClip(instance.$e + (value - rest) / size + carry);
 
-  return derive(instance, moved, nanoseconds - carry * 1e6);
+  const result = derive(instance, moved, nanoseconds - carry * 1e6);
+
+  // NOTE: A known unit and a number of it: the result is past the range of dates.
+  return unit ? blame(result, rangeReason(amount)) : result;
 };
 
 /**
@@ -254,6 +266,13 @@ const initializeFrom = (instance: Writable, config: yuga.Config): void => {
 
   instance.$n = nanoseconds;
   instance.$z = zone === "" ? s.z : zone;
+
+  // NOTE: Why it's invalid is kept apart, valid instances have no slot for it.
+  if (instance.$e !== instance.$e) {
+    const reason = reasonOf(config, zone);
+
+    if (reason) reasons.set(<yuga.Yuga>(<unknown>instance), reason);
+  }
   // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`),
   // else a date's own, unless the factory's was chosen.
   instance.$l =
@@ -458,8 +477,10 @@ export class Yuga {
     return daysInMonth(fields[0]!, fields[1]!);
   }
 
-  get offset(): string | null {
-    if (!this.$v) return null;
+  get offset(): string {
+    // NOTE: `null` when invalid, which the type of an invalid instance doesn't show (the same
+    // for the three below, `toJSON` and `toTemporal`).
+    if (!this.$v) return <never>null;
 
     const seconds = secondsOf(this);
     // NOTE: Local mean time has seconds, written as Temporal writes them.
@@ -469,16 +490,16 @@ export class Yuga {
     return past ? `${text}:${pad(Math.abs(past))}` : text;
   }
 
-  get timeZoneId(): string | null {
-    return this.$v ? zoneOf(this) : null;
+  get timeZoneId(): string {
+    return this.$v ? zoneOf(this) : <never>null;
   }
 
-  get calendarId(): string | null {
-    return this.$v ? this.$k : null;
+  get calendarId(): string {
+    return this.$v ? this.$k : <never>null;
   }
 
-  get localeName(): string | null {
-    return this.$v ? this.$l : null;
+  get localeName(): string {
+    return this.$v ? this.$l : <never>null;
   }
 
   // NOTE: perf, `create` builds instances with this constructor too (an epoch instead of a config):
@@ -530,7 +551,7 @@ export class Yuga {
     // NOTE: Instances are immutable, a clone has the same caches.
     instance.$h = (<Writable>(<yuga.Yuga>this)).$h;
 
-    return instance;
+    return blame(<yuga.Yuga>instance, "unreadable", this);
   }
 
   // NOTE: perf, numbers pay one `typeof`, objects go through `shiftBy`.
@@ -553,15 +574,19 @@ export class Yuga {
     return epoch === epoch ? derive(this, epoch, this.$n) : addFiner(this, -toNumber(value), unit);
   }
 
-  isValid(): this is yuga.Yuga.Valid {
+  isValid(): this is yuga.Yuga {
     return this.$v;
+  }
+
+  get reason(): yuga.Yuga.Reason | null {
+    return this.$v ? null : (reasons.get(this) ?? "unreadable");
   }
 
   tz(zone: string, keepLocalTime?: boolean): yuga.Yuga {
     const id = zoneIdOf(zone);
 
     // NOTE: An unknown time zone is an invalid instance.
-    return id ? move(this, id, keepLocalTime) : derive(this, NaN);
+    return id ? move(this, id, keepLocalTime) : blame(derive(this, NaN), "unknown-zone", this);
   }
 
   utc(keepLocalTime?: boolean): yuga.Yuga {
@@ -581,8 +606,8 @@ export class Yuga {
     return new Date(this.valueOf());
   }
 
-  toTemporal(): Temporal.ZonedDateTime | null {
-    return this.$T;
+  toTemporal(): Temporal.ZonedDateTime {
+    return this.$T!;
   }
 
   valueOf(): number {
@@ -607,8 +632,8 @@ export class Yuga {
     return utcString(this.$e, finer(this, "Z"));
   }
 
-  toJSON(): string | null {
-    return this.$v ? this.toISOString() : null;
+  toJSON(): string {
+    return this.$v ? this.toISOString() : <never>null;
   }
 
   toString(): string {
@@ -623,6 +648,10 @@ export class Yuga {
 }
 
 const prototype: yuga.Mutable = Yuga.prototype;
+
+prototype.or = <yuga.Yuga["or"]>(<unknown>function (this: yuga.Yuga, fallback: unknown): unknown {
+  return this.$v ? this : fallback;
+});
 
 prototype.$isYugaClass = true;
 
@@ -709,7 +738,14 @@ const make = (
   const plain = (parsable: yuga.Parsable | undefined): yuga.Yuga | undefined => {
     const epoch = plainEpoch(parsable);
 
-    return isUndefined(epoch) ? epoch : new Class(epoch, settings.z);
+    if (isUndefined(epoch)) return epoch;
+
+    const instance = new Class(epoch, settings.z);
+
+    // NOTE: A `Date` clips itself, only a number can still be past the range of dates.
+    if (epoch !== epoch && typeof parsable === "number") blame(instance, rangeReason(parsable));
+
+    return instance;
   };
 
   /**
@@ -1062,6 +1098,7 @@ const yuga: yuga.Factory = make(Yuga);
 
 declare const idsOf: unique symbol;
 declare const isFactory: unique symbol;
+declare const invalid: unique symbol;
 
 declare namespace yuga {
   /**
@@ -1077,7 +1114,55 @@ declare namespace yuga {
    */
   export type IdsOf<Ids extends string> = { [Id in Ids]: true };
 
-  export interface YugaMembers<Ids extends string = never> {
+  /**
+   * The mark of every invalid type, in types only.
+   */
+  export interface Unchecked {
+    readonly [invalid]: true;
+  }
+
+  /**
+   * The valid values of `T`, `Base` when it has none (`T` is an invalid type alone).
+   */
+  export type ValidOf<T, Base = never> = [Exclude<T, Unchecked>] extends [never]
+    ? Base
+    : Exclude<T, Unchecked>;
+
+  /**
+   * What every value yuga creates has, valid or not (`Base` is its plain valid type). An addon's
+   * own kind of value extends it, and its invalid type extends `InvalidValue`.
+   */
+  export interface Checkable<Base> {
+    /**
+     * The value when it's valid, and `fallback` when it isn't: a valid value of the same type or
+     * `null`.
+     *
+     * @example
+     *   ```ts
+     *   yuga(input).or(yuga()).toISOString();
+     *   yuga(input).or(null)?.toISOString() ?? "No date";
+     *   ```
+     */
+    or<This, Fallback extends ValidOf<This, Base> | null>(
+      this: This,
+      fallback: Fallback
+    ): Exclude<This, Unchecked> | Fallback;
+  }
+
+  /**
+   * A value that can't be used as a valid one: `isValid()`, `or()` and `reason`. At run time it has
+   * every member of a valid value, and they give what they always gave.
+   */
+  export interface InvalidValue<Base, Reason extends string> extends Checkable<Base>, Unchecked {
+    isValid(): this is never;
+
+    /**
+     * Why the value is invalid.
+     */
+    readonly reason: Reason;
+  }
+
+  export interface YugaMembers<Ids extends string = never> extends Checkable<yuga.Yuga> {
     readonly [idsOf]?: IdsOf<Ids>;
 
     /**
@@ -1128,24 +1213,24 @@ declare namespace yuga {
     readonly daysInMonth: number;
 
     /**
-     * The offset from UTC, written as Temporal's (`"-04:00"`), `null` when invalid.
+     * The offset from UTC, written as Temporal's (`"-04:00"`).
      */
-    readonly offset: string | null;
+    readonly offset: string;
 
     /**
-     * The IANA time zone (the system's when it has none of its own), `null` when invalid.
+     * The IANA time zone (the system's when it has none of its own).
      */
-    readonly timeZoneId: string | null;
+    readonly timeZoneId: string;
 
     /**
-     * The calendar (`"iso8601"`), `null` when invalid.
+     * The calendar (`"iso8601"`).
      */
-    readonly calendarId: string | null;
+    readonly calendarId: string;
 
     /**
-     * The name of the locale (`"en"`), `null` when invalid.
+     * The name of the locale (`"en"`).
      */
-    readonly localeName: string | null;
+    readonly localeName: string;
 
     /**
      * Creates a clone of the current `Yuga` class.
@@ -1179,6 +1264,13 @@ declare namespace yuga {
      *   yuga("2024-01-31").add(1, "month"); // 2024-02-29
      */
     add(value: number | bigint, unit?: Unit): Yuga<Ids>;
+    /**
+     * A unit from a `string` variable may be no unit, so the result may be invalid.
+     */
+    add<U extends string>(
+      value: number | bigint,
+      unit: string extends U ? U : never
+    ): Yuga<Ids> | yuga.Yuga.Invalid;
 
     /**
      * Subtracts an amount of a unit, `add` with the value negated.
@@ -1187,14 +1279,17 @@ declare namespace yuga {
      *   yuga("2024-03-31").subtract(1, "M"); // 2024-02-29
      */
     subtract(value: number | bigint, unit?: Unit): Yuga<Ids>;
+    subtract<U extends string>(
+      value: number | bigint,
+      unit: string extends U ? U : never
+    ): Yuga<Ids> | yuga.Yuga.Invalid;
 
     /**
-     * Get the validity of the class, opposite of "Invalid Date" in the JS `Date` object.
-     *
-     * NOTE: Equivalent to `!isNaN(yuga().$e)`. A type guard: after it, the Temporal conversions and
-     * `toJSON` aren't `null` (see `Yuga.Valid`).
+     * Whether the instance is a date, not "Invalid Date". Only a value that may be invalid needs
+     * the check: `yuga(text)`, a number, a `Date`. A valid one can still be invalid at run time,
+     * after `add(NaN, "day")` or past the largest date.
      */
-    isValid(): this is Yuga.Valid<Ids>;
+    isValid(): this is Yuga<Ids>;
 
     /**
      * The same moment in another time zone (an IANA name, or an offset such as `"+05:30"`).
@@ -1210,7 +1305,14 @@ declare namespace yuga {
      *   becomes `10:00` in Tokyo). In a wall clock the time zone repeats, the instance's offset is
      *   kept when the time zone has it (its own time zone is a no-op).
      */
-    tz(zone: string, keepLocalTime?: boolean): Yuga<Ids>;
+    tz<Zone extends string>(
+      zone: string extends Zone ? never : Zone,
+      keepLocalTime?: boolean
+    ): Yuga<Ids>;
+    /**
+     * A time zone from a `string` variable may be unknown, so the result may be invalid.
+     */
+    tz(zone: string, keepLocalTime?: boolean): Yuga<Ids> | yuga.Yuga.Invalid;
 
     /**
      * The same moment in UTC, `tz("UTC")`.
@@ -1240,9 +1342,9 @@ declare namespace yuga {
      * The `Temporal.ZonedDateTime` of the instance (its time zone, the system's when it has none),
      * exact to the nanosecond.
      *
-     * NOTE: `null` when invalid. Two calls give equal values, not always the same object.
+     * NOTE: Two calls give equal values, not always the same object.
      */
-    toTemporal(): Temporal.ZonedDateTime | null;
+    toTemporal(): Temporal.ZonedDateTime;
 
     /**
      * Get the number of milliseconds since the Unix Epoch of the Yuga class.
@@ -1269,10 +1371,10 @@ declare namespace yuga {
     toISOString(keepOffset?: boolean): string;
 
     /**
-     * Serializes to the ISO 8601 string of `toISOString()`, or `null` when invalid (used by
-     * `JSON.stringify`).
+     * Serializes to the ISO 8601 string of `toISOString()` (used by `JSON.stringify`, which gets
+     * `null` for an invalid date).
      */
-    toJSON(): string | null;
+    toJSON(): string;
 
     /**
      * Formats to a string in the instance's time zone with its numeric offset (`"Wed May 15 2024
@@ -1299,20 +1401,53 @@ declare namespace yuga {
 
   export namespace Yuga {
     /**
-     * A valid instance (`isValid()` narrows to it): the methods that are `null` only when invalid
-     * aren't.
+     * Why a date is invalid: text or a value that can't be read, past the range of dates, an
+     * unknown time zone or a calendar that can't be read.
      */
-    export type Valid<Ids extends string = never> = {
-      toTemporal(): Temporal.ZonedDateTime;
-      toJSON(): string;
-      readonly offset: string;
-      readonly timeZoneId: string;
-      readonly calendarId: string;
-      readonly localeName: string;
-      // NOTE: The overrides first: they are the overloads a call tries first.
-    } & Kinds<Ids, "Valid"> &
-      Yuga<Ids>;
+    export type Reason = "unreadable" | "out-of-range" | "unknown-zone" | "unknown-calendar";
+
+    /**
+     * A date that can't be used until it's checked: `yuga(text)` gives a `Yuga | Yuga.Invalid`.
+     * It's the same for every factory.
+     */
+    export interface Invalid extends InvalidValue<yuga.Yuga, Reason> {}
   }
+
+  /**
+   * What is read without a check: a date of yuga and the `Temporal` types.
+   */
+  export type Known<Ids extends string = never> =
+    | Yuga
+    | Yuga<Ids>
+    | Temporal.ZonedDateTime
+    | Temporal.Instant
+    | Extract<
+        Inputs<Ids>,
+        | Temporal.PlainDate
+        | Temporal.PlainDateTime
+        | Temporal.PlainYearMonth
+        | Temporal.PlainMonthDay
+      >;
+
+  /**
+   * The types of the values a factory makes, `never` for a kind it lacks the addon of.
+   *
+   * @example
+   *   ```ts
+   *   const dates = yuga.with(format, duration);
+   *   type Dates = yuga.Of<typeof dates>;
+   *   const label = (date: Dates["Yuga"], length: Dates["Duration"]) =>
+   *     `${date.format("YYYY")} ${length.toISOString()}`;
+   *   ```
+   */
+  export type Of<F extends { unix: (value: never) => unknown }> = {
+    Yuga: Exclude<ReturnType<F["unix"]>, Unchecked>;
+    Duration: F extends { duration: (...args: never[]) => infer R } ? Exclude<R, Unchecked> : never;
+    Interval: F extends { interval: (...args: never[]) => infer R } ? Exclude<R, Unchecked> : never;
+    Recurrence: F extends { recurrence: (...args: never[]) => infer R }
+      ? Exclude<R, Unchecked>
+      : never;
+  };
 
   /**
    * The class of every instance, what an addon patches (`yugaClass.prototype`) and creates
@@ -1454,18 +1589,28 @@ declare namespace yuga {
      * @example
      *   yuga("2024-05-15", { locale: "es" });
      */
-    (parsable: Parsable<Ids>, options: Options<Ids>): Yuga<Ids>;
+    <Zone extends string>(
+      parsable: Known<Ids> | undefined,
+      options: Options<Ids> & { zone?: string extends Zone ? never : Zone | undefined }
+    ): Yuga<Ids>;
+    /**
+     * Text, a number, a `Date`, `null` and the rest may not be a date.
+     */
+    (
+      parsable?: Parsable<Ids> | yuga.Yuga.Invalid,
+      options?: Options<Ids>
+    ): Yuga<Ids> | yuga.Yuga.Invalid;
 
     /**
      * Check if a value is an `Yuga` class.
      */
     // oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
-    isYuga(that: unknown): that is Yuga;
+    isYuga(that: unknown): that is Yuga | yuga.Yuga.Invalid;
 
     /**
      * Create a Yuga object from a Unix timestamp, 10 digits, seconds since the Unix Epoch.
      */
-    unix(value: number | bigint): Yuga<Ids>;
+    unix(value: number | bigint): Yuga<Ids> | yuga.Yuga.Invalid;
 
     /**
      * Create an instance in a time zone (Day.js's `dayjs.tz`): wall-clock values (strings without

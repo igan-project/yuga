@@ -602,10 +602,10 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
         // NOTE: `other` is moved into the time zone of the instance, so one path counts both (a fold
         // day is 24 hours and the rest in Temporal's `until`, and a day in its rounding, the same
         // instants must not differ by the time zone `other` was made in).
-        let that = factory(other);
+        let that = <yuga.Yuga>factory(other);
 
         if (that.$z !== this.$z) {
-          if (this.$z !== undefined) that = that.tz(this.$z);
+          if (this.$z !== undefined) that = <yuga.Yuga>that.tz(this.$z);
           else {
             // NOTE: The factory's own zone, a number has no microseconds or nanoseconds.
             const local = factory(that.$e);

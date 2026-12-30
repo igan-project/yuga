@@ -44,7 +44,7 @@ declare module "yugajs" {
           /**
            * The number of ISO weeks in `yearOfWeek`, 52 or 53. `NaN` when invalid.
            */
-          readonly weeksInYear: number;
+          readonly weeksInYear: 52 | 53;
 
           /**
            * The week of the year by the locale's `weekStart` and `yearStart`.
@@ -60,9 +60,6 @@ declare module "yugajs" {
            * The day of the locale's week, 1 (its `weekStart`) to 7.
            */
           readonly localeDayOfWeek: number;
-        };
-        Valid: {
-          readonly weeksInYear: 52 | 53;
         };
       };
     }

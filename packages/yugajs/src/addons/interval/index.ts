@@ -331,8 +331,8 @@ declare module "yugajs" {
        * A valid interval (`isValid()` narrows to it).
        */
       export type Valid<Ids extends string = never> = {
-        readonly start: yugaType.Yuga.Valid<Ids>;
-        readonly end: yugaType.Yuga.Valid<Ids>;
+        readonly start: yugaType.Yuga<Ids>;
+        readonly end: yugaType.Yuga<Ids>;
         readonly timeZoneId: string;
         readonly localeName: string;
         toJSON(): string;

@@ -101,9 +101,6 @@ declare module "yugajs" {
            * where `month` is the position in the year. `"M01"` to `"M12"` in the ISO calendar,
            * `null` when invalid.
            */
-          readonly monthCode: string | null;
-        };
-        Valid: {
           readonly monthCode: string;
         };
         Factory: {

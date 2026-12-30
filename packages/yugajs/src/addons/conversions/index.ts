@@ -19,15 +19,11 @@ declare module "yugajs" {
           /**
            * The `Temporal.Instant` of the instance, `null` when invalid.
            */
-          toInstant(): Temporal.Instant | null;
+          toInstant(): Temporal.Instant;
 
           /**
-           * The `Temporal.PlainDate` of the instance's date in its time zone, `null` when invalid.
+           * The `Temporal.PlainDate` of the instance's date in its time zone.
            */
-          toPlainDate(): Temporal.PlainDate | null;
-        };
-        Valid: {
-          toInstant(): Temporal.Instant;
           toPlainDate(): Temporal.PlainDate;
         };
       };
@@ -55,7 +51,7 @@ export const conversions: Addon<undefined, "conversions"> = defineAddon<undefine
       // NOTE: The same as `toTemporal().toInstant()`, with the nanoseconds.
       return this.$v
         ? Temporal.Instant.fromEpochNanoseconds(BigInt(this.$e) * 1_000_000n + BigInt(this.$n))
-        : null;
+        : <never>null;
     };
 
     prototype.toPlainDate = function (this: yuga.Yuga) {
@@ -67,7 +63,7 @@ export const conversions: Addon<undefined, "conversions"> = defineAddon<undefine
         (<yuga.Yuga & { withoutPeriods?(): yuga.Yuga }>this).withoutPeriods?.() ?? this;
       const [y, M, D] = isoWallOf(real);
 
-      return this.$v ? new Temporal.PlainDate(y, M + 1, D) : null;
+      return this.$v ? new Temporal.PlainDate(y, M + 1, D) : <never>null;
     };
   }
 );

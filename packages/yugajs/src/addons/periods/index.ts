@@ -800,7 +800,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
           );
         }
 
-        return original.f!.call(this, <number>value, unit);
+        return original.f!.call(this, <number>value, <yugaType.Unit>unit);
       };
     }
 
@@ -866,7 +866,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       if (typeof starts === "number") starts = options = undefined;
 
       const p = starts === undefined ? read({}) : read(starts);
-      const base = factory(<yugaType.Parsable>parsable, <yugaType.Options>options);
+      const base = <yugaType.Yuga>factory(<yugaType.Parsable>parsable, <yugaType.Options>options);
       // NOTE: an instance with periods (or a normal one in the ISO calendar) is at its epoch, in the
       // chronology of the config.
       const iso = paramsOf(base.$k) || base.$k === "iso8601" || base.$k === "gregory";

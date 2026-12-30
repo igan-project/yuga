@@ -18,6 +18,8 @@ import {
   zoneIdOf,
   utcNames,
   wallIndex,
+  rangeReason,
+  reasons,
 } from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
 
@@ -149,6 +151,26 @@ const scan = (text: string, end = text.length): Wall | undefined => {
 
 // NOTE: Addons add their own members to `yuga.Utils` (`tokensMap`…), core has the rest. Every
 // factory has its own hooks.
+/**
+ * Why core couldn't read a config, `undefined` for `"unreadable"`: an invalid instance gives its
+ * own, a number is past the range of dates, and so is a date and time with a year of 6 digits.
+ */
+export const reasonOf = (
+  { parsable, format }: yuga.Config,
+  timeZone: string | undefined
+): yuga.Yuga.Reason | undefined => {
+  if (isYuga(parsable) && !parsable.$v) return reasons.get(parsable);
+  if (timeZone === "") return "unknown-zone";
+  if (typeof parsable === "number") return rangeReason(parsable);
+  if (typeof parsable !== "string") return;
+  // NOTE: Only the ISO calendar is read here (#736), so text that names another one says so.
+  if (/\[!?u-ca=(?!iso8601\])/i.test(parsable)) return "unknown-calendar";
+
+  const match = !format && /^[+-]\d{6}/.test(parsable) && REGEX_ISO.exec(parsable);
+
+  return match && !isImpossible(match) ? "out-of-range" : undefined;
+};
+
 export const createUtils = (settings: Settings): yuga.Utils => {
   const utils = <yuga.Utils>{
     unit: shortUnit,
