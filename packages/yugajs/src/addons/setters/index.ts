@@ -54,8 +54,8 @@ declare module "yugajs" {
            * below 1, or a value that isn't an integer give an invalid date.
            *
            * @example
-           *   yuga("2024-01-31").set("month", 2); // 2024-02-29
-           *   yuga("2024-01-31").set({ month: 2, day: 30 }, { overflow: "reject" }); // invalid
+           *   yuga("2024-01-31").or(yuga()).set("month", 2); // 2024-02-29
+           *   yuga("2024-01-31").or(yuga()).set({ month: 2, day: 30 }, { overflow: "reject" }); // invalid
            */
           set(unit: yuga.Unit.Of<Ids>, value: number, options?: SetOptions): yuga.Yuga<Ids>;
           set(values: UnitValues<Ids>, options?: SetOptions): yuga.Yuga<Ids>;
@@ -64,7 +64,7 @@ declare module "yugajs" {
            * leap month the year lacks is constrained as Temporal does.
            *
            * @example
-           *   yuga("2024-03-15").chronology("hebrew").set("monthCode", "M05L");
+           *   yuga("2024-03-15").or(yuga()).chronology("hebrew").set("monthCode", "M05L");
            */
           set(unit: MonthCode<Ids>, value: string, options?: SetOptions): yuga.Yuga<Ids>;
           set(
@@ -76,7 +76,7 @@ declare module "yugajs" {
            * The same moment in a fixed offset from UTC, DST doesn't apply to it.
            *
            * @example
-           *   yuga("2024-05-15T10:00:00Z").utcOffset(-240).hour; // 6
+           *   yuga("2024-05-15T10:00:00Z").or(yuga()).utcOffset(-240).hour; // 6
            *
            * @param offset - Minutes (`-240`), hours when 16 or less in absolute value (`-4`), or a
            *   string (`"-04:00"`, `"+0530"`, an unparsable one returns the same instance). `0` is

@@ -912,7 +912,10 @@ declare module "yugajs" {
        *
        * @example
        *   yuga
-       *     .recurrence({ frequency: "daily" }, yuga.tz("2024-05-15 09:00", "Europe/Paris"))
+       *     .recurrence(
+       *       { frequency: "daily" },
+       *       yuga.tz("2024-05-15 09:00", "Europe/Paris").or(yuga())
+       *     )
        *     .utc();
        *   // at 07:00 UTC
        *
@@ -927,7 +930,10 @@ declare module "yugajs" {
        *
        * @example
        *   yuga
-       *     .recurrence({ frequency: "daily" }, yuga.tz("2024-05-15 09:00", "Asia/Tokyo"))
+       *     .recurrence(
+       *       { frequency: "daily" },
+       *       yuga.tz("2024-05-15 09:00", "Asia/Tokyo").or(yuga())
+       *     )
        *     .local(true);
        *   // at 09:00 where the system is
        *
@@ -938,7 +944,8 @@ declare module "yugajs" {
        * The id of the rule's time zone, the start's (Temporal's `timeZoneId`).
        *
        * @example
-       *   yuga.recurrence({ frequency: "daily" }, yuga.tz("2024-05-15", "Asia/Tokyo")).timeZoneId; // "Asia/Tokyo"
+       *   yuga.recurrence({ frequency: "daily" }, yuga.tz("2024-05-15", "Asia/Tokyo").or(yuga()))
+       *     .timeZoneId; // "Asia/Tokyo"
        */
       readonly timeZoneId: string | null;
 

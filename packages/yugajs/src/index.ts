@@ -18,9 +18,6 @@ import {
   wallEpoch,
   wallOf,
   zoneIdOf,
-  blame,
-  rangeReason,
-  reasons,
   lengths,
   type Writable,
 } from "./internal.js";
@@ -99,19 +96,14 @@ const finer = (instance: yuga.Yuga, offset: string): string =>
  * back.
  */
 const move = (instance: yuga.Yuga, zone: string | undefined, keepLocalTime?: boolean): yuga.Yuga =>
-  // NOTE: Only a wall clock can leave the range of dates on the way.
-  blame(
-    classOf(instance).create(
-      keepLocalTime && instance.$v
-        ? wallEpoch(instance, wallOf(instance), zone, instance)
-        : instance.$e,
-      zone,
-      instance.$l,
-      instance.$k,
-      instance.$n
-    ),
-    "out-of-range",
-    instance
+  classOf(instance).create(
+    keepLocalTime && instance.$v
+      ? wallEpoch(instance, wallOf(instance), zone, instance)
+      : instance.$e,
+    zone,
+    instance.$l,
+    instance.$k,
+    instance.$n
   );
 
 /**
@@ -134,8 +126,6 @@ const addFiner = (
   const unit = uglyUnit == null ? "ms" : shortUnit(uglyUnit);
   // NOTE: How many of the unit a millisecond has, the other units are milliseconds first.
   const size = unit === "us" ? 1e3 : unit === "ns" ? 1e6 : 1;
-  const amount = value;
-
   if (size === 1) {
     const length = lengths[unit!]!;
     // NOTE: Days and longer are calendar units.
@@ -155,10 +145,7 @@ const addFiner = (
   const carry = Math.floor(nanoseconds / 1e6);
   const moved = timeClip(instance.$e + (value - rest) / size + carry);
 
-  const result = derive(instance, moved, nanoseconds - carry * 1e6);
-
-  // NOTE: A known unit and a number of it: the result is past the range of dates.
-  return unit ? blame(result, rangeReason(amount)) : result;
+  return derive(instance, moved, nanoseconds - carry * 1e6);
 };
 
 /**
@@ -229,7 +216,8 @@ const initializeFrom = (instance: Writable, config: yuga.Config): void => {
   let nanoseconds = 0;
 
   if (!(instance.$e < 8.64e15)) {
-    // NOTE: None, see `create`.
+    // NOTE: None, see `create`. An invalid instance's says why (see `Yuga#reason`).
+    if (instance.$e !== instance.$e) nanoseconds = reasonOf(config, zone);
   } else if (typeof parsable === "string") {
     // NOTE: Only the time after the date the string starts with (extended or basic), which the parser
     // reads: not one in a comment (RFC 2822), nor in text read by `Date`.
@@ -267,10 +255,6 @@ const initializeFrom = (instance: Writable, config: yuga.Config): void => {
   instance.$n = nanoseconds;
   instance.$z = zone === "" ? s.z : zone;
 
-  // NOTE: Why it's invalid is kept apart, valid instances have no slot for it.
-  if (instance.$e !== instance.$e) {
-    blame(instance, reasonOf(config, zone), parsable);
-  }
   // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`),
   // else a date's own, unless the factory's was chosen.
   instance.$l =
@@ -305,9 +289,12 @@ const initialize = (
     // from outside), and so is any but 0 at the last millisecond of the range, there is no time past
     // it. perf, most are created without them, two comparisons then.
     if (nanoseconds !== undefined && nanoseconds !== 0) {
-      if (nanoseconds >>> 0 === nanoseconds && nanoseconds < (config < 8.64e15 ? 1e6 : 1)) {
-        past = nanoseconds;
-      } else epoch = NaN;
+      // NOTE: Kept on an invalid one too, a negative one says why it is (see `Yuga#reason`).
+      past = nanoseconds;
+
+      if (!(nanoseconds >>> 0 === nanoseconds && nanoseconds < (config < 8.64e15 ? 1e6 : 1))) {
+        epoch = NaN;
+      }
     }
 
     instance.$e = epoch;
@@ -549,7 +536,7 @@ export class Yuga {
     // NOTE: Instances are immutable, a clone has the same caches.
     instance.$h = (<Writable>(<yuga.Yuga>this)).$h;
 
-    return blame(instance, "unreadable", this);
+    return instance;
   }
 
   // NOTE: perf, numbers pay one `typeof`, objects go through `shiftBy`.
@@ -581,14 +568,19 @@ export class Yuga {
    * @internal
    */
   get reason(): yuga.Yuga.Reason | null {
-    return this.$v ? null : (reasons.get(this) ?? "unreadable");
+    // NOTE: An invalid instance has no time past its milliseconds, its `$n` says why where reading
+    // failed: -1 unreadable, -2 an unknown time zone. Without one it came out of a valid instance or
+    // a number: out of range. Every method passes it on.
+    return this.$v
+      ? null
+      : <yuga.Yuga.Reason>["", "unreadable", "unknown-zone"][-this.$n] || "out-of-range";
   }
 
   tz(zone: string, keepLocalTime?: boolean): yuga.Yuga {
     const id = zoneIdOf(zone);
 
     // NOTE: An unknown time zone is an invalid instance.
-    return id ? move(this, id, keepLocalTime) : blame(derive(this, NaN), "unknown-zone", this);
+    return id ? move(this, id, keepLocalTime) : derive(this, NaN, this.$v ? -2 : this.$n);
   }
 
   utc(keepLocalTime?: boolean): yuga.Yuga {
@@ -740,14 +732,7 @@ const make = (
   const plain = (parsable: yuga.Parsable | undefined): yuga.Yuga | undefined => {
     const epoch = plainEpoch(parsable);
 
-    if (isUndefined(epoch)) return epoch;
-
-    const instance = new Class(epoch, settings.z);
-
-    // NOTE: A `Date` clips itself, only a number can still be past the range of dates.
-    if (epoch !== epoch && typeof parsable === "number") blame(instance, rangeReason(parsable));
-
-    return instance;
+    return isUndefined(epoch) ? epoch : new Class(epoch, settings.z);
   };
 
   /**
@@ -1272,7 +1257,7 @@ declare namespace yuga {
      * number), is an invalid instance.
      *
      * @example
-     *   yuga("2024-01-31").add(1, "month"); // 2024-02-29
+     *   yuga("2024-01-31").or(yuga()).add(1, "month"); // 2024-02-29
      */
     add(value: number | bigint, unit?: Unit): Yuga<Ids>;
     /**
@@ -1287,7 +1272,7 @@ declare namespace yuga {
      * Subtracts an amount of a unit, `add` with the value negated.
      *
      * @example
-     *   yuga("2024-03-31").subtract(1, "M"); // 2024-02-29
+     *   yuga("2024-03-31").or(yuga()).subtract(1, "M"); // 2024-02-29
      */
     subtract(value: number | bigint, unit?: Unit): Yuga<Ids>;
     subtract<U extends string>(
@@ -1307,7 +1292,7 @@ declare namespace yuga {
      *
      * @example
      *   ```ts
-     *   yuga("2024-05-15T10:00:00Z").tz("Asia/Tokyo").hour; // 19
+     *   yuga("2024-05-15T10:00:00Z").or(yuga()).tz("Asia/Tokyo").hour; // 19
      *   ```
      *
      *   NOTE: An unknown time zone is an invalid instance (Day.js and Temporal throw a `RangeError`).
@@ -1412,10 +1397,12 @@ declare namespace yuga {
 
   export namespace Yuga {
     /**
-     * Why a date is invalid: text or a value that can't be read, past the range of dates, an
-     * unknown time zone or a calendar that can't be read.
+     * Why a date is invalid: `"unknown-zone"` for an unknown time zone, `"unreadable"` for text or
+     * a value that can't be read (a calendar that isn't read and a year past the range of dates
+     * too), `"out-of-range"` for a number or a `Date` (`NaN` too) or a result past the range of
+     * dates.
      */
-    export type Reason = "unreadable" | "out-of-range" | "unknown-zone" | "unknown-calendar";
+    export type Reason = "unreadable" | "out-of-range" | "unknown-zone";
 
     /**
      * A date that can't be used until it's checked: `yuga(text)` gives a `Yuga | Yuga.Invalid`.
@@ -1639,8 +1626,8 @@ declare namespace yuga {
      *
      * @example
      *   ```ts
-     *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").hour; // 10
-     *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").utc().hour; // 1
+     *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").or(yuga()).hour; // 10
+     *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").or(yuga()).utc().hour; // 1
      *   ```
      *
      *   NOTE: An unknown time zone is an invalid instance (Day.js throws a `RangeError`), the same
@@ -1685,7 +1672,7 @@ declare namespace yuga {
        *
        * @example
        *   const tokyo = yuga.tz.default("Asia/Tokyo");
-       *   tokyo("2024-05-15").format("Z"); // "+09:00"
+       *   tokyo("2024-05-15").or(yuga()).format("Z"); // "+09:00"
        */
       default(zone: string | null): Factory<Ids>;
     };

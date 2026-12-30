@@ -172,9 +172,6 @@ declare module "yugajs" {
                 Requires: Id;
                 Yuga: {
                     chronology(id: Chronology): yuga.Yuga<Ids>;
-                    readonly monthCode: string | null;
-                };
-                Valid: {
                     readonly monthCode: string;
                 };
                 Factory: {
@@ -200,10 +197,6 @@ declare module "yugajs" {
             conversions: {
                 Yuga: {
                     unix(): number;
-                    toInstant(): Temporal.Instant | null;
-                    toPlainDate(): Temporal.PlainDate | null;
-                };
-                Valid: {
                     toInstant(): Temporal.Instant;
                     toPlainDate(): Temporal.PlainDate;
                 };
@@ -399,11 +392,12 @@ declare module "yugajs" {
             numeric?: RelativeTimeNumeric | undefined;
             round?: boolean | undefined;
         }
-        export type DurationObject = {
-            [K in yuga.Unit]?: number | undefined;
+        export type DurationObject<N extends number = number> = {
+            [K in yuga.Unit]?: N | undefined;
         };
         export type DurationInput<Ids extends string = never> = number | string | DurationObject | Temporal.Duration | Duration;
-        export interface DurationMembers<Ids extends string = never> {
+        export type DurationValue = number | DurationObject | Temporal.Duration | Duration;
+        export interface DurationMembers<Ids extends string = never> extends yuga$1.Checkable<yuga.Duration> {
             readonly $ids?: {
                 [Key in Ids]: true;
             };
@@ -428,32 +422,40 @@ declare module "yugajs" {
             asMonths(): number;
             asYears(): number;
             valueOf(): number;
-            add(value: DurationInput<Ids>, unit?: yuga.Unit): Duration<Ids>;
-            subtract(value: DurationInput<Ids>, unit?: yuga.Unit): Duration<Ids>;
+            add(value: DurationValue, unit?: yuga.Unit): Duration<Ids>;
+            add(value: DurationInput<Ids>, unit?: yuga.Unit): Duration<Ids> | yuga.Duration.Invalid;
+            add<U extends string>(value: DurationInput<Ids>, unit: string extends U ? U : never): Duration<Ids> | yuga.Duration.Invalid;
+            subtract(value: DurationValue, unit?: yuga.Unit): Duration<Ids>;
+            subtract(value: DurationInput<Ids>, unit?: yuga.Unit): Duration<Ids> | yuga.Duration.Invalid;
+            subtract<U extends string>(value: DurationInput<Ids>, unit: string extends U ? U : never): Duration<Ids> | yuga.Duration.Invalid;
             format(template?: string): string;
             toISOString(): string;
             toString(): string;
-            toJSON(): string | null;
-            isValid(): this is Duration.Valid<Ids>;
+            toJSON(): string;
+            isValid(): this is Duration<Ids>;
             humanize(withSuffix?: boolean | HumanizeOptions): string;
-            readonly localeName: string | null;
+            readonly localeName: string;
             locale(preset: string | yuga$1.Locale<Ids>): Duration<Ids>;
             clone(): Duration<Ids>;
             toTemporal(): Temporal.Duration | null;
         }
         export type Duration<Ids extends string = never> = DurationMembers<Ids> & yuga$1.Kinds<Ids, "Duration">;
         export namespace Duration {
-            export type Valid<Ids extends string = never> = {
-                toJSON(): string;
-            } & Duration<Ids>;
+            export type Reason = "unreadable" | "out-of-range";
+            export interface Invalid extends yuga$1.InvalidValue<yuga.Duration, Reason> {
+            }
         }
         export interface AddonKinds<Ids extends string> {
             duration: {
                 Requires: Id;
                 Value: Duration<Ids>;
                 Factory: {
-                    duration(value?: DurationInput<Ids>, unit?: yuga.Unit): Duration<Ids>;
-                    isDuration(value: unknown): value is Duration<Ids>;
+                    duration(value?: Temporal.Duration | yuga.Duration): Duration<Ids>;
+                    duration<const N extends number>(value: N | undefined, unit?: yuga.Unit): yuga$1.Written<N, Duration<Ids>, yuga.Duration.Invalid>;
+                    duration<const N extends number>(value: DurationObject<N>): yuga$1.Written<N, Duration<Ids>, yuga.Duration.Invalid>;
+                    duration(value?: DurationInput<Ids> | yuga.Duration.Invalid, unit?: yuga.Unit): Duration<Ids> | yuga.Duration.Invalid;
+                    duration<U extends string>(value: DurationInput<Ids>, unit: string extends U ? U : never): Duration<Ids> | yuga.Duration.Invalid;
+                    isDuration(value: unknown): value is Duration<Ids> | yuga.Duration.Invalid;
                 };
                 Yuga: {
                     add(duration: number | Duration): yuga$1.Yuga<Ids>;
@@ -480,13 +482,14 @@ declare class Duration {
     valueOf(): number;
     add(input: yuga$1.DurationInput, unit?: yuga$1.Unit, isSubtract?: boolean): Duration;
     subtract(input: yuga$1.DurationInput, unit?: yuga$1.Unit): Duration;
-    isValid(): this is yuga$1.Duration.Valid<"duration">;
+    get reason(): yuga$1.Duration.Reason | null;
+    isValid(): this is yuga$1.Duration<"duration">;
     format(template?: string): string;
     toISOString(): string;
     toString(): string;
-    toJSON(): string | null;
+    toJSON(): string;
     humanize(withSuffix?: boolean | yuga$1.HumanizeOptions): string;
-    get localeName(): string | null;
+    get localeName(): string;
     locale(preset: string): Duration;
     clone(): Duration;
     toTemporal(): Temporal.Duration | null;
@@ -688,8 +691,8 @@ declare module "yugajs" {
         export type Interval<Ids extends string = never> = IntervalMembers<Ids> & yuga.Kinds<Ids, "Interval">;
         export namespace Interval {
             export type Valid<Ids extends string = never> = {
-                readonly start: yuga.Yuga.Valid<Ids>;
-                readonly end: yuga.Yuga.Valid<Ids>;
+                readonly start: yuga.Yuga<Ids>;
+                readonly end: yuga.Yuga<Ids>;
                 readonly timeZoneId: string;
                 readonly localeName: string;
                 toJSON(): string;
@@ -1441,13 +1444,10 @@ declare module "yugajs" {
                 Yuga: {
                     readonly weekOfYear: number;
                     readonly yearOfWeek: number;
-                    readonly weeksInYear: number;
+                    readonly weeksInYear: 52 | 53;
                     readonly localeWeek: number;
                     readonly localeWeekYear: number;
                     readonly localeDayOfWeek: number;
-                };
-                Valid: {
-                    readonly weeksInYear: 52 | 53;
                 };
             };
         }
@@ -1982,35 +1982,52 @@ export declare class Yuga {
     get nanosecond(): number;
     get quarter(): number;
     get daysInMonth(): number;
-    get offset(): string | null;
-    get timeZoneId(): string | null;
-    get calendarId(): string | null;
-    get localeName(): string | null;
+    get offset(): string;
+    get timeZoneId(): string;
+    get calendarId(): string;
+    get localeName(): string;
     constructor(config: yuga.Config);
     static create: (epoch: number, zone: string | undefined, localeName?: string, chronology?: string, nanoseconds?: number) => yuga.Yuga;
     clone(): yuga.Yuga;
     add(value: number | bigint, unit?: yuga.Unit): yuga.Yuga;
     subtract(value: number | bigint, unit?: yuga.Unit): yuga.Yuga;
-    isValid(): this is yuga.Yuga.Valid;
+    isValid(): this is yuga.Yuga;
     tz(zone: string, keepLocalTime?: boolean): yuga.Yuga;
     utc(keepLocalTime?: boolean): yuga.Yuga;
     local(keepLocalTime?: boolean): yuga.Yuga;
     isUTC(): boolean;
     toDate(): Date;
-    toTemporal(): Temporal.ZonedDateTime | null;
+    toTemporal(): Temporal.ZonedDateTime;
     valueOf(): number;
     toISOString(keepOffset?: boolean): string;
-    toJSON(): string | null;
+    toJSON(): string;
     toString(): string;
 }
 declare const yuga: yuga.Factory;
 declare const idsOf: unique symbol;
 declare const isFactory: unique symbol;
+declare const invalid: unique symbol;
 declare namespace yuga {
     export type IdsOf<Ids extends string> = {
         [Id in Ids]: true;
     };
-    export interface YugaMembers<Ids extends string = never> {
+    export interface Unchecked {
+        readonly [invalid]: true;
+    }
+    export type ValidOf<T, Base = never> = [
+        Exclude<T, Unchecked>
+    ] extends [
+        never
+    ] ? Base : Exclude<T, Unchecked>;
+    export interface Checkable<Base> {
+        or<This, Fallback extends ValidOf<This, Base> | null>(this: This, fallback: Fallback): Exclude<This, Unchecked> | Fallback;
+    }
+    export type Written<N extends number, Valid, Invalid> = number extends N ? Valid | Invalid : Valid;
+    export interface InvalidValue<Base, Reason extends string> extends Checkable<Base>, Unchecked {
+        isValid(): this is never;
+        readonly reason: Reason;
+    }
+    export interface YugaMembers<Ids extends string = never> extends Checkable<yuga.Yuga> {
         readonly [idsOf]?: IdsOf<Ids>;
         readonly constructor: YugaClass<Ids>;
         readonly year: number;
@@ -2025,36 +2042,49 @@ declare namespace yuga {
         readonly nanosecond: number;
         readonly quarter: number;
         readonly daysInMonth: number;
-        readonly offset: string | null;
-        readonly timeZoneId: string | null;
-        readonly calendarId: string | null;
-        readonly localeName: string | null;
+        readonly offset: string;
+        readonly timeZoneId: string;
+        readonly calendarId: string;
+        readonly localeName: string;
         clone(): Yuga<Ids>;
         add(value: number | bigint, unit?: Unit): Yuga<Ids>;
+        add<U extends string>(value: number | bigint, unit: string extends U ? U : never): Yuga<Ids> | yuga.Yuga.Invalid;
         subtract(value: number | bigint, unit?: Unit): Yuga<Ids>;
-        isValid(): this is Yuga.Valid<Ids>;
-        tz(zone: string, keepLocalTime?: boolean): Yuga<Ids>;
+        subtract<U extends string>(value: number | bigint, unit: string extends U ? U : never): Yuga<Ids> | yuga.Yuga.Invalid;
+        isValid(): this is Yuga<Ids>;
+        tz<Zone extends string>(zone: string extends Zone ? never : Zone, keepLocalTime?: boolean): Yuga<Ids>;
+        tz(zone: string, keepLocalTime?: boolean): Yuga<Ids> | yuga.Yuga.Invalid;
         utc(keepLocalTime?: boolean): Yuga<Ids>;
         local(keepLocalTime?: boolean): Yuga<Ids>;
         isUTC(): boolean;
         toDate(): Date;
-        toTemporal(): Temporal.ZonedDateTime | null;
+        toTemporal(): Temporal.ZonedDateTime;
         valueOf(): number;
         toISOString(keepOffset?: boolean): string;
-        toJSON(): string | null;
+        toJSON(): string;
         toString(): string;
     }
     export type Yuga<Ids extends string = never> = YugaMembers<Ids> & Kinds<Ids, "Yuga"> & OpenMembers<Ids>;
     export namespace Yuga {
-        export type Valid<Ids extends string = never> = {
-            toTemporal(): Temporal.ZonedDateTime;
-            toJSON(): string;
-            readonly offset: string;
-            readonly timeZoneId: string;
-            readonly calendarId: string;
-            readonly localeName: string;
-        } & Kinds<Ids, "Valid"> & Yuga<Ids>;
+        export type Reason = "unreadable" | "out-of-range" | "unknown-zone";
+        export interface Invalid extends InvalidValue<yuga.Yuga, Reason> {
+        }
     }
+    export type Known<Ids extends string = never> = Yuga | Yuga<Ids> | Temporal.ZonedDateTime | Temporal.Instant | Extract<Inputs<Ids>, Temporal.PlainDate | Temporal.PlainDateTime | Temporal.PlainYearMonth | Temporal.PlainMonthDay>;
+    export type Of<F extends {
+        unix: (value: number) => yuga.Yuga | yuga.Yuga.Invalid;
+    }> = {
+        Yuga: Exclude<ReturnType<F["unix"]>, Unchecked>;
+        Duration: F extends {
+            duration: (...args: never[]) => infer R;
+        } ? Exclude<R, Unchecked> : never;
+        Interval: F extends {
+            interval: (...args: never[]) => infer R;
+        } ? Exclude<R, Unchecked> : never;
+        Recurrence: F extends {
+            recurrence: (...args: never[]) => infer R;
+        } ? Exclude<R, Unchecked> : never;
+    };
     export interface YugaClass<Ids extends string = never> {
         readonly [idsOf]?: IdsOf<Ids>;
         new (config: yuga.Config): yuga.Yuga<Ids>;
@@ -2077,21 +2107,27 @@ declare namespace yuga {
         readonly [idsOf]?: IdsOf<Ids>;
         readonly [isFactory]: true;
         $: Utils<Ids>;
-        (parsable?: Parsable<Ids>): Yuga<Ids>;
+        (parsable?: Known<Ids>): Yuga<Ids>;
         <Ids2 extends string>(factory: {
             readonly [isFactory]: true;
             readonly [idsOf]?: IdsOf<Ids2>;
         }): Factory<Ids | Ids2>;
-        (parsable: Parsable<Ids>, options: Options<Ids>): Yuga<Ids>;
-        isYuga(that: unknown): that is Yuga;
-        unix(value: number | bigint): Yuga<Ids>;
+        (parsable?: Parsable<Ids> | yuga.Yuga.Invalid): Yuga<Ids> | yuga.Yuga.Invalid;
+        <Zone extends string>(parsable: Known<Ids> | undefined, options: Options<Ids> & {
+            zone?: string extends Zone ? never : Zone | undefined;
+        }): Yuga<Ids>;
+        (parsable?: Parsable<Ids> | yuga.Yuga.Invalid, options?: Options<Ids>): Yuga<Ids> | yuga.Yuga.Invalid;
+        isYuga(that: unknown): that is Yuga | yuga.Yuga.Invalid;
+        unix(value: number | bigint): Yuga<Ids> | yuga.Yuga.Invalid;
         tz: {
-            (parsable: Parsable<Ids>, zone?: string): Yuga<Ids>;
+            <Zone extends string>(parsable: Known<Ids> | undefined, zone?: string extends Zone ? never : Zone): Yuga<Ids>;
+            (parsable: Parsable<Ids> | yuga.Yuga.Invalid, zone?: string): Yuga<Ids> | yuga.Yuga.Invalid;
             guess(): string;
             default(): string | null;
             default(zone: string | null): Factory<Ids>;
         };
-        utc(parsable?: Parsable<Ids>): Yuga<Ids>;
+        utc(parsable?: Known<Ids>): Yuga<Ids>;
+        utc(parsable?: Parsable<Ids> | yuga.Yuga.Invalid): Yuga<Ids> | yuga.Yuga.Invalid;
         define<W extends number = number, Y extends number = number>(definitions: Definitions<Ids, W, Y>): null;
         with<const Entries extends readonly AnyWithEntry[], const Configs>(...entries: Entries & {
             [K in keyof Configs]: WithEntry<Configs[K], string>;

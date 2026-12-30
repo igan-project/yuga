@@ -1667,24 +1667,24 @@ describe("Invalid dates", () => {
     ["text that isn't a date", () => base("nope"), "unreadable"],
     ["a day the month doesn't have", () => base("2024-02-30"), "unreadable"],
     ["null", () => base(null), "unreadable"],
-    ["NaN", () => base(Number.NaN), "unreadable"],
-    ["an invalid Date", () => base(new Date(Number.NaN)), "unreadable"],
+    ["NaN", () => base(Number.NaN), "out-of-range"],
+    ["an invalid Date", () => base(new Date(Number.NaN)), "out-of-range"],
     ["a number past the range", () => base(8.64e15 + 1), "out-of-range"],
     ["an infinite number", () => base.utc(Infinity), "out-of-range"],
     ["Unix seconds past the range", () => base.unix(1e13), "out-of-range"],
-    ["Unix seconds that are no number", () => base.unix(Number.NaN), "unreadable"],
-    ["text past the range", () => base("+300000-01-01"), "out-of-range"],
-    ["text in UTC past the range", () => base("+275760-09-14T00:00:00Z"), "out-of-range"],
+    ["Unix seconds that are no number", () => base.unix(Number.NaN), "out-of-range"],
+    ["text past the range", () => base("+300000-01-01"), "unreadable"],
+    ["text in UTC past the range", () => base("+275760-09-14T00:00:00Z"), "unreadable"],
     ["adding past the range", () => base(8.64e15).add(1, "day"), "out-of-range"],
     ["subtracting past the range", () => base(0).subtract(1e9, "year"), "out-of-range"],
     ["adding milliseconds past the range", () => base(8.64e15).add(1), "out-of-range"],
     ["adding nanoseconds past the range", () => base(8.64e15).add(1, "ns"), "out-of-range"],
-    ["adding NaN", () => base(0).add(Number.NaN, "day"), "unreadable"],
-    ["adding an unknown unit", () => base(0).add(1, <never>"fortnights"), "unreadable"],
+    ["adding NaN", () => base(0).add(Number.NaN, "day"), "out-of-range"],
+    ["adding an unknown unit", () => base(0).add(1, <never>"fortnights"), "out-of-range"],
     ["an unknown time zone", () => base(0).tz("Mars/Olympus"), "unknown-zone"],
     ["a zone option", () => base("2024-05-15", { zone: "Mars/Olympus" }), "unknown-zone"],
     ["yuga.tz", () => base.tz("2024-05-15", "Mars/Olympus"), "unknown-zone"],
-    ["another calendar", () => base("2024-05-15[u-ca=hebrew]"), "unknown-calendar"],
+    ["another calendar", () => base("2024-05-15[u-ca=hebrew]"), "unreadable"],
   ];
 
   it.each(invalid)("should say why: %s", (_, make, reason) => {
@@ -1727,5 +1727,19 @@ describe("Invalid dates", () => {
     expect(date.or(null)).toBe(date);
     expect(invalidDate.or(fallback)).toBe(fallback);
     expect(invalidDate.or(null)).toBeNull();
+  });
+});
+
+describe("The start and end of an invalid date", () => {
+  const bounded = valid(core.with(bounds));
+
+  it.each(["year", "day", "ms", "us", "ns"] as const)("should keep the reason: %s", (unit) => {
+    const date = bounded("nope");
+    const results = [date.startOf(unit), date.endOf(unit)];
+
+    expect(results.map((result) => (<yugaType.Yuga.Invalid>(<unknown>result)).reason)).toEqual([
+      "unreadable",
+      "unreadable",
+    ]);
   });
 });

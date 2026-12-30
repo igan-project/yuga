@@ -113,7 +113,7 @@ declare module "yugajs" {
            * range, and the result is invalid.
            *
            * @example
-           *   yuga("2024-05-17").businessAdd(1); // Friday to Monday, 2024-05-20
+           *   yuga("2024-05-17").or(yuga()).businessAdd(1); // Friday to Monday, 2024-05-20
            */
           businessAdd(n: number, unit?: yuga.Unit): yuga.Yuga<Ids>;
 

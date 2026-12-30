@@ -34,7 +34,7 @@ declare module "yugajs" {
            * formats each `a` as `am`/`pm`.
            *
            * @example
-           *   yuga("2024-05-15").format("dddd, MMMM Do YYYY"); // "Wednesday, May 15th 2024"
+           *   yuga("2024-05-15").or(yuga()).format("dddd, MMMM Do YYYY"); // "Wednesday, May 15th 2024"
            */
           format(template?: string): string;
         };

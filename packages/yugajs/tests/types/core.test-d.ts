@@ -942,9 +942,7 @@ test("core types, a value that may be invalid", () => {
   if (read.isValid()) expectTypeOf(read).toEqualTypeOf<yuga.Yuga>();
   else {
     expectTypeOf(read).toEqualTypeOf<yuga.Yuga.Invalid>();
-    expectTypeOf(read.reason).toEqualTypeOf<
-      "unreadable" | "out-of-range" | "unknown-zone" | "unknown-calendar"
-    >();
+    expectTypeOf(read.reason).toEqualTypeOf<"unreadable" | "out-of-range" | "unknown-zone">();
     // @ts-expect-error -- read only.
     read.reason = "unreadable";
   }

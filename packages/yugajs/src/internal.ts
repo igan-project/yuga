@@ -18,40 +18,6 @@ export const classOf = (instance: yuga.Yuga): typeof Yuga => <typeof Yuga>instan
 export const calendarOf = (instance: yuga.Yuga): yuga.Utils["calendar"] =>
   classOf(instance).$.calendar;
 
-/**
- * Checks if the provided value is undefined.
- */
-// oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
-/**
- * Why an invalid instance is, `"unreadable"` without an entry. Kept apart from the instances, so
- * the valid ones have no slot for it.
- */
-export const reasons: WeakMap<yuga.Yuga, yuga.Yuga.Reason> = new WeakMap();
-
-/**
- * The reason of a date that a number can't make: `NaN` is no number, the others are past the range.
- */
-export const rangeReason = (value: number): yuga.Yuga.Reason =>
-  value === value ? "out-of-range" : "unreadable";
-
-/**
- * Records why `result` is invalid, when it is: the reason of `source` when that one is an invalid
- * instance, otherwise `reason`. Returns `result`.
- */
-export const blame = (
-  result: yuga.Yuga,
-  reason: yuga.Yuga.Reason,
-  source?: yuga.Config["parsable"]
-): yuga.Yuga => {
-  if (!result.$v)
-    reasons.set(
-      result,
-      isYuga(source) && !source.$v ? (reasons.get(source) ?? "unreadable") : reason
-    );
-
-  return result;
-};
-
 export const isUndefined = (value: unknown): value is undefined => value === undefined;
 
 /**

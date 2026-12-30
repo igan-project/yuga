@@ -630,8 +630,8 @@ describe("Calendars", () => {
     const finer = value.add(500, "ns");
 
     expect(yuga(finer, { locale: "fa-u-ca-persian" }).isValid()).toBe(false);
-    expect(yuga(finer, { locale: "fa-u-ca-persian" }).$n).toBe(0);
-    expect(yuga(finer, { chronology: "hebrew" }).$n).toBe(0);
+    expect(yuga(finer, { locale: "fa-u-ca-persian" }).$n).toBe(-1);
+    expect(yuga(finer, { chronology: "hebrew" }).$n).toBe(-1);
     expect(yuga(value, { chronology: "hebrew" }).isValid()).toBe(false);
     expect(yuga(value, { locale: "fa-u-ca-persian" }).isValid()).toBe(false);
     expect(value.chronology(<never>"nope").year).toBe(2025);

@@ -18,7 +18,6 @@ import {
   zoneIdOf,
   utcNames,
   wallIndex,
-  rangeReason,
 } from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
 
@@ -151,24 +150,19 @@ const scan = (text: string, end = text.length): Wall | undefined => {
 // NOTE: Addons add their own members to `yuga.Utils` (`tokensMap`…), core has the rest. Every
 // factory has its own hooks.
 /**
- * Why core couldn't read a config: a number is past the range of dates, and so is a date and time
- * with a year of 6 digits.
+ * The `$n` of the instance of a config that couldn't be read, which says why (see `Yuga#reason`):
+ * -1 unreadable, -2 an unknown time zone, 0 out of the range of dates (a number or a `Date`, `NaN`
+ * too).
  */
-export const reasonOf = (
-  { parsable, format }: yuga.Config,
-  timeZone: string | undefined
-): yuga.Yuga.Reason => {
-  if (timeZone === "") return "unknown-zone";
-  if (typeof parsable === "number") return rangeReason(parsable);
-
-  if (typeof parsable === "string") {
-    // NOTE: Only the ISO calendar is read here (#736), so text that names another one says so.
-    if (/u-ca=(?!iso)/i.test(parsable)) return "unknown-calendar";
-    if (!format && /^[+-]/.test(parsable) && REGEX_ISO.test(parsable)) return "out-of-range";
-  }
-
-  return "unreadable";
-};
+export const reasonOf = ({ parsable }: yuga.Config, timeZone: string | undefined): number =>
+  timeZone === ""
+    ? -2
+    : // NOTE: An invalid instance keeps its own.
+      isYuga(parsable)
+      ? parsable.$n
+      : typeof parsable === "number" || parsable instanceof Date
+        ? 0
+        : -1;
 
 export const createUtils = (settings: Settings): yuga.Utils => {
   const utils = <yuga.Utils>{

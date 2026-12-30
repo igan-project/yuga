@@ -428,7 +428,7 @@ describe("customChronology", () => {
 
       late.fail = false;
       expect(date.isValid()).toBe(false);
-      expect(date.$n).toBe(0);
+      expect(date.$n).toBe(-1);
     });
 
     it("should name a month by its number and no era when names are empty", () => {

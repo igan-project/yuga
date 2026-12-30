@@ -128,7 +128,7 @@ declare module "yugajs" {
            * options are the defaults.
            *
            * @example
-           *   yuga("2025-03-01").preciseDiff("2024-01-31", { smallest: "day" }); // 1 year 1 month 1 day
+           *   yuga("2025-03-01").or(yuga()).preciseDiff("2024-01-31", { smallest: "day" }); // 1 year 1 month 1 day
            */
           preciseDiff(
             other: yuga.Parsable<Ids>,
@@ -151,7 +151,7 @@ declare module "yugajs" {
            * exactly 1 month. Without the addon `diff` doesn't take `exact`.
            *
            * @example
-           *   yuga("2024-02-29").diff("2024-01-31", "month", { exact: true }); // 1
+           *   yuga("2024-02-29").or(yuga()).diff("2024-01-31", "month", { exact: true }); // 1
            */
           diff(
             that?: yuga.Parsable<Ids>,

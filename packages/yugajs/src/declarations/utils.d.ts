@@ -106,7 +106,7 @@ declare module "yugajs" {
        *   const add = $.previous("add");
        *
        *   prototype.add = function (this: yuga.Yuga, value: number, unit?: yuga.Unit) {
-       *     return add.f!.call(this, value, unit);
+       *     return <yuga.Yuga>add.f!.call(this, value, unit!);
        *   };
        * });
        * ```

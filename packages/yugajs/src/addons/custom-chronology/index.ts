@@ -255,7 +255,7 @@ const firstOf = (calendar: CustomChronology, year: number) =>
  *     },
  *   },
  * });
- * fiscal("2024-08-12").chronology("fiscal-445").format("YYYY-MM-DD");
+ * fiscal("2024-08-12").or(yuga()).chronology("fiscal-445").format("YYYY-MM-DD");
  * ```
  *
  * The calendars are global, `yuga.define({ calendars })` registers one for every factory that has
@@ -357,7 +357,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         hooks.chronology!(<yuga.Config>{ chronology: parsable.$k }) !== parsable.$k
       ) {
         writable.$e = NaN;
-        writable.$n = 0;
+        writable.$n = -1;
         writable.$c = undefined;
 
         return undefined;
@@ -380,7 +380,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       if (!date) {
         // NOTE: A date the calendar can't give is an invalid instance.
         writable.$e = NaN;
-        writable.$n = 0;
+        writable.$n = -1;
         writable.$c = undefined;
 
         return undefined;

@@ -1,5 +1,5 @@
 {
-  "index": 7000,
+  "index": 6800,
   "addons/advanced-format": 610,
   "addons/augment": 640,
   "addons/bounds": 1400,
@@ -36,7 +36,7 @@
   "addons/recurrence": 22900,
   "addons/recurrence-conflicts": 5450,
   "addons/relative-time": 3150,
-  "addons/rfc2822": 700,
+  "addons/rfc2822": 660,
   "addons/round": 660,
   "addons/setters": 1800,
   "addons/periods": 3750,

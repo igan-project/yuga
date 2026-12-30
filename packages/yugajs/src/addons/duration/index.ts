@@ -857,7 +857,7 @@ class Duration {
 Duration.prototype.$isDurationClass = true;
 
 Duration.prototype.or = <yugaType.Duration["or"]>(
-  (<unknown>function (this: Duration, fallback: unknown): unknown {
+  (<never>function (this: Duration, fallback: Duration | null): Duration | null {
     return this.isValid() ? this : fallback;
   })
 );
@@ -1281,7 +1281,7 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     Own.prototype.$f = yuga;
     // NOTE: A number is no unit: `Array#map` passes the index.
     yuga.duration = <typeof yuga.duration>(
-      (<unknown>(
+      (<never>(
         ((input?: yugaType.DurationInput, unit?: yugaType.Unit) =>
           new Own(input, typeof unit === "number" ? undefined : unit, yuga.locale(), yuga))
       ))

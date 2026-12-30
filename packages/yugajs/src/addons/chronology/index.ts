@@ -116,7 +116,7 @@ declare module "yugajs" {
            *
            * @example
            *   const hebrew = yuga.chronology("hebrew");
-           *   hebrew("2024-05-15").year; // 5784
+           *   hebrew("2024-05-15").or(yuga()).year; // 5784
            */
           chronology(id: Chronology): Factory<Ids>;
         };
