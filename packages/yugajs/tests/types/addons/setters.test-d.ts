@@ -99,3 +99,32 @@ test("addons/setters types, what may give an invalid date", () => {
   // @ts-expect-error: it may be invalid
   void factory().set("day", 31, { overflow: "reject" }).hour;
 });
+
+// NOTE: An offset written in the code is less than a day.
+declare const minutes: number;
+declare const either: number | string;
+const dated = yuga.with(setters)();
+
+export const offsets: (typeof dated)[] = [
+  dated.utcOffset(0),
+  dated.utcOffset(-4),
+  dated.utcOffset(16),
+  dated.utcOffset(330),
+  dated.utcOffset(999.5),
+  dated.utcOffset(-1439, true),
+  dated.utcOffset("+05:30"),
+];
+export const uncheckedOffsets: yuga.Yuga.Unchecked<"setters">[] = [
+  dated.utcOffset(minutes),
+  dated.utcOffset(either, true),
+];
+// @ts-expect-error -- may be invalid, the offset is any number.
+export const anyOffset: typeof dated = dated.utcOffset(minutes);
+// @ts-expect-error -- a day.
+dated.utcOffset(1440);
+// @ts-expect-error -- a day behind.
+dated.utcOffset(-1440, true);
+// @ts-expect-error -- more than a day.
+dated.utcOffset(2000);
+// @ts-expect-error -- more than a day.
+dated.utcOffset(100000);

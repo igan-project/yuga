@@ -38,3 +38,5 @@ New on dates, durations, intervals and rules:
 New type names: `yuga.Yuga.Invalid`, `yuga.Yuga.Unchecked` (valid or not), and the same for `Duration`, `Interval` and `Recurrence`; `yuga.Readable` and `yuga.Duration.Readable` (what reading takes); `yuga.Of<typeof factory>` (the types of your factory's values); `yuga.ValueClass` (for an addon with its own kind of value).
 
 `Yuga.Valid`, `Duration.Valid`, `Interval.Valid` and `Recurrence.Valid` are removed: `Yuga`, `Duration`, `Interval` and `Recurrence` are the valid values.
+
+**Breaking:** numbers and texts written in the code that are not allowed are now type errors: the increments of `round`, `floor` and `ceil`, a `utcOffset` of a day or more, and the `year` and `day` starts of `periods`. With a `number` or `string` variable the result may be invalid.

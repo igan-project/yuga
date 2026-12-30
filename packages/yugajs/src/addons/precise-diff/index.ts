@@ -639,7 +639,12 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
                     s: span[6],
                     ms: span[7],
                   }
-                : (span ?? NaN)
+                : // NOTE: `NaN` is out of range and `""` unreadable, the reason of the date.
+                  (span ??
+                    ((<{ reason: string | null }>(<object>(this.$v ? that : this))).reason ===
+                    "out-of-range"
+                      ? NaN
+                      : ""))
             ),
             { $locale: this.$l }
           );

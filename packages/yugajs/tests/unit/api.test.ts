@@ -1964,6 +1964,14 @@ describe("values that may be invalid", () => {
             )
           );
 
+        // NOTE: A method that takes a unit, with one shorter than a day and one longer.
+        for (const method of methods) {
+          if (["ceil", "floor", "round", "startOf", "endOf"].includes(method))
+            calls.push([method, "hour"], [method, "month"]);
+          if (["add", "subtract"].includes(method))
+            calls.push([method, 1, "hour"], [method, 1, "month"]);
+        }
+
         for (const [called, ...args] of calls) {
           const method = <string>called;
           let result: unknown;
@@ -1983,15 +1991,9 @@ describe("values that may be invalid", () => {
             if (given.isValid() && ["withStart", "withEnd"].includes(method)) continue;
 
             expect(given.isValid(), `${method}(${String(args)})`).toBe(false);
-            // NOTE: Another kind may not have the reason (a duration has no zone). `preciseDiff`
-            // says "unreadable" for a date out of range, a known gap.
+            // NOTE: Another kind may not have the reason (a duration has no zone).
             const own = Object.keys(kinds[<keyof typeof kinds>given.constructor.name].invalid);
-            // NOTE: And `union` of an interval that ends before it starts has invalid ends, so it
-            // says "out-of-range".
-            const kept =
-              own.includes(reason) &&
-              method !== "preciseDiff" &&
-              !(method === "union" && reason === "end-before-start");
+            const kept = own.includes(reason);
 
             expect(own, `${method}(${String(args)})`).toContain(given.reason);
             if (kept) expect(given.reason, `${method}(${String(args)})`).toBe(reason);

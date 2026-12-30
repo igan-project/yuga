@@ -166,7 +166,12 @@ describe("round", () => {
     expect(date.ceil(20, "second").toISOString()).toBe("2024-05-15T10:07:40.000Z");
     expect(date.round(1, "day", "ceil").toISOString()).toBe("2024-05-16T00:00:00.000Z");
     // NOTE: The increment is truncated, the same as Temporal's.
-    expect(date.round(15.9, "minute").toISOString()).toBe("2024-05-15T10:15:00.000Z");
+    expect(
+      date
+        .round(15.9 as number, "minute")
+        .or(null)
+        ?.toISOString()
+    ).toBe("2024-05-15T10:15:00.000Z");
   });
 
   it("should roll over into the next day, month and year", () => {
@@ -302,6 +307,7 @@ describe("round", () => {
       expect(date.round("isoWeek").format("ddd D")).toBe("Mon 13");
       expect(yuga.utc("2024-05-16T12:00").round(1, "isoWeek").format("ddd D")).toBe("Mon 20");
       expect(+date.floor("isoWeek")).toBe(+date.startOf("isoWeek"));
+      // @ts-expect-error -- an increment the unit does not allow.
       expect(date.round(2, "isoWeek").isValid()).toBe(false);
     });
 
@@ -373,6 +379,7 @@ describe("round", () => {
         expect(date.ceil(increment, unit).isValid()).toBe(false);
       }
       for (const unit of ["week", "month", "quarter", "year"] as const) {
+        // @ts-expect-error -- an increment the unit does not allow.
         expect(date.round(2, unit).isValid()).toBe(false);
       }
     });
@@ -385,6 +392,7 @@ describe("round", () => {
       expect(date.round(1, "hour", <never>"up").isValid()).toBe(false);
       // NOTE: Temporal's other rounding modes aren't directions.
       expect(date.round(1, "hour", <never>"halfEven").isValid()).toBe(false);
+      // @ts-expect-error -- an increment the unit does not allow.
       expect(yuga(null).round(7, "minute").isValid()).toBe(false);
       expect(date.round(Number.NaN, "hour").isValid()).toBe(false);
     });
@@ -454,7 +462,7 @@ describe("round", () => {
       const instance = at(epoch, zone);
 
       expectTemporal(
-        instance.round(increment, unit, way),
+        read(instance.round(increment, unit, way)),
         temporal(instance, long, increment, directions[way])
       );
     });
@@ -474,14 +482,17 @@ describe("round", () => {
         const instance = yuga.tz(epoch, zone);
 
         expectTemporal(
-          instance.round(increment, unit, way),
+          read(instance.round(increment, unit, way)),
           temporal(instance, long, increment, directions[way])
         );
         expectTemporal(
-          instance.floor(increment, unit),
+          read(instance.floor(increment, unit)),
           temporal(instance, long, increment, "floor")
         );
-        expectTemporal(instance.ceil(increment, unit), temporal(instance, long, increment, "ceil"));
+        expectTemporal(
+          read(instance.ceil(increment, unit)),
+          temporal(instance, long, increment, "ceil")
+        );
       }
     );
 
@@ -493,7 +504,7 @@ describe("round", () => {
         const instance = yuga(epoch);
 
         expectTemporal(
-          instance.round(increment, unit, way),
+          read(instance.round(increment, unit, way)),
           temporal(instance, long, increment, directions[way])
         );
       }
@@ -604,15 +615,15 @@ describe("round", () => {
         const zone = Temporal.Now.timeZoneId();
 
         expectTemporal(
-          instance.round(increment, long, way),
+          read(instance.round(increment, long, way)),
           temporal(instance, long, increment, directions[way], zone)
         );
         expectTemporal(
-          instance.ceil(increment, long),
+          read(instance.ceil(increment, long)),
           temporal(instance, long, increment, "ceil", zone)
         );
         expectTemporal(
-          instance.floor(increment, long),
+          read(instance.floor(increment, long)),
           temporal(instance, long, increment, "floor", zone)
         );
       }
@@ -625,7 +636,9 @@ describe("round", () => {
       expect(date.ceil(3, "minutes").format("HH:mm:ss")).toBe("15:33:00");
       // NOTE: 16, 20 and 21 hours don't divide a day, Temporal refuses them (moment-round takes them).
       expect(date.floor(12, "hours").format("YYYY-MM-DD HH:mm")).toBe("2015-06-18 12:00");
+      // @ts-expect-error -- an increment the unit does not allow.
       expect(date.floor(16, "hours").isValid()).toBe(false);
+      // @ts-expect-error -- an increment the unit does not allow.
       expect(date.ceil(21, "hours").isValid()).toBe(false);
       expect(rounded(+date, "floor", 16, "hours")).toBe(+yuga("2015-06-18T00:00"));
     });
@@ -687,7 +700,9 @@ describe("nanoseconds in round", () => {
     });
     const date = nano.utc(expected.toInstant());
 
-    expect(date[method](step, unit).toTemporal().epochNanoseconds).toBe(rounded.epochNanoseconds);
+    expect(read(date[method](step, unit)).toTemporal().epochNanoseconds).toBe(
+      rounded.epochNanoseconds
+    );
   });
 });
 
@@ -717,5 +732,67 @@ describe("Reasons of round (#733)", () => {
       [factory.tz("2024-01-01", "No/Zone").round("day"), "unknown-zone"],
     ])
       expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});
+
+describe("the increments the types allow", () => {
+  // NOTE: A `Record` of a type has exactly its members, so `pnpm typescript` holds these to the
+  // types and the test holds them to what `round` accepts.
+  const thousandth: Record<yugaType.RoundIncrement<"ms">, true> = {
+    1: true,
+    2: true,
+    4: true,
+    5: true,
+    8: true,
+    10: true,
+    20: true,
+    25: true,
+    40: true,
+    50: true,
+    100: true,
+    125: true,
+    200: true,
+    250: true,
+    500: true,
+  };
+  const sixtieth: Record<yugaType.RoundIncrement<"minute">, true> = {
+    1: true,
+    2: true,
+    3: true,
+    4: true,
+    5: true,
+    6: true,
+    10: true,
+    12: true,
+    15: true,
+    20: true,
+    30: true,
+  };
+  const hour: Record<yugaType.RoundIncrement<"h">, true> = {
+    1: true,
+    2: true,
+    3: true,
+    4: true,
+    6: true,
+    8: true,
+    12: true,
+  };
+  const whole: Record<yugaType.RoundIncrement<"month">, true> = { 1: true };
+
+  it.each([
+    [thousandth, ["ns", "nanosecond", "Nanoseconds", "US", "microseconds", "ms", "MILLISECOND"]],
+    [sixtieth, ["s", "S", "second", "Seconds", "m", "minute", "MINUTES"]],
+    [hour, ["h", "H", "hour", "Hours", "HOUR"]],
+    [whole, ["d", "day", "DAYS", "w", "isoWeek", "M", "month", "q", "Quarter", "y", "YEARS"]],
+  ] as const)("should be the ones round accepts, %o", (allowed, spellings) => {
+    const date = valid(base.with(round)).utc("2024-05-15T10:20:31Z");
+    const integers = Array.from({ length: 1001 }, (_, index) => index);
+
+    for (const unit of spellings) {
+      expect(
+        integers.filter((increment) => date.round(increment, <string>unit).isValid())
+        // NOTE: The unit, in the report of a failure.
+      ).toEqual(Object.keys(allowed).map(Number));
+    }
   });
 });

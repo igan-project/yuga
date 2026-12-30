@@ -2400,7 +2400,7 @@ describe("Invalid durations", () => {
   const long = 9e307;
   const invalid: [string, () => Made, yugaType.Duration.Reason][] = [
     ["text that isn't a duration", () => factory.duration("nope"), "unreadable"],
-    ["NaN", () => factory.duration(Number.NaN), "unreadable"],
+    ["NaN", () => factory.duration(Number.NaN), "out-of-range"],
     ["a part that is NaN", () => factory.duration({ days: Number.NaN }), "unreadable"],
     ["an unknown unit", () => factory.duration(1, <never>"fortnights"), "unreadable"],
     ["an infinite number", () => factory.duration(Infinity), "out-of-range"],

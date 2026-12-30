@@ -14,6 +14,27 @@ type Instance = yugaType.Yuga;
 type WithPeriods = yugaType.Yuga<Id>;
 type Hooks = yugaType.Utils["calendar"];
 
+type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
+
+/**
+ * `00` to `59`, the minutes and seconds.
+ */
+type Sixty = `${"0" | "1" | "2" | "3" | "4" | "5"}${Digit}`;
+
+/**
+ * `D` when it's a time of day, `"HH:mm"` or `"HH:mm:ss"`, and a type that names the form otherwise.
+ */
+type DayStart<D extends string> = D extends `${infer Hour}:${infer Rest}`
+  ? Hour extends `${"0" | "1"}${Digit}` | `2${"0" | "1" | "2" | "3"}`
+    ? (Rest extends `${infer Minute}:${infer Second}` ? [Minute, Second] : [Rest, "00"]) extends [
+        Sixty,
+        Sixty,
+      ]
+      ? D
+      : "HH:mm" | "HH:mm:ss"
+    : "HH:mm" | "HH:mm:ss"
+  : "HH:mm" | "HH:mm:ss";
+
 declare module "yugajs" {
   export namespace yuga {
     /**
@@ -53,22 +74,35 @@ declare module "yugajs" {
       | 31;
 
     /**
+     * The first day of a year, `"MM-DD"`: a day some year has (`"02-29"` too).
+     */
+    export type YearStart =
+      | `${"01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | "10" | "11" | "12"}-${"01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | `1${Digit}` | `2${Digit}`}`
+      | `${"01" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | "10" | "11" | "12"}-30`
+      | `${"01" | "03" | "05" | "07" | "08" | "10" | "12"}-31`;
+
+    /**
      * The argument of `yuga.periods`: where the periods of an instance start, when that isn't where
      * the calendar's do. Every start is optional, an omitted one is the calendar's boundary.
      *
-     * The type parameters are the types of `month` and `week`, `number` (any number) by default.
-     * `yuga.periods` infers them from a literal, so that one out of range (`month: 32`, `week: 7`)
-     * is a type error, while a wide `number` (a variable) type-checks and an invalid start is an
-     * invalid instance at runtime.
+     * The type parameters are the types of the starts, any `number` or `string` by default.
+     * `yuga.periods` infers them from a literal, so that one that isn't allowed (`month: 32`,
+     * `week: 8`, `year: "02-30"`, `day: "24:00"`) is a type error, while a wide `number` or
+     * `string` (a variable) type-checks and an invalid start is an invalid instance at runtime.
      */
-    export interface Periods<M extends number = number, W extends number = number> {
+    export interface Periods<
+      M extends number = number,
+      W extends number = number,
+      Year extends string = string,
+      Day extends string = string,
+    > {
       /**
        * The first day of the year, `"MM-DD"` (`"04-06"` is the UK tax year, `"10-01"` the US
        * federal fiscal year). A year is named by the calendar year it ends in: with `"08-01"`,
        * August 1st 2024 to July 31st 2025 is the year 2025. `"02-29"` starts on February 28th in
        * common years.
        */
-      year?: string | undefined;
+      year?: (string extends Year ? string : Year extends YearStart ? Year : YearStart) | undefined;
 
       /**
        * The day of the month a month starts on, an integer from 1 to 31 (`11` is the 11th to the
@@ -83,7 +117,7 @@ declare module "yugajs" {
       /**
        * The time of day a day starts at, `"HH:mm"` or `"HH:mm:ss"` (`"06:00"`).
        */
-      day?: string | undefined;
+      day?: (string extends Day ? string : DayStart<Day>) | undefined;
 
       /**
        * The day of the week a week starts on, as `dayOfWeek`: 1 (Monday) to 7 (Sunday). The
@@ -141,24 +175,29 @@ declare module "yugajs" {
           periods<
             M extends DayOfMonth = never,
             W extends DayOfWeek = never,
-            Year extends string = never,
+            Year extends yugaType.YearStart = never,
             Day extends string = never,
             Zone extends string = never,
           >(
             parsable?: yugaType.Known<Ids>,
             periods?: {
-              year?: string extends Year ? never : Year;
+              year?: Year;
               month?: number extends M ? never : M;
-              day?: string extends Day ? never : Day;
+              day?: string extends Day ? never : DayStart<Day>;
               week?: number extends W ? never : W;
             },
             options?: yugaType.Options<Ids> & {
               zone?: string extends Zone ? never : Zone | undefined;
             }
           ): yugaType.Yuga<Ids>;
-          periods<M extends number = DayOfMonth, W extends number = DayOfWeek>(
+          periods<
+            M extends number = DayOfMonth,
+            W extends number = DayOfWeek,
+            Year extends string = string,
+            Day extends string = string,
+          >(
             parsable?: yugaType.Readable<Ids>,
-            periods?: yugaType.Periods<M, W>,
+            periods?: yugaType.Periods<M, W, Year, Day>,
             options?: yugaType.Options<Ids>
           ): yugaType.Yuga.Unchecked<Ids>;
         };

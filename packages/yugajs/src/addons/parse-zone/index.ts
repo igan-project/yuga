@@ -106,6 +106,7 @@ export const parseZone: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // Without one the wall clock is read in UTC.
         $.offset = undefined;
 
+        let unknown = false;
         let epoch = $.parse(config, zone ?? "UTC");
 
         if (!zone) {
@@ -131,6 +132,7 @@ export const parseZone: Addon<undefined, Id> = defineAddon<undefined, Id>(
           if (!zone) {
             zone = "UTC";
             epoch = NaN;
+            unknown = true;
           }
           // NOTE: Strict parsing formats the result back in the time zone it read the string in (the
           // `Z` token too), so a string at another offset than UTC is read again at its own.
@@ -146,9 +148,12 @@ export const parseZone: Addon<undefined, Id> = defineAddon<undefined, Id>(
           $.calendar.chronology?.(config),
           // NOTE: A format's reader leaves them on the config, core reads them from a date and time
           // string (the same at any offset).
-          format === undefined
-            ? (<yugaType.Yuga>yuga.utc(parsable)).$n
-            : (<{ $n?: number }>config).$n
+          // NOTE: The `$n` of an invalid instance is why: -2 is an unknown time zone, -1 unreadable.
+          unknown
+            ? -2
+            : format === undefined
+              ? (<yugaType.Yuga>yuga.utc(parsable)).$n
+              : ((<{ $n?: number }>config).$n ?? (epoch === epoch ? undefined : -1))
         );
       })
     );

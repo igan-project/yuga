@@ -1306,10 +1306,14 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     Own.prototype.$f = yuga;
     // NOTE: A number is no unit: `Array#map` passes the index.
-    yuga.duration = <never>(
-      ((input?: yugaType.DurationInput, unit?: yugaType.Unit) =>
-        new Own(input, typeof unit === "number" ? undefined : unit, yuga.locale(), yuga))
-    );
+    yuga.duration = <never>((input?: yugaType.DurationInput, unit?: yugaType.Unit) => {
+      const made = new Own(input, typeof unit === "number" ? undefined : unit, yuga.locale(), yuga);
+
+      // NOTE: A `NaN` given as the amount is out of range, as it is for a date.
+      if (typeof input === "number" && input !== input) reasons.set(made, "out-of-range");
+
+      return made;
+    });
     yuga.isDuration = <typeof yuga.isDuration>isDuration;
 
     // NOTE: A duration of another factory is copied with its parts as this factory's own before an

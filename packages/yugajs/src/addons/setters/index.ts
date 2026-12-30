@@ -13,6 +13,37 @@ import { offsetString } from "../../text.js";
 import { fieldOf } from "../../shared/fields.js";
 import type { Settings, Values } from "../../shared/set-field.js";
 
+/**
+ * The digits of a number's text, `"0"` to `"9"`.
+ */
+type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
+
+/**
+ * A number's text without a sign that is under 1440: up to three digits, or 1000 to 1439 (the
+ * fraction aside, and `"1e-7"`).
+ */
+type Under1440<S extends string> = S extends `${string}e-${string}`
+  ? true
+  : S extends `${infer Integer}.${string}`
+    ? Under1440<Integer>
+    : S extends `1${"0" | "1" | "2" | "3"}${Digit}${Digit}` | `14${"0" | "1" | "2" | "3"}${Digit}`
+      ? true
+      : S extends `${string}${string}${string}${infer Rest}`
+        ? Rest extends ""
+          ? true
+          : false
+        : true;
+
+/**
+ * A number written in the code that is an offset of less than a day (1440 minutes, either sign),
+ * and a type no number has for any other, which names the reason in the error.
+ */
+type WithinADay<N extends number> = N extends N
+  ? Under1440<`${N}` extends `-${infer Abs}` ? Abs : `${N}`> extends true
+    ? N
+    : "an offset is less than 1440 minutes"
+  : never;
+
 declare module "yugajs" {
   export namespace yuga {
     /**
@@ -118,15 +149,24 @@ declare module "yugajs" {
            * @param offset - Minutes (`-240`), hours when 16 or less in absolute value (`-4`), or a
            *   string (`"-04:00"`, `"+0530"`, an unparsable one returns the same instance). `0` is
            *   `utc()`. An offset of a day or more, or one that isn't a number (`NaN`), is an
-           *   invalid instance.
+           *   invalid instance. A number of a day or more written in the code is a type error, and
+           *   with a `number` the result may be invalid.
            * @param keepLocalTime - Keep the wall clock rather than the moment.
            */
           utcOffset<Offset extends string>(
-            offset: number | (string extends Offset ? never : Offset),
+            offset: string extends Offset ? never : Offset,
             keepLocalTime?: boolean
           ): yuga.Yuga<Ids>;
-          // NOTE: A string from a variable may be an offset of a day or more.
-          utcOffset(offset: number | string, keepLocalTime?: boolean): yuga.Yuga.Unchecked<Ids>;
+          // NOTE: A string from a variable may be an offset of a day or more, and a `number` may be
+          // one, or `NaN`.
+          utcOffset<V extends number | string>(
+            offset: number extends V ? V : string extends V ? V : never,
+            keepLocalTime?: boolean
+          ): yuga.Yuga.Unchecked<Ids>;
+          utcOffset<N extends number>(
+            offset: WithinADay<N>,
+            keepLocalTime?: boolean
+          ): yuga.Yuga<Ids>;
         };
       };
     }
