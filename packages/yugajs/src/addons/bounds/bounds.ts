@@ -8,7 +8,6 @@ import {
   fromWall,
   hasCalendar,
   isDateBacked,
-  isoWeek,
   lengths,
   sameWindow,
   shortUnit,
@@ -17,6 +16,12 @@ import {
   systemWindowOf,
   type Wall,
 } from "../../internal.js";
+
+/**
+ * Whether a unit that `shortUnit` reads as a week is an ISO week (`"isoWeek"`), whose bounds start
+ * on Monday rather than on the locale's `weekStart`.
+ */
+const isoWeek = (uglyUnit: string | undefined): boolean => /^iso/i.test(uglyUnit!);
 
 /**
  * The time of the day in milliseconds, from the fields.

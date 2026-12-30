@@ -110,12 +110,6 @@ for (const [unit, name] of <[yuga.Unit.Short, yuga.Unit.Long][]>Object.entries(l
 }
 
 /**
- * Whether a unit that `shortUnit` reads as a week is an ISO week (`"isoWeek"`), whose bounds start
- * on Monday rather than on the locale's `weekStart`.
- */
-export const isoWeek = (uglyUnit: string | undefined): boolean => /^iso/i.test(uglyUnit!);
-
-/**
  * Every known unit spelling and its short unit, read through `shortUnit` (`yuga.$.unit`).
  *
  * NOTE: perf, a copy: filled one key at a time, `spellings` is a hash table in V8 (dictionary
