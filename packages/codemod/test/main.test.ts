@@ -100,6 +100,24 @@ describe("main", () => {
     }
   );
 
+  test.each([
+    ["yuga.ts", "export type Yuga = ReturnType<typeof yuga>;"],
+    ["yuga.ts", "type Yuga = ReturnType<typeof yuga>;"],
+    ["yuga.js", "/** @typedef {ReturnType<typeof yuga>} Yuga */"],
+  ])("a module's old type line becomes a valid date: %s %s", (_, line) => {
+    const module = `${header}\nexport const yuga = base.with(diff);\n${line}\n`;
+    const merged = mergeModule(module, new Map())!;
+    expect(merged.source).toBe(
+      module.replace("ReturnType<typeof yuga>", 'import("yugajs").yuga.Of<typeof yuga>["Yuga"]')
+    );
+    expect(mergeModule(merged.source, new Map())!.source).toBe(merged.source);
+  });
+
+  test("a module's type line the user changed stays", () => {
+    const module = `${header}\nexport const yuga = base.with(diff);\nexport type Yuga = ReturnType<typeof yuga> | null;\n`;
+    expect(mergeModule(module, new Map())!.source).toBe(module);
+  });
+
   test("main writes to stdout by default", async () => {
     const written: string[] = [];
     vi.mocked(process.stdout.write).mockImplementationOnce((text) => {
@@ -653,7 +671,7 @@ export const c = dayjs().toISOString(true);
     expect(read(module).replace(/\/\/ TODO.*\n/, "")).toBe(text);
     const other = `${folder}/not-a-chain`;
     write(other, "a.ts", dayjsFile(["duration"]));
-    const odd = write(other, "yuga.ts", `${header}\nexport const yuga = base;\n`);
+    const odd = write(other, "yuga.ts", `${header}\nexport const yuga = base.with(diff);\n`);
     expect((await codemod(other)).out).toContain("left as it is");
     expect(read(odd)).toContain(`duration) to the yuga factory`);
   });

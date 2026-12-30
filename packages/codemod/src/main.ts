@@ -644,7 +644,7 @@ const planned = ({ module, installs }: Plan): Written => {
     ...written,
     source: merged.source,
     added: merged.added,
-    outcome: merged.added.length > 0 ? "update" : "unchanged",
+    outcome: merged.source === text ? "unchanged" : "update",
   };
 };
 
@@ -654,7 +654,9 @@ const moduleLines = ({ module, outcome, added, missing }: Written, dry: boolean)
       return [`${dry ? "Would write" : "Wrote"} the configured module ${module}`];
     case "update":
       return [
-        `${dry ? "Would add" : "Added"} ${added.join(", ")} to the configured module ${module}`,
+        added.length > 0
+          ? `${dry ? "Would add" : "Added"} ${added.join(", ")} to the configured module ${module}`
+          : `${dry ? "Would update" : "Updated"} the Yuga type of the configured module ${module}`,
       ];
     case "unchanged":
       return [`The configured module ${module} has every addon the code needs.`];
