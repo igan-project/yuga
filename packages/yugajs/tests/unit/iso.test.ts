@@ -223,10 +223,10 @@ describe("A calendar without a time zone (#736)", () => {
     "should read the text of a PlainDate in %s",
     (calendar) => {
       const date = Temporal.PlainDate.from("2024-05-15").withCalendar(calendar);
-      const read = both(date.toString());
+      const back = read(both(date.toString()));
 
-      expect(read.isValid()).toBe(true);
-      expect(read.toTemporal().toPlainDate().toString()).toBe(date.toString());
+      expect(back.isValid()).toBe(true);
+      expect(back.toTemporal().toPlainDate().toString()).toBe(date.toString());
     }
   );
 
@@ -235,7 +235,7 @@ describe("A calendar without a time zone (#736)", () => {
     "20240515T100000[u-ca=hebrew]",
     "2024-W20-3T10:00[u-ca=hebrew]",
   ])("should read %s into the calendar", (value) => {
-    expect(both(value).toTemporal().toPlainDateTime().toString()).toBe(
+    expect(read(both(value)).toTemporal().toPlainDateTime().toString()).toBe(
       "2024-05-15T10:00:00[u-ca=hebrew]"
     );
   });
