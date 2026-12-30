@@ -1291,10 +1291,10 @@ export type Yuga = import("yugajs").yuga.Of<typeof yuga>["Yuga"];
   test("a JavaScript module has the type of its factory as a typedef", () => {
     const js = buildModule([], "/p/yuga.js").source;
 
-    expect(js).toContain("/** @typedef {import("yugajs").yuga.Of<typeof yuga>["Yuga"]} Yuga */");
+    expect(js).toContain('/** @typedef {import("yugajs").yuga.Of<typeof yuga>["Yuga"]} Yuga */');
     expect(js).not.toContain("export type");
     expect(buildModule([], "/p/yuga.mts").source).toContain(
-      "export type Yuga = import("yugajs").yuga.Of<typeof yuga>["Yuga"];"
+      'export type Yuga = import("yugajs").yuga.Of<typeof yuga>["Yuga"];'
     );
   });
 
