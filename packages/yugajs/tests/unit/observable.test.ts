@@ -153,7 +153,7 @@ describe("yuga.every and rule.observe across transitions", () => {
         [Date.parse(transition) - span / 3, Date.parse(transition) + 29 * 60_000].map((start) => {
           vi.setSystemTime(start);
 
-          const { emitted, delays } = run(() => yuga.every(unit, { zone }), span);
+          const { emitted, delays } = run(() => yuga.every(unit, { zone: <"UTC">zone }), span);
           const times = emitted.map((time) => yuga.tz(time, zone));
           // NOTE: A boundary is the start of its unit, and the next one comes right after its end.
           const wrong = times.filter(

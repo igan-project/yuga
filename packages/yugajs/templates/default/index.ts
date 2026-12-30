@@ -40,23 +40,31 @@ const show = (label: string, value: string | string[] | number | boolean | undef
 console.log(`yugajs on Node.js ${process.version}, ${native ? "native" : "polyfilled"} Temporal\n`);
 
 // Parsing: ISO 8601, Day.js's loose strings, custom formats, Dates, numbers and Temporal values.
-const date = yuga("2024-05-15 10:20:30");
-
-show('yuga("2024-05-15 10:20:30")', date.format());
-show('yuga("15/05/2024", "DD/MM/YYYY")', yuga("15/05/2024", "DD/MM/YYYY").format("YYYY-MM-DD"));
+// NOTE: Text may not be a date: check it (`isValid()`), or say what to show without one.
+show('yuga("2024-05-15 10:20:30")', yuga("2024-05-15 10:20:30").or(null)?.format() ?? "No date");
+show(
+  'yuga("15/05/2024", "DD/MM/YYYY")',
+  yuga("15/05/2024", "DD/MM/YYYY").or(null)?.format("YYYY-MM-DD") ?? "No date"
+);
 show(
   'yuga("15 mai 2024", "D MMMM YYYY", "fr")',
-  yuga("15 mai 2024", "D MMMM YYYY", "fr").format("YYYY-MM-DD")
+  yuga("15 mai 2024", "D MMMM YYYY", "fr").or(null)?.format("YYYY-MM-DD") ?? "No date"
 );
+
+// A `Temporal` value is always a date.
+const date = yuga(Temporal.PlainDateTime.from("2024-05-15T10:20:30"));
 show("yuga(Temporal.PlainDate)", yuga(Temporal.PlainDate.from("2024-05-15")).format("dddd"));
 
 // Get & set, manipulate: instances are immutable, every change returns a new one.
 show('date.set("month", 2)', date.set("month", 2).format("YYYY-MM-DD"));
-show('yuga("2024-01-31").add(1, "month")', yuga("2024-01-31").add(1, "month").format("YYYY-MM-DD"));
+show(
+  'yuga("2024-01-31").add(1, "month")',
+  yuga(Temporal.PlainDate.from("2024-01-31")).add(1, "month").format("YYYY-MM-DD")
+);
 // Periods that start elsewhere: the US federal fiscal year starts on October 1st and is named after the year it ends in.
 show(
   'yuga.periods("2024-10-01", { year: "10-01" }).year',
-  yuga.periods("2024-10-01", { year: "10-01" }).year
+  yuga.periods(yuga(Temporal.PlainDate.from("2024-10-01")), { year: "10-01" }).year
 );
 show('date.startOf("week")', date.startOf("week").format("dddd YYYY-MM-DD"));
 show('date.endOf("month")', date.endOf("month").format());
@@ -73,20 +81,22 @@ show('locale("ja")', date.locale("ja").format("YYYY年M月D日 dddd"));
 show('locale("ru")', date.locale("ru").format("D MMMM YYYY"));
 // A factory is immutable too: `yuga.locale("fr")` is a new factory whose dates are French by default.
 const french = await yuga.locale("fr");
-show('yuga.locale("fr")("2024-05-15").format("dddd")', french("2024-05-15").format("dddd"));
+show(
+  'yuga.locale("fr")("2024-05-15").format("dddd")',
+  french(Temporal.PlainDate.from("2024-05-15")).format("dddd")
+);
 
 // Time zones, built in.
 show('date.tz("Asia/Tokyo")', date.tz("Asia/Tokyo").format());
 show(
   'yuga.tz("2024-05-15 10:20", "Europe/Paris")',
-  yuga.tz("2024-05-15 10:20", "Europe/Paris").toISOString()
+  yuga.tz(Temporal.PlainDateTime.from("2024-05-15T10:20"), "Europe/Paris").toISOString()
 );
 show("date.utc()", date.utc().format());
 
 // Temporal out.
-// NOTE: `null` for an invalid date.
-show("date.toTemporal()", date.toTemporal()?.toString());
-show("date.toPlainDate()", date.toPlainDate()?.toString());
+show("date.toTemporal()", date.toTemporal().toString());
+show("date.toPlainDate()", date.toPlainDate().toString());
 
 // Addons that add methods to instances (see the imports above).
 show("date.fromNow()", date.fromNow());
@@ -104,16 +114,16 @@ show('date.round(15, "minute")', date.round(15, "minute").format("HH:mm"));
 show('date.ceil("hour")', date.ceil("hour").format("HH:mm"));
 show("date.businessAdd(5)", date.businessAdd(5).format("YYYY-MM-DD"));
 show(
-  'yuga("2024-12-24").nextBusinessDay()',
-  yuga("2024-12-24").nextBusinessDay().format("YYYY-MM-DD")
+  'yuga(Temporal.PlainDate.from("2024-12-24")).nextBusinessDay()',
+  yuga(Temporal.PlainDate.from("2024-12-24")).nextBusinessDay().format("YYYY-MM-DD")
 );
 show(
   'yuga.tz("2024-07-01", "Europe/Paris").isDST()',
-  yuga.tz("2024-07-01", "Europe/Paris").isDST()
+  yuga.tz(Temporal.PlainDate.from("2024-07-01"), "Europe/Paris").isDST()
 );
 show(
   'yuga("2024-03-20").chronology("persian").format("D MMMM YYYY")',
-  yuga("2024-03-20").chronology("persian").format("D MMMM YYYY")
+  yuga(Temporal.PlainDate.from("2024-03-20")).chronology("persian").format("D MMMM YYYY")
 );
 
 // Addons that add to the factory. `duration-format` installs `duration` too.
