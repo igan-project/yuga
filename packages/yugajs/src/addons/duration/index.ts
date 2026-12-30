@@ -816,12 +816,10 @@ class Duration {
       );
       nominal = nominalOf(key, input);
     }
-    // NOTE: A duration is rebalanced from its milliseconds, the same as Day.js's `clone`.
-    else if (isDuration(input)) {
-      nominal = input.$n;
-      // NOTE: With something below a millisecond, `read` copies its exact parts.
-      if (!input.$e && Math.trunc(input.$ms) === input.$ms) input = input.$ms;
-    } else if (typeof input === "bigint") input = Number(input);
+    // NOTE: A copy (`clone`, `locale`) keeps every part (Day.js rebalances them from the
+    // milliseconds).
+    else if (isDuration(input)) nominal = input.$n;
+    else if (typeof input === "bigint") input = Number(input);
 
     // NOTE: perf, the other inputs are parsed and the exact amounts balanced outside, a small
     // constructor is inlined (and its object optimized away when unused).
@@ -1013,7 +1011,6 @@ class Duration {
   locale(preset: string): Duration {
     if (!preset) return this;
 
-    // NOTE: Rebalanced from the milliseconds, the same as Day.js.
     return new (<typeof Duration>this.constructor)(
       this,
       undefined,
@@ -1344,12 +1341,13 @@ const read = (
   }
 
   if (isDuration(input)) {
-    // NOTE: A fraction of a millisecond has no `$e`, unless it is below a nanosecond it is in `$d`.
-    const parts = input.$e ?? input.$d;
-
-    if (input.$e || exactOf(parts)[1]) balanceExact(duration, parts);
-    else balance(duration, input.$ms);
-    if (!input.isValid()) keep(duration, input);
+    // NOTE: In the order of `balance`, one shape for every duration. The parts are never changed
+    // once set, so they are shared. What has no parts (`Object.create(Duration.prototype)`) is
+    // invalid.
+    setTotal(duration, input.$d ? input.$ms : NaN);
+    duration.$d = input.$d || {};
+    duration.$e = input.$e;
+    keep(duration, input);
 
     return input.$n;
   }
@@ -1643,7 +1641,6 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
             from[name](to, <Parameters<Temporal.ZonedDateTime["until"]>[1]>options)
           );
 
-          // NOTE: Not `locale()`, which balances the parts again.
           (<Duration>(<object>made)).$locale = this.localeName;
 
           return made;

@@ -775,19 +775,56 @@ describe("duration locale and clone", () => {
     expect(french.add(1, "minute").localeName).toBe("fr");
   });
 
-  it("Should rebalance from the milliseconds on clone and locale (the same as Day.js)", () => {
-    for (const item of cases) {
-      const one = yd(...item);
-      const other = dj(...item);
+  it("Should keep every part on clone, locale and a copy of another factory (#794)", async () => {
+    const french = await yuga.locale("fr");
 
-      // NOTE: Day.js's clone of an invalid duration is a zero one, here it stays invalid.
-      if (Number.isNaN(one.valueOf())) continue;
+    for (const text of [
+      "PT24H",
+      "PT36H",
+      "P45D",
+      "PT90M",
+      "-PT90M",
+      "-P1DT48H",
+      "PT1.5H",
+      "P1.5Y2.5W",
+      "PT90.0000000015S",
+      "P1W400D",
+      "PT3600000000.000000001S",
+    ]) {
+      const one = read(yuga.duration(text));
+      const temporal = text.includes(".") ? null : Temporal.Duration.from(text).toString();
 
-      expect(ourSnapshot(<never>one.clone())).toEqual(snapshot(other.clone()));
-      expect(ourSnapshot(<never>one.locale("fr"))).toEqual(snapshot(other.locale("fr")));
+      for (const copy of [
+        one.clone(),
+        one.locale("fr"),
+        one.locale("fr").locale("en"),
+        yuga.duration(one),
+        french.duration(one),
+        read(french.duration(text)),
+        read(french.duration(text)).clone(),
+      ]) {
+        expect(copy.toISOString(), text).toBe(one.toISOString());
+        expect(copy.valueOf(), text).toBe(one.valueOf());
+        for (const unit of <const>["y", "M", "d", "h", "m", "s", "ms", "us", "ns"])
+          expect(copy.get(unit), `${text} ${unit}`).toBe(one.get(unit));
+        expect(copy.format("Y M D H m s"), text).toBe(one.format("Y M D H m s"));
+        if (temporal) expect(copy.toTemporal()!.toString(), text).toBe(temporal);
+      }
     }
 
-    expect(yd({ minutes: 90 }).clone().hours).toBe(1);
+    expect(read(yuga.duration("PT24H")).locale("fr").hours).toBe(24);
+    expect(read(yuga.duration("PT90M")).locale("fr").minutes).toBe(90);
+  });
+
+  it("Should keep an invalid duration's reason on clone and locale", () => {
+    for (const value of ["?", NaN]) {
+      const one = <yugaType.Duration<"duration">>(<object>yuga.duration(<never>value));
+
+      for (const copy of [one.clone(), one.locale("fr")]) {
+        expect(copy.isValid()).toBe(false);
+        expect(reasonOf(copy)).toBe(reasonOf(one));
+      }
+    }
   });
 
   it("Should keep the factory's locale for its durations", async () => {
