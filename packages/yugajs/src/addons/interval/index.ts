@@ -205,8 +205,9 @@ declare module "yugajs" {
        */
       toJSON(): string;
       /**
-       * `"start/end"` with both ends' `toString()`: the offset, the time zone and the calendar, such
-       * as `2024-05-15T10:00:00-04:00[America/New_York]/2024-05-16T10:00:00-04:00[America/New_York]`.
+       * `"start/end"` with both ends' `toString()`: the offset, the time zone and the calendar,
+       * such as
+       * `2024-05-15T10:00:00-04:00[America/New_York]/2024-05-16T10:00:00-04:00[America/New_York]`.
        * `yuga.interval(text)` reads it back (a calendar other than ISO's needs `chronology`).
        * `"Invalid Interval"` when invalid.
        */
