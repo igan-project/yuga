@@ -183,13 +183,11 @@ const shiftBy = (
   unit: yuga.Unit | undefined,
   sign: 1 | -1
 ): yuga.Yuga => {
-  return (
-    classOf(instance)
-      .$.handlers.get(<{ readonly prototype: object }>value?.constructor)
-      // NOTE: A handler is typed with the instances of its constructor, which `value` is (see
-      // `yuga.$.handlers`).
-      ?.add?.(instance, <object>value, sign) ?? instance.add(<0>(toNumber(value) * sign), unit)
-  );
+  return <yuga.Yuga>(classOf(instance)
+    .$.handlers.get(<{ readonly prototype: object }>value?.constructor)
+    // NOTE: A handler is typed with the instances of its constructor, which `value` is (see
+    // `yuga.$.handlers`).
+    ?.add?.(instance, <object>value, sign) ?? instance.add(<0>(toNumber(value) * sign), unit));
 };
 
 // NOTE: perf, apart from `initialize`, and too large for V8 to inline (more than 460 bytes of
