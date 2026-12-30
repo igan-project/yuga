@@ -492,6 +492,7 @@ describe("cldrText's thin space of Traditional Chinese and Cantonese", () => {
     expect(cldrText("2024/5/15 上午9:00 – 下午5:30", "zh-TW")).toBe(
       "2024/5/15 上午9:00 – 下午5:30"
     );
+    expect(cldrText("2024/5/15 09:00–17:30", "yue-Hant-CN")).toBe("2024/5/15 09:00–17:30");
     expect(cldrText("2024/5/15 上午9:00至下午5:30", "zh-HK")).toBe("2024/5/15 上午9:00至下午5:30");
     expect(cldrText("2027/12/31 23:05", "yue-Hans")).toBe("2027/12/31 23:05");
     expect(cldrText("2027/12/31 23:05", "zh-CN")).toBe("2027/12/31 23:05");

@@ -106,7 +106,7 @@ export const cldrText = (text: string, locale: string): string => {
 
   // NOTE: Only a date's own text: CLDR's ranges (`至`, `–`) have a plain space there.
   if (/^(?:yue(?!-Hans)|zh-(?:Hant|HK|MO|TW))(?:-|$)/i.test(locale))
-    return /至| – /.test(plain)
+    return /[至–～]/.test(plain)
       ? plain
       : plain.replace(
           /^((?:西元)?\d{1,4}\/\d{1,2}(?:\/\d{1,4})?(?:（[^）]*）)?) (?=\p{Script=Han}{0,2}\d)/u,
