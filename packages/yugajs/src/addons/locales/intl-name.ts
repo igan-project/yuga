@@ -55,6 +55,36 @@ export const intlName = (
 };
 
 /**
+ * The first of a list of locales (or a tag, or an `Intl.Locale`) `Intl` has data of, as it picks
+ * one itself, `undefined` without one or for a list it rejects.
+ */
+export const supportedTag = (
+  locales: Intl.LocalesArgument,
+  of: {
+    supportedLocalesOf(locales: Intl.LocalesArgument): string[];
+  } = Intl.DateTimeFormat
+): string | undefined => {
+  try {
+    return of.supportedLocalesOf(locales)[0];
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * The locales of a `toLocaleString` as the other text names them to `Intl` (see `intlName`), as
+ * they are when `Intl` has none of them or rejects them.
+ */
+export const intlLocales = (
+  locales: Intl.LocalesArgument,
+  of?: Parameters<typeof supportedTag>[1]
+): Intl.LocalesArgument => {
+  const tag = supportedTag(locales, of);
+
+  return tag ? intlName(tag, of) : locales;
+};
+
+/**
  * An `Intl.Locale` week, as `getWeekInfo()` and the older `weekInfo` getter give it (neither is in
  * TypeScript's library yet).
  */

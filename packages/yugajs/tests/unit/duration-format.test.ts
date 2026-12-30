@@ -1633,3 +1633,19 @@ describe("duration-format under a frozen Object.prototype (SES)", () => {
     }
   });
 });
+
+describe("duration toLocaleString of a list of locales or an Intl.Locale", () => {
+  const span = { hours: 2 };
+
+  it.each<[Intl.LocalesArgument, string]>([
+    [["de", "fr"], "de"],
+    [new Intl.Locale("de"), "de"],
+    [[new Intl.Locale("fr")], "fr"],
+    [["zz", "de"], "de"],
+    [[], "en"],
+  ])("should read %s as Intl does", (requested, tag) => {
+    expect(yuga.duration(span).toLocaleString(requested)).toBe(
+      yuga.duration(span).toLocaleString(tag)
+    );
+  });
+});

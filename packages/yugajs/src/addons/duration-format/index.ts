@@ -3,7 +3,7 @@ import { duration } from "yugajs/addons/duration";
 import { locales } from "yugajs/addons/locales";
 import { takePacks } from "../../shared/packs.js";
 import { decimalsOf } from "../locales/decimals.js";
-import { intlName } from "../locales/intl-name.js";
+import { intlName, supportedTag } from "../locales/intl-name.js";
 
 // NOTE: `T` when it is `DurationTrim` words split by spaces or commas, else `DurationTrim` (a wrong
 // literal is an error), and any `string` for a wide `T`.
@@ -343,10 +343,16 @@ function toLocaleString(
   const factory = factoryOf(this);
   // NOTE: Not `localeName`, `null` when invalid: its invalid date is the locale's.
   const own = (<yugaType.Duration & { readonly $locale: string }>this).$locale;
+  // NOTE: Of a list (or an `Intl.Locale`) the first one `Intl` has, as `Intl` itself picks, else
+  // the first. None for an empty list.
+  const asked =
+    requested === undefined || typeof requested === "string"
+      ? requested
+      : (supportedTag(requested, Intl.DurationFormat) ??
+        (<(string | Intl.Locale)[]>[]).concat(requested).map(String)[0]);
   // NOTE: A locale asked for has its own pack's words when the factory has one by that name.
-  const name =
-    requested === undefined ? own : String(Array.isArray(requested) ? requested[0] : requested);
-  const tag = requested === undefined ? factory.$.intlOf!(own) : <string>requested;
+  const name = asked ?? own;
+  const tag = asked ?? factory.$.intlOf!(own);
   // NOTE: A name that isn't registered (`Yuga.create` with any name) has no pack's builder.
   const build = (<{ duration?: yugaType.DurationFormatter } | undefined>factory.locales[name])
     ?.duration;
