@@ -20,7 +20,7 @@ import { Temporal as Oracle } from "temporal-polyfill/implementation";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { zones } from "./arbitraries.js";
 import { checkRatio, inspect, packed, useSystemZone } from "./helpers.js";
-import { valid } from "../shared/valid.js";
+import { read as asValid, valid } from "../shared/valid.js";
 
 // NOTE: The range packs by tag, what `yugajs/locale/range/<tag>` exports.
 const rangeLoaders = Object.fromEntries(
@@ -1101,22 +1101,28 @@ describe("Changing", () => {
 
   it("should change an end", () => {
     expect(
-      value
-        .withStart("2024-05-15T11:00")
-        .end.diff(value.withStart("2024-05-15T11:00").start, "hour")
+      asValid(value.withStart("2024-05-15T11:00")).end.diff(
+        asValid(value.withStart("2024-05-15T11:00")).start,
+        "hour"
+      )
     ).toBe(1);
     expect(
-      value
-        .withStart((start) => start.subtract(1, "hour"))
-        .end.diff(value.withStart((start) => start.subtract(1, "hour")).start, "hour")
+      asValid(value.withStart((start) => start.subtract(1, "hour"))).end.diff(
+        asValid(value.withStart((start) => start.subtract(1, "hour"))).start,
+        "hour"
+      )
     ).toBe(3);
     expect(
-      value.withEnd("2024-05-15T11:00").end.diff(value.withEnd("2024-05-15T11:00").start, "hour")
+      asValid(value.withEnd("2024-05-15T11:00")).end.diff(
+        asValid(value.withEnd("2024-05-15T11:00")).start,
+        "hour"
+      )
     ).toBe(1);
     expect(
-      value
-        .withEnd((end) => end.add(1, "day"))
-        .end.diff(value.withEnd((end) => end.add(1, "day")).start, "hour")
+      asValid(value.withEnd((end) => end.add(1, "day"))).end.diff(
+        asValid(value.withEnd((end) => end.add(1, "day"))).start,
+        "hour"
+      )
     ).toBe(26);
     expect(value.withEnd("2024-05-15T09:00").isValid()).toBe(false);
   });
@@ -1129,7 +1135,7 @@ describe("Changing", () => {
   });
 
   it("should take any parsable as a new end, now when undefined", () => {
-    expect(value.withEnd(undefined).end.isAfter("2026-01-01")).toBe(true);
+    expect(asValid(value.withEnd(undefined)).end.isAfter("2026-01-01")).toBe(true);
     expect(value.withStart(undefined).isValid()).toBe(false);
   });
 
@@ -1141,11 +1147,13 @@ describe("Changing", () => {
 
     expect(local.timeZoneId).toBe("America/New_York");
     expect(local.tz("Asia/Tokyo").format("HH:mm")).toBe("23:00 – 01:00");
-    expect(local.tz("Asia/Tokyo", true).format("HH:mm")).toBe("10:00 – 12:00");
+    expect(asValid(local.tz("Asia/Tokyo", true)).format("HH:mm")).toBe("10:00 – 12:00");
     expect(local.utc().format("HH:mm")).toBe("14:00 – 16:00");
-    expect(local.utc(true).toISOString()).toBe("2024-05-15T10:00:00.000Z/2024-05-15T12:00:00.000Z");
+    expect(asValid(local.utc(true)).toISOString()).toBe(
+      "2024-05-15T10:00:00.000Z/2024-05-15T12:00:00.000Z"
+    );
     expect(local.utc().local().format("HH:mm")).toBe("10:00 – 12:00");
-    expect(local.utc().local(true).format("HH:mm")).toBe("14:00 – 16:00");
+    expect(asValid(local.utc().local(true)).format("HH:mm")).toBe("14:00 – 16:00");
     expect(local.localeName).toBe("en");
     expect(local.locale("fr").format("dddd")).toBe("mercredi – mercredi");
     expect(local.locale("fr").end.localeName).toBe("fr");
@@ -2258,9 +2266,11 @@ describe("Range packs", () => {
 
     const named = Intl.supportedValuesOf("timeZone");
     const texts = named.map((timeZone) =>
-      yuga
-        .interval(yuga.utc(pairs["sameMonth"]![0]), yuga.utc(pairs["sameMonth"]![1]))
-        .tz(timeZone)
+      asValid(
+        yuga
+          .interval(yuga.utc(pairs["sameMonth"]![0]), yuga.utc(pairs["sameMonth"]![1]))
+          .tz(timeZone)
+      )
         .locale(withPack({ ".M": "||D–D 5 6 X" }))
         .formatRange({ dateStyle: "medium" })
     );
@@ -2393,7 +2403,7 @@ describe("Output", () => {
 
     for (const locale of locales) {
       for (const zone of ["America/New_York", "Asia/Tokyo"]) {
-        const local = value.tz(zone).locale(locale);
+        const local = asValid(value.tz(zone)).locale(locale);
 
         // NOTE: Arabic's no-break spaces (Apple's) are plain ones, CLDR's.
         const own = (format: Intl.DateTimeFormatOptions) =>
@@ -2411,7 +2421,11 @@ describe("Output", () => {
     expect(spaces(value.formatRange())).toBe("May 15 – 17, 2024");
     expect(spaces(value.locale("fr").formatRange())).toBe("15–17 mai 2024");
     expect(
-      spaces(value.withEnd(yuga.tz("2024-06-02", "America/New_York")).locale("fr").formatRange())
+      spaces(
+        asValid(value.withEnd(yuga.tz("2024-06-02", "America/New_York")))
+          .locale("fr")
+          .formatRange()
+      )
     ).toBe("15 mai – 2 juin 2024");
     expect(invalid.formatRange()).toBe("Invalid Interval");
   });
@@ -3289,7 +3303,7 @@ describe("Recurrence rules with durations (#302)", () => {
   it("should have none without a duration, and for a range it can't read", () => {
     const bare = rule.with({ duration: null });
 
-    expect(bare.intervals("2024-05-15", "2024-05-30")).toEqual([]);
+    expect(asValid(bare).intervals("2024-05-15", "2024-05-30")).toEqual([]);
     expect(rule.intervals("nope", "2024-05-30")).toEqual([]);
     expect(rule.intervals("2024-05-15", "nope")).toEqual([]);
     expect(rule.intervals(yuga.interval("nope"))).toEqual([]);
@@ -3475,7 +3489,9 @@ describe("Recurrence rules with durations (#302)", () => {
       expect(list).toHaveLength(7);
       for (const item of list) {
         expect(item.end.valueOf()).toBe(
-          item.start.add(<ReturnType<typeof yuga.duration>>daily.duration()).valueOf()
+          item.start
+            .add(<Exclude<ReturnType<typeof yuga.duration>, yugaType.Unchecked>>daily.duration())
+            .valueOf()
         );
       }
     }
@@ -3518,15 +3534,17 @@ describe("Recurrence rules with durations (#302)", () => {
   it("should list a zero-length duration once, inside the range", () => {
     const point = rule.with({ duration: 0 });
 
-    expect(point.intervals("2024-05-15T08:00Z", "2024-05-15T10:00Z")).toHaveLength(1);
-    expect(point.intervals("2024-05-15T09:00Z", "2024-05-15T10:00Z")).toHaveLength(0);
-    expect(point.intervals("2024-05-15T09:00Z", "2024-05-15T10:00Z", true)).toHaveLength(1);
+    expect(asValid(point).intervals("2024-05-15T08:00Z", "2024-05-15T10:00Z")).toHaveLength(1);
+    expect(asValid(point).intervals("2024-05-15T09:00Z", "2024-05-15T10:00Z")).toHaveLength(0);
+    expect(asValid(point).intervals("2024-05-15T09:00Z", "2024-05-15T10:00Z", true)).toHaveLength(
+      1
+    );
   });
 
   it("should stop at `maximumOccurrences`", () => {
     const capped = rule.with({ maximumOccurrences: 2 });
 
-    expect(capped.intervals("2024-05-15", "2025-05-15")).toHaveLength(2);
+    expect(asValid(capped).intervals("2024-05-15", "2025-05-15")).toHaveLength(2);
   });
 
   it("should keep the zone and locale of the rule", () => {
@@ -3859,7 +3877,7 @@ describe.runIf(isNode)("intervals of another copy of yugajs", () => {
       import("@/addons/interval/index.js"),
     ]);
 
-    there = otherCore.with(otherInterval);
+    there = valid(otherCore.with(otherInterval));
     vi.resetModules();
   });
 
@@ -3975,7 +3993,7 @@ describe("microseconds and nanoseconds", () => {
 describe("a rule's intervals in a range with nanoseconds", () => {
   const rule = valid(core.with(recurrence, interval)).recurrence(
     { frequency: "daily", count: 3, duration: { hours: 1 } },
-    core.utc("2024-05-15T10:00:00Z")
+    asValid(core.utc("2024-05-15T10:00:00Z"))
   );
 
   it("should compare the exact bounds", () => {
@@ -4107,9 +4125,7 @@ describe("add, subtract and interval", () => {
     ],
     { numRuns: 300 }
   )("should give the same date", (seconds, zone, calendar, unit, amount) => {
-    const start = yuga(seconds * 1e3)
-      .tz(zone)
-      .chronology(calendar);
+    const start = asValid(yuga(seconds * 1e3).tz(zone)).chronology(calendar);
     const end = +yuga.interval({ start, duration: { [unit]: amount } }).end;
     const single = <"day">unit.slice(0, -1);
 
@@ -4141,9 +4157,7 @@ describe("add, subtract and interval", () => {
     // NOTE: Time alone with a part of a millisecond is cut by `add` and rounded by an interval.
     fc.pre(["years", "months", "weeks", "days"].some((key) => (<never>parts)[key] % 1));
 
-    const start = yuga(seconds * 1e3)
-      .tz(zone)
-      .chronology(calendar);
+    const start = asValid(yuga(seconds * 1e3).tz(zone)).chronology(calendar);
     const duration = yuga.duration(parts);
 
     expect(+start.add(duration)).toBe(+yuga.interval({ start, duration }).end);

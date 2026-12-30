@@ -13,7 +13,7 @@ import { recurrenceConflicts } from "@/addons/recurrence-conflicts/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkRatio } from "./helpers.js";
-import { valid } from "../shared/valid.js";
+import { read as asValid, valid } from "../shared/valid.js";
 
 const daysOf = ({ year, month, day }: CustomChronologyDate) =>
   Date.UTC(year, month - 1, day) / 864e5;
@@ -791,7 +791,7 @@ describe("conflicts of rules with cancelled and moved occurrences", () => {
       ["2024-03-11 09:00", false],
       ["2024-05-22 14:30", true],
     ] as const) {
-      expect(bothWays(moved, probe(start)).map((result) => result.conflict)).toEqual([
+      expect(bothWays(asValid(moved), probe(start)).map((result) => result.conflict)).toEqual([
         shared,
         shared,
       ]);
@@ -800,7 +800,7 @@ describe("conflicts of rules with cancelled and moved occurrences", () => {
     const cancelled = rule.cancel(inNewYork("2024-03-11 09:00"));
 
     for (const other of [moved, cancelled, rule]) {
-      const [calculated, generated] = bothWays(cancelled, other);
+      const [calculated, generated] = bothWays(asValid(cancelled), asValid(other));
 
       expect(calculated.conflict).toBe(true);
       expect(generated.conflict).toBe(true);
@@ -811,7 +811,10 @@ describe("conflicts of rules with cancelled and moved occurrences", () => {
     const rule = weeklyHour({ count: 2 }).cancel(inNewYork("2024-03-04 09:00"));
     const other = weeklyHour({ count: 2 }).cancel(inNewYork("2024-03-11 09:00"));
 
-    expect(bothWays(rule, other).map((result) => result.conflict)).toEqual([false, false]);
+    expect(bothWays(asValid(rule), asValid(other)).map((result) => result.conflict)).toEqual([
+      false,
+      false,
+    ]);
   });
 });
 
@@ -1339,7 +1342,7 @@ describe("conflicts by calculation", () => {
           if (calculated.method === "calculated" && till - lastStart <= 730 * 864e5) {
             hooks.force = true;
 
-            const bounded = cut(a).conflicts(cut(b));
+            const bounded = asValid(cut(a)).conflicts(asValid(cut(b)));
 
             hooks.force = false;
             tally.bounded += +bounded.decided;
@@ -1524,7 +1527,9 @@ describe("conflicts by calculation", () => {
 
     // NOTE: A count with includeStart is calculated too (the start counts first).
     expect(start.conflicts(other)).toMatchObject({ method: "calculated", conflict: true });
-    expect(start.with({ count: null, until: "2024-01-05" }).conflicts(other)).toMatchObject({
+    expect(
+      asValid(start.with({ count: null, until: "2024-01-05" })).conflicts(other)
+    ).toMatchObject({
       method: "calculated",
       conflict: true,
     });
@@ -2411,7 +2416,7 @@ describe("conflicts by calculation", () => {
     expect(small.conflicts(other)).toMatchObject({ method: "generated", decided: true });
     expect(long.conflicts(other)).toMatchObject({ method: "calculated", decided: true });
     expect(small.conflicts(other).at?.$e).toBe(bothWays(small, other)[0].at?.$e);
-    expect(small.with({ count: null }).conflicts(other).method).toBe("calculated");
+    expect(asValid(small.with({ count: null })).conflicts(other).method).toBe("calculated");
   });
 
   it("should count a long COUNT of a calendar rule by cycles", () => {
@@ -2449,7 +2454,7 @@ describe("conflicts by calculation", () => {
     hooks.work = 0;
 
     expect(daily.conflicts(never).decided).toBe(true);
-    expect(never.with({ count: null }).conflicts(daily)).toMatchObject({
+    expect(asValid(never.with({ count: null })).conflicts(daily)).toMatchObject({
       conflict: false,
       decided: true,
       method: "calculated",
@@ -2479,10 +2484,10 @@ describe("conflicts by calculation", () => {
       [instants, weekly],
       [weekly, weekly.with({ duration: "P3D" })],
     ] as const) {
-      const [calculated, generated] = bothWays(a, b);
+      const [calculated, generated] = bothWays(a, asValid(b));
 
       hooks.work = 0;
-      a.conflicts(b);
+      a.conflicts(asValid(b));
 
       expect(calculated.method).toBe("calculated");
       expect(hooks.work).toBe(0);
@@ -2550,7 +2555,9 @@ describe("conflicts by calculation", () => {
   it("should decide a rule without an end in a time zone, after the cycle of the calendar", () => {
     // NOTE: 02:30 on the 2nd Sunday of March doesn't exist (a gap), and one of November is repeated:
     // the rules agree with themselves shifted, and never meet at other hours.
-    expect(newYorkMonthly(1).conflicts(newYorkMonthly(1).with({ interval: 2 }))).toMatchObject({
+    expect(
+      newYorkMonthly(1).conflicts(asValid(newYorkMonthly(1).with({ interval: 2 })))
+    ).toMatchObject({
       method: "calculated",
       decided: true,
     });
@@ -3161,8 +3168,9 @@ describe("conflicts of RSCALE rules", () => {
     const capped = never.with({ maximumIterations: 20 });
 
     expect(
-      capped.conflicts(yuga.recurrence(`${start}FREQ=DAILY`).with({ maximumIterations: 20 }))
-        .decided
+      asValid(capped).conflicts(
+        asValid(yuga.recurrence(`${start}FREQ=DAILY`).with({ maximumIterations: 20 }))
+      ).decided
     ).toBe(false);
   });
 });

@@ -5,7 +5,7 @@ import { fc, test } from "@fast-check/vitest";
 import { rrulestr } from "rrule";
 import { RRuleTemporal } from "rrule-temporal";
 import { describe, expect, it } from "vitest";
-import { valid } from "../shared/valid.js";
+import { read as asValid, valid } from "../shared/valid.js";
 
 const yuga = valid(core.with(recurrence));
 
@@ -172,7 +172,7 @@ const candidatesNearGap = (
   const all = yuga.recurrence(text.replace(/;(?:BYSETPOS|COUNT)=[^;\n]*/g, "")).with(caps);
 
   return nearGap(
-    ours(() => all.between(new Date(from - period), new Date(to + period), true)),
+    ours(() => asValid(all).between(new Date(from - period), new Date(to + period), true)),
     zone
   );
 };
@@ -216,7 +216,7 @@ describe("Against rrule-temporal", () => {
 
       const text = `${start}\nRRULE:${rule};COUNT=${count}`;
       const recurrenceRule = yuga.recurrence(text).with(caps);
-      const actual = ours(() => recurrenceRule.all());
+      const actual = ours(() => asValid(recurrenceRule).all());
 
       // NOTE: Fewer than `count` is a rule a cap stopped (one that never matches), where
       // rrule-temporal can find it has nothing. Its scan of those can take minutes, it isn't asked.
@@ -250,7 +250,7 @@ describe("Against rrule-temporal", () => {
       if (rule.includes("BYWEEKNO")) return;
 
       const text = `${start}\nRRULE:${rule}`;
-      const first = ours(() => yuga.recurrence(text).with(caps).all(3));
+      const first = ours(() => asValid(yuga.recurrence(text).with(caps)).all(3));
 
       if (first.length < 3) return;
 
@@ -259,9 +259,9 @@ describe("Against rrule-temporal", () => {
       const to = new Date(Date.parse(first.at(-1)!) + span);
       const ourRule = yuga.recurrence(text).with(caps);
       const actual = ours(() => [
-        ...ourRule.between(from, to, inclusive),
-        ourRule.next(from),
-        ourRule.previous(to),
+        ...asValid(ourRule).between(from, to, inclusive),
+        asValid(ourRule).next(from),
+        asValid(ourRule).previous(to),
       ]);
       const theirRule = new RRuleTemporal({ rruleString: text, ...theirCaps });
       const expected = theirs(() => [
@@ -319,15 +319,15 @@ describe("Against rrule-temporal", () => {
       if (freq > 3 || rule.includes("BYWEEKNO")) return;
 
       const base = yuga.recurrence(`${start}\nRRULE:${rule};COUNT=12`).with(caps);
-      const occurrences = ours(() => base.all());
+      const occurrences = ours(() => asValid(base).all());
 
       if (occurrences.length < 12) return;
 
-      const origin = base.options.start;
+      const origin = asValid(base).options.start;
       // NOTE: Added dates days after the start (at its time), excluded ones among the occurrences.
       const dates = added.map((days) => origin.add(days, "day"));
       const exclude = excluded.map((at) => yuga(occurrences[at % occurrences.length]));
-      const recurrenceRule = valid(base.with({ dates, exclude, includeStart }));
+      const recurrenceRule = asValid(asValid(base).with({ dates, exclude, includeStart }));
       const text = recurrenceRule.toString();
 
       const expected = theirs(() =>
@@ -403,7 +403,7 @@ describe("Against rrule.js", () => {
       // NOTE: rrule.js's weeks at the ends of a year are wrong, see the notes on `BYWEEKNO`.
       if (/BYWEEKNO=(?:[^;]*,)?-?5[23](?:,|;|$)/.test(text)) return;
 
-      const actual = ours(() => yuga.recurrence(text).with(caps).all());
+      const actual = ours(() => asValid(yuga.recurrence(text).with(caps)).all());
 
       // NOTE: Fewer than `count` is a rule a cap stopped, rrule.js can scan it for minutes.
       if (actual.length === count) {
