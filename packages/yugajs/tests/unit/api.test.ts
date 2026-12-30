@@ -1782,6 +1782,7 @@ describe("values that may be invalid", () => {
   const date = () => built("2024-03-01T00:00:00Z").or(null)!;
   const badZone = () => date().tz("No/Zone" as string);
   const notANumber = () => built(nan);
+  const badCalendar = () => built("2024-03-01T00:00:00Z[UTC][u-ca=nope]");
   type Kind<Reason extends string> = {
     valid: () => unknown;
     invalid: Record<Reason, () => unknown>;
@@ -1789,6 +1790,7 @@ describe("values that may be invalid", () => {
   const dates: Record<yugaType.Yuga.Reason, () => unknown> = {
     unreadable: () => built("nope"),
     "unknown-zone": badZone,
+    "unknown-calendar": badCalendar,
     "out-of-range": notANumber,
   };
   const between = (start: unknown, end: unknown) => built.interval(<never>start, <never>end);
@@ -1811,6 +1813,7 @@ describe("values that may be invalid", () => {
       invalid: {
         unreadable: () => built.interval("nope"),
         "unknown-zone": () => between(badZone(), date()),
+        "unknown-calendar": () => between(badCalendar(), date()),
         "out-of-range": () => between(notANumber(), date()),
         "end-before-start": () => between(date().add(1, "day"), date()),
       },
@@ -1821,6 +1824,7 @@ describe("values that may be invalid", () => {
         unreadable: () => built.recurrence("nope"),
         "unknown-zone": () =>
           built.recurrence("DTSTART;TZID=No/Zone:20240101T000000\nRRULE:FREQ=DAILY"),
+        "unknown-calendar": () => built.recurrence("FREQ=DAILY", <never>badCalendar()),
         "out-of-range": () => built.recurrence("FREQ=DAILY", <never>notANumber()),
       },
     },

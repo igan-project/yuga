@@ -357,7 +357,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         hooks.chronology!(<yuga.Config>{ chronology: parsable.$k }) !== parsable.$k
       ) {
         writable.$e = NaN;
-        writable.$n = -1;
+        writable.$n = -3;
         writable.$c = undefined;
 
         return undefined;

@@ -53,19 +53,15 @@ const calendar = (input: string): string | undefined => {
 /**
  * Reads the ISO 8601 and RFC 9557 strings core doesn't (`yuga()` keeps reading the rest the same):
  *
- * - RFC 9557 annotations, Temporal's `toString` (`2024-05-15T10:20:30+02:00[Europe/Paris]`): the
- *   moment, and the instance is in that time zone. An offset the time zone doesn't have at that
- *   wall clock is invalid (Temporal's `"reject"`), so are calendars other than ISO's.
- *   `yuga(instance.toTemporal().toString())` is the same moment in the same time zone.
  * - The basic format (`20240515T102030+0200`), hour-only offsets (`+02`), offsets with seconds
  *   (`+05:30:15`) and comma fractions (`10:20:30,5`).
  * - Week dates (`2024-W20-3`) and ordinal dates (`2024-136`), in the instance's time zone like
  *   `2024-05-15`.
  *
- * NOTE: Core reads every string first and gives this addon the ones it can't (`parseString`,
- * `zoneOf`). Week and ordinal dates become calendar dates that core reads, the other strings that
- * `ISO` matches are read by Temporal (`ZonedDateTime`, `Instant`, or a `PlainDateTime` that core
- * reads in the instance's time zone). Strings it doesn't match are left to the hooks set before it
+ * NOTE: Core reads every string first (Temporal's `toString` too, with its annotations) and gives
+ * this addon the ones it can't (`parseString`). Week and ordinal dates become calendar dates that
+ * core reads, the other strings that `ISO` matches are read by Temporal (`Instant`, or a
+ * `PlainDateTime` that core reads in the instance's time zone). Strings it doesn't match are left to the hooks set before it
  * (`lenient-parse`'s `Date`), otherwise invalid.
  */
 export const iso: Addon<undefined, "iso"> = defineAddon<undefined, "iso">((_, __, { $ }) => {
@@ -83,14 +79,20 @@ export const iso: Addon<undefined, "iso"> = defineAddon<undefined, "iso">((_, __
         const match = ISO.exec(input);
 
         if (!match) return previous?.(input, config, timeZone);
-        if (/u-ca=(?!iso8601])/i.test(match[5]!)) return NaN;
+        // NOTE: Another calendar needs `yugajs/addons/chronology`, which reads its name.
+        if (!this.calendar.chronology && /u-ca=(?!iso8601])/i.test(match[5]!)) {
+          (<{ $n?: number }>config).$n = -3;
+
+          return NaN;
+        }
 
         // NOTE: Outside the `try`: without `Temporal` it throws, it doesn't give an invalid date.
-        const { ZonedDateTime, Instant, PlainDateTime } = Temporal;
+        const { Instant, PlainDateTime } = Temporal;
 
         try {
+          // NOTE: Core reads the ones with a time zone, what gets here with one is one it refused.
           return match[4]
-            ? ZonedDateTime.from(input).epochMilliseconds
+            ? NaN
             : match[3]
               ? // NOTE: The offset as written, see `yuga.$.offset`.
                 ((this.offset = match[3]), Instant.from(input).epochMilliseconds)
@@ -109,22 +111,6 @@ export const iso: Addon<undefined, "iso"> = defineAddon<undefined, "iso">((_, __
           // NOTE: An unknown time zone, or an offset it doesn't have.
           return NaN;
         }
-      }
-  );
-
-  // NOTE: The time zone of an annotation, `zone` asks only when the config sets none (`zone`, `utc`).
-  $.hook(
-    "zoneOf",
-    (previous) =>
-      function (this: yugaType.Utils, config) {
-        const { parsable, format } = config;
-        const name =
-          !format && typeof parsable === "string" && parsable.endsWith("]")
-            ? ISO.exec(calendar(parsable) ?? "")?.[4]
-            : undefined;
-
-        // NOTE: An unknown time zone (`""`) is an invalid instance, `"unknown-zone"`.
-        return name ? this.zone({ zone: name }) : previous?.(config);
       }
   );
 });

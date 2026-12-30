@@ -903,19 +903,46 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return id && factory.$.localeName!(<string>tag) ? id : "";
     };
-    const chronologyOf = ({
-      chronology: id,
-      locale,
-      parsable,
-    }: yuga.Config & { chronology?: yuga.Chronology }): string =>
-      canonical(id) || resolvedTag(locale) || (factory.isYuga(parsable) ? parsable.$k : hooks.id);
+    /**
+     * The calendar a string names (`[u-ca=hebrew]`, not one read by a format), `undefined` without
+     * one.
+     */
+    const annotation = ({ parsable, format }: yuga.Config): string | undefined =>
+      typeof parsable === "string" && !format
+        ? /\[!?u-ca=([^\]]*)\]/i.exec(parsable)?.[1]
+        : undefined;
+
+    /**
+     * The calendar a parsable is in: an instance's, the one its text names, or a Temporal value's
+     * other than ISO's (a value in ISO's is read in the factory's chronology).
+     */
+    const ownCalendar = (config: yuga.Config): string => {
+      const { parsable } = config;
+
+      if (factory.isYuga(parsable)) return parsable.$k;
+
+      const id = (<Partial<Temporal.PlainDate> | null | undefined>parsable)?.calendarId;
+
+      return canonical(annotation(config) ?? (id === "iso8601" ? undefined : id)) || hooks.id;
+    };
+
+    const chronologyOf = (config: yuga.Config & { chronology?: yuga.Chronology }): string =>
+      canonical(config.chronology) || resolvedTag(config.locale) || ownCalendar(config);
 
     hooks.chronology = chronologyOf;
 
     // NOTE: Called when an instance is created, with the fields of the ISO calendar built first. An
     // instance parsed from a config gets the config's chronology first.
     hooks.fields = (instance, config) => {
-      if (config) (<Writable>instance).$k = chronologyOf(config);
+      if (config) {
+        const writable = <Writable>instance;
+        const named = annotation(config);
+
+        writable.$k = chronologyOf(config);
+
+        // NOTE: -3 is "unknown-calendar" (see `Yuga#reason`), an unknown time zone keeps its own.
+        if (writable.$n === -1 && named !== undefined && !canonical(named)) writable.$n = -3;
+      }
 
       const id = idOf(instance.$k);
 
