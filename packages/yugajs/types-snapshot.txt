@@ -613,54 +613,59 @@ import "yugajs/addons/diff";
 import "yugajs/addons/duration";
 import "yugajs/addons/format";
 import "yugajs/addons/setters";
-import { Addon, yuga } from "yugajs";
+import { Addon, yuga as yuga$1 } from "yugajs";
 declare module "yugajs" {
     namespace yuga {
         export type IntervalObject<Ids extends string = never> = {
-            start: yuga.Parsable<Ids>;
-            end: yuga.Parsable<Ids>;
+            start: IntervalDate<Ids>;
+            end: IntervalDate<Ids>;
         } | {
-            start: yuga.Parsable<Ids>;
-            duration: yuga.DurationInput<Ids>;
+            start: IntervalDate<Ids>;
+            duration: IntervalDuration<Ids>;
         } | {
-            duration: yuga.DurationInput<Ids>;
-            end: yuga.Parsable<Ids>;
+            duration: IntervalDuration<Ids>;
+            end: IntervalDate<Ids>;
         };
-        export interface IntervalMembers<Ids extends string = never> {
-            readonly start: yuga.Yuga<Ids>;
-            readonly end: yuga.Yuga<Ids>;
+        export type IntervalDate<Ids extends string = never> = yuga$1.Parsable<Ids> | yuga$1.Yuga.Invalid;
+        export type IntervalDuration<Ids extends string = never> = yuga$1.DurationInput<Ids> | yuga$1.Duration.Invalid;
+        export interface IntervalMembers<Ids extends string = never> extends yuga$1.Checkable<yuga.Interval> {
+            readonly start: yuga$1.Yuga<Ids>;
+            readonly end: yuga$1.Yuga<Ids>;
             readonly length: number;
-            readonly duration: yuga.Duration<Ids>;
-            isValid(): this is Interval.Valid<Ids>;
+            readonly duration: yuga$1.Duration<Ids>;
+            isValid(): this is Interval<Ids>;
             isEmpty(): boolean;
-            count(unit?: yuga.Unit | "isoWeek"): number;
-            contains(date: yuga.Parsable<Ids>, unit?: yuga.Unit | "isoWeek"): boolean;
-            isBefore(date: yuga.Parsable<Ids>): boolean;
-            isAfter(date: yuga.Parsable<Ids>): boolean;
-            overlaps(other: Interval, unit?: yuga.Unit | "isoWeek"): boolean;
+            count(unit?: yuga$1.Unit | "isoWeek"): number;
+            contains(date: yuga$1.Parsable<Ids>, unit?: yuga$1.Unit | "isoWeek"): boolean;
+            isBefore(date: yuga$1.Parsable<Ids>): boolean;
+            isAfter(date: yuga$1.Parsable<Ids>): boolean;
+            overlaps(other: Interval, unit?: yuga$1.Unit | "isoWeek"): boolean;
             abuts(other: Interval): boolean;
             engulfs(other: Interval): boolean;
-            isSame(other: Interval, unit?: yuga.Unit | "isoWeek"): boolean;
+            isSame(other: Interval, unit?: yuga$1.Unit | "isoWeek"): boolean;
             intersection(other: Interval): Interval<Ids> | null;
             union(other: Interval): Interval<Ids>;
             difference(...others: Interval[]): Interval<Ids>[];
-            splitBy(value: number, unit?: yuga.Unit): Interval<Ids>[];
-            splitBy(duration: yuga.DurationInput<Ids>): Interval<Ids>[];
-            splitAt(...dates: yuga.Parsable<Ids>[]): Interval<Ids>[];
+            splitBy(value: number, unit?: yuga$1.Unit): Interval<Ids>[];
+            splitBy(duration: yuga$1.DurationInput<Ids>): Interval<Ids>[];
+            splitAt(...dates: yuga$1.Parsable<Ids>[]): Interval<Ids>[];
             divideEqually(parts: number): Interval<Ids>[];
-            iterate(value: number, unit?: yuga.Unit): Generator<yuga.Yuga<Ids>, void>;
-            iterate(duration: yuga.DurationInput<Ids>): Generator<yuga.Yuga<Ids>, void>;
-            [Symbol.iterator](): Generator<yuga.Yuga<Ids>, void, undefined>;
-            withStart(value: yuga.Parsable<Ids> | ((start: yuga.Yuga<Ids>) => yuga.Parsable<Ids>)): Interval<Ids>;
-            withEnd(value: yuga.Parsable<Ids> | ((end: yuga.Yuga<Ids>) => yuga.Parsable<Ids>)): Interval<Ids>;
-            readonly timeZoneId: string | null;
-            readonly localeName: string | null;
-            tz(zone: string, keepLocalTime?: boolean): Interval<Ids>;
-            utc(keepLocalTime?: boolean): Interval<Ids>;
-            local(keepLocalTime?: boolean): Interval<Ids>;
-            locale(preset: string | yuga.Locale<Ids>): Interval<Ids>;
+            iterate(value: number, unit?: yuga$1.Unit): Generator<yuga$1.Yuga<Ids>, void>;
+            iterate(duration: yuga$1.DurationInput<Ids>): Generator<yuga$1.Yuga<Ids>, void>;
+            [Symbol.iterator](): Generator<yuga$1.Yuga<Ids>, void, undefined>;
+            withStart(value: yuga$1.Parsable<Ids> | ((start: yuga$1.Yuga<Ids>) => yuga$1.Parsable<Ids>)): Interval<Ids> | yuga.Interval.Invalid;
+            withEnd(value: yuga$1.Parsable<Ids> | ((end: yuga$1.Yuga<Ids>) => yuga$1.Parsable<Ids>)): Interval<Ids> | yuga.Interval.Invalid;
+            readonly timeZoneId: string;
+            readonly localeName: string;
+            tz<Zone extends string>(zone: string extends Zone ? never : Zone, keepLocalTime?: false): Interval<Ids>;
+            tz(zone: string, keepLocalTime?: boolean): Interval<Ids> | yuga.Interval.Invalid;
+            utc(keepLocalTime?: false): Interval<Ids>;
+            utc(keepLocalTime?: boolean): Interval<Ids> | yuga.Interval.Invalid;
+            local(keepLocalTime?: false): Interval<Ids>;
+            local(keepLocalTime?: boolean): Interval<Ids> | yuga.Interval.Invalid;
+            locale(preset: string | yuga$1.Locale<Ids>): Interval<Ids>;
             toISOString(): string;
-            toJSON(): string | null;
+            toJSON(): string;
             toString(): string;
             format(template?: string, separator?: string): string;
             formatRange(options?: Intl.DateTimeFormatOptions): string;
@@ -673,71 +678,67 @@ declare module "yugajs" {
                 };
                 Factory: {
                     interval: {
-                        (start: yuga.Parsable<Ids>, end: yuga.Parsable<Ids>): Interval<Ids>;
-                        (object: IntervalObject<Ids>): Interval<Ids>;
-                        (iso: string): Interval<Ids>;
+                        (start: IntervalDate<Ids>, end: IntervalDate<Ids>): Interval<Ids> | yuga.Interval.Invalid;
+                        (object: IntervalObject<Ids>): Interval<Ids> | yuga.Interval.Invalid;
+                        (iso: string): Interval<Ids> | yuga.Interval.Invalid;
                         merge(intervals: readonly Interval[]): Interval<Ids>[];
                         xor(intervals: readonly Interval[]): Interval<Ids>[];
                     };
-                    isInterval(value: unknown): value is Interval<Ids>;
+                    isInterval(value: unknown): value is Interval<Ids> | yuga.Interval.Invalid;
                 };
                 Recurrence: "recurrence" extends Ids ? {
-                    intervals(from: yuga.Parsable<Ids>, to: yuga.Parsable<Ids>, inclusive?: boolean): Interval<Ids>[];
+                    intervals(from: yuga$1.Parsable<Ids>, to: yuga$1.Parsable<Ids>, inclusive?: boolean): Interval<Ids>[];
                     intervals(range: Interval, inclusive?: boolean): Interval<Ids>[];
-                    between(range: Interval, inclusive?: boolean): yuga.Yuga<Ids>[];
+                    between(range: Interval, inclusive?: boolean): yuga$1.Yuga<Ids>[];
                 } : {};
             };
         }
-        export type Interval<Ids extends string = never> = IntervalMembers<Ids> & yuga.Kinds<Ids, "Interval">;
+        export type Interval<Ids extends string = never> = IntervalMembers<Ids> & yuga$1.Kinds<Ids, "Interval">;
         export namespace Interval {
-            export type Valid<Ids extends string = never> = {
-                readonly start: yuga.Yuga<Ids>;
-                readonly end: yuga.Yuga<Ids>;
-                readonly timeZoneId: string;
-                readonly localeName: string;
-                toJSON(): string;
-            } & Interval<Ids>;
+            export type Reason = yuga$1.Yuga.Reason | "end-before-start";
+            export interface Invalid extends yuga$1.InvalidValue<yuga.Interval, Reason> {
+            }
         }
     }
 }
 type Id = "interval" | "duration" | "diff" | "bounds" | "format" | "locales";
-interface Interval extends yuga.IntervalMembers<Id> {
+interface Interval extends yuga$1.IntervalMembers<Id> {
 }
 declare class Interval {
     $isIntervalClass: true;
-    readonly start: yuga.Yuga<Id>;
-    readonly end: yuga.Yuga<Id>;
-    constructor(start: yuga.Yuga<Id>, end: yuga.Yuga<Id>);
+    readonly start: yuga$1.Yuga<Id>;
+    readonly end: yuga$1.Yuga<Id>;
+    constructor(start: yuga$1.Yuga<Id>, end: yuga$1.Yuga<Id>);
     get length(): number;
-    get duration(): yuga.Duration<Id>;
-    isValid(): this is yuga.Interval.Valid<Id>;
+    get duration(): yuga$1.Duration<Id>;
+    isValid(): this is yuga$1.Interval<Id>;
     isEmpty(): boolean;
-    count(unit?: yuga.Unit | "isoWeek"): number;
-    contains(date: yuga.Parsable<Id>, unit?: yuga.Unit | "isoWeek"): boolean;
-    isBefore(date: yuga.Parsable<Id>): boolean;
-    isAfter(date: yuga.Parsable<Id>): boolean;
-    overlaps(other: Interval, unit?: yuga.Unit | "isoWeek"): boolean;
+    count(unit?: yuga$1.Unit | "isoWeek"): number;
+    contains(date: yuga$1.Parsable<Id>, unit?: yuga$1.Unit | "isoWeek"): boolean;
+    isBefore(date: yuga$1.Parsable<Id>): boolean;
+    isAfter(date: yuga$1.Parsable<Id>): boolean;
+    overlaps(other: Interval, unit?: yuga$1.Unit | "isoWeek"): boolean;
     abuts(other: Interval): boolean;
     engulfs(other: Interval): boolean;
-    isSame(other: Interval, unit?: yuga.Unit | "isoWeek"): boolean;
+    isSame(other: Interval, unit?: yuga$1.Unit | "isoWeek"): boolean;
     intersection(other: Interval): Interval | null;
     union(other: Interval): Interval;
     difference(...others: Interval[]): Interval[];
-    splitBy(value: number | yuga.DurationInput<Id>, unit?: yuga.Unit): Interval[];
-    splitAt(...dates: yuga.Parsable<Id>[]): Interval[];
+    splitBy(value: number | yuga$1.DurationInput<Id>, unit?: yuga$1.Unit): Interval[];
+    splitAt(...dates: yuga$1.Parsable<Id>[]): Interval[];
     divideEqually(parts: number): Interval[];
-    iterate(value: number | yuga.DurationInput<Id>, unit?: yuga.Unit): Generator<yuga.Yuga<Id>, void>;
-    [Symbol.iterator](): Generator<yuga.Yuga<Id>, void, undefined>;
-    withStart(value: yuga.Parsable<Id> | ((start: yuga.Yuga<Id>) => yuga.Parsable<Id>)): Interval;
-    withEnd(value: yuga.Parsable<Id> | ((start: yuga.Yuga<Id>) => yuga.Parsable<Id>)): Interval;
-    get timeZoneId(): string | null;
-    get localeName(): string | null;
+    iterate(value: number | yuga$1.DurationInput<Id>, unit?: yuga$1.Unit): Generator<yuga$1.Yuga<Id>, void>;
+    [Symbol.iterator](): Generator<yuga$1.Yuga<Id>, void, undefined>;
+    withStart(value: yuga$1.Parsable<Id> | ((start: yuga$1.Yuga<Id>) => yuga$1.Parsable<Id>)): Interval;
+    withEnd(value: yuga$1.Parsable<Id> | ((start: yuga$1.Yuga<Id>) => yuga$1.Parsable<Id>)): Interval;
+    get timeZoneId(): string;
+    get localeName(): string;
     tz(zone: string, keepLocalTime?: boolean): Interval;
     utc(keepLocalTime?: boolean): Interval;
     local(keepLocalTime?: boolean): Interval;
     locale(preset: string): Interval;
     toISOString(): string;
-    toJSON(): string | null;
+    toJSON(): string;
     toString(): string;
     format(template?: string, separator?: string): string;
     formatRange(options?: Intl.DateTimeFormatOptions): string;
@@ -1221,11 +1222,11 @@ declare module "yugajs" {
             dates: yuga$1.Yuga<Ids>[];
             decided: boolean;
         }
-        export interface RecurrenceMembers<Ids extends string = never> extends Iterable<yuga$1.Yuga<Ids>> {
+        export interface RecurrenceMembers<Ids extends string = never> extends Iterable<yuga$1.Yuga<Ids>>, yuga$1.Checkable<yuga.Recurrence> {
             readonly options: RecurrenceRule<Ids>;
             duration(): RuleDuration<Ids> | null;
             duration(date: yuga$1.Parsable<Ids> | undefined): RuleDuration<Ids> | null;
-            isValid(): this is Recurrence.Valid<Ids>;
+            isValid(): this is Recurrence<Ids>;
             next(after?: yuga$1.Parsable<Ids>, inclusive?: boolean, options?: {
                 decided?: false | undefined;
             }): yuga$1.Yuga<Ids> | null;
@@ -1258,31 +1259,32 @@ declare module "yugajs" {
             [Symbol.iterator](): Generator<yuga$1.Yuga<Ids>, void, undefined>;
             contains(date: yuga$1.Parsable<Ids>, unit?: yuga$1.Unit | "isoWeek"): boolean;
             readonly count: number;
-            with<M extends number = RecurrenceMonth, H extends number = RecurrenceHour, I extends number = RecurrenceSixty, S extends number = RecurrenceSixty>(options: Partial<RecurrenceOptions<M, H, I, S, Ids>>): Recurrence<Ids>;
-            cancel(date: yuga$1.Parsable<Ids>): Recurrence<Ids>;
+            with<M extends number = RecurrenceMonth, H extends number = RecurrenceHour, I extends number = RecurrenceSixty, S extends number = RecurrenceSixty>(options: Partial<RecurrenceOptions<M, H, I, S, Ids>>): Recurrence<Ids> | yuga.Recurrence.Invalid;
+            cancel(date: yuga$1.Parsable<Ids>): Recurrence<Ids> | yuga.Recurrence.Invalid;
             move(from: yuga$1.Parsable<Ids>, to: yuga$1.Parsable<Ids>, options?: {
                 duration?: RecurrenceDurationInput<Ids> | undefined;
-            }): Recurrence<Ids>;
-            tz(zone: string, keepLocalTime?: boolean): Recurrence<Ids>;
+            }): Recurrence<Ids> | yuga.Recurrence.Invalid;
+            tz<Zone extends string>(zone: string extends Zone ? never : Zone, keepLocalTime?: boolean): Recurrence<Ids>;
+            tz(zone: string, keepLocalTime?: boolean): Recurrence<Ids> | yuga.Recurrence.Invalid;
             utc(keepLocalTime?: boolean): Recurrence<Ids>;
             local(keepLocalTime?: boolean): Recurrence<Ids>;
-            readonly timeZoneId: string | null;
-            readonly localeName: string | null;
+            readonly timeZoneId: string;
+            readonly localeName: string;
             locale(preset: string | yuga$1.Locale<Ids>): Recurrence<Ids>;
             toString(): string;
-            toJSON(): string | null;
+            toJSON(): string;
             humanize(options?: yuga$1.RecurrenceHumanizeOptions): string;
         }
         export interface RecurrenceFactory<Ids extends string = never> {
-            (text: string, start?: yuga$1.Parsable<Ids>, strict?: boolean): Recurrence<Ids>;
-            <M extends number = RecurrenceMonth, H extends number = RecurrenceHour, I extends number = RecurrenceSixty, S extends number = RecurrenceSixty>(options: RecurrenceOptions<M, H, I, S, Ids>, start?: yuga$1.Parsable<Ids>, strict?: boolean): Recurrence<Ids>;
+            (text: string, start?: yuga$1.Parsable<Ids>, strict?: boolean): Recurrence<Ids> | yuga.Recurrence.Invalid;
+            <M extends number = RecurrenceMonth, H extends number = RecurrenceHour, I extends number = RecurrenceSixty, S extends number = RecurrenceSixty>(options: RecurrenceOptions<M, H, I, S, Ids>, start?: yuga$1.Parsable<Ids>, strict?: boolean): Recurrence<Ids> | yuga.Recurrence.Invalid;
         }
         export interface AddonKinds<Ids extends string> {
             recurrence: {
                 Requires: Id;
                 Factory: {
                     recurrence: RecurrenceFactory<Ids>;
-                    isRecurrence(value: unknown): value is Recurrence<Ids>;
+                    isRecurrence(value: unknown): value is Recurrence<Ids> | yuga.Recurrence.Invalid;
                 };
                 Locale: {
                     recurrence?: Partial<RecurrenceWords>;
@@ -1292,11 +1294,9 @@ declare module "yugajs" {
         export type AnyRecurrence = Pick<RecurrenceMembers<string>, "options" | "count" | "toString" | "toJSON" | "humanize">;
         export type Recurrence<Ids extends string = never> = RecurrenceMembers<Ids> & yuga$1.Kinds<Ids, "Recurrence">;
         export namespace Recurrence {
-            export type Valid<Ids extends string = never> = {
-                readonly timeZoneId: string;
-                readonly localeName: string;
-                toJSON(): string;
-            } & Recurrence<Ids>;
+            export type Reason = "unreadable";
+            export interface Invalid extends yuga$1.InvalidValue<yuga.Recurrence, Reason> {
+            }
         }
     }
 }
