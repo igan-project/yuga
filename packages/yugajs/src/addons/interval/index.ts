@@ -194,16 +194,21 @@ declare module "yugajs" {
       locale(preset: string | yugaType.Locale<Ids>): Interval<Ids>;
 
       /**
-       * ISO 8601, `"start/end"` with both ends' `toISOString()`. `"Invalid Date"` for an invalid
-       * interval whose end is invalid, the same as `Yuga#toISOString`.
+       * ISO 8601 in UTC, `"start/end"` with both ends' `toISOString()` (with a `Z`, no time zone or
+       * calendar). `"Invalid Date"` for an invalid interval whose end is invalid, the same as
+       * `Yuga#toISOString`.
        */
       toISOString(): string;
       /**
-       * `toISOString()` (`JSON.stringify` gets `null` for an invalid interval).
+       * The text of `toString()` (used by `JSON.stringify`, which gets `null` for an invalid
+       * interval).
        */
       toJSON(): string;
       /**
-       * `toISOString()`, `"Invalid Interval"` when invalid.
+       * `"start/end"` with both ends' `toString()`: the offset, the time zone and the calendar, such
+       * as `2024-05-15T10:00:00-04:00[America/New_York]/2024-05-16T10:00:00-04:00[America/New_York]`.
+       * `yuga.interval(text)` reads it back (a calendar other than ISO's needs `chronology`).
+       * `"Invalid Interval"` when invalid.
        */
       toString(): string;
       /**
@@ -1173,11 +1178,11 @@ class Interval {
   }
 
   toJSON(): string {
-    return this.isValid() ? this.toISOString() : <never>null;
+    return this.isValid() ? this.toString() : <never>null;
   }
 
   toString(): string {
-    return this.isValid() ? this.toISOString() : invalid;
+    return this.isValid() ? `${this.start.toString()}/${this.end.toString()}` : invalid;
   }
 
   format(template?: string, separator?: string): string {
@@ -1320,7 +1325,7 @@ const isoOf = (end: yugaType.Yuga<Id>): string =>
 // NOTE: How `console.log` and `util.inspect` print intervals in Node.js
 // (`Interval<2024-05-15T10:20:00.000-04:00/2024-05-16T10:20:00.000-04:00 America/New_York>`),
 // assigned here since the key isn't a `unique symbol` TypeScript can declare. The ends have their
-// offsets where `toString` has UTC, and share the start's time zone.
+// offsets and milliseconds, and the start's time zone is written once.
 // Development only, production builds drop it (`console.log` shows the raw object).
 try {
   if (
