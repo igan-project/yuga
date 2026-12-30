@@ -895,6 +895,30 @@ describe("plain values in format and toLocaleString", () => {
   });
 });
 
+describe("toLocaleString of a long or full time", () => {
+  const clock = "2024-05-05T07:05:09";
+
+  it("names no zone, as Temporal.PlainDateTime prints it", async () => {
+    for (const tag of ["en", "he", "de", "ja", "ar", "fa"]) {
+      const factory = await packed(printed, tag);
+      const value = factory.plainDateTime(clock).or(null)!;
+
+      for (const timeStyle of ["long", "full"] as const) {
+        const own = Temporal.PlainDateTime.from(clock).toLocaleString(tag, { timeStyle });
+
+        expect([tag, value.toLocaleString(tag, { timeStyle })]).toEqual([tag, own]);
+      }
+    }
+
+    const english = await packed(printed, "en");
+    const value = english.plainDateTime(clock).or(null)!;
+
+    expect(value.toLocaleString("en-US", { dateStyle: "long", timeStyle: "full" })).toBe(
+      "May 5, 2024 at 7:05:09 AM"
+    );
+  });
+});
+
 describe("relative time of plain values", () => {
   const day = printed.plainDate("2024-05-05").or(null)!;
 

@@ -887,8 +887,13 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
 
           const { calendarId } = temporal;
           let settings = <Record<string, Setting> | undefined>options;
+          // NOTE: `Temporal`'s plain types write no zone in a long or full time, its medium one. The
+          // `locales` addon formats the stand-in date below with `Intl`, which would name UTC.
+          const zoneless = !isDate && /^(long|full)$/.test(<string>settings?.["timeStyle"]);
           // NOTE: Before 1582 Node.js's `Temporal` writes the Julian date.
           const isOld = u.$e < Date.UTC(1582, 9, 16);
+
+          if (zoneless) settings = { ...settings, timeStyle: "medium" };
 
           if (settings || isOld) {
             try {
