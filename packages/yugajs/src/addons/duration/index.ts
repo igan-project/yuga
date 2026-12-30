@@ -1537,19 +1537,15 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
         options?: yugaType.DifferenceOptions
       ): yugaType.Duration.Unchecked {
         const dated = yuga.isYuga(other);
-        const date = <yugaType.Yuga>(<unknown>(dated ? other : yuga(other)));
-        const invalid = () =>
-          yuga.duration(
-            <1>(
-              (<unknown>(
-                ([this, date].some(
-                  (of) => (<{ reason: unknown }>(<unknown>of)).reason === "unreadable"
-                )
-                  ? "?"
-                  : NaN)
-              ))
-            )
+        const date = <yugaType.Yuga>(<object>(dated ? other : yuga(other)));
+        const failed = () => {
+          const unreadable = [this, date].some(
+            (of) => (<{ reason: string }>(<object>of)).reason === "unreadable"
           );
+
+          // NOTE: What can't be read is `unreadable`, `NaN` is `out-of-range`.
+          return yuga.duration(<never>(unreadable ? "?" : NaN));
+        };
 
         try {
           const calendar = this.calendarId;
@@ -1559,7 +1555,7 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
           let to = zoned ? <Temporal.ZonedDateTime>other : date.toTemporal();
 
           if (dated) {
-            if (date.calendarId !== calendar) return invalid();
+            if (date.calendarId !== calendar) return failed();
           } else if (!zoned) to = to.withTimeZone(from.timeZoneId);
 
           if (calendar !== "iso8601") {
@@ -1572,7 +1568,7 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
               const { largestUnit, smallestUnit } = options ?? {};
 
               if (/^(year|month)/.test(`${largestUnit}`) || /^(year|month)/.test(`${smallestUnit}`))
-                return invalid();
+                return failed();
             }
           }
 
@@ -1581,11 +1577,11 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
           );
 
           // NOTE: Not `locale()`, which balances the parts again.
-          (<Duration>(<unknown>made)).$locale = this.localeName;
+          (<Duration>(<object>made)).$locale = this.localeName;
 
           return made;
         } catch {
-          return invalid();
+          return failed();
         }
       };
 

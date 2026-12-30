@@ -537,7 +537,7 @@ export class Yuga {
    * @internal
    */
   equals(that: yuga.Parsable): boolean {
-    const other = <yuga.Yuga>(<unknown>(isYuga(that) ? that : classOf(this).f(that)));
+    const other = <yuga.Yuga>(<object>(isYuga(that) ? that : classOf(this).f(that)));
     // NOTE: Different ids can name one zone (links), `Temporal` knows which, the same in every
     // engine that has it.
     const zone = (date: yuga.Yuga) => new Temporal.ZonedDateTime(0n, zoneOf(date));
@@ -547,7 +547,7 @@ export class Yuga {
       this.$e === other.$e &&
       this.$n === other.$n &&
       this.$k === other.$k &&
-      zone(<yuga.Yuga>(<unknown>this)).equals(zone(other))
+      zone(<yuga.Yuga>(<object>this)).equals(zone(other))
     );
   }
 

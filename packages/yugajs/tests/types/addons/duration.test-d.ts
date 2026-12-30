@@ -319,7 +319,7 @@ test("until and since are valid from dates and options written in the code", () 
   const date = made().add(1, "day");
   const zoned = Temporal.Now.zonedDateTimeISO();
   const text: string = "2024-01-01";
-  const unit: string = "day";
+  const word: string = "day";
   const count: number = 2;
 
   expectTypeOf(date.until(date)).toEqualTypeOf<yuga.Duration<"duration" | "locales">>();
@@ -337,13 +337,13 @@ test("until and since are valid from dates and options written in the code", () 
 
   // A date that may be invalid, a `string` or a `number` variable.
   date.until(text).or(null);
-  date.until(Date.now()).or(null);
-  date.until(date, { largestUnit: unit }).or(null);
-  date.until(date, { smallestUnit: unit, roundingIncrement: 3 }).or(null);
-  date.since(date, { roundingMode: unit }).or(null);
+  date.until(made().valueOf()).or(null);
+  date.until(date, { largestUnit: word }).or(null);
+  date.until(date, { smallestUnit: word, roundingIncrement: 3 }).or(null);
+  date.since(date, { roundingMode: word }).or(null);
   date.since(date, { smallestUnit: "hour", roundingIncrement: count }).or(null);
   expectTypeOf(date.until(text)).toEqualTypeOf<yuga.Duration.Unchecked<"duration" | "locales">>();
-  expectTypeOf(date.until(date, { largestUnit: unit })).toEqualTypeOf<
+  expectTypeOf(date.until(date, { largestUnit: word })).toEqualTypeOf<
     yuga.Duration.Unchecked<"duration" | "locales">
   >();
   const loose: yuga.DifferenceOptions = {};

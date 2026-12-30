@@ -9,7 +9,7 @@ import { format as formatAddon } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { duration } from "@/addons/duration/index.js";
-import { chronology } from "@/addons/chronology/index.js";
+import { chronology as calendars } from "@/addons/chronology/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
 import { isDST } from "@/addons/is-dst/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
@@ -2008,7 +2008,6 @@ describe("values that may be invalid", () => {
 // oxlint-enable typescript/no-restricted-types, vitest/valid-expect, vitest/no-conditional-expect, unicorn/consistent-function-scoping
 
 describe("equals", () => {
-  const zoned = (text: string) => Temporal.ZonedDateTime.from(text);
   const instant = 1_718_000_000_123_456_789n;
   const zones = [
     "UTC",
@@ -2058,12 +2057,14 @@ describe("equals", () => {
       one.timeZoneId === "Asia/Tokyo"
     );
     expect(
-      date(zoned("2024-05-15T10:00[Asia/Tokyo]")).equals(zoned("2024-05-15T10:00[Asia/Tokyo]"))
+      date(Temporal.ZonedDateTime.from("2024-05-15T10:00[Asia/Tokyo]")).equals(
+        Temporal.ZonedDateTime.from("2024-05-15T10:00[Asia/Tokyo]")
+      )
     ).toBe(true);
   });
 
   it("should not count the locale, and count the calendar", () => {
-    const english = core.with(locales, chronology, conversions);
+    const english = core.with(locales, calendars, conversions);
     const one = checked(english(new Temporal.ZonedDateTime(instant, "UTC")));
 
     expect(one.equals(one.locale("fr"))).toBe(true);
@@ -2073,7 +2074,7 @@ describe("equals", () => {
   });
 
   it("should be false for an invalid date, itself included", () => {
-    const invalid = <yugaType.Yuga<"conversions">>(<unknown>factory("no date"));
+    const invalid = <yugaType.Yuga<"conversions">>(<object>factory("no date"));
 
     expect(invalid.equals(invalid)).toBe(false);
     expect(invalid.equals("no date")).toBe(false);
