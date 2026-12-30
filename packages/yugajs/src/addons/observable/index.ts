@@ -582,7 +582,8 @@ const attach = (
 
                 // NOTE: Each one is checked just before it is called, so a subscriber that stops a
                 // later one during this notification keeps it from being called.
-                for (const entry of active) if (entry.on) notify([entry.fn], <yugaType.Yuga>result, this);
+                for (const entry of active)
+                  if (entry.on) notify([entry.fn], <yugaType.Yuga>result, this);
 
                 const deep = active.filter((entry) => entry.on && entry.deep);
 

@@ -644,7 +644,7 @@ function format(
 
   // NOTE: The same text as the plain `format` and `toISOString`, no locale's: an invalid duration
   // has no size to format.
-  if (!this.isValid()) return this.toISOString();
+  if (!Number.isFinite(this.valueOf())) return this.toISOString();
 
   const locale = o.userLocale || (<yugaType.Duration & { readonly $locale: string }>this).$locale;
   const tag = factory.$.intlOf!(locale);

@@ -1141,7 +1141,7 @@ declare namespace yuga {
      *   ```ts
      *   yuga(input).or(yuga()).toISOString();
      *   yuga(input).or(null)?.toISOString() ?? "No date";
-     *   ```
+     *   ```;
      */
     or<This, Fallback extends ValidOf<This, Base> | null>(
       this: This,
@@ -1437,7 +1437,7 @@ declare namespace yuga {
    *   const dates = yuga.with(format, duration);
    *   type Dates = yuga.Of<typeof dates>;
    *   const label = (date: Dates["Yuga"], length: Dates["Duration"]) =>
-   *     `${date.format("YYYY")} ${length.toISOString()}`;
+   *   `${date.format("YYYY")} ${length.toISOString()}`;
    *   ```
    */
   export type Of<F extends { unix: (value: never) => unknown }> = {

@@ -35,8 +35,8 @@ export const rangeReason = (value: number): yuga.Yuga.Reason =>
   value === value ? "out-of-range" : "unreadable";
 
 /**
- * Records why `result` is invalid, when it is: the reason of `source` when that one is invalid
- * too, otherwise `reason`. Returns `result`.
+ * Records why `result` is invalid, when it is: the reason of `source` when that one is invalid too,
+ * otherwise `reason`. Returns `result`.
  */
 export const blame = (
   result: yuga.Yuga,
