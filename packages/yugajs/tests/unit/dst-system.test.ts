@@ -1,6 +1,7 @@
 import type { yuga as Yuga } from "@/index.js";
 import { afterEach, beforeEach, describe, vi } from "vitest";
 import { defineDstSuite } from "./dst-checks.js";
+import { read } from "../shared/valid.js";
 
 // NOTE: Node.js only, excluded from the browser project (see `vitest.config.ts`): browsers can't
 // change their time zone at runtime. The same checks as `dst.test.ts`, through `Date`.
@@ -48,8 +49,8 @@ describe("DST in the system's time zone", () => {
 
   defineDstSuite(
     {
-      of: (epoch) => yuga(epoch),
-      parse: (text, _zone, format) => (format ? yuga(text, format) : yuga(text)),
+      of: (epoch) => read(yuga(epoch)),
+      parse: (text, _zone, format) => read(format ? yuga(text, format) : yuga(text)),
       back: (instance) => instance.utc().local(),
     },
     (name) => {

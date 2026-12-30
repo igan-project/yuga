@@ -904,9 +904,11 @@ describe("Caches", () => {
     ];
 
     for (const result of results) {
-      expect(fieldsOf(result).every(Number.isInteger)).toBe(true);
-      expect(utcOffsetOf(result) + result.weekOfYear + result.quarter).toBeTypeOf("number");
-      expect(result.format("YYYY-MM-DD HH:mm Z")).toBeTypeOf("string");
+      expect(fieldsOf(read(result)).every(Number.isInteger)).toBe(true);
+      expect(utcOffsetOf(read(result)) + read(result).weekOfYear + read(result).quarter).toBeTypeOf(
+        "number"
+      );
+      expect(read(result).format("YYYY-MM-DD HH:mm Z")).toBeTypeOf("string");
     }
   });
 
@@ -1235,7 +1237,7 @@ describe("offsets of several time zones in turn", () => {
 const exact = (instance: Types.Yuga) => instance.toTemporal().epochNanoseconds;
 
 describe("Nanoseconds", () => {
-  const nano = base.with(bounds, get, iso);
+  const nano = valid(base.with(bounds, get, iso));
 
   it("should read the digits of a string", () => {
     const instance = nano("2024-05-15T10:20:30.123456789Z");

@@ -7,7 +7,7 @@ const factory = yuga.with(diff);
 export const differences: number[] = [
   factory().diff(),
   factory().diff("2024-01-31"),
-  factory().diff(factory("2024-01-31"), "month", true),
+  factory().diff(factory(), "month", true),
   factory().diff(new Date(), "M", { float: true }),
   factory().diff(0, "Days", {}),
 ];
@@ -33,4 +33,10 @@ test("addons/diff types, the parsable and the unit are the factory's", () => {
 test("addons/diff types, a factory without it doesn't", () => {
   // @ts-expect-error -- not installed.
   yuga().diff("2024-01-31");
+});
+
+test("addons/diff types take a valid date or text, not an unchecked one", () => {
+  expectTypeOf(factory().diff("nope")).toEqualTypeOf<number>();
+  // @ts-expect-error: it may be invalid
+  factory().diff(factory("2024-01-31"));
 });

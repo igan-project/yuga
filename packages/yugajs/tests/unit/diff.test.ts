@@ -7,13 +7,14 @@ import dayjs from "dayjs";
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 
-const yuga = base.with(diff, locales, format);
+const yuga = valid(base.with(diff, locales, format));
 
 // NOTE: Wall-clock values in a time zone other than the system's, as the shared helper but built by
 // the factory that has `diff`.
 const zoned = (wall: string, zone: string) =>
   yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));
 import * as arb from "./arbitraries.js";
+import { valid } from "../shared/valid.js";
 
 const units = ["ms", "s", "m", "h", "d", "w", "M", "Q", "y"] as const;
 
@@ -332,7 +333,7 @@ describe("the diff addon", () => {
   });
 
   it("should give the factory that has it diff", () => {
-    const withDiff = base.with(diff);
+    const withDiff = valid(base.with(diff));
 
     expect("diff" in withDiff(0)).toBe(true);
     expect(withDiff("2024-05-15").diff("2024-05-14", "day")).toBe(1);
@@ -858,7 +859,7 @@ describe("microseconds and nanoseconds", () => {
 });
 
 describe("A difference between the start and the end of a unit", () => {
-  const whole = base.with(diff, bounds);
+  const whole = valid(base.with(diff, bounds));
   const date = whole.utc("2024-05-15T10:20:30");
 
   it("should be 1 ns short of the unit, truncated to none", () => {
@@ -908,7 +909,7 @@ describe("A difference between the start and the end of a unit", () => {
       [first, second],
       [second, first],
     ]) {
-      const [to, from] = [a!.toTemporal()!, b!.toTemporal()!];
+      const [to, from] = [a!.toTemporal(), b!.toTemporal()];
       const day = Math.max(to.day, from.day);
 
       const by = { largestUnit: "month", smallestUnit: "month" } as const;
@@ -934,7 +935,7 @@ describe("A difference between the start and the end of a unit", () => {
 
 describe("an instance without nanoseconds, of an older copy of the library", () => {
   it("should count as one with none", () => {
-    const older = base.with(diff);
+    const older = valid(base.with(diff));
     const start = older.utc("2024-01-01T00:00:00Z");
     const later = older.utc("2024-03-02T00:00:00Z");
     const old = older.utc("2024-03-02T00:00:00Z");

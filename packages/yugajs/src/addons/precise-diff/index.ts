@@ -131,7 +131,7 @@ declare module "yugajs" {
            *   yuga("2025-03-01").or(yuga()).preciseDiff("2024-01-31", { smallest: "day" }); // 1 year 1 month 1 day
            */
           preciseDiff(
-            other: yuga.Parsable<Ids>,
+            other: yuga.Known<Ids>,
             options?: yuga.PreciseDiffOptions
           ): yuga.Duration<Ids>;
 
@@ -145,6 +145,12 @@ declare module "yugajs" {
            * disagreements in the tests).
            */
           preciseDiff(other: yuga.Parsable<Ids>, object: true): yuga.PreciseDiffObject;
+
+          // NOTE: Text and the rest may not be a date.
+          preciseDiff(
+            other: yuga.Parsable<Ids>,
+            options?: yuga.PreciseDiffOptions
+          ): yuga.Duration<Ids> | yuga.Duration.Invalid;
 
           /**
            * `diff` with the `exact` option: Temporal's calendar arithmetic, Jan 31 to Feb 29 is

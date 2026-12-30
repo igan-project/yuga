@@ -4,24 +4,18 @@ import { conversions } from "yugajs/addons/conversions";
 
 const factory = yuga.with(conversions);
 
-const day = factory("2024-05-15 10:20");
+const day = factory();
 
 export const seconds: number = day.unix();
 export const instant: Temporal.Instant | null = day.toInstant();
 export const date: Temporal.PlainDate | null = day.toPlainDate();
 
 // `isValid()` narrows: the conversions aren't `null` after it, and are without it.
-export const checked: Temporal.PlainDate | null = day.isValid() ? day.toPlainDate() : null;
-if (day.isValid()) {
-  const validInstant: Temporal.Instant = day.toInstant();
-  const validDate: Temporal.PlainDate = day.toPlainDate();
-
-  void [validInstant, validDate];
-}
-// @ts-expect-error -- Without the check it can be `null`.
-export const plain: Temporal.PlainDate = day.toPlainDate();
-// @ts-expect-error -- Without the check it can be `null`.
-export const instantUnchecked: Temporal.Instant = day.toInstant();
+// A valid date has them without a `null`, only a reading needs the check.
+export const checked: Temporal.PlainDate = day.toPlainDate();
+export const instantOfDay: Temporal.Instant = day.toInstant();
+// @ts-expect-error -- the date read from text may be invalid.
+factory("2024-05-15").toPlainDate();
 
 test("addons/conversions types, a factory with the addon has them", () => {
   expectTypeOf(day.unix).returns.toEqualTypeOf<number>();

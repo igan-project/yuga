@@ -18,6 +18,7 @@ export const classOf = (instance: yuga.Yuga): typeof Yuga => <typeof Yuga>instan
 export const calendarOf = (instance: yuga.Yuga): yuga.Utils["calendar"] =>
   classOf(instance).$.calendar;
 
+// oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
 export const isUndefined = (value: unknown): value is undefined => value === undefined;
 
 /**

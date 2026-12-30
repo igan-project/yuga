@@ -52,11 +52,19 @@ declare module "yugajs" {
            * as `add(1.5, "day")`. A unit named twice (`{ day: 1, days: 1 }`) adds up, and an
            * `undefined` amount makes the date invalid: a duration keeps the last and ignores it.
            */
+          // NOTE: Keys from a `string` variable may be no unit.
+          add<T extends object>(
+            values: string extends keyof T ? T : never
+          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
           add(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
 
           /**
            * Subtracts several units, `add` with the amounts negated.
            */
+          // NOTE: Keys from a `string` variable may be no unit.
+          subtract<T extends object>(
+            values: string extends keyof T ? T : never
+          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
           subtract(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
         };
       };
@@ -207,12 +215,26 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
 
     handlers.set(BigInt, {
       // NOTE: Read as the number it is (out of range is invalid).
-      parse: ({ parsable }, timeZone) => factory.$.parse({ parsable: Number(parsable) }, timeZone),
+      parse(config, timeZone) {
+        const number = Number(config.parsable);
+        const epoch = factory.$.parse({ parsable: number }, timeZone);
+
+        // NOTE: An invalid one is "out-of-range" as a number's, core reads the config for it.
+        if (epoch !== epoch) config.parsable = number;
+
+        return epoch;
+      },
     });
 
     const plain = {
-      parse: (config: yugaType.Config, timeZone: string | undefined) =>
-        parse(factory, config, timeZone),
+      parse(config: yugaType.Config, timeZone: string | undefined) {
+        const epoch = parse(factory, config, timeZone);
+
+        // NOTE: A plain date past the range of dates is "out-of-range", as a number's (above).
+        if (epoch !== epoch) config.parsable = NaN;
+
+        return epoch;
+      },
     };
 
     handlers.set(Temporal.PlainDateTime, plain);

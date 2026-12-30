@@ -4,6 +4,7 @@ import type { yuga as yugaType } from "yugajs";
 import { durationFormat } from "yugajs/addons/duration-format";
 import { describe, test } from "vitest";
 import { compare, libraries } from "./libraries.js";
+import { valid } from "../tests/shared/valid.js";
 
 // NOTE: moment-duration-format is a CommonJS script without types, it adds `format` to the `moment`
 // of `libraries` (the same instance, `moment` is CommonJS too).
@@ -22,7 +23,7 @@ createRequire(import.meta.url)("moment-duration-format");
 
 const { yuga: base, moment } = libraries;
 
-const yuga = base.with(durationFormat);
+const yuga = valid(base.with(durationFormat));
 
 /**
  * The method moment-duration-format adds to Moment.js's durations.

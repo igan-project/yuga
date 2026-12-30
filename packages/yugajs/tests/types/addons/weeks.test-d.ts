@@ -29,7 +29,7 @@ export const validInYear = (instance: typeof day): 52 | 53 | null =>
 export const formatted: string = day.format("w ww W WW");
 
 export const chained: number = day.add(1, "day").weekOfYear;
-export const sameFactory: number = factory("2024-05-15").add(1, "day").localeWeekYear;
+export const sameFactory: number = factory().add(1, "day").localeWeekYear;
 
 // @ts-expect-error -- the weeks addon is not installed on the plain factory.
 String(yuga().localeDayOfWeek);
@@ -102,7 +102,7 @@ export const objectForms: yuga.Yuga<"inputs" | "setters">[] = [
   objects().set({ hour: 1, minute: 2 }),
   objects().add({ weeks: 1, days: 1 }),
   objects().subtract({ week: 1, isoWeek: 1 }),
-  objects({ year: 2024, month: 4 }),
+  objects({ year: 2024, month: 4 }).or(objects()),
 ];
 export const objectFormsWithWeeks: yuga.Yuga<"inputs" | "setters" | "weeks">[] = [
   objectsWithWeeks().set({ week: 3 }),

@@ -18,7 +18,9 @@ export const results = [
   factory.parseZone("2024-01-01 10:00 +05:00", undefined, "fr"),
 ];
 
-export const offset: string | null = factory.parseZone("2024-01-01T10:00:00+05:00").offset;
+export const offset: string | null = factory
+  .parseZone("2024-01-01T10:00:00+05:00")
+  .or(factory()).offset;
 
 // NOTE: Core's offset of the last string it parsed, the text as written.
 export const parsed: string | undefined = factory.$.offset;
@@ -27,10 +29,15 @@ export const parsed: string | undefined = factory.$.offset;
 factory.parseZone("2024-01-01", { utc: true });
 
 test("addons/parse-zone types, the instance keeps the factory's type", () => {
-  expectTypeOf(factory.parseZone("2024-01-01T10:00:00+05:00")).toEqualTypeOf(factory());
+  expectTypeOf(factory.parseZone("2024-01-01T10:00:00+05:00")).toEqualTypeOf(factory("2024"));
 });
 
 test("addons/parse-zone types, a factory without it doesn't have it", () => {
   // @ts-expect-error -- not installed.
   yuga.parseZone("2024-01-01T10:00:00+05:00");
+});
+
+test("addons/parse-zone types, a date is valid and text may not be one", () => {
+  expectTypeOf(factory.parseZone(factory())).toEqualTypeOf(factory());
+  expectTypeOf(factory.parseZone()).toEqualTypeOf(factory());
 });

@@ -2,10 +2,11 @@ import dayjsMinMax from "dayjs/plugin/minMax.js";
 import { describe, test } from "vitest";
 import { minMax } from "yugajs/addons/min-max";
 import { compare, fixtures, instances, libraries } from "./libraries.js";
+import { valid } from "../tests/shared/valid.js";
 
 const { yuga: base, dayjs } = libraries;
 const { date, later, monthEnd } = fixtures;
-const yuga = base.with(minMax);
+const yuga = valid(base.with(minMax));
 
 dayjs.extend(dayjsMinMax);
 

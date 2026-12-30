@@ -969,7 +969,8 @@ test("core types, a factory's types", () => {
   // NOTE: A plain date takes a factory's, not the other way.
   const plain: yuga.Yuga = date;
   // @ts-expect-error -- no `format`.
-  const more: Dates["Yuga"] = plain;
+  const wider: Dates["Yuga"] = plain;
+  void wider;
   expectTypeOf<Dates["Duration"]>().toBeNever();
   expectTypeOf<yuga.Of<typeof yuga>["Recurrence"]>().toBeNever();
   void more;

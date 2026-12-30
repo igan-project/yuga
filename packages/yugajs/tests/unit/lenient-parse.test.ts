@@ -3,8 +3,9 @@ import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import { describe, expect, it } from "vitest";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(lenientParse);
+const yuga = valid(base.with(lenientParse));
 
 describe("The lenientParse addon", () => {
   it.each([
@@ -86,5 +87,16 @@ describe("The lenientParse addon", () => {
     const values = ["20240101", "2024-2-2", "2024/03/03"];
 
     expect(values.map(yuga).map(Number)).toEqual(values.map((value) => dayjs(value).valueOf()));
+  });
+});
+
+describe("Reasons of lenient-parse (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { lenientParse: addon } = await import("@/addons/lenient-parse/index.js");
+    const { yuga: plain } = await import("@/index.js");
+    const factory = valid(plain.with(addon));
+
+    for (const [made, reason] of <const>[[factory("garbage"), "unreadable"]])
+      expect(Reflect.get(made, "reason")).toBe(reason);
   });
 });

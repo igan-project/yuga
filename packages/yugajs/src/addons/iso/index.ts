@@ -123,8 +123,8 @@ export const iso: Addon<undefined, "iso"> = defineAddon<undefined, "iso">((_, __
             ? ISO.exec(calendar(parsable) ?? "")?.[4]
             : undefined;
 
-        // NOTE: An unknown time zone (`""`) is the default one, the string is invalid.
-        return name ? this.zone({ zone: name }) || undefined : previous?.(config);
+        // NOTE: An unknown time zone (`""`) is an invalid instance, `"unknown-zone"`.
+        return name ? this.zone({ zone: name }) : previous?.(config);
       }
   );
 });

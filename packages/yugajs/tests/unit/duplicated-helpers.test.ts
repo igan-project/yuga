@@ -9,16 +9,19 @@ import { weeks } from "@/addons/weeks/index.js";
 import { type yuga as Types, yuga as base } from "@/index.js";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(
-  format,
-  localesAddon,
-  advancedFormat,
-  dayOfYear,
-  isLeapYear,
-  weeks,
-  chronology,
-  conversions
+const yuga = valid(
+  base.with(
+    format,
+    localesAddon,
+    advancedFormat,
+    dayOfYear,
+    isLeapYear,
+    weeks,
+    chronology,
+    conversions
+  )
 );
 
 /**
@@ -102,7 +105,7 @@ describe("the year of a week", () => {
 
         expect([instance.toISOString(), instance.format("GGGG")]).toEqual([
           instance.toISOString(),
-          String((<typeof instance & Types.Yuga<"conversions">>instance).toPlainDate()!.yearOfWeek),
+          String((<typeof instance & Types.Yuga<"conversions">>instance).toPlainDate().yearOfWeek),
         ]);
       }
     }
@@ -175,10 +178,10 @@ describe("the calendar of a locale tag in locales and chronology", () => {
           expected.calendar && yuga.utc(0).chronology(<Types.Chronology>expected.calendar);
 
         expect(id).toBe(known ? known.calendarId : "iso8601");
-        expect(new Intl.Locale(language!).calendar).toBeUndefined();
-        expect(new Intl.Locale(language!).numberingSystem).toBe(expected.numberingSystem);
-        expect(new Intl.Locale(language!).hourCycle).toBe(expected.hourCycle);
-        expect(new Intl.Locale(language!).baseName.toLowerCase()).toBe(
+        expect(new Intl.Locale(language).calendar).toBeUndefined();
+        expect(new Intl.Locale(language).numberingSystem).toBe(expected.numberingSystem);
+        expect(new Intl.Locale(language).hourCycle).toBe(expected.hourCycle);
+        expect(new Intl.Locale(language).baseName.toLowerCase()).toBe(
           expected.baseName.toLowerCase()
         );
       }),

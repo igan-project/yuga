@@ -2,9 +2,10 @@ import { describe, test } from "vitest";
 import { format } from "yugajs/addons/format";
 import { locales } from "yugajs/addons/locales";
 import { batch, compare, fixtures, instances, libraries } from "./libraries.js";
+import { read, valid } from "../tests/shared/valid.js";
 
 const { DateTime, Settings, dayjs, moment } = libraries;
-const yuga = libraries.yuga.with(locales, format);
+const yuga = valid(libraries.yuga.with(locales, format));
 const { date } = fixtures;
 
 describe("Locale", () => {
@@ -13,7 +14,7 @@ describe("Locale", () => {
   test(
     "get the instance's locale (×100)",
     batch({
-      yugajs: () => yugaDate.localeName,
+      yugajs: () => read(yugaDate).localeName,
       dayjs: () => dayjsDate.locale(),
       luxon: () => luxonDate.locale,
       moment: () => momentDate.locale(),
@@ -23,7 +24,7 @@ describe("Locale", () => {
   test(
     "switch the instance's locale (registered)",
     compare({
-      yugajs: () => yugaDate.locale("fr"),
+      yugajs: () => read(yugaDate).locale("fr"),
       dayjs: () => dayjsDate.locale("fr"),
       luxon: () => luxonDate.setLocale("fr"),
       moment: () => momentDate.clone().locale("fr"),
@@ -79,10 +80,10 @@ describe("Locale", () => {
   test(
     "format in en versus fr (×100)",
     (() => {
-      const yugaFrench = yugaDate.locale("fr");
+      const yugaFrench = read(yugaDate).locale("fr");
 
       return batch({
-        yugajs: () => yugaDate.format("MMMM"),
+        yugajs: () => read(yugaDate).format("MMMM"),
         "yugajs (fr)": () => yugaFrench.format("MMMM"),
       });
     })()

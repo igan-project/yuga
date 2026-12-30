@@ -5,11 +5,11 @@ import { minMax } from "yugajs/addons/min-max";
 
 const factory = yuga.with(minMax);
 
-const a = factory("2024-01-01");
-const b = factory("2024-06-01");
+const a = factory();
+const b = factory();
 const parsables: yuga.Parsable<"minMax">[] = [a, "2024-03-01", new Date(), 0];
 
-export const results: (yuga.Yuga<"minMax"> | null)[] = [
+export const results: (yuga.Yuga<"minMax"> | yuga.Yuga.Invalid | null)[] = [
   factory.min(a, b),
   factory.min([a, b]),
   factory.min(),
@@ -48,8 +48,18 @@ test("addons/min-max types", () => {
 
 test("addons/min-max types keep the factory through the result", () => {
   const both = yuga.with(minMax).with(isLeapYear);
-  const x = both.min(both("2024-01-01"));
+  const x = both.min(both());
 
   expectTypeOf(x).toEqualTypeOf<yuga.Yuga<"minMax" | "isLeapYear"> | null>();
   expectTypeOf(x?.isLeapYear()).toEqualTypeOf<boolean | undefined>();
+});
+
+test("addons/min-max types, dates give a date and text may not", () => {
+  expectTypeOf(factory.min(a, "2024-03-01")).toEqualTypeOf<
+    yuga.Yuga<"minMax"> | yuga.Yuga.Invalid | null
+  >();
+  // @ts-expect-error: it may be invalid
+  factory.min(a, factory("2024-03-01"));
+  // @ts-expect-error: it may be invalid
+  factory.max([factory("2024-03-01")]);
 });

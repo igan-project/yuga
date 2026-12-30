@@ -3,6 +3,7 @@ import utc from "dayjs/plugin/utc.js";
 import { describe, test } from "vitest";
 import { round } from "yugajs/addons/round";
 import { compare, fixtures, libraries } from "./libraries.js";
+import { valid } from "../tests/shared/valid.js";
 
 const { yuga: base, dayjs } = libraries;
 const { date, zone } = fixtures;
@@ -11,7 +12,7 @@ const { date, zone } = fixtures;
 // Day.js's `dayjs-plugin-round` (whole units, no increment). Away from a transition yugajs moves the
 // epoch with arithmetic, across one it builds the wall clock (`set`) and resolves it with the
 // cached offsets on either side of the transition.
-const yuga = base.with(round);
+const yuga = valid(base.with(round));
 
 for (const plugin of [utc, dayjsRound]) dayjs.extend(plugin);
 
@@ -31,7 +32,7 @@ describe("Round", () => {
     compare({
       yugajs: () => yugaUTC.round("hour"),
       dayjs: () => dayjsUTC.round("hour"),
-      temporal: () => temporalUTC!.round("hour"),
+      temporal: () => temporalUTC.round("hour"),
     })
   );
 
@@ -39,7 +40,7 @@ describe("Round", () => {
     "round to 15 minutes in a time zone",
     compare({
       yugajs: () => yugaZoned.round(15, "minute"),
-      temporal: () => temporalZoned!.round({ smallestUnit: "minute", roundingIncrement: 15 }),
+      temporal: () => temporalZoned.round({ smallestUnit: "minute", roundingIncrement: 15 }),
     })
   );
 
@@ -54,7 +55,7 @@ describe("Round", () => {
     "round to the hour across a DST change",
     compare({
       yugajs: () => yugaTransition.round("hour"),
-      temporal: () => temporalTransition!.round("hour"),
+      temporal: () => temporalTransition.round("hour"),
     })
   );
 
@@ -62,7 +63,7 @@ describe("Round", () => {
     "round to the day in a time zone",
     compare({
       yugajs: () => yugaZoned.round("day"),
-      temporal: () => temporalZoned!.round("day"),
+      temporal: () => temporalZoned.round("day"),
     })
   );
 });

@@ -11,8 +11,9 @@ import utc from "dayjs/plugin/utc.js";
 import moment from "moment";
 import { describe, expect, it, vi } from "vitest";
 import { utcOffsetOf, useSystemZone } from "./helpers.js";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(bounds, lenientParse, setters, get, zoneNames, conversions, weeks);
+const yuga = valid(base.with(bounds, lenientParse, setters, get, zoneNames, conversions, weeks));
 
 dayjs.extend(utc);
 

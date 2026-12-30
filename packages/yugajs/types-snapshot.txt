@@ -43,7 +43,9 @@ declare module "yugajs" {
         export interface AddonKinds<Ids extends string> {
             bounds: {
                 Yuga: {
+                    startOf<U extends string>(unit: string extends U ? U : never): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
                     startOf(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
+                    endOf<U extends string>(unit: string extends U ? U : never): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
                     endOf(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
                     isBefore(that: yuga.Parsable<Ids>, unit?: yuga.Unit | "isoWeek"): boolean;
                     isSameOrBefore(that: yuga.Parsable<Ids>, unit?: yuga.Unit | "isoWeek"): boolean;
@@ -94,7 +96,9 @@ declare module "yugajs" {
                     isBusinessDay(): boolean;
                     isHoliday(): boolean;
                     businessAdd(n: number, unit?: yuga.Unit): yuga.Yuga<Ids>;
+                    businessAdd<U extends string>(n: number, unit: string extends U ? U : never): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
                     businessSubtract(n: number, unit?: yuga.Unit): yuga.Yuga<Ids>;
+                    businessSubtract<U extends string>(n: number, unit: string extends U ? U : never): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
                     nextBusinessDay(): yuga.Yuga<Ids>;
                     previousBusinessDay(): yuga.Yuga<Ids>;
                     businessDiff(that?: yuga.Parsable<Ids>, float?: boolean): number;
@@ -264,10 +268,10 @@ declare module "yugajs" {
                     strict?: boolean | undefined;
                 };
                 Factory: {
-                    (parsable: yuga.Parsable<Ids>, format: string | readonly string[], locale?: string, strict?: boolean): yuga.Yuga<Ids>;
-                    (parsable: yuga.Parsable<Ids>, format: string | readonly string[], strict: boolean): yuga.Yuga<Ids>;
-                    tz: (parsable: yuga.Parsable<Ids>, format: string | readonly string[], zone: string) => yuga.Yuga<Ids>;
-                    utc: (parsable?: yuga.Parsable<Ids>, format?: string | readonly string[], locale?: string | boolean, strict?: boolean) => yuga.Yuga<Ids>;
+                    (parsable: yuga.Parsable<Ids> | yuga.Yuga.Invalid, format: string | readonly string[], locale?: string, strict?: boolean): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+                    (parsable: yuga.Parsable<Ids> | yuga.Yuga.Invalid, format: string | readonly string[], strict: boolean): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+                    tz: (parsable: yuga.Parsable<Ids> | yuga.Yuga.Invalid, format: string | readonly string[], zone: string) => yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+                    utc: (parsable?: yuga.Parsable<Ids> | yuga.Yuga.Invalid, format?: string | readonly string[], locale?: string | boolean, strict?: boolean) => yuga.Yuga<Ids> | yuga.Yuga.Invalid;
                 };
                 Utils: {
                     readonly tokensMap: Readonly<Record<string, string>>;
@@ -596,7 +600,9 @@ declare module "yugajs" {
                 Requires: Id;
                 Input: readonly number[] | bigint | Temporal.PlainDateTime | Temporal.PlainDate | UnitValues;
                 Yuga: {
+                    add<T extends object>(values: string extends keyof T ? T : never): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
                     add(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
+                    subtract<T extends object>(values: string extends keyof T ? T : never): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
                     subtract(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
                 };
             };
@@ -938,12 +944,18 @@ declare module "yugajs" {
         export interface AddonKinds<Ids extends string> {
             minMax: {
                 Factory: {
-                    min(...instances: yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | null;
-                    min(instances: readonly yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | null;
-                    max(...instances: yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | null;
-                    max(instances: readonly yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | null;
-                    median(...instances: yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | null;
-                    median(instances: readonly yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | null;
+                    min(...instances: yuga.Known<Ids>[]): yuga.Yuga<Ids> | null;
+                    min(...instances: yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | yuga.Yuga.Invalid | null;
+                    min(instances: readonly yuga.Known<Ids>[]): yuga.Yuga<Ids> | null;
+                    min(instances: readonly yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | yuga.Yuga.Invalid | null;
+                    max(...instances: yuga.Known<Ids>[]): yuga.Yuga<Ids> | null;
+                    max(...instances: yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | yuga.Yuga.Invalid | null;
+                    max(instances: readonly yuga.Known<Ids>[]): yuga.Yuga<Ids> | null;
+                    max(instances: readonly yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | yuga.Yuga.Invalid | null;
+                    median(...instances: yuga.Known<Ids>[]): yuga.Yuga<Ids> | null;
+                    median(...instances: yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | yuga.Yuga.Invalid | null;
+                    median(instances: readonly yuga.Known<Ids>[]): yuga.Yuga<Ids> | null;
+                    median(instances: readonly yuga.Parsable<Ids>[]): yuga.Yuga<Ids> | yuga.Yuga.Invalid | null;
                 };
             };
         }
@@ -988,7 +1000,8 @@ declare module "yugajs" {
             parseZone: {
                 Requires: Id;
                 Factory: {
-                    parseZone(parsable?: yuga.Parsable<Ids>, format?: string | readonly string[], locale?: string | boolean, strict?: boolean): yuga.Yuga<Ids>;
+                    parseZone(parsable?: yuga.Known<Ids>): yuga.Yuga<Ids>;
+                    parseZone(parsable?: yuga.Parsable<Ids> | yuga.Yuga.Invalid, format?: string | readonly string[], locale?: string | boolean, strict?: boolean): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
                 };
             };
         }
@@ -1017,7 +1030,15 @@ declare module "yugajs" {
                 Requires: Id;
                 Units: yuga.Unit.Field<"weekOfYear">;
                 Factory: {
-                    periods<M extends number = DayOfMonth, W extends number = DayOfWeek>(parsable?: yuga$1.Parsable<Ids>, periods?: yuga$1.Periods<M, W>, options?: yuga$1.Options<Ids>): yuga$1.Yuga<Ids>;
+                    periods<M extends DayOfMonth = never, W extends DayOfWeek = never, Year extends string = never, Day extends string = never, Zone extends string = never>(parsable?: yuga$1.Known<Ids>, periods?: {
+                        year?: string extends Year ? never : Year;
+                        month?: number extends M ? never : M;
+                        day?: string extends Day ? never : Day;
+                        week?: number extends W ? never : W;
+                    }, options?: yuga$1.Options<Ids> & {
+                        zone?: string extends Zone ? never : Zone | undefined;
+                    }): yuga$1.Yuga<Ids>;
+                    periods<M extends number = DayOfMonth, W extends number = DayOfWeek>(parsable?: yuga$1.Parsable<Ids> | yuga$1.Yuga.Invalid, periods?: yuga$1.Periods<M, W>, options?: yuga$1.Options<Ids>): yuga$1.Yuga<Ids> | yuga$1.Yuga.Invalid;
                 };
                 Yuga: {
                     withoutPeriods<T extends yuga$1.Yuga<Ids>>(this: T): T;
@@ -1084,8 +1105,9 @@ declare module "yugajs" {
                     preciseDiff(a: yuga.Parsable<Ids>, b: yuga.Parsable<Ids>): string;
                 };
                 Yuga: {
-                    preciseDiff(other: yuga.Parsable<Ids>, options?: yuga.PreciseDiffOptions): yuga.Duration<Ids>;
+                    preciseDiff(other: yuga.Known<Ids>, options?: yuga.PreciseDiffOptions): yuga.Duration<Ids>;
                     preciseDiff(other: yuga.Parsable<Ids>, object: true): yuga.PreciseDiffObject;
+                    preciseDiff(other: yuga.Parsable<Ids>, options?: yuga.PreciseDiffOptions): yuga.Duration<Ids> | yuga.Duration.Invalid;
                     diff(that?: yuga.Parsable<Ids>, unit?: yuga.Unit, options?: boolean | yuga.PreciseDiffExactOptions): number;
                 };
             };
@@ -1347,10 +1369,16 @@ declare module "yugajs" {
                 Yuga: {
                     round(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
                     round(increment: number, unit: yuga.Unit | "isoWeek", direction?: "round" | "ceil" | "floor"): yuga.Yuga<Ids>;
+                    round<U extends string>(unit: string extends U ? U : never): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+                    round<U extends string>(increment: number, unit: string extends U ? U : never, direction?: "round" | "ceil" | "floor"): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
                     floor(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
                     floor(increment: number, unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
+                    floor<U extends string>(unit: string extends U ? U : never): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+                    floor<U extends string>(increment: number, unit: string extends U ? U : never): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
                     ceil(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
                     ceil(increment: number, unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
+                    ceil<U extends string>(unit: string extends U ? U : never): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+                    ceil<U extends string>(increment: number, unit: string extends U ? U : never): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
                 };
             };
         }
@@ -1368,14 +1396,23 @@ declare module "yugajs" {
         export interface SetOptions {
             overflow?: "constrain" | "reject" | undefined;
         }
+        export interface ConstrainOptions {
+            overflow?: "constrain" | undefined;
+        }
         export interface AddonKinds<Ids extends string> {
             setters: {
                 Yuga: {
-                    set(unit: yuga.Unit.Of<Ids>, value: number, options?: SetOptions): yuga.Yuga<Ids>;
-                    set(values: UnitValues<Ids>, options?: SetOptions): yuga.Yuga<Ids>;
-                    set(unit: MonthCode<Ids>, value: string, options?: SetOptions): yuga.Yuga<Ids>;
-                    set(values: object & UnitValues<Ids> & Partial<Record<MonthCode<Ids>, string>>, options?: SetOptions): yuga.Yuga<Ids>;
-                    utcOffset(offset: number | string, keepLocalTime?: boolean): yuga.Yuga<Ids>;
+                    set(unit: yuga.Unit.Of<Ids>, value: number, options?: ConstrainOptions): yuga.Yuga<Ids>;
+                    set<T extends object>(values: string extends keyof T ? T : never, options?: SetOptions): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+                    set(values: UnitValues<Ids>, options?: ConstrainOptions): yuga.Yuga<Ids>;
+                    set<U extends string>(unit: string extends U ? U : never, value: number, options?: SetOptions): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+                    set<Code extends string>(unit: MonthCode<Ids>, value: string extends Code ? never : Code, options?: ConstrainOptions): yuga.Yuga<Ids>;
+                    set(values: object & UnitValues<Ids> & Partial<Record<MonthCode<Ids>, string>>, options?: ConstrainOptions): yuga.Yuga<Ids>;
+                    set(unit: yuga.Unit.Of<Ids>, value: number, options?: SetOptions): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+                    set(unit: MonthCode<Ids>, value: string, options?: SetOptions): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+                    set(values: object & UnitValues<Ids> & Partial<Record<MonthCode<Ids>, string>>, options?: SetOptions): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+                    utcOffset<Offset extends string>(offset: number | (string extends Offset ? never : Offset), keepLocalTime?: boolean): yuga.Yuga<Ids>;
+                    utcOffset(offset: number | string, keepLocalTime?: boolean): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
                 };
             };
         }
@@ -1787,7 +1824,10 @@ declare module "yugajs" {
             observable: {
                 Requires: Id;
                 Factory: {
-                    every(unit: "second" | "minute" | "hour" | "day" | "week" | "month" | "year", options?: EveryOptions): Source<yuga.Yuga<Ids>, yuga.Yuga<Ids>>;
+                    every<Zone extends string>(unit: "second" | "minute" | "hour" | "day" | "week" | "month" | "year", options?: EveryOptions & {
+                        zone?: string extends Zone ? never : Zone | undefined;
+                    }): Source<yuga.Yuga<Ids>, yuga.Yuga<Ids>>;
+                    every(unit: "second" | "minute" | "hour" | "day" | "week" | "month" | "year", options?: EveryOptions): Source<yuga.Yuga<Ids> | yuga.Yuga.Invalid, yuga.Yuga<Ids> | yuga.Yuga.Invalid>;
                 };
                 Recurrence: "recurrence" extends Ids ? {
                     observe(options?: ObserveOptions): Source<yuga.Yuga<Ids>>;

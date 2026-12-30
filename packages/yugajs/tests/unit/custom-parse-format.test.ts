@@ -12,6 +12,7 @@ import dayjsCustomParseFormat from "dayjs/plugin/customParseFormat.js";
 import * as fc from "fast-check";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { stubSystemZone } from "./helpers.js";
+import { read as checked, valid } from "../shared/valid.js";
 
 dayjs.extend(dayjsCustomParseFormat);
 
@@ -30,7 +31,7 @@ const read = (instance: yugaType.Yuga<"format">) => [
 
 // NOTE: Typed with the addon, it is what this block calls without: the types only take a format
 // with it, and the runtime is core's.
-const formatted = plain.with(formatAddon);
+const formatted = valid(plain.with(formatAddon));
 const base = <yugaType.Factory<"format" | "customParseFormat"> & typeof formatted>formatted;
 
 describe("core without custom-parse-format", () => {
@@ -47,12 +48,12 @@ describe("core without custom-parse-format", () => {
     () => base.tz("2024-05-15 10:20", "YYYY-MM-DD HH:mm", "Asia/Tokyo"),
     // NOTE: The ISO format is a format too, it doesn't fall back to format-less parsing.
     () => base("2024-05-15T10:20:30Z", "YYYY-MM-DDTHH:mm:ssZ"),
-  ].map((create) => read(create()));
+  ].map((create) => read(checked(create())));
   const texts = [
     base.with(locales)("15 mai 2024", "D MMMM YYYY", "fr"),
     base.utc("2024-05-15", "YYYY-MM-DD"),
     base.tz("2024-05-15", "YYYY-MM-DD", "Asia/Tokyo"),
-  ].flatMap((date) => [date.isValid(), date.localeName, date.timeZoneId]);
+  ].flatMap((date) => [date.isValid(), checked(date).localeName, checked(date).timeZoneId]);
   const api = {
     parseFormatted: base.$.parseFormatted,
     parseTokens: base.$.parseTokens,
@@ -67,12 +68,12 @@ describe("core without custom-parse-format", () => {
     base("Wed, 15 May 2024 10:20:30 GMT").valueOf(),
     base("2024-05-15", { utc: true }).valueOf(),
     base.tz("2024-05-15 10:20", "Asia/Tokyo").valueOf(),
-    base("2024-05-15").format("DD/MM/YYYY"),
+    checked(base("2024-05-15")).format("DD/MM/YYYY"),
   ];
   const notStrings = [base(0, "YYYY").valueOf(), base(new Date(5), "YYYY").valueOf()];
 
   // NOTE: localized-format without custom-parse-format.
-  const withLocalized = base.with(localizedFormat);
+  const withLocalized = valid(base.with(localizedFormat));
   const localized = [
     withLocalized("05/15/2024", "L").isValid(),
     withLocalized("2024-05-15").format("L"),
@@ -115,7 +116,7 @@ describe("core without custom-parse-format", () => {
   });
 });
 
-const yuga = base.with(customParseFormat, locales);
+const yuga = valid(base.with(customParseFormat, locales));
 
 /**
  * A parse token of a week of `length` digits, counted from January 1st.
@@ -321,7 +322,7 @@ describe("core with custom-parse-format", () => {
   });
 
   it("should read the week tokens of weeks, installed after it", () => {
-    const withWeeks = yuga.with(weeks);
+    const withWeeks = valid(yuga.with(weeks));
 
     expect(withWeeks("2024 W20", "YYYY [W]ww").valueOf()).toBe(new Date(2024, 4, 13).getTime());
     expect(withWeeks("2024 20", "YYYY w", "en-gb").format("YYYY-MM-DD")).toBe("2024-05-13");
@@ -415,7 +416,7 @@ describe("Names that don't match", () => {
    *
    * NOTE: A tuple: `with(addon)` is cached, and its `$` is shared by every factory made from it.
    */
-  const oracle = base.with(<never>[customParseFormat, undefined]);
+  const oracle = valid(base.with(<never>[customParseFormat, undefined]));
 
   Object.assign(oracle.$, { tokensMap: { ...oracle.$.tokensMap, ...unbounded } });
 
@@ -600,13 +601,17 @@ describe("A factory of formats passed to map", () => {
   it("should not read the index as a format", () => {
     const values = ["2024-01-01", "2024-02-02", "2024-03-03"];
 
-    expect(values.map(yuga).map((instance) => instance.format("YYYY-MM-DD"))).toEqual(values);
-    expect(values.map(yuga.utc).map((instance) => instance.format("YYYY-MM-DD"))).toEqual(values);
+    expect(values.map(yuga).map((instance) => checked(instance).format("YYYY-MM-DD"))).toEqual(
+      values
+    );
+    expect(values.map(yuga.utc).map((instance) => checked(instance).format("YYYY-MM-DD"))).toEqual(
+      values
+    );
   });
 });
 
 describe("A zero month or day read by a format", () => {
-  const zeros = plain.with(customParseFormat, formatAddon);
+  const zeros = valid(plain.with(customParseFormat, formatAddon));
 
   it.each([
     ["2024-00-10", "YYYY-MM-DD"],
@@ -645,7 +650,7 @@ describe("A zero month or day read by a format", () => {
 const isoDay = (instance: yugaType.Yuga<"format">) => instance.format("YYYY-MM-DD");
 
 describe("Names with spaces, digits or a hyphen", () => {
-  const named = plain.with(locales, formatAddon, customParseFormat, localizedFormat);
+  const named = valid(plain.with(locales, formatAddon, customParseFormat, localizedFormat));
 
   it.each([
     ["ar-IQ", "D MMMM YYYY"],
@@ -720,7 +725,7 @@ describe("Names with spaces, digits or a hyphen", () => {
 });
 
 describe("A list of formats and text after a format", () => {
-  const listed = plain.with(customParseFormat);
+  const listed = valid(plain.with(customParseFormat));
   const show = (input: string, formats: string[], strict = false) =>
     listed(input, formats, strict).format("YYYY-MM-DD HH:mm");
   const date = "M/D/YYYY";
@@ -794,7 +799,7 @@ describe("A list of formats and text after a format", () => {
 });
 
 describe("fractions of up to nine digits", () => {
-  const nano = plain.with(customParseFormat, formatAddon);
+  const nano = valid(plain.with(customParseFormat, formatAddon));
 
   it.each([4, 5, 6, 7, 8, 9])("should read and write %i digits", (digits) => {
     const fraction = "123456789".slice(0, digits);
@@ -819,5 +824,19 @@ describe("The year -000000", () => {
   ])("is invalid in %s as %s", (text, format) => {
     expect(yuga.utc(text, format).isValid()).toBe(false);
     expect(yuga.utc(text, format, true).isValid()).toBe(false);
+  });
+});
+
+describe("Reasons of custom-parse-format (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { customParseFormat: addon } = await import("@/addons/custom-parse-format/index.js");
+    const { yuga: fresh } = await import("@/index.js");
+    const factory = valid(fresh.with(addon));
+
+    for (const [made, reason] of <const>[
+      [factory("nope", "YYYY"), "unreadable"],
+      [factory.tz("2024", "YYYY", "No/Zone"), "unknown-zone"],
+    ])
+      expect(Reflect.get(made, "reason")).toBe(reason);
   });
 });

@@ -35,17 +35,17 @@ const reversed = yuga.with(customChronology);
 export const defined: null = factory.define({ calendars: { "fiscal-445": calendar } });
 export const definedOnRoot: null = yuga.define({ calendars: { "fiscal-445": calendar } });
 export const fiscal: yuga.Yuga<"chronology" | "customChronology"> =
-  factory("2024-08-12").chronology("fiscal-445");
-export const installedFirst: string | null = reversed("2024-08-12").calendarId;
+  factory().chronology("fiscal-445");
+export const installedFirst: string | null = reversed().calendarId;
 export const id: yuga.Chronology = "fiscal-445";
-export const config: yuga.Yuga<"chronology" | "customChronology"> = factory("2024-08-12", {
+export const config: yuga.Yuga<"chronology" | "customChronology"> = factory(factory(), {
   chronology: "fiscal-445",
 });
 // A factory is immutable: `chronology(id)` is a new factory with that default calendar.
 export const defaultFiscal: yuga.Factory<"chronology" | "customChronology"> =
   factory.chronology("fiscal-445");
 export const defaultId: yuga.Chronology = defaultFiscal.chronology();
-export const fiscalDay: yuga.Yuga<"chronology" | "customChronology"> = defaultFiscal("2024-08-12");
+export const fiscalDay: yuga.Yuga<"chronology" | "customChronology"> = defaultFiscal();
 
 // @ts-expect-error -- an id nobody registered (or merged) isn't a chronology.
 factory("2024-08-12").chronology("fiscal-454");

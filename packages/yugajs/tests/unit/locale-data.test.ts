@@ -16,18 +16,21 @@ import dayjsLocaleData from "dayjs/plugin/localeData.js";
 import dayjsLocalizedFormat from "dayjs/plugin/localizedFormat.js";
 import dayjsUpdateLocale from "dayjs/plugin/updateLocale.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { valid } from "../shared/valid.js";
 
 // NOTE: `updateLocale` and the locales of an instance belong to the factory (a factory is cached by
 // its addons): each test gets a factory of its own, an addon of its own makes it.
 const make = () =>
-  base.with(
-    localesAddon,
-    format,
-    customParseFormat,
-    localizedFormat,
-    localeData,
-    bounds,
-    defineAddon<undefined>(() => {})
+  valid(
+    base.with(
+      localesAddon,
+      format,
+      customParseFormat,
+      localizedFormat,
+      localeData,
+      bounds,
+      defineAddon<undefined>(() => {})
+    )
   );
 let yuga = make();
 
@@ -434,7 +437,7 @@ describe("Mutation gaps of longDateFormat and meridiem", () => {
 
 describe("Factories", () => {
   it("should read the locale of the factory the data was made by", async () => {
-    const root = base.with(localesAddon, localeData);
+    const root = valid(base.with(localesAddon, localeData));
     const first = await root.locale("fr");
     const second = await root.locale("de");
 

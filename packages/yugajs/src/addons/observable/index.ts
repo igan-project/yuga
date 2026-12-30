@@ -164,10 +164,15 @@ declare module "yugajs" {
            * @param unit - `"second"`, `"minute"`, `"hour"`, `"day"`, `"week"`, `"month"` or
            *   `"year"`. Any other makes a source that ends at once.
            */
+          every<Zone extends string>(
+            unit: "second" | "minute" | "hour" | "day" | "week" | "month" | "year",
+            options?: EveryOptions & { zone?: string extends Zone ? never : Zone | undefined }
+          ): Source<yuga.Yuga<Ids>, yuga.Yuga<Ids>>;
+          // NOTE: A zone from a `string` variable may be unknown.
           every(
             unit: "second" | "minute" | "hour" | "day" | "week" | "month" | "year",
             options?: EveryOptions
-          ): Source<yuga.Yuga<Ids>, yuga.Yuga<Ids>>;
+          ): Source<yuga.Yuga<Ids> | yuga.Yuga.Invalid, yuga.Yuga<Ids> | yuga.Yuga.Invalid>;
         };
         // oxlint-disable-next-line typescript/no-empty-object-type
         Recurrence: "recurrence" extends Ids
@@ -681,7 +686,7 @@ export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     for (const key of readObservableKeys()) Object.assign(yugaClass.prototype, { [key]: self });
 
-    yuga.every = (unit, options) => {
+    yuga.every = (unit: Parameters<typeof yuga.every>[0], options?: yugaType.EveryOptions) => {
       const { zone, immediate, signal } = options ?? {};
       const origin = <yugaType.Yuga>(zone == null ? yuga() : yuga.tz(Date.now(), zone));
       const now = () => yugaClass.create(Date.now(), origin.$z, origin.$l, origin.$k);

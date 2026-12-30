@@ -12,6 +12,7 @@ import moment from "moment";
 import momentRound from "moment-round/src/moment-round.js?raw";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
+import { read, valid } from "../shared/valid.js";
 
 dayjs.extend(utc);
 dayjs.extend(roundPlugin);
@@ -21,7 +22,7 @@ dayjs.extend(roundPlugin);
 // script is run here with the Moment.js the tests import.
 new Function("require", <string>momentRound)(() => moment);
 
-const yuga = base.with(locales, format, round);
+const yuga = valid(base.with(locales, format, round));
 const zoned = (wall: string, zone: string) =>
   yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));
 
@@ -71,7 +72,7 @@ const temporal = (
   // NOTE: With a `zone`, the instant and the zone are Temporal's own (not read from the instance).
   const dateTime = zone
     ? Temporal.Instant.fromEpochMilliseconds(+instance).toZonedDateTimeISO(zone)
-    : instance.toTemporal()!;
+    : instance.toTemporal();
   const date = dateTime.toPlainDate();
   const starts = [1, 2, 3].map(
     (days) => date.add({ days }).toZonedDateTime(dateTime.timeZoneId).epochMilliseconds
@@ -261,7 +262,7 @@ describe("round", () => {
     // `startOfDay` is.
     const zone = "America/St_Johns";
     const instance = yuga.tz(Date.parse("1987-10-24T23:30:00-03:30"), zone);
-    const next = instance.toTemporal()!.toPlainDate().add({ days: 1 }).toZonedDateTime(zone);
+    const next = instance.toTemporal().toPlainDate().add({ days: 1 }).toZonedDateTime(zone);
 
     expect(next.epochMilliseconds).toBeLessThan(+instance);
     expect(instance.floor("day").format()).toBe("1987-10-24T00:00:00-02:30");
@@ -348,7 +349,7 @@ describe("round", () => {
   describe("Errors", () => {
     it("should throw a RangeError for the increments Temporal refuses", () => {
       const date = yuga.utc("2024-05-15T10:07:30");
-      const instant = date.toTemporal()!;
+      const instant = date.toTemporal();
 
       for (const [unit, increment] of [
         ["minute", 7],
@@ -398,7 +399,7 @@ describe("round", () => {
       expect(instance.format()).toBe("1974-11-03T03:45:00+13:45");
       expect(instance.floor("hour").format()).toBe("1974-11-03T04:00:00+13:45");
       expect(+instance.floor("hour")).toBe(
-        instance.toTemporal()!.round({ smallestUnit: "hour", roundingMode: "floor" })
+        instance.toTemporal().round({ smallestUnit: "hour", roundingMode: "floor" })
           .epochMilliseconds
       );
     });
@@ -642,7 +643,7 @@ describe("round", () => {
 });
 
 describe("Rounding a date with nanoseconds", () => {
-  const instance = base.with(round)("2024-05-15T10:20:30.000000005Z").utc();
+  const instance = read(base.with(round)("2024-05-15T10:20:30.000000005Z")).utc();
 
   it.each(["millisecond", "second"] as const)("should count them, to the %s", (unit) => {
     const start = "2024-05-15T10:20:30.000Z";
@@ -656,7 +657,7 @@ describe("Rounding a date with nanoseconds", () => {
 });
 
 describe("nanoseconds in round", () => {
-  const nano = base.with(round);
+  const nano = valid(base.with(round));
 
   test.prop(
     [
@@ -686,12 +687,12 @@ describe("nanoseconds in round", () => {
     });
     const date = nano.utc(expected.toInstant());
 
-    expect(date[method](step, unit).toTemporal()!.epochNanoseconds).toBe(rounded.epochNanoseconds);
+    expect(date[method](step, unit).toTemporal().epochNanoseconds).toBe(rounded.epochNanoseconds);
   });
 });
 
 describe("Rounding the end of a unit", () => {
-  const whole = base.with(round, format);
+  const whole = valid(base.with(round, format));
 
   it("should be at the start of the next one", () => {
     const end = whole.utc("2024-05-31T10:00:00Z").endOf("month");
@@ -702,5 +703,19 @@ describe("Rounding the end of a unit", () => {
 
     expect(end.round("month").toISOString()).toBe("2024-06-01T00:00:00.000Z");
     expect(end.floor("month").toISOString()).toBe("2024-05-01T00:00:00.000Z");
+  });
+});
+
+describe("Reasons of round (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { round: addon } = await import("@/addons/round/index.js");
+    const { yuga: plain } = await import("@/index.js");
+    const factory = valid(plain.with(addon));
+
+    for (const [made, reason] of <const>[
+      [factory().round(<never>"nope"), "out-of-range"],
+      [factory.tz("2024-01-01", "No/Zone").round("day"), "unknown-zone"],
+    ])
+      expect(Reflect.get(made, "reason")).toBe(reason);
   });
 });

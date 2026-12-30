@@ -17,6 +17,7 @@ import { Temporal as Oracle } from "temporal-polyfill/implementation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useDateBackedZone, useSystemZone } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
 // NOTE: The plugin is a script that `require`s Moment.js, in a browser the one Vite serves has no
 // `fn` (see `round.test.ts`): it is run with the Moment.js the tests import.
@@ -25,7 +26,7 @@ new Function("require", <string>momentPreciseRange)(() => moment);
 dayjs.extend(utc);
 dayjs.extend(dayjsPreciseRange);
 
-const yuga = core.with(preciseDiff, diff, locales);
+const yuga = valid(core.with(preciseDiff, diff, locales));
 
 type Precise<Input> = (a: Input, b: Input, object?: boolean) => string | yugaType.PreciseDiffObject;
 
@@ -83,8 +84,8 @@ const temporal = (
   roundingMode: string,
   plain = false
 ) => {
-  const id = a.toTemporal()!.timeZoneId;
-  const [from, to] = (a.$e > b.$e ? [b, a] : [a, b]).map((x) => x.toTemporal()!.withTimeZone(id));
+  const id = a.toTemporal().timeZoneId;
+  const [from, to] = (a.$e > b.$e ? [b, a] : [a, b]).map((x) => x.toTemporal().withTimeZone(id));
   const options = {
     largestUnit: largestUnit as Temporal.PluralizeUnit<Temporal.DateUnit>,
     // NOTE: `plain` is Temporal's `until` without rounding, see the test of fold days below.
@@ -133,8 +134,8 @@ const temporalParts = (span: Temporal.Duration) => {
  */
 const hasFold = (a: yugaType.Yuga, b: yugaType.Yuga): boolean => {
   const [from, to] = a.$e > b.$e ? [b, a] : [a, b];
-  const id = a.toTemporal()!.timeZoneId;
-  let current = from.toTemporal()!.withTimeZone(id);
+  const id = a.toTemporal().timeZoneId;
+  let current = from.toTemporal().withTimeZone(id);
   const end = to.$e;
 
   try {
@@ -332,7 +333,7 @@ describe("preciseDiff", () => {
         { roundingMode: <never>"up" },
       ] as const) {
         expect(yuga("nope").preciseDiff(date, options).asMilliseconds()).toBeNaN();
-        expect(date.preciseDiff("nope", options).asMilliseconds()).toBeNaN();
+        expect(read(date.preciseDiff("nope", options)).asMilliseconds()).toBeNaN();
       }
     });
 
@@ -366,12 +367,10 @@ describe("preciseDiff", () => {
     });
 
     it("should accept parsables and an instance in the system's zone", () => {
-      expect(yuga("2024-05-16T10:00").preciseDiff("2024-05-15T10:00").toISOString()).toBe("P1D");
-      expect(
-        yuga("2024-05-16")
-          .preciseDiff(new Date(2024, 4, 15))
-          .toISOString()
-      ).toBe("P1D");
+      expect(read(yuga("2024-05-16T10:00").preciseDiff("2024-05-15T10:00")).toISOString()).toBe(
+        "P1D"
+      );
+      expect(read(yuga("2024-05-16").preciseDiff(new Date(2024, 4, 15))).toISOString()).toBe("P1D");
     });
 
     it("should count a fold day as the plain until does, 24 hours and the rest", () => {
@@ -408,7 +407,7 @@ describe("preciseDiff", () => {
       const date = yuga.utc("2024-05-15");
 
       expect(yuga("nope").preciseDiff(date).asMilliseconds()).toBeNaN();
-      expect(date.preciseDiff("nope").asMilliseconds()).toBeNaN();
+      expect(read(date.preciseDiff("nope")).asMilliseconds()).toBeNaN();
       expect(yuga("nope").preciseDiff(yuga("nope")).asMilliseconds()).toBeNaN();
       expect(yuga.preciseDiff("nope", date)).toBe("");
       expect(Object.values(date.preciseDiff("nope", true))).toEqual([
@@ -431,7 +430,7 @@ describe("preciseDiff", () => {
         { largest: "day", smallest: "year" },
         { roundingMode: <never>"up" },
       ] as const)
-        expect(date.preciseDiff("2024-01-01", options).asMilliseconds()).toBeNaN();
+        expect(read(date.preciseDiff("2024-01-01", options)).asMilliseconds()).toBeNaN();
     });
 
     it("should install the duration addon", () => {
@@ -448,13 +447,13 @@ describe("preciseDiff", () => {
 
       expect(span.localeName).toBe("fr");
       expect(span.toISOString()).toBe("P14MT19H");
-      expect(yuga.utc("2025-03-02").preciseDiff("2024-01-01").localeName).toBe("en");
+      expect(read(yuga.utc("2025-03-02").preciseDiff("2024-01-01")).localeName).toBe("en");
     });
 
     it("should take isoWeek as the largest unit", () => {
       const date = yuga.utc("2025-03-02");
 
-      expect(date.preciseDiff("2024-01-01", { largest: "isoWeek" }).weeks).toBe(60);
+      expect(read(date.preciseDiff("2024-01-01", { largest: "isoWeek" })).weeks).toBe(60);
     });
 
     it("should be the object and the string of the addons down to the second", () => {
@@ -696,7 +695,7 @@ describe("preciseDiff", () => {
         const span = a.preciseDiff(b, { largest }).toTemporal()!;
         const [early, late] = a.$e > b.$e ? [b, a] : [a, b];
 
-        expect(early.toTemporal()!.add(span.abs()).epochMilliseconds).toBe(late.$e);
+        expect(early.toTemporal().add(span.abs()).epochMilliseconds).toBe(late.$e);
       },
       30_000
     );
@@ -832,7 +831,7 @@ describe("preciseDiff", () => {
         // NOTE: Both add back to the same instant from the earlier date.
         const span = yuga.utc(early).preciseDiff(late, { smallest: "second" });
 
-        expect(+yuga.utc(early).subtract(span)).toBe(+yuga.utc(late));
+        expect(+yuga.utc(early).subtract(read(span))).toBe(+yuga.utc(late));
       }
     });
 
@@ -847,9 +846,9 @@ describe("preciseDiff, edge cases", () => {
   it("should return NaN for an unknown rounding mode", () => {
     for (const roundingMode of ["truncx", "xtrunc", "bogus"]) {
       expect(
-        yuga("2025-03-01")
-          .preciseDiff("2024-01-31", { roundingMode: <never>roundingMode })
-          .asMilliseconds()
+        read(
+          yuga("2025-03-01").preciseDiff("2024-01-31", { roundingMode: <never>roundingMode })
+        ).asMilliseconds()
       ).toBeNaN();
     }
   });
@@ -857,7 +856,9 @@ describe("preciseDiff, edge cases", () => {
   it("should step back twice when the earlier time of day falls in a DST gap", () => {
     useSystemZone("America/New_York");
 
-    expect(yuga("2026-03-08T03:10").preciseDiff("2026-03-07T02:30").toISOString()).toBe("PT23H40M");
+    expect(read(yuga("2026-03-08T03:10").preciseDiff("2026-03-07T02:30")).toISOString()).toBe(
+      "PT23H40M"
+    );
   });
 
   it("should be NaN in the object form when the span is out of range", () => {
@@ -966,30 +967,30 @@ describe("A Date-backed system time zone", () => {
 
     useDateBackedZone("America/New_York");
 
-    expect(yuga(later).preciseDiff(earlier, options).toISOString()).toBe(named.toISOString());
+    expect(read(yuga(later).preciseDiff(earlier, options)).toISOString()).toBe(named.toISOString());
     expect(named.toISOString()).toBe("P1MT3H15M");
-    expect(yuga(earlier).preciseDiff(later, options).toISOString()).toBe("-P1MT3H15M");
+    expect(read(yuga(earlier).preciseDiff(later, options)).toISOString()).toBe("-P1MT3H15M");
   });
 });
 
 describe("preciseDiff isolation between factories", () => {
   it("adds preciseDiff to its own factory only", async () => {
     const { duration } = await import("@/addons/duration/index.js");
-    const earlier = core.with(duration);
-    const installed = earlier.with(preciseDiff);
+    const earlier = valid(core.with(duration));
+    const installed = valid(earlier.with(preciseDiff));
     const span = installed("2024-01-01").preciseDiff("2024-02-02");
 
     expect(typeof installed("2024-01-01").preciseDiff).toBe("function");
     expect("preciseDiff" in earlier("2024-01-01")).toBe(false);
     expect("preciseDiff" in core("2024-01-01")).toBe(false);
     expect(earlier.isDuration(span)).toBe(true);
-    expect(span.toISOString()).toBe("-P1M1D");
+    expect(read(span).toISOString()).toBe("-P1M1D");
   });
 });
 
 describe("preciseDiff with instances of another factory", () => {
-  const first = core.with(preciseDiff);
-  const second = core.with([preciseDiff, <never>undefined]);
+  const first = valid(core.with(preciseDiff));
+  const second = valid(core.with([preciseDiff, <never>undefined]));
 
   it("measures against an instance of another factory", () => {
     const later = first("2025-03-01T00:00Z");
@@ -1294,7 +1295,7 @@ describe("diff with exact, more", () => {
 // NOTE: `diff(…, { exact: true })` in days, weeks, months, quarters and years against Temporal's
 // `until(…).total({ unit, relativeTo })`, the oracle: random pairs of epochs anywhere in the range,
 // pairs a few days or months apart, DST days, month ends, and the ends of the range.
-const exactYuga = core.with(preciseDiff, diff, chronology);
+const exactYuga = valid(core.with(preciseDiff, diff, chronology));
 const exactUnits = ["day", "week", "month", "quarter", "year"] as const;
 
 /**
@@ -1330,9 +1331,9 @@ const knowsMore = (
 ) => {
   if (!Number.isNaN(total) || Number.isNaN(value)) return false;
 
-  const whole = a.diff(b, unit, { exact: true });
-  const sign = Math.sign(a.valueOf() - b.valueOf());
-  const left = (count: number) => (a.valueOf() - b.add(count, unit).valueOf()) * sign;
+  const whole = read(a).diff(read(b), unit, { exact: true });
+  const sign = Math.sign(read(a).valueOf() - read(b).valueOf());
+  const left = (count: number) => (read(a).valueOf() - read(b).add(count, unit).valueOf()) * sign;
 
   expect(left(whole)).toBeGreaterThanOrEqual(0);
   expect(left(whole + sign) >= 0).toBe(false);
@@ -1567,29 +1568,40 @@ describe("microseconds and nanoseconds", () => {
       "microsecond",
       "nanosecond",
     ]) {
-      const difference = to.preciseDiff(from, { largest });
+      const difference = read(to).preciseDiff(read(from), { largest });
       // NOTE: Temporal rounds a count of nanoseconds this large, microseconds give the exact text.
-      const oracle = Oracle.Instant.from(from.toISOString())
+      const oracle = Oracle.Instant.from(read(from).toISOString())
         .toZonedDateTimeISO("UTC")
-        .until(Oracle.Instant.from(to.toISOString()).toZonedDateTimeISO("UTC"), {
+        .until(Oracle.Instant.from(read(to).toISOString()).toZonedDateTimeISO("UTC"), {
           largestUnit: largest === "nanosecond" ? "microsecond" : largest,
         });
 
       expect(difference.toISOString()).toBe(oracle.toString());
       expect(difference.toJSON()).toBe(oracle.toString());
-      expect(from.add(difference).toISOString()).toBe(to.toISOString());
+      expect(read(from).add(difference).toISOString()).toBe(read(to).toISOString());
     }
   });
 });
 
 describe("an instance without nanoseconds, of an older copy of the library", () => {
   it("should count as one with none", () => {
-    const older = core.with(preciseDiff);
+    const older = valid(core.with(preciseDiff));
     const start = older.utc("2024-01-01T00:00:00Z");
     const old = older.utc("2024-03-02T00:00:00Z");
 
     Reflect.deleteProperty(old, "$n");
     expect(start.diff(old, "month", { exact: true, float: true })).toBeCloseTo(-2.03, 1);
     expect(old.preciseDiff(start).toISOString()).toBe("P2M1D");
+  });
+});
+
+describe("Reasons of precise-diff (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { preciseDiff: addon } = await import("@/addons/precise-diff/index.js");
+    const { yuga: plain } = await import("@/index.js");
+    const factory = valid(plain.with(addon));
+
+    for (const [made, reason] of <const>[[factory().preciseDiff("nope"), "unreadable"]])
+      expect(Reflect.get(made, "reason")).toBe(reason);
   });
 });

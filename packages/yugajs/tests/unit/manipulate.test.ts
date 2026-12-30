@@ -1269,7 +1269,7 @@ describe("Fractions below a millisecond", () => {
           ];
 
           expect(
-            results.map((result) => Temporal.Instant.from(result.toISOString()).toString()),
+            results.map((result) => Temporal.Instant.from(read(result).toISOString()).toString()),
             `${amount}${unit}`
           ).toEqual(results.map(() => expected));
         }

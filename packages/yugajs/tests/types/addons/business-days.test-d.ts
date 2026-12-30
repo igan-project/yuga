@@ -1,4 +1,4 @@
-import { test } from "vitest";
+import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
 import { businessDays, type BusinessDaysConfig } from "yugajs/addons/business-days";
 
@@ -74,3 +74,12 @@ export const wideLiteral: BusinessDaysConfig = { workingDays: [7, -1] };
 export const badDay: BusinessDaysConfig<yuga.Weekday> = { workingDays: [0, 7] };
 // @ts-expect-error -- a wide number is not a weekday.
 export const wideNotWeekday: BusinessDaysConfig<yuga.Weekday> = { workingDays: wideDays };
+
+test("addons/business-days types, a unit from a `string` variable may be no unit", () => {
+  const unit: string = "day";
+
+  expectTypeOf(factory().businessAdd(1, unit)).toEqualTypeOf(factory("2024"));
+  expectTypeOf(factory().businessSubtract(1, unit)).toEqualTypeOf(factory("2024"));
+  expectTypeOf(factory().businessAdd(1, "day")).toEqualTypeOf(factory());
+  expectTypeOf(factory().businessSubtract(1, "day")).toEqualTypeOf(factory());
+});

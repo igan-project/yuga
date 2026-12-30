@@ -35,6 +35,13 @@ declare module "yugajs" {
     }
 
     /**
+     * `set` that can't give an invalid date for a value out of its range.
+     */
+    export interface ConstrainOptions {
+      overflow?: "constrain" | undefined;
+    }
+
+    /**
      * What the setters addon adds to the types of a factory that has it.
      */
     export interface AddonKinds<Ids extends string> {
@@ -57,8 +64,19 @@ declare module "yugajs" {
            *   yuga("2024-01-31").or(yuga()).set("month", 2); // 2024-02-29
            *   yuga("2024-01-31").or(yuga()).set({ month: 2, day: 30 }, { overflow: "reject" }); // invalid
            */
-          set(unit: yuga.Unit.Of<Ids>, value: number, options?: SetOptions): yuga.Yuga<Ids>;
-          set(values: UnitValues<Ids>, options?: SetOptions): yuga.Yuga<Ids>;
+          set(unit: yuga.Unit.Of<Ids>, value: number, options?: ConstrainOptions): yuga.Yuga<Ids>;
+          // NOTE: Keys or a unit from a `string` variable may be no field, so the result may be
+          // invalid.
+          set<T extends object>(
+            values: string extends keyof T ? T : never,
+            options?: SetOptions
+          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          set(values: UnitValues<Ids>, options?: ConstrainOptions): yuga.Yuga<Ids>;
+          set<U extends string>(
+            unit: string extends U ? U : never,
+            value: number,
+            options?: SetOptions
+          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
           /**
            * The month by its code (`"M05L"` is a leap month), with `yugajs/addons/chronology`. A
            * leap month the year lacks is constrained as Temporal does.
@@ -66,11 +84,34 @@ declare module "yugajs" {
            * @example
            *   yuga("2024-03-15").or(yuga()).chronology("hebrew").set("monthCode", "M05L");
            */
-          set(unit: MonthCode<Ids>, value: string, options?: SetOptions): yuga.Yuga<Ids>;
+          set<Code extends string>(
+            unit: MonthCode<Ids>,
+            value: string extends Code ? never : Code,
+            options?: ConstrainOptions
+          ): yuga.Yuga<Ids>;
+          set(
+            values: object & UnitValues<Ids> & Partial<Record<MonthCode<Ids>, string>>,
+            options?: ConstrainOptions
+          ): yuga.Yuga<Ids>;
+
+          /**
+           * With `"reject"` a value out of its range is an invalid date, so is a month code from a
+           * `string` variable that no month has.
+           */
+          set(
+            unit: yuga.Unit.Of<Ids>,
+            value: number,
+            options?: SetOptions
+          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          set(
+            unit: MonthCode<Ids>,
+            value: string,
+            options?: SetOptions
+          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
           set(
             values: object & UnitValues<Ids> & Partial<Record<MonthCode<Ids>, string>>,
             options?: SetOptions
-          ): yuga.Yuga<Ids>;
+          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
 
           /**
            * The same moment in a fixed offset from UTC, DST doesn't apply to it.
@@ -84,7 +125,15 @@ declare module "yugajs" {
            *   invalid instance.
            * @param keepLocalTime - Keep the wall clock rather than the moment.
            */
-          utcOffset(offset: number | string, keepLocalTime?: boolean): yuga.Yuga<Ids>;
+          utcOffset<Offset extends string>(
+            offset: number | (string extends Offset ? never : Offset),
+            keepLocalTime?: boolean
+          ): yuga.Yuga<Ids>;
+          // NOTE: A string from a variable may be an offset of a day or more.
+          utcOffset(
+            offset: number | string,
+            keepLocalTime?: boolean
+          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
         };
       };
     }

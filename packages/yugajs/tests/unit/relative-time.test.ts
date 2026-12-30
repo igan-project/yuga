@@ -9,8 +9,9 @@ import dayjs from "dayjs";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkRatio, packed } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = root.with(locales, formatAddon, relativeTime);
+const yuga = valid(root.with(locales, formatAddon, relativeTime));
 const Class = yuga().constructor;
 dayjs.extend(dayjsRelativeTime);
 
@@ -98,7 +99,7 @@ describe("relativeTime thresholds without a first unit", () => {
     { l: "d", r: 1 },
     { l: "dd", d: "day" },
   ];
-  const factory = root.with(locales, formatAddon, [relativeTime, { thresholds }]);
+  const factory = valid(root.with(locales, formatAddon, [relativeTime, { thresholds }]));
   const start = factory.utc("2024-01-01T00:00:00Z");
   const from = (amount: number, unit: "second" | "minute" | "hour" | "day") =>
     start.add(amount, unit).from(start);
@@ -194,7 +195,7 @@ describe("relativeTime thresholds and rounding", () => {
   });
 
   it("Should have no options for a factory without relativeTime, each factory its own", () => {
-    const floor = root.with([relativeTime, { rounding: Math.floor }]);
+    const floor = valid(root.with([relativeTime, { rounding: Math.floor }]));
 
     expect(wordsOptions(root)).toEqual({});
     expect(wordsOptions(floor).rounding).toBe(Math.floor);
@@ -253,7 +254,7 @@ describe("relativeTime other locales", () => {
     .each(["auto", "never"] as const)(
     "Should write Hausa's unit before the number without a suffix, numeric %s",
     (numeric) => {
-      const start = root.with(locales, relativeTime)("2024-05-15").locale("ha");
+      const start = read(root.with(locales, relativeTime)("2024-05-15")).locale("ha");
 
       expect(start.to("2024-05-29", true)).toBe("ranaku 14");
       expect(start.to("2024-05-29", { numeric, withoutSuffix: true })).toBe("ranaku 14");
@@ -266,7 +267,7 @@ describe("relativeTime other locales", () => {
   it.skipIf(!Intl.RelativeTimeFormat.supportedLocalesOf("ee").length)(
     "Should keep every word of Ewe's seconds without a suffix",
     () => {
-      const start = root.with(locales, relativeTime)("2024-05-15T10:00:00").locale("ee");
+      const start = read(root.with(locales, relativeTime)("2024-05-15T10:00:00")).locale("ee");
 
       expect(start.to("2024-05-15T10:00:14", true)).toBe("sekend 14 wo");
     }
@@ -719,8 +720,8 @@ describe("relativeTime never throws", () => {
 });
 
 describe("relative time with instances of another factory", () => {
-  const first = root.with(relativeTime);
-  const second = root.with([relativeTime, <never>undefined]);
+  const first = valid(root.with(relativeTime));
+  const second = valid(root.with([relativeTime, <never>undefined]));
 
   it("words the time to an instance of another factory", () => {
     const from = first("2024-01-01T00:00Z");
@@ -752,9 +753,9 @@ const from = async (
   bare?: boolean,
   numeric?: "auto" | "never"
 ) =>
-  (await packed(root.with(locales, formatAddon, relativeTime), name))("2024-01-01")
+  read((await packed(root.with(locales, formatAddon, relativeTime), name))("2024-01-01"))
     .locale(name)
-    .from(root("2024-01-01").add(count, unit), { withoutSuffix: bare, numeric });
+    .from(read(root("2024-01-01")).add(count, unit), { withoutSuffix: bare, numeric });
 
 describe("the words the same in every engine (#444)", () => {
   it("should keep a space between the number and the unit of ja, tr and zh-tw", async () => {
@@ -840,7 +841,7 @@ describe("digits of the same text in every engine", () => {
 // cspell:enable
 
 describe("word packs of relative words (#444)", () => {
-  const intl = root.with(locales, formatAddon, relativeTime);
+  const intl = valid(root.with(locales, formatAddon, relativeTime));
   // cspell:disable
   // NOTE: Chromium builds ship without the data of some locales (Nynorsk's), their text is English's.
   const nn = Intl.RelativeTimeFormat.supportedLocalesOf("nn").length > 0;
@@ -850,22 +851,22 @@ describe("word packs of relative words (#444)", () => {
     async () => {
       const loaded = intl.locale((await import("@/locale/nn.js")).default);
 
-      expect(loaded("2024-01-13").locale("nn").from("2024-01-14")).toBe("for 1 døgn sidan");
-      expect(loaded("2024-01-13").locale("nn").to("2024-01-15")).toBe("om 2 døgn");
-      expect(loaded("2024-01-13").locale("nn").from("2024-01-15", true)).toBe("2 døgn");
+      expect(read(loaded("2024-01-13")).locale("nn").from("2024-01-14")).toBe("for 1 døgn sidan");
+      expect(read(loaded("2024-01-13")).locale("nn").to("2024-01-15")).toBe("om 2 døgn");
+      expect(read(loaded("2024-01-13")).locale("nn").from("2024-01-15", true)).toBe("2 døgn");
     }
   );
 
   it("should pick the words by the plural category of the count", async () => {
     const loaded = intl.locale((await import("@/locale/ta.js")).default);
 
-    expect(loaded("2024-01-13T10:00:00").locale("ta").from("2024-01-13T10:01:00")).toBe(
+    expect(read(loaded("2024-01-13T10:00:00")).locale("ta").from("2024-01-13T10:01:00")).toBe(
       "1 நிமிடத்திற்கு முன்"
     );
-    expect(loaded("2024-01-13T10:00:00").locale("ta").from("2024-01-13T10:05:00")).toBe(
+    expect(read(loaded("2024-01-13T10:00:00")).locale("ta").from("2024-01-13T10:05:00")).toBe(
       "5 நிமிடங்களுக்கு முன்"
     );
-    expect(loaded("2024-01-13T10:00:00").locale("ta").from("2024-01-13T11:00:00", true)).toBe(
+    expect(read(loaded("2024-01-13T10:00:00")).locale("ta").from("2024-01-13T11:00:00", true)).toBe(
       "1 ம."
     );
   });
@@ -873,8 +874,8 @@ describe("word packs of relative words (#444)", () => {
   it("should use the words of the other category when the pack leaves out one", async () => {
     const loaded = intl.locale((await import("@/locale/pl.js")).default);
 
-    expect(loaded("2024-01-13").locale("pl").from("2024-01-14", true)).toBe("1 dzień");
-    expect(loaded("2024-01-13").locale("pl").from("2024-01-15", true)).toBe("2 dni");
+    expect(read(loaded("2024-01-13")).locale("pl").from("2024-01-14", true)).toBe("1 dzień");
+    expect(read(loaded("2024-01-13")).locale("pl").from("2024-01-15", true)).toBe("2 dni");
   });
   // cspell:enable
 
@@ -883,11 +884,11 @@ describe("word packs of relative words (#444)", () => {
     async () => {
       const loaded = intl.locale((await import("@/locale/nn.js")).default);
 
-      expect(loaded("2024-01-13T10:00:00").locale("nn").from("2024-01-13T10:05:00")).toBe(
+      expect(read(loaded("2024-01-13T10:00:00")).locale("nn").from("2024-01-13T10:05:00")).toBe(
         new Intl.RelativeTimeFormat("nn", { numeric: "always" }).format(-5, "minute")
       );
       expect(
-        loaded("2024-01-13")
+        read(loaded("2024-01-13"))
           .locale("nn")
           .from("2024-01-14", { numeric: "auto", withoutSuffix: false })
       ).toBe(new Intl.RelativeTimeFormat("nn", { numeric: "auto" }).format(-1, "day"));
@@ -911,20 +912,20 @@ describe("word packs of relative words (#444)", () => {
       const loaded = intl.locale("fr", [named]);
       const now = loaded("2024-06-13");
 
-      expect(now.locale("fr").from("2025-06-13", { numeric })).toBe("l'an passé");
+      expect(read(now).locale("fr").from("2025-06-13", { numeric })).toBe("l'an passé");
       // NOTE: A count without a word is the count, in a unit of named words.
-      expect(now.locale("fr").from("2021-06-13", { numeric })).toBe(
+      expect(read(now).locale("fr").from("2021-06-13", { numeric })).toBe(
         new Intl.RelativeTimeFormat("fr").format(3, "year")
       );
-      expect(now.locale("fr").from("2024-06-14", { numeric })).toBe("1");
+      expect(read(now).locale("fr").from("2024-06-14", { numeric })).toBe("1");
     }
   );
 
   it("should pick the words by the plural rules a pack names", () => {
     const loaded = intl.locale("fr", [named]);
 
-    expect(loaded("2024-06-13").locale("fr").from("2024-06-15")).toBe("deux: 2");
-    expect(loaded("2024-06-13").locale("fr").from("2025-06-13", { numeric: "always" })).toBe(
+    expect(read(loaded("2024-06-13")).locale("fr").from("2024-06-15")).toBe("deux: 2");
+    expect(read(loaded("2024-06-13")).locale("fr").from("2025-06-13", { numeric: "always" })).toBe(
       new Intl.RelativeTimeFormat("fr").format(-1, "year")
     );
   });
@@ -935,14 +936,16 @@ describe("word packs of relative words (#444)", () => {
       const loaded = intl.locale((await import("@/locale/sv.js")).default);
 
       // cspell:disable
-      expect(loaded("2024-06-13").locale("sv").from("2025-06-13", { numeric })).toBe("förra året");
+      expect(read(loaded("2024-06-13")).locale("sv").from("2025-06-13", { numeric })).toBe(
+        "förra året"
+      );
       // cspell:enable
     }
   );
 });
 
 describe("nanoseconds in relative time", () => {
-  const nano = root.with(relativeTime);
+  const nano = valid(root.with(relativeTime));
 
   it("should tell the past from the future within a millisecond", () => {
     const date = nano.utc("2024-05-15T10:00:00.000000500Z");
@@ -954,7 +957,7 @@ describe("nanoseconds in relative time", () => {
 
 describe("an instance without nanoseconds, of an older copy of the library", () => {
   it("should count as one with none", () => {
-    const older = root.with(relativeTime);
+    const older = valid(root.with(relativeTime));
     const now = older.utc("2024-01-01T00:00:00Z");
     const old = older.utc("2024-01-01T00:00:00Z");
 

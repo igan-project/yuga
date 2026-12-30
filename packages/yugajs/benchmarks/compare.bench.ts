@@ -7,6 +7,7 @@ import isSameOrBefore from "dayjs/plugin/isSameOrBefore.js";
 import isSameOrAfter from "dayjs/plugin/isSameOrAfter.js";
 import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, inFrench, instances, libraries } from "./libraries.js";
+import { valid } from "../tests/shared/valid.js";
 
 const { yuga: base, DateTime, dayjs } = libraries;
 const {
@@ -28,7 +29,7 @@ const {
 const { date, later, zone } = fixtures;
 
 // NOTE: yugajs with `bounds` installed, the comparisons are its addon's.
-const yuga = base.with(bounds, locales);
+const yuga = valid(base.with(bounds, locales));
 
 for (const plugin of [utc, timezone, isoWeek, isSameOrBefore, isSameOrAfter]) dayjs.extend(plugin);
 

@@ -12,7 +12,7 @@ export const moved: yuga.Yuga<"setters">[] = [
     .set("year", 2024)
     .set("month", 1)
     .set("day", 2)
-    .set({ minute: 3, second: 4 }, { overflow: "reject" }),
+    .set({ minute: 3, second: 4 }, { overflow: "constrain" }),
   factory().set("dayOfWeek", 1).set("quarter", 3),
   factory().utcOffset(-240),
   factory().utcOffset("+05:30", true),
@@ -80,4 +80,22 @@ test("addons/setters types, set() refuses unknown keys", () => {
   factory().set("date", 1);
   // @ts-expect-error -- not an overflow.
   factory().set("day", 1, { overflow: "wrap" });
+});
+
+test("addons/setters types, what may give an invalid date", () => {
+  type Result = yuga.Yuga<"setters"> | yuga.Yuga.Invalid;
+  const unit: string = "day";
+  const offset: string = "+05:00";
+  const overflow: yuga.SetOptions = {};
+  const values: Record<string, number> = { day: 1 };
+
+  expectTypeOf(factory().set("day", 31, { overflow: "reject" })).toEqualTypeOf<Result>();
+  expectTypeOf(factory().set({ day: 31 }, { overflow: "reject" })).toEqualTypeOf<Result>();
+  expectTypeOf(factory().set("day", 31, overflow)).toEqualTypeOf<Result>();
+  expectTypeOf(factory().set(unit, 1)).toEqualTypeOf<Result>();
+  expectTypeOf(factory().set(values)).toEqualTypeOf<Result>();
+  expectTypeOf(factory().utcOffset(offset)).toEqualTypeOf<Result>();
+  expectTypeOf(factory().set("day", Math.random())).toEqualTypeOf(factory());
+  // @ts-expect-error: it may be invalid
+  void factory().set("day", 31, { overflow: "reject" }).hour;
 });

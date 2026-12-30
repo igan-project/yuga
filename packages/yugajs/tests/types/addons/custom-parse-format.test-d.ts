@@ -16,7 +16,7 @@ export const year: number = factory.$.parseTwoDigitYear("24");
 test("addons/custom-parse-format types, a factory with the addon has its utils", () => {
   expectTypeOf(factory.$.parseTwoDigitYear).returns.toEqualTypeOf<number>();
   expectTypeOf(factory.$.tokensMap).toEqualTypeOf<Readonly<Record<string, string>>>();
-  expectTypeOf(factory("15/05/2024", "DD/MM/YYYY").add(1, "day")).toEqualTypeOf(factory());
+  expectTypeOf(factory("15/05/2024", "DD/MM/YYYY")).toEqualTypeOf(factory("15/05/2024"));
 });
 
 test("addons/custom-parse-format types, a factory without it doesn't", () => {
@@ -38,8 +38,8 @@ test("addons/custom-parse-format types, a format is accepted with the addon only
   factory.tz("2024", "YYYY", "UTC");
   // A list of formats, as the main call and `utc` take.
   factory.tz("2024", formats, "UTC");
-  expectTypeOf(factory.tz("2024", formats, "UTC")).toEqualTypeOf(factory());
-  expectTypeOf(factory.utc("2024", "YYYY")).toEqualTypeOf(factory());
+  expectTypeOf(factory.tz("2024", formats, "UTC")).toEqualTypeOf(factory("2024"));
+  expectTypeOf(factory.utc("2024", "YYYY")).toEqualTypeOf(factory("2024"));
 
   // And none does without it.
   // @ts-expect-error -- No `format` option without the addon.
@@ -52,4 +52,14 @@ test("addons/custom-parse-format types, a format is accepted with the addon only
   yuga.tz("2024", "YYYY", "UTC");
   // @ts-expect-error -- Nor for `utc`.
   yuga.utc("2024", "YYYY");
+});
+
+test("addons/custom-parse-format types, text read by a format may not be a date", () => {
+  const date = factory("15/05/2024", "DD/MM/YYYY");
+
+  // @ts-expect-error: it isn't checked
+  date.add(1, "day");
+  if (date.isValid()) date.add(1, "day").format?.toString();
+  else expectTypeOf(date.reason).toEqualTypeOf<yuga.Yuga.Reason>();
+  expectTypeOf(date.or(factory())).toEqualTypeOf(factory());
 });

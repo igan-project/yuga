@@ -27,6 +27,7 @@ import "moment/locale/he.js";
 import "moment/locale/ja.js";
 import { describe, expect, it } from "vitest";
 import { isNode, useSystemZone } from "./helpers.js";
+import { read as checked, valid } from "../shared/valid.js";
 
 // NOTE: Loading a Moment.js locale makes it the global one.
 moment.locale("en");
@@ -38,7 +39,7 @@ dayjs.extend(weekOfYear);
 dayjs.extend(weekYear);
 dayjs.extend(weekday);
 // NOTE: `weeks` first, `custom-parse-format` second (`custom-parse-format.test.ts` has the other order).
-const yuga = base.with(weeks, customParseFormat, chronology, bounds);
+const yuga = valid(base.with(weeks, customParseFormat, chronology, bounds));
 
 /**
  * Compares the week extension against Day.js's `weekday`, `isoWeek`, `weekYear` and
@@ -478,15 +479,15 @@ describe("week(n) and isoWeek(n)", () => {
 
   it.each(Object.keys(factories))("should be the same ISO week with %s", (name) => {
     const lib = factories[<keyof typeof factories>name];
-    const reference = base.with(weeks);
+    const reference = valid(base.with(weeks));
 
     for (const date of ["2024-05-15", "2021-01-03", "2024-12-30", "2020-12-31"]) {
       for (const n of [53, 0, 1, 20, -1]) {
         const expected = reference.utc(date).set("weekOfYear", n);
-        const actual = lib.utc(date).set("weekOfYear", n);
+        const actual = checked(lib.utc(date)).set("weekOfYear", n);
 
         expect([name, date, n, actual.valueOf()]).toEqual([name, date, n, expected.valueOf()]);
-        expect(lib.utc(date).weekOfYear).toBe(reference.utc(date).weekOfYear);
+        expect(checked(lib.utc(date)).weekOfYear).toBe(reference.utc(date).weekOfYear);
       }
     }
   });

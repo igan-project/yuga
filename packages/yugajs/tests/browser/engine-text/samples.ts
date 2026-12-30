@@ -13,17 +13,20 @@ import { recurrence } from "@/addons/recurrence/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
 import { type yuga as Types, yuga as core } from "@/index.js";
 import { chainOf } from "@/shared/locale-chain.js";
+import { valid } from "../../shared/valid.js";
 
-const base = core.with(
-  format,
-  advancedFormat,
-  localizedFormat,
-  relativeTime,
-  calendar,
-  duration,
-  durationFormat,
-  interval,
-  recurrence
+const base = valid(
+  core.with(
+    format,
+    advancedFormat,
+    localizedFormat,
+    relativeTime,
+    calendar,
+    duration,
+    durationFormat,
+    interval,
+    recurrence
+  )
 );
 
 // NOTE: The factory with the packs of the loaded tags (packs belong to the factory, see `load`).
