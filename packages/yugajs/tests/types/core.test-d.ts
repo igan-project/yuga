@@ -774,8 +774,7 @@ test("core types, the internals", () => {
     add: (instance, amount, sign) => {
       expectTypeOf(amount).toEqualTypeOf<Amount>();
 
-      // NOTE: The amount is a `number`: a handler says it is valid.
-      return <typeof instance>instance.add(amount.value * sign);
+      return instance.add(amount.value * sign);
     },
   });
   yuga.$.handlers.set(BigInt, { parse: () => 0 });

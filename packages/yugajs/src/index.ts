@@ -1156,8 +1156,8 @@ declare namespace yuga {
   // NOTE: For a parameter that holds amounts (an object): intersected, it takes only written ones.
   export type WrittenOnly<N extends number> = Written<
     N,
-    // oxlint-disable-next-line typescript/no-restricted-types -- an empty part of an intersection
-    unknown,
+    // oxlint-disable-next-line typescript/no-empty-object-type -- an empty part of an intersection
+    {},
     never
   >;
 

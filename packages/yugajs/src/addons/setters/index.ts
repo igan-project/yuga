@@ -44,14 +44,14 @@ type WithinADay<N extends number> = N extends N
     : "an offset is less than 1440 minutes"
   : never;
 
-// NOTE: Nothing added for numbers and texts written in the code, each a right offset.
+// NOTE: Adds nothing to numbers and texts written in the code, each a right offset.
 type EitherOffset<T> = number extends T
   ? never
   : string extends T
     ? never
     : [Exclude<Extract<T, number>, WithinADay<Extract<T, number>>>] extends [never]
-      ? // oxlint-disable-next-line typescript/no-restricted-types -- an empty part of an intersection
-        unknown
+      ? // oxlint-disable-next-line typescript/no-empty-object-type -- an empty part of an intersection
+        {}
       : never;
 
 declare module "yugajs" {
