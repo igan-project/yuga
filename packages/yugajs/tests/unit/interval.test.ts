@@ -4446,7 +4446,7 @@ describe("An interval's text", () => {
 
   // NOTE: Any text the factory reads without an offset or zone is wall-clock time in the start's.
   it("should keep the Z of a start whose time the end has", () => {
-    for (const [text, expected] of [
+    for (const [text, expected] of <const>[
       ["2024-05-15T10:00Z[Europe/Paris]/17", "2024-05-15T10:00:00.000Z/2024-05-17T10:00:00.000Z"],
       ["2024-05-15T23:00Z[Europe/Paris]/16", "2024-05-15T23:00:00.000Z/2024-05-16T23:00:00.000Z"],
       [
@@ -4459,7 +4459,7 @@ describe("An interval's text", () => {
         "2024-03-30T10:00+01:00[Europe/Paris]/31",
         "2024-03-30T09:00:00.000Z/2024-03-31T08:00:00.000Z",
       ],
-    ] as const)
+    ])
       expect([text, asValid(yuga.interval(text)).toISOString()]).toEqual([text, expected]);
   });
 
