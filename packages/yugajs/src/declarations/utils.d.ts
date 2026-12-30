@@ -382,6 +382,13 @@ declare module "yugajs" {
       parse(config: Config, timeZone: string | undefined): number;
 
       /**
+       * What reads the options of an instance before `parse`, for `yugajs/addons/disambiguation`:
+       * its epoch (`NaN` when invalid), `undefined` to leave it to `parse`. Only instances made of
+       * a config come here: numbers, dates and now don't.
+       */
+      choose?: (config: Config, timeZone: string | undefined) => number | undefined;
+
+      /**
        * The epoch milliseconds of a parsable (`NaN` when invalid) without creating an instance, the
        * way `isBefore` reads its argument: an instance keeps its own, a string without an offset is
        * read in the default time zone (`yuga.tz.default`), the same as `yuga(parsable)`. Addons

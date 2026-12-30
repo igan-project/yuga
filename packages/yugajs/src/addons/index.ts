@@ -20,6 +20,7 @@ export { conversions } from "./conversions/index.js";
 export { customParseFormat } from "./custom-parse-format/index.js";
 export { dayOfYear } from "./day-of-year/index.js";
 export { diff } from "./diff/index.js";
+export { disambiguation, type Disambiguation } from "./disambiguation/index.js";
 export { duration } from "./duration/index.js";
 export { durationFormat } from "./duration-format/index.js";
 export { format } from "./format/index.js";
