@@ -379,7 +379,9 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
       return this.isValid() && held(resolve(this), this, dayOf(this), dayOf(this));
     };
 
+    // NOTE: The class types one signature, the addon several.
     prototype.businessAdd = <Instance["businessAdd"]>(
+      // oxlint-disable-next-line typescript/no-restricted-types -- a cast of a whole method
       (<unknown>function (this: Instance, amount: number, uglyUnit?: yuga.Unit) {
         const n = Math.trunc($.number(amount));
 
