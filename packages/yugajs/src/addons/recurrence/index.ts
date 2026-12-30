@@ -1004,11 +1004,11 @@ declare module "yugajs" {
       tz<Zone extends string>(
         zone: string extends Zone ? never : Zone,
         keepLocalTime?: boolean
-      ): Recurrence<Ids>;
+      ): Recurrence<Ids, RecurrenceZoned<K>>;
       /**
        * A time zone from a `string` variable may be unknown, so the result may be invalid.
        */
-      tz(zone: string, keepLocalTime?: boolean): yuga.Recurrence.Unchecked<Ids>;
+      tz(zone: string, keepLocalTime?: boolean): yuga.Recurrence.Unchecked<Ids, RecurrenceZoned<K>>;
       /**
        * The same rule in UTC, `tz("UTC", keepLocalTime)`. Later occurrences and by-parts follow the
        * new zone's clock changes, `exclude` and `overrides` stay on their occurrences.
@@ -1025,7 +1025,7 @@ declare module "yugajs" {
        *
        * @param keepLocalTime - Keep the wall clock of every date.
        */
-      utc(keepLocalTime?: boolean): Recurrence<Ids>;
+      utc(keepLocalTime?: boolean): Recurrence<Ids, RecurrenceZoned<K>>;
       /**
        * The same rule in the system's time zone, as `tz` moves it to another. A rule in the
        * system's zone reads date strings as `yuga(string)` does: in the factory's default zone when
@@ -1044,7 +1044,7 @@ declare module "yugajs" {
        *
        * @param keepLocalTime - Keep the wall clock of every date.
        */
-      local(keepLocalTime?: boolean): Recurrence<Ids>;
+      local(keepLocalTime?: boolean): Recurrence<Ids, RecurrenceZoned<K>>;
       /**
        * The id of the rule's time zone, the start's (Temporal's `timeZoneId`).
        *
@@ -1052,7 +1052,7 @@ declare module "yugajs" {
        *   yuga.recurrence({ frequency: "daily" }, Temporal.ZonedDateTime.from("2024-05-15[Asia/Tokyo]"))
        *   .or(null)?.timeZoneId; // "Asia/Tokyo"
        */
-      readonly timeZoneId: string;
+      readonly timeZoneId: K extends "zoned" ? string : null;
 
       /**
        * The name of the start's locale, `null` when the rule is invalid.
@@ -1223,7 +1223,10 @@ declare module "yugajs" {
        * A rule that can't be used until it's checked: `yuga.recurrence(text)` gives a `Recurrence |
        * Recurrence.Invalid`. It's the same for every factory.
        */
-      export interface Invalid extends yugaType.InvalidValue<yuga.Recurrence, Reason> {}
+      export interface Invalid extends yugaType.InvalidValue<yuga.Recurrence, Reason> {
+        // NOTE: In types only, so that `kind` narrows a rule that may be invalid.
+        readonly kind?: undefined;
+      }
 
       /**
        * A rule that is valid or not, what reading gives: check it with `isValid()` or `or()`.
