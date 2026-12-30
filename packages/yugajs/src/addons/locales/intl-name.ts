@@ -89,15 +89,16 @@ export const intlLocales = (
 
 /**
  * The engine's text of a date, a range or a duration as CLDR writes it, where Apple's data (Safari
- * on macOS) differs: no isolates, no direction marks before Urdu's time, and a plain space before
- * Arabic's day periods (`ص`, `م`; the no-break space CLDR has inside a month's name, `ar-IQ`,
- * stays). And a plain space inside Spanish's (`p. m.`), where WebKit on Linux has a no-break one.
+ * on macOS) differs: no isolates, no direction marks before Urdu's time (those next to a minus are
+ * CLDR's, which keep it before its number in right-to-left text), and a plain space before Arabic's
+ * day periods (`ص`, `م`; the no-break space CLDR has inside a month's name, `ar-IQ`, stays). And a
+ * plain space inside Spanish's (`p. m.`), where WebKit on Linux has a no-break one.
  *
  * @param locale - The name the text was written in.
  */
 export const cldrText = (text: string, locale: string): string => {
   const plain = text.replace(
-    /^ur(-|$)/i.test(locale) ? /[\u200e\u200f\u2068\u2069]/g : /[\u2068\u2069]/g,
+    /^ur(-|$)/i.test(locale) ? /(?<!-)[\u200e\u200f](?!-)|[\u2068\u2069]/g : /[\u2068\u2069]/g,
     ""
   );
 

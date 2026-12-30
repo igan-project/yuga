@@ -433,6 +433,9 @@ describe("cldrText", () => {
     ["es-CO", "1\u00a0234 km, 11:05\u00a0p. m.", "1\u00a0234 km, 11:05\u00a0p. m."],
     ["fr", "1\u202f234 p.\u00a0m.", "1\u202f234 p.\u00a0m."],
     ["est", "p.\u00a0m.", "p.\u00a0m."],
+    ["ur", "\u2068\u200e-2 دن\u2069، 3 گھنٹے", "\u200e-2 دن، 3 گھنٹے"],
+    ["ur-IN", "\u200e-\u200e۲ دن", "\u200e-\u200e۲ دن"],
+    ["ur", "\u200e12:00", "12:00"],
   ])("should write %s's %j as %j", (name, text, expected) => {
     expect(cldrText(text, name)).toBe(expected);
   });

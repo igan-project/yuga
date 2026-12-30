@@ -59,18 +59,25 @@ const cldrText = (
 
       sign = "";
       group.text += value;
-      if (/^(integer|group|decimal|fraction|minusSign|plusSign)$/.test(type)) group.number += value;
+      // NOTE: The direction marks (U+061C, U+200E, U+200F) are the number's, CLDR's Arabic and Urdu
+      // have one before the minus.
+      if (
+        /^(integer|group|decimal|fraction|minusSign|plusSign)$/.test(type) ||
+        /^[\u061c\u200e\u200f]+$/.test(value)
+      )
+        group.number += value;
       joined = false;
     }
   });
 
   const entries = <Record<string, Record<string, string | string[] | Record<string, string>>>>entry;
   const joiners = <string[] | undefined>entries[listStyle]?.["L"];
-  const texts = groups.map(({ unit, text, number }) => {
+  const texts = groups.map(({ unit, text, number }, index) => {
     const word = numeric(unit)
       ? undefined
       : entries[options[`${unit}s`]![0]!]?.[letters[durationUnits.indexOf(unit)]!];
-    const count = Math.abs((<Temporal.Duration & Record<string, number>>total)[`${unit}s`]!);
+    const value = (<Temporal.Duration & Record<string, number>>total)[`${unit}s`]!;
+    const count = Math.abs(value);
 
     return word
       ? (typeof word === "string"
@@ -80,10 +87,12 @@ const cldrText = (
             ] ?? (<Record<string, string>>word)["other"]!)
         ).replace(
           "{0}",
+          // NOTE: The engine's word has no number for some (a Hebrew dual), the first one then
+          // takes the duration's sign.
           number ||
             new Intl.NumberFormat(options["locale"], {
               numberingSystem: options["numberingSystem"],
-            }).format(count)
+            }).format(index ? count : value)
         )
       : text;
   });

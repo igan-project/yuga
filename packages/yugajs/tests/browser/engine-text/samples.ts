@@ -291,6 +291,7 @@ const longSpans = [
   { seconds: 1 },
   { minutes: 21 },
   { hours: 1, minutes: 1, seconds: 1 },
+  { days: -2, hours: -3 },
 ];
 
 const durationFormats = (tag: string): Entry[] =>
@@ -322,9 +323,9 @@ const localeStrings = (tag: string): Entry[] =>
         () => yuga.utc(instant).toLocaleString(tag, options),
       ])
     ),
-    ...durationStyles.map((style): [string, () => Sample] => [
-      `duration ${style}`,
-      () => yuga.duration(longSpans[1]).toLocaleString(tag, { style }),
+    ...durationStyles.flatMap((style): [string, () => Sample][] => [
+      [`duration ${style}`, () => yuga.duration(longSpans[1]).toLocaleString(tag, { style })],
+      [`negative ${style}`, () => yuga.duration(longSpans.at(-1)).toLocaleString(tag, { style })],
     ]),
   ]);
 

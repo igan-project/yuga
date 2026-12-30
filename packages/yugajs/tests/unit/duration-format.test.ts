@@ -12,6 +12,7 @@ import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { durationInput } from "./arbitraries.js";
+import arabic from "@/locale/duration/ar.js";
 import { checkRatio } from "./helpers.js";
 import { read, valid } from "../shared/valid.js";
 
@@ -575,6 +576,26 @@ describe("duration-format never throws", () => {
   // call with an ordinary argument (`"h"`) on an ordinary duration (90 minutes): a loop as long as
   // the argument or the duration (1e21) takes many times as long. A long string is compared with
   // itself on the ordinary duration (its length is `linear in the length` below).
+  it.each(["long", "short", "narrow", "digital"] as const)(
+    "should keep Urdu's left-to-right mark before the minus of a %s duration",
+    (style) => {
+      const negative = yuga.duration({ days: -2, hours: -3 });
+
+      expect(negative.locale("ur").toLocaleString(undefined, { style })).toMatch(/^\u200e-2 /);
+    }
+  );
+
+  it("should keep the mark before the minus of a pack's narrow Arabic duration", () => {
+    const factory = valid(core.with(localesAddon, durationFormat));
+
+    const text = factory
+      .locale("ar", [arabic])
+      .duration({ days: -2, hours: -3 })
+      .toLocaleString(undefined, { style: "narrow" });
+
+    expect(text).toMatch(/^\u200e-2 /);
+  });
+
   it.each([...badArguments, yuga.duration(1, "hour")].map((value, index) => [index, value]))(
     "Should not throw, or take long, for any argument of format and toLocaleString (%i)",
     (_, value) => {
