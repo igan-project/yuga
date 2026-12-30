@@ -313,7 +313,8 @@ describe("disambiguation", () => {
     const zone = yuga.tz.guess();
     const all = core.with(disambiguation, rfc2822, lenientParse);
     const own = /EST|-0400|GMT|Z$/.test(text);
-    const wall = new Date(`${text} UTC`).toISOString().slice(0, -1);
+    // NOTE: Not for text with its own offset: WebKit's `Date` refuses a second one.
+    const wall = own ? "" : new Date(`${text} UTC`).toISOString().slice(0, -1);
 
     for (const read of [all])
       for (const mode of MODES)
