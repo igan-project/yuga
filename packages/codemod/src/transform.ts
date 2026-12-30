@@ -585,10 +585,12 @@ export default function transform(
 
   // --- 2. Names -------------------------------------------------------------------------------
 
+  // NOTE: With a configured module, a bare `yuga` the file imports from yugajs isn't ours to use: it
+  // lacks the addons. The configured one is imported under a free name.
   const existingYuga = root
     .find(j.ImportDeclaration, { source: { value: "yugajs" } })
     .find(j.ImportSpecifier)
-    .filter((path) => idName(path.node.imported) === "yuga");
+    .filter((path) => yugaSource === "yugajs" && idName(path.node.imported) === "yuga");
   const yugaTaken = root.find(j.Identifier, { name: "yuga" }).size() > 0;
   // `ns` is the local name of yuga in this file, `alias` is set when the import needs `yuga as ns`.
   let ns = "yuga";

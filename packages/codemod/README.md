@@ -238,7 +238,8 @@ also set to a text, keeps its call and gets a TODO.
 
 `textContent`, `innerText`, `innerHTML`, `outerHTML` and `"".concat()` are rewritten as a template
 literal is. `<time dateTime={…}>` gets a TODO: what Day.js wrote there depends on React's version.
-The dates of a `yuga` the file already imports from yugajs are left as they are.
+The dates of a `yuga` the file already imports from yugajs are left as they are, and the Day.js code
+of such a file uses the configured module's `yuga` under another name.
 
 Elsewhere the codemod can't tell whether a date becomes text: a template or `JSON.stringify` of a
 value it doesn't know, or a date handed to another function (`res.json({ at })`,

@@ -2981,3 +2981,16 @@ export const b = [JSON.stringify({ y, z: yuga.utc() }), y.year, d.toJSON()];`;
     expect(reports).toHaveLength(todo);
   });
 });
+
+describe("a file with a yuga of yugajs and Day.js's", () => {
+  test("uses the configured one for Day.js's, under another name", () => {
+    const { output } = run(
+      `import dayjs from "dayjs";\nimport { yuga } from "yugajs";\nexport const a = (x) => [\`\${dayjs(x)}\`, dayjs().month(), yuga()];\n`,
+      "file.ts",
+      { module: "yuga.ts" }
+    );
+    expect(output).toContain('import { yuga as dayjs } from "./yuga";');
+    expect(output).toContain('import { yuga } from "yugajs";');
+    expect(output).toContain("`${dayjs(x).toUTCString()}`, dayjs().month - 1, yuga()");
+  });
+});
