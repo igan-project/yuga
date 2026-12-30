@@ -194,7 +194,7 @@ declare module "yugajs" {
             },
             options?: yugaType.Options<Ids> & {
               zone?: string extends Zone ? never : Zone | undefined;
-            }
+            } & yugaType.Sure<Ids>
           ): yugaType.Yuga<Ids>;
           periods<
             M extends number = DayOfMonth,

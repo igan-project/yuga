@@ -252,7 +252,13 @@ test("addons/interval types, yuga.interval may be invalid, also from two valid d
   } else {
     expectTypeOf(made).toEqualTypeOf<yugaType.Interval.Invalid>();
     expectTypeOf(made.reason).toEqualTypeOf<
-      "unreadable" | "out-of-range" | "unknown-zone" | "unknown-calendar" | "end-before-start"
+      | "unreadable"
+      | "out-of-range"
+      | "unknown-zone"
+      | "unknown-calendar"
+      | "skipped-time"
+      | "repeated-time"
+      | "end-before-start"
     >();
     // @ts-expect-error -- read only.
     made.reason = "unreadable";

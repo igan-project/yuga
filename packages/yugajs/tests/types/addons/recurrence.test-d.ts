@@ -530,7 +530,12 @@ test("addons/recurrence types, yuga.recurrence may be invalid", () => {
   } else {
     expectTypeOf(made).toEqualTypeOf<yugaType.Recurrence.Invalid>();
     expectTypeOf(made.reason).toEqualTypeOf<
-      "unreadable" | "out-of-range" | "unknown-zone" | "unknown-calendar"
+      | "unreadable"
+      | "out-of-range"
+      | "unknown-zone"
+      | "unknown-calendar"
+      | "skipped-time"
+      | "repeated-time"
     >();
     // @ts-expect-error -- read only.
     made.reason = "unreadable";
