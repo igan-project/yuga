@@ -86,23 +86,16 @@ const callbacks: Readonly<Record<string, readonly number[]>> = {
   toSorted: [0, 1],
 };
 
-/**
- * Whether the method `name` of a list, called with `args`, only reads it: its callback isn't handed
- * the list.
- */
-const reads = (name: string, args: Loose[]): boolean => {
-  if (name === "at" || name === "slice") {
-    return true;
-  }
-  const [callback] = args;
-  return (
-    /^(map|filter|forEach|find)$/.test(name) &&
-    ((callback?.type === "Identifier" && callback.name === "Boolean") ||
-      (isInline(callback) &&
-        callback.params.length <= 2 &&
-        callback.params.every((each: Loose) => each.type !== "RestElement")))
-  );
-};
+// NOTE: The array's methods that only read it, and those that do when their callback isn't handed
+// the list.
+const reading = new Set(
+  "at slice includes indexOf lastIndexOf join entries keys values concat".split(" ")
+);
+const iterating = new Set(
+  "map flatMap filter forEach find findLast findIndex findLastIndex some every reduce reduceRight".split(
+    " "
+  )
+);
 
 /**
  * Whether the member at `path` is written, or called by a computed name.
@@ -630,6 +623,76 @@ export const dateValues = (context: ValuesContext): Values => {
   };
 
   /**
+   * Whether the method `name` of a list, called with `args` at `path`, only reads it.
+   */
+  const reads = (path: ASTPath<Node>, name: string, [callback]: Loose[]): boolean => {
+    if (reading.has(name)) {
+      return true;
+    }
+    if (!iterating.has(name) || callback === undefined) {
+      return false;
+    }
+    let fn: Loose = callback;
+    if (callback.type === "Identifier") {
+      if (callback.name === "Boolean") {
+        return true;
+      }
+      const declaration = find(path, callback.name);
+      fn = declaration?.fn?.node ?? declaration?.only?.node();
+    }
+    // NOTE: The list is the third argument, the fourth of `reduce`. `arguments` has them all.
+    const limit = name.startsWith("reduce") ? 3 : 2;
+    return (
+      (isInline(fn) || fn?.type === "FunctionDeclaration") &&
+      fn.params.length <= limit &&
+      fn.params.every((each: Loose) => each.type !== "RestElement") &&
+      (fn.type === "ArrowFunctionExpression" ||
+        j(fn).find(j.Identifier, { name: "arguments" }).size() === 0)
+    );
+  };
+
+  /**
+   * Whether the value at `path` only goes where it is read: into a text, or to `dayjs.max()` and
+   * `min()`.
+   */
+  const onlyRead = (path: ASTPath<Node>): boolean => {
+    const parent: Loose = path.parent.node;
+    const { node } = path;
+    if (parent.type === "TemplateLiteral") {
+      return path.parent.parent.node.type !== "TaggedTemplateExpression";
+    }
+    let current = path;
+    while (
+      /^(ObjectExpression|ArrayExpression|ObjectProperty|Property)$/.test(current.parent.node.type)
+    ) {
+      current = current.parent;
+    }
+    const call: Loose = current.parent.node;
+    if (!/^(Optional)?CallExpression$/.test(call.type) || call.arguments[0] !== current.node) {
+      return false;
+    }
+    const { callee } = call;
+    const global = (name: string): boolean => find(path, name) === undefined;
+    if (callee.type === "Identifier") {
+      return current.node === node && callee.name === "String" && global("String");
+    }
+    if (!isMember(callee) || callee.computed) {
+      return false;
+    }
+    const owner: string = callee.object.name;
+    const name: string = callee.property.name;
+    if (owner === "JSON" && name === "stringify") {
+      // NOTE: A replacer is handed the list.
+      const replacer = call.arguments[1];
+      return (
+        global("JSON") &&
+        (replacer === undefined || /^(NullLiteral|Literal|ArrayExpression)$/.test(replacer.type))
+      );
+    }
+    return current.node === node && /^(max|min)$/.test(name) && isFactory(path, owner);
+  };
+
+  /**
    * What is put into the list a name holds, by the use of the name at `path`. Only what is known to
    * read it, and `push` and `unshift`, keep it followed.
    */
@@ -666,7 +729,9 @@ export const dateValues = (context: ValuesContext): Values => {
       return;
     }
     if (!isMember(parent) || parent.object !== node) {
-      put(() => unknown);
+      if (!onlyRead(path)) {
+        put(() => unknown);
+      }
       return;
     }
     const member = path.parent as ASTPath<Node>;
@@ -687,7 +752,7 @@ export const dateValues = (context: ValuesContext): Values => {
               : possible(member.parent, each, loose, seen)
           );
         }
-      } else if (!reads(name, outer.arguments)) {
+      } else if (!reads(member, name, outer.arguments)) {
         put(() => unknown);
       }
     } else if (name !== "length" || changes(member)) {
@@ -1124,6 +1189,14 @@ export const dateValues = (context: ValuesContext): Values => {
     }
     if (textual.has(name) || primitives.has(callee.object.name)) {
       return scalar;
+    }
+    // NOTE: What these make of a list of dates may be one, or hold them, unless a reduce starts from
+    // a text or a number.
+    if (/^(concat|flatMap|reduce|reduceRight)$/.test(name) && elements(path, callee.object)) {
+      const start = name.startsWith("reduce") ? node.arguments[1] : undefined;
+      return start && /^(String|Numeric|Boolean|Template)Literal$|^Literal$/.test(start.type)
+        ? scalar
+        : unknown;
     }
     // NOTE: A list's text is its elements'.
     if (name === "join") {

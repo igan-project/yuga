@@ -207,6 +207,8 @@ export const rewriteText = (context: TextContext): void => {
           path.replace(utcText(lineOf(node), date));
         } else if (value.date) {
           flag(path, "date-text", `${text}: call toUTCString() here.`);
+        } else if (dated(path, date)) {
+          untold(path);
         } else {
           look(path, date);
         }

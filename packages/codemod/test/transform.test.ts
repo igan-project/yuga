@@ -2880,6 +2880,13 @@ describe("a list without a type is of dates only when all that is put in it is o
     ["a computed call", "l[m](null);"],
     ["an export", "export { l };"],
     ["its length set", "l.length = 4;"],
+    ["some's list", "l.some((d, i, all) => all.push(null));"],
+    ["reduce's list", "l.reduce((sum, d, i, all) => all.push(null), 0);"],
+    ["a reduce starting from it", "l.reduce((all) => all, l).push(null);"],
+    ["a reduce giving it", "l.reduce(() => l, 0).push(null);"],
+    ["a callback that isn't seen", "l.every(check);"],
+    ["a named callback given the list", "const g = (d, i, all) => all.push(null);\nl.every(g);"],
+    ["a callback reading arguments", "l.every(function () { arguments[2].push(null); });"],
   ])("%s gets a TODO", (_, change) => {
     const { output, reports } = run(`${header}${change}\n${read}\n`);
     expect(output).toContain(read);
@@ -2893,9 +2900,44 @@ describe("a list without a type is of dates only when all that is put in it is o
       "reads",
       "for (const d of l) f(d.year());\nf(l[0], l.length, [...l], l.at(0), l.slice(1), l.filter(Boolean), l.find((d) => d));",
     ],
+    [
+      "methods that read",
+      "l.some(Boolean);\nl.every((d) => d);\nf(l.includes(x), l.indexOf(x), l.lastIndexOf(x), l.findIndex((d) => d), l.findLast((d) => d), l.join(), l.entries(), l.keys(), l.values(), l.concat(x), l.reduce((n, d) => n, 0), l.reduceRight((n, d, i) => n, 0));",
+    ],
+    ["a callback that is seen", "function g(d) {}\nl.forEach(g);"],
+    ["its text", "f(String(l), `${l}`, JSON.stringify(l), JSON.stringify({ l }));"],
+    ["its extremes", "f(dayjs.max(l), dayjs.min(l));"],
   ])("with %s it is one of dates", (_, change) => {
     const { output } = run(`${header}${change}\n${read}\n`);
     expect(output).toContain("f(l.map((d) => `${d.toUTCString()}`));");
+  });
+
+  test("handed to a JSON replacer it isn't one", () => {
+    const { output } = run(`${header}JSON.stringify(l, (k, v) => v.push?.(null));\n${read}\n`);
+    expect(output).toContain(read);
+  });
+
+  test.each(["l.join()", "String(l)"])("%s stays as written and is named", (text) => {
+    const log = join(mkdtempSync(join(tmpdir(), "codemod-")), "log");
+    const output = transform(
+      { path: "file.ts", source: `${header}f(${text});\n` },
+      { jscodeshift: tsx, j: tsx, stats: () => {}, report: () => {} },
+      { log }
+    );
+    expect(output).toContain(`f(${text});`);
+    expect(readFileSync(log, "utf8")).toContain(uncheckedText);
+  });
+
+  test.each([
+    "JSON.stringify(l)",
+    "`${l.at(0)}`",
+    "`${l.find((d) => d)}`",
+    "`${l.findLast((d) => d)}`",
+  ])("%s is left to check", (text) => {
+    const { output, reports } = run(`${header}f(${text});\n`);
+    // NOTE: The text stays as written, with its TODO.
+    expect(output).toContain(`f(${text});`);
+    expect(reports.length).toBeGreaterThan(0);
   });
 
   test("its JSON gets a TODO, not a call on null", () => {
