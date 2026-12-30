@@ -40,7 +40,7 @@ const defaults = (
   options: Intl.DateTimeFormatOptions | undefined,
   settings: Intl.DateTimeFormatOptions
 ): Intl.DateTimeFormat => {
-  const { timeZoneId, calendarId } = date.toTemporal()!;
+  const { timeZoneId, calendarId } = date.toTemporal();
   const modern = Temporal.Instant.fromEpochMilliseconds(Date.UTC(2000, 0, 15))
     .toZonedDateTimeISO(timeZoneId)
     .withCalendar(calendarId)
