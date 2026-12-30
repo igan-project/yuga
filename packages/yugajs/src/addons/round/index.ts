@@ -119,7 +119,7 @@ declare module "yugajs" {
             unit: string extends U ? U : never
           ): yuga.Yuga.Unchecked<Ids>;
           round<I extends number, U extends yuga.Unit | "isoWeek">(
-            increment: Increment<I, U>,
+            increment: Increment<I, U> | Always<U> | 1,
             unit: U
           ): Rounded<I, U, Ids>;
           round<U extends string>(
@@ -128,7 +128,7 @@ declare module "yugajs" {
             direction: "round" | "ceil" | "floor" | undefined
           ): yuga.Yuga.Unchecked<Ids>;
           round<I extends number, U extends yuga.Unit | "isoWeek">(
-            increment: Increment<I, U>,
+            increment: Increment<I, U> | Always<U> | 1,
             unit: U,
             direction: "round" | "ceil" | "floor" | undefined
           ): Rounded<I, U, Ids>;
@@ -146,7 +146,7 @@ declare module "yugajs" {
             unit: string extends U ? U : never
           ): yuga.Yuga.Unchecked<Ids>;
           floor<I extends number, U extends yuga.Unit | "isoWeek">(
-            increment: Increment<I, U>,
+            increment: Increment<I, U> | Always<U> | 1,
             unit: U
           ): Rounded<I, U, Ids>;
           floor<U extends string>(unit: string extends U ? U : never): yuga.Yuga.Unchecked<Ids>;
@@ -163,7 +163,7 @@ declare module "yugajs" {
             unit: string extends U ? U : never
           ): yuga.Yuga.Unchecked<Ids>;
           ceil<I extends number, U extends yuga.Unit | "isoWeek">(
-            increment: Increment<I, U>,
+            increment: Increment<I, U> | Always<U> | 1,
             unit: U
           ): Rounded<I, U, Ids>;
           ceil<U extends string>(unit: string extends U ? U : never): yuga.Yuga.Unchecked<Ids>;

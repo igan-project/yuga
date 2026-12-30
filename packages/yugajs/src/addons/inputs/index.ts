@@ -56,10 +56,15 @@ declare module "yugajs" {
           add<T extends object>(
             values: string extends keyof T ? T : never
           ): yuga.Yuga.Unchecked<Ids>;
+          add(value: Temporal.Duration, unit?: yuga.Unit): yuga.Yuga<Ids>;
           add<const N extends number = never>(
-            value: N | bigint | AllUnitValues<N> | Temporal.Duration,
+            value: (N | bigint | AllUnitValues<N>) & yugaType.Written<N, unknown, never>,
             unit?: yuga.Unit
-          ): yugaType.Written<N, yuga.Yuga<Ids>, yuga.Yuga.Unchecked<Ids>>;
+          ): yuga.Yuga<Ids>;
+          add(
+            value: number | bigint | AllUnitValues | Temporal.Duration,
+            unit?: yuga.Unit
+          ): yuga.Yuga.Unchecked<Ids>;
 
           /**
            * Subtracts several units, `add` with the amounts negated.
@@ -68,10 +73,15 @@ declare module "yugajs" {
           subtract<T extends object>(
             values: string extends keyof T ? T : never
           ): yuga.Yuga.Unchecked<Ids>;
+          subtract(value: Temporal.Duration, unit?: yuga.Unit): yuga.Yuga<Ids>;
           subtract<const N extends number = never>(
-            value: N | bigint | AllUnitValues<N> | Temporal.Duration,
+            value: (N | bigint | AllUnitValues<N>) & yugaType.Written<N, unknown, never>,
             unit?: yuga.Unit
-          ): yugaType.Written<N, yuga.Yuga<Ids>, yuga.Yuga.Unchecked<Ids>>;
+          ): yuga.Yuga<Ids>;
+          subtract(
+            value: number | bigint | AllUnitValues | Temporal.Duration,
+            unit?: yuga.Unit
+          ): yuga.Yuga.Unchecked<Ids>;
         };
       };
     }

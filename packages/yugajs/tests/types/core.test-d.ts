@@ -774,7 +774,8 @@ test("core types, the internals", () => {
     add: (instance, amount, sign) => {
       expectTypeOf(amount).toEqualTypeOf<Amount>();
 
-      return instance.add(amount.value * sign);
+      // NOTE: The amount is a `number`: a handler says it is valid.
+      return <typeof instance>instance.add(amount.value * sign);
     },
   });
   yuga.$.handlers.set(BigInt, { parse: () => 0 });
@@ -917,7 +918,7 @@ test("core types, which results may be invalid", () => {
   expectTypeOf(yuga.unix(0)).toEqualTypeOf<Read>();
 
   expectTypeOf(valid.add(1, "day")).toEqualTypeOf<Valid>();
-  expectTypeOf(valid.add(count, "day")).toEqualTypeOf<Valid>();
+  expectTypeOf(valid.add(count, "day")).toEqualTypeOf<Read>();
   expectTypeOf(valid.subtract(1)).toEqualTypeOf<Valid>();
   expectTypeOf(valid.tz("Asia/Tokyo")).toEqualTypeOf<Valid>();
   expectTypeOf(valid.utc().local().clone()).toEqualTypeOf<Valid>();

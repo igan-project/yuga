@@ -622,3 +622,11 @@ describe("Reasons of parse-zone (#733)", () => {
       expect(Reflect.get(made, "reason")).toBe(reason);
   });
 });
+
+describe("Reasons of an annotation (#733)", () => {
+  it("an unknown time zone in the text is unknown-zone", () => {
+    const made = base.with(parseZone, iso).parseZone("2024-01-01T10:00:00+05:00[Not/AZone]");
+
+    expect((<{ reason?: string }>(<unknown>made)).reason).toBe("unknown-zone");
+  });
+});

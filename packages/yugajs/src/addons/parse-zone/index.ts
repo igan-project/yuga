@@ -106,7 +106,8 @@ export const parseZone: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // Without one the wall clock is read in UTC.
         $.offset = undefined;
 
-        let unknown = false;
+        // NOTE: An annotation with an unknown time zone is `""`.
+        let unknown = zone === "";
         let epoch = $.parse(config, zone ?? "UTC");
 
         if (!zone) {

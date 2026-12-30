@@ -2402,7 +2402,7 @@ describe("Invalid durations", () => {
   const invalid: [string, () => Made, yugaType.Duration.Reason][] = [
     ["text that isn't a duration", () => factory.duration("nope"), "unreadable"],
     ["NaN", () => factory.duration(Number.NaN), "out-of-range"],
-    ["a part that is NaN", () => factory.duration({ days: Number.NaN }), "unreadable"],
+    ["a part that is NaN", () => factory.duration({ days: Number.NaN }), "out-of-range"],
     ["an unknown unit", () => factory.duration(1, <never>"fortnights"), "unreadable"],
     ["an infinite number", () => factory.duration(Infinity), "out-of-range"],
     ["too many of a unit", () => factory.duration(long, "year"), "out-of-range"],
@@ -2448,5 +2448,16 @@ describe("Invalid durations", () => {
     expect(length.or(fallback)).toBe(length);
     expect(unreadable.or(fallback)).toBe(fallback);
     expect(unreadable.or(null)).toBeNull();
+  });
+});
+
+describe("Reason of a NaN amount in an object (#733)", () => {
+  it("is out of range, as for a number", () => {
+    const factory = core.with(duration);
+    const reasonOf = (made: object): string | null => (<{ reason: string | null }>made).reason;
+
+    expect(reasonOf(factory.duration({ days: NaN }))).toBe("out-of-range");
+    expect(reasonOf(factory.duration(NaN, "day"))).toBe("out-of-range");
+    expect(reasonOf(factory.duration(factory.duration("nothing")))).toBe("unreadable");
   });
 });

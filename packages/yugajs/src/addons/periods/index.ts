@@ -102,7 +102,9 @@ declare module "yugajs" {
        * August 1st 2024 to July 31st 2025 is the year 2025. `"02-29"` starts on February 28th in
        * common years.
        */
-      year?: (string extends Year ? string : Year extends YearStart ? Year : YearStart) | undefined;
+      year?:
+        | ({} extends Record<Year, 1> ? Year : Year extends YearStart ? Year : YearStart)
+        | undefined;
 
       /**
        * The day of the month a month starts on, an integer from 1 to 31 (`11` is the 11th to the
@@ -117,7 +119,7 @@ declare module "yugajs" {
       /**
        * The time of day a day starts at, `"HH:mm"` or `"HH:mm:ss"` (`"06:00"`).
        */
-      day?: (string extends Day ? string : DayStart<Day>) | undefined;
+      day?: ({} extends Record<Day, 1> ? Day : DayStart<Day>) | undefined;
 
       /**
        * The day of the week a week starts on, as `dayOfWeek`: 1 (Monday) to 7 (Sunday). The

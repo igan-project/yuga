@@ -1,0 +1,156 @@
+/*
+ * A calculation with a number written in the code gives a valid value, one with a `number` gives a
+ * value that may be invalid (#733): `dist` through the package's `exports`.
+ */
+import { expectTypeOf, test } from "vitest";
+import { yuga } from "yugajs";
+import { businessDays } from "yugajs/addons/business-days";
+import { duration } from "yugajs/addons/duration";
+import { inputs } from "yugajs/addons/inputs";
+import { interval } from "yugajs/addons/interval";
+import { periods } from "yugajs/addons/periods";
+import { round } from "yugajs/addons/round";
+import { setters } from "yugajs/addons/setters";
+
+const all = yuga.with(businessDays, duration, inputs, interval, periods, round, setters);
+
+type Ids = typeof all extends yuga.Factory<infer I extends string> ? I : never;
+type Valid = yuga.Yuga<Ids>;
+type Unchecked = yuga.Yuga.Unchecked<Ids>;
+
+declare const date: Valid;
+declare const n: number;
+declare const big: bigint;
+declare const oneOrTwo: 1 | 2;
+declare const length: yuga.Duration<Ids>;
+declare const temporal: Temporal.Duration;
+
+test("add and subtract", () => {
+  expectTypeOf(date.add(1, "day")).toEqualTypeOf<Valid>();
+  expectTypeOf(date.add(oneOrTwo, "days")).toEqualTypeOf<Valid>();
+  expectTypeOf(date.add(-1, "month")).toEqualTypeOf<Valid>();
+  expectTypeOf(date.add(0.5, "d")).toEqualTypeOf<Valid>();
+  expectTypeOf(date.add(1n, "day")).toEqualTypeOf<Valid>();
+  expectTypeOf(date.subtract(1)).toEqualTypeOf<Valid>();
+  expectTypeOf(date.add(n, "day")).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.add(big, "day")).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.subtract(n)).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.add({ days: 1, hours: 2 })).toEqualTypeOf<Valid>();
+  expectTypeOf(date.add({ days: n, hours: 2 })).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.subtract({ days: n })).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.add(length)).toEqualTypeOf<Valid>();
+  expectTypeOf(date.subtract(length)).toEqualTypeOf<Valid>();
+  expectTypeOf(date.add(temporal)).toEqualTypeOf<Valid>();
+
+  // @ts-expect-error -- no unit.
+  date.add(1, "daz");
+  // @ts-expect-error -- no unit.
+  date.add(n, "daz");
+  // @ts-expect-error -- the sum of a `number` amount may be invalid.
+  date.add(1, "day").add(n, "day").add(1, "day");
+
+  for (let i = 0; i < 7; i++) {
+    const day = date.add(i, "day");
+
+    expectTypeOf(day).toEqualTypeOf<Unchecked>();
+    if (day.isValid()) expectTypeOf(day.add(1, "day")).toEqualTypeOf<Valid>();
+    expectTypeOf(day.or(date).add(1, "day")).toEqualTypeOf<Valid>();
+  }
+
+  const days = all.interval({ start: date, duration: { days: 7 } });
+
+  expectTypeOf([...days.iterate(1, "day")]).toEqualTypeOf<Valid[]>();
+  for (const day of days.iterate(n, "day")) expectTypeOf(day).toEqualTypeOf<Valid>();
+});
+
+test("set, business days and durations", () => {
+  expectTypeOf(date.set("hour", 1)).toEqualTypeOf<Valid>();
+  expectTypeOf(date.set("hour", n)).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.set({ hour: 1, minute: 2 })).toEqualTypeOf<Valid>();
+  expectTypeOf(date.set({ hour: n, minute: 2 })).toEqualTypeOf<Unchecked>();
+
+  const written = { hour: 1 } as const;
+  const widened = { hour: 1 };
+
+  expectTypeOf(date.set(written)).toEqualTypeOf<Valid>();
+  expectTypeOf(date.set(widened)).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.businessAdd(1)).toEqualTypeOf<Valid>();
+  expectTypeOf(date.businessAdd(n)).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.businessSubtract(n, "week")).toEqualTypeOf<Unchecked>();
+
+  type Length = yuga.Duration<Ids>;
+  type MaybeLength = yuga.Duration.Unchecked<Ids>;
+
+  expectTypeOf(length.add(1, "day")).toEqualTypeOf<Length>();
+  expectTypeOf(length.add({ days: 1 })).toEqualTypeOf<Length>();
+  expectTypeOf(length.subtract(length)).toEqualTypeOf<Length>();
+  expectTypeOf(length.add(temporal)).toEqualTypeOf<Length>();
+  expectTypeOf(length.add(n, "day")).toEqualTypeOf<MaybeLength>();
+  expectTypeOf(length.subtract({ days: n })).toEqualTypeOf<MaybeLength>();
+});
+
+test("an interval of a date and a duration", () => {
+  type Span = yuga.Interval<Ids>;
+  type MaybeSpan = yuga.Interval.Unchecked<Ids>;
+
+  expectTypeOf(all.interval({ start: date, duration: { days: 7 } })).toEqualTypeOf<Span>();
+  expectTypeOf(all.interval({ end: date, duration: { days: 7 } })).toEqualTypeOf<Span>();
+  expectTypeOf(all.interval({ start: date, duration: 1000 })).toEqualTypeOf<Span>();
+  expectTypeOf(all.interval({ start: date, duration: { days: -7 } })).toEqualTypeOf<MaybeSpan>();
+  expectTypeOf(all.interval({ start: date, duration: { days: n } })).toEqualTypeOf<MaybeSpan>();
+  expectTypeOf(all.interval({ start: date, duration: "P7D" })).toEqualTypeOf<MaybeSpan>();
+  expectTypeOf(all.interval({ start: date, duration: length })).toEqualTypeOf<MaybeSpan>();
+  expectTypeOf(
+    all.interval({ start: "2024-05-15", duration: { days: 7 } })
+  ).toEqualTypeOf<MaybeSpan>();
+});
+
+test("generic wrappers compile", () => {
+  const add = <N extends number>(x: N): Unchecked => date.add(x, "day");
+  const subtract = <N extends number>(x: N): Unchecked => date.subtract(x);
+  const set = <N extends number>(x: N): Unchecked => date.set("hour", x);
+  const business = <N extends number>(x: N): Unchecked => date.businessAdd(x);
+  const grow = <N extends number>(x: N): yuga.Duration.Unchecked<Ids> => length.add(x, "day");
+  const half = <const N extends 15 | 30>(x: N): Unchecked => date.round(x, "minute");
+  const floor = <const N extends 15 | 30>(x: N): Unchecked => date.floor(x, "minute");
+  const ceil = <const N extends 15 | 30>(x: N): Unchecked => date.ceil(x, "minute");
+  const unit = <U extends yuga.Unit>(u: U): Unchecked => date.round(1, u);
+
+  for (const made of [add, subtract, set, business, grow, half, floor, ceil, unit])
+    expectTypeOf(made).toBeFunction();
+});
+
+test("offsets and period starts of either kind", () => {
+  const offset = (flag: boolean): Valid => date.utcOffset(flag ? 60 : "+05:00");
+
+  expectTypeOf(offset).toBeFunction();
+  // @ts-expect-error -- a day or more.
+  date.utcOffset(n > 0 ? 6000 : "+05:00");
+
+  const starts = (year: `${number}-${number}`, day: `${number}:${number}`): Unchecked =>
+    all.periods(date, { year, day });
+
+  expectTypeOf(starts).toBeFunction();
+});
+
+// NOTE: The example of `yuga.ValueClass`'s JSDoc.
+class Week implements yuga.ValueClass<Week, "unreadable"> {
+  declare or: yuga.ValueClass<Week, "unreadable">["or"];
+
+  constructor(readonly number: number) {}
+
+  get reason(): "unreadable" | null {
+    return Number.isNaN(this.number) ? "unreadable" : null;
+  }
+
+  isValid(): boolean {
+    return this.reason === null;
+  }
+}
+Week.prototype.or = function <This, F>(this: This, fallback: F) {
+  return (<Week>this).isValid() ? <Exclude<This, yuga.InvalidBrand>>this : fallback;
+};
+
+test("an addon's own kind of value", () => {
+  expectTypeOf(new Week(1).or(null)).toEqualTypeOf<Week | null>();
+});

@@ -44,6 +44,15 @@ type WithinADay<N extends number> = N extends N
     : "an offset is less than 1440 minutes"
   : never;
 
+// NOTE: `unknown` for numbers and texts written in the code, each a right offset.
+type EitherOffset<T> = number extends T
+  ? never
+  : string extends T
+    ? never
+    : [Exclude<Extract<T, number>, WithinADay<Extract<T, number>>>] extends [never]
+      ? unknown
+      : never;
+
 declare module "yugajs" {
   export namespace yuga {
     /**
@@ -99,9 +108,14 @@ declare module "yugajs" {
            */
           set<N extends number>(
             unit: yuga.Unit.Of<Ids>,
-            value: N,
+            value: yuga.Literal<N>,
             options?: ConstrainOptions
-          ): yuga.Written<N, yuga.Yuga<Ids>, yuga.Yuga.Unchecked<Ids>>;
+          ): yuga.Yuga<Ids>;
+          set(
+            unit: yuga.Unit.Of<Ids>,
+            value: number,
+            options?: ConstrainOptions
+          ): yuga.Yuga.Unchecked<Ids>;
           // NOTE: Keys or a unit from a `string` variable may be no field, so the result may be
           // invalid.
           set<T extends object>(
@@ -109,9 +123,10 @@ declare module "yugajs" {
             options?: SetOptions
           ): yuga.Yuga.Unchecked<Ids>;
           set<const N extends number = never>(
-            values: UnitValues<Ids, N>,
+            values: UnitValues<Ids, N> & yuga.Written<N, unknown, never>,
             options?: ConstrainOptions
-          ): yuga.Written<N, yuga.Yuga<Ids>, yuga.Yuga.Unchecked<Ids>>;
+          ): yuga.Yuga<Ids>;
+          set(values: UnitValues<Ids>, options?: ConstrainOptions): yuga.Yuga.Unchecked<Ids>;
           set<U extends string>(
             unit: string extends U ? U : never,
             value: number,
@@ -130,9 +145,14 @@ declare module "yugajs" {
             options?: ConstrainOptions
           ): yuga.Yuga<Ids>;
           set<const N extends number = never>(
-            values: object & UnitValues<Ids, N> & Partial<Record<MonthCode<Ids>, string>>,
+            values: (object & UnitValues<Ids, N> & Partial<Record<MonthCode<Ids>, string>>) &
+              yuga.Written<N, unknown, never>,
             options?: ConstrainOptions
-          ): yuga.Written<N, yuga.Yuga<Ids>, yuga.Yuga.Unchecked<Ids>>;
+          ): yuga.Yuga<Ids>;
+          set(
+            values: object & UnitValues<Ids> & Partial<Record<MonthCode<Ids>, string>>,
+            options?: ConstrainOptions
+          ): yuga.Yuga.Unchecked<Ids>;
 
           /**
            * With `"reject"` a value out of its range is an invalid date, so is a month code from a
@@ -172,6 +192,11 @@ declare module "yugajs" {
             offset: number extends V ? V : string extends V ? V : never,
             keepLocalTime?: boolean
           ): yuga.Yuga.Unchecked<Ids>;
+          // NOTE: Either of the two, from a condition (`utc ? 0 : "+05:00"`).
+          utcOffset<T extends number | string>(
+            offset: T & EitherOffset<T>,
+            keepLocalTime?: boolean
+          ): yuga.Yuga<Ids>;
           utcOffset<N extends number>(
             offset: WithinADay<N>,
             keepLocalTime?: boolean

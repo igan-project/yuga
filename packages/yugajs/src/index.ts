@@ -1148,15 +1148,21 @@ declare namespace yuga {
 
   /**
    * `Valid` for an amount that is written in the code (`5`, a `const`, an object `as const`: `N` is
-   * its literal type), and `Unchecked` for any `number` or `bigint`, which may be `NaN` or too
-   * large. For creating a value from amounts (`yuga.duration`) and for calculating with them
-   * (`add`).
+   * its literal type), and `Unchecked` for any `number`, which may be `NaN`. For creating a value
+   * from amounts (`yuga.duration`).
    */
-  export type Written<N extends number | bigint, Valid, Unchecked> = number extends N
-    ? Unchecked
+  export type Written<N extends number, Valid, Unchecked> = number extends N ? Unchecked : Valid;
+
+  /**
+   * `N` when it's written in the code, `never` for any `number` or `bigint`: the parameter of the
+   * signature that gives a valid value, the next one takes the rest and gives one that may be
+   * invalid. A generic `N` takes that one too.
+   */
+  export type Literal<N extends number | bigint> = number extends N
+    ? never
     : bigint extends N
-      ? Unchecked
-      : Valid;
+      ? never
+      : N;
 
   /**
    * What the class of a kind of value implements, so TypeScript checks it has `isValid()`, `or()`
@@ -1178,8 +1184,8 @@ declare namespace yuga {
    *       return this.reason === null;
    *     }
    *   }
-   *   Week.prototype.or = function <This extends Week, F>(this: This, fallback: F) {
-   *     return this.isValid() ? this : fallback;
+   *   Week.prototype.or = function <This, F>(this: This, fallback: F) {
+   *     return (<Week>this).isValid() ? <Exclude<This, yuga.InvalidBrand>>this : fallback;
    *   };
    *   ```;
    */
@@ -1321,10 +1327,8 @@ declare namespace yuga {
      * @example
      *   yuga("2024-01-31").or(null)?.add(1, "month"); // 2024-02-29
      */
-    add<N extends number | bigint>(
-      value: N,
-      unit?: Unit
-    ): Written<N, Yuga<Ids>, yuga.Yuga.Unchecked<Ids>>;
+    add<N extends number | bigint>(value: Literal<N>, unit?: Unit): Yuga<Ids>;
+    add(value: number | bigint, unit?: Unit): yuga.Yuga.Unchecked<Ids>;
     /**
      * A unit from a `string` variable may be no unit, so the result may be invalid.
      */
@@ -1339,10 +1343,8 @@ declare namespace yuga {
      * @example
      *   yuga("2024-03-31").or(null)?.subtract(1, "M"); // 2024-02-29
      */
-    subtract<N extends number | bigint>(
-      value: N,
-      unit?: Unit
-    ): Written<N, Yuga<Ids>, yuga.Yuga.Unchecked<Ids>>;
+    subtract<N extends number | bigint>(value: Literal<N>, unit?: Unit): Yuga<Ids>;
+    subtract(value: number | bigint, unit?: Unit): yuga.Yuga.Unchecked<Ids>;
     subtract<U extends string>(
       value: number | bigint,
       unit: string extends U ? U : never

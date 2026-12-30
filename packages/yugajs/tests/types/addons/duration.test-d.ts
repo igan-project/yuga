@@ -66,13 +66,13 @@ export const totals: number[] = [
 export const derived: yuga.Duration<"duration" | "locales">[] = [
   other.add(1),
   other.add(1, "hour"),
-  other.add(object),
+  other.add({ hours: 1 }),
   other.add(1, "hours"),
   other.add(temporal),
   other.add(other),
   other.subtract(1),
   other.subtract(1, "hour"),
-  other.subtract(object),
+  other.subtract({ hours: 1 }),
   other.subtract(other),
   other.locale("fr"),
   other.locale(factory.locale()),
@@ -296,10 +296,12 @@ test("addons/duration types, a value that may be invalid", () => {
 });
 
 test("addons/duration types, methods", () => {
-  // NOTE: Numbers stay valid once there's a duration, only creating one asks for literals.
-  expectTypeOf(span.add(amount, "days")).toEqualTypeOf<Dates["Duration"]>();
-  expectTypeOf(span.subtract({ days: amount })).toEqualTypeOf<Dates["Duration"]>();
-  expectTypeOf(dates().add(amount, "day")).toEqualTypeOf<Dates["Yuga"]>();
+  // NOTE: A `number` gives a value that may be invalid.
+  expectTypeOf(span.add(amount, "days")).toEqualTypeOf<Dates["Duration"] | yuga.Duration.Invalid>();
+  expectTypeOf(span.subtract({ days: amount })).toEqualTypeOf<
+    Dates["Duration"] | yuga.Duration.Invalid
+  >();
+  expectTypeOf(dates().add(amount, "day")).toEqualTypeOf<Dates["Yuga"] | yuga.Yuga.Invalid>();
   expectTypeOf(span.add("P1D")).toEqualTypeOf<Dates["Duration"] | yuga.Duration.Invalid>();
   expectTypeOf(span.add(1, someUnit)).toEqualTypeOf<Dates["Duration"] | yuga.Duration.Invalid>();
   // @ts-expect-error -- not checked.

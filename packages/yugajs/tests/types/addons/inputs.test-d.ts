@@ -84,8 +84,10 @@ test("addons/inputs types, what is read may not be a date, a plain date is one",
     yuga.Yuga<"inputs" | "setters"> | yuga.Yuga.Invalid
   >();
   expectTypeOf(factory(Temporal.PlainDate.from("2024-05-15"))).toEqualTypeOf(factory());
-  // Amounts written in the code or in a variable, the date stays valid.
-  expectTypeOf(factory().add({ days: Math.random() })).toEqualTypeOf(factory());
+  // Amounts written in the code keep the date valid, ones in a variable may not.
+  expectTypeOf(factory().add({ days: 1 })).toEqualTypeOf(factory());
+  // @ts-expect-error: it may be invalid
+  factory().add({ days: Math.random() }).add(1, "day");
 });
 
 test("addons/inputs types, keys from a `string` variable may be no unit", () => {

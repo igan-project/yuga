@@ -139,19 +139,29 @@ declare module "yugajs" {
        * A new duration with a value added (a number of the unit, an object, a string or a
        * duration), balanced like a number. An unknown unit is an invalid duration.
        */
+      add(value: Temporal.Duration | Duration, unit?: yuga.Unit): Duration<Ids>;
       add<const N extends number = never>(
-        value: N | DurationObject<N> | Temporal.Duration | Duration,
+        value: (N | DurationObject<N>) & yugaType.Written<N, unknown, never>,
         unit?: yuga.Unit
-      ): yugaType.Written<N, Duration<Ids>, yuga.Duration.Unchecked<Ids>>;
+      ): Duration<Ids>;
+      add(
+        value: number | DurationObject | Temporal.Duration | Duration,
+        unit?: yuga.Unit
+      ): yuga.Duration.Unchecked<Ids>;
       add(value: DurationInput<Ids>, unit?: yuga.Unit): yuga.Duration.Unchecked<Ids>;
       add<U extends string>(
         value: DurationInput<Ids>,
         unit: string extends U ? U : never
       ): yuga.Duration.Unchecked<Ids>;
+      subtract(value: Temporal.Duration | Duration, unit?: yuga.Unit): Duration<Ids>;
       subtract<const N extends number = never>(
-        value: N | DurationObject<N> | Temporal.Duration | Duration,
+        value: (N | DurationObject<N>) & yugaType.Written<N, unknown, never>,
         unit?: yuga.Unit
-      ): yugaType.Written<N, Duration<Ids>, yuga.Duration.Unchecked<Ids>>;
+      ): Duration<Ids>;
+      subtract(
+        value: number | DurationObject | Temporal.Duration | Duration,
+        unit?: yuga.Unit
+      ): yuga.Duration.Unchecked<Ids>;
       subtract(value: DurationInput<Ids>, unit?: yuga.Unit): yuga.Duration.Unchecked<Ids>;
       subtract<U extends string>(
         value: DurationInput<Ids>,
@@ -302,8 +312,9 @@ declare module "yugajs" {
             unit?: yuga.Unit
           ): yugaType.Written<N, Duration<Ids>, yuga.Duration.Unchecked<Ids>>;
           duration<const N extends number>(
-            value: DurationObject<N>
-          ): yugaType.Written<N, Duration<Ids>, yuga.Duration.Unchecked<Ids>>;
+            value: DurationObject<N> & yugaType.Written<N, unknown, never>
+          ): Duration<Ids>;
+          duration(value: DurationObject): yuga.Duration.Unchecked<Ids>;
           /**
            * Text, and a `number` that isn't written in the code, may be no duration, so the result
            * may be invalid.
@@ -344,14 +355,16 @@ declare module "yugajs" {
           // NOTE: `number | Duration` rather than a second overload, the class's own `add` takes a number
           // (parameters of methods are bivariant) and would stop being assignable to this interface.
           add<N extends number = never>(
-            duration: N | Duration
-          ): yugaType.Written<N, yugaType.Yuga<Ids>, yugaType.Yuga.Unchecked<Ids>>;
+            duration: yugaType.Literal<N> | Duration
+          ): yugaType.Yuga<Ids>;
+          add(duration: number | Duration): yugaType.Yuga.Unchecked<Ids>;
           /**
            * Subtracts a duration, `add` with every part negated.
            */
           subtract<N extends number = never>(
-            duration: N | Duration
-          ): yugaType.Written<N, yugaType.Yuga<Ids>, yugaType.Yuga.Unchecked<Ids>>;
+            duration: yugaType.Literal<N> | Duration
+          ): yugaType.Yuga<Ids>;
+          subtract(duration: number | Duration): yugaType.Yuga.Unchecked<Ids>;
         };
       };
     }
@@ -1319,8 +1332,9 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
     yuga.duration = <never>((input?: yugaType.DurationInput, unit?: yugaType.Unit) => {
       const made = new Own(input, typeof unit === "number" ? undefined : unit, yuga.locale(), yuga);
 
-      // NOTE: A `NaN` given as the amount is out of range, as it is for a date.
-      if (typeof input === "number" && input !== input) reasons.set(made, "out-of-range");
+      // NOTE: A `NaN` given as an amount is out of range, as it is for a date.
+      if (input !== input || (!isDuration(input) && Object.values(Object(input)).includes(NaN)))
+        reasons.set(made, "out-of-range");
 
       return made;
     });
