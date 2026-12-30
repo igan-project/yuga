@@ -4,7 +4,7 @@ import { bounds as boundsAddon } from "yugajs/addons/bounds";
 import { diff } from "yugajs/addons/diff";
 import { duration } from "yugajs/addons/duration";
 import { format as formatAddon } from "yugajs/addons/format";
-import { intlName } from "../locales/intl-name.js";
+import { cldrText, intlName } from "../locales/intl-name.js";
 import { takePacks } from "../../shared/packs.js";
 import { difference, patternText, thinOf } from "./range.js";
 import { utcOffsetOf } from "../../shared/utc-offset.js";
@@ -1262,9 +1262,8 @@ const resolvedOf = new WeakMap<
 /**
  * The text of a range: the one a range pack's pattern writes for the format and the dates, CLDR's
  * in every engine, else the engine's own with CLDR's thin spaces around the dash (the pack's `t`,
- * so without a pack there are none). The no-break space Apple writes before Arabic's day periods
- * (`ص`, `م`; CLDR's is plain) is plain with or without a pack, the one CLDR has inside a month's
- * name (`ar-IQ`) stays.
+ * so without a pack there are none). Apple's marks and spaces are CLDR's with or without a pack
+ * (`cldrText`).
  */
 const write = (
   format: Intl.DateTimeFormat,
@@ -1304,7 +1303,7 @@ const write = (
       text = text.replaceAll(" – ", "\u2009–\u2009");
   }
 
-  return /^ar(-|$)/.test(locale) ? text.replace(/\u00A0(?=[صم](?!\p{L}))/gu, " ") : text;
+  return cldrText(text, locale);
 };
 
 /**

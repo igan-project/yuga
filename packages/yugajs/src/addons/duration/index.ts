@@ -1,5 +1,6 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { locales } from "yugajs/addons/locales";
+import { cldrText, intlLocales } from "../locales/intl-name.js";
 import {
   relativeWords,
   wordsOptions,
@@ -1013,7 +1014,10 @@ class Duration {
     if (!this.isValid()) return invalid;
 
     try {
-      return this.toTemporal()!.toLocaleString(tags ?? this.$locale, options);
+      // NOTE: The names of the other text (`intlName`), the native digits in every engine.
+      const tag = intlLocales(tags ?? this.$f.$.intlOf!(this.$locale), Intl.DurationFormat);
+
+      return cldrText(this.toTemporal()!.toLocaleString(tag, options), String(tag));
     } catch {
       return this.toISOString();
     }

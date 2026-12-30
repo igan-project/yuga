@@ -4,7 +4,7 @@ import { chainOf } from "../../shared/locale-chain.js";
 import localeTags from "../../shared/locale-tags.js";
 import type { Settings } from "../../utils.js";
 import { ancestorOf, has } from "./ancestor.js";
-import { useAncestor, weekOf } from "./intl-name.js";
+import { cldrText, intlLocales, useAncestor, weekOf } from "./intl-name.js";
 import { extension } from "../../shared/locale-extension.js";
 import { takePacks, takesPack } from "../../shared/packs.js";
 import { en, lazy, locales as registry, namesInDate } from "./registry.js";
@@ -736,6 +736,17 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       if (held) share(name);
 
       return (name === "en" ? own["en"] : own[name]) ?? en;
+    };
+
+    // NOTE: Core gives `Intl` the names as they are and writes its text, without the native digits
+    // of Bengali, Marathi and Urdu of India (see `intlName`) or CLDR's marks and spaces where
+    // Apple's differ (see `cldrText`). Core stays without them for its size.
+    const { toLocaleString } = prototype;
+
+    prototype.toLocaleString = function (this: yuga.Yuga, requested, options) {
+      const tag = intlLocales(requested ?? $.intlOf!((<yuga.Mutable>this).$l));
+
+      return cldrText(toLocaleString.call(this, tag, options), String(tag));
     };
 
     prototype.locale = <yuga.Yuga<"locales">["locale"]>(
