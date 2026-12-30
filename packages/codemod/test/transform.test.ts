@@ -2659,3 +2659,48 @@ describe("the dates of a typed list, and of functions of the file", () => {
     expect(out("export const g = (e: Dayjs | string) => `${e}`;").reports).toHaveLength(1);
   });
 });
+
+describe("dates destructured out of a typed value", () => {
+  const header = `import dayjs, { Dayjs } from "dayjs";
+interface Props {
+  created: Dayjs;
+  at?: Dayjs;
+  deep: { end: Dayjs | null; items: { at: Dayjs }[] };
+}
+`;
+  const out = (source: string) => run(header + source + "\n");
+
+  test.each([
+    ["a parameter", "({ created }: Props) => `${created}`"],
+    ["a type literal", "({ created }: { created: Dayjs }) => `${created}`"],
+    ["renamed, with a default", "({ created: c = dayjs() }: { created?: Dayjs }) => `${c}`"],
+    ["an optional one with a default", "({ at = dayjs() }: Props) => `${at}`"],
+    ["a variable", "(p: Props) => {\n  const { created } = p;\n  return `${created}`;\n}"],
+    ["nested", "({ deep: { items } }: Props) => items.map((i) => `${i.at}`)"],
+    ["of an element", "({ deep }: Props) => deep.items.map(({ at }) => `${at}`)"],
+    ["a loop", "(p: Props) => {\n  for (const { at } of p.deep.items) f(`${at}`);\n}"],
+    ["a property", "(p: Props) => `${p.created}`"],
+  ])("%s", (_, body) => {
+    const { output, reports } = out(`export const g = ${body};`);
+    expect(output).toContain(".toUTCString()}`");
+    expect(reports).toEqual([]);
+  });
+
+  test("a component typed with its props", () => {
+    const { output } = out("export const C: React.FC<Props> = ({ created }) => String(created);");
+    expect(output).toContain("=> created.toUTCString();");
+  });
+
+  test.each([
+    ["one that may be null", "({ deep: { end } }: Props) => `${end}`"],
+    ["one that may be missing", "({ at }: Props) => `${at}`"],
+    [
+      "one set to anything",
+      "({ created }: Props) => {\n  created = find();\n  return `${created}`;\n}",
+    ],
+  ])("%s gets a TODO", (_, body) => {
+    const { output, reports } = out(`export const g = ${body};`);
+    expect(output).not.toContain("toUTCString()}`");
+    expect(reports).toHaveLength(1);
+  });
+});

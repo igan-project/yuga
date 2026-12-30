@@ -1,29 +1,37 @@
 /**
- * What a file's own type annotations say is a Day.js value, read before the file is changed.
+ * What a type says a value is: a Day.js date, something else, `null` or `undefined`, and what a
+ * list or an object of the type holds.
+ */
+export interface Shape {
+  date: boolean;
+  other: boolean;
+  nullish: boolean;
+  /**
+   * Whether it may be `null`: a default doesn't replace that.
+   */
+  null?: boolean;
+  element?: Shape;
+  properties?: Record<string, Shape>;
+}
+
+/**
+ * What a file's own type annotations say of its values, read before the file is changed.
  */
 export interface Annotated {
   /**
-   * Names declared with the type, casts to it and properties of it.
+   * By the annotated node: a name, a pattern, a cast, a property of `this`.
    */
-  values: WeakSet<object>;
+  shapes: WeakMap<object, Shape>;
   /**
-   * The names of functions declared to return it.
+   * What a function is declared to return, by its name.
    */
-  functions: WeakSet<object>;
+  returns: WeakMap<object, Shape>;
   /**
-   * Those of `values` and `functions` whose type also takes `null` or `undefined`.
+   * The type arguments of a call (`useState<Dayjs>`).
    */
-  optional: WeakSet<object>;
+  shapeOf: (type: object | null | undefined) => Shape | undefined;
   /**
-   * Names and properties typed as a date or something else.
-   */
-  mixed: WeakSet<object>;
-  /**
-   * Arrays of dates, with whether an element may be `null` or `undefined`.
-   */
-  lists: WeakMap<object, boolean>;
-  /**
-   * Whether the type is imported through a local module.
+   * Whether a type with dates is imported through a local module.
    */
   imported: boolean;
 }
@@ -36,6 +44,7 @@ interface Node {
   name: string;
   value: string;
   computed?: boolean;
+  optional?: boolean;
   async?: boolean;
   body: Node;
   id?: Node | null;
@@ -51,6 +60,9 @@ interface Node {
   typeName: Node;
   elementType: Node;
   argument: Node;
+  expression: Node;
+  extends?: Node[];
+  literal?: Node;
   typeParameters?: { params: Node[] };
   typeArguments?: { params: Node[] };
   typeAnnotation?: Node | null;
@@ -82,23 +94,149 @@ const walk = (node: Node, visit: (node: Node, parents: Node[]) => void, parents:
 const isFunction = (node: Node | undefined): boolean =>
   node !== undefined && /Function|Method/.test(node.type) && !node.type.startsWith("TS");
 
+const isDate = (shape: Shape): boolean => shape.date && !shape.other;
+
 /**
- * @param passes - Whether the export `name` of the local module `specifier` is the `Dayjs` type.
+ * Whether a date is anywhere in a value of the shape.
+ */
+export const hasDate = (shape: Shape | undefined): boolean =>
+  shape !== undefined &&
+  (shape.date || hasDate(shape.element) || Object.values(shape.properties ?? {}).some(hasDate));
+
+/**
+ * Reads types as shapes. `declared` are the file's interfaces and type aliases, `isDayjs` whether a
+ * reference is Day.js's type, `imported` the shape of a name from another module.
+ */
+export const shapeReader = (
+  declared: ReadonlyMap<string, object>,
+  isDayjs: (reference: object) => boolean,
+  imported: (name: string) => Shape | undefined
+): ((type: object | null | undefined) => Shape | undefined) => {
+  const read = new Map<string, Shape | undefined>();
+  const scalar: Shape = { date: false, other: true, nullish: false };
+
+  const membersOf = (members: Node[]): Shape => ({
+    ...scalar,
+    properties: Object.fromEntries(
+      members.flatMap((member) => {
+        const shape = shapeOf(member.typeAnnotation);
+        const name = member.key?.name ?? member.key?.value;
+        return shape && name !== undefined
+          ? [[name, member.optional ? { ...shape, nullish: true } : shape]]
+          : [];
+      })
+    ),
+  });
+
+  const named = (name: string): Shape | undefined => {
+    const node = declared.get(name) as Node | undefined;
+    if (node === undefined) {
+      return imported(name);
+    }
+    if (read.has(name)) {
+      return read.get(name);
+    }
+    // NOTE: A type that holds itself stops here.
+    read.set(name, undefined);
+    let shape: Shape | undefined;
+    if (node.type === "TSTypeAliasDeclaration") {
+      shape = shapeOf(node.typeAnnotation);
+    } else {
+      const own = membersOf((node.body as Node & { body: Node[] }).body);
+      const parents = (node.extends ?? []).map((parent) => {
+        const reference = parent.expression as Node | undefined;
+        return reference?.name === undefined ? undefined : named(reference.name);
+      });
+      shape = {
+        ...own,
+        properties: Object.assign({}, ...parents.map((p) => p?.properties), own.properties),
+      };
+    }
+    read.set(name, shape);
+    return shape;
+  };
+
+  const shapeOf = (input: object | null | undefined): Shape | undefined => {
+    const type = input as Node | null | undefined;
+    if (type === undefined || type === null) {
+      return undefined;
+    }
+    if (/^TS(TypeAnnotation|ParenthesizedType|TypeOperator)$/.test(type.type)) {
+      return shapeOf(type.typeAnnotation);
+    }
+    switch (type.type) {
+      case "TSUnionType": {
+        const own = type.types.filter((each) => !/^TS(Null|Undefined)Keyword$/.test(each.type));
+        const nullish = own.length < type.types.length;
+        const isNull = type.types.some((each) => each.type === "TSNullKeyword");
+        const shapes = own.map(shapeOf);
+        // NOTE: One member that isn't read leaves a union with a date a mix.
+        if (!shapes.some((each) => each?.date) && shapes.includes(undefined)) {
+          return undefined;
+        }
+        const first = shapes.length === 1 ? shapes[0] : undefined;
+        return {
+          ...first,
+          date: shapes.some((each) => each?.date),
+          other: shapes.some((each) => each === undefined || each.other),
+          nullish: nullish || shapes.some((each) => each?.nullish),
+          null: isNull || shapes.some((each) => each?.null),
+        };
+      }
+      case "TSNullKeyword":
+        return { date: false, other: false, nullish: true, null: true };
+      case "TSUndefinedKeyword":
+        return { date: false, other: false, nullish: true };
+      case "TSStringKeyword":
+      case "TSNumberKeyword":
+      case "TSBooleanKeyword":
+      case "TSBigIntKeyword":
+      case "TSLiteralType":
+      case "TSTemplateLiteralType":
+        return scalar;
+      case "TSArrayType": {
+        const element = shapeOf(type.elementType);
+        return { ...scalar, ...(element && { element }) };
+      }
+      case "TSTypeLiteral":
+        return membersOf(type.members);
+      case "TSTypeReference": {
+        if (isDayjs(type)) {
+          return { date: true, other: false, nullish: false };
+        }
+        const name = type.typeName?.name;
+        if (name === undefined) {
+          return undefined;
+        }
+        if (/^(Readonly)?Array$/.test(name)) {
+          const element = shapeOf((type.typeParameters ?? type.typeArguments)?.params[0]);
+          return { ...scalar, ...(element && { element }) };
+        }
+        return name === "Date" ? scalar : named(name);
+      }
+      default:
+        return undefined;
+    }
+  };
+  return shapeOf;
+};
+
+/**
+ * @param passes - What the export `name` of the local module `specifier` is: the `Dayjs` type, or a
+ *   type that holds dates.
  */
 export const annotatedDates = (
   program: object,
-  passes: (specifier: string, name: string) => boolean
+  passes: (specifier: string, name: string) => Shape | undefined
 ): Annotated => {
   let imported = false;
-  const values = new WeakSet<object>();
-  const functions = new WeakSet<object>();
-  const optional = new WeakSet<object>();
-  const mixed = new WeakSet<object>();
-  const lists = new WeakMap<object, boolean>();
+  const shapes = new WeakMap<object, Shape>();
+  const returns = new WeakMap<object, Shape>();
   // NOTE: The names `Dayjs` is imported as, and those of the whole module.
   const types = new Set<string>();
   const modules = new Set<string>();
-  const declared = new Map<string, Node[]>();
+  const declared = new Map<string, Node>();
+  const others = new Map<string, Shape>();
   walk(program as Node, (node) => {
     if (node.type === "ImportDeclaration" && /^dayjs(\/esm)?$/.test(node.source.value)) {
       for (const specifier of node.specifiers ?? []) {
@@ -110,144 +248,96 @@ export const annotatedDates = (
       }
     } else if (node.type === "ImportDeclaration") {
       for (const specifier of node.specifiers ?? []) {
-        if (
-          specifier.type === "ImportSpecifier" &&
-          passes(node.source.value, specifier.imported.name)
-        ) {
-          types.add(specifier.local.name);
+        const shape =
+          specifier.type === "ImportSpecifier"
+            ? passes(node.source.value, specifier.imported.name)
+            : undefined;
+        if (shape !== undefined) {
+          others.set(specifier.local.name, shape);
           imported = true;
         }
       }
-    } else if (node.type === "TSInterfaceDeclaration") {
-      declared.set(node.id!.name, (node.body as Node & { body: Node[] }).body);
-    } else if (
-      node.type === "TSTypeAliasDeclaration" &&
-      node.typeAnnotation?.type === "TSTypeLiteral"
-    ) {
-      declared.set(node.id!.name, node.typeAnnotation.members);
+    } else if (/^TS(Interface|TypeAlias)Declaration$/.test(node.type)) {
+      declared.set(node.id!.name, node);
     }
   });
-  /**
-   * The members of a type, unions and `readonly` taken apart.
-   */
-  const membersOf = (type: Node | null | undefined): Node[] => {
-    if (type === undefined || type === null) {
-      return [];
-    }
-    if (/^TS(TypeAnnotation|ParenthesizedType|TypeOperator)$/.test(type.type)) {
-      return membersOf(type.typeAnnotation);
-    }
-    return type.type === "TSUnionType" ? type.types.flatMap(membersOf) : [type];
-  };
-  const isNullish = (type: Node): boolean => /^TS(Null|Undefined)Keyword$/.test(type.type);
-  const isDayjs = (type: Node): boolean => {
-    if (type.type !== "TSTypeReference") {
-      return false;
-    }
-    const name = type.typeName;
-    return name.type === "TSQualifiedName"
-      ? modules.has(name.left.name) && name.right.name === "Dayjs"
-      : types.has(name.name);
-  };
-  const isDateType = (type: Node | null | undefined): boolean => {
-    const own = membersOf(type).filter((member) => !isNullish(member));
-    return own.length > 0 && own.every(isDayjs);
-  };
-  const elementOf = (type: Node): Node | undefined =>
-    type.type === "TSArrayType"
-      ? type.elementType
-      : type.type === "TSTypeReference" && /^(Readonly)?Array$/.test(type.typeName.name)
-        ? (type.typeParameters ?? type.typeArguments)?.params[0]
-        : undefined;
+  const shapeOf = shapeReader(
+    declared,
+    (reference) => {
+      const name = (reference as Node).typeName;
+      return name.type === "TSQualifiedName"
+        ? modules.has(name.left.name) && name.right.name === "Dayjs"
+        : types.has(name.name);
+    },
+    (name) => others.get(name)
+  );
   /**
    * Records what the annotation says of `node`.
    */
   const note = (node: object, type: Node | null | undefined): void => {
-    const all = membersOf(type);
-    const own = all.filter((member) => !isNullish(member));
-    const nullish = own.length < all.length;
-    if (own.some(isDayjs)) {
-      (own.every(isDayjs) ? values : mixed).add(node);
-      if (nullish) {
-        optional.add(node);
-      }
-    }
-    const element = own.length === 1 ? elementOf(own[0]!) : undefined;
-    if (element !== undefined && isDateType(element)) {
-      lists.set(node, membersOf(element).some(isNullish));
+    const shape = shapeOf(type);
+    if (shape !== undefined) {
+      shapes.set(node, shape);
     }
   };
-  // NOTE: The date properties of a type literal, or of an interface of the file.
-  const propertiesOf = (type: Node | null | undefined): Node[] => {
-    if (type?.type === "TSTypeAnnotation") {
-      return propertiesOf(type.typeAnnotation);
-    }
-    const members: Node[] =
-      type?.type === "TSTypeLiteral"
-        ? type.members
-        : type?.type === "TSTypeReference"
-          ? (declared.get(type.typeName.name) ?? [])
-          : [];
-    return members.filter((member) => member.typeAnnotation !== undefined);
-  };
-  // NOTE: By the class or the name that holds them.
-  const owners: { scope: Node; object: string; property: string; type: Node }[] = [];
+  // NOTE: The typed properties of a class, by the class.
+  const owners: { scope: Node; property: string; type: Node }[] = [];
+  const classOf = (parents: Node[]): Node | undefined =>
+    parents.findLast((parent) => /^Class(Body|Declaration|Expression)$/.test(parent.type));
   walk(program as Node, (node, parents) => {
-    if (node.type === "Identifier") {
+    if (/^(Identifier|ObjectPattern|ArrayPattern)$/.test(node.type)) {
       note(node, node.typeAnnotation);
-      const scope = parents.findLast(isFunction) ?? parents[0]!;
-      for (const member of propertiesOf(node.typeAnnotation)) {
-        owners.push({
-          scope,
-          object: node.name,
-          property: member.key?.name,
-          type: member.typeAnnotation!,
-        });
-      }
     } else if (node.type === "RestElement") {
       note(node.argument, node.typeAnnotation);
     } else if (node.type === "TSAsExpression" || node.type === "TSTypeAssertion") {
-      if (isDateType(node.typeAnnotation)) {
-        values.add(node);
+      const shape = shapeOf(node.typeAnnotation);
+      // NOTE: A cast to a date, or to what holds them: `as unknown` says nothing.
+      if (shape !== undefined && (isDate(shape) || (!shape.date && hasDate(shape)))) {
+        shapes.set(node, shape);
       }
     } else if (/^(Class(Private)?)?Property(Definition)?$/.test(node.type)) {
-      const scope = parents.findLast((parent) =>
-        /^Class(Body|Declaration|Expression)$/.test(parent.type)
-      );
+      const scope = classOf(parents);
       if (scope !== undefined && node.typeAnnotation) {
-        owners.push({ scope, object: "this", property: node.key.name, type: node.typeAnnotation });
+        owners.push({ scope, property: node.key.name, type: node.typeAnnotation });
       }
     } else if (node.type === "TSParameterProperty") {
-      const scope = parents.findLast((parent) =>
-        /^Class(Body|Declaration|Expression)$/.test(parent.type)
-      );
+      const scope = classOf(parents);
       const name = node.parameter.left ?? node.parameter;
       if (scope !== undefined && name.typeAnnotation) {
-        owners.push({ scope, object: "this", property: name.name, type: name.typeAnnotation });
+        owners.push({ scope, property: name.name, type: name.typeAnnotation });
       }
     }
-    if (isFunction(node) && isDateType(node.returnType)) {
+    if (isFunction(node)) {
       const parent = parents.at(-1);
-      const name = node.id ?? (parent?.type === "VariableDeclarator" ? parent.id : undefined);
-      if (name) {
-        functions.add(name);
-        if (membersOf(node.returnType).some(isNullish)) {
-          optional.add(name);
+      const holder = parent?.type === "VariableDeclarator" ? parent.id : undefined;
+      const name = node.id ?? holder;
+      const shape = shapeOf(node.returnType);
+      if (name && shape !== undefined) {
+        returns.set(name, shape);
+      }
+      // NOTE: `const C: React.FC<Props> = ({ at }) => …`.
+      const component = holder?.typeAnnotation?.typeAnnotation;
+      const kind = component?.typeName?.right?.name ?? component?.typeName?.name;
+      if (component && /^(FC|VFC|FunctionComponent)$/.test(kind ?? "")) {
+        const params = (node as Node & { params: Node[] }).params;
+        const props = shapeOf((component.typeParameters ?? component.typeArguments)?.params[0]);
+        if (params[0] && props !== undefined) {
+          shapes.set(params[0], props);
         }
       }
     }
   });
-  for (const { scope, object, property, type } of owners) {
+  for (const { scope, property, type } of owners) {
     walk(scope, (node) => {
       if (
         (node.type === "MemberExpression" || node.type === "OptionalMemberExpression") &&
         !node.computed &&
         node.property.name === property &&
-        (object === "this" ? node.object.type === "ThisExpression" : node.object.name === object)
+        node.object.type === "ThisExpression"
       ) {
         note(node, type);
       }
     });
   }
-  return { values, functions, optional, mixed, lists, imported };
+  return { shapes, returns, shapeOf, imported };
 };

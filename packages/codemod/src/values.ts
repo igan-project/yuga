@@ -1,5 +1,5 @@
 import type { ASTPath, JSCodeshift, Node } from "jscodeshift";
-import type { Annotated } from "./dates.ts";
+import type { Annotated, Shape } from "./dates.ts";
 
 // NOTE: A structural view of the nodes, the builders check the real ones.
 // oxlint-disable-next-line typescript/no-explicit-any
@@ -102,6 +102,10 @@ interface Declaration {
    * The value of a declaration that is the only thing the name is ever given.
    */
   only?: { path: ASTPath<Node>; node: () => Loose };
+  /**
+   * What a type says of the name: its own annotation, or what it takes out of a typed value.
+   */
+  type?: (seen: Set<object>) => Shape | undefined;
 }
 
 // NOTE: The node that scopes a declaration at `path`: `var` (`hoisted`) goes up to its function.
@@ -177,19 +181,64 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
 
   type Source = Declaration["sources"][number];
 
-  const orDefault = (path: ASTPath<Node>, pattern: Loose, source: Source): Source =>
-    pattern.type === "AssignmentPattern"
-      ? (seen, loose) => union([source(seen, loose), possible(path, pattern.right, loose, seen)])
-      : source;
+  // NOTE: A default is read where its pattern is.
+  let defaults: ASTPath<Node>;
+  const orDefault = (pattern: Loose, source: Source): Source => {
+    const path = defaults;
+    return (seen, loose) =>
+      union([source(seen, loose), possible(path, pattern.right, loose, seen)]);
+  };
+
+  type Typed = NonNullable<Declaration["type"]>;
+
+  const elementOf = (shape: Shape | undefined): Shape | undefined =>
+    shape?.element && { ...shape.element, nullish: true };
 
   /**
-   * The names of a pattern, each with what it gets out of `source`, or of `list`'s elements.
+   * The names of a pattern, each with what a type says it takes out of `from`.
+   */
+  const typePattern = (scope: object, pattern: Loose, from: Typed): void => {
+    if (!pattern) {
+      return;
+    }
+    const type: Typed = annotated.shapes.has(pattern) ? () => annotated.shapes.get(pattern) : from;
+    switch (pattern.type) {
+      case "Identifier":
+        declare(scope, pattern).type = type;
+        return;
+      case "AssignmentPattern":
+        // NOTE: The default replaces `undefined`, not `null`.
+        typePattern(scope, pattern.left, (seen) => {
+          const shape = type(seen);
+          return shape && { ...shape, nullish: Boolean(shape.null) };
+        });
+        return;
+      case "ObjectPattern":
+        for (const property of pattern.properties) {
+          const key = property.computed ? undefined : (property.key?.name ?? property.key?.value);
+          if (key !== undefined) {
+            typePattern(scope, property.value, (seen) => type(seen)?.properties?.[key]);
+          }
+        }
+        return;
+      case "ArrayPattern":
+        for (const element of pattern.elements) {
+          typePattern(scope, element, (seen) => elementOf(type(seen)));
+        }
+        return;
+      case "TSParameterProperty":
+        typePattern(scope, pattern.parameter, from);
+        return;
+      default:
+    }
+  };
+
+  /**
+   * The names of a pattern, each with what it gets out of `source`, when that is known.
    */
   const bound = (
-    path: ASTPath<Node>,
     pattern: Loose,
     source: Source,
-    list: (() => Possible | undefined) | undefined,
     add: (id: Loose, source: Source) => void
   ): void => {
     if (!pattern) {
@@ -200,47 +249,36 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
         add(pattern, source);
         return;
       case "AssignmentPattern":
-        bound(path, pattern.left, orDefault(path, pattern, source), list, add);
+        bound(pattern.left, orDefault(pattern, source), add);
         return;
       case "ArrayPattern":
         for (const element of pattern.elements) {
-          bound(
-            path,
-            element,
-            element?.type === "RestElement"
-              ? () => unknown
-              : () => {
-                  const each = list?.();
-                  return each ? { ...each, nullish: true } : unknown;
-                },
-            undefined,
-            add
-          );
+          bound(element, () => unknown, add);
         }
         return;
       case "ObjectPattern":
         for (const property of pattern.properties) {
-          bound(path, property.value ?? property.argument, () => unknown, undefined, add);
+          bound(property.value ?? property.argument, () => unknown, add);
         }
         return;
       case "RestElement":
-        bound(path, pattern.argument, () => unknown, undefined, add);
+        bound(pattern.argument, () => unknown, add);
         return;
       case "TSParameterProperty":
-        bound(path, pattern.parameter, source, list, add);
+        bound(pattern.parameter, source, add);
         return;
       default:
     }
   };
 
   /**
-   * The list whose elements the callback at `path` is handed as parameter `at`.
+   * The elements the callback at `path` is handed as parameter `at`.
    */
-  const handed = (path: ASTPath<Node>, at: number): (() => Possible | undefined) | undefined => {
+  const handed = (path: ASTPath<Node>, at: number): Typed | undefined => {
     const call: Loose = path.parent?.node;
     const callee = call?.arguments?.[0] === path.node ? call.callee : undefined;
     return isMember(callee) && callbacks[callee.property.name]?.includes(at)
-      ? () => elements(path.parent, callee.object)
+      ? (seen) => shapeOf(path.parent, callee.object, seen)?.element
       : undefined;
   };
 
@@ -249,40 +287,49 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
   // Declarations first, then what is assigned to them.
   for (const path of paths) {
     const node: Loose = path.node;
+    defaults = path;
     if (node.type === "VariableDeclaration") {
       const scope = scopeOf(path.parent, node.kind === "var");
       const loop: Loose = path.parent.node;
       const over = loop.left === node ? loop : undefined;
       node.declarations.forEach((declarator: Loose, index: number) => {
         const at = path.get("declarations", index) as ASTPath<Node>;
-        if (declarator.id?.type === undefined) {
+        const { id } = declarator;
+        if (id?.type === undefined) {
           return;
         }
-        const list = over
-          ? undefined
-          : declarator.init
-            ? () => elements(at, declarator.init)
-            : undefined;
-        const source: Source = over
-          ? () => {
-              const each = over.type === "ForOfStatement" && elements(path.parent, over.right);
-              return each || unknown;
-            }
-          : declarator.id.type !== "Identifier"
+        const plain = id.type === "Identifier";
+        const source: Source =
+          over || !plain
             ? () => unknown
             : (seen, loose) =>
                 declarator.init ? possible(at, declarator.init, loose, seen) : missing;
-        bound(at, declarator.id, source, list, (id, each) => {
-          const declaration = declare(scope, id);
+        bound(id, source, (name, each) => {
+          const declaration = declare(scope, name);
           declaration.only =
-            declaration.sources.length === 0 && id === declarator.id && declarator.init
+            declaration.sources.length === 0 && name === id && declarator.init
               ? { path: at, node: () => declarator.init }
               : undefined;
           declaration.sources.push(each);
-          if (declarator.init) {
+          if (declarator.init && plain) {
             declaration.written.push(each);
           }
         });
+        if (over) {
+          typePattern(scope, id, (seen) =>
+            over.type === "ForOfStatement"
+              ? shapeOf(path.parent, over.right, seen)?.element
+              : undefined
+          );
+        } else {
+          // NOTE: A name without a type has that of its value, when it is given nothing else.
+          typePattern(scope, id, (seen) => {
+            const only = plain && scopes.get(scope)!.get(id.name)!.only;
+            return only || (!plain && declarator.init)
+              ? shapeOf(at, declarator.init, seen)
+              : undefined;
+          });
+        }
       });
     } else if (isFunction(node)) {
       if (node.type === "FunctionDeclaration" && node.id) {
@@ -291,23 +338,25 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
         declaration.sources.push(() => unknown);
       }
       node.params.forEach((param: Loose, index: number) => {
-        const list = handed(path, index);
         const pattern = param.type === "TSParameterProperty" ? param.parameter : param;
-        const source: Source = () => list?.() ?? unknown;
-        bound(path, pattern, source, undefined, (id, each) => {
-          const declaration = declare(node, id);
-          declaration.sources.push(each);
-          if (pattern.type === "AssignmentPattern") {
-            declaration.written.push((seen, loose) => possible(path, pattern.right, loose, seen));
+        bound(
+          pattern,
+          () => unknown,
+          (name, each) => {
+            const declaration = declare(node, name);
+            declaration.sources.push(each);
+            if (pattern.type === "AssignmentPattern" && pattern.left === name) {
+              declaration.written.push((seen, loose) => possible(path, pattern.right, loose, seen));
+            }
           }
-        });
+        );
+        const list = handed(path, index);
+        typePattern(node, pattern, list ?? (() => undefined));
       });
     } else if (node.type === "CatchClause" && node.param) {
       bound(
-        path,
         node.param,
         () => unknown,
-        undefined,
         (id, each) => declare(node, id).sources.push(each)
       );
     } else if (node.type === "ClassDeclaration" && node.id) {
@@ -326,7 +375,8 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
   }
 
   const assign = (path: ASTPath<Node>, target: Loose, source: Source): void => {
-    bound(path, target, source, undefined, (id, each) => {
+    defaults = path;
+    bound(target, source, (id, each) => {
       const declaration = find(path, id.name);
       if (declaration) {
         declaration.only = undefined;
@@ -380,9 +430,9 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
     if (init && /^(Arrow)?FunctionExpression$/.test(init.type)) {
       fn = declaration.only!.path.get("init") as ASTPath<Node>;
     }
-    const id = declaration.id;
-    if (annotated.functions.has(id)) {
-      return { ...date, nullish: annotated.optional.has(id) };
+    const declared = annotated.returns.get(declaration.id);
+    if (declared?.date && !awaited) {
+      return of(declared);
     }
     const node: Loose = fn?.node;
     if (!fn || node.generator || Boolean(node.async) !== awaited) {
@@ -407,46 +457,89 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
     return union(ends ? all : [...all, missing]);
   };
 
-  const elements = (
+  /**
+   * What a type says `node` is, read at `path`.
+   */
+  const shapeOf = (
     path: ASTPath<Node>,
     node: Loose,
     seen = new Set<object>()
-  ): Possible | undefined => {
-    const nullable = annotated.lists.get(node);
-    if (nullable !== undefined) {
-      return { ...date, nullish: nullable };
+  ): Shape | undefined => {
+    const own = annotated.shapes.get(node);
+    if (own !== undefined) {
+      return own;
     }
-    if (node.type === "ArrayExpression") {
-      const all = node.elements.map((each: Loose) =>
-        each && each.type !== "SpreadElement" ? possible(path, each, false, seen) : unknown
-      );
-      const found = union(all);
-      return found.date ? found : undefined;
+    const inside = (next: Loose): Shape | undefined => shapeOf(path, next, seen);
+    switch (node.type) {
+      case "Identifier": {
+        const declaration = find(path, node.name);
+        if (declaration?.type === undefined || seen.has(declaration)) {
+          return undefined;
+        }
+        return declaration.type(new Set(seen).add(declaration));
+      }
+      case "TSNonNullExpression": {
+        const shape = inside(node.expression);
+        return shape && { ...shape, nullish: false };
+      }
+      case "ParenthesizedExpression":
+      case "TSAsExpression":
+      case "TSSatisfiesExpression":
+        return inside(node.expression);
+      case "AwaitExpression":
+        return inside(node.argument);
+      case "MemberExpression":
+      case "OptionalMemberExpression": {
+        const object = inside(node.object);
+        if (node.computed) {
+          return elementOf(object);
+        }
+        const shape = object?.properties?.[node.property.name];
+        return shape && { ...shape, nullish: shape.nullish || isOptional(node) };
+      }
+      case "ArrayExpression": {
+        const all = node.elements.map((each: Loose) => {
+          if (each?.type === "SpreadElement") {
+            return inside(each.argument)?.element ?? unknown;
+          }
+          return each ? possible(path, each, false, seen) : unknown;
+        });
+        const found = union(all);
+        return found.date ? { ...scalar, element: found } : undefined;
+      }
+      case "CallExpression":
+      case "OptionalCallExpression": {
+        const { callee } = node;
+        if (callee.type === "Identifier") {
+          const declaration = find(path, callee.name);
+          return declaration && annotated.returns.get(declaration.id);
+        }
+        if (!isMember(callee) || callee.computed) {
+          return undefined;
+        }
+        const name: string = callee.property.name;
+        if (picks.has(name)) {
+          return elementOf(inside(callee.object));
+        }
+        if (name === "from" && callee.object.name === "Array" && node.arguments.length === 1) {
+          return inside(node.arguments[0]);
+        }
+        return keeps.has(name) ? inside(callee.object) : undefined;
+      }
+      default:
+        return undefined;
     }
-    if (node.type === "TSNonNullExpression" || node.type === "ParenthesizedExpression") {
-      return elements(path, node.expression, seen);
-    }
-    if (node.type === "CallExpression" || node.type === "OptionalCallExpression") {
-      return isMember(node.callee) && keeps.has(node.callee.property.name)
-        ? elements(path, node.callee.object, seen)
-        : undefined;
-    }
-    if (node.type !== "Identifier") {
-      return undefined;
-    }
-    const declaration = find(path, node.name);
-    if (declaration === undefined || seen.has(declaration)) {
-      return undefined;
-    }
-    const held = annotated.lists.get(declaration.id);
-    if (held !== undefined) {
-      return { ...date, nullish: held };
-    }
-    // NOTE: An array literal can be filled later, a copy of a typed list can't hold anything else.
-    const init = declaration.only?.node();
-    return init && init.type !== "ArrayExpression"
-      ? elements(declaration.only!.path, init, new Set(seen).add(declaration))
-      : undefined;
+  };
+
+  const of = (shape: Shape): Possible => ({
+    date: shape.date,
+    other: shape.other,
+    nullish: shape.nullish,
+  });
+
+  const elements = (path: ASTPath<Node>, node: Loose): Possible | undefined => {
+    const element = shapeOf(path, node)?.element;
+    return element?.date ? of(element) : undefined;
   };
 
   // NOTE: A name is read once, unless its answer hangs on the names read before it (a cycle).
@@ -483,22 +576,17 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
   const follow = (declaration: Declaration, loose: boolean, seen: Set<object>): Possible => {
     const inner = new Set(seen).add(declaration);
     const { id } = declaration;
-    const nullish = (): boolean =>
-      Boolean(id.optional) ||
-      annotated.optional.has(id) ||
-      declaration.written.some((source) => source(inner, loose).nullish);
-    if (annotated.values.has(id)) {
-      // NOTE: The type is trusted for what can't be read, not for a text or a number in plain sight.
-      const other = declaration.written.some((source) => {
-        const value = source(inner, loose);
-        return value.other && !value.nullish;
-      });
-      return { date: true, other, nullish: nullish() };
+    const shape = declaration.type?.(inner);
+    if (shape === undefined) {
+      return union(declaration.sources.map((source) => source(inner, loose)));
     }
-    if (annotated.mixed.has(id)) {
-      return { date: true, other: true, nullish: nullish() };
-    }
-    return union(declaration.sources.map((source) => source(inner, loose)));
+    // NOTE: The type is trusted for what can't be read, not for a text or a number in plain sight.
+    const written = declaration.written.map((source) => source(inner, loose));
+    return {
+      date: shape.date,
+      other: shape.other || written.some((each) => each.other && !each.nullish),
+      nullish: Boolean(id.optional) || shape.nullish || written.some((each) => each.nullish),
+    };
   };
 
   const possible = (
@@ -507,15 +595,16 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
     loose = false,
     seen = new Set<object>()
   ): Possible => {
-    const of = (next: Loose): Possible => possible(path, next, loose, seen);
-    const cast = annotated.values.has(node);
+    const value = (next: Loose): Possible => possible(path, next, loose, seen);
+    const casted = annotated.shapes.get(node);
+    const cast = casted !== undefined && casted.date && !casted.other;
     switch (node.type) {
       case "TSNonNullExpression":
       case "ParenthesizedExpression":
       case "TSAsExpression":
       case "TSSatisfiesExpression":
       case "TSTypeAssertion": {
-        const inner = of(node.expression);
+        const inner = value(node.expression);
         // NOTE: A cast is trusted as an annotation is, unless what is cast may visibly be missing.
         return cast ? { ...date, nullish: inner.date && inner.nullish } : inner;
       }
@@ -524,10 +613,10 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
       case "NullLiteral":
         return missing;
       case "ConditionalExpression":
-        return union([of(node.consequent), of(node.alternate)]);
+        return union([value(node.consequent), value(node.alternate)]);
       case "LogicalExpression": {
-        const left = of(node.left);
-        const right = of(node.right);
+        const left = value(node.left);
+        const right = value(node.right);
         if (node.operator !== "&&") {
           return { ...union([left, right]), nullish: right.nullish };
         }
@@ -537,27 +626,24 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
           : { ...right, nullish: left.nullish || right.nullish };
       }
       case "SequenceExpression":
-        return of(node.expressions.at(-1));
+        return value(node.expressions.at(-1));
       case "AssignmentExpression":
-        return node.operator === "=" ? of(node.right) : unknown;
+        return node.operator === "=" ? value(node.right) : unknown;
       case "AwaitExpression": {
         const { argument } = node;
         const result =
           argument.type === "CallExpression" && argument.callee.type === "Identifier"
             ? returned(path, argument.callee.name, true, loose, seen)
             : undefined;
-        return result ?? of(argument);
+        return result ?? value(argument);
       }
       case "MemberExpression":
       case "OptionalMemberExpression": {
         if (cast) {
           return { ...date, nullish: true };
         }
-        if (annotated.mixed.has(node)) {
-          return { date: true, other: true, nullish: true };
-        }
-        const each = node.computed ? elements(path, node.object) : undefined;
-        return each ? { ...each, nullish: true } : unknown;
+        const shape = shapeOf(path, node, seen);
+        return shape ? of(shape) : unknown;
       }
       case "CallExpression":
       case "OptionalCallExpression":
@@ -627,8 +713,8 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
       return only && { path: only.path, node: only.node() };
     },
     typed: (path, name) => {
-      const declaration = find(path, name);
-      return declaration !== undefined && annotated.values.has(declaration.id);
+      const shape = find(path, name)?.type?.(new Set());
+      return shape !== undefined && shape.date && !shape.other;
     },
   };
 };

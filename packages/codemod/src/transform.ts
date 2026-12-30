@@ -36,7 +36,7 @@ import type {
 } from "jscodeshift";
 import { links, plugins, types } from "./mapping.ts";
 import { isAbsoluteSpecifier, specifierOf, type Install } from "./module.ts";
-import { annotatedDates } from "./dates.ts";
+import { annotatedDates, type Shape } from "./dates.ts";
 import { rewriteFields } from "./fields.ts";
 import { rewriteText } from "./text.ts";
 import { dateValues } from "./values.ts";
@@ -331,6 +331,7 @@ export default function transform(
       factory: string[];
       opaque: string[];
       types?: string[];
+      shapes?: Record<string, Shape>;
       converted?: boolean;
       suspected: boolean;
       outside: boolean;
@@ -354,7 +355,8 @@ export default function transform(
       options.wrappers === undefined,
       configured
     );
-    if (exports.factory.length + exports.opaque.length + (exports.types?.length ?? 0) > 0) {
+    const passed = (exports.types?.length ?? 0) + Object.keys(exports.shapes ?? {}).length;
+    if (exports.factory.length + exports.opaque.length + passed > 0) {
       const outside =
         !exports.converted && options.files !== undefined && !options.files.includes(target);
       locals.set(specifier, { target, ...exports, suspected, outside });
@@ -521,7 +523,12 @@ export default function transform(
   // NOTE: Read before any type is renamed.
   const annotated = annotatedDates(root.find(j.Program).nodes()[0]!, (specifier, name) => {
     const module = locals.get(specifier);
-    return module !== undefined && !module.suspected && (module.types?.includes(name) ?? false);
+    if (module === undefined || module.suspected) {
+      return undefined;
+    }
+    return module.types?.includes(name)
+      ? { date: true, other: false, nullish: false }
+      : module.shapes?.[name];
   });
   collect();
 
