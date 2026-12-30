@@ -1,8 +1,10 @@
 import { type yuga } from "yugajs";
+import write from "../../shared/date-writer.js";
 
 export default <yuga.DatePack>{
   kind: "date",
   tag: "so",
+  write,
   range: {
     "0": "May>Maayo|Luuliyo>Luulyo",
     "6": "Bisha Koobaad>Janaayo|Bisha Labaad>Febraayo|Bisha Saddexaad>Maarso|Bisha Afraad>Abriil|Bisha Shanaad>Maayo|Bisha Lixaad>Juun|Bisha Todobaad>Luulyo|Bisha Sideedaad>Agosto|Bisha Sagaalaad>Sebtembar|Bisha Tobnaad>Oktoobar|Bisha Kow iyo Tobnaad>Noofeembar|Bisha Laba iyo Tobnaad>Diseembar",

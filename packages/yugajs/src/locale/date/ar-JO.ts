@@ -1,8 +1,10 @@
 import { type yuga } from "yugajs";
+import write from "../../shared/date-writer.js";
 
 export default <yuga.DatePack>{
   kind: "date",
   tag: "ar-JO",
+  write,
   range: {
     "5": "كانون ٢>كانون الثاني|تشرين ١>تشرين الأول|تشرين ٢>تشرين الثاني|كانون ١>كانون الأول",
     ".F": "X، D 5 1 – X، D 5 1|||X، D 5 1|~|~|~",

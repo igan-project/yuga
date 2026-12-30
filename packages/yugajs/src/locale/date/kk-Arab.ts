@@ -1,8 +1,10 @@
 import { type yuga } from "yugajs";
+import write from "../../shared/date-writer.js";
 
 export default <yuga.DatePack>{
   kind: "date",
   tag: "kk-Arab",
+  write,
   range: {
     "5": "қаң.>قاڭتار|ақп.>اقپان|нау.>ناۋرىز|сәу.>ءساۋىر|мам.>مامىر|мау.>ماۋسىم|шіл.>شىلدە|там.>تامىز|қыр.>قىركۇيەك|қаз.>قازان|қар.>قاراشا|жел.>جەلتوقسان",
     ".F": "1 5 D، X – 1 5 D، X|1 5 D، X – 5 D، X|~|1، D- 5، X|~|~|~",

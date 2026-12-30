@@ -144,6 +144,29 @@ declare module "yugajs" {
       readonly kind: "date";
       range: RangeRules;
       date?: RangeRules;
+      /** The code that writes the patterns, so only apps with a date pack have it. */
+      write: DateWriter;
+    }
+
+    /**
+     * What writes a date pack's patterns (`range` for `formatRange`, `date` for `toLocaleString`).
+     */
+    export interface DateWriter {
+      range(
+        format: Intl.DateTimeFormat,
+        start: number,
+        end: number,
+        patterns: RangeRules,
+        options: Intl.DateTimeFormatOptions | undefined,
+        used: Intl.DateTimeFormatOptions | undefined
+      ): string;
+      date(
+        date: Yuga,
+        locales: Intl.LocalesArgument,
+        options: Intl.DateTimeFormatOptions | undefined,
+        patterns: RangeRules | undefined,
+        locale: string
+      ): string | undefined;
     }
 
     /**

@@ -11,6 +11,7 @@ import { diff } from "@/addons/diff/index.js";
 import { iso as isoExtension } from "@/addons/iso/index.js";
 import { Yuga, yuga as core, type yuga as yugaType } from "@/index.js";
 import { interval } from "@/addons/interval/index.js";
+import write from "@/shared/date-writer.js";
 import { rfc2822 } from "@/addons/rfc2822/index.js";
 import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
@@ -1171,7 +1172,7 @@ type Pack = NonNullable<NonNullable<Parameters<typeof yuga.define>[0]["locales"]
  * tests use stay the engine's own), and returns its name.
  */
 const registerPack = (pack: Pack, tag = "en") => {
-  yuga.define({ locales: { [`${tag}-x-range`]: pack } });
+  yuga.define({ locales: { [`${tag}-x-range`]: { write, ...pack } } });
 
   return `${tag}-x-range`;
 };
@@ -1933,7 +1934,7 @@ describe("Date packs", () => {
 
     return yuga
       .interval(yuga.utc(start), yuga.utc(end))
-      .locale(uniquely({ range: t === undefined ? {} : { t } }, tag))
+      .locale(uniquely({ write, range: t === undefined ? {} : { t } }, tag))
       .formatRange(options);
   };
   const rawRange = (tag: string, options: Intl.DateTimeFormatOptions, pair: keyof typeof pairs) => {
@@ -2050,7 +2051,7 @@ describe("Date packs", () => {
       spaces(
         yuga
           .interval(yuga.utc(start), yuga.utc(end))
-          .locale(uniquely({ range }, "en"))
+          .locale(uniquely({ write, range }, "en"))
           .formatRange(options)
       );
 

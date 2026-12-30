@@ -1,10 +1,12 @@
 import { type yuga } from "yugajs";
+import write from "../../shared/date-writer.js";
 import serves from "../serves/en-150.js";
 
 export default <yuga.DatePack>{
   kind: "date",
   tag: "en-150",
   serves,
+  write,
   range: {
     "5": "Sep>Sept",
     ".Fs": "|||X, D 6 1, K:N–K:N|~|~",

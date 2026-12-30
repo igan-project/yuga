@@ -4,7 +4,7 @@ import { chainOf } from "../../shared/locale-chain.js";
 import localeTags from "../../shared/locale-tags.js";
 import type { Settings } from "../../utils.js";
 import { ancestorOf, has } from "./ancestor.js";
-import { dateText, packText } from "./date-text.js";
+import { dateText } from "./date-text.js";
 import { cldrText, intlLocales, useAncestor, weekOf } from "./intl-name.js";
 import { extension } from "../../shared/locale-extension.js";
 import { takePacks, takesPack } from "../../shared/packs.js";
@@ -752,14 +752,10 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       // NOTE: `intlOf` first, it shares the locale with the factory that chose it.
       const name = $.intlOf!($l);
 
+      const pack = <{ date?: yuga.RangeRules; write?: yuga.DateWriter } | undefined>own[$l];
+
       return cldrText(
-        packText(
-          this,
-          tag,
-          options,
-          (<{ date?: yuga.RangeRules } | undefined>own[$l])?.date,
-          name
-        ) ??
+        pack?.write?.date(this, tag, options, pack.date, name) ??
           dateText(this, tag, options) ??
           toLocaleString.call(this, tag, options),
         String(tag)

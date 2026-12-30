@@ -2,7 +2,7 @@
 // patterns of CLDR (what Node.js writes, its ICU) for every range, as the characters of
 // `src/shared/date-pattern.ts`, and for each locale the patterns and names where an engine writes
 // something else. The text of Firefox, Chromium and both WebKits is made the text of Node.js.
-import type * as Range from "../../src/addons/interval/range.ts";
+import type * as Range from "../../src/shared/thin-space.ts";
 import type * as Pattern from "../../src/shared/date-pattern.ts";
 import {
   hourPeriodLocales,
@@ -18,7 +18,7 @@ import { servesOf } from "../serves.ts";
 import type { Probe, RawProbe } from "./probe.ts";
 
 /**
- * The module of the range patterns, `src/addons/interval/range.ts`: what writes the text of a
+ * The module of the range patterns, `src/shared/thin-space.ts`: what writes the text of a
  * pattern.
  */
 export type Patterns = Pick<typeof Range, "thinKey" | "thinOf"> &
@@ -869,7 +869,7 @@ export const render = (
       ? [`import serves from "../serves/${tag}.js";\n`, "\n  serves,"]
       : ["", ""];
     files[`${tag}.ts`] =
-      `import { type yuga } from "yugajs";\n${imports}\nexport default <yuga.DatePack>{\n  kind: "date",\n  tag: ${JSON.stringify(tag)},${serves}\n  range: {\n${lines
+      `import { type yuga } from "yugajs";\nimport write from "../../shared/date-writer.js";\n${imports}\nexport default <yuga.DatePack>{\n  kind: "date",\n  tag: ${JSON.stringify(tag)},${serves}\n  write,\n  range: {\n${lines
         .map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)},`)
         .join("\n")}\n  },${
         date.length

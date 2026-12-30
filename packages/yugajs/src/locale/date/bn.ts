@@ -1,8 +1,10 @@
 import { type yuga } from "yugajs";
+import write from "../../shared/date-writer.js";
 
 export default <yuga.DatePack>{
   kind: "date",
   tag: "bn",
+  write,
   range: {
     "6": "জানুয়ারী>জানুয়ারি|ফেব্রুয়ারী>ফেব্রুয়ারি",
     "9": "সেপ্টেম্বর>সেপ্ট|অক্টোবর>অক্টো|ডিসেম্বর>ডিসে",

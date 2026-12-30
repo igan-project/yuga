@@ -67,7 +67,7 @@ const [command = "update", ...rest] = process.argv.slice(2);
 const own = new URL("../src/locale/date/", import.meta.url);
 
 /**
- * The range patterns of the library, `src/addons/interval/range.ts` itself, and the chain a
+ * The range patterns of the library, `src/shared/thin-space.ts` itself, and the chain a
  * locale's packs are looked up by (`src/shared/locale-chain.ts`): they are built (with `tsdown`, to
  * the cache) to be run, Node.js doesn't run the TypeScript of the file (its type assertions).
  */
@@ -78,7 +78,7 @@ const load = async (): Promise<{ patterns: Patterns; chainOf: Chain }> => {
 
   await build({
     entry: {
-      range: fileURLToPath(new URL("../src/addons/interval/range.ts", import.meta.url)),
+      range: fileURLToPath(new URL("../src/shared/thin-space.ts", import.meta.url)),
       pattern: fileURLToPath(new URL("../src/shared/date-pattern.ts", import.meta.url)),
       chain: fileURLToPath(new URL("../src/shared/locale-chain.ts", import.meta.url)),
     },

@@ -1,8 +1,10 @@
 import { type yuga } from "yugajs";
+import write from "../../shared/date-writer.js";
 
 export default <yuga.DatePack>{
   kind: "date",
   tag: "es-CO",
+  write,
   range: {
     "5": "ene.>ene|feb.>feb|mar.>mar|abr.>abr|may.>may|jun.>jun|jul.>jul|ago.>ago|sep.>sept|oct.>oct|nov.>nov|dic.>dic",
     ".Fm":

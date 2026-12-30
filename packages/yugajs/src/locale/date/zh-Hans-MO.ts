@@ -1,8 +1,10 @@
 import { type yuga } from "yugajs";
+import write from "../../shared/date-writer.js";
 
 export default <yuga.DatePack>{
   kind: "date",
   tag: "zh-Hans-MO",
+  write,
   range: {
     ".F": "|||1年3月D日X|~|~|~",
     ".Fm": "1年3月D日X PH:N:S–1年3月D日X PH:N:S|~|~|1年3月D日X PH:N:S–PH:N:S|~|~",

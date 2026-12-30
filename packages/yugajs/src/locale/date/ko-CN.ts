@@ -1,8 +1,10 @@
 import { type yuga } from "yugajs";
+import write from "../../shared/date-writer.js";
 
 export default <yuga.DatePack>{
   kind: "date",
   tag: "ko-CN",
+  write,
   range: {
     ".L": "1년 5 D일~1년 5 D일|1년 5 D일~5 D일|1년 3월 D일~D일",
     ".S": "2. 3. D. ~ 2. 3. D.|~|~|2. 3. D.|~|~|~",

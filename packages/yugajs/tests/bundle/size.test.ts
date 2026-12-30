@@ -164,9 +164,9 @@ describe("Zone names of calendar files", () => {
 
 describe("Date packs of interval", () => {
   // NOTE: Each pack is a file of its own with the patterns of the formats the engines write
-  // differently and where the dash is between thin spaces (`t`), the largest is under 1200 B. A pack
+  // differently and where the dash is between thin spaces (`t`), the largest is under 1250 B. A pack
   // over this is a regression or a raise on purpose.
-  const packBudget = 1200;
+  const packBudget = 1250;
 
   it("should have a pack for each language that needs one, none over its budget", () => {
     const packs = readdirSync(join(output, "locale", "date")).filter((file) =>
@@ -178,8 +178,8 @@ describe("Date packs of interval", () => {
     const sizes = packs.map((file) => [file, sizeOf(`locale/date/${file}`)]);
 
     expect(sizes.filter(([, size]) => size! > packBudget)).toEqual([]);
-    // NOTE: All of them, 117 kB: an app pays for the ones it imports.
-    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(116800);
+    // NOTE: All of them, 126 kB: an app pays for the ones it imports.
+    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(125400);
   });
 });
 

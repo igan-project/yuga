@@ -1,8 +1,10 @@
 import { type yuga } from "yugajs";
+import write from "../../shared/date-writer.js";
 
 export default <yuga.DatePack>{
   kind: "date",
   tag: "kok-Latn",
+  write,
   range: {
     "5": "जानेवारी>Jan|फेब्रुवारी>Feb|मार्च>Mar|एप्रील>Abr|मे>Mai|जून>Jun|जुलय>Jul|ऑगस्ट>Ago|सप्टेंबर>Set|ऑक्टोबर>Otu|नोव्हेंबर>Nov|डिसेंबर>Dez",
     "6": "जानेवारी>Janer|फेब्रुवारी>Febrer|मार्च>Mars|एप्रील>Abril|मे>Mai|जून>Jun|जुलय>Julai|ऑगस्ट>Agost|सप्टेंबर>Setembr|ऑक्टोबर>Otubr|नोव्हेंबर>Novembr|डिसेंबर>Dezembr",

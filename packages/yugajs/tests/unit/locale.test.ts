@@ -2848,6 +2848,7 @@ describe("what a pack leaves to the engine (#601, #612)", () => {
   const datePack = <const>{
     kind: "date",
     tag: "fr",
+    write: frRange.write,
     range: { ".L": "\\X|~|~|~|~", ".Ls": "\\X H|~|~|~|~" },
   };
 
@@ -2903,7 +2904,7 @@ describe("a date pack for a region named NU (#601)", () => {
     "should keep the range patterns without an hour for %s",
     (tag) => {
       const loaded = makeRanges().locale("en-NU", [
-        <never>{ kind: "date", tag: "en-NU", range: { ".L": "\\X|~|~|~|~" } },
+        <never>{ kind: "date", tag: "en-NU", write: frRange.write, range: { ".L": "\\X|~|~|~|~" } },
       ]);
 
       expect(
@@ -3442,6 +3443,7 @@ describe("toLocaleString with a date pack's patterns", () => {
   const pack = <Types.DatePack>{
     kind: "date",
     tag: "en-NR",
+    write: frRange.write,
     range: {},
     date: { y1M3d1: "E\\/5\\/1", ".d": "D\\/3\\/1", "5y1M3d1": "Jan>Janu" },
   };

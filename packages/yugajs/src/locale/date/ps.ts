@@ -1,8 +1,10 @@
 import { type yuga } from "yugajs";
+import write from "../../shared/date-writer.js";
 
 export default <yuga.DatePack>{
   kind: "date",
   tag: "ps",
+  write,
   range: {
     ".F": "|||G 1 5 D, X|~|~|~",
     ".Fm": "G 1 5 D, X په J:N:S – G 1 5 D, X په J:N:S|~|~|G 1 5 D, X J:N:S – J:N:S|~|~",

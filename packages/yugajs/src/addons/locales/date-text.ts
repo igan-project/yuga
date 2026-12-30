@@ -1,32 +1,6 @@
 import type { yuga } from "yugajs";
 import { cached } from "../../shared/formatters.js";
-import { keyOf, writePattern } from "../../shared/date-pattern.js";
-
-// NOTE: ECMA-402's: without any of the first `fields` ones the date, the time and the time zone name
-// are written, whatever the others say. Without any of the first `own` ones it is `Temporal`'s text.
-const names = [
-  "weekday",
-  "year",
-  "month",
-  "day",
-  "dayPeriod",
-  "hour",
-  "minute",
-  "second",
-  "fractionalSecondDigits",
-  "dateStyle",
-  "timeStyle",
-  "hour12",
-  "hourCycle",
-  "era",
-  "localeMatcher",
-  "calendar",
-  "numberingSystem",
-  "timeZoneName",
-  "formatMatcher",
-];
-const fields = 11;
-const own = 14;
+import { fields, names, own } from "../../shared/date-options.js";
 
 const primitives = new Set(["boolean", "number", "string"]);
 
@@ -126,87 +100,6 @@ export const dateText = (
 
     // NOTE: As core writes it, narrow no-break spaces as spaces.
     return format.format(date.valueOf()).replaceAll("\u202f", " ");
-  } catch {
-    return undefined;
-  }
-};
-
-/**
- * A date's `toLocaleString` written by a date pack's pattern for the options, in the pack's locale:
- * CLDR's order, literals and widths with the engine's own names, or the pack's where those are
- * wrong. `undefined`, for the engine's whole text: no pattern for the options, an hour cycle, an
- * era, another locale than the pack's, a calendar that isn't the locale's own.
- */
-export const packText = (
-  date: yuga.Yuga,
-  locales: Intl.LocalesArgument,
-  options: Intl.DateTimeFormatOptions | undefined,
-  patterns: yuga.RangeRules | undefined,
-  locale: string
-): string | undefined => {
-  try {
-    if (!patterns || !date.isValid() || typeof locales !== "string") return undefined;
-
-    // NOTE: The patterns are the pack's locale's, with its own hour cycle.
-    if (locales.replace(/-u-.*/i, "").toLowerCase() !== locale.toLowerCase()) return undefined;
-    if (/-u.*-hc-/i.test(locales)) return undefined;
-
-    const { timeZoneId: timeZone, calendarId: calendar } = date.toTemporal();
-    const settings: Record<string, Intl.DateTimeFormatOptions[keyof Intl.DateTimeFormatOptions]> = {
-      timeZone,
-    };
-
-    if (calendar !== "iso8601") settings["calendar"] = calendar;
-
-    let fielded = false;
-    let key = `pack ${locales} ${timeZone} ${calendar}`;
-
-    for (let at = 0; at < names.length; at++) {
-      const name = names[at]!;
-      const value = options?.[<keyof Intl.DateTimeFormatOptions>name];
-
-      if (value === undefined) continue;
-      if (/^(?:hour(?:12|Cycle)|era)$/.test(name)) return undefined;
-
-      settings[name] = value;
-      if (at < fields) fielded = true;
-      key += `\0${at} ${typeof value} ${String(value)}`;
-    }
-
-    // NOTE: `Temporal` refuses a `timeZone` option.
-    if (options?.timeZone !== undefined) return undefined;
-
-    const format = cached(key, () => {
-      if (!fielded) {
-        for (const name of ["year", "month", "day", "hour", "minute", "second"])
-          settings[name] = "numeric";
-        settings["timeZoneName"] ??= "short";
-      }
-
-      return new Intl.DateTimeFormat(locales, settings);
-    });
-    const resolved = format.resolvedOptions();
-
-    if (calendar !== "iso8601" && resolved.calendar !== calendar) return undefined;
-
-    // NOTE: `.d` is the text without a field, a time zone name asked for follows it.
-    const style = fielded ? keyOf(resolved, options) : `.d${options?.timeZoneName ?? ""}`;
-    const pattern = patterns[style];
-
-    if (!pattern) return undefined;
-
-    const time = date.valueOf();
-
-    return writePattern(
-      format,
-      resolved,
-      pattern,
-      style,
-      time,
-      time,
-      patterns,
-      settings
-    ).replaceAll("\u202f", " ");
   } catch {
     return undefined;
   }

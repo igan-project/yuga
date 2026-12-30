@@ -1,8 +1,10 @@
 import { type yuga } from "yugajs";
+import write from "../../shared/date-writer.js";
 
 export default <yuga.DatePack>{
   kind: "date",
   tag: "ru",
+  write,
   range: {
     "5": "марта>мар.|июня>июн.|июля>июл.",
     ".F": "W, D 6 1 г. – W, D 6 1 г.|W, D 6 – W, D 6 1 г.|W, D – W, D 6 1 г.",

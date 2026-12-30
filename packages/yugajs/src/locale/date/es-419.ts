@@ -1,10 +1,12 @@
 import { type yuga } from "yugajs";
+import write from "../../shared/date-writer.js";
 import serves from "../serves/es-419.js";
 
 export default <yuga.DatePack>{
   kind: "date",
   tag: "es-419",
   serves,
+  write,
   range: {
     ".L": "||D–D de 6 de 1",
     ".Lm": "D de 6 de 1 a las H:N:S P – D de 6 de 1 a las H:N:S P|~|~",

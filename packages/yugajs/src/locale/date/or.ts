@@ -1,8 +1,10 @@
 import { type yuga } from "yugajs";
+import write from "../../shared/date-writer.js";
 
 export default <yuga.DatePack>{
   kind: "date",
   tag: "or",
+  write,
   range: {
     ".F": "X, 5 D, 1 – X, 5 D, 1|X, 5 D – X, 5 D, 1|~|X, 5 D, 1|~|~|~",
     ".Fm": "H:N:S P ଠାରେ X, 5 D, 1 – H:N:S P ଠାରେ X, 5 D, 1|~|~|X, 5 D, 1, H:N:S P – H:N:S P|~|~",
