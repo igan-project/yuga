@@ -127,7 +127,7 @@ test("addons/interval types, a factory without the addon has no intervals", () =
 test("addons/interval types, the ends and the intervals made from one are the factory's", () => {
   const f = base.with(interval, inputs);
   const read = f.interval({ start: [2024, 4, 15], end: [2024, 4, 16] });
-  const range = <Exclude<typeof read, yugaType.Unchecked>>read;
+  const range = <Exclude<typeof read, yugaType.InvalidBrand>>read;
 
   expectTypeOf(range.start).toEqualTypeOf<
     yugaType.Yuga<
@@ -169,7 +169,7 @@ test("addons/interval types, the ends and the intervals made from one are the fa
 test("addons/interval types, rules read their occurrences as intervals with recurrence", () => {
   const f = base.with(interval, recurrence);
   const read = f.recurrence({ frequency: "daily", duration: "PT2H" });
-  const rule = <Exclude<typeof read, yugaType.Unchecked>>read;
+  const rule = <Exclude<typeof read, yugaType.InvalidBrand>>read;
 
   expectTypeOf(rule.intervals("2024-01-01", "2024-01-08")).toEqualTypeOf<
     yugaType.Interval<

@@ -13,13 +13,9 @@ declare module "yugajs" {
            * NOTE: Parsables are a yugajs addition, Day.js's `minMax` throws on non-instances.
            */
           min(...instances: yugaType.Known<Ids>[]): yugaType.Yuga<Ids> | null;
-          min(
-            ...instances: yugaType.Parsable<Ids>[]
-          ): yugaType.Yuga<Ids> | yugaType.Yuga.Invalid | null;
+          min(...instances: yugaType.Parsable<Ids>[]): yugaType.Yuga.Unchecked<Ids> | null;
           min(instances: readonly yugaType.Known<Ids>[]): yugaType.Yuga<Ids> | null;
-          min(
-            instances: readonly yugaType.Parsable<Ids>[]
-          ): yugaType.Yuga<Ids> | yugaType.Yuga.Invalid | null;
+          min(instances: readonly yugaType.Parsable<Ids>[]): yugaType.Yuga.Unchecked<Ids> | null;
 
           /**
            * The latest of the instances (or parsables), the same object that was passed in for an
@@ -27,13 +23,9 @@ declare module "yugajs" {
            * instance as soon as one input is invalid.
            */
           max(...instances: yugaType.Known<Ids>[]): yugaType.Yuga<Ids> | null;
-          max(
-            ...instances: yugaType.Parsable<Ids>[]
-          ): yugaType.Yuga<Ids> | yugaType.Yuga.Invalid | null;
+          max(...instances: yugaType.Parsable<Ids>[]): yugaType.Yuga.Unchecked<Ids> | null;
           max(instances: readonly yugaType.Known<Ids>[]): yugaType.Yuga<Ids> | null;
-          max(
-            instances: readonly yugaType.Parsable<Ids>[]
-          ): yugaType.Yuga<Ids> | yugaType.Yuga.Invalid | null;
+          max(instances: readonly yugaType.Parsable<Ids>[]): yugaType.Yuga.Unchecked<Ids> | null;
 
           /**
            * The middle instance by time, the same object that was passed in for an instance of the
@@ -43,13 +35,9 @@ declare module "yugajs" {
            * invalid instance as soon as one input is invalid.
            */
           median(...instances: yugaType.Known<Ids>[]): yugaType.Yuga<Ids> | null;
-          median(
-            ...instances: yugaType.Parsable<Ids>[]
-          ): yugaType.Yuga<Ids> | yugaType.Yuga.Invalid | null;
+          median(...instances: yugaType.Parsable<Ids>[]): yugaType.Yuga.Unchecked<Ids> | null;
           median(instances: readonly yugaType.Known<Ids>[]): yugaType.Yuga<Ids> | null;
-          median(
-            instances: readonly yugaType.Parsable<Ids>[]
-          ): yugaType.Yuga<Ids> | yugaType.Yuga.Invalid | null;
+          median(instances: readonly yugaType.Parsable<Ids>[]): yugaType.Yuga.Unchecked<Ids> | null;
         };
       };
     }

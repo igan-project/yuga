@@ -851,7 +851,7 @@ declare module "yugajs" {
         S extends number = RecurrenceSixty,
       >(
         options: Partial<RecurrenceOptions<M, H, I, S, Ids>>
-      ): Recurrence<Ids> | yuga.Recurrence.Invalid;
+      ): yuga.Recurrence.Unchecked<Ids>;
       /**
        * A new rule in which `date` isn't an occurrence: it leaves `dates`, and goes into `exclude`
        * when the rule's frequency and parts make it. An occurrence moved there by an override is
@@ -868,7 +868,7 @@ declare module "yugajs" {
        *     ?.cancel("2024-05-16 09:00");
        *   // May 15 and 17
        */
-      cancel(date: yugaType.Parsable<Ids>): Recurrence<Ids> | yuga.Recurrence.Invalid;
+      cancel(date: yugaType.Parsable<Ids>): yuga.Recurrence.Unchecked<Ids>;
       /**
        * A new rule with the occurrence at `from` moved to `to`, by an override (see the `overrides`
        * option). `from` is where the occurrence is now, also when it was moved before, and it keeps
@@ -889,7 +889,7 @@ declare module "yugajs" {
         from: yugaType.Parsable<Ids>,
         to: yugaType.Parsable<Ids>,
         options?: { duration?: RecurrenceDurationInput<Ids> | undefined }
-      ): Recurrence<Ids> | yuga.Recurrence.Invalid;
+      ): yuga.Recurrence.Unchecked<Ids>;
       /**
        * The same rule in another time zone: the same moments (`start.tz(zone)`), so a 09:00 rule in
        * New York is a 15:00 rule in Paris. An all-day rule keeps its dates. Later occurrences and
@@ -912,7 +912,7 @@ declare module "yugajs" {
       /**
        * A time zone from a `string` variable may be unknown, so the result may be invalid.
        */
-      tz(zone: string, keepLocalTime?: boolean): Recurrence<Ids> | yuga.Recurrence.Invalid;
+      tz(zone: string, keepLocalTime?: boolean): yuga.Recurrence.Unchecked<Ids>;
       /**
        * The same rule in UTC, `tz("UTC", keepLocalTime)`. Later occurrences and by-parts follow the
        * new zone's clock changes, `exclude` and `overrides` stay on their occurrences.
@@ -1065,7 +1065,7 @@ declare module "yugajs" {
         text: string,
         start?: yugaType.Parsable<Ids>,
         strict?: boolean
-      ): Recurrence<Ids> | yuga.Recurrence.Invalid;
+      ): yuga.Recurrence.Unchecked<Ids>;
       /**
        * A recurrence rule from options.
        *
@@ -1092,7 +1092,7 @@ declare module "yugajs" {
         options: RecurrenceOptions<M, H, I, S, Ids>,
         start?: yugaType.Parsable<Ids>,
         strict?: boolean
-      ): Recurrence<Ids> | yuga.Recurrence.Invalid;
+      ): yuga.Recurrence.Unchecked<Ids>;
     }
 
     /**
@@ -1107,7 +1107,7 @@ declare module "yugajs" {
            * Whether a value is a recurrence rule.
            */
           // oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
-          isRecurrence(value: unknown): value is Recurrence<Ids> | yuga.Recurrence.Invalid;
+          isRecurrence(value: unknown): value is yuga.Recurrence.Unchecked<Ids>;
         };
         Locale: {
           /**
@@ -1148,6 +1148,14 @@ declare module "yugajs" {
        * Recurrence.Invalid`. It's the same for every factory.
        */
       export interface Invalid extends yugaType.InvalidValue<yuga.Recurrence, Reason> {}
+
+      /**
+       * A rule that is valid or not, what reading gives: check it with `isValid()` or `or()`.
+       */
+      export type Unchecked<Ids extends string = never> = yugaType.OrInvalid<
+        yuga.Recurrence<Ids>,
+        Invalid
+      >;
     }
   }
 }
@@ -2631,7 +2639,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // without an offset) is read in it, as `yuga.tz(parsable, zone)` does (a gap or overlap resolves
       // the same), a moment keeps its own.
       const inZone = (parsable: yugaType.Parsable<Id>) => {
-        const date = <yugaType.Yuga | yugaType.Yuga.Invalid>readIn(parsable, zone);
+        const date = <yugaType.Yuga.Unchecked>readIn(parsable, zone);
 
         return date.isValid() ? factory.$.epoch(date) : fail(date.reason);
       };

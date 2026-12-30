@@ -10,11 +10,11 @@ import { recurrence } from "yugajs/addons/recurrence";
 const yuga = base.with(duration, recurrence);
 
 // A value read, checked.
-const checked = <Read>(read: Read) => <Exclude<Read, yugaType.Unchecked>>read;
+const checked = <Read>(read: Read) => <Exclude<Read, yugaType.InvalidBrand>>read;
 
 // The rule of a factory, checked.
 const valid = <Read>(factory: { recurrence: (text: string) => Read }) =>
-  <Exclude<Read, yugaType.Unchecked>>factory.recurrence("FREQ=DAILY");
+  <Exclude<Read, yugaType.InvalidBrand>>factory.recurrence("FREQ=DAILY");
 
 type Ids = "duration" | "recurrence" | "bounds" | "zoneNames" | "format" | "locales" | "setters";
 type Rule = yugaType.Recurrence<Ids>;
@@ -256,7 +256,7 @@ test("addons/recurrence factory types", () => {
   const plain = base.with(recurrence);
   const f = plain.with(inputs);
   const read = f.recurrence("FREQ=DAILY;COUNT=3");
-  const dailyRule = <Exclude<typeof read, yugaType.Unchecked>>read;
+  const dailyRule = <Exclude<typeof read, yugaType.InvalidBrand>>read;
   const date = dailyRule.all()[0]!;
 
   expectTypeOf(date).toEqualTypeOf<
@@ -299,7 +299,7 @@ test("addons/recurrence factory types", () => {
 test("addons/recurrence with interval types", () => {
   const both = base.with(recurrence, interval);
   const read = both.recurrence({ frequency: "daily", duration: "PT2H" });
-  const dailyRule = <Exclude<typeof read, yugaType.Unchecked>>read;
+  const dailyRule = <Exclude<typeof read, yugaType.InvalidBrand>>read;
   const single = dailyRule.intervals("2024-01-01", "2024-01-08");
 
   expectTypeOf(single).toBeArray();
@@ -372,7 +372,7 @@ test("addons/recurrence types, the rule's `duration` follows the factory", () =>
 test("addons/recurrence types, a rule keeps its factory through every method", () => {
   const f = base.with(recurrence, inputs);
   const read = f.recurrence("FREQ=DAILY;COUNT=3");
-  const daily = <Exclude<typeof read, yugaType.Unchecked>>read;
+  const daily = <Exclude<typeof read, yugaType.InvalidBrand>>read;
 
   expectTypeOf(daily.options.start).toEqualTypeOf<
     yugaType.Yuga<

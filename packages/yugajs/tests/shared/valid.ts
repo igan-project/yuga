@@ -4,7 +4,7 @@
 // oxlint-disable typescript/no-restricted-types -- an empty part of an intersection is `unknown`
 import type { yuga } from "@/index.js";
 
-type Loose<Ids extends string> = yuga.Parsable<Ids> | yuga.Yuga.Invalid | undefined;
+type Loose<Ids extends string> = yuga.Readable<Ids> | undefined;
 
 // NOTE: Only what core reads: the calls with a format are the addons' own signatures, so a factory
 // without the addon still refuses them.
@@ -20,15 +20,12 @@ interface Readers<Ids extends string> {
 }
 
 interface DurationReader<Ids extends string> {
-  duration(
-    value?: yuga.DurationInput<Ids> | yuga.Duration.Invalid,
-    unit?: string
-  ): yuga.Duration<Ids>;
+  duration(value?: yuga.Duration.Readable<Ids>, unit?: string): yuga.Duration<Ids>;
 }
 
 interface IntervalReader<Ids extends string> {
   interval: {
-    (start: yuga.IntervalDate<Ids>, end: yuga.IntervalDate<Ids>): yuga.Interval<Ids>;
+    (start: yuga.Readable<Ids>, end: yuga.Readable<Ids>): yuga.Interval<Ids>;
     (object: yuga.IntervalObject<Ids>): yuga.Interval<Ids>;
     (iso: string): yuga.Interval<Ids>;
   };
@@ -130,5 +127,5 @@ export const valid = <Ids extends string>(factory: yuga.Factory<Ids>): ValidFact
  * A value itself, typed as valid: a duration of a number in a variable, a unit or a time zone that
  * is a `string`.
  */
-export const read = <Value>(value: Value): Exclude<Value, yuga.Unchecked> =>
-  <Exclude<Value, yuga.Unchecked>>value;
+export const read = <Value>(value: Value): Exclude<Value, yuga.InvalidBrand> =>
+  <Exclude<Value, yuga.InvalidBrand>>value;

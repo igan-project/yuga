@@ -20,7 +20,7 @@ type Rule = yugaType.Recurrence<Ids>;
 type Instance = yugaType.Yuga<Ids>;
 
 // A rule read from text, checked.
-const checked = <Read>(read: Read) => <Exclude<Read, yugaType.Unchecked>>read;
+const checked = <Read>(read: Read) => <Exclude<Read, yugaType.InvalidBrand>>read;
 
 const rule = <Rule>yuga.recurrence({ frequency: "weekly" }, "2024-01-01 09:00");
 
@@ -55,7 +55,7 @@ export const pairIndex: number = pairs[0]!.index;
 test("addons/recurrence-conflicts types, a rule keeps its factory", () => {
   const f = base.with(recurrence, inputs, recurrenceConflicts);
   const read = f.recurrence({ frequency: "daily" }, [2024, 1, 1]);
-  const dailyRule = <Exclude<typeof read, yugaType.Unchecked>>read;
+  const dailyRule = <Exclude<typeof read, yugaType.InvalidBrand>>read;
 
   expectTypeOf(f.recurrence.conflicts([dailyRule, dailyRule])[0]!.a).toEqualTypeOf<
     typeof dailyRule

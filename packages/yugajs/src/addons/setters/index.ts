@@ -70,13 +70,13 @@ declare module "yugajs" {
           set<T extends object>(
             values: string extends keyof T ? T : never,
             options?: SetOptions
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          ): yuga.Yuga.Unchecked<Ids>;
           set(values: UnitValues<Ids>, options?: ConstrainOptions): yuga.Yuga<Ids>;
           set<U extends string>(
             unit: string extends U ? U : never,
             value: number,
             options?: SetOptions
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          ): yuga.Yuga.Unchecked<Ids>;
           /**
            * The month by its code (`"M05L"` is a leap month), with `yugajs/addons/chronology`. A
            * leap month the year lacks is constrained as Temporal does.
@@ -102,16 +102,12 @@ declare module "yugajs" {
             unit: yuga.Unit.Of<Ids>,
             value: number,
             options?: SetOptions
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
-          set(
-            unit: MonthCode<Ids>,
-            value: string,
-            options?: SetOptions
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          ): yuga.Yuga.Unchecked<Ids>;
+          set(unit: MonthCode<Ids>, value: string, options?: SetOptions): yuga.Yuga.Unchecked<Ids>;
           set(
             values: object & UnitValues<Ids> & Partial<Record<MonthCode<Ids>, string>>,
             options?: SetOptions
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          ): yuga.Yuga.Unchecked<Ids>;
 
           /**
            * The same moment in a fixed offset from UTC, DST doesn't apply to it.
@@ -130,10 +126,7 @@ declare module "yugajs" {
             keepLocalTime?: boolean
           ): yuga.Yuga<Ids>;
           // NOTE: A string from a variable may be an offset of a day or more.
-          utcOffset(
-            offset: number | string,
-            keepLocalTime?: boolean
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          utcOffset(offset: number | string, keepLocalTime?: boolean): yuga.Yuga.Unchecked<Ids>;
         };
       };
     }

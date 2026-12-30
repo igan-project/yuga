@@ -55,7 +55,7 @@ declare module "yugajs" {
           // NOTE: Keys from a `string` variable may be no unit.
           add<T extends object>(
             values: string extends keyof T ? T : never
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          ): yuga.Yuga.Unchecked<Ids>;
           add(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
 
           /**
@@ -64,7 +64,7 @@ declare module "yugajs" {
           // NOTE: Keys from a `string` variable may be no unit.
           subtract<T extends object>(
             values: string extends keyof T ? T : never
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          ): yuga.Yuga.Unchecked<Ids>;
           subtract(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
         };
       };

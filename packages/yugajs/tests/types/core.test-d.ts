@@ -980,3 +980,19 @@ test("core types, a factory's types", () => {
   expectTypeOf<yuga.Of<typeof yuga>["Recurrence"]>().toBeNever();
   void more;
 });
+
+test("types, an app types its own functions with the names of values that may be invalid", () => {
+  const label = (date: yuga.Yuga.Unchecked): string => date.or(null)?.toISOString() ?? "No date";
+  const read = (input: yuga.Readable): yuga.Yuga.Unchecked => yuga(input);
+  const unchecked = read("2024-01-01");
+
+  const day = yuga.with(bounds)();
+
+  label(unchecked);
+  expectTypeOf(read(unchecked)).toEqualTypeOf<yuga.Yuga.Unchecked>();
+  // @ts-expect-error -- a method of a date takes a checked date.
+  day.isBefore(unchecked);
+  const checked = unchecked.or(null);
+
+  if (checked) day.isBefore(checked);
+});

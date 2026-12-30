@@ -157,10 +157,10 @@ declare module "yugajs" {
             }
           ): yugaType.Yuga<Ids>;
           periods<M extends number = DayOfMonth, W extends number = DayOfWeek>(
-            parsable?: yugaType.Parsable<Ids> | yugaType.Yuga.Invalid,
+            parsable?: yugaType.Readable<Ids>,
             periods?: yugaType.Periods<M, W>,
             options?: yugaType.Options<Ids>
-          ): yugaType.Yuga<Ids> | yugaType.Yuga.Invalid;
+          ): yugaType.Yuga.Unchecked<Ids>;
         };
         Yuga: {
           /**

@@ -119,7 +119,7 @@ declare module "yugajs" {
           businessAdd<U extends string>(
             n: number,
             unit: string extends U ? U : never
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          ): yuga.Yuga.Unchecked<Ids>;
 
           /**
            * `businessAdd` of `-n`.
@@ -128,7 +128,7 @@ declare module "yugajs" {
           businessSubtract<U extends string>(
             n: number,
             unit: string extends U ? U : never
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          ): yuga.Yuga.Unchecked<Ids>;
 
           /**
            * The next working day, `businessAdd(1)`.

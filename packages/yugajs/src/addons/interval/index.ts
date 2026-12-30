@@ -15,24 +15,9 @@ declare module "yugajs" {
      * An interval from two of its start, end and duration (see `yuga.interval`).
      */
     export type IntervalObject<Ids extends string = never> =
-      | { start: IntervalDate<Ids>; end: IntervalDate<Ids> }
-      | { start: IntervalDate<Ids>; duration: IntervalDuration<Ids> }
-      | { duration: IntervalDuration<Ids>; end: IntervalDate<Ids> };
-
-    /**
-     * What `yuga.interval` reads as an end: an invalid date too, the interval it makes is invalid
-     * with the date's reason.
-     */
-    export type IntervalDate<Ids extends string = never> =
-      | yugaType.Parsable<Ids>
-      | yugaType.Yuga.Invalid;
-
-    /**
-     * What `yuga.interval` reads as a length, an invalid duration too.
-     */
-    export type IntervalDuration<Ids extends string = never> =
-      | yugaType.DurationInput<Ids>
-      | yugaType.Duration.Invalid;
+      | { start: yugaType.Readable<Ids>; end: yugaType.Readable<Ids> }
+      | { start: yugaType.Readable<Ids>; duration: yugaType.Duration.Readable<Ids> }
+      | { duration: yugaType.Duration.Readable<Ids>; end: yugaType.Readable<Ids> };
 
     /**
      * The time from a start up to an end, immutable. It contains its start but not its end
@@ -168,14 +153,14 @@ declare module "yugajs" {
        */
       withStart(
         value: yugaType.Parsable<Ids> | ((start: yugaType.Yuga<Ids>) => yugaType.Parsable<Ids>)
-      ): Interval<Ids> | yuga.Interval.Invalid;
+      ): yuga.Interval.Unchecked<Ids>;
       /**
        * A new interval to another end, or a function of the current one. Invalid with an end before
        * the start.
        */
       withEnd(
         value: yugaType.Parsable<Ids> | ((end: yugaType.Yuga<Ids>) => yugaType.Parsable<Ids>)
-      ): Interval<Ids> | yuga.Interval.Invalid;
+      ): yuga.Interval.Unchecked<Ids>;
       /**
        * The time zone of the start.
        */
@@ -195,11 +180,11 @@ declare module "yugajs" {
       /**
        * A time zone from a `string` variable may be unknown, so the result may be invalid.
        */
-      tz(zone: string, keepLocalTime?: boolean): Interval<Ids> | yuga.Interval.Invalid;
+      tz(zone: string, keepLocalTime?: boolean): yuga.Interval.Unchecked<Ids>;
       utc(keepLocalTime?: false): Interval<Ids>;
-      utc(keepLocalTime?: boolean): Interval<Ids> | yuga.Interval.Invalid;
+      utc(keepLocalTime?: boolean): yuga.Interval.Unchecked<Ids>;
       local(keepLocalTime?: false): Interval<Ids>;
-      local(keepLocalTime?: boolean): Interval<Ids> | yuga.Interval.Invalid;
+      local(keepLocalTime?: boolean): yuga.Interval.Unchecked<Ids>;
       /**
        * The locale name of the start.
        */
@@ -285,11 +270,11 @@ declare module "yugajs" {
            */
           interval: {
             (
-              start: IntervalDate<Ids>,
-              end: IntervalDate<Ids>
-            ): Interval<Ids> | yuga.Interval.Invalid;
-            (object: IntervalObject<Ids>): Interval<Ids> | yuga.Interval.Invalid;
-            (iso: string): Interval<Ids> | yuga.Interval.Invalid;
+              start: yugaType.Readable<Ids>,
+              end: yugaType.Readable<Ids>
+            ): yuga.Interval.Unchecked<Ids>;
+            (object: IntervalObject<Ids>): yuga.Interval.Unchecked<Ids>;
+            (iso: string): yuga.Interval.Unchecked<Ids>;
 
             /**
              * The valid intervals sorted by start, the ones that overlap or abut joined into one.
@@ -308,7 +293,7 @@ declare module "yugajs" {
            * Whether a value is an interval.
            */
           // oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
-          isInterval(value: unknown): value is Interval<Ids> | yuga.Interval.Invalid;
+          isInterval(value: unknown): value is yuga.Interval.Unchecked<Ids>;
         };
         // oxlint-disable-next-line typescript/no-empty-object-type
         Recurrence: "recurrence" extends Ids
@@ -369,6 +354,14 @@ declare module "yugajs" {
        * `Interval | Interval.Invalid`. It's the same for every factory.
        */
       export interface Invalid extends yugaType.InvalidValue<yuga.Interval, Reason> {}
+
+      /**
+       * An interval that is valid or not, what reading gives: check it with `isValid()` or `or()`.
+       */
+      export type Unchecked<Ids extends string = never> = yugaType.OrInvalid<
+        yuga.Interval<Ids>,
+        Invalid
+      >;
     }
   }
 }
@@ -435,7 +428,7 @@ const momentOf = (factory: Factory, date: yugaType.Parsable<Id>): Moment =>
  * The instance in a factory: one of its own is kept, an instance of another factory (or anything
  * else) is moved into it, so what an interval stores always belongs to the factory that made it.
  */
-const instanceOf = (value: yugaType.IntervalDate<Id>, factory: Factory): yugaType.Yuga<Id> =>
+const instanceOf = (value: yugaType.Readable<Id>, factory: Factory): yugaType.Yuga<Id> =>
   factory.isYuga(value) && factoryOf(<yugaType.Yuga<Id>>value) === factory
     ? <yugaType.Yuga<Id>>value
     : <yugaType.Yuga<Id>>factory(<yugaType.Parsable<Id>>value);
@@ -586,7 +579,7 @@ const lengths: Parts = {
  * milliseconds, and so would `yuga.duration(number)` (a month would be 30.4 days).
  */
 const partsOf = (
-  value: yugaType.IntervalDuration<Id> | undefined,
+  value: yugaType.Duration.Readable<Id> | undefined,
   unit: yugaType.Unit | undefined,
   factory: Factory
 ): Parts | null | undefined => {
@@ -661,9 +654,9 @@ const shift = (
  */
 const fromParts = (
   factory: Factory,
-  start: yugaType.IntervalDate<Id> | undefined,
-  end: yugaType.IntervalDate<Id> | undefined,
-  span?: yugaType.IntervalDuration<Id>
+  start: yugaType.Readable<Id> | undefined,
+  end: yugaType.Readable<Id> | undefined,
+  span?: yugaType.Duration.Readable<Id>
 ): Interval => {
   if (start === undefined) {
     // NOTE: A duration alone is invalid (`yuga(undefined)` would be now).
@@ -1600,19 +1593,19 @@ export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
     takePacks(yuga, "range");
     yuga.interval = Object.assign(
       (
-        start: yugaType.IntervalDate<Id> | yugaType.IntervalObject<Id>,
-        end?: yugaType.IntervalDate<Id>
+        start: yugaType.Readable<Id> | yugaType.IntervalObject<Id>,
+        end?: yugaType.Readable<Id>
       ): Interval => {
         return end !== undefined
-          ? new Interval(instanceOf(<yugaType.IntervalDate<Id>>start, yuga), instanceOf(end, yuga))
+          ? new Interval(instanceOf(<yugaType.Readable<Id>>start, yuga), instanceOf(end, yuga))
           : typeof start === "string"
             ? fromISO(start, yuga)
             : typeof start === "object" && start && ("end" in start || "duration" in start)
               ? fromParts(
                   yuga,
-                  (<{ start?: yugaType.IntervalDate<Id> }>start).start,
-                  (<{ end?: yugaType.IntervalDate<Id> }>start).end,
-                  (<{ duration?: yugaType.IntervalDuration<Id> }>start).duration
+                  (<{ start?: yugaType.Readable<Id> }>start).start,
+                  (<{ end?: yugaType.Readable<Id> }>start).end,
+                  (<{ duration?: yugaType.Duration.Readable<Id> }>start).duration
                 )
               : new Interval(instanceOf(start, yuga), instanceOf(end, yuga));
       },

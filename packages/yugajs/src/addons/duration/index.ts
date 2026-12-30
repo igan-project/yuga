@@ -140,17 +140,17 @@ declare module "yugajs" {
        * duration), balanced like a number. An unknown unit is an invalid duration.
        */
       add(value: DurationValue, unit?: yuga.Unit): Duration<Ids>;
-      add(value: DurationInput<Ids>, unit?: yuga.Unit): Duration<Ids> | yuga.Duration.Invalid;
+      add(value: DurationInput<Ids>, unit?: yuga.Unit): yuga.Duration.Unchecked<Ids>;
       add<U extends string>(
         value: DurationInput<Ids>,
         unit: string extends U ? U : never
-      ): Duration<Ids> | yuga.Duration.Invalid;
+      ): yuga.Duration.Unchecked<Ids>;
       subtract(value: DurationValue, unit?: yuga.Unit): Duration<Ids>;
-      subtract(value: DurationInput<Ids>, unit?: yuga.Unit): Duration<Ids> | yuga.Duration.Invalid;
+      subtract(value: DurationInput<Ids>, unit?: yuga.Unit): yuga.Duration.Unchecked<Ids>;
       subtract<U extends string>(
         value: DurationInput<Ids>,
         unit: string extends U ? U : never
-      ): Duration<Ids> | yuga.Duration.Invalid;
+      ): yuga.Duration.Unchecked<Ids>;
 
       /**
        * The duration with tokens `Y YY YYYY M MM D DD H HH m mm s ss SSS` and `[escaped text]`,
@@ -235,6 +235,19 @@ declare module "yugajs" {
        * Duration.Invalid`. It's the same for every factory.
        */
       export interface Invalid extends yugaType.InvalidValue<yuga.Duration, Reason> {}
+
+      /**
+       * A duration that is valid or not, what reading gives: check it with `isValid()` or `or()`.
+       */
+      export type Unchecked<Ids extends string = never> = yugaType.OrInvalid<
+        yuga.Duration<Ids>,
+        Invalid
+      >;
+
+      /**
+       * What `yuga.duration` and `yuga.interval` read as a length, an unchecked duration too.
+       */
+      export type Readable<Ids extends string = never> = yugaType.DurationInput<Ids> | Invalid;
     }
 
     /**
@@ -270,28 +283,28 @@ declare module "yugajs" {
           duration<const N extends number>(
             value: N | undefined,
             unit?: yuga.Unit
-          ): yugaType.Written<N, Duration<Ids>, yuga.Duration.Invalid>;
+          ): yugaType.Written<N, Duration<Ids>, yuga.Duration.Unchecked<Ids>>;
           duration<const N extends number>(
             value: DurationObject<N>
-          ): yugaType.Written<N, Duration<Ids>, yuga.Duration.Invalid>;
+          ): yugaType.Written<N, Duration<Ids>, yuga.Duration.Unchecked<Ids>>;
           /**
            * Text, and a `number` that isn't written in the code, may be no duration, so the result
            * may be invalid.
            */
           duration(
-            value?: DurationInput<Ids> | yuga.Duration.Invalid,
+            value?: yuga.Duration.Readable<Ids>,
             unit?: yuga.Unit
-          ): Duration<Ids> | yuga.Duration.Invalid;
+          ): yuga.Duration.Unchecked<Ids>;
           duration<U extends string>(
             value: DurationInput<Ids>,
             unit: string extends U ? U : never
-          ): Duration<Ids> | yuga.Duration.Invalid;
+          ): yuga.Duration.Unchecked<Ids>;
 
           /**
            * Whether a value is a duration.
            */
           // oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
-          isDuration(value: unknown): value is Duration<Ids> | yuga.Duration.Invalid;
+          isDuration(value: unknown): value is yuga.Duration.Unchecked<Ids>;
         };
         Yuga: {
           /**

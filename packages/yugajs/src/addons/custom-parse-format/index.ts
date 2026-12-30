@@ -58,35 +58,35 @@ declare module "yugajs" {
            *   yuga("2024-05-15", ["DD/MM/YYYY", "YYYY-MM-DD"]);
            */
           (
-            parsable: yuga.Parsable<Ids> | yuga.Yuga.Invalid,
+            parsable: yuga.Readable<Ids>,
             format: string | readonly string[],
             locale?: string,
             strict?: boolean
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          ): yuga.Yuga.Unchecked<Ids>;
           (
-            parsable: yuga.Parsable<Ids> | yuga.Yuga.Invalid,
+            parsable: yuga.Readable<Ids>,
             format: string | readonly string[],
             strict: boolean
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          ): yuga.Yuga.Unchecked<Ids>;
 
           /**
            * Create an instance in a time zone from a string in a format, read in the time zone.
            */
           tz: (
-            parsable: yuga.Parsable<Ids> | yuga.Yuga.Invalid,
+            parsable: yuga.Readable<Ids>,
             format: string | readonly string[],
             zone: string
-          ) => yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          ) => yuga.Yuga.Unchecked<Ids>;
 
           /**
            * Create an instance with `utc: true` from a string in a format (see the factory).
            */
           utc: (
-            parsable?: yuga.Parsable<Ids> | yuga.Yuga.Invalid,
+            parsable?: yuga.Readable<Ids>,
             format?: string | readonly string[],
             locale?: string | boolean,
             strict?: boolean
-          ) => yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          ) => yuga.Yuga.Unchecked<Ids>;
         };
 
         Utils: {

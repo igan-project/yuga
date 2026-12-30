@@ -39,11 +39,11 @@ declare module "yugajs" {
           parseZone(parsable?: yugaType.Known<Ids>): yugaType.Yuga<Ids>;
           // NOTE: Text and the rest may not be a date.
           parseZone(
-            parsable?: yugaType.Parsable<Ids> | yugaType.Yuga.Invalid,
+            parsable?: yugaType.Readable<Ids>,
             format?: string | readonly string[],
             locale?: string | boolean,
             strict?: boolean
-          ): yugaType.Yuga<Ids> | yugaType.Yuga.Invalid;
+          ): yugaType.Yuga.Unchecked<Ids>;
         };
       };
     }

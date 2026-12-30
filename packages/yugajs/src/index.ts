@@ -1106,16 +1106,22 @@ declare namespace yuga {
   /**
    * The mark of every invalid type, in types only.
    */
-  export interface Unchecked {
+  export interface InvalidBrand {
     readonly [invalid]: true;
   }
 
   /**
+   * A value that may be valid or not. Each kind names its own: `Yuga.Unchecked`,
+   * `Duration.Unchecked` and so on.
+   */
+  export type OrInvalid<Value, Invalid> = Value | Invalid;
+
+  /**
    * The valid values of `T`, `Base` when it has none (`T` is an invalid type alone).
    */
-  export type ValidOf<T, Base = never> = [Exclude<T, Unchecked>] extends [never]
+  export type ValidOf<T, Base = never> = [Exclude<T, InvalidBrand>] extends [never]
     ? Base
-    : Exclude<T, Unchecked>;
+    : Exclude<T, InvalidBrand>;
 
   /**
    * What every value yuga creates has, valid or not (`Base` is its plain valid type). An addon's
@@ -1135,23 +1141,21 @@ declare namespace yuga {
     or<This, Fallback extends ValidOf<This, Base> | null>(
       this: This,
       fallback: Fallback
-    ): Exclude<This, Unchecked> | Fallback;
+    ): Exclude<This, InvalidBrand> | Fallback;
   }
 
   /**
    * `Valid` for an amount that is written in the code (`5`, a `const`, an object `as const`: `N` is
-   * its literal type), and `Valid | Invalid` for any `number`, which may be `NaN`. For creating a
-   * value from amounts (`yuga.duration`).
+   * its literal type), and `Unchecked` for any `number`, which may be `NaN`. For creating a value
+   * from amounts (`yuga.duration`).
    */
-  export type Written<N extends number, Valid, Invalid> = number extends N
-    ? Valid | Invalid
-    : Valid;
+  export type Written<N extends number, Valid, Unchecked> = number extends N ? Unchecked : Valid;
 
   /**
    * A value that can't be used as a valid one: `isValid()`, `or()` and `reason`. At run time it has
    * every member of a valid value, and they give what they always gave.
    */
-  export interface InvalidValue<Base, Reason extends string> extends Checkable<Base>, Unchecked {
+  export interface InvalidValue<Base, Reason extends string> extends Checkable<Base>, InvalidBrand {
     isValid(): this is never;
 
     /**
@@ -1268,7 +1272,7 @@ declare namespace yuga {
     add<U extends string>(
       value: number | bigint,
       unit: string extends U ? U : never
-    ): Yuga<Ids> | yuga.Yuga.Invalid;
+    ): yuga.Yuga.Unchecked<Ids>;
 
     /**
      * Subtracts an amount of a unit, `add` with the value negated.
@@ -1280,7 +1284,7 @@ declare namespace yuga {
     subtract<U extends string>(
       value: number | bigint,
       unit: string extends U ? U : never
-    ): Yuga<Ids> | yuga.Yuga.Invalid;
+    ): yuga.Yuga.Unchecked<Ids>;
 
     /**
      * Whether the instance is a date, not "Invalid Date". Only a value that may be invalid needs
@@ -1310,7 +1314,7 @@ declare namespace yuga {
     /**
      * A time zone from a `string` variable may be unknown, so the result may be invalid.
      */
-    tz(zone: string, keepLocalTime?: boolean): Yuga<Ids> | yuga.Yuga.Invalid;
+    tz(zone: string, keepLocalTime?: boolean): yuga.Yuga.Unchecked<Ids>;
 
     /**
      * The same moment in UTC, `tz("UTC")`.
@@ -1399,6 +1403,18 @@ declare namespace yuga {
 
   export namespace Yuga {
     /**
+     * A date that is valid or not, what reading gives: check it with `isValid()` or `or()`.
+     *
+     * @example
+     *   ```ts
+     *   function label(date: yuga.Yuga.Unchecked): string {
+     *     return date.or(null)?.toISOString() ?? "No date";
+     *   }
+     *   ```;
+     */
+    export type Unchecked<Ids extends string = never> = OrInvalid<yuga.Yuga<Ids>, Invalid>;
+
+    /**
      * Why a date is invalid: `"unknown-zone"` for an unknown time zone, `"unreadable"` for text or
      * a value that can't be read (a calendar that isn't read and a year past the range of dates
      * too), `"out-of-range"` for a number or a `Date` (`NaN` too) or a result past the range of
@@ -1444,12 +1460,16 @@ declare namespace yuga {
    *   `${date.format("YYYY")} ${length.toISOString()}`;
    *   ```
    */
-  export type Of<F extends { unix: (value: number) => yuga.Yuga | yuga.Yuga.Invalid }> = {
-    Yuga: Exclude<ReturnType<F["unix"]>, Unchecked>;
-    Duration: F extends { duration: (...args: never[]) => infer R } ? Exclude<R, Unchecked> : never;
-    Interval: F extends { interval: (...args: never[]) => infer R } ? Exclude<R, Unchecked> : never;
+  export type Of<F extends { unix: (value: number) => yuga.Yuga.Unchecked }> = {
+    Yuga: Exclude<ReturnType<F["unix"]>, InvalidBrand>;
+    Duration: F extends { duration: (...args: never[]) => infer R }
+      ? Exclude<R, InvalidBrand>
+      : never;
+    Interval: F extends { interval: (...args: never[]) => infer R }
+      ? Exclude<R, InvalidBrand>
+      : never;
     Recurrence: F extends { recurrence: (...args: never[]) => infer R }
-      ? Exclude<R, Unchecked>
+      ? Exclude<R, InvalidBrand>
       : never;
   };
 
@@ -1597,7 +1617,7 @@ declare namespace yuga {
      * Text, a number, a `Date`, `null` and the rest may not be a date. NOTE: Apart from the last
      * signature for `Array#map`, which gives an index where the options go.
      */
-    (parsable?: Parsable<Ids> | yuga.Yuga.Invalid): Yuga<Ids> | yuga.Yuga.Invalid;
+    (parsable?: yuga.Readable<Ids>): yuga.Yuga.Unchecked<Ids>;
     <Zone extends string>(
       parsable: Known<Ids> | undefined,
       options: Options<Ids> & { zone?: string extends Zone ? never : Zone | undefined }
@@ -1605,21 +1625,18 @@ declare namespace yuga {
     /**
      * Text, a number, a `Date`, `null` and the rest may not be a date.
      */
-    (
-      parsable?: Parsable<Ids> | yuga.Yuga.Invalid,
-      options?: Options<Ids>
-    ): Yuga<Ids> | yuga.Yuga.Invalid;
+    (parsable?: yuga.Readable<Ids>, options?: Options<Ids>): yuga.Yuga.Unchecked<Ids>;
 
     /**
      * Check if a value is an `Yuga` class.
      */
     // oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
-    isYuga(that: unknown): that is Yuga | yuga.Yuga.Invalid;
+    isYuga(that: unknown): that is yuga.Yuga.Unchecked;
 
     /**
      * Create a Yuga object from a Unix timestamp, 10 digits, seconds since the Unix Epoch.
      */
-    unix(value: number | bigint): Yuga<Ids> | yuga.Yuga.Invalid;
+    unix(value: number | bigint): yuga.Yuga.Unchecked<Ids>;
 
     /**
      * Create an instance in a time zone (Day.js's `dayjs.tz`): wall-clock values (strings without
@@ -1643,7 +1660,7 @@ declare namespace yuga {
       /**
        * Text and the rest may not be a date, and a zone from a `string` variable may be unknown.
        */
-      (parsable: Parsable<Ids> | yuga.Yuga.Invalid, zone?: string): Yuga<Ids> | yuga.Yuga.Invalid;
+      (parsable: yuga.Readable<Ids>, zone?: string): yuga.Yuga.Unchecked<Ids>;
       /**
        * The system's time zone id (`"America/New_York"`). It is read once, and the fields of
        * instances in the system's time zone come from it. Changing `TZ` at runtime isn't supported
@@ -1689,7 +1706,7 @@ declare namespace yuga {
     /**
      * Text, a number, a `Date`, `null` and the rest may not be a date.
      */
-    utc(parsable?: Parsable<Ids> | yuga.Yuga.Invalid): Yuga<Ids> | yuga.Yuga.Invalid;
+    utc(parsable?: yuga.Readable<Ids>): yuga.Yuga.Unchecked<Ids>;
 
     /**
      * Defines things globally, for every factory: `yuga.define({ locales: { pirate }, calendars: {
@@ -1845,6 +1862,12 @@ declare namespace yuga {
         ? Id
         : never
     : never;
+
+  /**
+   * What `yuga()` and the other readers take: `Parsable`, and a date that isn't checked yet.
+   * Methods of a date (`isBefore(other)`) take `Parsable` only.
+   */
+  export type Readable<Ids extends string = never> = Parsable<Ids> | yuga.Yuga.Invalid;
 
   /**
    * Every value `yuga()` can parse, see `yuga.$.parse` for how each is read.

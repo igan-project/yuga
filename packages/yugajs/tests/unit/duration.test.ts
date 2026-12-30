@@ -1170,7 +1170,7 @@ type BadInput = (typeof badInputs)[number];
  * Every way a duration input reaches a method of a duration (or `yuga.duration`).
  */
 const inputCallsOf = (
-  subject: Exclude<ReturnType<typeof yuga.duration>, yugaType.Unchecked>
+  subject: Exclude<ReturnType<typeof yuga.duration>, yugaType.InvalidBrand>
 ): ((value: BadInput) => void)[] => [
   (value) => yuga.duration(<never>value),
   (value) => yuga.duration(<never>value, "day"),
@@ -1183,7 +1183,7 @@ const inputCallsOf = (
  * Every way a string reaches a method of a duration (or `yuga.duration`).
  */
 const stringCallsOf = (
-  subject: Exclude<ReturnType<typeof yuga.duration>, yugaType.Unchecked>
+  subject: Exclude<ReturnType<typeof yuga.duration>, yugaType.InvalidBrand>
 ): ((value: BadInput) => void)[] => [
   (value) => yuga.duration(1, <never>value),
   (value) => yuga.duration("2020-01-01", <never>value),
@@ -1195,14 +1195,14 @@ const stringCallsOf = (
 ];
 
 const callsOf = (
-  subject: Exclude<ReturnType<typeof yuga.duration>, yugaType.Unchecked>
+  subject: Exclude<ReturnType<typeof yuga.duration>, yugaType.InvalidBrand>
 ): ((value: BadInput) => void)[] => [...inputCallsOf(subject), ...stringCallsOf(subject)];
 
 /**
  * The methods of a duration that take no argument, and `add` of it to a date.
  */
 const readsOf = (
-  subject: Exclude<ReturnType<typeof yuga.duration>, yugaType.Unchecked>
+  subject: Exclude<ReturnType<typeof yuga.duration>, yugaType.InvalidBrand>
 ): (() => void)[] => [
   () => subject.toTemporal(),
   () => subject.toISOString(),

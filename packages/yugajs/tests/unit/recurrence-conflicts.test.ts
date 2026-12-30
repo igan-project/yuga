@@ -130,7 +130,7 @@ yuga.define({
 });
 
 // NOTE: The types of this factory's rules, the plain ones are another factory's.
-type Rule = Exclude<ReturnType<typeof yuga.recurrence>, yugaType.Unchecked>;
+type Rule = Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>;
 type Pair = ReturnType<typeof yuga.recurrence.conflicts>[number];
 type Conflict = Omit<Pair, "a" | "b">;
 

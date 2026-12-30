@@ -172,7 +172,7 @@ declare module "yugajs" {
           every(
             unit: "second" | "minute" | "hour" | "day" | "week" | "month" | "year",
             options?: EveryOptions
-          ): Source<yuga.Yuga<Ids> | yuga.Yuga.Invalid, yuga.Yuga<Ids> | yuga.Yuga.Invalid>;
+          ): Source<yuga.Yuga.Unchecked<Ids>, yuga.Yuga.Unchecked<Ids>>;
         };
         // oxlint-disable-next-line typescript/no-empty-object-type
         Recurrence: "recurrence" extends Ids

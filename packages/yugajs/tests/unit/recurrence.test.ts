@@ -172,7 +172,7 @@ yuga.define({
 });
 
 // NOTE: The types of this factory's rules, the plain ones are another factory's.
-type Rule = Exclude<ReturnType<typeof yuga.recurrence>, yugaType.Unchecked>;
+type Rule = Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>;
 
 const paris = (input: string) => yuga.tz(input, "Europe/Paris");
 const iso = (list: readonly core.Yuga<"format">[]) =>
@@ -10014,7 +10014,7 @@ describe("a moment with microseconds or nanoseconds", () => {
 const dayStamps = (list: readonly core.Yuga[]) =>
   list.map((date) => date.toISOString().slice(0, 10));
 const queries = (
-  rule: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.Unchecked>,
+  rule: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>,
   limit: number
 ) => {
   const all = rule.all(limit);
@@ -10029,7 +10029,7 @@ const queries = (
   ]);
 };
 const listed = (
-  rule: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.Unchecked>,
+  rule: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>,
   limit: number
 ) => {
   const all = rule.all(limit);
@@ -10318,7 +10318,7 @@ describe("overrides a changed rule carries along", () => {
 const changedEvent = (lines: string) =>
   `BEGIN:VEVENT\nUID:a\nRECURRENCE-ID:20240102T090000Z\nDTSTART:20240102T090000Z\n${lines}\nEND:VEVENT`;
 const lengthAt = (
-  rule: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.Unchecked>,
+  rule: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>,
   date: yugaType.Parsable
 ) => rule.duration(date)?.toString() ?? null;
 
@@ -10781,7 +10781,7 @@ describe("changed occurrences through chains of zones", () => {
   });
 });
 
-type AnyRule = Exclude<ReturnType<typeof yuga.recurrence>, yugaType.Unchecked>;
+type AnyRule = Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>;
 
 const daysIn = (rule: AnyRule) => rule.all().map(({ day }) => day);
 const instantsOf = (rule: AnyRule) => rule.all().map((date) => date.toISOString());

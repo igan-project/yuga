@@ -150,7 +150,7 @@ declare module "yugajs" {
           preciseDiff(
             other: yuga.Parsable<Ids>,
             options?: yuga.PreciseDiffOptions
-          ): yuga.Duration<Ids> | yuga.Duration.Invalid;
+          ): yuga.Duration.Unchecked<Ids>;
 
           /**
            * `diff` with the `exact` option: Temporal's calendar arithmetic, Jan 31 to Feb 29 is

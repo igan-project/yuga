@@ -56,14 +56,12 @@ declare module "yugajs" {
             direction?: "round" | "ceil" | "floor"
           ): yuga.Yuga<Ids>;
           // NOTE: A unit from a `string` variable may be no unit.
-          round<U extends string>(
-            unit: string extends U ? U : never
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          round<U extends string>(unit: string extends U ? U : never): yuga.Yuga.Unchecked<Ids>;
           round<U extends string>(
             increment: number,
             unit: string extends U ? U : never,
             direction?: "round" | "ceil" | "floor"
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          ): yuga.Yuga.Unchecked<Ids>;
 
           /**
            * Rounds down to a unit, or to an increment of a unit (`floor(15, "minute")`), see
@@ -72,13 +70,11 @@ declare module "yugajs" {
            */
           floor(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
           floor(increment: number, unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
-          floor<U extends string>(
-            unit: string extends U ? U : never
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          floor<U extends string>(unit: string extends U ? U : never): yuga.Yuga.Unchecked<Ids>;
           floor<U extends string>(
             increment: number,
             unit: string extends U ? U : never
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          ): yuga.Yuga.Unchecked<Ids>;
 
           /**
            * Rounds up to a unit, or to an increment of a unit (`ceil(15, "minute")`), see `round`:
@@ -88,13 +84,11 @@ declare module "yugajs" {
            */
           ceil(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
           ceil(increment: number, unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
-          ceil<U extends string>(
-            unit: string extends U ? U : never
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          ceil<U extends string>(unit: string extends U ? U : never): yuga.Yuga.Unchecked<Ids>;
           ceil<U extends string>(
             increment: number,
             unit: string extends U ? U : never
-          ): yuga.Yuga<Ids> | yuga.Yuga.Invalid;
+          ): yuga.Yuga.Unchecked<Ids>;
         };
       };
     }

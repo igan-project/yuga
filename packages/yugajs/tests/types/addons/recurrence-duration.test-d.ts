@@ -7,7 +7,7 @@ import { recurrence } from "yugajs/addons/recurrence";
 const yuga = base.with(recurrence);
 
 const read = yuga.recurrence({ frequency: "day" });
-const rule = <Exclude<typeof read, yugaType.Unchecked>>read;
+const rule = <Exclude<typeof read, yugaType.InvalidBrand>>read;
 
 export const text: string | null = rule.duration();
 // @ts-expect-error not a duration without the duration addon

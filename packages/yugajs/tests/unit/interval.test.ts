@@ -3150,7 +3150,7 @@ const nightly = (options: object) =>
     { frequency: "daily", duration: "PT2H", ...options },
     yuga.tz("2024-05-15 23:00", "Europe/Paris")
   );
-const starts = (list: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.Unchecked>) =>
+const starts = (list: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>) =>
   list
     .intervals("2024-05-17T00:00+02:00", "2024-05-19T00:00+02:00")
     .map((item) => format(item.start));
@@ -3222,7 +3222,7 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should read an all-day rule's occurrences as days, an explicit duration wins", () => {
     const window = ["2024-03-29T00:00+01:00", "2024-04-05T00:00+02:00"] as const;
-    const pairs = (list: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.Unchecked>) =>
+    const pairs = (list: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>) =>
       list.intervals(...window).map((item) => [format(item.start), format(item.end)]);
 
     expect(pairs(allDays({}))).toEqual([
@@ -3488,7 +3488,7 @@ describe("Recurrence rules with durations (#302)", () => {
       for (const item of list) {
         expect(item.end.valueOf()).toBe(
           item.start
-            .add(<Exclude<ReturnType<typeof yuga.duration>, yugaType.Unchecked>>daily.duration())
+            .add(<Exclude<ReturnType<typeof yuga.duration>, yugaType.InvalidBrand>>daily.duration())
             .valueOf()
         );
       }
