@@ -2939,15 +2939,17 @@ describe("a date handed to where it may be written as text or JSON", () => {
   test.each([
     ["textContent", "el.textContent = dayjs();", "el.textContent = yuga().toUTCString();"],
     ["concat of a text", '"at ".concat(dayjs());', '"at ".concat(yuga().toUTCString());'],
-    [
-      "dateTime",
-      "export const C = () => <time dateTime={dayjs()} />;",
-      "<time dateTime={yuga().toUTCString()} />",
-    ],
   ])("%s surely writes text", (_, body, expected) => {
     const { output, reports } = run(`${header}${body}\n`, "file.tsx");
     expect(output).toContain(expected);
     expect(reports).toEqual([]);
+  });
+
+  test("dateTime gets a TODO, what Day.js wrote depends on React", () => {
+    const body = "export const C = () => <time dateTime={dayjs()} />;";
+    const { output, reports } = run(`${header}${body}\n`, "file.tsx");
+    expect(output).toContain("<time dateTime={yuga()} />");
+    expect(reports).toEqual([expect.stringContaining("React's version")]);
   });
 
   test("the dates of a yuga imported from yugajs are left", () => {

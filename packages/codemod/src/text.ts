@@ -436,8 +436,13 @@ export const rewriteText = (context: TextContext): void => {
       }
       const element: Loose = path.parent.node.name;
       // NOTE: The attribute of `<time>`, a component's prop of the name may be anything.
-      if (name.name === "dateTime" && /^[a-z]/.test(element.name ?? "")) {
-        written(path, value, "expression", value.expression);
+      const time = name.name === "dateTime" && /^[a-z]/.test(element.name ?? "");
+      if (time && values.possible(path, value.expression).date) {
+        flag(
+          path,
+          "date-text",
+          "what Day.js wrote here depends on React's version, the date's milliseconds or its toUTCString(): write the one you want."
+        );
       } else {
         untold(path);
       }
