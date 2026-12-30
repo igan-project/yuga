@@ -18,8 +18,9 @@ import { beforeAll, afterEach, describe, expect, it, onTestFinished, vi } from "
 import { inspect, packed, isNode } from "./helpers.js";
 import { durationInput, durationObject, wallClock } from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = core.with(duration, relativeTime, chronology, get, zoneNames);
+const yuga = valid(core.with(duration, relativeTime, chronology, get, zoneNames));
 dayjs.extend(dayjsDuration);
 dayjs.extend(dayjsRelativeTime);
 
@@ -30,7 +31,7 @@ const withThresholds = <T>(
   run: (custom: typeof yuga) => T
 ): T => {
   try {
-    return run(yuga.with([relativeTime, config]));
+    return run(valid(yuga.with([relativeTime, config])));
   } finally {
     core.with(relativeTime);
   }
@@ -673,7 +674,9 @@ describe("duration humanize options", () => {
     "Should write the counts of the word packs with numeric %s",
     async (numeric) => {
       const humanize = async (tag: string, iso: string) =>
-        (await packed(yuga, tag)).duration(iso).locale(tag).humanize({ withSuffix: true, numeric });
+        read((await packed(yuga.with(), tag)).duration(iso))
+          .locale(tag)
+          .humanize({ withSuffix: true, numeric });
 
       expect(await humanize("zh-TW", "P3D")).toBe("3 天後");
       // cspell:disable-next-line
@@ -688,7 +691,7 @@ describe("duration humanize options", () => {
     .each(["auto", "never"] as const)(
     "Should write Hausa's unit before the number without a suffix, numeric %s",
     (numeric) => {
-      const days = yuga.with(locales).duration("P14D").locale("ha");
+      const days = valid(yuga.with(locales)).duration("P14D").locale("ha");
 
       // cspell:disable
       expect(days.humanize({ round: false, numeric })).toBe("ranaku 14");
@@ -1162,7 +1165,9 @@ type BadInput = (typeof badInputs)[number];
 /**
  * Every way a duration input reaches a method of a duration (or `yuga.duration`).
  */
-const inputCallsOf = (subject: ReturnType<typeof yuga.duration>): ((value: BadInput) => void)[] => [
+const inputCallsOf = (
+  subject: Exclude<ReturnType<typeof yuga.duration>, yugaType.Unchecked>
+): ((value: BadInput) => void)[] => [
   (value) => yuga.duration(<never>value),
   (value) => yuga.duration(<never>value, "day"),
   (value) => subject.add(<never>value),
@@ -1174,7 +1179,7 @@ const inputCallsOf = (subject: ReturnType<typeof yuga.duration>): ((value: BadIn
  * Every way a string reaches a method of a duration (or `yuga.duration`).
  */
 const stringCallsOf = (
-  subject: ReturnType<typeof yuga.duration>
+  subject: Exclude<ReturnType<typeof yuga.duration>, yugaType.Unchecked>
 ): ((value: BadInput) => void)[] => [
   (value) => yuga.duration(1, <never>value),
   (value) => yuga.duration("2020-01-01", <never>value),
@@ -1185,15 +1190,16 @@ const stringCallsOf = (
   (value) => subject.format(<never>value),
 ];
 
-const callsOf = (subject: ReturnType<typeof yuga.duration>): ((value: BadInput) => void)[] => [
-  ...inputCallsOf(subject),
-  ...stringCallsOf(subject),
-];
+const callsOf = (
+  subject: Exclude<ReturnType<typeof yuga.duration>, yugaType.Unchecked>
+): ((value: BadInput) => void)[] => [...inputCallsOf(subject), ...stringCallsOf(subject)];
 
 /**
  * The methods of a duration that take no argument, and `add` of it to a date.
  */
-const readsOf = (subject: ReturnType<typeof yuga.duration>): (() => void)[] => [
+const readsOf = (
+  subject: Exclude<ReturnType<typeof yuga.duration>, yugaType.Unchecked>
+): (() => void)[] => [
   () => subject.toTemporal(),
   () => subject.toISOString(),
   () => subject.toJSON(),
@@ -1471,8 +1477,8 @@ describe("duration mutation gaps", () => {
 
 describe("duration isolation between factories", () => {
   it("gives each factory its own durations, still durations to every factory", () => {
-    const first = core.with([duration, <never>undefined]);
-    const second = core.with([duration, <never>undefined]);
+    const first = valid(core.with([duration, <never>undefined]));
+    const second = valid(core.with([duration, <never>undefined]));
     const made = first.duration(90_000);
 
     expect(second.isDuration(made)).toBe(true);
@@ -1483,8 +1489,8 @@ describe("duration isolation between factories", () => {
   });
 
   it("does not move what one factory adds to its durations to another", () => {
-    const first = core.with(duration, chronology);
-    const second = core.with(duration, relativeTime);
+    const first = valid(core.with(duration, chronology));
+    const second = valid(core.with(duration, relativeTime));
 
     (<Record<string, () => string>>first.duration(1).constructor.prototype)["extra"] = () =>
       "first";
@@ -1497,8 +1503,8 @@ describe("duration isolation between factories", () => {
 });
 
 describe("durations across factories", () => {
-  const first = core.with(duration);
-  const second = core.with([duration, <never>undefined]);
+  const first = valid(core.with(duration));
+  const second = valid(core.with([duration, <never>undefined]));
 
   it("should move an instance by a duration of another factory like by its own months", () => {
     const date = second("2024-01-31T10:00:00Z", { utc: true });
@@ -1535,8 +1541,8 @@ describe("durations across factories", () => {
 });
 
 describe("durations as data", () => {
-  const first = core.with(duration);
-  const second = core.with([duration, <never>undefined]);
+  const first = valid(core.with(duration));
+  const second = valid(core.with([duration, <never>undefined]));
 
   it("should be cloned by structuredClone", () => {
     const value = first.duration({ months: 1, hours: 2 });
@@ -1634,7 +1640,7 @@ describe("invalid durations (#495)", () => {
   });
 
   it("Should humanize a rounding that isn't finite as invalid, a valid duration (#495)", () => {
-    const custom = core.with(duration, [relativeTime, { rounding: () => Infinity }]);
+    const custom = valid(core.with(duration, [relativeTime, { rounding: () => Infinity }]));
     const value = custom.duration(1000);
 
     expect(value.isValid()).toBe(true);
@@ -1683,7 +1689,7 @@ describe("invalid durations (#495)", () => {
   });
 
   it("Should give an invalid date for a duration of another factory that is invalid", () => {
-    const other = core.with([duration, <never>undefined]).duration("x");
+    const other = read(core.with([duration, <never>undefined]).duration("x"));
 
     expect(yuga("2024-01-31T10:00:00Z").add(other).isValid()).toBe(false);
   });
@@ -1697,7 +1703,7 @@ describe("invalid durations (#495)", () => {
 
     expect(() => {
       for (const make of unreadable) {
-        const invalid = make[1]();
+        const invalid = read(make[1]());
 
         invalid.isValid();
         invalid.toISOString();
@@ -1713,7 +1719,7 @@ describe("word packs of relative words in humanize (#444)", () => {
   it.skipIf(Intl.RelativeTimeFormat.supportedLocalesOf("nn").length === 0)(
     "should write CLDR's words of Nynorsk's days",
     async () => {
-      const nn = await packed(yuga, "nn");
+      const nn = valid(await packed(yuga.with(), "nn"));
 
       expect(nn.duration("P3D").locale("nn").humanize(true)).toBe("om 3 døgn");
       expect(nn.duration("P3D").locale("nn").humanize()).toBe("3 døgn");
@@ -1739,7 +1745,7 @@ describe("Duration addon without setters", () => {
 
 // NOTE: Node only, `vi.resetModules` loads no second copy in browser mode.
 describe.runIf(isNode)("durations of another copy of yugajs", () => {
-  const here = core.with(duration);
+  const here = valid(core.with(duration));
   let there: typeof here;
 
   beforeAll(async () => {
@@ -1749,7 +1755,7 @@ describe.runIf(isNode)("durations of another copy of yugajs", () => {
       import("@/addons/duration/index.js"),
     ]);
 
-    there = otherCore.with(otherDuration);
+    there = valid(otherCore.with(otherDuration));
     vi.resetModules();
   });
 
@@ -1790,7 +1796,7 @@ describe.runIf(isNode)("durations of another copy of yugajs", () => {
 });
 
 describe("duration toString", () => {
-  const factory = core.with(duration);
+  const factory = valid(core.with(duration));
 
   it("should print toISOString in String and template literals, numbers unchanged", () => {
     const value = factory.duration({ days: 1, hours: 2 });
@@ -1950,7 +1956,7 @@ describe("toTemporal without Temporal", () => {
 });
 
 describe("durations under a millisecond", () => {
-  const nano = core.with(duration);
+  const nano = valid(core.with(duration));
 
   it("should move a date the same way forward and back", () => {
     const date = nano.utc(0);
@@ -1971,7 +1977,7 @@ describe("durations under a millisecond", () => {
 });
 
 describe("totals and arithmetic under a millisecond", () => {
-  const nano = core.with(duration);
+  const nano = valid(core.with(duration));
 
   it("should total them as Temporal", () => {
     for (const sign of [1, -1]) {
@@ -1996,7 +2002,7 @@ describe("totals and arithmetic under a millisecond", () => {
 });
 
 describe("toISOString and arithmetic under a millisecond", () => {
-  const nano = core.with(duration);
+  const nano = valid(core.with(duration));
 
   it("should write what it was given, as Temporal", () => {
     expect(nano.duration(1.5).toISOString()).toBe("PT0.0015S");
@@ -2033,7 +2039,7 @@ describe("toISOString and arithmetic under a millisecond", () => {
 });
 
 describe("nanoseconds of a long duration", () => {
-  const nano = core.with(duration);
+  const nano = valid(core.with(duration));
   const year = nano.duration({ years: 1 });
 
   it("should stay through add, clone and locale", () => {
@@ -2069,14 +2075,14 @@ describe("nanoseconds of a long duration", () => {
 
 describe("a date moved by a duration with a fraction of a millisecond", () => {
   it("should move by it", () => {
-    const nano = core.with(duration);
+    const nano = valid(core.with(duration));
 
     expect(nano.utc(0).add(nano.duration(1.5)).toISOString()).toBe("1970-01-01T00:00:00.0015Z");
   });
 });
 
 describe("the nanoseconds of a duration of any length", () => {
-  const nano = core.with(duration);
+  const nano = valid(core.with(duration));
   const long = nano.duration("P1000DT0.000000001S");
 
   it("should stay when long amounts cancel", () => {
@@ -2136,7 +2142,7 @@ const apart = (value: bigint): [number, number] => [
 ];
 
 describe("durations against bigint nanoseconds", () => {
-  const nano = core.with(duration, conversions);
+  const nano = valid(core.with(duration, conversions));
   const msPerDay = 86_400_000n;
   // NOTE: The fixed lengths of the parts of a duration, in nanoseconds.
   const sizes: Record<string, bigint> = {
@@ -2257,7 +2263,7 @@ describe("durations against bigint nanoseconds", () => {
 });
 
 describe("nanoseconds added to a number with a fraction", () => {
-  const exact = core.with(duration);
+  const exact = valid(core.with(duration));
 
   it("should keep them from either side", () => {
     // NOTE: 116 days, a number of milliseconds doesn't hold its nanoseconds.
@@ -2271,7 +2277,7 @@ describe("nanoseconds added to a number with a fraction", () => {
 });
 
 describe("microseconds and nanoseconds of every kind of input", () => {
-  const exact = core.with(duration).duration;
+  const exact = valid(core.with(duration)).duration;
   const inputs = [
     0,
     5,
@@ -2321,7 +2327,7 @@ describe("microseconds and nanoseconds of every kind of input", () => {
 });
 
 describe("half nanoseconds of durations", () => {
-  const exact = core.with(duration);
+  const exact = valid(core.with(duration));
 
   it("should round away from zero", () => {
     for (const sign of [1, -1]) {
@@ -2376,5 +2382,62 @@ describe("duration fields", () => {
     for (const name of [...names, "localeName"])
       expect(() => Object.assign(one, { [name]: 2 })).toThrow(TypeError);
     expect(one.asDays()).toBe(1);
+  });
+});
+
+describe("Invalid durations", () => {
+  const factory = core.with(duration);
+  type Made = yugaType.Duration<"duration"> | yugaType.Duration.Invalid;
+  const long = 9e307;
+  const invalid: [string, () => Made, yugaType.Duration.Reason][] = [
+    ["text that isn't a duration", () => factory.duration("nope"), "unreadable"],
+    ["NaN", () => factory.duration(Number.NaN), "unreadable"],
+    ["a part that is NaN", () => factory.duration({ days: Number.NaN }), "unreadable"],
+    ["an unknown unit", () => factory.duration(1, <never>"dayz"), "unreadable"],
+    ["an infinite number", () => factory.duration(Infinity), "out-of-range"],
+    ["too many of a unit", () => factory.duration(long, "year"), "out-of-range"],
+    ["an object too large", () => factory.duration({ years: long }), "out-of-range"],
+    ["text too large", () => factory.duration(`P${"9".repeat(400)}Y`), "out-of-range"],
+    ["adding too much", () => factory.duration(1e308).add(1e308), "out-of-range"],
+    ["adding too many of a unit", () => factory.duration(1).add(long, "year"), "out-of-range"],
+    ["adding unreadable text", () => factory.duration(1).add("nope"), "unreadable"],
+    ["adding NaN", () => factory.duration(1).subtract(Number.NaN, "day"), "unreadable"],
+  ];
+  const reasonOf = (value: unknown) => (<yugaType.Duration.Invalid>value).reason;
+
+  it.each(invalid)("should say why: %s", (_, make, reason) => {
+    const made = make();
+
+    expect(made.isValid()).toBe(false);
+    expect(reasonOf(made)).toBe(reason);
+  });
+
+  it.each(invalid)("should keep the reason through the methods: %s", (_, make, reason) => {
+    const made = <yugaType.Duration<"duration">>(<unknown>make());
+    const results = [
+      made.clone(),
+      made.add(1, "day"),
+      made.add(Infinity),
+      made.subtract({ hours: 1 }),
+      made.locale("fr"),
+      factory.duration(made),
+      factory.duration(1).add(made),
+    ];
+
+    for (const result of results) expect(reasonOf(result)).toBe(reason);
+  });
+
+  it("should have no reason on a valid duration", () => {
+    expect(reasonOf(factory.duration(1))).toBeNull();
+  });
+
+  it("should give the duration or the fallback", () => {
+    const length = factory.duration(1);
+    const fallback = factory.duration(2);
+    const unreadable = factory.duration("nope");
+
+    expect(length.or(fallback)).toBe(length);
+    expect(unreadable.or(fallback)).toBe(fallback);
+    expect(unreadable.or(null)).toBeNull();
   });
 });

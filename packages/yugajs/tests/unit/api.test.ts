@@ -34,8 +34,9 @@ import {
   vi,
 } from "vitest";
 import { utcOffsetOf, isNode } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = base.with(customParseFormat, inputs, diff, locales, bounds, conversions, weeks);
+const yuga = valid(base.with(customParseFormat, inputs, diff, locales, bounds, conversions, weeks));
 
 // NOTE: `customParseFormat` is the Day.js plugin yuga's format parsing follows.
 dayjs.extend(customParseFormatPlugin);
@@ -156,7 +157,7 @@ describe("Factory", () => {
     });
 
     it("should create unix timestamps in the locale of the factory", async () => {
-      expect((await yuga.locale("fr")).unix(1715767230).localeName).toBe("fr");
+      expect(read((await yuga.locale("fr")).unix(1715767230)).localeName).toBe("fr");
       expect(yuga.unix(1715767230).localeName).toBe("en");
     });
   });
@@ -306,8 +307,8 @@ describe("augment", () => {
       { quiet: true }
     );
     expect([...new Set(calls)]).toEqual([1, 2, 3]);
-    expect(root("2024-05-15T10:00:00Z", { utc: true }).daysInMonth).toBe(1031);
-    expect(child("2024-05-15T10:00:00Z", { utc: true }).daysInMonth).toBe(1031);
+    expect(read(root("2024-05-15T10:00:00Z", { utc: true })).daysInMonth).toBe(1031);
+    expect(read(child("2024-05-15T10:00:00Z", { utc: true })).daysInMonth).toBe(1031);
   });
 
   it.runIf(isNode)(
@@ -596,11 +597,13 @@ describe("with", () => {
     const counting = defineAddon<undefined>((_, Class) => {
       const { add } = Class.prototype;
 
-      Class.prototype.add = function (this: yugaType.Yuga, ...args: Parameters<typeof add>) {
-        calls.push("add");
+      Class.prototype.add = <typeof add>(
+        function (this: yugaType.Yuga, ...args: Parameters<typeof add>) {
+          calls.push("add");
 
-        return add.apply(this, args);
-      };
+          return add.apply(this, args);
+        }
+      );
     });
     const once = base.with(counting, inputs, duration);
     const chained = base.with(counting).with(isLeapYear).with(inputs).with(duration).with(isDST);
@@ -1186,7 +1189,7 @@ describe("Time zones", () => {
       "2024-03-31T01:00:00Z",
       "2024-11-03T06:30:00Z",
     ]) {
-      const instance = yuga(iso).tz(zone);
+      const instance = read(yuga(iso).tz(zone));
       const expected = Temporal.Instant.from(iso).toZonedDateTimeISO(zone);
 
       expect(+instance).toBe(expected.epochMilliseconds);
@@ -1202,7 +1205,7 @@ describe("Time zones", () => {
   });
 
   it.each(zones)("should keep the local time converting to %s", (zone) => {
-    const instance = yuga("2024-05-15 10:20").tz(zone, true);
+    const instance = read(yuga("2024-05-15 10:20").tz(zone, true));
     const expected = Temporal.PlainDateTime.from("2024-05-15T10:20").toZonedDateTime(zone);
 
     expect(+instance).toBe(expected.epochMilliseconds);
@@ -1483,7 +1486,7 @@ describe("combining factories", () => {
     const both = a.with(b);
 
     expect(both("2024-05-15").isLeapYear()).toBe(true);
-    expect(both("2024-05-15", { utc: true }).isDST()).toBe(false);
+    expect(read(both("2024-05-15", { utc: true })).isDST()).toBe(false);
     expect(Object.keys(Object.getPrototypeOf(both("2024-05-15")))).toEqual(
       Object.keys(Object.getPrototypeOf(a.with(isDST)("2024-05-15")))
     );
@@ -1515,7 +1518,7 @@ describe("combining factories", () => {
     const both = base.with(isLeapYear).with(base.with(isDST), minMax, [relativeTime, ceil]);
 
     expect(both("2024-05-15").isLeapYear()).toBe(true);
-    expect(both("2024-05-15", { utc: true }).isDST()).toBe(false);
+    expect(read(both("2024-05-15", { utc: true })).isDST()).toBe(false);
     expect(both.min).toBeTypeOf("function");
     expect(from(both)).toBe("2 hours ago");
   });
@@ -1544,7 +1547,7 @@ describe("combining factories", () => {
 
   it("with(factory) takes a factory made from a factory made from a factory", () => {
     const deep = base.with(isLeapYear).with(isDST).with(minMax);
-    const day = base.with(deep)("2024-05-15", { utc: true });
+    const day = read(base.with(deep)("2024-05-15", { utc: true }));
 
     expect(day.isLeapYear()).toBe(true);
     expect(day.isDST()).toBe(false);
@@ -1616,7 +1619,7 @@ describe("combining factories and configs", () => {
 
 describe("options of a factory call", () => {
   it("honours options on a prototype", () => {
-    expect(base("2024-05-15T10:00:00Z", Object.create({ utc: true })).offset).toBe("+00:00");
+    expect(read(base("2024-05-15T10:00:00Z", Object.create({ utc: true }))).offset).toBe("+00:00");
   });
 });
 
@@ -1653,5 +1656,74 @@ describe("Mistakes a factory reports", () => {
     for (const entries of [[formatAddon, {}], [{}], [[{}, 1]], [undefined, formatAddon]])
       // @ts-expect-error entries the types refuse
       expect(() => base.with(...entries)).toThrow("with([addon, config])");
+  });
+});
+
+describe("Invalid dates", () => {
+  const value = read;
+  const invalid: [string, () => yugaType.Yuga | yugaType.Yuga.Invalid, yugaType.Yuga.Reason][] = [
+    ["text that isn't a date", () => base("nope"), "unreadable"],
+    ["a day the month doesn't have", () => base("2024-02-30"), "unreadable"],
+    ["null", () => base(null), "unreadable"],
+    ["NaN", () => base(Number.NaN), "unreadable"],
+    ["an invalid Date", () => base(new Date(Number.NaN)), "unreadable"],
+    ["a number past the range", () => base(8.64e15 + 1), "out-of-range"],
+    ["an infinite number", () => base.utc(Infinity), "out-of-range"],
+    ["Unix seconds past the range", () => base.unix(1e13), "out-of-range"],
+    ["Unix seconds that are no number", () => base.unix(Number.NaN), "unreadable"],
+    ["text past the range", () => base("+300000-01-01"), "out-of-range"],
+    ["text in UTC past the range", () => base("+275760-09-14T00:00:00Z"), "out-of-range"],
+    ["adding past the range", () => base(8.64e15).add(1, "day"), "out-of-range"],
+    ["subtracting past the range", () => base(0).subtract(1e9, "year"), "out-of-range"],
+    ["adding milliseconds past the range", () => base(8.64e15).add(1), "out-of-range"],
+    ["adding nanoseconds past the range", () => base(8.64e15).add(1, "ns"), "out-of-range"],
+    ["adding NaN", () => base(0).add(Number.NaN, "day"), "unreadable"],
+    ["adding an unknown unit", () => base(0).add(1, <never>"dayz"), "unreadable"],
+    ["an unknown time zone", () => base(0).tz("Mars/Olympus"), "unknown-zone"],
+    ["a zone option", () => base("2024-05-15", { zone: "Mars/Olympus" }), "unknown-zone"],
+    ["yuga.tz", () => base.tz("2024-05-15", "Mars/Olympus"), "unknown-zone"],
+    ["another calendar", () => base("2024-05-15[u-ca=hebrew]"), "unknown-calendar"],
+  ];
+
+  it.each(invalid)("should say why: %s", (_, make, reason) => {
+    const date = value(make());
+
+    expect(date.isValid()).toBe(false);
+    expect((<yugaType.Yuga.Invalid>(<unknown>date)).reason).toBe(reason);
+  });
+
+  it.each(invalid)("should keep the reason through the methods: %s", (_, make, reason) => {
+    const date = value(make());
+    const results = [
+      date.clone(),
+      date.add(1, "day"),
+      date.subtract(1, "ns"),
+      date.tz("Asia/Tokyo"),
+      date.tz("Mars/Olympus"),
+      date.utc(),
+      date.local(true),
+      base(date),
+      base.utc(date),
+      base.with(locales)(date).locale("fr"),
+    ];
+
+    for (const result of results) {
+      expect((<yugaType.Yuga.Invalid>(<unknown>result)).reason).toBe(reason);
+    }
+  });
+
+  it("should have no reason on a valid date", () => {
+    expect((<{ reason: unknown }>(<unknown>base(0))).reason).toBeNull();
+  });
+
+  it("should give the date or the fallback", () => {
+    const date = base(0);
+    const fallback = base(1);
+    const invalidDate = value(base("nope"));
+
+    expect(date.or(fallback)).toBe(date);
+    expect(date.or(null)).toBe(date);
+    expect(invalidDate.or(fallback)).toBe(fallback);
+    expect(invalidDate.or(null)).toBeNull();
   });
 });

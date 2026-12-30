@@ -12,6 +12,7 @@ import { defineAddon, yuga as root, type Addon, type yuga as yugaType } from "@/
 
 import { duration } from "@/addons/duration/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { read } from "../shared/valid.js";
 
 const names = [
   "inputs",
@@ -458,7 +459,7 @@ describe("yuga.$.hook", () => {
       const instance = yuga("٢٠٢٤/٠٥/١٥", { locale: "hooks" });
 
       expect(instance.valueOf()).toBe(new Date(2024, 4, 15).getTime());
-      expect(instance.format("YYYY-MM-DD")).toBe("٢٠٢٤/٠٥/١٥");
+      expect(read(instance).format("YYYY-MM-DD")).toBe("٢٠٢٤/٠٥/١٥");
       expect(yuga("2024/05/16 10:20").format("YYYY-MM-DD HH:mm")).toBe("2024/05/16 10:20");
     }
   );

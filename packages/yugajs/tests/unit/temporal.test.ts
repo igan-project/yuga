@@ -19,19 +19,22 @@ import * as fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { utcOffsetOf } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = base.with(
-  bounds,
-  customParseFormat,
-  inputs,
-  diff,
-  locales,
-  preciseDiff,
-  zoneNames,
-  get,
-  setters,
-  conversions,
-  weeks
+const yuga = valid(
+  base.with(
+    bounds,
+    customParseFormat,
+    inputs,
+    diff,
+    locales,
+    preciseDiff,
+    zoneNames,
+    get,
+    setters,
+    conversions,
+    weeks
+  )
 );
 // NOTE: The class of the factory's instances, the root class has none of its addons.
 const Yuga = <Types.YugaClass>yuga().constructor;
@@ -125,7 +128,11 @@ const roundTrips = (epoch: number, zone: string) => {
 const convertsTo = (epoch: number, zone: string) => {
   const expected = at(epoch, zone);
 
-  for (const instance of [yuga(epoch).tz(zone), yuga.tz(epoch, zone), yuga(epoch, { zone })]) {
+  for (const instance of [
+    read(yuga(epoch).tz(zone)),
+    read(yuga.tz(epoch, zone)),
+    read(yuga(epoch, { zone })),
+  ]) {
     expect(instance.$e).toBe(epoch);
     expect(instance.$z).toBe(expected.timeZoneId);
     expect(instance.timeZoneId).toBe(expected.timeZoneId);
@@ -793,7 +800,7 @@ describe("Time zone conversions", () => {
 
     for (const zone of ["Mars/Olympus_Mons", "America/Nowhere", "+25:00", "EST5EDT6", ""]) {
       expect(instance.tz(zone).isValid()).toBe(false);
-      expect(instance.tz(zone).$z).toBe("Asia/Tokyo");
+      expect(read(instance.tz(zone)).$z).toBe("Asia/Tokyo");
       expect(instance.tz(zone, true).isValid()).toBe(false);
       expect(yuga.tz("2024-05-15", zone).isValid()).toBe(false);
       expect(yuga.tz("2024-05-15", "YYYY-MM-DD", zone).isValid()).toBe(false);

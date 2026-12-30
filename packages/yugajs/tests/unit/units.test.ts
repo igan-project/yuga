@@ -19,17 +19,10 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = base.with(
-  bounds,
-  customParseFormat,
-  inputs,
-  diff,
-  locales,
-  get,
-  setters,
-  weeks,
-  conversions
+const yuga = valid(
+  base.with(bounds, customParseFormat, inputs, diff, locales, get, setters, weeks, conversions)
 );
 
 dayjs.extend(isoWeek);
@@ -799,7 +792,7 @@ describe("Ends of the range", () => {
     [-8.64e15, "America/New_York"],
     [-8.64e15, "UTC"],
   ])("should read the fields of %d in %s the same as Temporal", (epoch, zone) => {
-    const instance = yuga(epoch).tz(zone);
+    const instance = read(yuga(epoch).tz(zone));
     const temporal = instance.toTemporal();
 
     expect(instance.isValid()).toBe(true);

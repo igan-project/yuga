@@ -14,8 +14,9 @@ import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = base.with(bounds, format, locales, setters, weeks);
+const yuga = valid(base.with(bounds, format, locales, setters, weeks));
 
 const zoned = (wall: string, zone: string) =>
   yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));
@@ -1162,7 +1163,7 @@ describe("Manipulate", () => {
       ],
       { numRuns: 3000 }
     )("should be within the bounds of the unit", (epoch, that, zone, unit) => {
-      const instance = zone ? yuga(epoch).tz(zone) : yuga(epoch);
+      const instance = read(zone ? yuga(epoch).tz(zone) : yuga(epoch));
       const start = +instance.startOf(unit);
       const end = +instance.endOf(unit);
 
@@ -1261,8 +1262,8 @@ describe("Fractions below a millisecond", () => {
             date.subtract(-amount, unit),
             date.add({ [plural]: amount }),
             date.subtract({ [plural]: -amount }),
-            date.add(factory.duration(amount, unit)),
-            date.add(factory.duration({ [plural]: amount })),
+            date.add(read(factory.duration(amount, unit))),
+            date.add(read(factory.duration({ [plural]: amount }))),
           ];
 
           expect(

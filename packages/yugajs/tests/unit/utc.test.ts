@@ -10,8 +10,9 @@ import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
 import { describe, expect, it, vi } from "vitest";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = base.with(customParseFormat, diff, locales, bounds, setters);
+const yuga = valid(base.with(customParseFormat, diff, locales, bounds, setters));
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -190,7 +191,7 @@ describe("UTC and time zones", () => {
         "Etc/Greenwich",
         "Greenwich",
       ]) {
-        const instance = yuga("2024-05-15T10:20:30Z").tz(zone);
+        const instance = read(yuga("2024-05-15T10:20:30Z").tz(zone));
 
         expect(instance.isUTC()).toBe(true);
         expect(instance.timeZoneId).toBe("UTC");
@@ -253,8 +254,10 @@ describe("UTC and time zones", () => {
       expect(tokyo("2024-05-15 10:00").format()).toBe("2024-05-15T10:00:00+09:00");
       expect(tokyo(0).timeZoneId).toBe("Asia/Tokyo");
       expect(tokyo.tz("2024-05-15 10:00").timeZoneId).toBe("Asia/Tokyo");
-      expect(tokyo("2024-05-15 10:00", { utc: true }).timeZoneId).toBe("UTC");
-      expect(tokyo("2024-05-15 10:00", { zone: "Europe/Paris" }).timeZoneId).toBe("Europe/Paris");
+      expect(read(tokyo("2024-05-15 10:00", { utc: true })).timeZoneId).toBe("UTC");
+      expect(read(tokyo("2024-05-15 10:00", { zone: "Europe/Paris" })).timeZoneId).toBe(
+        "Europe/Paris"
+      );
     });
 
     it("should compare parsables in the default time zone", () => {

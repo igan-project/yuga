@@ -13,8 +13,9 @@ import "moment/locale/es.js";
 import "moment/locale/fr.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { utcOffsetOf, checkRatio, useSystemZone } from "./helpers.js";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(locales, customParseFormat, inputs, lenientParse);
+const yuga = valid(base.with(locales, customParseFormat, inputs, lenientParse));
 // NOTE: The class of the factory's instances, the root class has none of its addons.
 const Yuga = <Types.YugaClass>yuga().constructor;
 

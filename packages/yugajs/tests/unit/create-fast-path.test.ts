@@ -2,6 +2,7 @@ import { bounds } from "@/addons/bounds/index.js";
 import { iso } from "@/addons/iso/index.js";
 import { defineAddon, yuga } from "@/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { read } from "../shared/valid.js";
 
 /**
  * `yuga(number)`, `yuga(Date)`, `yuga()`, `yuga.unix` and `isBefore(Date)` skip the config object
@@ -24,7 +25,7 @@ describe("creating from a number, a Date or nothing", () => {
     ["a number", (factory) => factory(1.7e12)],
     ["a Date", (factory) => factory(new Date(1.7e12))],
     ["nothing", (factory) => factory()],
-    ["unix seconds", (factory) => factory.unix(1.7e9)],
+    ["unix seconds", (factory) => read(factory.unix(1.7e9))],
   ];
 
   it.each(creators)("%s is in the default time zone", (_, create) => {
@@ -71,7 +72,7 @@ describe("creating from a number, a Date or nothing", () => {
     expect(zoneOf).toHaveBeenCalledTimes(1);
     // NOTE: `utc` and a `zone` of the config come first.
     expect(factory.utc("2024-05-15 10:20").offset).toBe("+00:00");
-    expect(factory("2024-05-15 10:20", { zone: "Europe/Paris" }).offset).toBe("+02:00");
+    expect(read(factory("2024-05-15 10:20", { zone: "Europe/Paris" })).offset).toBe("+02:00");
     expect(zoneOf).toHaveBeenCalledTimes(1);
   });
 

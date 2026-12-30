@@ -11,8 +11,9 @@ import weekOfYear from "dayjs/plugin/weekOfYear.js";
 import moment from "moment";
 import "moment/locale/fr.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(formatAddon, localesAddon, customParseFormat);
+const yuga = valid(base.with(formatAddon, localesAddon, customParseFormat));
 
 dayjs.extend(customParseFormatPlugin);
 dayjs.extend(weekOfYear);
