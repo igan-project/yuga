@@ -40,6 +40,7 @@ export { minMax } from "./min-max/index.js";
 export { observable } from "./observable/index.js";
 export { parseFormat } from "./parse-format/index.js";
 export { parseZone } from "./parse-zone/index.js";
+export { plain } from "./plain/index.js";
 export { preParsePostFormat } from "./pre-parse-post-format/index.js";
 export { preciseDiff } from "./precise-diff/index.js";
 export { recurrence } from "./recurrence/index.js";
