@@ -11,6 +11,7 @@ import weekOfYear from "dayjs/plugin/weekOfYear.js";
 import weekYear from "dayjs/plugin/weekYear.js";
 import "dayjs/locale/en-gb.js";
 import { describe, expect, it } from "vitest";
+import { valid } from "../shared/valid.js";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -19,7 +20,7 @@ dayjs.extend(weekOfYear);
 dayjs.extend(weekYear);
 dayjs.extend(advancedFormatPlugin);
 // NOTE: `w` and `W` (Day.js's `weekOfYear` and `isoWeek` plugins).
-const yuga = base.with(advancedFormat, weeks, locales);
+const yuga = valid(base.with(advancedFormat, weeks, locales));
 
 let names = 0;
 

@@ -6,8 +6,9 @@ import { yuga as base } from "@/index.js";
 import moment from "moment";
 import { describe, expect, it } from "vitest";
 import { useSystemZone, utcOffsetOf } from "./helpers.js";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(bounds, diff, locales, zoneNames);
+const yuga = valid(base.with(bounds, diff, locales, zoneNames));
 
 /**
  * Compares yuga against Moment where yuga follows Moment or goes beyond Day.js core (quarters, ISO

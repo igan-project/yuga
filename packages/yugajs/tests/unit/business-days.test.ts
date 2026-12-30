@@ -15,6 +15,7 @@ import momentBusinessDays from "moment-business-days/index.js?raw";
 import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import * as arb from "./arbitraries.js";
 import { isNode, useSystemZone } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
 // NOTE: moment-business-days is a script that `require`s Moment.js (and its `module`). In a browser,
 // the `moment` Vite serves has no `fn` for that `require` to find, so the script is run here with
@@ -27,13 +28,15 @@ type Instance = yugaType.Yuga<"businessDays">;
 type Formatted = yugaType.Yuga<"businessDays" | "format">;
 type Locale = yugaType.Locale<"businessDays">;
 
-const configured = base.with([
-  businessDays,
-  {
-    holidays: ["2024-12-25", base.tz("2024-12-26T23:30", "Asia/Tokyo")],
-  },
-]);
-const yuga = configured.with(diff, locales, format);
+const configured = valid(
+  base.with([
+    businessDays,
+    {
+      holidays: ["2024-12-25", read(base.tz("2024-12-26T23:30", "Asia/Tokyo"))],
+    },
+  ])
+);
+const yuga = valid(configured.with(diff, locales, format));
 
 let names = 0;
 
@@ -854,7 +857,7 @@ describe("The month in a zone that skipped a day, and weeks", () => {
 });
 
 describe("never throws", () => {
-  const chronologic = configured.with(chronology);
+  const chronologic = valid(configured.with(chronology));
 
   it("should end at the ends of the range", () => {
     const first = chronologic(-8.64e15).tz("America/New_York");
@@ -933,8 +936,8 @@ describe.runIf(isNode)("The calendar day in a system time zone with an offset", 
 });
 
 describe("business days with instances of another factory", () => {
-  const first = base.with(businessDays, format);
-  const second = base.with(businessDays).with([format, <never>undefined]);
+  const first = valid(base.with(businessDays, format));
+  const second = valid(base.with(businessDays).with([format, <never>undefined]));
 
   it("counts the days to an instance of another factory and returns its own instances", () => {
     const friday = first("2024-05-03T10:00");
@@ -950,7 +953,7 @@ describe("business days with instances of another factory", () => {
 
   it("reads holidays that are instances of another factory", () => {
     const holiday = second("2024-05-06T00:00");
-    const calendar = base.with(format).with([businessDays, { holidays: [holiday] }]);
+    const calendar = valid(base.with(format).with([businessDays, { holidays: [holiday] }]));
     const next = calendar("2024-05-03T10:00").businessAdd(1);
 
     expect(next.format("YYYY-MM-DD")).toBe("2024-05-07");
@@ -977,7 +980,7 @@ describe("a pack's parent in an older ICU", () => {
           .with(olderBusinessDays)
           .locale("en-KI", [parentPack("ar-EG", "en-KI")]);
 
-        expect(factory.utc("2024-03-01").isBusinessDay()).toBe(false);
+        expect(read(factory.utc("2024-03-01")).isBusinessDay()).toBe(false);
       });
     } finally {
       if (original) Object.defineProperty(Intl.Locale.prototype, "getWeekInfo", original);
@@ -1010,7 +1013,7 @@ const onOlderEngine = async (
     const { yuga: fresh } = await import("@/index.js");
     const addon = await import("@/addons/business-days/index.js");
 
-    read(fresh.with(addon.businessDays), warn);
+    read(valid(fresh.with(addon.businessDays)), warn);
   } finally {
     for (const [name, descriptor] of saved) {
       Reflect.deleteProperty(proto, name);
@@ -1252,7 +1255,7 @@ describe("Across a clock change at midnight", () => {
 });
 
 describe("business days with microseconds and nanoseconds", () => {
-  const work = base.with(businessDays);
+  const work = valid(base.with(businessDays));
   const friday = work.utc("2024-05-17T12:00:00.000000005Z");
 
   it("should count the times of day to the nanosecond", () => {

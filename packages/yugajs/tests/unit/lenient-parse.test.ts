@@ -3,8 +3,9 @@ import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import { describe, expect, it } from "vitest";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(lenientParse);
+const yuga = valid(base.with(lenientParse));
 
 describe("The lenientParse addon", () => {
   it.each([

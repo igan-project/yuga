@@ -17,6 +17,7 @@ import utcPlugin from "dayjs/plugin/utc.js";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import bigIntSupportPlugin from "dayjs/plugin/bigIntSupport.js";
+import { read, valid } from "../shared/valid.js";
 
 const readObject = (object: object) =>
   base
@@ -37,7 +38,7 @@ describe("arrays and objects", () => {
   dayjs.extend(arraySupportPlugin);
   dayjs.extend(objectSupportPlugin);
 
-  const yuga = base.with(customParseFormat, inputs, inputs, bounds);
+  const yuga = valid(base.with(customParseFormat, inputs, inputs, bounds));
 
   afterEach(() => {
     vi.useRealTimers();
@@ -515,7 +516,7 @@ const negated = (values: Record<string, number>) =>
   Object.fromEntries(Object.entries(values).map(([key, value]) => [key, -value]));
 
 describe("an object of several units", () => {
-  const factory = base.with(inputs, duration, interval, chronology);
+  const factory = valid(base.with(inputs, duration, interval, chronology));
   const units = [
     "years",
     "quarters",
@@ -597,7 +598,7 @@ describe("an object of several units", () => {
 
 describe("an object with a NaN field", () => {
   it("is an invalid date, as the object of an invalid date is", () => {
-    const yuga = base.with(inputs, toObject);
+    const yuga = valid(base.with(inputs, toObject));
 
     expect(yuga(yuga(NaN).toObject()).isValid()).toBe(false);
     expect(yuga({ year: NaN }).isValid()).toBe(false);
@@ -608,7 +609,7 @@ describe("an object with a NaN field", () => {
 
 describe("bigint", () => {
   dayjs.extend(bigIntSupportPlugin);
-  const yuga = base.with(inputs, bounds, format, conversions);
+  const yuga = valid(base.with(inputs, bounds, format, conversions));
 
   describe("BigInt support", () => {
     it.each([1715767200000n, 0n, -86400000n, 1715767200123n])("should parse %s ms", (value) => {
@@ -647,7 +648,7 @@ describe("an object with no own keys, with inputs", () => {
 
     vi.useFakeTimers({ toFake: ["Date"], now });
 
-    const factory = base.with(inputs);
+    const factory = valid(base.with(inputs));
     const values = [
       Object.create({ "": 1 }),
       Object.defineProperty({}, "", { value: 1 }),
@@ -663,7 +664,7 @@ describe("an object with no own keys, with inputs", () => {
 const foreignObject = (values: object) => Object.assign(Object.create(Object.create(null)), values);
 
 describe("plain objects of another realm", () => {
-  const factory = base.with(inputs, bounds, format, conversions);
+  const factory = valid(base.with(inputs, bounds, format, conversions));
 
   it.each([
     ["of another realm", foreignObject],
@@ -674,7 +675,7 @@ describe("plain objects of another realm", () => {
 
     expect(factory(object).hour).toBe(9);
     expect(factory.utc(object).hour).toBe(9);
-    expect(start.set(object).format("YYYY-MM-DD HH")).toBe("2024-05-15 09");
+    expect(read(start.set(object)).format("YYYY-MM-DD HH")).toBe("2024-05-15 09");
     expect(start.add(object).format("YYYY-MM-DD HH")).toBe("2024-05-15 09");
     expect(start.subtract(object).format("YYYY-MM-DD HH")).toBe("2024-05-14 15");
   });
@@ -712,7 +713,7 @@ describe("plain objects of another realm", () => {
 });
 
 describe("nanoseconds of inputs", () => {
-  const nano = base.with(inputs);
+  const nano = valid(base.with(inputs));
 
   it("should be read from Temporal.PlainDateTime and objects", () => {
     const text = "2024-05-15T10:00:00.123456789";
@@ -742,7 +743,7 @@ describe("nanoseconds of inputs", () => {
 });
 
 describe("adding seconds and nanoseconds together", () => {
-  const amounts = base.with(inputs);
+  const amounts = valid(base.with(inputs));
 
   it("should add and subtract them, as add of each does", () => {
     const value = { seconds: 1, nanoseconds: 5 };
@@ -756,7 +757,7 @@ describe("adding seconds and nanoseconds together", () => {
 
 // NOTE: The exact units as `BigInt` nanoseconds, against the three ways to add an object.
 describe("an object, its duration and the end of an interval of it", () => {
-  const nano = base.with(duration, inputs, interval, conversions);
+  const nano = valid(base.with(duration, inputs, interval, conversions));
   const sizes = <const>{ hours: 36e11, minutes: 6e10, seconds: 1e9, ms: 1e6, us: 1e3, ns: 1 };
   const amount = fc.oneof(
     fc.integer({ min: -5, max: 5 }),
@@ -820,7 +821,7 @@ describe("an object, its duration and the end of an interval of it", () => {
 });
 
 describe("half nanoseconds added to dates", () => {
-  const exact = base.with(inputs, duration);
+  const exact = valid(base.with(inputs, duration));
   const start = exact.utc("2024-05-15T10:00:00Z");
 
   it("should round away from zero in every form", () => {

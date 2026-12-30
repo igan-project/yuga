@@ -30,7 +30,12 @@ type Format = string | readonly string[];
 interface FormatReader<Ids extends string> {
   (parsable: Loose<Ids>, format: Format, locale?: string, strict?: boolean): yuga.Yuga<Ids>;
   (parsable: Loose<Ids>, format: Format, strict: boolean): yuga.Yuga<Ids>;
-  utc(parsable: Loose<Ids>, format?: Format, locale?: string | boolean, strict?: boolean): yuga.Yuga<Ids>;
+  utc(
+    parsable: Loose<Ids>,
+    format?: Format,
+    locale?: string | boolean,
+    strict?: boolean
+  ): yuga.Yuga<Ids>;
   tz(parsable: Loose<Ids>, format: Format, zone: string): yuga.Yuga<Ids>;
 }
 
@@ -80,7 +85,9 @@ interface Makers<Ids extends string> {
 export type ValidFactory<Ids extends string> = Readers<Ids> &
   Makers<Ids> &
   AddonReaders<Ids> &
-  ("locales" extends Ids ? { locale(tag: string): ValidFactory<Ids> } : unknown) &
+  ("locales" extends Ids
+    ? { locale(tag: string | yuga.Pack, packs?: readonly yuga.Pack[]): ValidFactory<Ids> }
+    : unknown) &
   ("chronology" extends Ids ? { chronology(id: yuga.Chronology): ValidFactory<Ids> } : unknown) &
   ("duration" extends Ids ? DurationReader<Ids> : unknown) &
   yuga.Factory<Ids>;

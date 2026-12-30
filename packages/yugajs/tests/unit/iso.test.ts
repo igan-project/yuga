@@ -7,8 +7,9 @@ import * as arb from "./arbitraries.js";
 import * as fc from "fast-check";
 import dayjs from "dayjs";
 import { describe, expect, it } from "vitest";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = base.with(lenientParse, format);
+const yuga = valid(base.with(lenientParse, format));
 
 /**
  * Epoch milliseconds from 1000 to 9999 (4-digit years), DST transitions included.
@@ -51,7 +52,7 @@ describe("ISO 8601 in core", () => {
     "2024-136T10:20:30.5",
     "2024-05-15T10:20:30.5[Europe/Paris]",
   ])("should read the fraction of %s as half a second", (value) => {
-    expect(base.with(isoAddon)(value).millisecond).toBe(500);
+    expect(read(base.with(isoAddon)(value)).millisecond).toBe(500);
   });
 
   it.each([
@@ -161,7 +162,7 @@ describe("toISOString(keepOffset)", () => {
 });
 
 describe("dates that don't exist with iso and lenient-parse", () => {
-  const withBoth = yuga.with(isoAddon);
+  const withBoth = valid(yuga.with(isoAddon));
 
   it.each([
     "2026-02-30",
@@ -196,6 +197,6 @@ describe("iso fractions", () => {
     ["2024-05T10:20:30.1234Z", "2024-05-01T10:20:30.1234Z"],
     ["2024-W20-3T10:20:30.000000001", "2024-05-15T10:20:30.000000001Z"],
   ])("should read the nine digits of %s", (value, expected) => {
-    expect(base.with(isoAddon).utc(value).toISOString()).toBe(expected);
+    expect(read(base.with(isoAddon).utc(value)).toISOString()).toBe(expected);
   });
 });

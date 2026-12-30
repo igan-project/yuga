@@ -15,6 +15,7 @@ import { relativeTime } from "@/addons/relative-time/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { type yuga as Types, yuga as base } from "@/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { valid } from "../shared/valid.js";
 
 // NOTE: WebKit's Hebrew calendar isn't the oracle (see `chronology-arithmetic.test.ts`).
 const webkit =
@@ -51,7 +52,7 @@ describe("calendar and chronology", () => {
     ["chronology first", [chronology, calendar]],
   ] as const) {
     it(`should each keep its own methods, ${name}`, () => {
-      const yuga = base.with(...order);
+      const yuga = valid(base.with(...order));
 
       const date = yuga.utc("2024-05-15T10:20");
       const reference = yuga.utc("2024-05-14T08:00");
@@ -84,7 +85,7 @@ describe("dayOfYear and isLeapYear in another calendar", () => {
     ["chronology between", [dayOfYear, chronology, isLeapYear]],
   ] as const) {
     it(`should be the calendar's, ${name}`, () => {
-      const yuga = base.with(...order);
+      const yuga = valid(base.with(...order));
 
       for (const id of calendars) {
         for (const instant of instants) {
@@ -113,7 +114,7 @@ describe("dayOfYear and isLeapYear in another calendar", () => {
   }
 
   it("should set the day of the year in the calendar, installed in any order", () => {
-    const yuga = base.with(chronology, dayOfYear, isLeapYear, setters);
+    const yuga = valid(base.with(chronology, dayOfYear, isLeapYear, setters));
 
     // NOTE: The Buddhist year 2567 is the leap year 2024, the 1st of Farvardin 1403 is 2024-03-20.
     expect(yuga.utc("2024-05-15").chronology("buddhist").isLeapYear()).toBe(true);
@@ -126,7 +127,7 @@ describe("dayOfYear and isLeapYear in another calendar", () => {
 
 describe("business days and today in another calendar", () => {
   it("should read the ISO date of a Hebrew or Persian instance", () => {
-    const yuga = base.with(chronology, isToday, businessDays);
+    const yuga = valid(base.with(chronology, isToday, businessDays));
 
     // NOTE: Monday 2025-05-12 to Sunday 2025-05-18, a week of `en`'s Saturday and Sunday weekend.
     for (let day = 12; day <= 18; day += 1) {
@@ -154,7 +155,7 @@ describe("business days and today in another calendar", () => {
   });
 
   it("should know today, tomorrow and yesterday of a Hebrew or Persian instance", () => {
-    const yuga = base.with(chronology, isToday, businessDays);
+    const yuga = valid(base.with(chronology, isToday, businessDays));
     vi.useFakeTimers({ now: new Date("2024-05-15T12:00:00Z") });
 
     for (const id of <const>["hebrew", "persian"]) {
@@ -184,7 +185,7 @@ describe("business days and today in another calendar", () => {
 
 describe("other addons in another calendar", () => {
   it("should fill the missing parts of an object with today's ISO date", () => {
-    const yuga = base.with(chronology, inputs);
+    const yuga = valid(base.with(chronology, inputs));
     vi.useFakeTimers({ now: new Date("2024-05-15T12:00:00Z") });
     // NOTE: Now is 1403-02-26 in the Persian calendar, the object's values are ISO's.
     yuga.chronology("persian");
@@ -196,7 +197,7 @@ describe("other addons in another calendar", () => {
   });
 
   it("should write the Buddhist Era of the ISO year", () => {
-    const yuga = base.with(chronology, buddhistEra);
+    const yuga = valid(base.with(chronology, buddhistEra));
 
     for (const id of <const>["iso8601", "buddhist", "persian", "hebrew"]) {
       expect([id, yuga.utc("2024-05-15").chronology(id).format("BBBB BB")]).toEqual([
@@ -207,7 +208,7 @@ describe("other addons in another calendar", () => {
   });
 
   it("should parse a week of a year in the calendar's year", () => {
-    const yuga = base.with(customParseFormat, weeks, chronology);
+    const yuga = valid(base.with(customParseFormat, weeks, chronology));
 
     // NOTE: The week is the locale's week of the ISO date, the year the calendar's: week 10 from the
     // 1st of Farvardin 1403 (2024-03-20, a Wednesday) is the Wednesday of week 10 of 2024.
@@ -228,7 +229,7 @@ describe("other addons in another calendar", () => {
   });
 
   it("should keep Day.js's English for en in another calendar", () => {
-    const yuga = base.with(chronology, relativeTime);
+    const yuga = valid(base.with(chronology, relativeTime));
 
     const date = yuga.utc("2024-05-15T10:20");
     const other = yuga.utc("2024-05-15T10:20:30");

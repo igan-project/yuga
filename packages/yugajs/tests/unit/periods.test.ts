@@ -17,19 +17,22 @@ import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { stubSystemZone } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = base.with(
-  bounds,
-  weeks,
-  dayOfYear,
-  isLeapYear,
-  chronology,
-  inputs,
-  get,
-  zoneNames,
-  periods,
-  conversions,
-  preciseDiff
+const yuga = valid(
+  base.with(
+    bounds,
+    weeks,
+    dayOfYear,
+    isLeapYear,
+    chronology,
+    inputs,
+    get,
+    zoneNames,
+    periods,
+    conversions,
+    preciseDiff
+  )
 );
 
 type Periods = base.Periods;
@@ -495,7 +498,7 @@ describe("What is custom", () => {
 
     const narrowed = value.isValid() ? value : null;
     const real: Temporal.ZonedDateTime | undefined = narrowed?.toTemporal();
-    const unshifted: base.Yuga.Valid | undefined = narrowed?.withoutPeriods();
+    const unshifted: base.Yuga | undefined = narrowed?.withoutPeriods();
 
     expect(real?.year).toBe(2024);
     expect(unshifted?.toJSON()).toBe(value.toJSON());
@@ -705,7 +708,7 @@ describe("Properties", () => {
       .periods(2_582_154_000_000, { day: "00:15" }, { zone: "Europe/London" });
 
     for (const unit of <const>["year", "month", "day"])
-      expect(value.set(unit, value[unit]).valueOf()).toBe(value.valueOf());
+      expect(read(value).set(unit, read(value)[unit]).valueOf()).toBe(value.valueOf());
   });
 
   test.prop([epochs, shiftsArb, zones], { numRuns: 400 })(
@@ -805,14 +808,14 @@ const addons = { chronology, weeks, periods };
 const fresh = (order: ("chronology" | "weeks" | "periods")[]): typeof yuga =>
   <typeof yuga>(
     order.reduce(
-      (factory, name) => factory.with(addons[name]),
+      (factory, name) => valid(factory.with(addons[name])),
       base.with(bounds, setters, zoneNames)
     )
   );
 
 describe("Installing", () => {
   it("should parse with a format while periods is installed", () => {
-    const core = base.with(customParseFormat, periods);
+    const core = valid(base.with(customParseFormat, periods));
 
     expect(core("2024-05-17 10:20", "YYYY-MM-DD HH:mm").valueOf()).toBe(
       core("2024-05-17T10:20").valueOf()
@@ -882,7 +885,7 @@ describe("Installing", () => {
 
   it("should not change the factory it was installed on, and change each factory on its own", () => {
     const plainFactory = fresh(["chronology"]);
-    const lib = plainFactory.with(periods);
+    const lib = valid(plainFactory.with(periods));
 
     expect("custom" in plainFactory).toBe(false);
     expect(lib.periods("2024-08-12", { year: "08-01" }, { zone: "UTC" }).year).toBe(2025);
@@ -930,7 +933,7 @@ describe("Fallbacks", () => {
   });
 
   it("should count the exact difference when precise-diff is installed before periods", () => {
-    const early = base.with(preciseDiff, periods);
+    const early = valid(base.with(preciseDiff, periods));
     const value = early.periods("2024-08-12", { year: "08-01" }, { zone: "UTC" });
     const later = early.periods("2024-10-12", { year: "08-01" }, { zone: "UTC" });
 
@@ -1349,7 +1352,7 @@ describe("periods passed to map", () => {
 });
 
 describe("nanoseconds with periods", () => {
-  const nano = base.with(periods);
+  const nano = valid(base.with(periods));
 
   it("should keep the moment", () => {
     const date = nano.periods("2024-05-15T10:00:00.123456789Z", {});
@@ -1361,7 +1364,7 @@ describe("nanoseconds with periods", () => {
 });
 
 describe("set of the week and weekday together", () => {
-  const custom = base.with(setters, weeks, periods);
+  const custom = valid(base.with(setters, weeks, periods));
 
   // NOTE: The week of the default periods starts on Sunday, its 7th ISO day is its first.
   it.each([1, 3, 6, 7])("stays in the week with ISO weekday %i", (dayOfWeek) => {
@@ -1371,14 +1374,14 @@ describe("set of the week and weekday together", () => {
       for (const weekOfYear of [10, 26, 40]) {
         const set = date.set({ weekOfYear, dayOfWeek }, { overflow: "reject" });
 
-        expect([set.weekOfYear, set.dayOfWeek]).toEqual([weekOfYear, dayOfWeek]);
+        expect([read(set).weekOfYear, read(set).dayOfWeek]).toEqual([weekOfYear, dayOfWeek]);
       }
     }
   });
 });
 
 describe("set of a week that isn't whole, rejecting", () => {
-  const custom = base.with(setters, weeks, periods);
+  const custom = valid(base.with(setters, weeks, periods));
   const reject = { overflow: "reject" } as const;
 
   it.each<[string, Periods, Record<string, number>]>([
@@ -1397,7 +1400,7 @@ describe("set of a week that isn't whole, rejecting", () => {
     const values = { weekOfYear: 53, dayOfWeek: 5 };
 
     for (const set of [date.set(values), date.set(values, reject)])
-      expect(set.toISOString()).toBe("2021-12-31T12:00:00.000Z");
+      expect(read(set).toISOString()).toBe("2021-12-31T12:00:00.000Z");
   });
 
   it("has exactly the week and weekday asked for, or is invalid", () => {
@@ -1421,22 +1424,22 @@ describe("set of a week that isn't whole, rejecting", () => {
 
       const result = date.set(values, reject);
       const constrained = date.set(values);
-      const read = (of: base.Yuga) =>
+      const fields = (of: base.Yuga) =>
         Object.keys(values).map((name) => <number>Reflect.get(of, name));
       const asked = Object.values(values);
       const label = `${new Date(epoch).toISOString()} ${JSON.stringify([starts, values])}`;
 
       // NOTE: With `localeWeek`, `dayOfWeek` is a day of the locale's week, read by its number.
-      expect(result.isValid() ? read(result) : asked, `${label}`).toEqual(asked);
+      expect(result.isValid() ? fields(result) : asked, `${label}`).toEqual(asked);
       expect(result.isValid() ? result.valueOf() : null, `${label}`).toBe(
-        String(read(constrained)) === String(asked) ? constrained.valueOf() : null
+        String(fields(read(constrained))) === String(asked) ? constrained.valueOf() : null
       );
     }
   });
 });
 
 describe("set of a week and a weekday, against the days of the year", () => {
-  const custom = base.with(setters, weeks, periods);
+  const custom = valid(base.with(setters, weeks, periods));
   const reject = { overflow: "reject" } as const;
 
   it.each<Periods>([{}, { week: 1 }, { week: 3 }, { week: 7 }, { year: "04-06", week: 6 }])(
@@ -1492,7 +1495,7 @@ describe("set of a week and a weekday, against the days of the year", () => {
 });
 
 describe("set with a day start, around transitions", () => {
-  const custom = base.with(setters, periods);
+  const custom = valid(base.with(setters, periods));
   const zones = [
     "America/New_York",
     "Europe/Paris",

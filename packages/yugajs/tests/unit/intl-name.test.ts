@@ -20,18 +20,21 @@ import { duration } from "@/addons/duration/index.js";
 import { interval } from "@/addons/interval/index.js";
 import { parseFormat } from "@/addons/parse-format/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = base.with(
-  format,
-  businessDays,
-  chronology,
-  calendar,
-  localizedFormat,
-  relativeTime,
-  duration,
-  durationFormat,
-  interval,
-  parseFormat
+const yuga = valid(
+  base.with(
+    format,
+    businessDays,
+    chronology,
+    calendar,
+    localizedFormat,
+    relativeTime,
+    duration,
+    durationFormat,
+    interval,
+    parseFormat
+  )
 );
 
 afterEach(() => {
@@ -237,7 +240,7 @@ describe("a pack's parent in an older ICU", () => {
     inOlder(["ja-jp"], () => {
       const factory = yuga.locale("en-NR-u-hc-h12", [parentPack("ja-JP", "en-NR")]);
 
-      expect(factory("2024-03-01T15:00").format("LT")).toMatch(/^PM\s?3:00$/);
+      expect(read(factory("2024-03-01T15:00")).format("LT")).toMatch(/^PM\s?3:00$/);
     });
   });
 

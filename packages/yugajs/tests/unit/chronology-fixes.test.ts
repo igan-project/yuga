@@ -7,8 +7,11 @@ import { yuga as base } from "@/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { describe, expect, it } from "vitest";
 import { useSystemZone } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = base.with(weeks, customParseFormat, chronology, recurrence, localizedFormat, diff);
+const yuga = valid(
+  base.with(weeks, customParseFormat, chronology, recurrence, localizedFormat, diff)
+);
 
 const strict = (text: string) =>
   yuga(text, {
@@ -80,7 +83,7 @@ describe("Parsing", () => {
     ];
 
     times.push({
-      time: yuga.chronology("persian").tz("10:30", "HH:mm", "Asia/Tehran"),
+      time: read(yuga.chronology("persian").tz("10:30", "HH:mm", "Asia/Tehran")),
       zone: "Asia/Tehran",
     });
 
@@ -301,21 +304,21 @@ describe("Intl names", () => {
 
 describe("Factories", () => {
   it("should keep the default chronology and the locale of each factory", async () => {
-    const root = base.with(chronology);
+    const root = valid(base.with(chronology));
     const first = root.chronology("persian");
     const second = await root.locale("he-u-ca-hebrew");
 
     expect(first("2024-05-15", { zone: "UTC" }).calendarId).toBe("persian");
     expect(second("2024-05-15", { zone: "UTC" }).calendarId).toBe("hebrew");
     expect(root("2024-05-15", { zone: "UTC" }).calendarId).toBe("iso8601");
-    expect(base("2024-05-15", { zone: "UTC" }).calendarId).toBe("iso8601");
+    expect(read(base("2024-05-15", { zone: "UTC" })).calendarId).toBe("iso8601");
     expect(first.chronology()).toBe("persian");
     expect(second.chronology()).toBe("hebrew");
     expect(root.chronology()).toBe("iso8601");
   });
 
   it("should make a new factory for a chronology, and keep the factory for the one it has", async () => {
-    const root = base.with(chronology);
+    const root = valid(base.with(chronology));
     const hebrew = root.chronology("hebrew");
 
     expect(hebrew).not.toBe(root);
@@ -334,8 +337,8 @@ describe("Factories", () => {
   });
 
   it("should not change the factory the addon was installed on", () => {
-    const plain = base.with(weeks);
-    const withChronology = plain.with(chronology);
+    const plain = valid(base.with(weeks));
+    const withChronology = valid(plain.with(chronology));
 
     expect(plain("2024-05-15").calendarId).toBe("iso8601");
     expect(withChronology("2024-05-15").calendarId).toBe("iso8601");

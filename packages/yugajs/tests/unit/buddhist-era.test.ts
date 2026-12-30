@@ -5,10 +5,11 @@ import dayjs from "dayjs";
 import "dayjs/locale/th.js";
 import buddhistEraPlugin from "dayjs/plugin/buddhistEra.js";
 import { describe, expect, it } from "vitest";
+import { read, valid } from "../shared/valid.js";
 
 dayjs.extend(buddhistEraPlugin);
 
-const yuga = base.with(buddhistEra);
+const yuga = valid(base.with(buddhistEra));
 
 describe("buddhistEra", () => {
   const dates = ["2024-05-15T10:20:30", "1999-12-31", "2456-02-29", "1970-01-01"];
@@ -42,7 +43,7 @@ describe("buddhistEra", () => {
         const expected = dayjs(date).locale("th").format(template);
 
         // NOTE: Intl's full Thai weekday names start with "วัน" (day). Day.js omits it.
-        expect(thai(date).format(template)).toBe(
+        expect(read(thai(date)).format(template)).toBe(
           template.startsWith("dddd") ? `วัน${expected}` : expected
         );
       }

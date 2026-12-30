@@ -5,13 +5,14 @@ import { locales } from "@/addons/locales/index.js";
 import { type yuga as Types, yuga as base } from "@/index.js";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { isNode } from "./helpers.js";
+import { valid } from "../shared/valid.js";
 
 /**
  * How many locales were built out of `Intl` is module state, and the limit is reached for good (it
  * can't be set back), so these tests have a file of their own, and run in order even in a shuffled
  * run (`--sequence.shuffle.tests`): each one reads the state the ones before it left.
  */
-const yuga = base.with(locales, format, bounds);
+const yuga = valid(base.with(locales, format, bounds));
 
 describe("the limit of locales built out of Intl", { shuffle: false }, () => {
   // NOTE: Registered by name (`define`), the object has no name of its own.
@@ -48,7 +49,7 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
         import("@/addons/format/index.js"),
         import("@/addons/bounds/index.js"),
       ]);
-    const fresh = core.with(addon, formatAddon, boundsAddon);
+    const fresh = valid(core.with(addon, formatAddon, boundsAddon));
 
     for (let index = 0; index < count; index += 1)
       // oxlint-disable-next-line no-await-in-loop -- in order, the first refused is the one warned.

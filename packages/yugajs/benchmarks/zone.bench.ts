@@ -5,6 +5,7 @@ import timezone from "dayjs/plugin/timezone.js";
 import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, instances, inUTC, libraries } from "./libraries.js";
 import { jsJoda, jsJodaInstance } from "./js-joda.js";
+import { read } from "../tests/shared/valid.js";
 
 const { yuga, DateTime, dayjs } = libraries;
 const { TZDate, getHours, parseISO, tz } = dateFns;
@@ -108,7 +109,7 @@ describe("Time zones & Temporal", () => {
   test(
     ".tz() (get the time zone) (×100)",
     batch({
-      yugajs: () => yugaZones[(toggle ^= 1)]!.timeZoneId,
+      yugajs: () => read(yugaZones[(toggle ^= 1)]!).timeZoneId,
       luxon: () => luxonZones[(toggle ^= 1)]!.zoneName,
       "date-fns": () => dateFnsZones[(toggle ^= 1)]!.timeZone,
       "js-joda": () => jsJodaZones[(toggle ^= 1)]!.zone().id(),
@@ -118,7 +119,7 @@ describe("Time zones & Temporal", () => {
   test(
     "offsetName long",
     compare({
-      yugajs: () => yugaNamed.offsetName("long"),
+      yugajs: () => read(yugaNamed).offsetName("long"),
       dayjs: () => dayjsZoned.offsetName("long"),
       luxon: () => luxonZoned.offsetNameLong,
       "js-joda": () => jsJodaZoned.format(longNameFormatter),
@@ -152,7 +153,7 @@ describe("Time zones & Temporal", () => {
   test(
     "fields with a cold offset cache",
     compare({
-      yugajs: () => yuga.tz(next(), zone).hour,
+      yugajs: () => read(yuga.tz(next(), zone)).hour,
       dayjs: () => dayjs(next()).tz(zone).hour(),
       luxon: () => DateTime.fromMillis(next(), { zone }).hour,
       "date-fns": () => getHours(new TZDate(next(), zone)),
@@ -181,7 +182,7 @@ describe("Time zones & Temporal", () => {
   test(
     "toTemporal (cold)",
     compare({
-      yugajs: () => yuga(timestamp).toTemporal(),
+      yugajs: () => read(yuga(timestamp)).toTemporal(),
     })
   );
 
@@ -200,7 +201,7 @@ describe("Time zones & Temporal", () => {
   test(
     "toInstant",
     compare({
-      yugajs: () => yugaConverted.toInstant(),
+      yugajs: () => read(yugaConverted).toInstant(),
       temporal: () => Temporal.Instant.fromEpochMilliseconds(timestamp),
     })
   );
@@ -208,7 +209,7 @@ describe("Time zones & Temporal", () => {
   test(
     "toPlainDate",
     compare({
-      yugajs: () => yugaConverted.toPlainDate(),
+      yugajs: () => read(yugaConverted).toPlainDate(),
       temporal: () =>
         Temporal.Instant.fromEpochMilliseconds(timestamp)
           .toZonedDateTimeISO(systemZone)

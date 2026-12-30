@@ -5,8 +5,9 @@ import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import preParsePostFormatPlugin from "dayjs/plugin/preParsePostFormat.js";
 import { beforeAll, describe, expect, it } from "vitest";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(customParseFormat, preParsePostFormat, localizedFormat);
+const yuga = valid(base.with(customParseFormat, preParsePostFormat, localizedFormat));
 
 dayjs.extend(preParsePostFormatPlugin);
 

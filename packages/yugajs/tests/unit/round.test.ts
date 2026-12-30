@@ -12,6 +12,7 @@ import moment from "moment";
 import momentRound from "moment-round/src/moment-round.js?raw";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
+import { read, valid } from "../shared/valid.js";
 
 dayjs.extend(utc);
 dayjs.extend(roundPlugin);
@@ -21,7 +22,7 @@ dayjs.extend(roundPlugin);
 // script is run here with the Moment.js the tests import.
 new Function("require", <string>momentRound)(() => moment);
 
-const yuga = base.with(locales, format, round);
+const yuga = valid(base.with(locales, format, round));
 const zoned = (wall: string, zone: string) =>
   yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));
 
@@ -642,7 +643,7 @@ describe("round", () => {
 });
 
 describe("Rounding a date with nanoseconds", () => {
-  const instance = base.with(round)("2024-05-15T10:20:30.000000005Z").utc();
+  const instance = read(base.with(round)("2024-05-15T10:20:30.000000005Z")).utc();
 
   it.each(["millisecond", "second"] as const)("should count them, to the %s", (unit) => {
     const start = "2024-05-15T10:20:30.000Z";
@@ -656,7 +657,7 @@ describe("Rounding a date with nanoseconds", () => {
 });
 
 describe("nanoseconds in round", () => {
-  const nano = base.with(round);
+  const nano = valid(base.with(round));
 
   test.prop(
     [
@@ -691,7 +692,7 @@ describe("nanoseconds in round", () => {
 });
 
 describe("Rounding the end of a unit", () => {
-  const whole = base.with(round, format);
+  const whole = valid(base.with(round, format));
 
   it("should be at the start of the next one", () => {
     const end = whole.utc("2024-05-31T10:00:00Z").endOf("month");

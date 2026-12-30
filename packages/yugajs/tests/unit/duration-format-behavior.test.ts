@@ -3,8 +3,9 @@ import { locales as localesAddon } from "@/addons/locales/index.js";
 import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
 import { describe, expect, it, vi } from "vitest";
+import { valid } from "../shared/valid.js";
 
-const yuga = core.with(localesAddon, durationFormat);
+const yuga = valid(core.with(localesAddon, durationFormat));
 
 const hour = 36e5;
 const day = 864e5;

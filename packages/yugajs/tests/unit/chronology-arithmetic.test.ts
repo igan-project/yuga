@@ -12,8 +12,9 @@ import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
+import { read as checked, valid } from "../shared/valid.js";
 
-const yuga = base.with(bounds, dayOfYear, isLeapYear, chronology, diff, setters);
+const yuga = valid(base.with(bounds, dayOfYear, isLeapYear, chronology, diff, setters));
 
 /**
  * The calendars the extension computes, the others are Temporal's (and the Persian years after
@@ -44,13 +45,13 @@ const plainOf = (day: number, calendar: base.Chronology) =>
  * What an instance reads of its date, and Temporal's.
  */
 const read = (date: ReturnType<typeof yuga>) => [
-  date.year,
-  date.month - 1,
-  date.day,
-  date.daysInMonth,
-  date.monthCode,
-  date.dayOfYear,
-  date.isLeapYear(),
+  checked(date).year,
+  checked(date).month - 1,
+  checked(date).day,
+  checked(date).daysInMonth,
+  checked(date).monthCode,
+  checked(date).dayOfYear,
+  checked(date).isLeapYear(),
 ];
 const expected = (plain: Temporal.PlainDate) => [
   plain.year,

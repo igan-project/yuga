@@ -9,16 +9,19 @@ import { weeks } from "@/addons/weeks/index.js";
 import { type yuga as Types, yuga as base } from "@/index.js";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(
-  format,
-  localesAddon,
-  advancedFormat,
-  dayOfYear,
-  isLeapYear,
-  weeks,
-  chronology,
-  conversions
+const yuga = valid(
+  base.with(
+    format,
+    localesAddon,
+    advancedFormat,
+    dayOfYear,
+    isLeapYear,
+    weeks,
+    chronology,
+    conversions
+  )
 );
 
 /**

@@ -5,8 +5,9 @@ import dayjs from "dayjs";
 import dayjsMinMax from "dayjs/plugin/minMax.js";
 import moment from "moment";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(minMax, zoneNames);
+const yuga = valid(base.with(minMax, zoneNames));
 dayjs.extend(dayjsMinMax);
 
 const values = [
@@ -158,8 +159,8 @@ describe("median", () => {
 
 describe("minMax across factories", () => {
   // NOTE: `with` is cached, so a factory of its own comes from a different default time zone.
-  const a = base.with(minMax);
-  const b = base.tz.default("UTC").with(minMax);
+  const a = valid(base.with(minMax));
+  const b = valid(base.tz.default("UTC").with(minMax));
 
   it("should return instances of its own factory, copying the ones of another", () => {
     const own = a("2024-01-01");
@@ -174,8 +175,8 @@ describe("minMax across factories", () => {
 });
 
 describe("min and max with instances of another factory", () => {
-  const first = base.with(minMax);
-  const second = base.tz.default("UTC").with(minMax);
+  const first = valid(base.with(minMax));
+  const second = valid(base.tz.default("UTC").with(minMax));
 
   it("returns an instance of the factory it is called on", () => {
     const early = second("2024-01-01T00:00Z");
@@ -209,7 +210,7 @@ describe("Dates a nanosecond apart", () => {
 
 describe("an instance without nanoseconds, of an older copy of the library", () => {
   it("should count as one with none", () => {
-    const older = base.with(minMax);
+    const older = valid(base.with(minMax));
     const early = older.utc("2024-01-01T00:00:00Z");
     const late = early.add(1, "ns");
     const old = older.utc("2024-01-01T00:00:00Z");

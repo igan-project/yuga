@@ -3,6 +3,7 @@ import utc from "dayjs/plugin/utc.js";
 import { describe, test } from "vitest";
 import { round } from "yugajs/addons/round";
 import { compare, fixtures, libraries } from "./libraries.js";
+import { valid } from "../tests/shared/valid.js";
 
 const { yuga: base, dayjs } = libraries;
 const { date, zone } = fixtures;
@@ -11,7 +12,7 @@ const { date, zone } = fixtures;
 // Day.js's `dayjs-plugin-round` (whole units, no increment). Away from a transition yugajs moves the
 // epoch with arithmetic, across one it builds the wall clock (`set`) and resolves it with the
 // cached offsets on either side of the transition.
-const yuga = base.with(round);
+const yuga = valid(base.with(round));
 
 for (const plugin of [utc, dayjsRound]) dayjs.extend(plugin);
 

@@ -13,8 +13,9 @@ import * as fc from "fast-check";
 import momentParseFormat from "moment-parseformat";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(locales, customParseFormat, parseFormat, bounds);
+const yuga = valid(base.with(locales, customParseFormat, parseFormat, bounds));
 
 // NOTE: The strings of moment-parseformat's own tests (https://github.com/gr2m/moment-parseformat,
 // its `test` directory has 3800 of them): the dates, times and offsets it combines, and the ones it
@@ -1020,7 +1021,7 @@ describe("The words of a locale's own long and medium dates", () => {
 });
 
 describe("the format of a long fraction", () => {
-  const nano = base.with(parseFormat);
+  const nano = valid(base.with(parseFormat));
 
   it("should have an S for each digit", () => {
     expect(nano.parseFormat("2024-05-15 10:00:00.123456")).toBe("YYYY-MM-DD HH:mm:ss.SSSSSS");
@@ -1028,7 +1029,7 @@ describe("the format of a long fraction", () => {
 });
 
 describe("Dates whose numbers are followed by 年, 月 and 日", () => {
-  const marked = yuga.with(localizedFormat);
+  const marked = valid(yuga.with(localizedFormat));
   const days = Array.from({ length: 366 }, (_, day) =>
     new Date(Date.UTC(2024, 0, 1 + day)).toISOString().slice(0, 10)
   );
@@ -1078,7 +1079,7 @@ describe("Dates whose numbers are followed by 年, 月 and 日", () => {
 });
 
 describe("A weekday and the marks of the numbers", () => {
-  const marked = yuga.with(localizedFormat);
+  const marked = valid(yuga.with(localizedFormat));
   const days = Array.from({ length: 366 }, (_, day) =>
     new Date(Date.UTC(2024, 0, 1 + day)).toISOString().slice(0, 10)
   );

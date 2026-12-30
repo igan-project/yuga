@@ -12,10 +12,11 @@ import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
 import { describe, expect, it } from "vitest";
 import { utcOffsetOf } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = base.with(setters, weeks, format, locales);
+const yuga = valid(base.with(setters, weeks, format, locales));
 
-const all = base.with(setters, weeks, dayOfYear, chronology, format, locales);
+const all = valid(base.with(setters, weeks, dayOfYear, chronology, format, locales));
 
 /**
  * A date as Temporal writes it, `null` for an invalid one.
@@ -179,8 +180,10 @@ describe("set()", () => {
       const temporal = Temporal.Instant.fromEpochNanoseconds(nanoseconds).toZonedDateTimeISO(zone);
       const date = all(temporal);
 
-      expect(written(date.set(<never>fields))).toBe(withFields(temporal, fields, "constrain"));
-      expect(written(date.set(fields, { overflow: "reject" }))).toBe(
+      expect(written(read(date.set(<never>fields)))).toBe(
+        withFields(temporal, fields, "constrain")
+      );
+      expect(written(read(date.set(fields, { overflow: "reject" })))).toBe(
         withFields(temporal, fields, "reject")
       );
     }
@@ -204,7 +207,7 @@ describe("set()", () => {
       expect(written(all(temporal).set(unit, value))).toBe(
         withFields(temporal, { [name]: value }, "constrain")
       );
-      expect(written(all(temporal).set(unit, value, { overflow: "reject" }))).toBe(
+      expect(written(read(all(temporal).set(unit, value, { overflow: "reject" })))).toBe(
         withFields(temporal, { [name]: value }, "reject")
       );
     }
@@ -243,10 +246,10 @@ describe("set()", () => {
 
     if (!Object.keys(fields).length) return;
 
-    expect(written(date.set(<never>fields))).toBe(
+    expect(written(read(date.set(<never>fields)))).toBe(
       withIn(calendar, temporal, date, fields, "constrain")
     );
-    expect(written(date.set(fields, { overflow: "reject" }))).toBe(
+    expect(written(read(date.set(fields, { overflow: "reject" })))).toBe(
       withIn(calendar, temporal, date, fields, "reject")
     );
   });
@@ -266,10 +269,10 @@ describe("set()", () => {
     const date = all(temporal.withCalendar("iso8601")).chronology(calendar);
     const fields = years === undefined ? { monthCode } : { monthCode, year: date.year + years };
 
-    expect(written(date.set(<never>fields))).toBe(
+    expect(written(read(date.set(<never>fields)))).toBe(
       withIn(calendar, temporal, date, fields, "constrain")
     );
-    expect(written(date.set(fields, { overflow: "reject" }))).toBe(
+    expect(written(read(date.set(fields, { overflow: "reject" })))).toBe(
       withIn(calendar, temporal, date, fields, "reject")
     );
   });
@@ -283,9 +286,7 @@ describe("set()", () => {
     expect(date.set("monthCode", "M02").monthCode).toBe("M02");
     expect(all.utc("2024-05-15").set("monthCode", "M02").month).toBe(2);
     expect(
-      base
-        .with(setters)
-        .utc("2024-05-15")
+      read(base.with(setters).utc("2024-05-15"))
         .set(<"month">"monthCode", <number>(<string | number>"M02"))
         .isValid()
     ).toBe(false);
@@ -306,7 +307,7 @@ describe("set()", () => {
     const plain = Temporal.PlainDate.from(text);
     const date = all.utc(text);
     const day = (value: ReturnType<typeof all.utc>) =>
-      value.$v ? value.format("YYYY-MM-DD") : null;
+      read(value).$v ? read(value).format("YYYY-MM-DD") : null;
     const weeksInYear = Temporal.PlainDate.from({
       year: plain.yearOfWeek!,
       month: 12,
@@ -344,7 +345,7 @@ describe("set()", () => {
     // Friday of the 11th week.
     const date = all.utc("2024-03-15");
     const day = (value: ReturnType<typeof all.utc>) =>
-      value.$v ? value.format("YYYY-MM-DD") : null;
+      read(value).$v ? read(value).format("YYYY-MM-DD") : null;
 
     expect(day(date.set("localeWeek", 2))).toBe("2024-01-12");
     expect(day(date.set({ localeWeek: 2, dayOfWeek: 7 }))).toBe("2024-01-07");
@@ -432,7 +433,7 @@ describe("set()", () => {
   it("should be installed by the addons that need it", () => {
     const withWeeks = base.with(weeks).utc("2024-05-15T10:20");
 
-    expect(withWeeks.set("hour", 5).hour).toBe(5);
+    expect(read(withWeeks).set("hour", 5).hour).toBe(5);
   });
 
   it("should leave the fields read-only", () => {
@@ -493,7 +494,9 @@ const moments = [
 ];
 
 describe("quarter(value) from a 13th month", () => {
-  const date = base.with(setters, bounds, chronology).utc("2026-09-08").chronology("ethiopic");
+  const date = read(base.with(setters, bounds, chronology).utc("2026-09-08")).chronology(
+    "ethiopic"
+  );
 
   // NOTE: The 13th month is past the third month of its quarter, the other quarters have three.
   it("should set the third month of an earlier quarter", () => {
@@ -521,7 +524,7 @@ describe("set() of fields that replace or contradict others", () => {
     for (const overflow of ["constrain", "reject"] as const) {
       const set = date.set({ year: 5785, dayOfYear: 10 }, { overflow });
 
-      expect([set.year, set.dayOfYear]).toEqual([5785, 10]);
+      expect([read(set).year, read(set).dayOfYear]).toEqual([5785, 10]);
     }
   });
 
@@ -593,13 +596,13 @@ describe("set() of one field around transitions", () => {
       );
 
       expect(
-        written(date.set(<"day">unit, value, { overflow })),
+        written(read(date.set(<"day">unit, value, { overflow }))),
         `${zone} ${new Date(epoch).toISOString()} ${unit} ${value} ${overflow}`
       ).toBe(expected);
       // NOTE: Without options it constrains, a rejecting set is compared with itself.
       const options = overflow === "reject" ? { overflow: <const>"reject" } : undefined;
 
-      expect(written(date.set(<"day">unit, value, options))).toBe(expected);
+      expect(written(read(date.set(<"day">unit, value, options)))).toBe(expected);
     }
   });
 });
@@ -641,11 +644,11 @@ describe("utcOffset(offset, keepLocalTime?)", () => {
           ? instant.toZonedDateTimeISO(system()).toPlainDateTime().toZonedDateTime(zone)
           : instant.toZonedDateTimeISO(zone);
 
-        expect([value, keep, mine.format()]).toEqual([value, keep, offsetFormat(zoned)]);
+        expect([value, keep, read(mine).format()]).toEqual([value, keep, offsetFormat(zoned)]);
         expect(mine.valueOf()).toBe(zoned.epochMilliseconds);
-        expect(utcOffsetOf(mine)).toBe(minutes);
-        expect(mine.isUTC()).toBe(theirs.isUTC());
-        expect(utcOffsetOf(mine)).toBe(theirs.utcOffset());
+        expect(utcOffsetOf(read(mine))).toBe(minutes);
+        expect(read(mine).isUTC()).toBe(theirs.isUTC());
+        expect(utcOffsetOf(read(mine))).toBe(theirs.utcOffset());
       }
     }
   });
@@ -730,11 +733,13 @@ describe("The units below a millisecond", () => {
   it("should be constrained to 0 to 999", () => {
     const date = base.with(setters).utc("2024-05-15T10:20:30.123456789Z");
 
-    expect(date.set("microsecond", 1).toISOString()).toBe("2024-05-15T10:20:30.123001789Z");
-    expect(date.set("microsecond", 1000).toISOString()).toBe("2024-05-15T10:20:30.123999789Z");
-    expect(date.set("nanosecond", -1).toISOString()).toBe("2024-05-15T10:20:30.123456Z");
-    expect(date.set("ns", 1.9).isValid()).toBe(false);
-    expect(date.set("us", Infinity).isValid()).toBe(false);
+    expect(read(date).set("microsecond", 1).toISOString()).toBe("2024-05-15T10:20:30.123001789Z");
+    expect(read(date).set("microsecond", 1000).toISOString()).toBe(
+      "2024-05-15T10:20:30.123999789Z"
+    );
+    expect(read(date).set("nanosecond", -1).toISOString()).toBe("2024-05-15T10:20:30.123456Z");
+    expect(read(date).set("ns", 1.9).isValid()).toBe(false);
+    expect(read(date).set("us", Infinity).isValid()).toBe(false);
   });
 });
 

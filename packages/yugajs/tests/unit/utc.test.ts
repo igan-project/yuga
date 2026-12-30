@@ -106,7 +106,7 @@ describe("UTC and time zones", () => {
     });
 
     it("should keep the locale, chronology and periods of an instance, as utc() does", () => {
-      const factory = yuga.with(chronology, periods);
+      const factory = valid(yuga.with(chronology, periods));
       const instance = factory("2024-03-09T17:30:00Z")
         .tz("Asia/Tokyo")
         .locale("fr")
@@ -297,7 +297,7 @@ describe("UTC and time zones", () => {
     });
 
     it("should reset to the system's a factory made with addons from one that has a zone", () => {
-      const tokyo = yuga.tz.default("Asia/Tokyo").with(diff);
+      const tokyo = valid(yuga.tz.default("Asia/Tokyo").with(diff));
       const reset = tokyo.tz.default(null);
 
       expect(reset).not.toBe(tokyo);
@@ -332,9 +332,13 @@ describe("utc() passed to map", () => {
   it("should ignore the index and the array", () => {
     const values = ["2024-01-01", "2024-02-02", "2024-03-03"];
 
-    expect(values.map(yuga.utc).map((instance) => instance.toISOString())).toEqual(
+    expect(values.map(yuga.utc).map((instance) => read(instance).toISOString())).toEqual(
       values.map((value) => `${value}T00:00:00.000Z`)
     );
-    expect(values.map(yuga.utc).map((instance) => instance.localeName)).toEqual(["en", "en", "en"]);
+    expect(values.map(yuga.utc).map((instance) => read(instance).localeName)).toEqual([
+      "en",
+      "en",
+      "en",
+    ]);
   });
 });

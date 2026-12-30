@@ -139,7 +139,7 @@ show(
 // Addons that add to the factory, here RFC 5545 recurrence rules.
 const meetings = yuga.recurrence(
   { frequency: "monthly", byDay: { weekday: "friday", nth: -1 }, count: 3 },
-  yuga.tz("2024-05-01 09:00", "Europe/Paris")
+  yuga(Temporal.ZonedDateTime.from("2024-05-01T09:00[Europe/Paris]"))
 );
 
 show(

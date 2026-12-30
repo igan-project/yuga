@@ -4,6 +4,7 @@ import { defineAddon, yuga as base, type yuga as yugaType } from "@/index.js";
 import moment from "moment";
 import "moment/locale/fr.js";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { valid } from "../shared/valid.js";
 
 // NOTE: Loading a Moment.js locale makes it the global one.
 moment.locale("en");
@@ -13,7 +14,7 @@ moment.locale("en");
  */
 const k = ({ hour: h }: { hour: number }) => h || 24;
 
-const yuga = base.with(formatAddon, locales);
+const yuga = valid(base.with(formatAddon, locales));
 
 /**
  * Adding tokens changes every template, so these tests have a file of their own. A token can't be
@@ -216,10 +217,12 @@ describe("yuga.$.formatToken", () => {
   });
 
   it("should work from an addon", () => {
-    const extended = yuga.with(
-      defineAddon<undefined>((_, __, factory) => {
-        (<yugaType.Factory<"format">>factory).$.formatToken("TEST", ({ year }) => `year ${year}`);
-      })
+    const extended = valid(
+      yuga.with(
+        defineAddon<undefined>((_, __, factory) => {
+          (<yugaType.Factory<"format">>factory).$.formatToken("TEST", ({ year }) => `year ${year}`);
+        })
+      )
     );
 
     expect(extended("2024-05-15T00:30:45").format("TEST")).toBe("year 2024");

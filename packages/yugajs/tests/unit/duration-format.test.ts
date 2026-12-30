@@ -13,9 +13,10 @@ import * as fc from "fast-check";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { durationInput } from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
 // NOTE: Installs the duration addon too.
-const yuga = core.with(localesAddon, durationFormat);
+const yuga = valid(core.with(localesAddon, durationFormat));
 
 type Input = string | number | Record<string, number>;
 
@@ -61,7 +62,7 @@ describe("duration-format addon", () => {
     expect(yuga.isDuration(yuga.duration(1))).toBe(true);
     expect(yuga.duration(5_400_000).toLocaleString()).toBe("1 hr, 30 min");
 
-    const other = core.with(duration, durationFormat);
+    const other = valid(core.with(duration, durationFormat));
 
     expect(other.duration(5_400_000).toLocaleString()).toBe("1 hr, 30 min");
     expect(yuga.duration(5_400_000).toLocaleString()).toBe("1 hr, 30 min");
@@ -983,9 +984,9 @@ const text = (value: object): string =>
 
 describe("durationFormat isolation between factories", () => {
   it("leaves the durations of an earlier factory and of the root unformatted", () => {
-    const earlier = core.with(duration);
-    const formatted = earlier.with(durationFormat);
-    const other = core.with([duration, <never>undefined]);
+    const earlier = valid(core.with(duration));
+    const formatted = valid(earlier.with(durationFormat));
+    const other = valid(core.with([duration, <never>undefined]));
     const input = 5_400_000;
 
     expect(text(formatted.duration(input))).toBe("1 hr, 30 min");
@@ -998,7 +999,7 @@ describe("durationFormat isolation between factories", () => {
   });
 
   it("keeps the formatting on the durations a formatted duration makes", () => {
-    const formatted = core.with(durationFormat);
+    const formatted = valid(core.with(durationFormat));
     const made = formatted.duration(3_600_000).add(1_800_000);
 
     expect(made.format("h:mm")).toBe("1:30");
@@ -1014,7 +1015,7 @@ const packs = (<
     glob<T>(pattern: string, options: { eager: true }): Record<string, T>;
   }
 >import.meta).glob<{ default: yugaType.DurationFormatPack }>("../../src/locale/duration/*.ts", { eager: true });
-const packed = core.with(localesAddon, durationFormat);
+const packed = valid(core.with(localesAddon, durationFormat));
 
 const names = Object.entries(packs).map(
   ([file, pack]) => [file.replace(/^.*\/(.*)\.ts$/, "$1"), pack.default] as const
@@ -1037,7 +1038,7 @@ describe("toLocaleString without a pack", () => {
   );
 
   it("Should leave the other locales as the engine writes them when a pack is loaded for one", () => {
-    const one = core.with(localesAddon, durationFormat);
+    const one = valid(core.with(localesAddon, durationFormat));
 
     one.define({ locales: { de: <never>packs["../../src/locale/duration/de.ts"]!.default } });
 
@@ -1357,7 +1358,7 @@ describe("toLocaleString in CLDR's words", () => {
   });
 
   it("Should write Latin digits and separators where the engine's data has Arabic-Indic ones", () => {
-    const own = core.with(localesAddon, durationFormat);
+    const own = valid(core.with(localesAddon, durationFormat));
 
     // NOTE: Saudi Arabia's digits are Arabic-Indic in every engine, a pack that writes Latin ones changes them.
     own.define({ locales: { "ar-SA": <never>{ duration: build({}, true) } } });
@@ -1372,7 +1373,7 @@ describe("toLocaleString in CLDR's words", () => {
   });
 
   it("Should write the colon between the numbers of Urdu's digital style in every engine", () => {
-    const own = core.with(localesAddon, durationFormat);
+    const own = valid(core.with(localesAddon, durationFormat));
 
     own.define({ locales: { "ur-IN": <never>{ duration: build({}) } } });
 
@@ -1382,7 +1383,7 @@ describe("toLocaleString in CLDR's words", () => {
   });
 
   it("Should write the word of the plural `other` for a plural a pack doesn't have", () => {
-    const own = core.with(localesAddon, durationFormat);
+    const own = valid(core.with(localesAddon, durationFormat));
 
     own.define({
       locales: { "de-ch": <never>{ duration: build({ l: { d: { other: "{0} dd" } } }) } },
@@ -1431,7 +1432,7 @@ describe("yuga.locale and the duration packs", () => {
       const one = core.with(localesAddon, durationFormat).locale(tag, [pack]);
 
       expect(one.locales["de-at"]).toMatchObject({ duration: expect.any(Function) });
-      expect(one.duration(input).locale("de-AT").toLocaleString({ style: "narrow" })).toBe(
+      expect(read(one.duration(input)).locale("de-AT").toLocaleString({ style: "narrow" })).toBe(
         "2 J, 3 M, 4 T, 5h, 6 Min. und 7 Sek."
       );
       expect(pack.duration).toBeTypeOf("function");
@@ -1443,7 +1444,7 @@ describe("yuga.locale and the duration packs", () => {
   it.each(["AE", "EG", "MA", "SA"])(
     "should write the narrow days of the pack of ar-%s as one letter after a space",
     (region) => {
-      const own = core.with(localesAddon, durationFormat);
+      const own = valid(core.with(localesAddon, durationFormat));
       const pack = packs[`../../src/locale/duration/ar-${region}.ts`]!.default;
 
       own.define({ locales: { [`ar-${region}`]: <never>{ duration: pack.duration } } });
@@ -1467,7 +1468,7 @@ describe("yuga.locale and the duration packs", () => {
     expect(one.locales["de"]!["duration"]).toBe(
       packs["../../src/locale/duration/de.ts"]!.default.duration
     );
-    expect(one.duration(input).locale("de").toLocaleString({ style: "narrow" })).toBe(
+    expect(read(one.duration(input)).locale("de").toLocaleString({ style: "narrow" })).toBe(
       "2 J, 3 M, 4 T, 5h, 6 Min. und 7 Sek."
     );
   });
@@ -1496,7 +1497,7 @@ describe("yuga.locale and the duration packs", () => {
   });
 
   it("should load the pack of the region and not the one of the language", () => {
-    const base = core.with(localesAddon, durationFormat);
+    const base = valid(core.with(localesAddon, durationFormat));
 
     for (const [tag, file, name] of [
       ["zh-TW", "zh-TW", "zh-tw"],
@@ -1511,7 +1512,7 @@ describe("yuga.locale and the duration packs", () => {
   });
 
   it("should leave a locale of a language without a pack as the engine writes it", () => {
-    const base = core.with(localesAddon, durationFormat);
+    const base = valid(core.with(localesAddon, durationFormat));
     const one = base.locale("xx");
 
     expect(typeof base.locale("not a tag")).toBe("function");
@@ -1521,7 +1522,7 @@ describe("yuga.locale and the duration packs", () => {
   });
 
   it("should keep the pack imported and passed by hand working", () => {
-    const one = core.with(localesAddon, durationFormat);
+    const one = valid(core.with(localesAddon, durationFormat));
 
     one.define({ locales: { de: <never>packs["../../src/locale/duration/de.ts"]!.default } });
 
@@ -1532,7 +1533,7 @@ describe("yuga.locale and the duration packs", () => {
 });
 
 describe("the packs of the engine comparison (#444)", () => {
-  const base = core.with(localesAddon, durationFormat);
+  const base = valid(core.with(localesAddon, durationFormat));
 
   // cspell:disable
   it("should write CLDR's words of Kannada's long units", () => {
@@ -1556,7 +1557,7 @@ describe("the packs of the engine comparison (#444)", () => {
 
 describe("a duration in a locale name that nothing registered", () => {
   it("should format with the engine's text and not throw", () => {
-    const own = core.with(localesAddon, durationFormat, preciseDiff);
+    const own = valid(core.with(localesAddon, durationFormat, preciseDiff));
     const start = (<yugaType.YugaClass<"locales" | "preciseDiff">>(
       own("2024-05-15").constructor
     )).create(0, "UTC", "zz-unregistered");
@@ -1587,7 +1588,7 @@ describe("duration-format under a frozen Object.prototype (SES)", () => {
     Object.defineProperty(Object.prototype, "toLocaleString", { writable: false });
 
     try {
-      const factory = core.with(duration, localesAddon, durationFormat);
+      const factory = valid(core.with(duration, localesAddon, durationFormat));
 
       expect(factory.duration(1000).toLocaleString()).toBe("1 sec");
     } finally {

@@ -13,7 +13,7 @@ import "moment/locale/es.js";
 import "moment/locale/fr.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { utcOffsetOf, checkRatio, useSystemZone } from "./helpers.js";
-import { valid } from "../shared/valid.js";
+import { read, valid } from "../shared/valid.js";
 
 const base = valid(core);
 
@@ -468,7 +468,7 @@ describe("Plain inputs", () => {
     });
 
     it("should read a String object like its string with a format", () => {
-      const parse = base.with(customParseFormat);
+      const parse = valid(base.with(customParseFormat));
 
       expect(parse(new String("15/05/2024") as never, "DD/MM/YYYY").valueOf()).toBe(
         parse("15/05/2024", "DD/MM/YYYY").valueOf()
@@ -1290,7 +1290,11 @@ describe("A factory passed to an array method", () => {
     for (const mapped of [values.map(yuga), values.map(base), Array.from(values, yuga)]) {
       expect(mapped.map((instance) => instance.valueOf())).toEqual(expected);
     }
-    expect(values.map(yuga).map((instance) => instance.localeName)).toEqual(["en", "en", "en"]);
+    expect(values.map(yuga).map((instance) => read(instance).localeName)).toEqual([
+      "en",
+      "en",
+      "en",
+    ]);
     expect(values.flatMap(yuga).map((instance) => instance.valueOf())).toEqual(expected);
   });
 

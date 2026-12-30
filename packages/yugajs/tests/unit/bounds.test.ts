@@ -5,9 +5,10 @@ import { isBetween } from "@/addons/is-between/index.js";
 import { yuga as base } from "@/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(bounds, format, isBetween);
-const inCalendar = yuga.with(chronology);
+const yuga = valid(base.with(bounds, format, isBetween));
+const inCalendar = valid(yuga.with(chronology));
 
 // NOTE: Zones and a time close to a clock change of each: 30 minutes (Lord Howe), 45 minutes
 // (Chatham), over midnight (Havana, Santiago), offsets in seconds (Abidjan, Algiers) and a skipped day
@@ -87,7 +88,7 @@ describe("The bounds addon", () => {
   });
 
   it("should be installed by an addon that needs it, without a second install", () => {
-    const factory = base.with(isBetween, format);
+    const factory = valid(base.with(isBetween, format));
 
     expect(factory("2024-05-15").startOf("month").format()).toBe(
       yuga("2024-05-15").startOf("month").format()

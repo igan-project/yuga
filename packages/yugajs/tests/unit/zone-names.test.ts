@@ -5,9 +5,10 @@ import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
 import { describe, expect, it } from "vitest";
+import { read, valid } from "../shared/valid.js";
 
 // NOTE: `locales` is for the case that the name is in en-US whatever the locale.
-const yuga = base.with(zoneNames, locales);
+const yuga = valid(base.with(zoneNames, locales));
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -32,9 +33,9 @@ describe("offsetName(type?)", () => {
     const mine = yuga(value).tz(zone);
     const theirs = dayjs(value).tz(zone);
 
-    expect(mine.offsetName()).toBe(theirs.offsetName());
-    expect(mine.offsetName("short")).toBe(theirs.offsetName("short"));
-    expect(mine.offsetName("long")).toBe(theirs.offsetName("long"));
+    expect(read(mine).offsetName()).toBe(theirs.offsetName());
+    expect(read(mine).offsetName("short")).toBe(theirs.offsetName("short"));
+    expect(read(mine).offsetName("long")).toBe(theirs.offsetName("long"));
   });
 
   it("should always match Intl, names can change without a transition", () => {
@@ -107,7 +108,9 @@ describe("the time zone name in toString()", () => {
   });
 
   it("should end at +0000 for UTC without the addon", () => {
-    expect(String(base("2026-12-21T10:00:00Z").utc())).toBe("Mon Dec 21 2026 10:00:00 GMT+0000");
+    expect(String(read(base("2026-12-21T10:00:00Z")).utc())).toBe(
+      "Mon Dec 21 2026 10:00:00 GMT+0000"
+    );
   });
 
   it("should be Invalid Date when invalid, with and without the addon", () => {

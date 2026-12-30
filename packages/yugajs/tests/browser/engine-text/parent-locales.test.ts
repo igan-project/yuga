@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import available from "cldr-core/availableLocales.json" with { type: "json" };
 import { engine } from "./exceptions.js";
 import type { Api, Entry } from "./samples.js";
+import { valid } from "../../shared/valid.js";
 
 // NOTE: The APIs whose text is `Intl`'s without a pack (the others are written out of the words of a pack).
 const intlApis: Api[] = ["format", "relative-time", "duration-format", "interval"];
@@ -43,7 +44,7 @@ const differences = async (some: string[]): Promise<[api: Api, tag: string, labe
     import("@/addons/locales/index.js"),
   ]);
   // NOTE: The same locales as the samples' (the modules are the ones of this copy of the library).
-  const yuga = core.with(locales, format);
+  const yuga = valid(core.with(locales, format));
   const raw = new Map<string, Entry[]>();
 
   for (const api of intlApis) for (const tag of some) raw.set(`${api} ${tag}`, sample(api, tag));
