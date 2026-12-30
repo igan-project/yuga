@@ -755,7 +755,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       const pack = <{ date?: yuga.RangeRules; write?: yuga.DateWriter } | undefined>own[$l];
 
       return cldrText(
-        pack?.write?.date(this, tag, options, pack.date, name) ??
+        pack?.write?.date(this, tag, options, pack.date, [$l, name]) ??
           dateText(this, tag, options) ??
           toLocaleString.call(this, tag, options),
         String(tag)

@@ -1,104 +1,654 @@
 {
   "format": {
-    "fr-CM": {"morning A": "MAT.", "morning a": "mat.", "night A": "SOIR", "night a": "soir", "noon A": "SOIR", "noon a": "soir"}
+    "fr-CM": {
+      "morning A": "MAT.",
+      "morning a": "mat.",
+      "night A": "SOIR",
+      "night a": "soir",
+      "noon A": "SOIR",
+      "noon a": "soir"
+    }
   },
   "engine-ranges": {
-    "ar": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
-    "ar-AE": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
-    "ar-BH": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-DJ": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-DZ": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
-    "ar-EG": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-EH": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
-    "ar-ER": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-IL": {"days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص"},
-    "ar-IQ": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-JO": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-KM": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-KW": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-LB": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-LY": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
-    "ar-MA": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
-    "ar-MR": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-OM": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-PS": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-QA": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-SA": {"day era": "مايو ٢٠٢٤ هـ", "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days era": "مايو ٢٠٢٤ هـ", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months era": "مايو – يونيو ٢٠٢٤ هـ", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years era": "ديسمبر ٢٠٢٤ – يناير ٢٠٢٥ هـ", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm era": "مايو ٢٠٢٤ هـ", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-SD": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-SO": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-SS": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-SY": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-TD": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "ar-TN": {"day hebrew": "07‏/09‏/5784", "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص", "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص", "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص", "am-pm hebrew": "07‏/09‏/5784"},
-    "ar-YE": {"day hebrew": "٠٧‏/٠٩‏/٥٧٨٤", "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص", "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص", "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص", "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"},
-    "de": {"day hebrew": "07.09.5784", "days hebrew": "07.09.5784 – 09.09.5784 AM", "months hebrew": "07.09.5784 – 25.09.5784 AM", "years hebrew": "29.03.5785 – 02.04.5785 AM", "am-pm hebrew": "07.09.5784"},
-    "de-AT": {"day hebrew": "07.09.5784", "days hebrew": "07.09.5784 – 09.09.5784 AM", "months hebrew": "07.09.5784 – 25.09.5784 AM", "years hebrew": "29.03.5785 – 02.04.5785 AM", "am-pm hebrew": "07.09.5784"},
-    "de-CH": {"day hebrew": "07.09.5784", "days hebrew": "07.09.5784 – 09.09.5784 AM", "months hebrew": "07.09.5784 – 25.09.5784 AM", "years hebrew": "29.03.5785 – 02.04.5785 AM", "am-pm hebrew": "07.09.5784"},
-    "de-DE": {"day hebrew": "07.09.5784", "days hebrew": "07.09.5784 – 09.09.5784 AM", "months hebrew": "07.09.5784 – 25.09.5784 AM", "years hebrew": "29.03.5785 – 02.04.5785 AM", "am-pm hebrew": "07.09.5784"},
-    "en-CZ": {"day numbering": "١٥ ٥ ٢٠٢٤", "days numbering": "١٥–١٧ ٥ ٢٠٢٤", "months numbering": "١٥ ٥ – ٢ ٦ ٢٠٢٤", "years numbering": "٣٠ ١٢ ٢٠٢٤ – ٢ ١ ٢٠٢٥", "am-pm numbering": "١٥ ٥ ٢٠٢٤"},
-    "es": {"day hebrew": "7 de iyar de 5784 ", "days hebrew": "7–9 de iyar de 5784 ", "months hebrew": "7–25 de iyar de 5784 ", "years hebrew": "29 de kislev – 2 de tevet de 5785 ", "am-pm hebrew": "7 de iyar de 5784 "},
-    "es-419": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "es-AR": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "es-BO": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "es-BR": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "es-BZ": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "es-CL": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7 – 9 Iyar 5784 AM", "months hebrew": "7 – 25 Iyar 5784 AM", "years hebrew": "29 de Kislev al 2 de Tevet de 5785 AM", "am-pm hebrew": "7 de Iyar de 5784"},
-    "es-CO": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7 a 9 de Iyar de 5784 AM", "months hebrew": "7 a 25 de Iyar de 5784 AM", "years hebrew": "29 de Kislev al 2 de Tevet 5785 AM", "am-pm hebrew": "7 de Iyar de 5784"},
-    "es-CR": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "es-CU": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "es-DO": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7 – 9 Iyar 5784 AM", "months hebrew": "7 – 25 Iyar 5784 AM", "years hebrew": "29 Kislev – 2 Tevet 5785 AM", "am-pm hebrew": "7 de Iyar de 5784"},
-    "es-EC": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "es-ES": {"day hebrew": "7 de iyar de 5784 ", "days hebrew": "7–9 de iyar de 5784 ", "months hebrew": "7–25 de iyar de 5784 ", "years hebrew": "29 de kislev – 2 de tevet de 5785 ", "am-pm hebrew": "7 de iyar de 5784 "},
-    "es-GT": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7 – 9 de Iyar de 5784", "months hebrew": "7 – 25 de Iyar de 5784", "years hebrew": "29 de Kislev al 2 de Tevet de 5785", "am-pm hebrew": "7 de Iyar de 5784"},
-    "es-HN": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "es-MX": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "es-NI": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "es-PA": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7–9 de Iyar de 5784", "months hebrew": "7–25 de Iyar de 5784", "years hebrew": "29 de Kislev al 2 de Tevet de 5785", "am-pm hebrew": "7 de Iyar de 5784"},
-    "es-PE": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "es-PH": {"day hebrew": "7 de iyar de 5784 ", "days hebrew": "7–9 de iyar de 5784 ", "months hebrew": "7–25 de iyar de 5784 ", "years hebrew": "29 de kislev – 2 de tevet de 5785 ", "am-pm hebrew": "7 de iyar de 5784 "},
-    "es-PR": {"day hebrew": "7 de Iyar de 5784", "days hebrew": "7 – 9 Iyar 5784 AM", "months hebrew": "7 – 25 Iyar 5784 AM", "years hebrew": "29 Kislev – 2 Tevet 5785 AM", "am-pm hebrew": "7 de Iyar de 5784"},
-    "es-PY": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "es-SV": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "es-US": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "es-UY": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "es-VE": {"day hebrew": "7 de Iyar de 5784 ", "days hebrew": "7–9 de Iyar de 5784 ", "months hebrew": "7–25 de Iyar de 5784 ", "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ", "am-pm hebrew": "7 de Iyar de 5784 "},
-    "fr": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-    "fr-BE": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-    "fr-CA": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "am-pm hebrew": "7 iyar 5784 "},
-    "fr-CD": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-    "fr-CH": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-    "fr-CM": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-    "fr-DJ": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-    "fr-DZ": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-    "fr-FR": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-    "fr-LU": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-    "fr-MA": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-    "fr-MR": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-    "fr-SY": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-    "fr-TD": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-    "fr-TN": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-    "fr-VU": {"day hebrew": "7 iyar 5784 ", "days hebrew": "7–9 iyar 5784 ", "months hebrew": "7–25 iyar 5784 ", "years hebrew": "29 kis. à 2 tév. 5785 ", "am-pm hebrew": "7 iyar 5784 "},
-    "he": {"day hebrew": "7 באייר 5784", "am-pm hebrew": "7 באייר 5784"},
-    "he-IL": {"day hebrew": "7 באייר 5784", "am-pm hebrew": "7 באייר 5784"},
-    "zh": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"},
-    "zh-CN": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"},
-    "zh-Hans-HK": {"days hebrew": "希伯来历 5784-09-07 – 5784-09-09", "months hebrew": "希伯来历 5784-09-07 – 5784-09-25", "years hebrew": "希伯来历 5785-03-29 – 5785-04-02"},
-    "zh-Hans-MO": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"},
-    "zh-Hans-MY": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"},
-    "zh-Hans-SG": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"},
-    "zh-Hant-CN": {"day zone name": "9:00至5:30 [UTC]", "day day period": "09–17", "days zone name": "2024/5/15 12:00 [UTC] – 2024/5/17 12:00 [UTC]", "days day period": "2024/5/15 12時 – 2024/5/17 12時", "months zone name": "2024/5/15 9:00 [UTC] – 2024/6/2 9:30 [UTC]", "months day period": "2024/5/15 9時 – 2024/6/2 9時", "years zone name": "2024/12/30 9:00 [UTC] – 2025/1/2 9:30 [UTC]", "years day period": "2024/12/30 9時 – 2025/1/2 9時", "am-pm zone name": "10:15至1:45 [UTC]", "am-pm day period": "10–13"},
-    "zh-SG": {"days hebrew": "希伯来历5784-9月-07 – 5784-9月-09", "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25", "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"}
+    "ar": {
+      "day hebrew": "07‏/09‏/5784",
+      "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص",
+      "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص",
+      "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص",
+      "am-pm hebrew": "07‏/09‏/5784"
+    },
+    "ar-AE": {
+      "day hebrew": "07‏/09‏/5784",
+      "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص",
+      "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص",
+      "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص",
+      "am-pm hebrew": "07‏/09‏/5784"
+    },
+    "ar-BH": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-DJ": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-DZ": {
+      "day hebrew": "07‏/09‏/5784",
+      "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص",
+      "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص",
+      "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص",
+      "am-pm hebrew": "07‏/09‏/5784"
+    },
+    "ar-EG": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-EH": {
+      "day hebrew": "07‏/09‏/5784",
+      "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص",
+      "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص",
+      "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص",
+      "am-pm hebrew": "07‏/09‏/5784"
+    },
+    "ar-ER": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-IL": {
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص"
+    },
+    "ar-IQ": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-JO": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-KM": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-KW": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-LB": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-LY": {
+      "day hebrew": "07‏/09‏/5784",
+      "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص",
+      "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص",
+      "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص",
+      "am-pm hebrew": "07‏/09‏/5784"
+    },
+    "ar-MA": {
+      "day hebrew": "07‏/09‏/5784",
+      "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص",
+      "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص",
+      "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص",
+      "am-pm hebrew": "07‏/09‏/5784"
+    },
+    "ar-MR": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-OM": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-PS": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-QA": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-SA": {
+      "day era": "مايو ٢٠٢٤ هـ",
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days era": "مايو ٢٠٢٤ هـ",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months era": "مايو – يونيو ٢٠٢٤ هـ",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years era": "ديسمبر ٢٠٢٤ – يناير ٢٠٢٥ هـ",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm era": "مايو ٢٠٢٤ هـ",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-SD": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-SO": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-SS": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-SY": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-TD": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "ar-TN": {
+      "day hebrew": "07‏/09‏/5784",
+      "days hebrew": "7‏/9‏/5784 – 9‏/9‏/5784 ص",
+      "months hebrew": "7‏/9‏/5784 – 25‏/9‏/5784 ص",
+      "years hebrew": "29‏/3‏/5785 – 2‏/4‏/5785 ص",
+      "am-pm hebrew": "07‏/09‏/5784"
+    },
+    "ar-YE": {
+      "day hebrew": "٠٧‏/٠٩‏/٥٧٨٤",
+      "days hebrew": "٧‏/٩‏/٥٧٨٤ – ٩‏/٩‏/٥٧٨٤ ص",
+      "months hebrew": "٧‏/٩‏/٥٧٨٤ – ٢٥‏/٩‏/٥٧٨٤ ص",
+      "years hebrew": "٢٩‏/٣‏/٥٧٨٥ – ٢‏/٤‏/٥٧٨٥ ص",
+      "am-pm hebrew": "٠٧‏/٠٩‏/٥٧٨٤"
+    },
+    "de": {
+      "day hebrew": "07.09.5784",
+      "days hebrew": "07.09.5784 – 09.09.5784 AM",
+      "months hebrew": "07.09.5784 – 25.09.5784 AM",
+      "years hebrew": "29.03.5785 – 02.04.5785 AM",
+      "am-pm hebrew": "07.09.5784"
+    },
+    "de-AT": {
+      "day hebrew": "07.09.5784",
+      "days hebrew": "07.09.5784 – 09.09.5784 AM",
+      "months hebrew": "07.09.5784 – 25.09.5784 AM",
+      "years hebrew": "29.03.5785 – 02.04.5785 AM",
+      "am-pm hebrew": "07.09.5784"
+    },
+    "de-CH": {
+      "day hebrew": "07.09.5784",
+      "days hebrew": "07.09.5784 – 09.09.5784 AM",
+      "months hebrew": "07.09.5784 – 25.09.5784 AM",
+      "years hebrew": "29.03.5785 – 02.04.5785 AM",
+      "am-pm hebrew": "07.09.5784"
+    },
+    "de-DE": {
+      "day hebrew": "07.09.5784",
+      "days hebrew": "07.09.5784 – 09.09.5784 AM",
+      "months hebrew": "07.09.5784 – 25.09.5784 AM",
+      "years hebrew": "29.03.5785 – 02.04.5785 AM",
+      "am-pm hebrew": "07.09.5784"
+    },
+    "en-CZ": {
+      "day numbering": "١٥ ٥ ٢٠٢٤",
+      "days numbering": "١٥–١٧ ٥ ٢٠٢٤",
+      "months numbering": "١٥ ٥ – ٢ ٦ ٢٠٢٤",
+      "years numbering": "٣٠ ١٢ ٢٠٢٤ – ٢ ١ ٢٠٢٥",
+      "am-pm numbering": "١٥ ٥ ٢٠٢٤"
+    },
+    "es": {
+      "day hebrew": "7 de iyar de 5784 ",
+      "days hebrew": "7–9 de iyar de 5784 ",
+      "months hebrew": "7–25 de iyar de 5784 ",
+      "years hebrew": "29 de kislev – 2 de tevet de 5785 ",
+      "am-pm hebrew": "7 de iyar de 5784 "
+    },
+    "es-419": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "es-AR": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "es-BO": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "es-BR": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "es-BZ": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "es-CL": {
+      "day hebrew": "7 de Iyar de 5784",
+      "days hebrew": "7 – 9 Iyar 5784 AM",
+      "months hebrew": "7 – 25 Iyar 5784 AM",
+      "years hebrew": "29 de Kislev al 2 de Tevet de 5785 AM",
+      "am-pm hebrew": "7 de Iyar de 5784"
+    },
+    "es-CO": {
+      "day hebrew": "7 de Iyar de 5784",
+      "days hebrew": "7 a 9 de Iyar de 5784 AM",
+      "months hebrew": "7 a 25 de Iyar de 5784 AM",
+      "years hebrew": "29 de Kislev al 2 de Tevet 5785 AM",
+      "am-pm hebrew": "7 de Iyar de 5784"
+    },
+    "es-CR": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "es-CU": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "es-DO": {
+      "day hebrew": "7 de Iyar de 5784",
+      "days hebrew": "7 – 9 Iyar 5784 AM",
+      "months hebrew": "7 – 25 Iyar 5784 AM",
+      "years hebrew": "29 Kislev – 2 Tevet 5785 AM",
+      "am-pm hebrew": "7 de Iyar de 5784"
+    },
+    "es-EC": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "es-ES": {
+      "day hebrew": "7 de iyar de 5784 ",
+      "days hebrew": "7–9 de iyar de 5784 ",
+      "months hebrew": "7–25 de iyar de 5784 ",
+      "years hebrew": "29 de kislev – 2 de tevet de 5785 ",
+      "am-pm hebrew": "7 de iyar de 5784 "
+    },
+    "es-GT": {
+      "day hebrew": "7 de Iyar de 5784",
+      "days hebrew": "7 – 9 de Iyar de 5784",
+      "months hebrew": "7 – 25 de Iyar de 5784",
+      "years hebrew": "29 de Kislev al 2 de Tevet de 5785",
+      "am-pm hebrew": "7 de Iyar de 5784"
+    },
+    "es-HN": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "es-MX": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "es-NI": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "es-PA": {
+      "day hebrew": "7 de Iyar de 5784",
+      "days hebrew": "7–9 de Iyar de 5784",
+      "months hebrew": "7–25 de Iyar de 5784",
+      "years hebrew": "29 de Kislev al 2 de Tevet de 5785",
+      "am-pm hebrew": "7 de Iyar de 5784"
+    },
+    "es-PE": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "es-PH": {
+      "day hebrew": "7 de iyar de 5784 ",
+      "days hebrew": "7–9 de iyar de 5784 ",
+      "months hebrew": "7–25 de iyar de 5784 ",
+      "years hebrew": "29 de kislev – 2 de tevet de 5785 ",
+      "am-pm hebrew": "7 de iyar de 5784 "
+    },
+    "es-PR": {
+      "day hebrew": "7 de Iyar de 5784",
+      "days hebrew": "7 – 9 Iyar 5784 AM",
+      "months hebrew": "7 – 25 Iyar 5784 AM",
+      "years hebrew": "29 Kislev – 2 Tevet 5785 AM",
+      "am-pm hebrew": "7 de Iyar de 5784"
+    },
+    "es-PY": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "es-SV": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "es-US": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "es-UY": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "es-VE": {
+      "day hebrew": "7 de Iyar de 5784 ",
+      "days hebrew": "7–9 de Iyar de 5784 ",
+      "months hebrew": "7–25 de Iyar de 5784 ",
+      "years hebrew": "29 de Kislev – 2 de Tevet de 5785 ",
+      "am-pm hebrew": "7 de Iyar de 5784 "
+    },
+    "fr": {
+      "day hebrew": "7 iyar 5784 ",
+      "days hebrew": "7–9 iyar 5784 ",
+      "months hebrew": "7–25 iyar 5784 ",
+      "years hebrew": "29 kis. à 2 tév. 5785 ",
+      "am-pm hebrew": "7 iyar 5784 "
+    },
+    "fr-BE": {
+      "day hebrew": "7 iyar 5784 ",
+      "days hebrew": "7–9 iyar 5784 ",
+      "months hebrew": "7–25 iyar 5784 ",
+      "years hebrew": "29 kis. à 2 tév. 5785 ",
+      "am-pm hebrew": "7 iyar 5784 "
+    },
+    "fr-CA": {
+      "day hebrew": "7 iyar 5784 ",
+      "days hebrew": "7–9 iyar 5784 ",
+      "months hebrew": "7–25 iyar 5784 ",
+      "am-pm hebrew": "7 iyar 5784 "
+    },
+    "fr-CD": {
+      "day hebrew": "7 iyar 5784 ",
+      "days hebrew": "7–9 iyar 5784 ",
+      "months hebrew": "7–25 iyar 5784 ",
+      "years hebrew": "29 kis. à 2 tév. 5785 ",
+      "am-pm hebrew": "7 iyar 5784 "
+    },
+    "fr-CH": {
+      "day hebrew": "7 iyar 5784 ",
+      "days hebrew": "7–9 iyar 5784 ",
+      "months hebrew": "7–25 iyar 5784 ",
+      "years hebrew": "29 kis. à 2 tév. 5785 ",
+      "am-pm hebrew": "7 iyar 5784 "
+    },
+    "fr-CM": {
+      "day hebrew": "7 iyar 5784 ",
+      "days hebrew": "7–9 iyar 5784 ",
+      "months hebrew": "7–25 iyar 5784 ",
+      "years hebrew": "29 kis. à 2 tév. 5785 ",
+      "am-pm hebrew": "7 iyar 5784 "
+    },
+    "fr-DJ": {
+      "day hebrew": "7 iyar 5784 ",
+      "days hebrew": "7–9 iyar 5784 ",
+      "months hebrew": "7–25 iyar 5784 ",
+      "years hebrew": "29 kis. à 2 tév. 5785 ",
+      "am-pm hebrew": "7 iyar 5784 "
+    },
+    "fr-DZ": {
+      "day hebrew": "7 iyar 5784 ",
+      "days hebrew": "7–9 iyar 5784 ",
+      "months hebrew": "7–25 iyar 5784 ",
+      "years hebrew": "29 kis. à 2 tév. 5785 ",
+      "am-pm hebrew": "7 iyar 5784 "
+    },
+    "fr-FR": {
+      "day hebrew": "7 iyar 5784 ",
+      "days hebrew": "7–9 iyar 5784 ",
+      "months hebrew": "7–25 iyar 5784 ",
+      "years hebrew": "29 kis. à 2 tév. 5785 ",
+      "am-pm hebrew": "7 iyar 5784 "
+    },
+    "fr-LU": {
+      "day hebrew": "7 iyar 5784 ",
+      "days hebrew": "7–9 iyar 5784 ",
+      "months hebrew": "7–25 iyar 5784 ",
+      "years hebrew": "29 kis. à 2 tév. 5785 ",
+      "am-pm hebrew": "7 iyar 5784 "
+    },
+    "fr-MA": {
+      "day hebrew": "7 iyar 5784 ",
+      "days hebrew": "7–9 iyar 5784 ",
+      "months hebrew": "7–25 iyar 5784 ",
+      "years hebrew": "29 kis. à 2 tév. 5785 ",
+      "am-pm hebrew": "7 iyar 5784 "
+    },
+    "fr-MR": {
+      "day hebrew": "7 iyar 5784 ",
+      "days hebrew": "7–9 iyar 5784 ",
+      "months hebrew": "7–25 iyar 5784 ",
+      "years hebrew": "29 kis. à 2 tév. 5785 ",
+      "am-pm hebrew": "7 iyar 5784 "
+    },
+    "fr-SY": {
+      "day hebrew": "7 iyar 5784 ",
+      "days hebrew": "7–9 iyar 5784 ",
+      "months hebrew": "7–25 iyar 5784 ",
+      "years hebrew": "29 kis. à 2 tév. 5785 ",
+      "am-pm hebrew": "7 iyar 5784 "
+    },
+    "fr-TD": {
+      "day hebrew": "7 iyar 5784 ",
+      "days hebrew": "7–9 iyar 5784 ",
+      "months hebrew": "7–25 iyar 5784 ",
+      "years hebrew": "29 kis. à 2 tév. 5785 ",
+      "am-pm hebrew": "7 iyar 5784 "
+    },
+    "fr-TN": {
+      "day hebrew": "7 iyar 5784 ",
+      "days hebrew": "7–9 iyar 5784 ",
+      "months hebrew": "7–25 iyar 5784 ",
+      "years hebrew": "29 kis. à 2 tév. 5785 ",
+      "am-pm hebrew": "7 iyar 5784 "
+    },
+    "fr-VU": {
+      "day hebrew": "7 iyar 5784 ",
+      "days hebrew": "7–9 iyar 5784 ",
+      "months hebrew": "7–25 iyar 5784 ",
+      "years hebrew": "29 kis. à 2 tév. 5785 ",
+      "am-pm hebrew": "7 iyar 5784 "
+    },
+    "he": {
+      "day hebrew": "7 באייר 5784",
+      "am-pm hebrew": "7 באייר 5784"
+    },
+    "he-IL": {
+      "day hebrew": "7 באייר 5784",
+      "am-pm hebrew": "7 באייר 5784"
+    },
+    "zh": {
+      "days hebrew": "希伯来历5784-9月-07 – 5784-9月-09",
+      "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25",
+      "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"
+    },
+    "zh-CN": {
+      "days hebrew": "希伯来历5784-9月-07 – 5784-9月-09",
+      "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25",
+      "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"
+    },
+    "zh-Hans-HK": {
+      "days hebrew": "希伯来历 5784-09-07 – 5784-09-09",
+      "months hebrew": "希伯来历 5784-09-07 – 5784-09-25",
+      "years hebrew": "希伯来历 5785-03-29 – 5785-04-02"
+    },
+    "zh-Hans-MO": {
+      "days hebrew": "希伯来历5784-9月-07 – 5784-9月-09",
+      "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25",
+      "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"
+    },
+    "zh-Hans-MY": {
+      "days hebrew": "希伯来历5784-9月-07 – 5784-9月-09",
+      "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25",
+      "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"
+    },
+    "zh-Hans-SG": {
+      "days hebrew": "希伯来历5784-9月-07 – 5784-9月-09",
+      "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25",
+      "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"
+    },
+    "zh-Hant-CN": {
+      "day zone name": "9:00至5:30 [UTC]",
+      "day day period": "09–17",
+      "days zone name": "2024/5/15 12:00 [UTC] – 2024/5/17 12:00 [UTC]",
+      "days day period": "2024/5/15 12時 – 2024/5/17 12時",
+      "months zone name": "2024/5/15 9:00 [UTC] – 2024/6/2 9:30 [UTC]",
+      "months day period": "2024/5/15 9時 – 2024/6/2 9時",
+      "years zone name": "2024/12/30 9:00 [UTC] – 2025/1/2 9:30 [UTC]",
+      "years day period": "2024/12/30 9時 – 2025/1/2 9時",
+      "am-pm zone name": "10:15至1:45 [UTC]",
+      "am-pm day period": "10–13"
+    },
+    "zh-SG": {
+      "days hebrew": "希伯来历5784-9月-07 – 5784-9月-09",
+      "months hebrew": "希伯来历5784-9月-07 – 5784-9月-25",
+      "years hebrew": "希伯来历5785-3月-29 – 5785-4月-02"
+    }
   },
   "interval": {
-    "zh-Hant-CN": {"day time short": "09:00–17:30", "day time medium": "9:00:00 – 5:30:00", "day medium short": "2024/5/15 09:00–17:30", "day full short": "2024年5月15日 星期三 09:00–17:30", "day hm": "9:00至5:30", "days time short": "2024/5/15 12:00 – 2024/5/17 12:00", "days time medium": "2024/5/15 12:00:00 – 2024/5/17 12:00:00", "days medium short": "2024/5/15 12:00 – 2024/5/17 12:00", "days full short": "2024年5月15日 星期三 12:00 – 2024年5月17日 星期五 12:00", "days hm": "2024/5/15 12:00 – 2024/5/17 12:00", "months time short": "2024/5/15 9:00 – 2024/6/2 9:30", "months time medium": "2024/5/15 9:00:00 – 2024/6/2 9:30:00", "months medium short": "2024/5/15 9:00 – 2024/6/2 9:30", "months full short": "2024年5月15日 星期三 9:00 – 2024年6月2日 星期日 9:30", "months hm": "2024/5/15 9:00 – 2024/6/2 9:30", "years time short": "2024/12/30 9:00 – 2025/1/2 9:30", "years time medium": "2024/12/30 9:00:00 – 2025/1/2 9:30:00", "years medium short": "2024/12/30 9:00 – 2025/1/2 9:30", "years full short": "2024年12月30日 星期一 9:00 – 2025年1月2日 星期四 9:30", "years hm": "2024/12/30 9:00 – 2025/1/2 9:30", "am-pm time short": "10:15–13:45", "am-pm time medium": "10:15:00 – 1:45:00", "am-pm medium short": "2024/5/15 10:15–13:45", "am-pm full short": "2024年5月15日 星期三 10:15–13:45", "am-pm hm": "10:15至1:45"}
+    "zh-Hant-CN": {
+      "day time short": "09:00–17:30",
+      "day time medium": "9:00:00 – 5:30:00",
+      "day medium short": "2024/5/15 09:00–17:30",
+      "day full short": "2024年5月15日 星期三 09:00–17:30",
+      "day hm": "9:00至5:30",
+      "days time short": "2024/5/15 12:00 – 2024/5/17 12:00",
+      "days time medium": "2024/5/15 12:00:00 – 2024/5/17 12:00:00",
+      "days medium short": "2024/5/15 12:00 – 2024/5/17 12:00",
+      "days full short": "2024年5月15日 星期三 12:00 – 2024年5月17日 星期五 12:00",
+      "days hm": "2024/5/15 12:00 – 2024/5/17 12:00",
+      "months time short": "2024/5/15 9:00 – 2024/6/2 9:30",
+      "months time medium": "2024/5/15 9:00:00 – 2024/6/2 9:30:00",
+      "months medium short": "2024/5/15 9:00 – 2024/6/2 9:30",
+      "months full short": "2024年5月15日 星期三 9:00 – 2024年6月2日 星期日 9:30",
+      "months hm": "2024/5/15 9:00 – 2024/6/2 9:30",
+      "years time short": "2024/12/30 9:00 – 2025/1/2 9:30",
+      "years time medium": "2024/12/30 9:00:00 – 2025/1/2 9:30:00",
+      "years medium short": "2024/12/30 9:00 – 2025/1/2 9:30",
+      "years full short": "2024年12月30日 星期一 9:00 – 2025年1月2日 星期四 9:30",
+      "years hm": "2024/12/30 9:00 – 2025/1/2 9:30",
+      "am-pm time short": "10:15–13:45",
+      "am-pm time medium": "10:15:00 – 1:45:00",
+      "am-pm medium short": "2024/5/15 10:15–13:45",
+      "am-pm full short": "2024年5月15日 星期三 10:15–13:45",
+      "am-pm hm": "10:15至1:45"
+    }
   },
   "relative-time": {
-    "es-MX": {"from auto 2 day": "antier", "from never 2 day": "antier"},
-    "id": {"from auto 2 day": "kemarin lusa", "from never 2 day": "kemarin lusa"},
-    "it": {"from auto 2 day": "l'altro ieri", "from never 2 day": "l'altro ieri"},
-    "it-CH": {"from auto 2 day": "l'altro ieri", "from never 2 day": "l'altro ieri"},
-    "ur": {"from ago auto 2 day": "آئندہ پرسوں", "from auto 2 day": "پرسوں", "from never 2 day": "پرسوں"},
-    "ur-IN": {"from ago auto 2 day": "آئندہ پرسوں", "from auto 2 day": "پرسوں", "from never 2 day": "پرسوں"}
+    "es-MX": {
+      "from auto 2 day": "antier",
+      "from never 2 day": "antier"
+    },
+    "id": {
+      "from auto 2 day": "kemarin lusa",
+      "from never 2 day": "kemarin lusa"
+    },
+    "it": {
+      "from auto 2 day": "l'altro ieri",
+      "from never 2 day": "l'altro ieri"
+    },
+    "it-CH": {
+      "from auto 2 day": "l'altro ieri",
+      "from never 2 day": "l'altro ieri"
+    },
+    "ur": {
+      "from ago auto 2 day": "آئندہ پرسوں",
+      "from auto 2 day": "پرسوں",
+      "from never 2 day": "پرسوں"
+    },
+    "ur-IN": {
+      "from ago auto 2 day": "آئندہ پرسوں",
+      "from auto 2 day": "پرسوں",
+      "from never 2 day": "پرسوں"
+    }
   },
   "to-locale-string": {
     "af": {
@@ -2066,6 +2616,313 @@
     },
     "zu": {
       "date morning default": "2024-03-05 0:00:00 UTC"
+    }
+  },
+  "date-patterns": {
+    "ar-SA": {
+      "2027-12-31T23:05:09Z null": "٣ شعبان، ١٤٤٩ هـ، ١١:٠٥:٠٩ م UTC",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"full\"}": "الجمعة، ٣ شعبان، ١٤٤٩ هـ",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"long\"}": "٣ شعبان، ١٤٤٩ هـ",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\"}": "٣ شعبان، ١٤٤٩ هـ",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"short\"}": "٣ شعبان، ١٤٤٩ هـ",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"full\",\"timeStyle\":\"short\"}": "الجمعة، ٣ شعبان، ١٤٤٩ هـ، ١١:٠٥ م",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"long\",\"timeStyle\":\"short\"}": "٣ شعبان، ١٤٤٩ هـ، ١١:٠٥ م",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\",\"timeStyle\":\"short\"}": "٣ شعبان، ١٤٤٩ هـ، ١١:٠٥ م",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\",\"timeStyle\":\"medium\"}": "٣ شعبان، ١٤٤٩ هـ، ١١:٠٥:٠٩ م",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"short\",\"timeStyle\":\"short\"}": "٣ شعبان، ١٤٤٩ هـ، ١١:٠٥ م",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"numeric\"}": "٣ شعبان، ١٤٤٩ هـ",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"month\":\"2-digit\",\"day\":\"2-digit\"}": "٠٣ شعبان، ١٤٤٩ هـ",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\"}": "٣ شعبان، ١٤٤٩ هـ",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"long\"}": "٣ شعبان، ١٤٤٩ هـ",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"long\",\"weekday\":\"long\"}": "الجمعة، ٣ شعبان، ١٤٤٩ هـ",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"weekday\":\"short\"}": "جمعة، ٣ شعبان، ١٤٤٩ هـ",
+      "2027-12-31T23:05:09Z {\"weekday\":\"short\",\"month\":\"short\",\"day\":\"numeric\"}": "جمعة، ٣ شعبان",
+      "2027-12-31T23:05:09Z {\"weekday\":\"long\",\"month\":\"long\",\"day\":\"numeric\"}": "الجمعة، ٣ شعبان",
+      "2027-12-31T23:05:09Z {\"month\":\"long\",\"day\":\"numeric\"}": "٣ شعبان",
+      "2027-12-31T23:05:09Z {\"month\":\"short\",\"day\":\"numeric\"}": "٣ شعبان",
+      "2027-12-31T23:05:09Z {\"month\":\"numeric\",\"day\":\"numeric\"}": "٣ شعبان",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"month\":\"long\"}": "شعبان، ١٤٤٩ هـ",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"month\":\"short\"}": "شعبان، ١٤٤٩ هـ",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"month\":\"numeric\"}": "شعبان، ١٤٤٩ هـ",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "٣ شعبان، ١٤٤٩ هـ، ١١:٠٥ م",
+      "2027-12-31T23:05:09Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "٣ شعبان، ١١:٠٥ م",
+      "2024-03-05T00:05:07Z null": "٢٤ شعبان، ١٤٤٥ هـ، ١٢:٠٥:٠٧ ص UTC",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"full\"}": "الثلاثاء، ٢٤ شعبان، ١٤٤٥ هـ",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"long\"}": "٢٤ شعبان، ١٤٤٥ هـ",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\"}": "٢٤ شعبان، ١٤٤٥ هـ",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"short\"}": "٢٤ شعبان، ١٤٤٥ هـ",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"full\",\"timeStyle\":\"short\"}": "الثلاثاء، ٢٤ شعبان، ١٤٤٥ هـ، ١٢:٠٥ ص",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"long\",\"timeStyle\":\"short\"}": "٢٤ شعبان، ١٤٤٥ هـ، ١٢:٠٥ ص",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\",\"timeStyle\":\"short\"}": "٢٤ شعبان، ١٤٤٥ هـ، ١٢:٠٥ ص",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\",\"timeStyle\":\"medium\"}": "٢٤ شعبان، ١٤٤٥ هـ، ١٢:٠٥:٠٧ ص",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"short\",\"timeStyle\":\"short\"}": "٢٤ شعبان، ١٤٤٥ هـ، ١٢:٠٥ ص",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"numeric\"}": "٢٤ شعبان، ١٤٤٥ هـ",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"month\":\"2-digit\",\"day\":\"2-digit\"}": "٢٤ شعبان، ١٤٤٥ هـ",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\"}": "٢٤ شعبان، ١٤٤٥ هـ",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"long\"}": "٢٤ شعبان، ١٤٤٥ هـ",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"long\",\"weekday\":\"long\"}": "الثلاثاء، ٢٤ شعبان، ١٤٤٥ هـ",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"weekday\":\"short\"}": "ثلاثاء، ٢٤ شعبان، ١٤٤٥ هـ",
+      "2024-03-05T00:05:07Z {\"weekday\":\"short\",\"month\":\"short\",\"day\":\"numeric\"}": "ثلاثاء، ٢٤ شعبان",
+      "2024-03-05T00:05:07Z {\"weekday\":\"long\",\"month\":\"long\",\"day\":\"numeric\"}": "الثلاثاء، ٢٤ شعبان",
+      "2024-03-05T00:05:07Z {\"month\":\"long\",\"day\":\"numeric\"}": "٢٤ شعبان",
+      "2024-03-05T00:05:07Z {\"month\":\"short\",\"day\":\"numeric\"}": "٢٤ شعبان",
+      "2024-03-05T00:05:07Z {\"month\":\"numeric\",\"day\":\"numeric\"}": "٢٤ شعبان",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"month\":\"long\"}": "شعبان، ١٤٤٥ هـ",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"month\":\"short\"}": "شعبان، ١٤٤٥ هـ",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"month\":\"numeric\"}": "شعبان، ١٤٤٥ هـ",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "٢٤ شعبان، ١٤٤٥ هـ، ١٢:٠٥ ص",
+      "2024-03-05T00:05:07Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "٢٤ شعبان، ١٢:٠٥ ص"
+    },
+    "gd": {
+      "2024-03-05T00:05:07Z null": "5/3/2024, 0:05:07 UTC"
+    },
+    "hi": {
+      "2027-12-31T23:05:09Z null": "31/12/2027, रात 11:05:09 UTC",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"full\"}": "रात 11:05:09 समन्वित वैश्विक समय",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"long\"}": "रात 11:05:09 UTC",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"medium\"}": "रात 11:05:09",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"short\"}": "रात 11:05",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"full\",\"timeStyle\":\"short\"}": "शुक्रवार, 31 दिसंबर 2027, रात 11:05",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"long\",\"timeStyle\":\"short\"}": "31 दिसंबर 2027, रात 11:05",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\",\"timeStyle\":\"short\"}": "31 दिस॰ 2027, रात 11:05",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\",\"timeStyle\":\"medium\"}": "31 दिस॰ 2027, रात 11:05:09",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"short\",\"timeStyle\":\"short\"}": "31/12/27, रात 11:05",
+      "2027-12-31T23:05:09Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "रात 11:05",
+      "2027-12-31T23:05:09Z {\"hour\":\"2-digit\",\"minute\":\"2-digit\"}": "रात 11:05",
+      "2027-12-31T23:05:09Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "रात 11:05:09",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "31 दिस॰ 2027, रात 11:05",
+      "2027-12-31T23:05:09Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "31 दिस॰, रात 11:05",
+      "2024-03-05T00:05:07Z null": "5/3/2024, रात 12:05:07 UTC",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"full\"}": "रात 12:05:07 समन्वित वैश्विक समय",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"long\"}": "रात 12:05:07 UTC",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"medium\"}": "रात 12:05:07",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"short\"}": "रात 12:05",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"full\",\"timeStyle\":\"short\"}": "मंगलवार, 5 मार्च 2024, रात 12:05",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"long\",\"timeStyle\":\"short\"}": "5 मार्च 2024, रात 12:05",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\",\"timeStyle\":\"short\"}": "5 मार्च 2024, रात 12:05",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\",\"timeStyle\":\"medium\"}": "5 मार्च 2024, रात 12:05:07",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"short\",\"timeStyle\":\"short\"}": "5/3/24, रात 12:05",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "रात 12:05",
+      "2024-03-05T00:05:07Z {\"hour\":\"2-digit\",\"minute\":\"2-digit\"}": "रात 12:05",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "रात 12:05:07",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "5 मार्च 2024, रात 12:05",
+      "2024-03-05T00:05:07Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "5 मार्च, रात 12:05"
+    },
+    "hi-IN": {
+      "2027-12-31T23:05:09Z null": "31/12/2027, रात 11:05:09 UTC",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"full\"}": "रात 11:05:09 समन्वित वैश्विक समय",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"long\"}": "रात 11:05:09 UTC",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"medium\"}": "रात 11:05:09",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"short\"}": "रात 11:05",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"full\",\"timeStyle\":\"short\"}": "शुक्रवार, 31 दिसंबर 2027, रात 11:05",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"long\",\"timeStyle\":\"short\"}": "31 दिसंबर 2027, रात 11:05",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\",\"timeStyle\":\"short\"}": "31 दिस॰ 2027, रात 11:05",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\",\"timeStyle\":\"medium\"}": "31 दिस॰ 2027, रात 11:05:09",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"short\",\"timeStyle\":\"short\"}": "31/12/27, रात 11:05",
+      "2027-12-31T23:05:09Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "रात 11:05",
+      "2027-12-31T23:05:09Z {\"hour\":\"2-digit\",\"minute\":\"2-digit\"}": "रात 11:05",
+      "2027-12-31T23:05:09Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "रात 11:05:09",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "31 दिस॰ 2027, रात 11:05",
+      "2027-12-31T23:05:09Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "31 दिस॰, रात 11:05",
+      "2024-03-05T00:05:07Z null": "5/3/2024, रात 12:05:07 UTC",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"full\"}": "रात 12:05:07 समन्वित वैश्विक समय",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"long\"}": "रात 12:05:07 UTC",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"medium\"}": "रात 12:05:07",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"short\"}": "रात 12:05",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"full\",\"timeStyle\":\"short\"}": "मंगलवार, 5 मार्च 2024, रात 12:05",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"long\",\"timeStyle\":\"short\"}": "5 मार्च 2024, रात 12:05",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\",\"timeStyle\":\"short\"}": "5 मार्च 2024, रात 12:05",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\",\"timeStyle\":\"medium\"}": "5 मार्च 2024, रात 12:05:07",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"short\",\"timeStyle\":\"short\"}": "5/3/24, रात 12:05",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "रात 12:05",
+      "2024-03-05T00:05:07Z {\"hour\":\"2-digit\",\"minute\":\"2-digit\"}": "रात 12:05",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "रात 12:05:07",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "5 मार्च 2024, रात 12:05",
+      "2024-03-05T00:05:07Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "5 मार्च, रात 12:05"
+    },
+    "hi-Latn": {
+      "2027-12-31T23:05:09Z null": "31/12/2027, 11:05:09 raat UTC",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"full\"}": "11:05:09 raat Coordinated Universal Time",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"long\"}": "11:05:09 raat UTC",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"medium\"}": "11:05:09 raat",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"short\"}": "11:05 raat",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"full\",\"timeStyle\":\"short\"}": "Shukrawaar, 31 December 2027, 11:05 raat par",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"long\",\"timeStyle\":\"short\"}": "31 December, 2027, 11:05 raat par",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\",\"timeStyle\":\"short\"}": "31 Dec, 2027 at 11:05 raat",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\",\"timeStyle\":\"medium\"}": "31 Dec, 2027 at 11:05:09 raat",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"short\",\"timeStyle\":\"short\"}": "31/12/2027, 11:05 raat",
+      "2027-12-31T23:05:09Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "11:05 raat",
+      "2027-12-31T23:05:09Z {\"hour\":\"2-digit\",\"minute\":\"2-digit\"}": "11:05 raat",
+      "2027-12-31T23:05:09Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "11:05:09 raat",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "31 Dec, 2027 at 11:05 raat",
+      "2027-12-31T23:05:09Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "31 Dec at 11:05 raat",
+      "2024-03-05T00:05:07Z null": "5/3/2024, 12:05:07 raat UTC",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"full\"}": "12:05:07 raat Coordinated Universal Time",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"long\"}": "12:05:07 raat UTC",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"medium\"}": "12:05:07 raat",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"short\"}": "12:05 raat",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"full\",\"timeStyle\":\"short\"}": "Mangalwaar, 5 March 2024, 12:05 raat par",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"long\",\"timeStyle\":\"short\"}": "5 March, 2024, 12:05 raat par",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\",\"timeStyle\":\"short\"}": "05 Mar, 2024 at 12:05 raat",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\",\"timeStyle\":\"medium\"}": "05 Mar, 2024 at 12:05:07 raat",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"short\",\"timeStyle\":\"short\"}": "05/03/2024, 12:05 raat",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "12:05 raat",
+      "2024-03-05T00:05:07Z {\"hour\":\"2-digit\",\"minute\":\"2-digit\"}": "12:05 raat",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "12:05:07 raat",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "5 Mar, 2024 at 12:05 raat",
+      "2024-03-05T00:05:07Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "5 Mar at 12:05 raat"
+    },
+    "ps-PK": {
+      "2027-12-31T23:05:09Z null": "۲۰۲۷-۱۲-۳۱ ۱۱:۰۵:۰۹ PM UTC",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"full\"}": "۱۱:۰۵:۰۹ PM همغږى نړیوال وخت",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"long\"}": "۱۱:۰۵:۰۹ PM UTC",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"medium\"}": "۱۱:۰۵:۰۹ PM",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"short\"}": "۱۱:۰۵ PM",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"full\",\"timeStyle\":\"short\"}": "جمعه د ۲۰۲۷ د دسمبر ۳۱ په ۱۱:۰۵ PM",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"long\",\"timeStyle\":\"short\"}": "۲۰۲۷ دسمبر ۳۱ په ۱۱:۰۵ PM",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\",\"timeStyle\":\"short\"}": "۲۰۲۷ دسمبر ۳۱ ۱۱:۰۵ PM",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\",\"timeStyle\":\"medium\"}": "۲۰۲۷ دسمبر ۳۱ ۱۱:۰۵:۰۹ PM",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"short\",\"timeStyle\":\"short\"}": "۲۰۲۷/۱۲/۳۱ ۱۱:۰۵ PM",
+      "2027-12-31T23:05:09Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "۱۱:۰۵ PM",
+      "2027-12-31T23:05:09Z {\"hour\":\"2-digit\",\"minute\":\"2-digit\"}": "۱۱:۰۵ PM",
+      "2027-12-31T23:05:09Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "۱۱:۰۵:۰۹ PM",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "۲۰۲۷ دسمبر ۳۱ ۱۱:۰۵ PM",
+      "2027-12-31T23:05:09Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "دسمبر ۳۱ ۱۱:۰۵ PM",
+      "2024-03-05T00:05:07Z null": "۲۰۲۴-۰۳-۰۵ ۱۲:۰۵:۰۷ AM UTC",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"full\"}": "۱۲:۰۵:۰۷ AM همغږى نړیوال وخت",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"long\"}": "۱۲:۰۵:۰۷ AM UTC",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"medium\"}": "۱۲:۰۵:۰۷ AM",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"short\"}": "۱۲:۰۵ AM",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"full\",\"timeStyle\":\"short\"}": "درېنۍ د ۲۰۲۴ د مارچ ۵ په ۱۲:۰۵ AM",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"long\",\"timeStyle\":\"short\"}": "۲۰۲۴ مارچ ۵ په ۱۲:۰۵ AM",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\",\"timeStyle\":\"short\"}": "۲۰۲۴ مارچ ۵ ۱۲:۰۵ AM",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\",\"timeStyle\":\"medium\"}": "۲۰۲۴ مارچ ۵ ۱۲:۰۵:۰۷ AM",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"short\",\"timeStyle\":\"short\"}": "۲۰۲۴/۳/۵ ۱۲:۰۵ AM",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "۱۲:۰۵ AM",
+      "2024-03-05T00:05:07Z {\"hour\":\"2-digit\",\"minute\":\"2-digit\"}": "۱۲:۰۵ AM",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "۱۲:۰۵:۰۷ AM",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "۲۰۲۴ مارچ ۵ ۱۲:۰۵ AM",
+      "2024-03-05T00:05:07Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "مارچ ۵ ۱۲:۰۵ AM"
+    },
+    "ur": {
+      "2027-12-31T23:05:09Z null": "31/12/2027، 11:05:09 رات UTC",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"full\"}": "11:05:09 رات کوآرڈینیٹڈ یونیورسل ٹائم",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"long\"}": "11:05:09 رات UTC",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"medium\"}": "رات 11:05:09",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"short\"}": "رات 11:05",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"full\",\"timeStyle\":\"short\"}": "جمعہ، 31 دسمبر، 2027 کو رات 11:05",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"long\",\"timeStyle\":\"short\"}": "31 دسمبر، 2027 کو رات 11:05",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\",\"timeStyle\":\"short\"}": "31 دسمبر، 2027، رات 11:05",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\",\"timeStyle\":\"medium\"}": "31 دسمبر، 2027، رات 11:05:09",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"short\",\"timeStyle\":\"short\"}": "31/12/27، رات 11:05",
+      "2027-12-31T23:05:09Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "رات 11:05",
+      "2027-12-31T23:05:09Z {\"hour\":\"2-digit\",\"minute\":\"2-digit\"}": "رات 11:05",
+      "2027-12-31T23:05:09Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "رات 11:05:09",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "31 دسمبر، 2027، رات 11:05",
+      "2027-12-31T23:05:09Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "31 دسمبر، رات 11:05",
+      "2024-03-05T00:05:07Z null": "5/3/2024، 12:05:07 رات UTC",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"full\"}": "12:05:07 رات کوآرڈینیٹڈ یونیورسل ٹائم",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"long\"}": "12:05:07 رات UTC",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"medium\"}": "رات 12:05:07",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"short\"}": "رات 12:05",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"full\",\"timeStyle\":\"short\"}": "منگل، 5 مارچ، 2024 کو رات 12:05",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"long\",\"timeStyle\":\"short\"}": "5 مارچ، 2024 کو رات 12:05",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\",\"timeStyle\":\"short\"}": "5 مارچ، 2024، رات 12:05",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\",\"timeStyle\":\"medium\"}": "5 مارچ، 2024، رات 12:05:07",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"short\",\"timeStyle\":\"short\"}": "5/3/24، رات 12:05",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "رات 12:05",
+      "2024-03-05T00:05:07Z {\"hour\":\"2-digit\",\"minute\":\"2-digit\"}": "رات 12:05",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "رات 12:05:07",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "5 مارچ، 2024، رات 12:05",
+      "2024-03-05T00:05:07Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "5 مارچ، رات 12:05"
+    },
+    "ur-IN": {
+      "2027-12-31T23:05:09Z null": "۳۱/۱۲/۲۰۲۷، ۱۱:۰۵:۰۹ رات UTC",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"full\"}": "۱۱:۰۵:۰۹ رات کوآرڈینیٹڈ یونیورسل ٹائم",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"long\"}": "۱۱:۰۵:۰۹ رات UTC",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"medium\"}": "رات ۱۱:۰۵:۰۹",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"short\"}": "رات ۱۱:۰۵",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"full\",\"timeStyle\":\"short\"}": "جمعہ، ۳۱ دسمبر، ۲۰۲۷ کو رات ۱۱:۰۵",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"long\",\"timeStyle\":\"short\"}": "۳۱ دسمبر، ۲۰۲۷ کو رات ۱۱:۰۵",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\",\"timeStyle\":\"short\"}": "۳۱ دسمبر، ۲۰۲۷، رات ۱۱:۰۵",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\",\"timeStyle\":\"medium\"}": "۳۱ دسمبر، ۲۰۲۷، رات ۱۱:۰۵:۰۹",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"short\",\"timeStyle\":\"short\"}": "۳۱/۱۲/۲۷، رات ۱۱:۰۵",
+      "2027-12-31T23:05:09Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "رات ۱۱:۰۵",
+      "2027-12-31T23:05:09Z {\"hour\":\"2-digit\",\"minute\":\"2-digit\"}": "رات ۱۱:۰۵",
+      "2027-12-31T23:05:09Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "رات ۱۱:۰۵:۰۹",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "۳۱ دسمبر، ۲۰۲۷، رات ۱۱:۰۵",
+      "2027-12-31T23:05:09Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "۳۱ دسمبر، رات ۱۱:۰۵",
+      "2024-03-05T00:05:07Z null": "۵/۳/۲۰۲۴، ۱۲:۰۵:۰۷ رات UTC",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"full\"}": "۱۲:۰۵:۰۷ رات کوآرڈینیٹڈ یونیورسل ٹائم",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"long\"}": "۱۲:۰۵:۰۷ رات UTC",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"medium\"}": "رات ۱۲:۰۵:۰۷",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"short\"}": "رات ۱۲:۰۵",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"full\",\"timeStyle\":\"short\"}": "منگل، ۵ مارچ، ۲۰۲۴ کو رات ۱۲:۰۵",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"long\",\"timeStyle\":\"short\"}": "۵ مارچ، ۲۰۲۴ کو رات ۱۲:۰۵",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\",\"timeStyle\":\"short\"}": "۵ مارچ، ۲۰۲۴، رات ۱۲:۰۵",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\",\"timeStyle\":\"medium\"}": "۵ مارچ، ۲۰۲۴، رات ۱۲:۰۵:۰۷",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"short\",\"timeStyle\":\"short\"}": "۵/۳/۲۴، رات ۱۲:۰۵",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "رات ۱۲:۰۵",
+      "2024-03-05T00:05:07Z {\"hour\":\"2-digit\",\"minute\":\"2-digit\"}": "رات ۱۲:۰۵",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "رات ۱۲:۰۵:۰۷",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "۵ مارچ، ۲۰۲۴، رات ۱۲:۰۵",
+      "2024-03-05T00:05:07Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "۵ مارچ، رات ۱۲:۰۵"
+    },
+    "zh-Hant-CN": {
+      "2027-12-31T23:05:09Z null": "2027/12/31 11:05:09 [UTC]",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"full\"}": "11:05:09 [世界標準時間]",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"long\"}": "11:05:09 [UTC]",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"medium\"}": "23:05:09",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"short\"}": "23:05",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"full\",\"timeStyle\":\"short\"}": "2027年12月31日 星期五 23:05",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"long\",\"timeStyle\":\"short\"}": "2027年12月31日 23:05",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\",\"timeStyle\":\"short\"}": "2027年12月31日 23:05",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"medium\",\"timeStyle\":\"medium\"}": "2027年12月31日 23:05:09",
+      "2027-12-31T23:05:09Z {\"dateStyle\":\"short\",\"timeStyle\":\"short\"}": "2027/12/31 23:05",
+      "2027-12-31T23:05:09Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "11:05",
+      "2027-12-31T23:05:09Z {\"hour\":\"2-digit\",\"minute\":\"2-digit\"}": "11:05",
+      "2027-12-31T23:05:09Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "11:05:09",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "2027年12月31日 11:05",
+      "2027-12-31T23:05:09Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "12月31日 11:05",
+      "2024-03-05T00:05:07Z null": "2024/3/5 12:05:07 [UTC]",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"full\"}": "12:05:07 [世界標準時間]",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"long\"}": "12:05:07 [UTC]",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"medium\"}": "00:05:07",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"short\"}": "00:05",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"full\",\"timeStyle\":\"short\"}": "2024年3月5日 星期二 00:05",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"long\",\"timeStyle\":\"short\"}": "2024年3月5日 00:05",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\",\"timeStyle\":\"short\"}": "2024年3月5日 00:05",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"medium\",\"timeStyle\":\"medium\"}": "2024年3月5日 00:05:07",
+      "2024-03-05T00:05:07Z {\"dateStyle\":\"short\",\"timeStyle\":\"short\"}": "2024/3/5 00:05",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "12:05",
+      "2024-03-05T00:05:07Z {\"hour\":\"2-digit\",\"minute\":\"2-digit\"}": "12:05",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "12:05:07",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "2024年3月5日 12:05",
+      "2024-03-05T00:05:07Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "3月5日 12:05"
+    },
+    "zh-Hant-HK": {
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"full\"}": "世界標準時間 下午11:05:09",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"long\"}": "UTC 下午11:05:09",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"full\"}": "世界標準時間 上午12:05:07",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"long\"}": "UTC 上午12:05:07"
+    },
+    "zh-TW-u-nu-latn": {
+      "2027-12-31T23:05:09Z null": "2027/12/31 UTC 晚上11:05:09",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"full\"}": "世界標準時間 晚上11:05:09",
+      "2027-12-31T23:05:09Z {\"timeStyle\":\"long\"}": "UTC 晚上11:05:09",
+      "2027-12-31T23:05:09Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "晚上11:05",
+      "2027-12-31T23:05:09Z {\"hour\":\"2-digit\",\"minute\":\"2-digit\"}": "晚上11:05",
+      "2027-12-31T23:05:09Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "晚上11:05:09",
+      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "2027年12月31日 晚上11:05",
+      "2027-12-31T23:05:09Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "12月31日 晚上11:05",
+      "2024-03-05T00:05:07Z null": "2024/3/5 UTC 凌晨12:05:07",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"full\"}": "世界標準時間 凌晨12:05:07",
+      "2024-03-05T00:05:07Z {\"timeStyle\":\"long\"}": "UTC 凌晨12:05:07",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "凌晨12:05",
+      "2024-03-05T00:05:07Z {\"hour\":\"2-digit\",\"minute\":\"2-digit\"}": "凌晨12:05",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "凌晨12:05:07",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "2024年3月5日 凌晨12:05",
+      "2024-03-05T00:05:07Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "3月5日 凌晨12:05"
     }
   }
 }

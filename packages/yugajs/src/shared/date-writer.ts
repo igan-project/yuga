@@ -72,13 +72,16 @@ const dateText = (
   locales: Intl.LocalesArgument,
   options: Intl.DateTimeFormatOptions | undefined,
   patterns: yuga.RangeRules | undefined,
-  locale: string
+  tags: string[]
 ): string | undefined => {
   try {
     if (!patterns || !date.isValid() || typeof locales !== "string") return undefined;
 
-    // NOTE: The patterns are the pack's locale's, with its own hour cycle.
-    if (locales.replace(/-u-.*/i, "").toLowerCase() !== locale.toLowerCase()) return undefined;
+    // NOTE: The patterns are the pack's locale's, with its own hour cycle. Asked for by its name, or
+    // by the one `Intl` writes it under (a parent's, where an engine has no data of the region).
+    const asked = locales.replace(/-u-.*/i, "").toLowerCase();
+
+    if (!tags.some((tag) => tag.toLowerCase() === asked)) return undefined;
     if (/-u.*-hc-/i.test(locales)) return undefined;
 
     const { timeZoneId: timeZone, calendarId: calendar } = date.toTemporal();

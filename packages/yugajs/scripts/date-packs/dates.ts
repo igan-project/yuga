@@ -2,6 +2,7 @@
 // `node scripts/date-packs.ts dates-probe node` writes Node.js's patterns (the reference), then
 // `dates-probe <browser>` asks a browser to write them, each to its own file in the cache: an engine
 // is added without asking the others again. `dates` makes the records of every probe there is.
+import { dateOptions } from "./date-option-sets.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -14,44 +15,6 @@ const file = (name: string) => new URL(`dates-${name}.json`, cache);
 
 export const dateEngines = ["node", "chromium", "firefox", "webkit-mac", "webkit-linux"] as const;
 export type DateEngine = (typeof dateEngines)[number];
-
-const time = { hour: "numeric", minute: "2-digit" } as const;
-const full = { year: "numeric", day: "numeric" } as const;
-const dateOptions: Engine.Options[] = [
-  null,
-  { dateStyle: "full" },
-  { dateStyle: "long" },
-  { dateStyle: "medium" },
-  { dateStyle: "short" },
-  { timeStyle: "full" },
-  { timeStyle: "long" },
-  { timeStyle: "medium" },
-  { timeStyle: "short" },
-  { dateStyle: "full", timeStyle: "short" },
-  { dateStyle: "long", timeStyle: "short" },
-  { dateStyle: "medium", timeStyle: "short" },
-  { dateStyle: "medium", timeStyle: "medium" },
-  { dateStyle: "short", timeStyle: "short" },
-  { ...full, month: "numeric" },
-  { year: "numeric", month: "2-digit", day: "2-digit" },
-  { ...full, month: "short" },
-  { ...full, month: "long" },
-  { ...full, month: "long", weekday: "long" },
-  { ...full, month: "short", weekday: "short" },
-  { weekday: "short", month: "short", day: "numeric" },
-  { weekday: "long", month: "long", day: "numeric" },
-  { month: "long", day: "numeric" },
-  { month: "short", day: "numeric" },
-  { month: "numeric", day: "numeric" },
-  { year: "numeric", month: "long" },
-  { year: "numeric", month: "short" },
-  { year: "numeric", month: "numeric" },
-  time,
-  { hour: "2-digit", minute: "2-digit" },
-  { ...time, second: "2-digit" },
-  { ...full, month: "short", ...time },
-  { month: "short", day: "numeric", ...time },
-];
 
 const utc = (year: number, month: number, day: number, hour = 0, minute = 0, second = 0) => {
   const date = new Date(Date.UTC(2000, month - 1, day, hour, minute, second));

@@ -13,6 +13,19 @@
 // day period that CLDR's range writes by the hour (Urdu) and Firefox's Greek era. The same is what is
 // left of a date's `toLocaleString` (`to-locale-string`): the engine's own patterns, "at", hour digits
 // and names, which only a pack of its patterns would replace.
+//
+// `date-patterns` is `toLocaleString` with the date packs' patterns, what is left of it is:
+// - `ar-SA` (both WebKits): the Islamic calendar's text, one name of the engine stands for two of
+//   CLDR's, and Apple's numbers, which no pattern writes.
+// - `hi`, `ur` and their regions (macOS): Apple writes one day period (`रात`) for CLDR's am and pm.
+// - `gd`: no date patterns, Node.js 26.13 aborts in its `formatToParts`, so none could be checked.
+// - `zh-Hant-*`, `zh-TW-u-nu-latn`, `yue-*`: a region or a numbering system without a pack of its own
+//   takes the language's, whose patterns don't have this region's day period and time zone name; where
+//   it has a pack (`zh-Hant-MY`, `yue-Hant-CN`), the engine's data differs where the pack was not
+//   checked (the generator asks a set of options under one tag).
+// - `th`, `ps`: an era name no pattern has a token for, and names the engine writes for two of CLDR's.
+// - `sd`, `ps-PK` (and Chromium has no data of them), `hi-Latn` (Linux): numbers and literals of the
+//   GTK build's and Apple's data that no pattern writes.
 import chromium from "./known/chromium.json" with { type: "json" };
 import firefox from "./known/firefox.json" with { type: "json" };
 import webkitLinux from "./known/webkit-linux.json" with { type: "json" };
