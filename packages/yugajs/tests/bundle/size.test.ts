@@ -156,6 +156,12 @@ const bundled = async (name: string, source: string) => {
   return brotliCompressSync(readFileSync(join(directory, "out", `${name}.js`))).length;
 };
 
+describe("Zone names of calendar files", () => {
+  it("should have the Windows names within their budget", () => {
+    expect(sizeOf("zones/windows.js")).toBeLessThanOrEqual(1600);
+  });
+});
+
 describe("Range packs of interval", () => {
   // NOTE: Each pack is a file of its own with the patterns of the formats the engines write
   // differently and where the dash is between thin spaces (`t`), the largest is under 1050 B. A pack

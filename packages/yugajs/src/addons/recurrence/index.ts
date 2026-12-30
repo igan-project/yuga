@@ -26,6 +26,33 @@ const {
 declare module "yugajs" {
   export namespace yuga {
     /**
+     * The `zones` of `yuga.define`.
+     */
+    export interface Definitions<
+      Ids extends string = never,
+      // oxlint-disable-next-line no-unused-vars
+      W extends number = number,
+      // oxlint-disable-next-line no-unused-vars
+      Y extends number = number,
+    > {
+      /**
+       * Other names of time zones for the `TZID`s of calendar files, each with its IANA name (or
+       * offset), for every factory that has `recurrence`. Names are read case-insensitively, the
+       * last definition of one wins, and a name that `Temporal` knows as a zone keeps that zone.
+       * Call it on a factory with the addon, after `with(recurrence)`. `yugajs/zones/windows` has
+       * the Windows names Outlook and Exchange write. A rule keeps the IANA name, so `toString`
+       * writes that. `yugajs/addons/recurrence`.
+       *
+       * @example
+       *   import windows from "yugajs/zones/windows";
+       *
+       *   yuga.define({ zones: windows });
+       *   yuga.define({ zones: { "Head office": "Europe/Paris" } });
+       */
+      zones?: Readonly<Record<string, string>> | undefined;
+    }
+
+    /**
      * The options of a rule's `humanize`.
      */
     export interface RecurrenceHumanizeOptions {
@@ -1019,7 +1046,9 @@ declare module "yugajs" {
        *   the occurrence at its start, or else a date of its own with that length (see
        *   `overrides`). One that `EXDATE` excludes is left out.
        * - Other properties (`UID`, `SUMMARY`, `DTSTAMP`…) and other components (`VALARM`,
-       *   `VTIMEZONE`: a `TZID` is looked up by its name) are left out.
+       *   `VTIMEZONE`: a `TZID` is looked up by its name) are left out. A name `Temporal` doesn't
+       *   know is read from `yuga.define({ zones })`: Outlook's and Exchange's Windows names are
+       *   `yugajs/zones/windows`.
        * - Events with a `RECURRENCE-ID`, next to the one with the rule and with its `UID`, change its
        *   occurrences: `STATUS:CANCELLED` cancels one, another `DTSTART` or length is an override.
        *   Each names an occurrence of the rule as written, also one an `EXDATE` removes, so their
@@ -1134,9 +1163,9 @@ declare module "yugajs" {
     export namespace Recurrence {
       /**
        * Why a rule is invalid: a time zone `Temporal` doesn't know (a `TZID` such as Outlook's
-       * `"Pacific Standard Time"`, the start's time zone), a start or `until` outside the years 0
-       * to 9999, an invalid start's or `until`'s own reason, or text or an option that can't be
-       * read.
+       * `"Pacific Standard Time"` without `yugajs/zones/windows`, the start's time zone), a start
+       * or `until` outside the years 0 to 9999, an invalid start's or `until`'s own reason, or text
+       * or an option that can't be read.
        */
       export type Reason = yugaType.Yuga.Reason;
 
@@ -1190,12 +1219,20 @@ class RuleBase {
 
 RuleBase.prototype.$isRecurrenceClass = true;
 
+// NOTE: The `zones` of `yuga.define` by lowercase name, for every factory.
+const zoneAliases = new Map<string, string>();
+
 type Id = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setters";
 
 const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (__, Yuga, factory) => {
     // NOTE: The factory keeps the recurrence packs it is given (`yuga.locale(tag, packs)`).
     takePacks(factory, "recurrence");
+
+    factory.$.definers.zones = (zones) => {
+      for (const name in <Record<string, string>>zones)
+        zoneAliases.set(name.toLowerCase(), (<Record<string, string>>zones)[name]!);
+    };
     // NOTE: The duration addon's part of the factory, when it is installed (in either order).
     const durations = (): Partial<yugaType.Factory<"duration">> =>
       <typeof factory & Partial<yugaType.Factory<"duration">>>factory;
@@ -2351,7 +2388,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     /**
      * The time zone of a `TZID`, one `Temporal` doesn't know is an invalid rule.
      */
-    const zoneOfId = (zone: string): string => factory.$.zone({ zone }) || fail("unknown-zone");
+    const zoneOfId = (id: string): string =>
+      factory.$.zone({ zone: id }) ||
+      factory.$.zone({ zone: zoneAliases.get(id.toLowerCase()) || id }) ||
+      fail("unknown-zone");
 
     /**
      * A parsable's date, its text read in `zone`.
@@ -4991,7 +5031,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         at++;
       }
 
-      let colon = trimmed.indexOf(":", at);
+      // NOTE: The first colon outside quotes, a quoted parameter can have colons of its own
+      // (RFC 5545 3.1). A quote that isn't closed is a character like any other.
+      let colon = trimmed.match(/("[^"]*"|[^:])*/)![0].length;
 
       // NOTE: The colon of an offset time zone, as `toString` writes it (`TZID=+03:00:…`). RFC 5545
       // has no such zone, its `TZID` has no colon.
@@ -5003,7 +5045,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: A name, parameters that aren't empty, and a value of one line.
       return at &&
-        colon >= 0 &&
+        trimmed[colon] === ":" &&
         (!params || (params[0] === ";" && !params.includes(";;") && !params.endsWith(";"))) &&
         !/[\n\r\u2028\u2029]/.test(value)
         ? [trimmed.slice(0, at).toUpperCase(), params, value]
@@ -5018,15 +5060,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const paramsOf = (params: string): [tzid?: string, kind?: string] => {
       const result: [string?, string?] = [];
 
-      for (const param of params.split(";")) {
+      // NOTE: A `;` in quotes is the value's.
+      for (const param of params.match(/("[^"]*"|[^;])*/g)!) {
         const [key, value] = pair(param);
         const at = ["TZID", "VALUE"].indexOf(key.toUpperCase());
 
         if (at >= 0) {
-          result[at] = value.charCodeAt(0) === 34 ? value.slice(1) : value;
-
-          if (result[at].charCodeAt(result[at].length - 1) === 34)
-            result[at] = result[at].slice(0, -1);
+          result[at] = value.replace(/^"|"$/g, "");
         }
       }
 
@@ -5216,11 +5256,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const [tzid, kind] = paramsOf(params);
 
       // NOTE: `RANGE=THISANDFUTURE` changes every later occurrence, a rule has no such change.
-      if (
-        kind?.toUpperCase() === "PERIOD" ||
-        params.split(";").some((param) => pair(param)[0].toUpperCase() === "RANGE")
-      )
-        fail();
+      if (kind?.toUpperCase() === "PERIOD" || /;RANGE(=|;|$)/i.test(params)) fail();
 
       return [
         value.trim(),
@@ -5427,11 +5463,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         }
 
         // NOTE: Strict: RFC 5545 has no whitespace around or in the lines it reads (a folded line has
-        // none left once it is joined).
-        if (strict && /[ \t]/.test(own)) fail();
-
+        // none left once it is joined), a zone's name apart (below).
         const dated = name === "DTSTART" || name === "RDATE" || name === "EXDATE";
         const [tzid, kind] = dated ? paramsOf(paramText) : [];
+
+        // NOTE: A `TZID` can be a name with spaces (`define({ zones })`), RFC 5545 allows them there.
+        if (strict && /[ \t]/.test(own.replace(tzid!, ""))) fail();
 
         if (name === "RRULE") {
           if ("frequency" in options) fail();
