@@ -1,4 +1,4 @@
-// cspell:ignore vendredi customz arabext Unkn
+// cspell:ignore vendredi customz arabext Unkn گھنٹے
 // NOTE: The locale every addon gives `Intl` (`intlName`): a custom locale `Intl`
 // has no data for is English everywhere, not the host's locale (what `Intl` falls back to for a
 // well-formed tag) in some places and English in others.
