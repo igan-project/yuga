@@ -1,6 +1,7 @@
 // NOTE: Types only. Unit tests read thousands of literals, which the types say may be invalid: the
 // tests check the run-time results, so here a factory's reading is typed as valid. The types of
 // reading are tested in `tests/types`.
+// oxlint-disable typescript/no-restricted-types -- an empty part of an intersection is `unknown`
 import type { yuga } from "@/index.js";
 
 type Loose<Ids extends string> = yuga.Parsable<Ids> | yuga.Yuga.Invalid | undefined;

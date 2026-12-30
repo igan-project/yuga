@@ -605,7 +605,7 @@ const partsOf = (
   // NOTE: `NaN` is the only value not equal to itself. The raw parts of the duration addon
   // (`yuga.Duration` doesn't expose them).
   if (+span !== +span)
-    return (<Partial<yugaType.Duration.Invalid>>(<unknown>span)).reason === "out-of-range"
+    return (<{ reason?: yugaType.Duration.Reason }>(<object>span)).reason === "out-of-range"
       ? null
       : undefined;
 
@@ -862,7 +862,7 @@ class Interval {
 
     return this.isValid()
       ? null
-      : ((start.isValid() ? <Partial<yugaType.Yuga.Invalid>>(<unknown>end) : <never>start).reason ??
+      : ((<{ reason?: yugaType.Yuga.Reason }>(<object>(start.isValid() ? end : start))).reason ??
           "end-before-start");
   }
 

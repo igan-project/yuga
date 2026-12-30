@@ -13,8 +13,8 @@ const yuga = base.with(duration, recurrence);
 const checked = <Read>(read: Read) => <Exclude<Read, yugaType.Unchecked>>read;
 
 // The rule of a factory, checked.
-const valid = <Rule>(factory: { recurrence: (text: string) => Rule }) =>
-  <Exclude<Rule, yugaType.Unchecked>>factory.recurrence("FREQ=DAILY");
+const valid = <Read>(factory: { recurrence: (text: string) => Read }) =>
+  <Exclude<Read, yugaType.Unchecked>>factory.recurrence("FREQ=DAILY");
 
 type Ids = "duration" | "recurrence" | "bounds" | "zoneNames" | "format" | "locales" | "setters";
 type Rule = yugaType.Recurrence<Ids>;

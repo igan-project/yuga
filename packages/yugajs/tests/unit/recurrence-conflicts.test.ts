@@ -13,7 +13,7 @@ import { recurrenceConflicts } from "@/addons/recurrence-conflicts/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkRatio } from "./helpers.js";
-import { read as asValid, valid } from "../shared/valid.js";
+import { read as asValid, valid as typedFactory } from "../shared/valid.js";
 
 const daysOf = ({ year, month, day }: CustomChronologyDate) =>
   Date.UTC(year, month - 1, day) / 864e5;
@@ -104,7 +104,7 @@ const rare = (period: number): CustomChronology => {
   };
 };
 
-const yuga = valid(
+const yuga = typedFactory(
   core.with(recurrence, recurrenceConflicts, durations, chronology, inputs).with(customChronology)
 );
 
@@ -3107,8 +3107,8 @@ describe("conflicts of rules without an end that meet late or never", () => {
 });
 
 describe("conflicts of rules of different factories", () => {
-  const first = valid(core.with(recurrence, recurrenceConflicts));
-  const second = valid(core.with(recurrence).with([recurrenceConflicts, <never>undefined]));
+  const first = typedFactory(core.with(recurrence, recurrenceConflicts));
+  const second = typedFactory(core.with(recurrence).with([recurrenceConflicts, <never>undefined]));
 
   it("keeps the dates of a rule in its factory when it conflicts with one of another", () => {
     const own = first.recurrence({
@@ -3186,7 +3186,7 @@ describe("the recurrence-conflicts addon", () => {
   });
 
   it("should add nothing to a factory without it", () => {
-    const bare = valid(core.with(recurrence));
+    const bare = typedFactory(core.with(recurrence));
     const rule = bare.recurrence({ frequency: "daily" }, "2024-01-01");
 
     expect("conflicts" in rule).toBe(false);

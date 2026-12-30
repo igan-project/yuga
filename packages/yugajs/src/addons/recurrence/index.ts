@@ -919,7 +919,10 @@ declare module "yugajs" {
        *
        * @example
        *   yuga
-       *     .recurrence({ frequency: "daily" }, Temporal.ZonedDateTime.from("2024-05-15T09:00[Europe/Paris]"))
+       *     .recurrence(
+       *       { frequency: "daily" },
+       *       Temporal.ZonedDateTime.from("2024-05-15T09:00[Europe/Paris]")
+       *     )
        *     .or(null)
        *     ?.utc();
        *   // at 07:00 UTC
@@ -935,7 +938,10 @@ declare module "yugajs" {
        *
        * @example
        *   yuga
-       *     .recurrence({ frequency: "daily" }, Temporal.ZonedDateTime.from("2024-05-15T09:00[Asia/Tokyo]"))
+       *     .recurrence(
+       *       { frequency: "daily" },
+       *       Temporal.ZonedDateTime.from("2024-05-15T09:00[Asia/Tokyo]")
+       *     )
        *     .or(null)
        *     ?.local(true);
        *   // at 09:00 where the system is
@@ -948,7 +954,7 @@ declare module "yugajs" {
        *
        * @example
        *   yuga.recurrence({ frequency: "daily" }, Temporal.ZonedDateTime.from("2024-05-15[Asia/Tokyo]"))
-       *     .or(null)?.timeZoneId; // "Asia/Tokyo"
+       *   .or(null)?.timeZoneId; // "Asia/Tokyo"
        */
       readonly timeZoneId: string;
 
