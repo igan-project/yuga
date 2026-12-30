@@ -24,7 +24,23 @@ What may be invalid:
 - `periods`, `parseZone`, `min`, `max`, `median` and `preciseDiff` given text.
 - A unit, a time zone or an offset from a `string` variable, and `set` with `{ overflow: "reject" }`.
 
-`yuga()`, a valid value and a `Temporal` value give valid values. `date.add(n, "day")` stays valid. A method that takes another date takes a valid one, or text as before, never an unchecked value.
+`yuga()`, a valid value and a `Temporal` value give valid values.
+
+**Breaking:** a calculation with a number written in the code gives a valid value, with a `number` one that may be invalid: `add`, `subtract`, `set`, `businessAdd`, `businessSubtract`, and `add` and `subtract` of a duration. To walk over days without a check per step, iterate an interval:
+
+```ts
+// `monday.add(i, "day")` may be invalid: `i` is a `number`
+for (let i = 0; i < 7; i++) monday.add(i, "day").or(null)?.format("ddd");
+
+// Every `day` is valid
+for (const day of yuga.interval({ start: monday, duration: { days: 7 } }).iterate(1, "day")) {
+  day.format("ddd");
+}
+```
+
+`interval({ start, duration })` (or `end`) of a valid date and a duration written in the code that isn't negative is a valid interval. A generic wrapper around `round`, `floor`, `ceil` or `utcOffset` needs a constraint narrower than `number` (`<const N extends 15 | 30>`).
+
+A handler set with `yuga.$.handlers` returns a valid date. A method that takes another date takes a valid one, or text as before, never an unchecked value.
 
 New on dates, durations, intervals and rules:
 

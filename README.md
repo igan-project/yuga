@@ -57,6 +57,20 @@ if (due.isValid()) {
 yuga().add(1, "day"); // valid, no check needed
 ```
 
+A calculation with a number written in the code (`add(1, "day")`, `set("hour", 9)`) gives a valid value. With a `number` variable it may be invalid, so walk over days with an interval of `yugajs/addons/interval`, not with a counter.
+
+```ts
+const monday = yuga("2024-05-13T00:00:00");
+
+if (monday.isValid()) {
+  for (let i = 0; i < 7; i++) monday.add(i, "day").or(null)?.format("ddd"); // may be invalid
+
+  const week = yuga.with(interval).interval({ start: monday, duration: { days: 7 } });
+
+  for (const day of week.iterate(1, "day")) day.format("ddd"); // "Mon" to "Sun", always valid
+}
+```
+
 Type your own functions with `yuga.Yuga.Unchecked` (a date that may be invalid) and `yuga.Readable` (what `yuga()` takes), from `import type { yuga } from "yugajs"`. Durations, intervals and recurrence rules work the same way.
 
 [Try it in your browser](https://yuga.igan.dev/playground/), with every addon loaded.
