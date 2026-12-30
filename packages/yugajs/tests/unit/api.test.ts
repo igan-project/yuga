@@ -9,6 +9,7 @@ import { format as formatAddon } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { duration } from "@/addons/duration/index.js";
+import { chronology } from "@/addons/chronology/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
 import { isDST } from "@/addons/is-dst/index.js";
 import { isLeapYear } from "@/addons/is-leap-year/index.js";
@@ -1858,6 +1859,7 @@ describe("values that may be invalid", () => {
     duration: () => [{ hours: 1 }],
     endOf: byUnit,
     engulfs: onSpan,
+    equals: onDate,
     floor: byUnit,
     format: () => ["D"],
     formatRange: () => ["D"],
@@ -1887,6 +1889,7 @@ describe("values that may be invalid", () => {
     previous: onDate,
     round: byUnit,
     set: () => ["day", 1],
+    since: onDate,
     splitBy: moved,
     startOf: byUnit,
     subscribe: () => [() => {}],
@@ -1897,6 +1900,7 @@ describe("values that may be invalid", () => {
     toNow: flag,
     tz: () => ["UTC"],
     union: onSpan,
+    until: onDate,
     utc: flag,
     utcOffset: () => [60],
     with: () => [{ count: 1 }],
@@ -2002,3 +2006,77 @@ describe("values that may be invalid", () => {
   }
 });
 // oxlint-enable typescript/no-restricted-types, vitest/valid-expect, vitest/no-conditional-expect, unicorn/consistent-function-scoping
+
+describe("equals", () => {
+  const zoned = (text: string) => Temporal.ZonedDateTime.from(text);
+  const instant = 1_718_000_000_123_456_789n;
+  const zones = [
+    "UTC",
+    "Etc/UTC",
+    "GMT",
+    "+05:30",
+    "+0530",
+    "Asia/Kolkata",
+    "Asia/Calcutta",
+    "asia/kolkata",
+    "America/New_York",
+    "US/Eastern",
+    "Europe/Kyiv",
+    "Europe/Kiev",
+    "Atlantic/Reykjavik",
+    "Africa/Abidjan",
+  ];
+  const factory = core.with(conversions);
+
+  it("should agree with Temporal on every pair of zones", () => {
+    for (const a of zones)
+      for (const b of zones) {
+        const one = new Temporal.ZonedDateTime(instant, a);
+        const other = new Temporal.ZonedDateTime(instant, b);
+
+        expect(factory(one).equals(factory(other)), `${a} ${b}`).toBe(one.equals(other));
+      }
+  });
+
+  it("should compare the moment to the nanosecond", () => {
+    const date = factory(new Temporal.ZonedDateTime(instant, "UTC"));
+
+    expect(date.equals(factory(new Temporal.ZonedDateTime(instant, "UTC")))).toBe(true);
+    expect(date.equals(date.add(1, "ns"))).toBe(false);
+    expect(date.equals(date.add(1, "ms"))).toBe(false);
+  });
+
+  it("should read its argument the same as the factory", () => {
+    const date = factory("2024-05-15T10:00:00.000Z");
+
+    expect(date.equals("2024-05-15T10:00:00Z")).toBe(true);
+    expect(date.equals(date.valueOf())).toBe(true);
+    expect(date.equals(new Date(date.valueOf()))).toBe(true);
+    // NOTE: A string is read in the factory's zone, not in the date's.
+    expect(date.tz("Asia/Tokyo").equals("2024-05-15T10:00:00Z")).toBe(
+      date.timeZoneId === "Asia/Tokyo"
+    );
+    expect(
+      factory(zoned("2024-05-15T10:00[Asia/Tokyo]")).equals(zoned("2024-05-15T10:00[Asia/Tokyo]"))
+    ).toBe(true);
+  });
+
+  it("should not count the locale, and count the calendar", () => {
+    const english = core.with(locales, chronology, conversions);
+    const date = english(new Temporal.ZonedDateTime(instant, "UTC"));
+
+    expect(date.equals(date.locale("fr"))).toBe(true);
+    expect(date.equals(date.chronology("hebrew"))).toBe(false);
+    expect(date.chronology("hebrew").equals(date.chronology("hebrew"))).toBe(true);
+    expect(core(date.valueOf()).equals(date.chronology("hebrew"))).toBe(false);
+  });
+
+  it("should be false for an invalid date, itself included", () => {
+    const invalid = factory("no date");
+
+    expect(invalid.equals(invalid)).toBe(false);
+    expect(invalid.equals("no date")).toBe(false);
+    expect(factory().equals(invalid)).toBe(false);
+    expect(invalid.equals(factory())).toBe(false);
+  });
+});
