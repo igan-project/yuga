@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { isoWallOf } from "../../internal.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -61,7 +62,14 @@ export const conversions: Addon<undefined, "conversions"> = defineAddon<undefine
       const real: yuga.Yuga =
         (<yuga.Yuga & { withoutPeriods?(): yuga.Yuga }>this).withoutPeriods?.() ?? this;
 
-      return this.$v ? real.toTemporal().toPlainDate() : <never>null;
+      if (!this.$v) return <never>null;
+      // NOTE: perf, an ISO date is its wall clock's, without a `Temporal.ZonedDateTime` between.
+      if ((<yuga.Yuga & { readonly $k: string }>real).$k !== "iso8601")
+        return real.toTemporal().toPlainDate();
+
+      const [y, M, D] = isoWallOf(real);
+
+      return new Temporal.PlainDate(y!, M! + 1, D!);
     };
   }
 );
