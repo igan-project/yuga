@@ -1522,10 +1522,10 @@ type Bounded = (
 ) => yugaType.Yuga<Id>[];
 
 const wire = (rule: object): void => {
-  const proto = <yugaType.Recurrence<Id | "recurrence">>rule;
+  const proto = <yugaType.Recurrence<Id | "recurrence", "zoned">>rule;
   proto.between = <(typeof proto)["between"]>(
     function (
-      this: yugaType.Recurrence,
+      this: yugaType.Recurrence<never, "zoned">,
       a: yugaType.Parsable<Id> | Interval,
       b?: yugaType.Parsable<Id> | boolean,
       c?: boolean
@@ -1535,7 +1535,7 @@ const wire = (rule: object): void => {
       // end is out.
       const half = isInterval(a) && inclusive === undefined;
 
-      return (<yugaType.Recurrence & { $b: Bounded }>this).$b(
+      return (<yugaType.Recurrence<never, "zoned"> & { $b: Bounded }>this).$b(
         from,
         to,
         half || !!inclusive,
@@ -1545,14 +1545,14 @@ const wire = (rule: object): void => {
   );
   proto.intervals = <(typeof proto)["intervals"]>(
     function (
-      this: yugaType.Recurrence,
+      this: yugaType.Recurrence<never, "zoned">,
       a: yugaType.Parsable<Id> | Interval,
       b?: yugaType.Parsable<Id> | boolean,
       c?: boolean
     ) {
       const [from, to, inclusive] = rangeOf(a, b, c);
       const query = <
-        yugaType.Recurrence & {
+        yugaType.Recurrence<never, "zoned"> & {
           $q: (date: yugaType.Parsable<Id>, up?: boolean) => number;
           $rv: (from: yugaType.Parsable<Id>, to: yugaType.Parsable<Id>) => boolean;
         }
@@ -1562,7 +1562,7 @@ const wire = (rule: object): void => {
       const start = query.$q(from, inclusive);
       const end = query.$q(to, !inclusive);
       const occurrences = <
-        yugaType.Recurrence & {
+        yugaType.Recurrence<never, "zoned"> & {
           $a: [number, number] | null;
           $r: { lengths?: Map<number, [number, number]> } | undefined;
           $f: (instance: yugaType.Yuga<Id>) => number;

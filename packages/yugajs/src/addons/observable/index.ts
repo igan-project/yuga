@@ -481,7 +481,7 @@ const makeSource = <T>(
 /**
  * `rule.observe()`, added to the `Recurrence` prototype.
  */
-const observe = function (this: yugaType.Recurrence, options?: yugaType.ObserveOptions) {
+const observe = function (this: yugaType.Recurrence<never, "zoned">, options?: yugaType.ObserveOptions) {
   const signal = options?.signal;
 
   const source = makeSource<yugaType.Yuga>(

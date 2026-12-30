@@ -595,7 +595,7 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         constructor(instance: yuga.Yuga) {
           // NOTE: A date is kept at midnight.
           this.$u = <Dated>(
-            (isDate && instance.$v
+            (isDate && instance.$v && instance.$e % 864e5
               ? at(Math.floor(instance.$e / 864e5) * 864e5, instance, 0)
               : instance)
           );
@@ -800,6 +800,10 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
     const PlainDateTime = make("date-time");
 
     const members = <Record<string, (value: Source) => object>>(<object>factory);
+
+    // NOTE: For `recurrence`: a value of an instance in UTC, taken as it is.
+    (<{ $plain: (of: yuga.Yuga, date: boolean) => object }>(<object>factory)).$plain = (of, date) =>
+      date ? new PlainDate(of) : new PlainDateTime(of);
 
     members["plainDate"] = (value) => new PlainDate(read(value));
     members["plainDateTime"] = (value) => new PlainDateTime(read(value));

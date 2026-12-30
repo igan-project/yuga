@@ -3,7 +3,7 @@ import type { Calendar } from "./calendar.js";
 
 // NOTE: What `recurrence` shares with `recurrence-conflicts` (`yuga.recurrence.$e`), types only.
 
-type Id = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setters";
+type Id = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setters" | "plain";
 
 /**
  * A rule ready to expand: the normalized options with the defaults RFC 5545 takes from the start,
@@ -88,6 +88,8 @@ export type Compiled = {
  */
 export type Rule = yugaType.RecurrenceMembers<Id> & {
   readonly options: yugaType.RecurrenceRule<Id>;
+  // NOTE: `options` as the engine reads them, in instances (UTC ones in a plain rule).
+  readonly $i: yugaType.RecurrenceRule<Id>;
   $u: [number, number] | null;
   $a: [number, number] | null;
   $r: Compiled;

@@ -154,7 +154,7 @@ declare module "yugajs" {
 // `recurrence`).
 /* oxlint-disable unicorn/consistent-function-scoping */
 // NOTE: The ids of the instances the engine makes (see `types.ts`), and the ones this addon adds.
-type Base = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setters";
+type Base = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setters" | "plain";
 type Id = "recurrenceConflicts" | Base;
 
 type Conflict = yugaType.RecurrenceConflict<Id>;
@@ -1492,7 +1492,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
      */
     const ownRule = (rule: yugaType.AnyRecurrence): Recurrence | yugaType.AnyRecurrence => {
       return typeof rule === "object" && rule && !isOwn(rule) && "$s" in rule
-        ? new Recurrence((<Recurrence>rule).options, undefined, (<Recurrence>rule).$s)
+        ? new Recurrence((<Recurrence>rule).$i, undefined, (<Recurrence>rule).$s)
         : rule;
     };
 
@@ -1559,8 +1559,8 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
 
         if (result.conflict || !result.decided)
           found.push({
-            a: <typeof a & yugaType.Recurrence<Id>>a,
-            b: <typeof b & yugaType.Recurrence<Id>>b,
+            a: <typeof a & yugaType.Recurrence<Id, "zoned">>a,
+            b: <typeof b & yugaType.Recurrence<Id, "zoned">>b,
             ...result,
           });
       }
