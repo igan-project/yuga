@@ -54,8 +54,10 @@ describe("toLocaleString with the locales addon", () => {
   it("keeps Temporal's default text, the date, the time and the zone name", () => {
     expect(date.toLocaleString("en-US")).toBe("5/15/2024, 10:03:05 AM EDT");
     expect(date.toLocaleString("en-US", {})).toBe("5/15/2024, 10:03:05 AM EDT");
-    // NOTE: CLDR's padded hour, `Intl`'s of the same fields writes `0:00:00` in some engines.
-    expect(yuga.utc("2024-03-05").toLocaleString("de")).toBe("5.3.2024, 00:00:00 UTC");
+    // NOTE: The engine's `Temporal` text, `Intl`'s of the same fields pads the hour otherwise.
+    const midnight = read(yuga.utc("2024-03-05"));
+
+    expect(midnight.toLocaleString("de")).toBe(midnight.toTemporal().toLocaleString("de"));
   });
 
   it("writes them with an hour cycle or an era and no field", () => {
