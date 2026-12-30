@@ -579,9 +579,9 @@ describe("Never throwing", () => {
     expect(yuga.periods(NaN, periodStarts).isValid()).toBe(false);
     expect(yuga.periods(8.64e15 + 1, periodStarts).isValid()).toBe(false);
     expect(yuga.periods("2024-08-12", periodStarts, <never>"YYYY").isValid()).toBe(false);
-    expect(at("2024-08-12", periodStarts).set("weekOfYear", NaN).isValid()).toBe(false);
-    expect(at("2024-08-12", periodStarts).add(NaN, "day").isValid()).toBe(false);
-    expect(at("2024-08-12", periodStarts).add(Infinity, "week").isValid()).toBe(false);
+    expect(read(at("2024-08-12", periodStarts).set("weekOfYear", NaN)).isValid()).toBe(false);
+    expect(read(at("2024-08-12", periodStarts).add(NaN, "day")).isValid()).toBe(false);
+    expect(read(at("2024-08-12", periodStarts).add(Infinity, "week")).isValid()).toBe(false);
     expect(at("2024-08-12", periodStarts).add(1e300, "month").isValid()).toBe(false);
     expect(
       at("2024-08-12", periodStarts)
@@ -591,7 +591,7 @@ describe("Never throwing", () => {
     // NOTE: An integer past the end is the last, as Temporal's `with`.
     expect(at("2024-08-12", periodStarts).set("month", 1e300).month).toBe(12);
     expect(at("2024-08-12", periodStarts).set("year", 1e300).isValid()).toBe(false);
-    expect(at("2024-08-12", periodStarts).set("day", Infinity).isValid()).toBe(false);
+    expect(read(at("2024-08-12", periodStarts).set("day", Infinity)).isValid()).toBe(false);
   });
 
   it("should work at the ends of the range of dates", () => {
@@ -708,7 +708,7 @@ describe("Properties", () => {
       .periods(2_582_154_000_000, { day: "00:15" }, { zone: "Europe/London" });
 
     for (const unit of <const>["year", "month", "day"])
-      expect(read(value).set(unit, read(value)[unit]).valueOf()).toBe(value.valueOf());
+      expect(read(read(value).set(unit, read(value)[unit])).valueOf()).toBe(value.valueOf());
   });
 
   test.prop([epochs, shiftsArb, zones], { numRuns: 400 })(
@@ -717,7 +717,7 @@ describe("Properties", () => {
       const value = yuga.periods(epoch, periodStarts, { zone });
 
       for (const unit of <const>["year", "quarter", "month", "day", "hour", "minute", "weekOfYear"])
-        expect([unit, value.set(unit, value[unit]).valueOf()]).toEqual([unit, epoch]);
+        expect([unit, read(value.set(unit, value[unit])).valueOf()]).toEqual([unit, epoch]);
       expect(value.withoutPeriods().valueOf()).toBe(epoch);
       expect(value.tz("Asia/Tokyo").valueOf()).toBe(epoch);
       expect(value.startOf("year").year).toBe(value.year);
@@ -739,13 +739,13 @@ describe("Properties", () => {
     (epoch, periodStarts, days) => {
       const value = yuga.periods(epoch, periodStarts, { zone: "UTC" });
 
-      expect(value.add(days, "day").valueOf()).toBe(epoch + days * 864e5);
-      expect(value.add(days, "week").valueOf()).toBe(epoch + days * 7 * 864e5);
-      expect(value.add(days, "day").hour).toBe(value.hour);
-      expect(value.add(days, "day").minute).toBe(value.minute);
-      expect(value.add(days, "day").add(-days, "day").valueOf()).toBe(epoch);
+      expect(read(value.add(days, "day")).valueOf()).toBe(epoch + days * 864e5);
+      expect(read(value.add(days, "week")).valueOf()).toBe(epoch + days * 7 * 864e5);
+      expect(read(value.add(days, "day")).hour).toBe(value.hour);
+      expect(read(value.add(days, "day")).minute).toBe(value.minute);
+      expect(read(value.add(days, "day")).add(-days, "day").valueOf()).toBe(epoch);
       const day = value.day + days;
-      const set = value.set("day", day);
+      const set = read(value.set("day", day));
 
       expect(set.valueOf()).toBe(
         day < 1 ? NaN : epoch + (Math.min(day, value.daysInMonth) - value.day) * 864e5
@@ -1119,7 +1119,7 @@ describe("Periods mutation gaps", () => {
       expect(first.add(1e8, "day").valueOf()).toBe(8.64e15);
       expect(last.subtract(1, "week").valueOf()).toBe(8.64e15 - 7 * 864e5);
       expect(first.add(1e8, "week").isValid()).toBe(false);
-      expect(first.add(1e8 + 0.5, "day").isValid()).toBe(false);
+      expect(read(first.add(1e8 + 0.5, "day")).isValid()).toBe(false);
     });
 
     it("should add a fraction of a day or week as time after the whole custom days", () => {
@@ -1132,7 +1132,7 @@ describe("Periods mutation gaps", () => {
         [-0.25, "w", 0, -42 * 36e5],
       ] as const) {
         expect(+value.add(amount, unit)).toBe(+value.add(days, "day") + time);
-        expect(+value.subtract(-amount, unit)).toBe(+value.add(days, "day") + time);
+        expect(+read(value.subtract(-amount, unit))).toBe(+value.add(days, "day") + time);
       }
     });
 
@@ -1372,7 +1372,7 @@ describe("set of the week and weekday together", () => {
       const date = custom.periods(`${day}T10:00:00Z`, {}, { zone: "UTC" });
 
       for (const weekOfYear of [10, 26, 40]) {
-        const set = date.set({ weekOfYear, dayOfWeek }, { overflow: "reject" });
+        const set = read(date.set({ weekOfYear, dayOfWeek }, { overflow: "reject" }));
 
         expect([read(set).weekOfYear, read(set).dayOfWeek]).toEqual([weekOfYear, dayOfWeek]);
       }
@@ -1399,7 +1399,7 @@ describe("set of a week that isn't whole, rejecting", () => {
     const date = custom.periods("2021-01-18T12:00:00Z", { week: 3 }, { zone: "UTC" });
     const values = { weekOfYear: 53, dayOfWeek: 5 };
 
-    for (const set of [date.set(values), date.set(values, reject)])
+    for (const set of [read(date.set(values)), read(date.set(values, reject))])
       expect(read(set).toISOString()).toBe("2021-12-31T12:00:00.000Z");
   });
 
@@ -1447,7 +1447,7 @@ describe("set of a week and a weekday, against the days of the year", () => {
     (starts) => {
       for (const year of [2000, 2021, 2024]) {
         const first = custom.periods(`${year}-07-01T12:00:00Z`, starts, { zone: "UTC" });
-        const days = Array.from({ length: 800 }, (_, i) => first.add(i - 400, "day")).filter(
+        const days = Array.from({ length: 800 }, (_, i) => read(first.add(i - 400, "day"))).filter(
           (day) => day.year === first.year
         );
 
@@ -1457,7 +1457,7 @@ describe("set of a week and a weekday, against the days of the year", () => {
         ] as const) {
           const inYear =
             week === "localeWeek"
-              ? Array.from({ length: 800 }, (_, i) => first.add(i - 400, "day")).filter(
+              ? Array.from({ length: 800 }, (_, i) => read(first.add(i - 400, "day"))).filter(
                   (day) => day.localeWeekYear === first.localeWeekYear
                 )
               : days;
@@ -1559,7 +1559,7 @@ describe("set with a day start, around transitions", () => {
         },
         { offset: "prefer" }
       );
-      const result = date.set(unit, value);
+      const result = read(date.set(unit, value));
 
       expect(
         BigInt(result.valueOf()) * 1000n + BigInt(result.microsecond),

@@ -7,7 +7,7 @@ declare module "yugajs" {
     /**
      * Values by every unit, the week included: what `add` and `subtract` take (core adds weeks).
      */
-    export type AllUnitValues = Partial<Record<yuga.Unit, number>>;
+    export type AllUnitValues<N extends number = number> = Partial<Record<yuga.Unit, N>>;
 
     /**
      * What the inputs addon adds to the types of a factory that has it.
@@ -56,7 +56,10 @@ declare module "yugajs" {
           add<T extends object>(
             values: string extends keyof T ? T : never
           ): yuga.Yuga.Unchecked<Ids>;
-          add(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
+          add<const N extends number = never>(
+            value: N | bigint | AllUnitValues<N> | Temporal.Duration,
+            unit?: yuga.Unit
+          ): yugaType.Written<N, yuga.Yuga<Ids>, yuga.Yuga.Unchecked<Ids>>;
 
           /**
            * Subtracts several units, `add` with the amounts negated.
@@ -65,7 +68,10 @@ declare module "yugajs" {
           subtract<T extends object>(
             values: string extends keyof T ? T : never
           ): yuga.Yuga.Unchecked<Ids>;
-          subtract(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
+          subtract<const N extends number = never>(
+            value: N | bigint | AllUnitValues<N> | Temporal.Duration,
+            unit?: yuga.Unit
+          ): yugaType.Written<N, yuga.Yuga<Ids>, yuga.Yuga.Unchecked<Ids>>;
         };
       };
     }
@@ -102,7 +108,7 @@ const addObject = (
     const number = values[key]! * sign;
 
     // NOTE: `number - number` is `NaN` for `NaN` and the infinities.
-    if (!unit || number - number !== 0) return instance.add(NaN);
+    if (!unit || number - number !== 0) return instance.add(<0>NaN);
 
     // NOTE: A quarter is three months. Spellings of one unit add
     // up (`{ day: 1, days: 1 }` is two days).

@@ -204,7 +204,7 @@ describe("set()", () => {
       const temporal = Temporal.Instant.fromEpochNanoseconds(nanoseconds).toZonedDateTimeISO(zone);
       const unit = <"hour">name;
 
-      expect(written(all(temporal).set(unit, value))).toBe(
+      expect(written(read(all(temporal).set(unit, value)))).toBe(
         withFields(temporal, { [name]: value }, "constrain")
       );
       expect(written(read(all(temporal).set(unit, value, { overflow: "reject" })))).toBe(
@@ -286,9 +286,12 @@ describe("set()", () => {
     expect(date.set("monthCode", "M02").monthCode).toBe("M02");
     expect(all.utc("2024-05-15").set("monthCode", "M02").month).toBe(2);
     expect(
-      read(base.with(setters).utc("2024-05-15"))
-        .set(<"month">"monthCode", <number>(<string | number>"M02"))
-        .isValid()
+      read(
+        read(base.with(setters).utc("2024-05-15")).set(
+          <"month">"monthCode",
+          <number>(<string | number>"M02")
+        )
+      ).isValid()
     ).toBe(false);
   });
 
@@ -317,24 +320,24 @@ describe("set()", () => {
     for (let value = 1; value <= 9; value++) {
       const monday = plain.add({ days: Math.min(value, 7) - plain.dayOfWeek });
 
-      expect(day(date.set("dayOfWeek", value))).toBe(to(monday));
-      expect(day(date.set("dayOfWeek", value, { overflow: "reject" }))).toBe(
+      expect(day(read(date.set("dayOfWeek", value)))).toBe(to(monday));
+      expect(day(read(date.set("dayOfWeek", value, { overflow: "reject" })))).toBe(
         value > 7 ? null : to(monday)
       );
     }
     for (const value of [1, 2, 60, 200, 365, 366, 367]) {
       const moved = plain.add({ days: Math.min(value, plain.daysInYear) - plain.dayOfYear });
 
-      expect(day(date.set("dayOfYear", value))).toBe(to(moved));
-      expect(day(date.set("dayOfYear", value, { overflow: "reject" }))).toBe(
+      expect(day(read(date.set("dayOfYear", value)))).toBe(to(moved));
+      expect(day(read(date.set("dayOfYear", value, { overflow: "reject" })))).toBe(
         value > plain.daysInYear ? null : to(moved)
       );
     }
     for (const value of [1, 2, 26, 52, 53, 54, 1000]) {
       const moved = plain.add({ weeks: Math.min(value, weeksInYear) - plain.weekOfYear! });
 
-      expect(day(date.set("weekOfYear", value))).toBe(to(moved));
-      expect(day(date.set("weekOfYear", value, { overflow: "reject" }))).toBe(
+      expect(day(read(date.set("weekOfYear", value)))).toBe(to(moved));
+      expect(day(read(date.set("weekOfYear", value, { overflow: "reject" })))).toBe(
         value > weeksInYear ? null : to(moved)
       );
     }
@@ -354,7 +357,7 @@ describe("set()", () => {
     expect(day(date.set("localeDayOfWeek", 1))).toBe("2024-03-10");
     expect(day(date.set("localeDayOfWeek", 9))).toBe("2024-03-16");
     expect(day(date.set("localeDayOfWeek", 8, { overflow: "reject" }))).toBeNull();
-    expect(day(date.set({ localeWeek: 2, dayOfWeek: 8 }, { overflow: "reject" }))).toBeNull();
+    expect(day(read(date.set({ localeWeek: 2, dayOfWeek: 8 }, { overflow: "reject" })))).toBeNull();
     expect(day(date.set({ localeWeek: 2, dayOfWeek: 8 }))).toBe("2024-01-07");
   });
 
@@ -375,7 +378,7 @@ describe("set()", () => {
   ])("should be invalid for fields that disagree (%o)", (fields) => {
     const date = all.utc("2024-05-15");
 
-    expect(date.set(fields).isValid()).toBe(false);
+    expect(read(date.set(fields)).isValid()).toBe(false);
     expect(date.set(Object.fromEntries(Object.entries(fields).toReversed())).isValid()).toBe(false);
   });
 
@@ -384,7 +387,7 @@ describe("set()", () => {
 
     for (const value of [1.5, NaN, Infinity, -Infinity, <never>"x", <never>undefined]) {
       for (const unit of ["year", "month", "day", "hour", "nanosecond", "dayOfWeek"] as const) {
-        expect(date.set(unit, value).isValid()).toBe(false);
+        expect(read(date.set(unit, value)).isValid()).toBe(false);
         expect(date.set({ [unit]: value }).isValid()).toBe(false);
       }
     }
@@ -502,11 +505,13 @@ describe("quarter(value) from a 13th month", () => {
   it("should set the third month of an earlier quarter", () => {
     const last = date.set("month", 13);
 
-    expect([1, 2, 3].map((quarter) => [last.set("quarter", quarter).month, quarter])).toEqual([
-      [3, 1],
-      [6, 2],
-      [9, 3],
-    ]);
+    expect([1, 2, 3].map((quarter) => [read(last.set("quarter", quarter)).month, quarter])).toEqual(
+      [
+        [3, 1],
+        [6, 2],
+        [9, 3],
+      ]
+    );
     expect(last.set("quarter", 4).month).toBe(13);
     expect(last.set("quarter", 2).year).toBe(last.year);
     expect(last.set("quarter", 5).month).toBe(13);
@@ -522,7 +527,7 @@ describe("set() of fields that replace or contradict others", () => {
     expect(date.monthCode).toBe("M05L");
 
     for (const overflow of ["constrain", "reject"] as const) {
-      const set = date.set({ year: 5785, dayOfYear: 10 }, { overflow });
+      const set = read(date.set({ year: 5785, dayOfYear: 10 }, { overflow }));
 
       expect([read(set).year, read(set).dayOfYear]).toEqual([5785, 10]);
     }
@@ -536,7 +541,7 @@ describe("set() of fields that replace or contradict others", () => {
       { localeWeek: 10, dayOfWeek: 1, localeDayOfWeek: 3 },
       { weekOfYear: 10, dayOfWeek: 1, localeDayOfWeek: 3 },
     ]) {
-      expect(date.set(values).isValid()).toBe(false);
+      expect(read(date.set(values)).isValid()).toBe(false);
     }
   });
 });
@@ -740,7 +745,7 @@ describe("The units below a millisecond", () => {
     );
     expect(read(date).set("nanosecond", -1).toISOString()).toBe("2024-05-15T10:20:30.123456Z");
     expect(read(date).set("ns", 1.9).isValid()).toBe(false);
-    expect(read(date).set("us", Infinity).isValid()).toBe(false);
+    expect(read(read(date).set("us", Infinity)).isValid()).toBe(false);
   });
 });
 
@@ -751,7 +756,7 @@ it.runIf(typeof window === "undefined")(
     const { runInNewContext } = await import("node:vm");
     const foreign = <{ hour: number }>runInNewContext("({ hour: 9 })");
 
-    expect(yuga.utc("2024-05-15").set(foreign).hour).toBe(9);
+    expect(read(yuga.utc("2024-05-15").set(foreign)).hour).toBe(9);
   }
 );
 

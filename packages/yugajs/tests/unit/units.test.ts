@@ -492,7 +492,7 @@ describe("Setters", () => {
 
       for (const value of values) {
         const moved = setWall(wall, unit, value);
-        const set = yuga(date).set(unit, value);
+        const set = read(yuga(date).set(unit, value));
 
         // NOTE: Temporal's `with` keeps the offset of the instance where the wall clock allows it,
         // in a repeated hour.
@@ -530,8 +530,8 @@ describe("Setters", () => {
         const moved = setWall(wall, unit, value);
         const expected = moved?.toZonedDateTime("Europe/Berlin").epochMilliseconds ?? NaN;
 
-        expect(instance.set(unit, value).$e).toBe(expected);
-        expect(instance.set(unit, value).$z).toBe("Europe/Berlin");
+        expect(read(instance.set(unit, value)).$e).toBe(expected);
+        expect(read(instance.set(unit, value)).$z).toBe("Europe/Berlin");
       }
     }
   });
@@ -585,7 +585,7 @@ describe("Weekdays", () => {
       const plain = Temporal.PlainDate.from(date);
 
       for (let value = 1; value <= 7; value += 1) {
-        expect(yuga(date).set("dayOfWeek", value).format("YYYY-MM-DD")).toBe(
+        expect(read(yuga(date).set("dayOfWeek", value)).format("YYYY-MM-DD")).toBe(
           plain.add({ days: value - plain.dayOfWeek }).toString()
         );
       }
@@ -620,7 +620,7 @@ describe("ISO weeks and quarters (Moment.js)", () => {
         const date = new Date(year, 0, day, 10, 20);
 
         for (const value of [1, 52]) {
-          expect(+yuga(date).set("weekOfYear", value)).toBe(+moment(date).isoWeek(value));
+          expect(+read(yuga(date).set("weekOfYear", value))).toBe(+moment(date).isoWeek(value));
         }
       }
     }
@@ -657,7 +657,7 @@ describe("ISO weeks and quarters (Moment.js)", () => {
 
     for (const date of ["2024-01-31", "2024-05-31", "2023-08-31", "2024-12-31", "2024-03-30"]) {
       for (const value of [1, 2, 3, 4]) {
-        const instance = yuga(date).set("quarter", value);
+        const instance = read(yuga(date).set("quarter", value));
 
         expect(+instance).toBe(+moment(date).quarter(value));
         expect(+instance).toBe(+dayjs(date).quarter(value));
@@ -702,10 +702,12 @@ describe("DST transition days", () => {
           .toPlainDateTime({ hour, minute })
           .toZonedDateTime(zone);
 
-        expect(instance.set("hour", hour).set("minute", minute).$e).toBe(
+        expect(read(read(instance.set("hour", hour)).set("minute", minute)).$e).toBe(
           expected.epochMilliseconds
         );
-        expect(instance.set("hour", hour).set("minute", minute).hour).toBe(expected.hour);
+        expect(read(read(instance.set("hour", hour)).set("minute", minute)).hour).toBe(
+          expected.hour
+        );
       }
     }
   });
@@ -767,8 +769,8 @@ describe("Invalid instances", () => {
     for (const invalid of invalids) {
       for (const unit of [...units, "weekOfYear", "quarter"] as const) {
         for (const value of [0, 1, 15, -1]) {
-          expect(invalid.set(unit, value).isValid()).toBe(false);
-          expect(invalid.set(unit, value).$z).toBe(invalid.$z);
+          expect(read(invalid.set(unit, value)).isValid()).toBe(false);
+          expect(read(invalid.set(unit, value)).$z).toBe(invalid.$z);
         }
       }
     }
@@ -780,7 +782,7 @@ describe("Invalid instances", () => {
 
       for (const unit of [...units, "weekOfYear", "quarter"] as const) {
         for (const value of [Number.NaN, Infinity, -Infinity, 1.5]) {
-          expect(instance.set(<never>unit, value).isValid()).toBe(false);
+          expect(read(instance.set(<never>unit, value)).isValid()).toBe(false);
         }
       }
     }

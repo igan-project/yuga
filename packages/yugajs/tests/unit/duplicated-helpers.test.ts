@@ -9,7 +9,7 @@ import { weeks } from "@/addons/weeks/index.js";
 import { type yuga as Types, yuga as base } from "@/index.js";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { valid } from "../shared/valid.js";
+import { valid, read } from "../shared/valid.js";
 
 const yuga = valid(
   base.with(
@@ -82,7 +82,7 @@ describe("the year of a week", () => {
     for (const name of locales) {
       for (let year = 1995; year <= 2035; year += 1) {
         for (let day = -8; day <= 8; day += 1) {
-          const instance = utc(year, 1, 1).add(day, "day").locale(name);
+          const instance = read(utc(year, 1, 1).add(day, "day")).locale(name);
 
           expect({
             name,
@@ -101,7 +101,7 @@ describe("the year of a week", () => {
   it("should give the ISO week year of Temporal", () => {
     for (let year = 1995; year <= 2035; year += 1) {
       for (let day = -8; day <= 8; day += 1) {
-        const instance = utc(year, 1, 1).add(day, "day");
+        const instance = read(utc(year, 1, 1).add(day, "day"));
 
         expect([instance.toISOString(), instance.format("GGGG")]).toEqual([
           instance.toISOString(),
@@ -124,7 +124,7 @@ describe("the year of a week", () => {
       for (const name of ["en", "en-gb", "ar"]) {
         for (let year = 2020; year <= 2030; year += 1) {
           for (let day = -8; day <= 8; day += 1) {
-            const iso = utc(year, 1, 1).add(day, "day").locale(name);
+            const iso = read(utc(year, 1, 1).add(day, "day")).locale(name);
             const instance = iso.chronology(calendar);
 
             expect({

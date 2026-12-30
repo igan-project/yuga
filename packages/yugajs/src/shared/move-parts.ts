@@ -46,14 +46,14 @@ const moveDate = (instance: yuga.Yuga, years: number, months: number, days: numb
   if (years || months) {
     // NOTE: perf, years or months alone are one move of the instance, already resolved once.
     if (!days && !years !== !months)
-      return years ? instance.add(years, "y") : instance.add(months, "M");
+      return years ? instance.add(<0>years, "y") : instance.add(<0>months, "M");
 
     if (hasCalendar(instance)) {
       const wall = instance.utc(true);
-      let moved = wall.add(years, "y").add(months, "M");
+      let moved = wall.add(<0>years, "y").add(<0>months, "M");
 
       if (years && months && moved.day < wall.day)
-        moved = moved.add(Math.min(wall.day, moved.daysInMonth) - moved.day, "d");
+        moved = moved.add(<0>(Math.min(wall.day, moved.daysInMonth) - moved.day), "d");
       days += Math.round((moved.valueOf() - wall.valueOf()) / 864e5);
     } else {
       const year = instance.year;
@@ -67,7 +67,7 @@ const moveDate = (instance: yuga.Yuga, years: number, months: number, days: numb
   }
 
   // NOTE: `NaN` days (an invalid instance or duration) make the instance invalid.
-  return days === 0 ? instance : instance.add(days, "d");
+  return days === 0 ? instance : instance.add(<0>days, "d");
 };
 
 // NOTE: The nearest whole number, a half away from zero (`Math.round` takes it up), so what is added
@@ -128,7 +128,7 @@ export const moveParts = (
   );
   const left = time * sign + Math.round(rest) || 0;
   // NOTE: perf, no second instance without time to add. `NaN` isn't 0, it makes the instance invalid.
-  const timed = left === 0 ? moved : moved.add(left);
+  const timed = left === 0 ? moved : moved.add(<0>left);
 
-  return nanoseconds === 0 ? timed : timed.add(nanoseconds, "ns");
+  return nanoseconds === 0 ? timed : timed.add(<0>nanoseconds, "ns");
 };

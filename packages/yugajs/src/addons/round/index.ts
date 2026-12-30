@@ -238,7 +238,7 @@ export const round: Addon<undefined, Id> = defineAddon<undefined, Id>(
         how < 0 ||
         !(short ? step > 0 && step < short[1] && !(short[1] % step) : step === 1)
       )
-        return instance.add(NaN);
+        return instance.add(<0>NaN);
 
       const { $e, hour: h, minute: m, second: s, millisecond: ms } = instance;
 
@@ -248,7 +248,7 @@ export const round: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const rest = instance.$n % size;
         const up = rest > 0 && (how ? how > 1 && rest * 2 >= size : 1);
 
-        return instance.add((up ? size : 0) - rest, "ns");
+        return instance.add(<0>((up ? size : 0) - rest), "ns");
       }
       let rest: number;
       let size: number;

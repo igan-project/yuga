@@ -4,7 +4,7 @@ import { defineAddon, yuga as base, type yuga as yugaType } from "@/index.js";
 import moment from "moment";
 import "moment/locale/fr.js";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { valid } from "../shared/valid.js";
+import { valid, read } from "../shared/valid.js";
 
 // NOTE: Loading a Moment.js locale makes it the global one.
 moment.locale("en");
@@ -86,7 +86,7 @@ describe("yuga.$.formatToken", () => {
 
   it("should pass a formatter that formats an invalid instance as Invalid Date", () => {
     yuga.$.formatToken("INNER", (date, locale, format) =>
-      format(date.add(Number.NaN, "day"), "zzz YYYY MMMM", locale)
+      format(read(date.add(Number.NaN, "day")), "zzz YYYY MMMM", locale)
     );
 
     expect(instance.format("INNER")).toBe("Invalid Date");

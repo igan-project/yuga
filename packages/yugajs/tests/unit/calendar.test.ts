@@ -228,7 +228,7 @@ describe("calendar (other locales)", () => {
   it.each(["fr", "de", "es", "ja", "ar", "pt-br", "ru", "he", "zh-cn"])(
     "Should say the days of %s with Intl",
     (name) => {
-      const at = (days: number) => yuga("2024-05-15T10:20").add(days, "day").locale(name);
+      const at = (days: number) => read(yuga("2024-05-15T10:20").add(days, "day")).locale(name);
 
       for (const days of [0, 1, -1]) {
         expect(at(days).calendar(reference)).toBe(`${word(name, days)} ${at(days).format("LT")}`);
@@ -307,7 +307,7 @@ const words = async (name: string) => {
   return [-1, 0, 1].map((offset) =>
     loaded("2024-05-16T09:00:00")
       .locale(name)
-      .calendar(loaded("2024-05-16T09:00:00").add(-offset, "day"))
+      .calendar(read(loaded("2024-05-16T09:00:00").add(-offset, "day")))
   );
 };
 
@@ -348,9 +348,7 @@ describe("calendar's yesterday in locales Safari writes differently (#444)", () 
 
     try {
       expect(
-        loaded
-          .utc("2024-06-25T12:30:00")
-          .add(days, "day")
+        read(loaded.utc("2024-06-25T12:30:00").add(days, "day"))
           .locale(name)
           .calendar(yuga.utc("2024-06-25T12:30:00"))
       ).toBe(text);

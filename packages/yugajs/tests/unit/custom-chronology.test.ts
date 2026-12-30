@@ -312,7 +312,7 @@ describe("customChronology", () => {
       expect(at("2024-12-29").add(1, "year").format("YYYY-MM-DD")).toBe("2025-12-35");
       expect(last.add(0, "month").format("YYYY-MM-DD")).toBe("2024-03-35");
       expect(+last.add(1.9, "month")).toBe(+last.add(1, "month") + 27 * 864e5);
-      expect(last.add(NaN, "month").isValid()).toBe(false);
+      expect(read(last.add(NaN, "month")).isValid()).toBe(false);
       expect(last.add(1e12, "month").isValid()).toBe(false);
     });
 
@@ -365,7 +365,7 @@ describe("customChronology", () => {
       expect(date.set("month", 13).format("YYYY-MM-DD")).toBe("2024-12-15");
       expect(date.set("month", 0).isValid()).toBe(false);
       expect(date.set("month", 3).format("YYYY-MM-DD")).toBe("2024-03-15");
-      expect(date.set("month", NaN + 1).isValid()).toBe(false);
+      expect(read(date.set("month", NaN + 1)).isValid()).toBe(false);
     });
 
     it("should have the days in a month, the day of the year and leap years", () => {
@@ -850,14 +850,16 @@ describe("customChronology edge cases", () => {
       ] as const) {
         const amount = unit === "quarter" ? value * 3 : value;
         const whole = Math.trunc(amount);
-        const moved = own.add(unit === "quarter" ? whole : whole * months, "month");
+        const moved = read(own.add(unit === "quarter" ? whole : whole * months, "month"));
 
-        expect(+own.add(value, unit)).toBe(+moved + Math.round((amount - whole) * days * 864e5));
+        expect(+read(own.add(value, unit))).toBe(
+          +moved + Math.round((amount - whole) * days * 864e5)
+        );
       }
 
     // NOTE: As `with`, a value that isn't an integer is invalid.
-    expect(own.set("month", own.month + 0.5).isValid()).toBe(false);
-    expect(own.set("year", own.year - 0.5).isValid()).toBe(false);
+    expect(read(own.set("month", own.month + 0.5)).isValid()).toBe(false);
+    expect(read(own.set("year", own.year - 0.5)).isValid()).toBe(false);
   });
 });
 
@@ -1416,9 +1418,9 @@ describe("set in calendars of other lengths", () => {
     const date = lib.utc("2024-03-01").chronology(<never>"ten-months");
 
     for (const month of [11, 12, 20]) {
-      expect(date.set("month", month).month).toBe(10);
-      expect(date.set("month", month, { overflow: "reject" }).isValid()).toBe(false);
-      expect(date.set({ month }, { overflow: "reject" }).isValid()).toBe(false);
+      expect(read(date.set("month", month)).month).toBe(10);
+      expect(read(date.set("month", month, { overflow: "reject" })).isValid()).toBe(false);
+      expect(read(date.set({ month }, { overflow: "reject" })).isValid()).toBe(false);
     }
   });
 
@@ -1426,7 +1428,7 @@ describe("set in calendars of other lengths", () => {
     const date = lib.utc("2024-03-01").chronology(<never>"long-years");
 
     for (const value of [1, 400, 401, 450, 500]) {
-      const set = date.set("dayOfYear", value, { overflow: "reject" });
+      const set = read(date.set("dayOfYear", value, { overflow: "reject" }));
 
       expect([read(set).year, read(set).dayOfYear]).toEqual([date.year, value]);
     }

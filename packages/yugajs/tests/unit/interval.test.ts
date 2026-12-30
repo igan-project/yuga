@@ -56,12 +56,12 @@ const original = {
 
 diffProto["startOf"] = function (this: yugaType.Yuga<"bounds" | "setters">, unit: string) {
   return unit === "decade"
-    ? this.set("year", decade(this) * 10).startOf("year")
+    ? asValid(this.set("year", decade(this) * 10)).startOf("year")
     : original.startOf.call(this, unit);
 };
 diffProto["endOf"] = function (this: yugaType.Yuga<"bounds" | "setters">, unit: string) {
   return unit === "decade"
-    ? this.set("year", decade(this) * 10 + 9).endOf("year")
+    ? asValid(this.set("year", decade(this) * 10 + 9)).endOf("year")
     : original.endOf.call(this, unit);
 };
 diffProto["diff"] = function (
@@ -285,9 +285,9 @@ describe("Creating", () => {
     const value = yuga.interval({ start, duration: parts });
 
     expect(value.end.format()).toBe("1973-10-28T00:00:00-03:00");
-    expect(+value.end).toBe(+start.add(yuga.duration(parts)));
+    expect(+value.end).toBe(+asValid(start.add(yuga.duration(parts))));
     expect(+yuga.interval({ duration: parts, end: value.end }).start).toBe(
-      +value.end.subtract(yuga.duration(parts))
+      +asValid(value.end.subtract(yuga.duration(parts)))
     );
     // NOTE: The steps of a split too.
     expect(
@@ -556,7 +556,7 @@ describe("Reading", () => {
     expect(invalid.duration.isValid()).toBe(false);
     expect(invalid.duration.toISOString()).toBe("Invalid Duration");
     expect(invalid.duration.toJSON()).toBeNull();
-    expect(invalid.start.add(invalid.duration).isValid()).toBe(false);
+    expect(asValid(invalid.start.add(invalid.duration)).isValid()).toBe(false);
   });
 
   it("should be a property, a rule's duration takes a date and is a method (#495)", () => {
@@ -3487,9 +3487,11 @@ describe("Recurrence rules with durations (#302)", () => {
       expect(list).toHaveLength(7);
       for (const item of list) {
         expect(item.end.valueOf()).toBe(
-          item.start
-            .add(<Exclude<ReturnType<typeof yuga.duration>, yugaType.InvalidBrand>>daily.duration())
-            .valueOf()
+          asValid(
+            item.start.add(
+              <Exclude<ReturnType<typeof yuga.duration>, yugaType.InvalidBrand>>daily.duration()
+            )
+          ).valueOf()
         );
       }
     }
@@ -4020,7 +4022,7 @@ describe("the length of an interval under a millisecond", () => {
     const length = nano.interval(from, to).duration;
 
     expect(length.toISOString()).toBe("PT65660399.876543212S");
-    expect(from.add(length).toISOString()).toBe(to.toISOString());
+    expect(asValid(from.add(length)).toISOString()).toBe(to.toISOString());
   });
 
   it("should take a duration under a millisecond", () => {
@@ -4128,10 +4130,10 @@ describe("add, subtract and interval", () => {
     const end = +yuga.interval({ start, duration: { [unit]: amount } }).end;
     const single = <"day">unit.slice(0, -1);
 
-    expect(+start.add(amount, single)).toBe(end);
-    expect(+start.subtract(-amount, single)).toBe(end);
-    expect(+start.add(yuga.duration({ [unit]: amount }))).toBe(end);
-    expect(+start.subtract(yuga.duration({ [unit]: -amount }))).toBe(end);
+    expect(+asValid(start.add(amount, single))).toBe(end);
+    expect(+asValid(start.subtract(-amount, single))).toBe(end);
+    expect(+asValid(start.add(yuga.duration({ [unit]: amount })))).toBe(end);
+    expect(+asValid(start.subtract(yuga.duration({ [unit]: -amount })))).toBe(end);
   });
 
   test.prop(
@@ -4159,8 +4161,8 @@ describe("add, subtract and interval", () => {
     const start = asValid(yuga(seconds * 1e3).tz(zone)).chronology(calendar);
     const duration = yuga.duration(parts);
 
-    expect(+start.add(duration)).toBe(+yuga.interval({ start, duration }).end);
-    expect(+start.subtract(duration)).toBe(+yuga.interval({ end: start, duration }).start);
+    expect(+asValid(start.add(duration))).toBe(+yuga.interval({ start, duration }).end);
+    expect(+asValid(start.subtract(duration))).toBe(+yuga.interval({ end: start, duration }).start);
   });
 });
 

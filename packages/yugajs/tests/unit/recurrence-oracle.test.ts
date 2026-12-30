@@ -325,7 +325,7 @@ describe("Against rrule-temporal", () => {
 
       const origin = asValid(base).options.start;
       // NOTE: Added dates days after the start (at its time), excluded ones among the occurrences.
-      const dates = added.map((days) => origin.add(days, "day"));
+      const dates = added.map((days) => asValid(origin.add(days, "day")));
       const exclude = excluded.map((at) => yuga(occurrences[at % occurrences.length]));
       const recurrenceRule = asValid(asValid(base).with({ dates, exclude, includeStart }));
       const text = recurrenceRule.toString();

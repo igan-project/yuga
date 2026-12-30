@@ -14,7 +14,7 @@ const yuga = valid(base.with(diff, locales, format));
 const zoned = (wall: string, zone: string) =>
   yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));
 import * as arb from "./arbitraries.js";
-import { valid } from "../shared/valid.js";
+import { valid, read } from "../shared/valid.js";
 
 const units = ["ms", "s", "m", "h", "d", "w", "M", "Q", "y"] as const;
 
@@ -632,7 +632,7 @@ describe("diff", () => {
       ],
     })("should diff an added amount of any unit back to the amount", (epoch, amount, unit) => {
       const instance = yuga(epoch);
-      const added = instance.add(amount, unit);
+      const added = read(instance.add(amount, unit));
       const duration = {
         ms: { milliseconds: amount },
         s: { seconds: amount },
@@ -903,7 +903,7 @@ describe("A difference between the start and the end of a unit", () => {
   )("should truncate near the ends of units as Temporal does", (epoch, zone, unit, k, x, y) => {
     const start = whole.tz(epoch, zone).startOf(unit);
     const first = start.add(x, "ns");
-    const second = start.add(k, unit).add(y, "ns");
+    const second = read(start.add(k, unit)).add(y, "ns");
 
     for (const [a, b] of [
       [first, second],

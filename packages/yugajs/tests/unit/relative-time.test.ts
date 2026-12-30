@@ -35,7 +35,7 @@ describe("relativeTime (en, against Day.js)", () => {
       it(`Should match Day.js, ${sign < 0 ? "past" : "future"}, withoutSuffix ${withoutSuffix}`, () => {
         for (const [n, unit] of offsets) {
           const other = dayjs(base).add(sign * n, unit);
-          const that = yuga(base).add(sign * n, unit);
+          const that = read(yuga(base).add(sign * n, unit));
 
           expect(yuga(base).from(that, withoutSuffix), `${sign * n} ${unit} from`).toBe(
             dayjs(base).from(other, withoutSuffix)
@@ -102,7 +102,7 @@ describe("relativeTime thresholds without a first unit", () => {
   const factory = valid(root.with(locales, formatAddon, [relativeTime, { thresholds }]));
   const start = factory.utc("2024-01-01T00:00:00Z");
   const from = (amount: number, unit: "second" | "minute" | "hour" | "day") =>
-    start.add(amount, unit).from(start);
+    read(start.add(amount, unit)).from(start);
 
   it("should read the first step with a unit", () => {
     expect([from(20, "second"), from(30, "minute"), from(1, "hour"), from(3, "day")]).toEqual([
@@ -323,7 +323,7 @@ describe("relativeTime other locales", () => {
   });
 });
 
-const later = (n: number, unit: Unit) => yuga(base).add(n, unit);
+const later = (n: number, unit: Unit) => read(yuga(base).add(n, unit));
 
 /**
  * Ten minutes ago in a locale whose minutes have `count` spaces before the `%d`.
@@ -755,7 +755,7 @@ const from = async (
 ) =>
   read((await packed(root.with(locales, formatAddon, relativeTime), name))("2024-01-01"))
     .locale(name)
-    .from(read(root("2024-01-01")).add(count, unit), { withoutSuffix: bare, numeric });
+    .from(read(read(root("2024-01-01")).add(count, unit)), { withoutSuffix: bare, numeric });
 
 describe("the words the same in every engine (#444)", () => {
   it("should keep a space between the number and the unit of ja, tr and zh-tw", async () => {

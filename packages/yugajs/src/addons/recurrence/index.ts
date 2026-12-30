@@ -2951,7 +2951,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         if (!days) return instance.$e + ms;
 
-        const next = instance.add(days, "d");
+        const next = instance.add(<0>days, "d");
         const shifted = (own || this.$u ? next : next.startOf("day")).$e;
 
         return (shifted === shifted ? shifted : instance.$e + days * 864e5) + ms;
@@ -3224,7 +3224,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const latest = first - ms;
         const back = days
           ? mathMin(
-              Yuga.create(latest, $z, $l, "iso8601").subtract(days, "d").$e,
+              Yuga.create(latest, $z, $l, "iso8601").subtract(<0>days, "d").$e,
               latest - days * 864e5
             )
           : latest;
@@ -5721,7 +5721,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const after = (from: number, [d, time]: readonly [number, number]) =>
         allDay
           ? d * 864e5 + time
-          : (d ? Yuga.create(from, start.$z, start.$l, "iso8601").add(d, "d").$e : from) + time;
+          : (d ? Yuga.create(from, start.$z, start.$l, "iso8601").add(<0>d, "d").$e : from) + time;
       // NOTE: The text of a length from a moment, `null` for one that ends where the rule's does.
       const own = (from: number, other: [number, number]) =>
         after(from, other) === after(from, length) ? null : writeDuration(other);

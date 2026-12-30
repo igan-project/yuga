@@ -308,8 +308,8 @@ describe("Manipulate", () => {
               .epochMilliseconds;
           };
 
-          expect(+instance.add(amount, unit as core.Unit)).toBe(moved(1));
-          expect(+instance.subtract(amount, unit as core.Unit)).toBe(moved(-1));
+          expect(+read(instance.add(amount, unit as core.Unit))).toBe(moved(1));
+          expect(+read(instance.subtract(amount, unit as core.Unit))).toBe(moved(-1));
         }
       }
     );
@@ -326,20 +326,20 @@ describe("Manipulate", () => {
       const start = yuga("2024-03-30T11:00:00Z").tz("Europe/Paris");
 
       expect(start.add(amount, unit).toISOString()).toBe(end);
-      expect(start.subtract(-amount, unit).toISOString()).toBe(end);
+      expect(read(start.subtract(-amount, unit)).toISOString()).toBe(end);
     });
 
     it("should round a fraction of a calendar unit to the nearest millisecond", () => {
       const start = yuga.utc("2024-05-15");
 
-      expect(+start.add(1 / 7, "day") - +start).toBe(Math.round(864e5 / 7));
-      expect(+start.add(-1 / 7, "day") - +start).toBe(-Math.round(864e5 / 7));
+      expect(+read(start.add(1 / 7, "day")) - +start).toBe(Math.round(864e5 / 7));
+      expect(+read(start.add(-1 / 7, "day")) - +start).toBe(-Math.round(864e5 / 7));
     });
 
     it("should be invalid for an amount that is no number or out of range", () => {
       for (const unit of ["day", "week", "month", "quarter", "year"] as const)
         for (const amount of [NaN, Infinity, -Infinity, 1e15 + 0.5])
-          expect(yuga("2024-05-15").add(amount, unit).isValid()).toBe(false);
+          expect(read(yuga("2024-05-15").add(amount, unit)).isValid()).toBe(false);
     });
 
     it("should clamp months and years to the end of the month", () => {
@@ -418,7 +418,7 @@ describe("Manipulate", () => {
       expect(invalid.subtract(1, "d")).toBe(invalid);
       expect(invalid.add({ days: 1 } as never)).toBe(invalid);
       expect(invalid.subtract({ days: 1 } as never)).toBe(invalid);
-      expect(yuga("2024-05-15").add(Number.NaN, "d").isValid()).toBe(
+      expect(read(yuga("2024-05-15").add(Number.NaN, "d")).isValid()).toBe(
         dayjs("2024-05-15").add(Number.NaN, "d").isValid()
       );
       expect(yuga("2024-05-15").add(1e20, "ms").isValid()).toBe(
@@ -736,10 +736,10 @@ describe("Manipulate", () => {
           expect(() => plain.add({ [key]: amount })).toThrow(RangeError);
 
           const rest = Math.round((amount % 1) * size * 864e5);
-          const expected = +yuga("2024-05-15").add(Math.trunc(amount), whole) + rest;
+          const expected = +read(yuga("2024-05-15").add(Math.trunc(amount), whole)) + rest;
 
-          expect(+yuga("2024-05-15").add(amount, unit)).toBe(expected);
-          expect(+yuga("2024-05-15").subtract(-amount, unit)).toBe(expected);
+          expect(+read(yuga("2024-05-15").add(amount, unit))).toBe(expected);
+          expect(+read(yuga("2024-05-15").subtract(-amount, unit))).toBe(expected);
         }
       }
     });
@@ -852,7 +852,7 @@ describe("Manipulate", () => {
       "should add and subtract any unit the same as Day.js and round trip",
       (epoch, amount, unit) => {
         const instance = yuga(epoch);
-        const back = instance.add(amount, unit).subtract(amount, unit);
+        const back = read(instance.add(amount, unit)).subtract(amount, unit);
         // NOTE: Day.js core adds "q" as milliseconds, and its months move times out of a DST gap
         // on the 1st of the target month (see above), Temporal adds the calendar units (days and
         // weeks included, across DST gaps and skipped days) the same as yuga.
@@ -1199,12 +1199,12 @@ describe("Manipulate", () => {
         ]) {
           for (const hour of [0, 1, 2, 3, 12, 23]) {
             const instance = zoned(`${day}T10:20:30.040`, zone);
-            const result = instance.set("hour", hour);
+            const result = read(instance.set("hour", hour));
             const expected = Temporal.PlainDateTime.from(`${day}T10:20:30.040`)
               .with({ hour })
               .toZonedDateTime(zone, { disambiguation: "compatible" });
 
-            expect(result.valueOf()).toBe(instance.set("h", hour).valueOf());
+            expect(result.valueOf()).toBe(read(instance.set("h", hour)).valueOf());
             // NOTE: A skipped hour moves forward, a repeated one keeps the instance's offset (the
             // hour is the same, the offset can differ from Temporal's pick).
             expect(result.hour).toBe(expected.hour);
@@ -1213,7 +1213,9 @@ describe("Manipulate", () => {
           for (const hour of [24, 25, -1, 1.5]) {
             const instance = zoned(`${day}T10:20:30.040`, zone);
 
-            expect(instance.set("hour", hour).valueOf()).toBe(instance.set("h", hour).valueOf());
+            expect(read(instance.set("hour", hour)).valueOf()).toBe(
+              read(instance.set("h", hour)).valueOf()
+            );
           }
         }
       });
@@ -1260,12 +1262,12 @@ describe("Fractions below a millisecond", () => {
             .add({ nanoseconds: nanoseconds(amount, size) })
             .toString();
           const results = [
-            date.add(amount, unit),
-            date.subtract(-amount, unit),
+            read(date.add(amount, unit)),
+            read(date.subtract(-amount, unit)),
             date.add({ [plural]: amount }),
             date.subtract({ [plural]: -amount }),
-            date.add(read(factory.duration(amount, unit))),
-            date.add(read(factory.duration({ [plural]: amount }))),
+            read(date.add(read(factory.duration(amount, unit)))),
+            read(date.add(read(factory.duration({ [plural]: amount })))),
           ];
 
           expect(
@@ -1284,8 +1286,8 @@ describe("Fractions below a millisecond", () => {
 
   it("should be invalid past the range of dates, and for a value that is no number", () => {
     expect(factory.utc(8.64e15).add(1.5, "ms").isValid()).toBe(false);
-    expect(factory.utc(0).add(NaN, "s").isValid()).toBe(false);
-    expect(factory.utc(0).add(Infinity, "ms").isValid()).toBe(false);
+    expect(read(factory.utc(0).add(NaN, "s")).isValid()).toBe(false);
+    expect(read(factory.utc(0).add(Infinity, "ms")).isValid()).toBe(false);
     expect(
       factory
         .utc(0)

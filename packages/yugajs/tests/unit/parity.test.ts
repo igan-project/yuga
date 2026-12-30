@@ -11,7 +11,7 @@ import utc from "dayjs/plugin/utc.js";
 import moment from "moment";
 import { describe, expect, it, vi } from "vitest";
 import { utcOffsetOf, useSystemZone } from "./helpers.js";
-import { valid } from "../shared/valid.js";
+import { valid, read } from "../shared/valid.js";
 
 const yuga = valid(base.with(bounds, lenientParse, setters, get, zoneNames, conversions, weeks));
 
@@ -337,7 +337,7 @@ describe("Day.js parity", () => {
 
     it("should get the days in every month", () => {
       for (let month = 0; month < 12; month += 1) {
-        expect(yuga("2024-01-01").set("month", month + 1).daysInMonth).toBe(
+        expect(read(yuga("2024-01-01").set("month", month + 1)).daysInMonth).toBe(
           dayjs("2024-01-01").month(month).daysInMonth()
         );
       }
@@ -417,8 +417,8 @@ describe("Optimized paths parity", () => {
       const dates = value < 100 ? ["2024-01-31 10:20"] : ["2024-02-29 10:20"];
 
       for (const date of [...dates, "2024-05-15 10:20"]) {
-        expect(+yuga(date).set("year", value)).toBe(+dayjs(date).year(value));
-        expect(+yuga.utc(date).set("year", value)).toBe(+dayjs.utc(date).year(value));
+        expect(+read(yuga(date).set("year", value))).toBe(+dayjs(date).year(value));
+        expect(+read(yuga.utc(date).set("year", value))).toBe(+dayjs.utc(date).year(value));
       }
     });
 
@@ -436,7 +436,7 @@ describe("Optimized paths parity", () => {
 
       for (const value of [Number.NaN, Infinity, -Infinity, 1.5]) {
         for (const field of ["year", "month", "day", "hour"] as const) {
-          expect(local.set(field, value).isValid()).toBe(false);
+          expect(read(local.set(field, value)).isValid()).toBe(false);
         }
       }
     });

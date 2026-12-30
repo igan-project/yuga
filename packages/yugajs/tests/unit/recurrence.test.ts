@@ -1718,7 +1718,7 @@ describe("Semantics", () => {
     // NOTE: The last 100 are kept: past them, the oldest is read again (these are read up to
     // `until`, a few weeks).
     const bounded = (n: number) =>
-      yuga.recurrence({ ...impossible, until: start.add(40 + n, "day") }, start);
+      yuga.recurrence({ ...impossible, until: asValid(asValid(start.add(40 + n, "day"))) }, start);
     const first = bounded(0);
     const second = bounded(1);
 
@@ -2417,7 +2417,8 @@ describe("cancel and move", () => {
     let seed = 1;
     const random = (size: number) => (seed = (seed * 48271) % 2147483647) % size;
     const start = yuga.tz("2024-03-28 09:00", "Europe/Paris");
-    const at = () => start.add(random(12), "day").add(random(2) * 5, "hour");
+    const at = () =>
+      asValid(asValid(asValid(start.add(random(12), "day"))).add(random(2) * 5, "hour"));
 
     for (let run = 0; run < 100; run++) {
       let rule = yuga.recurrence(
@@ -2467,8 +2468,8 @@ const stamps = (value: Edited) => value.all().map((date) => date.format("MM-DD H
 const manyOverrides = (size: number) => {
   const start = yuga.utc("2024-01-01 09:00");
   const overrides = Array.from({ length: size }, (_, at) => ({
-    date: start.add(at, "day"),
-    start: start.add(at, "day").add(1, "hour"),
+    date: asValid(asValid(start.add(at, "day"))),
+    start: asValid(asValid(start.add(at, "day"))).add(1, "hour"),
     duration: "PT1H" as const,
   }));
 
@@ -2477,8 +2478,8 @@ const manyOverrides = (size: number) => {
       const rule = yuga.recurrence({ frequency: "daily", count, overrides }, start);
 
       rule.all();
-      rule.previous(start.add(size, "day"));
-      rule.contains(start.add(size, "day"));
+      rule.previous(asValid(asValid(start.add(size, "day"))));
+      rule.contains(asValid(asValid(start.add(size, "day"))));
       rule.toString();
     }
   };
@@ -2911,8 +2912,8 @@ END:VEVENT`
       if (!known.length) break;
 
       const at = known[change.at % known.length]!;
-      const day = start.add(change.day, "day");
-      const to = (days ? day : day.set("hour", change.hour)).valueOf();
+      const day = asValid(asValid(start.add(change.day, "day")));
+      const to = (days ? day : asValid(day.set("hour", change.hour))).valueOf();
 
       if (change.kind === "cancel") {
         rule = asValid(rule.cancel(at));
@@ -2963,11 +2964,13 @@ END:VEVENT`
       }
 
       for (let hour = 0; hour < 24 * 16; hour += 7) {
-        const moment = start.add(hour, "hour");
+        const moment = asValid(asValid(start.add(hour, "hour")));
         const inside = seen(rule, 60, unit).some(([at, length]) => {
           const begin = yuga.tz(at, start.timeZoneId);
 
-          return !moment.isBefore(begin) && moment.isBefore(begin.add(length!, unit));
+          return (
+            !moment.isBefore(begin) && moment.isBefore(asValid(asValid(begin.add(length!, unit))))
+          );
         });
 
         expect(rule.contains(moment)).toBe(inside);
@@ -3523,7 +3526,9 @@ const setPosOptions = ({
   ...rule
 }: SetPosRule) => {
   const first = inZone(epoch, zone);
-  const horizon = first.add(horizons[rule.frequency], periodUnits[rule.frequency]).valueOf();
+  const horizon = asValid(
+    asValid(first.add(horizons[rule.frequency], periodUnits[rule.frequency]))
+  ).valueOf();
   const end = inZone(at === null ? horizon : epoch + Math.floor((horizon - epoch) * at), zone);
   const options = {
     ...rule,
@@ -4291,7 +4296,9 @@ describe("Durations (#302)", () => {
     expect(make(yuga.duration(4e11)).options.duration).toBe("PT111111H6M40S");
     expect(make(yuga.duration(36e5).add(25, "h")).options.duration).toBe("PT26H");
     expect(make(yuga.duration(48 * 36e5).subtract(1, "h")).options.duration).toBe("PT47H");
-    expect(make(yuga.duration(36e5).add(yuga.duration(36e5))).options.duration).toBe("PT2H");
+    expect(
+      make(asValid(asValid(yuga.duration(36e5).add(yuga.duration(36e5))))).options.duration
+    ).toBe("PT2H");
     expect(units(make(yuga.duration(26 * 36e5)))).toEqual([0, 26 * 36e5]);
     // NOTE: A copy is the same duration.
     expect(units(make(yuga.duration(yuga.duration(26 * 36e5))))).toEqual([0, 26 * 36e5]);
@@ -9365,7 +9372,7 @@ const mayTimes = (...days: number[]) => days.map((day) => `2024-05-${day}T09:00:
 const fill = (text: string, length = 1e6) => text.repeat(Math.ceil(length / text.length));
 // NOTE: An iCalendar date-time, minutes after 2024.
 const minuteStamp = (minute: number) =>
-  yuga.utc("2024-01-01").add(minute, "minute").format("YYYYMMDD[T]HHmmss[Z]");
+  asValid(asValid(yuga.utc("2024-01-01").add(minute, "minute"))).format("YYYYMMDD[T]HHmmss[Z]");
 
 // NOTE: Hostile texts of `size` characters, some after an ordinary event.
 const series =
@@ -9941,7 +9948,7 @@ describe("reading an iCalendar event", () => {
           `RECURRENCE-ID${written(dates[edit.nth]!)}`,
           ...(edit.to === null
             ? ["STATUS:CANCELLED"]
-            : [`DTSTART${written(dates[0]!.add(edit.to, "day"))}`])
+            : [`DTSTART${written(asValid(asValid(dates[0]!.add(edit.to, "day"))))}`])
         )
       );
       const whole = vevent(`DTSTART${written(dates[0]!)}`, "RRULE:FREQ=DAILY;COUNT=12").replace(
@@ -9954,7 +9961,8 @@ describe("reading an iCalendar event", () => {
 
       for (const edit of applied) {
         const from = dates[edit.nth]!.valueOf();
-        const target = edit.to === null ? null : dates[0]!.add(edit.to, "day").valueOf();
+        const target =
+          edit.to === null ? null : asValid(asValid(dates[0]!.add(edit.to, "day"))).valueOf();
 
         if (target !== from) gone.add(from);
         if (target !== null && target !== from) added.push(target);
@@ -10093,7 +10101,7 @@ describe("BYWEEKNO at the turn of the year", () => {
   )("should answer as all() lists", (byWeekNumber, weekStart, byDay, interval, after) => {
     const rule = yuga.recurrence(
       { frequency: "yearly", byWeekNumber, byDay, interval, weekStart },
-      yuga.utc("2015-01-01 09:00").add(after, "day")
+      asValid(asValid(yuga.utc("2015-01-01 09:00").add(after, "day")))
     );
     const all = rule.all(10);
 
@@ -10167,7 +10175,9 @@ describe("overrides and exclude in another time zone", () => {
       "keeps the edited occurrences, starting %s",
       (wallClock) => {
         for (const week of everyWeek) {
-          const start = yuga.tz(`2024-01-03 ${wallClock}`, "Europe/Paris").add(week, "week");
+          const start = asValid(
+            asValid(yuga.tz(`2024-01-03 ${wallClock}`, "Europe/Paris").add(week, "week"))
+          );
 
           // NOTE: A day a month doesn't have would change the pattern with the day.
           if (frequency === "monthly" && (start.day < 2 || start.day > 27)) continue;
@@ -10205,7 +10215,7 @@ describe("overrides and exclude in another time zone", () => {
 
   it("works for utc, local and keepLocalTime", () => {
     for (const week of everyWeek) {
-      const start = yuga.tz("2024-01-03 15:00", "Europe/Paris").add(week, "week");
+      const start = asValid(asValid(yuga.tz("2024-01-03 15:00", "Europe/Paris").add(week, "week")));
       const rule = yuga.recurrence({ frequency: "weekly", count: 30 }, start);
       const own = rule.all();
       const edited = asValid(rule.cancel(own[3])).move(own[20], own[20]!.add(1, "hour"));
@@ -10424,7 +10434,7 @@ describe("overrides and exclude of a dense rule in another zone", () => {
         yuga.tz("2024-01-02 09:00", "America/New_York")
       );
       const dates = days.map((day) =>
-        yuga.tz("2024-01-03 10:00", "America/New_York").add(day, "d")
+        asValid(asValid(yuga.tz("2024-01-03 10:00", "America/New_York").add(day, "d")))
       );
       const there = asValid(
         rule.with({
@@ -10477,7 +10487,7 @@ describe("overrides and exclude of a dense rule in another zone", () => {
       let edited = rule;
 
       for (let index = 1; index < own.length; index += 2) {
-        edited = asValid(edited.move(own[index], own[index]!.add(hours, "hour")));
+        edited = asValid(edited.move(own[index], asValid(asValid(own[index]!.add(hours, "hour")))));
       }
 
       // NOTE: A moved one that `exclude` lists too, the override wins.
@@ -10491,7 +10501,10 @@ describe("overrides and exclude of a dense rule in another zone", () => {
           expect(there.count, `${zone}`).toBe(count - 1);
 
           for (let index = 1; index < own.length; index += 2) {
-            expect(there.contains(own[index]!.add(hours, "hour")), `${zone} ${index}`).toBe(true);
+            expect(
+              there.contains(asValid(asValid(own[index]!.add(hours, "hour")))),
+              `${zone} ${index}`
+            ).toBe(true);
           }
         }
 
@@ -10695,7 +10708,7 @@ const changedRules = (cases: number) => {
       byMinute: below(3) ? undefined : [0, 30],
     };
     const from = zones[below(zones.length)]!;
-    const start = yuga.tz("2024-01-01 01:00", from).add(below(360), "day");
+    const start = asValid(asValid(yuga.tz("2024-01-01 01:00", from).add(below(360), "day")));
     const plain = yuga.recurrence(options, start);
     const own = plain.all();
     const there = asValid(yuga.recurrence(options, start).tz(zones[below(zones.length)]!)).all();
@@ -10711,7 +10724,9 @@ const changedRules = (cases: number) => {
       if (choice === 0) excluded.push(date);
       else if (choice === 1) overrides.push({ date, duration: `PT${slot + 1}S` });
       else if (choice === 2) {
-        const to = below(2) ? own[below(own.length)]! : date.add(below(5) - 2, "hour");
+        const to = below(2)
+          ? own[below(own.length)]!
+          : asValid(asValid(date.add(below(5) - 2, "hour")));
 
         if (epoch(to) !== epoch(date) && starts.every((other) => epoch(other) !== epoch(to))) {
           starts.push(to);
@@ -10720,9 +10735,10 @@ const changedRules = (cases: number) => {
       }
     }
 
-    const dates = [there[below(there.length)]!, own[0]!.add(1000 + below(3), "day")].filter(
-      (date) => own.every((other) => epoch(other) !== epoch(date))
-    );
+    const dates = [
+      there[below(there.length)]!,
+      asValid(asValid(own[0]!.add(1000 + below(3), "day"))),
+    ].filter((date) => own.every((other) => epoch(other) !== epoch(date)));
     let rule = plain.with({ exclude: excluded, overrides, dates });
 
     if (!rule.isValid()) continue;

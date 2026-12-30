@@ -50,7 +50,9 @@ declare module "yugajs" {
      * Values by field (`set`, and `yuga()` of an object with `yugajs/addons/inputs`): months are 1
      * to 12, `day` is the day of the month and `dayOfWeek` is 1 (Monday) to 7 (Sunday).
      */
-    export type UnitValues<Ids extends string = never> = Partial<Record<yuga.Unit.Of<Ids>, number>>;
+    export type UnitValues<Ids extends string = never, N extends number = number> = Partial<
+      Record<yuga.Unit.Of<Ids>, N>
+    >;
 
     /**
      * `"monthCode"` where the factory has `yugajs/addons/chronology`, else nothing.
@@ -95,14 +97,21 @@ declare module "yugajs" {
            *   yuga("2024-01-31").or(null)?.set("month", 2); // 2024-02-29
            *   yuga("2024-01-31").or(null)?.set({ month: 2, day: 30 }, { overflow: "reject" }); // invalid
            */
-          set(unit: yuga.Unit.Of<Ids>, value: number, options?: ConstrainOptions): yuga.Yuga<Ids>;
+          set<N extends number>(
+            unit: yuga.Unit.Of<Ids>,
+            value: N,
+            options?: ConstrainOptions
+          ): yuga.Written<N, yuga.Yuga<Ids>, yuga.Yuga.Unchecked<Ids>>;
           // NOTE: Keys or a unit from a `string` variable may be no field, so the result may be
           // invalid.
           set<T extends object>(
             values: string extends keyof T ? T : never,
             options?: SetOptions
           ): yuga.Yuga.Unchecked<Ids>;
-          set(values: UnitValues<Ids>, options?: ConstrainOptions): yuga.Yuga<Ids>;
+          set<const N extends number = never>(
+            values: UnitValues<Ids, N>,
+            options?: ConstrainOptions
+          ): yuga.Written<N, yuga.Yuga<Ids>, yuga.Yuga.Unchecked<Ids>>;
           set<U extends string>(
             unit: string extends U ? U : never,
             value: number,
@@ -120,10 +129,10 @@ declare module "yugajs" {
             value: string extends Code ? never : Code,
             options?: ConstrainOptions
           ): yuga.Yuga<Ids>;
-          set(
-            values: object & UnitValues<Ids> & Partial<Record<MonthCode<Ids>, string>>,
+          set<const N extends number = never>(
+            values: object & UnitValues<Ids, N> & Partial<Record<MonthCode<Ids>, string>>,
             options?: ConstrainOptions
-          ): yuga.Yuga<Ids>;
+          ): yuga.Written<N, yuga.Yuga<Ids>, yuga.Yuga.Unchecked<Ids>>;
 
           /**
            * With `"reject"` a value out of its range is an invalid date, so is a month code from a
@@ -276,7 +285,7 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
         // NOTE: Another calendar's month keeps its code in another year (a leap month), as `add`
         // moves it.
         if (calendar && (month ?? quarter ?? monthCode ?? dayOfYear) === undefined && year !== y) {
-          const moved = instance.add(year - y, "year");
+          const moved = instance.add(<0>(year - y), "year");
 
           if (!moved.$v) return false;
 
@@ -344,14 +353,14 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
         if (name === "dayOfWeek") {
           const by = limit(v[name], 1, 7, reject) - date.dayOfWeek;
 
-          next = date.add(by, "day");
+          next = date.add(<0>by, "day");
 
           // NOTE: With a week given, the day of that week, which may not start on a Monday.
           if (
             v["weekOfYear"] !== undefined &&
             (<yuga.Yuga & Values>next)["weekOfYear"] !== (<yuga.Yuga & Values>date)["weekOfYear"]
           )
-            next = next.add(by > 0 ? -7 : 7, "day");
+            next = next.add(<0>(by > 0 ? -7 : 7), "day");
         } else next = settings[name]!(date, v[name], v, reject);
 
         if (!next?.$v) return false;

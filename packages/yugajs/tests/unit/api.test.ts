@@ -346,7 +346,7 @@ describe("augment", () => {
         const date = checked(factory("2024-05-15"));
 
         expect(date.add(1, "day")).toBe("core add");
-        expect(date.add(factory.duration(1, "day"))).toBe("core add");
+        expect(checked(date.add(factory.duration(1, "day")))).toBe("core add");
         expect(date.subtract(1, "day")).toBe("core subtract");
         expect(date.daysInMonth).toBe("core daysInMonth");
         expect(date.toString()).toBe("core toString");
@@ -617,9 +617,7 @@ describe("with", () => {
     const run = (factory: typeof once) => {
       calls.length = 0;
       const set = factory("2024-05-15").set({ year: 2025 }).toISOString();
-      const added = factory("2024-05-15")
-        .add(factory.duration({ days: 1 }))
-        .toISOString();
+      const added = checked(factory("2024-05-15").add(factory.duration({ days: 1 }))).toISOString();
 
       return [set, added, calls.length];
     };
@@ -1686,7 +1684,7 @@ describe("Invalid dates", () => {
     ["subtracting past the range", () => base(0).subtract(1e9, "year"), "out-of-range"],
     ["adding milliseconds past the range", () => base(8.64e15).add(1), "out-of-range"],
     ["adding nanoseconds past the range", () => base(8.64e15).add(1, "ns"), "out-of-range"],
-    ["adding NaN", () => base(0).add(Number.NaN, "day"), "out-of-range"],
+    ["adding NaN", () => checked(base(0).add(Number.NaN, "day")), "out-of-range"],
     ["adding an unknown unit", () => base(0).add(1, <never>"fortnights"), "out-of-range"],
     ["an unknown time zone", () => base(0).tz("Mars/Olympus"), "unknown-zone"],
     ["a zone option", () => base("2024-05-15", { zone: "Mars/Olympus" }), "unknown-zone"],

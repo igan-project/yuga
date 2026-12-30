@@ -273,6 +273,23 @@ declare module "yugajs" {
               start: yugaType.Readable<Ids>,
               end: yugaType.Readable<Ids>
             ): yuga.Interval.Unchecked<Ids>;
+            // NOTE: A valid date and a duration written in the code that isn't negative always
+            // make a valid interval.
+            <const N extends number = never>(
+              object:
+                | {
+                    start: yugaType.Known<Ids>;
+                    duration: N | yuga.DurationObject<N>;
+                    end?: never;
+                  }
+                | {
+                    duration: N | yuga.DurationObject<N>;
+                    end: yugaType.Known<Ids>;
+                    start?: never;
+                  }
+            ): [Extract<`${N}`, `-${string}`>] extends [never]
+              ? yugaType.Written<N, yuga.Interval<Ids>, yuga.Interval.Unchecked<Ids>>
+              : yuga.Interval.Unchecked<Ids>;
             (object: IntervalObject<Ids>): yuga.Interval.Unchecked<Ids>;
             (iso: string): yuga.Interval.Unchecked<Ids>;
 

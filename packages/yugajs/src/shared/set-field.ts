@@ -44,7 +44,7 @@ const moveTo = (
 ): yuga.Yuga | null => {
   const read = (of: yuga.Yuga): number => (<yuga.Yuga & Values>of)[name]!;
   const at = read(date);
-  const moved = (to: number): yuga.Yuga => date.add((to - at) * step, "day");
+  const moved = (to: number): yuga.Yuga => date.add(<0>((to - at) * step), "day");
   // NOTE: No year has as many, a larger value isn't walked back from.
   let to = Math.min(value, 1e4);
   let landed: number;
@@ -83,7 +83,7 @@ export const weekOfYearSetting: Setting = (date, value, values, reject) => {
     const days = (value - read(date)) * 7 + Math.min(dayOfWeek, 7) - date.dayOfWeek;
 
     for (const off of [0, -7, 7]) {
-      const found = date.add(days + off, "day");
+      const found = date.add(<0>(days + off), "day");
 
       if (read(found) === value) {
         delete values["dayOfWeek"];
@@ -115,7 +115,7 @@ export const localeWeekSetting: Setting = (date, value, values, reject) => {
   const at = (<yuga.Yuga & Values>week)["localeDayOfWeek"]! - 1;
   const days = (at + Math.min(dayOfWeek, 7) - week.dayOfWeek + 7) % 7;
 
-  return week.add(days - at, "day");
+  return week.add(<0>(days - at), "day");
 };
 
 /**
@@ -124,4 +124,4 @@ export const localeWeekSetting: Setting = (date, value, values, reject) => {
 export const localeDayOfWeekSetting: Setting = (date, value, values, reject) =>
   hasAny(values, "day dayOfWeek") || (value > 7 && reject)
     ? null
-    : date.add(Math.min(value, 7) - (<yuga.Yuga & Values>date)["localeDayOfWeek"]!, "day");
+    : date.add(<0>(Math.min(value, 7) - (<yuga.Yuga & Values>date)["localeDayOfWeek"]!), "day");

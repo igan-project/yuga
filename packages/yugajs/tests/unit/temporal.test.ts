@@ -537,7 +537,7 @@ describe("Temporal", () => {
             .toPlainDateTime();
           const wall = expected.with({ minute: before.minute + minutes });
 
-          expect(instance.set("minute", before.minute + minutes).$e).toBe(
+          expect(read(instance.set("minute", before.minute + minutes)).$e).toBe(
             wall.toZonedDateTime(zone).epochMilliseconds
           );
           // NOTE: A far away window cached first must not leak into the transition.
@@ -546,7 +546,7 @@ describe("Temporal", () => {
 
         for (const days of [-3, -2, -1, 0, 1, 2, 3]) {
           const day = before.day + days;
-          const set = instance.set("day", day);
+          const set = read(instance.set("day", day));
 
           // NOTE: A day below 1 is none, one past the end is the month's last (`with`).
           expect(set.isValid()).toBe(day >= 1);
@@ -1307,7 +1307,7 @@ describe("Nanoseconds", () => {
       expect([instance.microsecond, instance.nanosecond]).toEqual([0, 0]);
     }
 
-    for (const instance of [nano("x"), nano("2024-05-15T10:20:30.1234567Z").add(NaN, "ns")]) {
+    for (const instance of [nano("x"), read(nano("2024-05-15T10:20:30.1234567Z").add(NaN, "ns"))]) {
       expect([instance.microsecond, instance.nanosecond]).toEqual([NaN, NaN]);
       expect(instance.toTemporal()).toBeNull();
     }
@@ -1395,7 +1395,7 @@ describe("Nanoseconds", () => {
         ["ns", { nanoseconds: amount }],
         ["us", { microseconds: amount }],
       ] as const) {
-        const moved = instance.add(amount, unit);
+        const moved = read(instance.add(amount, unit));
 
         expect(exact(moved)).toBe(expected.add(duration).epochNanoseconds);
         expect(moved.isBefore(instance)).toBe(amount < 0);

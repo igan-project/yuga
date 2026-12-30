@@ -437,8 +437,8 @@ describe("arrays and objects", () => {
       { months: 1, days: Infinity },
       { days: 1, fortnights: 1 },
     ])("should be invalid for %o", (values) => {
-      expect(yuga("2024-01-01").add(values).isValid()).toBe(false);
-      expect(yuga("2024-01-01").subtract(values).isValid()).toBe(false);
+      expect(read(yuga("2024-01-01").add(values)).isValid()).toBe(false);
+      expect(read(yuga("2024-01-01").subtract(values)).isValid()).toBe(false);
     });
 
     it("keeps the instance, its time zone and locale", () => {
@@ -588,7 +588,7 @@ describe("an object of several units", () => {
     { numRuns: 300 }
   )("should add fractions as a duration and an interval of them do", (zone, id, start, values) => {
     const instance = factory.tz(start, zone).chronology(id);
-    const expected = instance.add(factory.duration(values)).valueOf();
+    const expected = read(instance.add(factory.duration(values))).valueOf();
 
     expect(instance.add(values).valueOf()).toBe(expected);
     expect(factory.interval({ start: instance, duration: values }).end.valueOf()).toBe(expected);
@@ -748,9 +748,11 @@ describe("adding seconds and nanoseconds together", () => {
   it("should add and subtract them, as add of each does", () => {
     const value = { seconds: 1, nanoseconds: 5 };
 
-    expect(amounts.utc(0).add(value).toISOString()).toBe("1970-01-01T00:00:01.000000005Z");
-    expect(amounts.utc(0).subtract(value).toISOString()).toBe("1969-12-31T23:59:58.999999995Z");
-    expect(amounts.utc(0).set(value).isValid()).toBe(false);
+    expect(read(amounts.utc(0).add(value)).toISOString()).toBe("1970-01-01T00:00:01.000000005Z");
+    expect(read(amounts.utc(0).subtract(value)).toISOString()).toBe(
+      "1969-12-31T23:59:58.999999995Z"
+    );
+    expect(read(amounts.utc(0).set(value)).isValid()).toBe(false);
     expect(amounts(value).isValid()).toBe(false);
   });
 });
@@ -789,13 +791,13 @@ describe("an object, its duration and the end of an interval of it", () => {
       exact += BigInt(value) * BigInt(sizes[<keyof typeof sizes>key]);
 
     // NOTE: The calendar parts keep the wall clock, the rest is absolute time.
-    const moved = start.add(calendar);
+    const moved = read(start.add(calendar));
     const expected = moved.toInstant().epochNanoseconds + exact;
     const span = nano.duration(values);
 
     for (const end of [
       start.add(values),
-      start.add(span),
+      read(start.add(span)),
       nano.interval({ start, duration: span }).end,
       nano.interval({ start, duration: values }).end,
     ])
@@ -835,7 +837,7 @@ describe("half nanoseconds added to dates", () => {
 
       expect(start.add(amount, unit).toISOString()).toBe(expected);
       expect(read(start.add({ [plural]: amount })).toISOString()).toBe(expected);
-      expect(start.add(exact.duration(amount, unit)).toISOString()).toBe(expected);
+      expect(read(start.add(exact.duration(amount, unit))).toISOString()).toBe(expected);
       expect(start.add(amount, unit).subtract(amount, unit).valueOf()).toBe(start.valueOf());
       expect(start.add(amount, unit).subtract(amount, unit).toISOString()).toBe(
         start.toISOString()

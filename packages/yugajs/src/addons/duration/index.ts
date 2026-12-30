@@ -139,13 +139,19 @@ declare module "yugajs" {
        * A new duration with a value added (a number of the unit, an object, a string or a
        * duration), balanced like a number. An unknown unit is an invalid duration.
        */
-      add(value: DurationValue, unit?: yuga.Unit): Duration<Ids>;
+      add<const N extends number = never>(
+        value: N | DurationObject<N> | Temporal.Duration | Duration,
+        unit?: yuga.Unit
+      ): yugaType.Written<N, Duration<Ids>, yuga.Duration.Unchecked<Ids>>;
       add(value: DurationInput<Ids>, unit?: yuga.Unit): yuga.Duration.Unchecked<Ids>;
       add<U extends string>(
         value: DurationInput<Ids>,
         unit: string extends U ? U : never
       ): yuga.Duration.Unchecked<Ids>;
-      subtract(value: DurationValue, unit?: yuga.Unit): Duration<Ids>;
+      subtract<const N extends number = never>(
+        value: N | DurationObject<N> | Temporal.Duration | Duration,
+        unit?: yuga.Unit
+      ): yugaType.Written<N, Duration<Ids>, yuga.Duration.Unchecked<Ids>>;
       subtract(value: DurationInput<Ids>, unit?: yuga.Unit): yuga.Duration.Unchecked<Ids>;
       subtract<U extends string>(
         value: DurationInput<Ids>,
@@ -337,11 +343,15 @@ declare module "yugajs" {
            */
           // NOTE: `number | Duration` rather than a second overload, the class's own `add` takes a number
           // (parameters of methods are bivariant) and would stop being assignable to this interface.
-          add(duration: number | Duration): yugaType.Yuga<Ids>;
+          add<N extends number = never>(
+            duration: N | Duration
+          ): yugaType.Written<N, yugaType.Yuga<Ids>, yugaType.Yuga.Unchecked<Ids>>;
           /**
            * Subtracts a duration, `add` with every part negated.
            */
-          subtract(duration: number | Duration): yugaType.Yuga<Ids>;
+          subtract<N extends number = never>(
+            duration: N | Duration
+          ): yugaType.Written<N, yugaType.Yuga<Ids>, yugaType.Yuga.Unchecked<Ids>>;
         };
       };
     }

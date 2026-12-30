@@ -62,7 +62,7 @@ describe("Interval", () => {
   const dayjsDate = dayjs("2024-06-15T00:00:00Z");
   const dayjsEnd: Dayjs = dayjs(end);
   const yugaList = Array.from({ length: 50 }, (_, index) =>
-    yugaInterval.start.add(index * 3, "day").add(index, "hour")
+    read(read(yugaInterval.start.add(index * 3, "day")).add(index, "hour"))
   ).map((from) => read(yuga.interval(from, from.add(4, "day"))));
   const luxonList = yugaList.map((value) =>
     LuxonInterval.fromDateTimes(

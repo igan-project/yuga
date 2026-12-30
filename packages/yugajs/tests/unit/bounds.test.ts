@@ -5,7 +5,7 @@ import { isBetween } from "@/addons/is-between/index.js";
 import { yuga as base } from "@/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
-import { valid } from "../shared/valid.js";
+import { valid, read } from "../shared/valid.js";
 
 const yuga = valid(base.with(bounds, format, isBetween));
 const inCalendar = valid(yuga.with(chronology));
@@ -128,9 +128,11 @@ describe("The bounds addon", () => {
 const exact = (date: { toTemporal: () => Temporal.ZonedDateTime | null }) =>
   date.toTemporal()!.epochNanoseconds;
 const dateOf = (moment: Temporal.ZonedDateTime) =>
-  inCalendar
-    .tz(moment.epochMilliseconds, moment.timeZoneId)
-    .add(Number(((moment.epochNanoseconds % 1_000_000n) + 1_000_000n) % 1_000_000n), "ns");
+  read(
+    inCalendar
+      .tz(moment.epochMilliseconds, moment.timeZoneId)
+      .add(Number(((moment.epochNanoseconds % 1_000_000n) + 1_000_000n) % 1_000_000n), "ns")
+  );
 
 describe("The end of a unit", () => {
   test.prop([moments], { numRuns: 300 })(

@@ -670,7 +670,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       // have from `other`.
       const past = (this.$n - end.$n) / 1e6;
       const sign = this.$e - end.$e + past < 0 ? -1 : 1;
-      const anchor = (years: number) => from.add(years, "year").$e;
+      const anchor = (years: number) => from.add(<0>years, "year").$e;
       // NOTE: The whole years elapsed: the calendar years apart, a year fewer when `other`'s date in
       // that year is past this instance.
       let years = this.year - from.year;

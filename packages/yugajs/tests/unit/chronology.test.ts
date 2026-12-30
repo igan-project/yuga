@@ -206,9 +206,9 @@ describe("chronology", () => {
                 [{ y: "years", M: "months", w: "weeks", d: "days" }[unit]]: amount * sign,
               };
 
-        expect(+date.add(amount, unit)).toBe(zoned.add(by(1)).epochMilliseconds);
-        expect(+date.subtract(amount, unit)).toBe(zoned.add(by(-1)).epochMilliseconds);
-        expect(date.add(amount, unit).calendarId).toBe(calendar);
+        expect(+checked(date.add(amount, unit))).toBe(zoned.add(by(1)).epochMilliseconds);
+        expect(+checked(date.subtract(amount, unit))).toBe(zoned.add(by(-1)).epochMilliseconds);
+        expect(checked(date.add(amount, unit)).calendarId).toBe(calendar);
       }
     );
 
@@ -248,13 +248,13 @@ describe("chronology", () => {
         const day = Math.min(offset * 5 + 1, zoned.daysInMonth);
 
         // NOTE: `with` keeps the offset where Temporal's `add` doesn't, the same as `set`.
-        expect(+date.set("month", month + 1)).toBe(
+        expect(+checked(date.set("month", month + 1))).toBe(
           zoned.with({ month: month + 1 }).epochMilliseconds
         );
-        expect(+date.set("day", day)).toBe(zoned.with({ day }).epochMilliseconds);
-        expect(+date.set("year", zoned.year)).toBe(instant);
-        expect(date.set("month", month + 1).month - 1).toBe(month);
-        expect(date.set("day", day).day).toBe(day);
+        expect(+checked(date.set("day", day))).toBe(zoned.with({ day }).epochMilliseconds);
+        expect(+checked(date.set("year", zoned.year))).toBe(instant);
+        expect(checked(date.set("month", month + 1)).month - 1).toBe(month);
+        expect(checked(date.set("day", day)).day).toBe(day);
       }
     );
 
@@ -288,9 +288,9 @@ describe("Quarters of years of 13 months", () => {
     const next = date.set("month", 10).startOf("quarter");
 
     expect(date.endOf("year").month).toBe(13);
-    expect(Array.from({ length: 13 }, (_, month) => date.set("month", month + 1).quarter)).toEqual([
-      1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 4,
-    ]);
+    expect(
+      Array.from({ length: 13 }, (_, month) => checked(date.set("month", month + 1)).quarter)
+    ).toEqual([1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 4]);
     expect(last.format("Q")).toBe("4");
     expect(last.startOf("quarter").toISOString()).toBe(next.toISOString());
     expect(last.endOf("quarter").toISOString()).toBe(date.endOf("year").toISOString());
@@ -532,12 +532,16 @@ describe("Leap months", () => {
         for (let month = 1; month <= first.monthsInYear; month++) {
           const plain = first.with({ month });
           const iso = plain.with({ day: plain.daysInMonth }).withCalendar("iso8601");
-          const set = yuga
-            .utc(Date.UTC(2000, 0, 1))
-            .chronology(id)
-            .set("year", year)
-            .set("month", month)
-            .set("day", plain.daysInMonth);
+          const set = checked(
+            checked(
+              checked(
+                yuga
+                  .utc(Date.UTC(2000, 0, 1))
+                  .chronology(id)
+                  .set("year", year)
+              ).set("month", month)
+            ).set("day", plain.daysInMonth)
+          );
 
           expect([+set, set.year, set.month - 1, set.day, set.monthCode]).toEqual([
             iso.toZonedDateTime("UTC").epochMilliseconds,
@@ -569,7 +573,7 @@ describe("Leap months", () => {
       const zoned = zonedOf(instant, "UTC", calendar);
 
       for (const months of [1, 6, 13, -1, -7]) {
-        expect(+date.add(months, "month")).toBe(zoned.add({ months }).epochMilliseconds);
+        expect(+checked(date.add(months, "month"))).toBe(zoned.add({ months }).epochMilliseconds);
       }
     }
   });
@@ -1168,7 +1172,7 @@ describe("ISO instances", () => {
         expect(other.monthCode).toBe(`M${String(date.month).padStart(2, "0")}`);
         expect(other.dayOfYear).toBe(date.dayOfYear);
         expect(other.isLeapYear()).toBe(date.isLeapYear());
-        expect(+other.add(amount, unit)).toBe(+date.add(amount, unit));
+        expect(+checked(other.add(amount, unit))).toBe(+checked(date.add(amount, unit)));
         expect(+other.startOf(unit)).toBe(+date.startOf(unit));
         expect(+other.endOf(unit)).toBe(+date.endOf(unit));
         expect(+other.set("month", 4)).toBe(+date.set("month", 4));
@@ -1234,14 +1238,14 @@ describe("The ends of the range of dates", () => {
       const date = yuga.tz(-8.64e15, "UTC").chronology(calendar);
       const own = date.day;
 
-      expect(+date.set("day", own)).toBe(-8.64e15);
-      expect(+date.set("day", own + 1)).toBe(
+      expect(+checked(date.set("day", own))).toBe(-8.64e15);
+      expect(+checked(date.set("day", own + 1))).toBe(
         -8.64e15 + (Math.min(own + 1, date.daysInMonth) - own) * 864e5
       );
       // NOTE: A day past the month is its last.
-      expect(+date.set("day", 115_763)).toBe(+date.set("day", date.daysInMonth));
+      expect(+date.set("day", 115_763)).toBe(+checked(date.set("day", date.daysInMonth)));
       // A day before the earliest epoch.
-      expect(date.set("day", own - 1).isValid()).toBe(false);
+      expect(checked(date.set("day", own - 1)).isValid()).toBe(false);
       expect(date.set("day", 1).isValid()).toBe(false);
     }
   });
@@ -1254,20 +1258,20 @@ describe("The ends of the range of dates", () => {
       const date = yuga.tz(-8.64e15, "UTC").chronology(calendar);
       const own = date.day;
 
-      expect(+date.set("day", own)).toBe(-8.64e15);
-      expect(+date.set("day", own + 1)).toBe(-8.64e15 + 864e5);
+      expect(+checked(date.set("day", own))).toBe(-8.64e15);
+      expect(+checked(date.set("day", own + 1))).toBe(-8.64e15 + 864e5);
       expect(+date.set("day", 30)).toBe(-8.64e15 + (Math.min(30, date.daysInMonth) - own) * 864e5);
       // NOTE: A day past the month is its last.
-      expect(+date.set("day", 1000)).toBe(+date.set("day", date.daysInMonth));
+      expect(+date.set("day", 1000)).toBe(+checked(date.set("day", date.daysInMonth)));
       // The first of the month is before the range (the day numbers of the earliest date and of the
       // range's first day are 1 apart).
       expect(date.set("day", 1).isValid()).toBe(-1e8 - (own - 1) >= -100000001);
       // A day before the earliest epoch.
-      expect(date.set("day", own - 1).isValid()).toBe(false);
-      expect(+date.set("month", date.month)).toBe(-8.64e15);
-      expect(date.set("month", date.month).day).toBe(own);
-      expect(+date.set("year", date.year)).toBe(-8.64e15);
-      expect(date.set("month", date.month - 1).isValid()).toBe(false);
+      expect(checked(date.set("day", own - 1)).isValid()).toBe(false);
+      expect(+checked(date.set("month", date.month))).toBe(-8.64e15);
+      expect(checked(date.set("month", date.month)).day).toBe(own);
+      expect(+checked(date.set("year", date.year))).toBe(-8.64e15);
+      expect(checked(date.set("month", date.month - 1)).isValid()).toBe(false);
     }
   });
 
@@ -1300,7 +1304,7 @@ describe("The ends of the range of dates", () => {
       // its last.
       for (let next = 0; next <= 13; next++) {
         const at = Math.min(next, earliest.monthsInYear - earliest.month);
-        const set = date.set("month", date.month + next);
+        const set = checked(date.set("month", date.month + next));
 
         expect(+set).toBe((firsts[at]! + date.day - 1) * 864e5);
         const zoned = read(firsts[at]! + date.day - 1);
@@ -1312,7 +1316,7 @@ describe("The ends of the range of dates", () => {
           // NOTE: A day past the month is its last.
           const result = firsts[at]! + Math.min(day, set.daysInMonth) - 1;
 
-          expect(+set.set("day", day)).toBe(result >= -1e8 ? result * 864e5 : NaN);
+          expect(+checked(set.set("day", day))).toBe(result >= -1e8 ? result * 864e5 : NaN);
         }
       }
     }
@@ -1322,9 +1326,9 @@ describe("The ends of the range of dates", () => {
     for (const calendar of <base.Chronology[]>["chinese", "dangi"]) {
       const date = yuga.tz(8.64e15, "UTC").chronology(calendar);
 
-      expect(+date.set("day", date.day)).toBe(8.64e15);
-      expect(date.set("day", date.day + 1).isValid()).toBe(false);
-      expect(date.set("month", date.month + 1).isValid()).toBe(false);
+      expect(+checked(date.set("day", date.day))).toBe(8.64e15);
+      expect(checked(date.set("day", date.day + 1)).isValid()).toBe(false);
+      expect(checked(date.set("month", date.month + 1)).isValid()).toBe(false);
     }
   });
 
@@ -1358,15 +1362,16 @@ describe("The ends of the range of dates", () => {
 
   it("should be invalid for years Temporal's calendars can't have", () => {
     expect(yuga.utc(8.64e15).chronology("persian").set("year", 1e9).isValid()).toBe(false);
-    expect(yuga.utc(0).chronology("persian").set("year", NaN).isValid()).toBe(false);
+    expect(checked(yuga.utc(0).chronology("persian").set("year", NaN)).isValid()).toBe(false);
     expect(
-      yuga
-        .utc(0)
-        .chronology("persian")
-        .set("month", NaN + 1)
-        .isValid()
+      checked(
+        yuga
+          .utc(0)
+          .chronology("persian")
+          .set("month", NaN + 1)
+      ).isValid()
     ).toBe(false);
-    expect(yuga.utc(0).chronology("persian").set("day", Infinity).isValid()).toBe(false);
+    expect(checked(yuga.utc(0).chronology("persian").set("day", Infinity)).isValid()).toBe(false);
   });
 });
 
@@ -1414,7 +1419,7 @@ describe("Setting and moving", () => {
     expect(+leap.add(0.5, "month")).toBe(+leap + 15 * 864e5);
     expect(+leap.add(1.9, "year")).toBe(+leap.add(1, "year") + Math.round(0.9 * 365 * 864e5));
     expect(+leap.add(-0.5, "year")).toBe(+leap - 182.5 * 864e5);
-    expect(leap.add(NaN, "month").isValid()).toBe(false);
+    expect(checked(leap.add(NaN, "month")).isValid()).toBe(false);
   });
 
   it("should set the day of the week and the quarter in the calendar", () => {
@@ -1727,10 +1732,10 @@ describe.each(<base.Chronology[]>["chinese", "dangi", "islamic-umalqura", "persi
       let instance = checked(yuga(at).tz(zoneId)).chronology(id);
 
       if (leap && /chinese|dangi/.test(id)) instance = checked(inLeapMonth(instance));
-      if (day) instance = instance.set("day", Math.min(day, instance.daysInMonth));
+      if (day) instance = checked(instance.set("day", Math.min(day, instance.daysInMonth)));
 
       const months = how === "quarter" ? value * 3 : value;
-      expect(+instance.add(value, how)).toBe(expectedMoved(id, instance, months)[0]);
+      expect(+checked(instance.add(value, how))).toBe(expectedMoved(id, instance, months)[0]);
     });
 
     // NOTE: From the ends of the range (and the days of their months inside it) to the months at
@@ -1748,12 +1753,12 @@ describe.each(<base.Chronology[]>["chinese", "dangi", "islamic-umalqura", "persi
           const far = Math.round((-2 * at) / 864e5 / mean);
 
           for (const instance of [1, 15, 29, 30]
-            .map((day) => start.set("day", day))
+            .map((day) => checked(start.set("day", day)))
             .concat(start)) {
             if (!instance.isValid()) continue;
 
             for (const months of [-1, 1, far - 1, far, far + 1]) {
-              const moved = +instance.add(months, "month");
+              const moved = +checked(instance.add(months, "month"));
 
               expect([+instance, months, moved]).toEqual([
                 +instance,
@@ -1792,7 +1797,7 @@ describe("Differences", () => {
 
     expect(from.diff(to, "month")).toBe(-17);
     expect(to.diff(from, "month")).toBe(17);
-    expect(+from.add(to.diff(from, "month"), "month")).toBeLessThanOrEqual(+to);
+    expect(+checked(from.add(to.diff(from, "month"), "month"))).toBeLessThanOrEqual(+to);
   });
 });
 
@@ -1805,7 +1810,7 @@ describe("Locale data", () => {
 
     expect(date.startOf("week").dayOfWeek % 7).toBe(first);
     expect(date.startOf("week").format("YYYY-MM-DD")).toBe(
-      date.subtract(((date.dayOfWeek % 7) - first + 7) % 7, "day").format("YYYY-MM-DD")
+      checked(date.subtract(((date.dayOfWeek % 7) - first + 7) % 7, "day")).format("YYYY-MM-DD")
     );
     expect(date.format("dddd")).toBe(
       new Intl.DateTimeFormat("fa", {
@@ -1963,19 +1968,19 @@ describe("Never throws", () => {
     const instance = yuga("2024-01-15").chronology("hebrew");
 
     expect(instance.add(1e21, "month").isValid()).toBe(false);
-    expect(instance.add(Infinity, "year").isValid()).toBe(false);
+    expect(checked(instance.add(Infinity, "year")).isValid()).toBe(false);
   });
 
   it("should be invalid at once for values far past the range, in every calendar", () => {
     for (const id of everyCalendar) {
       const instance = yuga("2024-01-15").chronology(id);
       const results = (far: number[]) => [
-        instance.set("month", -far[1]! + 1),
-        instance.set("year", -far[2]!),
-        instance.set("year", far[1]!),
-        instance.add(far[1]!, "month"),
-        instance.add(-far[2]!, "year"),
-        instance.add(far[1]!, "quarter"),
+        checked(instance.set("month", -far[1]! + 1)),
+        checked(instance.set("year", -far[2]!)),
+        checked(instance.set("year", far[1]!)),
+        checked(instance.add(far[1]!, "month")),
+        checked(instance.add(-far[2]!, "year")),
+        checked(instance.add(far[1]!, "quarter")),
       ];
 
       for (const result of results([1, 1e21, 1e30]))
@@ -2048,9 +2053,9 @@ describe("Never throws", () => {
           a.fromNow();
           a.toNow();
           a.preciseDiff(b);
-          a.add(b.diff(a, "month"), "month");
-          a.subtract(a.diff(b, "quarter"), "quarter");
-          a.set("month", a.month + b.diff(a, "month"));
+          checked(a.add(b.diff(a, "month"), "month"));
+          checked(a.subtract(a.diff(b, "quarter"), "quarter"));
+          checked(a.set("month", a.month + b.diff(a, "month")));
         })
       );
     });
@@ -2086,16 +2091,16 @@ describe("Never throws", () => {
       );
       // NOTE: A day of M11 of 2026 (30 days) or of a leap month at the time of an end, `hours` on.
       const at = (month: string, day: number, end: Instance, hours: number) =>
-        yuga(month)
-          .chronology(id)
-          .set("day", day)
-          .set({
-            hour: checked(end).hour,
-            minute: checked(end).minute,
-            second: checked(end).second,
-            millisecond: checked(end).millisecond,
-          })
-          .add(hours, "hour");
+        checked(
+          checked(
+            checked(yuga(month).chronology(id).set("day", day)).set({
+              hour: checked(end).hour,
+              minute: checked(end).minute,
+              second: checked(end).second,
+              millisecond: checked(end).millisecond,
+            })
+          ).add(hours, "hour")
+        );
       const nows = [
         at("2026-12-10", checked(bottom).day - 1, bottom, 0),
         at("2026-12-10", checked(bottom).day, bottom, -1),
@@ -2129,7 +2134,7 @@ describe("Never throws", () => {
               checked(to).day < checked(from).day ? [from, to, whole] : [to, from, -whole];
             const sign = Math.sign(+other - +anchor) || 1;
             const passes = (by: number) =>
-              !((+checked(anchor).add(months + by, "month") - +other) * sign <= 0);
+              !((+checked(checked(anchor).add(months + by, "month")) - +other) * sign <= 0);
 
             expect([+from, +to, Number.isInteger(whole), passes(0), passes(sign)]).toEqual([
               +from,
@@ -2171,10 +2176,12 @@ describe("Never throws", () => {
     "should grow the months to the end of the range in the %s calendar",
     (id) => {
       for (const day of [1, 15, 29, 30]) {
-        const other = yuga(Date.UTC(2024, 4, 15, 13))
-          .tz("Asia/Tokyo")
-          .chronology(id)
-          .set("day", day);
+        const other = checked(
+          yuga(Date.UTC(2024, 4, 15, 13))
+            .tz("Asia/Tokyo")
+            .chronology(id)
+            .set("day", day)
+        );
         const months = Array.from({ length: 10 }, (_, hours) =>
           yuga(8.64e15 - (9 - hours) * 36e5)
             .tz("Asia/Tokyo")
@@ -2216,7 +2223,7 @@ describe("Never throws", () => {
       const zoned = zonedOf(+date, "UTC", "chinese");
 
       for (const months of [1, 1, 13, -40])
-        expect(+date.add(months, "month")).toBe(zoned.add({ months }).epochMilliseconds);
+        expect(+checked(date.add(months, "month"))).toBe(zoned.add({ months }).epochMilliseconds);
       expect(date.add(1, "month").diff(date, "month")).toBe(1);
 
       // NOTE: The months are Temporal's then, from a date later in its month too.
@@ -2338,7 +2345,7 @@ describe("Never throws", () => {
           throw new RangeError("past the range");
       });
 
-      expect(date.set("day", own + 1).isValid()).toBe(false);
+      expect(checked(date.set("day", own + 1)).isValid()).toBe(false);
     });
 
     // NOTE: A browser doesn't load the module again (`vi.resetModules` only clears Node's), so its

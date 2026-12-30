@@ -13,7 +13,7 @@ import { recurrence } from "@/addons/recurrence/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
 import { type yuga as Types, yuga as core } from "@/index.js";
 import { chainOf } from "@/shared/locale-chain.js";
-import { valid } from "../../shared/valid.js";
+import { valid, read } from "../../shared/valid.js";
 
 const base = valid(
   core.with(
@@ -231,17 +231,23 @@ const relatives = (tag: string): Entry[] => {
 
   return entries(
     spans.flatMap(([count, unit]): [string, () => Sample][] => [
-      [`from ${count} ${unit}`, () => day.from(day.add(count, unit))],
-      [`to ${count} ${unit}`, () => day.to(day.add(count, unit))],
-      [`from plain ${count} ${unit}`, () => day.from(day.add(count, unit), true)],
-      [`from ago ${count} ${unit}`, () => day.from(day.subtract(count, unit))],
+      [`from ${count} ${unit}`, () => day.from(read(day.add(count, unit)))],
+      [`to ${count} ${unit}`, () => day.to(read(day.add(count, unit)))],
+      [`from plain ${count} ${unit}`, () => day.from(read(day.add(count, unit)), true)],
+      [`from ago ${count} ${unit}`, () => day.from(read(day.subtract(count, unit)))],
       // NOTE: Words for a single unit and counts, the engine's special words stay ("yesterday").
-      [`from auto ${count} ${unit}`, () => day.from(day.add(count, unit), { numeric: "auto" })],
+      [
+        `from auto ${count} ${unit}`,
+        () => day.from(read(day.add(count, unit)), { numeric: "auto" }),
+      ],
       [
         `from ago auto ${count} ${unit}`,
-        () => day.from(day.subtract(count, unit), { numeric: "auto" }),
+        () => day.from(read(day.subtract(count, unit)), { numeric: "auto" }),
       ],
-      [`from never ${count} ${unit}`, () => day.from(day.add(count, unit), { numeric: "never" })],
+      [
+        `from never ${count} ${unit}`,
+        () => day.from(read(day.add(count, unit)), { numeric: "never" }),
+      ],
     ])
   );
 };
@@ -251,10 +257,10 @@ const calendars = (tag: string): Entry[] => {
 
   return entries(
     [-8, -1, 0, 1, 3, 9].flatMap((days): [string, () => Sample][] => [
-      [`day ${days}`, () => day.add(days, "day").calendar(day)],
+      [`day ${days}`, () => read(day.add(days, "day")).calendar(day)],
       [
         `day ${days} at night`,
-        () => day.add(days, "day").set("hour", 23).set("minute", 5).calendar(day),
+        () => read(day.add(days, "day")).set("hour", 23).set("minute", 5).calendar(day),
       ],
     ])
   );

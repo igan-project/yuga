@@ -703,7 +703,11 @@ export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>(
           // NOTE: A fall back over midnight (Goose Bay, 00:01 to 23:01) repeats the date before,
           // whose end already passed: the next boundary starts a later unit. Bounded: a unit the
           // date can't add ends the source, a time that isn't after now would fire forever.
-          for (let n = 1; at <= epoch && n < 4; n++) at = time.add(n, unit).startOf(unit).valueOf();
+          for (let n = 1; at <= epoch && n < 4; n++)
+            at = time
+              .add(<0>n, unit)
+              .startOf(unit)
+              .valueOf();
 
           return at > epoch ? { at, make: now } : null;
         },

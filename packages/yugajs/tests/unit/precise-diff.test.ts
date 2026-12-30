@@ -724,9 +724,9 @@ describe("preciseDiff", () => {
         const b = at(second, tz);
         const [early, late] = a.$e > b.$e ? [b, a] : [a, b];
 
-        expect(+early.add(yuga.duration(a.preciseDiff(b, { largest }).toTemporal()!.abs()))).toBe(
-          +late
-        );
+        expect(
+          +read(early.add(yuga.duration(a.preciseDiff(b, { largest }).toTemporal()!.abs())))
+        ).toBe(+late);
       },
       30_000
     );
@@ -831,7 +831,7 @@ describe("preciseDiff", () => {
         // NOTE: Both add back to the same instant from the earlier date.
         const span = yuga.utc(early).preciseDiff(late, { smallest: "second" });
 
-        expect(+yuga.utc(early).subtract(read(span))).toBe(+yuga.utc(late));
+        expect(+read(yuga.utc(early).subtract(read(span)))).toBe(+yuga.utc(late));
       }
     });
 
@@ -1333,7 +1333,8 @@ const knowsMore = (
 
   const whole = read(a).diff(read(b), unit, { exact: true });
   const sign = Math.sign(read(a).valueOf() - read(b).valueOf());
-  const left = (count: number) => (read(a).valueOf() - read(b).add(count, unit).valueOf()) * sign;
+  const left = (count: number) =>
+    (read(a).valueOf() - read(read(b).add(count, unit)).valueOf()) * sign;
 
   expect(left(whole)).toBeGreaterThanOrEqual(0);
   expect(left(whole + sign) >= 0).toBe(false);
@@ -1578,7 +1579,7 @@ describe("microseconds and nanoseconds", () => {
 
       expect(difference.toISOString()).toBe(oracle.toString());
       expect(difference.toJSON()).toBe(oracle.toString());
-      expect(read(from).add(difference).toISOString()).toBe(read(to).toISOString());
+      expect(read(read(from).add(difference)).toISOString()).toBe(read(to).toISOString());
     }
   });
 });
