@@ -4485,6 +4485,12 @@ describe("An interval's text", () => {
       ]);
   });
 
+  it("should keep the end's own reading after an invalid start", () => {
+    const value = yuga.interval("2024-05-15T10:00-04:00[Asia/Tokyo]/2024-05-16T12:00Z");
+
+    expect([value.start.isValid(), value.end.isValid()]).toEqual([false, true]);
+  });
+
   it("should split only at a slash outside an annotation, also in hostile text", () => {
     for (const hostile of ["]/".repeat(1e5), "/".repeat(1e5) + "]", "[/".repeat(1e5)])
       expect(yuga.interval(hostile).isValid()).toBe(false);

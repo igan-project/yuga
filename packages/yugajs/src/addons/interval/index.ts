@@ -760,7 +760,7 @@ const fromEnds = (start: string, end: string, factory: Factory): Interval => {
   let last = zone ? read(zone) : instanceOf(text, factory);
 
   // NOTE: A wall clock the zone has twice is at the start's offset, as the end of the same day is.
-  if (named && last.offset !== first.offset) {
+  if (named && first.isValid() && last.offset !== first.offset) {
     const other = read(first.offset);
 
     if (moved(other, "tz", named).offset === first.offset) last = other;
