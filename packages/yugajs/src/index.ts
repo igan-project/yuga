@@ -828,15 +828,8 @@ const make = (
   changes?: Settings & { k: string },
   family?: Map<string, yuga.Factory>
 ): yuga.Factory => {
-  const settings: Settings = { ...(parent?.s ?? { l: "en", z: undefined }) };
-
-  // NOTE: `changes` has every setting (see `yuga.$.derive`).
-  if (changes) {
-    settings.l = changes.l;
-    settings.z = changes.z;
-    settings.p = changes.p;
-    settings.i = changes.i;
-  }
+  // NOTE: `changes` has every setting (see `yuga.$.derive`), `k` among them is read from `$`.
+  const settings: Settings = { ...(parent?.s ?? { l: "en", z: undefined }), ...changes };
   const $ = createUtils(settings);
   const { parse: coreParse, zone: coreZone } = $;
 
