@@ -1,8 +1,8 @@
 import type { yuga } from "yugajs";
 import { cached } from "../../shared/formatters.js";
 
-// NOTE: ECMA-402's: without any of the first `fields` ones `Temporal` writes the date, the time and
-// the time zone name, whatever the others say.
+// NOTE: ECMA-402's: without any of the first `fields` ones the date, the time and the time zone name
+// are written, whatever the others say. Without any of the first `own` ones it is `Temporal`'s text.
 const names = [
   "weekday",
   "year",
@@ -15,59 +15,63 @@ const names = [
   "fractionalSecondDigits",
   "dateStyle",
   "timeStyle",
-  "localeMatcher",
-  "calendar",
-  "numberingSystem",
   "hour12",
   "hourCycle",
   "era",
+  "localeMatcher",
+  "calendar",
+  "numberingSystem",
   "timeZoneName",
   "formatMatcher",
 ];
 const fields = 11;
+const own = 14;
 
 const primitives = new Set(["boolean", "number", "string"]);
 
 /**
- * A date's `toLocaleString` as `Intl.DateTimeFormat` writes it, `Temporal`'s own text in the
- * browsers. Node.js's `Temporal` has other patterns in some locales (`ja`'s long date). The
- * defaults are `Temporal`'s, and so is the calendar: the date's, the locale's own for an ISO date.
+ * A date's `toLocaleString` with options as `Intl.DateTimeFormat` writes it, `Temporal`'s own text
+ * in the browsers. Node.js's `Temporal` has other patterns in some locales (`ja`'s long date). The
+ * calendar is the date's, the locale's own for an ISO date.
  *
- * `undefined` where only `Temporal`'s own `toLocaleString` can answer: an invalid date, options it
- * refuses (`timeZone`, a locale of another calendar) and a zone or calendar `Intl` can't take.
+ * `undefined` for `Temporal`'s own `toLocaleString`: an invalid date, options it refuses
+ * (`timeZone`, a locale of another calendar), a zone or calendar `Intl` can't take, and no option
+ * of a field, a style, an hour cycle or an era. The default text is `Temporal`'s in every engine:
+ * it pads the hour as CLDR does (`05:00:00`), `Intl`'s own of the same fields doesn't everywhere.
  */
 export const dateText = (
   date: yuga.Yuga,
   locales: Intl.LocalesArgument,
   options: Intl.DateTimeFormatOptions | undefined
 ): string | undefined => {
-  if (!date.isValid() || (options !== undefined && (!options || typeof options !== "object")))
-    return undefined;
+  if (!date.isValid() || !options || typeof options !== "object") return undefined;
 
   try {
-    if (options?.timeZone !== undefined) return undefined;
+    if (options.timeZone !== undefined) return undefined;
 
     const { timeZoneId: timeZone, calendarId: calendar } = date.toTemporal();
     const iso = calendar === "iso8601";
     const settings: Record<string, unknown> = iso ? { timeZone } : { timeZone, calendar };
-    let isDefault = true;
+    let first = names.length;
     // NOTE: Only a tag and primitive values are a key, the others are read every time.
     let key = typeof locales === "string" ? `date ${locales} ${timeZone} ${calendar}` : undefined;
 
-    for (let at = 0; options && at < names.length; at++) {
+    for (let at = 0; at < names.length; at++) {
       const name = names[at]!;
       const value = options[<keyof Intl.DateTimeFormatOptions>name];
 
       if (value === undefined) continue;
 
       settings[name] = value;
-      if (at < fields) isDefault = false;
+      if (at < first) first = at;
       if (!primitives.has(typeof value)) key = undefined;
       else if (key !== undefined) key += `\0${at} ${typeof value} ${<string>value}`;
     }
 
+    if (first >= own) return undefined;
+
     const make = (): Intl.DateTimeFormat => {
-      if (isDefault) {
+      if (first >= fields) {
         for (const name of ["year", "month", "day", "hour", "minute", "second"])
           settings[name] = "numeric";
         settings["timeZoneName"] ??= "short";

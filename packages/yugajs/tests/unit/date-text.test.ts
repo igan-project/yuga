@@ -51,13 +51,16 @@ describe("toLocaleString with the locales addon", () => {
     for (const option of options) expect(date.toLocaleString(tag, option)).toBe(intl(tag, option));
   });
 
-  it("writes the date, the time and the zone name without a field or a style", () => {
+  it("keeps Temporal's default text, the date, the time and the zone name", () => {
     expect(date.toLocaleString("en-US")).toBe("5/15/2024, 10:03:05 AM EDT");
     expect(date.toLocaleString("en-US", {})).toBe("5/15/2024, 10:03:05 AM EDT");
+    // NOTE: CLDR's padded hour, `Intl`'s of the same fields writes `0:00:00` in some engines.
+    expect(yuga.utc("2024-03-05").toLocaleString("de")).toBe("5.3.2024, 00:00:00 UTC");
+  });
+
+  it("writes them with an hour cycle or an era and no field", () => {
     expect(date.toLocaleString("en-US", { hour12: false })).toBe("5/15/2024, 10:03:05 EDT");
-    expect(date.toLocaleString("en-US", { timeZoneName: "longOffset" })).toBe(
-      intl("en-US", { ...numeric, timeZoneName: "longOffset" })
-    );
+    expect(date.toLocaleString("en-US", { hourCycle: "h23" })).toBe("5/15/2024, 10:03:05 EDT");
     expect(date.toLocaleString("ja", { era: "short" })).toBe(
       intl("ja", { ...numeric, era: "short", timeZoneName: "short" })
     );
