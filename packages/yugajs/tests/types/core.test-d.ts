@@ -1017,7 +1017,7 @@ type Differing<A, B> = {
 }[keyof A | keyof B];
 
 test("types, the class `Yuga` has the members of `yuga.Yuga`, after `instanceof` too", () => {
-  const same: Assert<Equal<Differing<Yuga, yuga.Yuga>, never>> = true;
+  const exported: Assert<Equal<Differing<Yuga, yuga.Yuga>, never>> = true;
   const narrowed = (value: object, amount: number, zone: string): void => {
     if (!(value instanceof Yuga)) return;
 
@@ -1031,6 +1031,6 @@ test("types, the class `Yuga` has the members of `yuga.Yuga`, after `instanceof`
     void members;
   };
 
-  void same;
+  void exported;
   expectTypeOf(narrowed).toBeFunction();
 });
