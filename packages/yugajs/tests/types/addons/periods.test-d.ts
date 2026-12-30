@@ -1,3 +1,4 @@
+// cspell:ignore yaer
 import { expectTypeOf, test } from "vitest";
 import { yuga } from "yugajs";
 import { isLeapYear } from "yugajs/addons/is-leap-year";
