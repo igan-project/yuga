@@ -3619,7 +3619,7 @@ describe("interval surviving mutants", () => {
       useSystemZone("America/New_York");
 
       expect(yuga.interval("2024-05-15T10:00:00Z/17T").toISOString()).toBe(
-        "2024-05-15T10:00:00.000Z/2024-05-17T04:00:00.000Z"
+        "2024-05-15T10:00:00.000Z/2024-05-17T00:00:00.000Z"
       );
     });
 
@@ -4390,7 +4390,7 @@ describe("An interval's text", () => {
       "2024-05-15T01:00:00.000Z/2024-05-15T03:00:00.000Z"
     );
     expect(yuga.interval("2024-05-15T10:00Z[Europe/Paris]/2024-05-15T12:00").toISOString()).toBe(
-      "2024-05-15T10:00:00.000Z/2024-05-15T12:00:00.000Z"
+      "2024-05-15T10:00:00.000Z/2024-05-15T10:00:00.000Z"
     );
     // NOTE: An end's own offset or zone is kept.
     for (const end of ["12:00+01:00", "2024-05-15T12:00+01:00", "12:00[Africa/Lagos]"])
@@ -4444,37 +4444,45 @@ describe("An interval's text", () => {
       );
   });
 
-  // NOTE: Only the ISO 8601 shapes core reads take the start's, any other text is the factory's.
-  it("should read any other full end as written", () => {
+  // NOTE: Any text the factory reads without an offset or zone is wall-clock time in the start's.
+  it("should read every form of an end in the start's zone", () => {
     useSystemZone("America/New_York");
 
     const loose = typedFactory(core.with(interval).with(isoExtension).with(lenientParse));
-    const start = "2024-05-15T10:00:00Z";
+    const start = "2024-05-15T10:00:00+02:00";
 
     for (const end of [
-      "2024-05-16 3:00 PM",
-      "2024-5-16 12:00",
+      "2024-05-16T12:00",
+      "2024-05-16T1200",
+      "2024-05-16T12",
+      "2024-05-16T12:00:00,0",
+      "2024-W20-4T12:00",
+      "2024-137T12:00",
+      "20240516T1200",
       "20240516 1200",
-      "20240516T120000",
-      "2024-05-16T10:00:00 +02:00",
-      "2024-05-16T10:00:00+05:30:15",
+      "2024-5-16 12:00",
+      "16T1200",
+      "16T12",
+    ])
+      expect([end, loose.interval(`${start}/${end}`).toISOString()]).toEqual([
+        end,
+        "2024-05-15T08:00:00.000Z/2024-05-16T10:00:00.000Z",
+      ]);
+    for (const end of ["T12:00", "T1200", "T12"])
+      expect([end, loose.interval(`${start}/${end}`).toISOString()]).toEqual([
+        end,
+        "2024-05-15T08:00:00.000Z/2024-05-15T10:00:00.000Z",
+      ]);
+    // NOTE: An end with its own offset is read as written, what the factory can't read is invalid.
+    for (const end of [
+      "2024-05-16T12:00Z",
+      "2024-05-16T12:00:00+05:30:15",
       "2024-05-16T10:00:00 garbage",
-      "2024-06",
-      "2025",
-    ]) {
-      const value = loose.interval(`${start}/${end}`);
-      const date = loose(end);
-
-      expect([end, value.end.valueOf()]).toEqual([end, date.valueOf()]);
-    }
-  });
-
-  it("should carry a start's offset of hours alone as core reads it", () => {
-    const loose = typedFactory(core.with(interval).with(lenientParse));
-
-    expect(loose.interval("2024-05-15 10:00+02/2024-05-16T12:00").toISOString()).toBe(
-      "2024-05-15T08:00:00.000Z/2024-05-16T10:00:00.000Z"
-    );
+    ])
+      expect([end, loose.interval(`${start}/${end}`).end.valueOf()]).toEqual([
+        end,
+        loose(end).valueOf(),
+      ]);
   });
 
   it("should split only at a slash outside an annotation, also in hostile text", () => {

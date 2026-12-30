@@ -260,9 +260,10 @@ declare module "yugajs" {
            * not its end), the `interval` addon. Two parsables, an object with two of `start`, `end`
            * and `duration`, or an ISO 8601 interval (`"2024-05-15T10:00Z/2024-05-15T12:00Z"`,
            * `"2024-05-15T10:00Z/PT2H"`, `"PT2H/2024-05-15T12:00Z"`, or `"2024-05-15T10:00/12:00"`
-           * where the end's missing parts come from the start). An ISO 8601 end without an offset
-           * or a time zone of its own takes the start's (`"2024-05-15T10:00[Europe/Paris]/12:00"`
-           * ends at 12:00 in Paris, `"…/2024-05-17"` at its midnight).
+           * where the end's missing parts come from the start). An end without an offset or a time
+           * zone of its own is wall-clock time in the start's
+           * (`"2024-05-15T10:00[Europe/Paris]/12:00"` ends at 12:00 in Paris, `"…/2024-05-17"` at
+           * its midnight).
            *
            * A duration is added to the start (or subtracted from the end) the same as Luxon's
            * `plus`: whole years, months, weeks and days on the wall clock in its time zone,
@@ -702,17 +703,9 @@ const fromParts = (
   );
 };
 
-// NOTE: The offset at the end of an ISO 8601 time (`Z`, `+02`, `-05:00`), before an annotation if
-// there is one (its first group is the offset), the time zone's annotation (`[Europe/Paris]`, not
-// `[u-ca=hebrew]`) at the start of them, and a date with its year.
-const offsetPattern = /(z|[+-]\d\d(?::?\d\d)?)(?:\[[^[\]]*\])?$/i;
-const zonePattern = /^\[[^\]=]*\]/;
+// NOTE: The offset at the end of an ISO 8601 time (`Z`, `+02`, `-05:00`), and a date with its year.
+const offsetPattern = /(?:z|[+-]\d\d(?::?\d\d)?)$/i;
 const fullPattern = /^(?:[+-]\d{6}|\d{4})/;
-
-// NOTE: An end in a shape core reads, whole or short: a date, a date and time or a time alone, then
-// annotations.
-const endPattern =
-  /^(?:(?:(?:[+-]\d{6}|\d{4})-\d\d-|(?:-?\d\d-)?)\d\d(?:[t ](?=\d)|(?![^[]))|(?=\d\d:))(?:\d\d(?::\d\d(?::\d\d(?:\.\d+)?)?)?(?:z|[+-]\d\d:?\d\d)?)?(?:\[[^[\]]*\])*$/i;
 
 /**
  * A date or time, and its RFC 9557 annotations (`[America/Toronto][u-ca=hebrew]`, `""` without). A
@@ -729,71 +722,51 @@ const dateAndTime = (text: string): [date: string, time?: string] =>
   <[string, string?]>text.split(/[t ]/i);
 
 /**
- * The end of an ISO 8601 interval with its missing parts from the start: the date's from the left
- * (`2024-05-15/17` is the 17th), a short one's time when it has none, and, without an offset or a
- * time zone of its own, the start's (and its calendar). An end in another shape than `endPattern`'s
- * (the loose forms of `yugajs/addons/lenient-parse`) takes no zone or calendar, and a full one is
- * read as written.
- *
- * NOTE: With the start's time zone, the start's offset is only preferred: `second` has none, for an
- * end where the zone doesn't have it (across a clock change).
+ * The text of the end of an ISO 8601 interval, a short one with its missing parts from the start:
+ * the date's from the left (`2024-05-15/17` is the 17th), and the time when it has none, without
+ * its offset when the end is read in the start's time zone (`zoned`).
  */
-const complete = (start: string, end: string): [first: string, second?: string] => {
-  const iso = endPattern.test(end);
-  const full = fullPattern.test(end);
+const complete = (start: string, end: string, zoned: boolean): string => {
+  if (fullPattern.test(end)) return end;
 
-  if (full && !iso) return [end];
-
-  const [local, startNote] = annotated(start);
-  // NOTE: Another shape is completed with the whole start's text, annotations and all.
-  const [date, time] = dateAndTime(iso ? local : start);
-  const offset = offsetPattern.exec(time ?? "")?.[1] ?? "";
-  // NOTE: The annotations of another shape stay in its time.
-  const [clock, note] = iso ? annotated(end) : [end, ""];
-  // NOTE: A time alone (`12:00`) has no date, a date alone (`17`, `05-17`) has no time.
-  const [endDate, endTime] =
+  const [date, time] = dateAndTime(annotated(start)[0]);
+  const [clock, note] = annotated(end);
+  // NOTE: A time alone (`12:00`) has no date, a date alone (`17`, `05-17`) has the start's time.
+  const [endDate, endTime = zoned ? time?.replace(offsetPattern, "") : time] =
     /[t ]/i.test(clock) || !clock.includes(":") ? dateAndTime(clock) : ["", clock];
-  // NOTE: The date's parts an end leaves out are the start's, from the left.
-  const head = full ? endDate : date.slice(0, date.length - endDate.length) + endDate;
+  // NOTE: A `T` with no time is kept before annotations, core refuses it.
+  const rest = endTime || (note && endTime === "") ? `T${endTime}` : "";
 
-  if (!iso) {
-    let rest = endTime ?? time;
+  return date.slice(0, date.length - endDate.length) + endDate + rest + note;
+};
 
-    if (rest && time) {
-      // NOTE: The offset goes before the end's annotation.
-      const [own, after] = annotated(rest);
+/**
+ * An interval of a start and an end written in ISO 8601. An end without an offset or a time zone of
+ * its own is wall-clock time in the start's time zone (its offset without one), which the factory
+ * reads the whole end in.
+ */
+const fromEnds = (start: string, end: string, factory: Factory): Interval => {
+  const { $ } = factory;
 
-      if (!offsetPattern.test(own)) rest = own + offset + after;
-    }
+  // NOTE: The offset as the factory read it (see `yuga.$.offset`), `""` when `Date` did.
+  $.offset = undefined;
+  const first = instanceOf(start, factory);
+  const written = <string | undefined>$.offset;
+  const named = $.zoneOf!({ parsable: start });
+  // NOTE: `Z` and the names of UTC sort after the digits. An offset with seconds is no time zone.
+  const zone = named || (written && $.zone({ zone: written < "0" ? written : "UTC" }));
+  const text = complete(start, end, !!zone);
+  const read = (timeZone: string) => <yugaType.Yuga<Id>>factory.tz(text, timeZone);
+  let last = zone ? read(zone) : instanceOf(text, factory);
 
-    return [head + (rest ? `T${rest}` : "")];
+  // NOTE: A wall clock the zone has twice is at the start's offset, as the end of the same day is.
+  if (named && last.offset !== first.offset) {
+    const other = read(first.offset);
+
+    if (moved(other, "tz", named).offset === first.offset) last = other;
   }
 
-  // NOTE: A start that isn't ISO 8601 (RFC 2822) has nothing to give a full end.
-  if (full && !fullPattern.test(start)) return [end];
-  if (endTime && offsetPattern.test(endTime)) return [`${head}T${endTime}${note}`];
-
-  const zoned = zonePattern.test(note);
-  const zone = zonePattern.exec(startNote)?.[0];
-  const notes = zoned ? note : note ? (zone ?? "") + note : startNote;
-  // NOTE: A full date alone is its midnight, a short one has the start's time.
-  const wallTime = endTime ?? (full ? "00" : time?.replace(offsetPattern, ""));
-
-  if (wallTime === undefined) return [head + notes];
-
-  // NOTE: Core reads an hour alone without an offset only.
-  const wall = `${head}T${wallTime.length === 2 ? `${wallTime}:00` : wallTime}`;
-  // NOTE: Core reads no offset of hours alone (`+02`).
-  const inherited = zoned ? "" : offset.length === 3 ? `${offset}:00` : offset;
-
-  // NOTE: A full end with nothing to take is read as written.
-  if (full && !inherited && !notes) return [end];
-
-  return [
-    wall + inherited + notes,
-    // NOTE: `Z` is the time itself, not the zone's offset.
-    zone && inherited.length > 1 ? wall + notes : undefined,
-  ];
+  return fromParts(factory, first, last);
 };
 
 const isDuration = (part: string): boolean => {
@@ -813,10 +786,7 @@ const fromISO = (text: string, factory: Factory): Interval => {
   if (isDuration(start)) return fromParts(factory, undefined, end, start);
   if (isDuration(end)) return fromParts(factory, start, undefined, end);
 
-  const [first, second] = complete(start, end);
-  const value = fromParts(factory, start, first);
-
-  return second && !value.end.isValid() ? fromParts(factory, start, second) : value;
+  return fromEnds(start, end, factory);
 };
 
 /**
