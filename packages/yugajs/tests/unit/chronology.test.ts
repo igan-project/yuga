@@ -1,4 +1,4 @@
-import { yuga as olderCore } from "@/index.js";
+import { type yuga as yugaType, yuga as olderCore } from "@/index.js";
 import { chronology as olderChronology } from "@/addons/chronology/index.js";
 import { inOlder, parentPack } from "./helpers.js";
 import { conversions } from "@/addons/conversions/index.js";
@@ -2871,5 +2871,38 @@ describe("Reasons of chronology (#733)", () => {
       [factory.tz("2024-01-01", "No/Zone").chronology("hebrew"), "unknown-zone"],
     ])
       expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});
+
+describe("Calendars in text and Temporal values (#736)", () => {
+  const factory = olderCore.with(olderChronology);
+  const read = (value: string | Temporal.ZonedDateTime) =>
+    <yugaType.Yuga<"chronology">>(<object>factory(<string>value));
+
+  it("should write and read back every calendar Temporal has here", () => {
+    for (const calendar of Intl.supportedValuesOf("calendar")) {
+      let zoned: Temporal.ZonedDateTime;
+
+      try {
+        zoned = Temporal.ZonedDateTime.from("2024-05-15T10:00[Asia/Tokyo]").withCalendar(calendar);
+      } catch {
+        continue;
+      }
+
+      const date = read(zoned);
+      const text = date.toString();
+
+      expect(text).toBe(zoned.toString());
+      expect(date.toTemporal().equals(zoned)).toBe(true);
+      expect(read(text).calendarId).toBe(zoned.calendarId);
+      expect(read(text).toString()).toBe(text);
+    }
+  });
+
+  it("should be unknown-calendar for one it doesn't have", () => {
+    const date = read("2024-05-15T10:00[UTC][u-ca=nope]");
+
+    expect(date.isValid()).toBe(false);
+    expect(Reflect.get(date, "reason")).toBe("unknown-calendar");
   });
 });
