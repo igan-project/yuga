@@ -671,7 +671,7 @@ export const c = dayjs().toISOString(true);
     expect(read(module).replace(/\/\/ TODO.*\n/, "")).toBe(text);
     const other = `${folder}/not-a-chain`;
     write(other, "a.ts", dayjsFile(["duration"]));
-    const odd = write(other, "yuga.ts", `${header}\nexport const yuga = base.with(diff);\n`);
+    const odd = write(other, "yuga.ts", `${header}\nexport const yuga = base;\n`);
     expect((await codemod(other)).out).toContain("left as it is");
     expect(read(odd)).toContain(`duration) to the yuga factory`);
   });
