@@ -40,6 +40,25 @@ const paris = yuga.locale(fr).tz.default("Europe/Paris");
 paris("2024-05-15T12:00Z").or(null)?.format("dddd D MMMM, HH:mm"); // "mercredi 15 mai, 14:00"
 ```
 
+Reading may fail, and TypeScript knows it: text, numbers and `Date`s give `Yuga | Yuga.Invalid`. Check before you use it.
+
+```ts
+const input: string = "2024-05-15"; // typed by the user, say
+const due = yuga(input);
+
+due.or(null)?.format("D MMMM") ?? "No date"; // or() gives the date, or your fallback
+
+if (due.isValid()) {
+  due.add(1, "day"); // a valid date from here on
+} else {
+  due.reason; // "unreadable", "unknown-zone" or "out-of-range"
+}
+
+yuga().add(1, "day"); // valid, no check needed
+```
+
+Type your own functions with `yuga.Yuga.Unchecked` (a date that may be invalid) and `yuga.Readable` (what `yuga()` takes), from `import type { yuga } from "yugajs"`. Durations, intervals and recurrence rules work the same way.
+
 [Try it in your browser](https://yuga.igan.dev/playground/), with every addon loaded.
 
 **Why not just use Temporal?** Temporal has no format tokens, throws on loose strings, and its only start of a unit is `startOfDay()`. yuga adds those, makes calendars and durations easier to work with, and stays Day.js-compatible in its core, so moving from Day.js takes far less work than a rewrite. [More on when each fits](https://yuga.igan.dev/about/why-not-temporal/).

@@ -43,7 +43,8 @@ paris("2024-05-15T12:00Z").or(null)?.format("dddd D MMMM, HH:mm"); // "mercredi 
 Reading may fail, and TypeScript knows it: text, numbers and `Date`s give `Yuga | Yuga.Invalid`. Check before you use it.
 
 ```ts
-const due = yuga(input); // input: string
+const input: string = "2024-05-15"; // typed by the user, say
+const due = yuga(input);
 
 due.or(null)?.format("D MMMM") ?? "No date"; // or() gives the date, or your fallback
 
