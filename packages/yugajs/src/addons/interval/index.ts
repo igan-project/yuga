@@ -751,9 +751,8 @@ const complete = (start: string, end: string): [first: string, second?: string] 
   // NOTE: The annotations of another shape stay in its time.
   const [clock, note] = iso ? annotated(end) : [end, ""];
   // NOTE: A time alone (`12:00`) has no date, a date alone (`17`, `05-17`) has no time.
-  const [endDate, endTime] = <[string, string?]>(
-    (/[t ]/i.test(clock) || !clock.includes(":") ? dateAndTime(clock) : ["", clock])
-  );
+  const [endDate, endTime] =
+    /[t ]/i.test(clock) || !clock.includes(":") ? dateAndTime(clock) : ["", clock];
   // NOTE: The date's parts an end leaves out are the start's, from the left.
   const head = full ? endDate : date.slice(0, date.length - endDate.length) + endDate;
 
