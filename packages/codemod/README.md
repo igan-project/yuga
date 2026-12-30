@@ -219,9 +219,10 @@ A value is rewritten when it is a date in every case the file shows:
 
 - A variable: all that is assigned to it is a date, wherever in the file. One declared without a
   value, or a parameter with a date by default, may be something else, so its text gets a TODO.
+- A ternary, `||`, `??`, `&&`, a comma, `await`, `as`, `!`: every value it can give is a date.
 - A function of the file, typed to return `Dayjs` or returning only dates.
 
-A value that is a date in some cases only, such as a variable also set to a text,
+A value that is a date in some cases only, such as `x || dayjs()` or a variable also set to a text,
 keeps its call and gets a TODO.
 
 `JSON.stringify` also reaches dates the codemod can't see: in an object built elsewhere, a response or

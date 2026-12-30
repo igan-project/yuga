@@ -117,6 +117,25 @@ results.push(JSON.stringify({ gone }), \`\${gone}\`);
 console.log(JSON.stringify(results));
 `;
 
+// NOTE: Dates out of expressions.
+const expressionSnippet = `
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc.js";
+
+dayjs.extend(utc);
+
+const at = dayjs.utc("2024-05-15T10:00:00Z");
+const results = [];
+for (const flag of [true, false]) {
+  const d = flag ? at : at.add(1, "month");
+  results.push([d.toString(), \`\${d}\`, d.toJSON(), d.month(), JSON.stringify(d)]);
+  results.push([String(flag ? at : at.add(1, "day")), \`\${(flag, at) || d}\`, (await (d ?? at)).toString()]);
+  results.push([String(d && at), \`\${flag && "no date"}\`]);
+}
+
+console.log(JSON.stringify(results));
+`;
+
 // NOTE: Every field, read and set, over dates where the two count differently: ends of months,
 // Sundays, the turn of a year and a change of the clocks.
 const fieldsSnippet = `
@@ -290,6 +309,12 @@ describe("end to end", () => {
   test("a variable set again", () => {
     const { expected, actual, reports } = compare(reassignedSnippet, "reassignedSnippet");
     expect(reports.length).toBeGreaterThan(0);
+    expect(JSON.parse(actual)).toEqual(JSON.parse(expected));
+  });
+
+  test("dates out of expressions", () => {
+    const { expected, actual, reports } = compare(expressionSnippet, "expressionSnippet");
+    expect(reports).toEqual([]);
     expect(JSON.parse(actual)).toEqual(JSON.parse(expected));
   });
 

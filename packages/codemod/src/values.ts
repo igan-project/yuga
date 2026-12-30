@@ -412,12 +412,38 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
       case "TSSatisfiesExpression":
       case "TSTypeAssertion": {
         const inner = of(node.expression);
-        return cast ? { ...date, nullish: !inner.date || inner.nullish } : inner;
+        // NOTE: A cast is trusted as an annotation is, unless what is cast may visibly be missing.
+        return cast ? { ...date, nullish: inner.date && inner.nullish } : inner;
       }
       case "Identifier":
         return named(path, node.name, loose, seen);
       case "NullLiteral":
         return missing;
+      case "ConditionalExpression":
+        return union([of(node.consequent), of(node.alternate)]);
+      case "LogicalExpression": {
+        const left = of(node.left);
+        const right = of(node.right);
+        if (node.operator !== "&&") {
+          return { ...union([left, right]), nullish: right.nullish };
+        }
+        // NOTE: A date is truthy, anything else may be the value.
+        return left.other
+          ? { date: right.date, other: true, nullish: left.nullish || right.nullish }
+          : { ...right, nullish: left.nullish || right.nullish };
+      }
+      case "SequenceExpression":
+        return of(node.expressions.at(-1));
+      case "AssignmentExpression":
+        return node.operator === "=" ? of(node.right) : unknown;
+      case "AwaitExpression": {
+        const { argument } = node;
+        const result =
+          argument.type === "CallExpression" && argument.callee.type === "Identifier"
+            ? returned(path, argument.callee.name, true, loose, seen)
+            : undefined;
+        return result ?? of(argument);
+      }
       case "MemberExpression":
       case "OptionalMemberExpression": {
         if (cast) {

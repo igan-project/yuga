@@ -2550,3 +2550,47 @@ describe("a variable is a date only when all it is given is one", () => {
     expect(reports).toEqual([]);
   });
 });
+
+describe("dates from an expression", () => {
+  const header = `import dayjs, { Dayjs } from "dayjs";\n`;
+  const out = (source: string) => run(header + source + "\n");
+
+  test.each([
+    ["a ternary", "x ? dayjs(x) : dayjs()"],
+    ["||", "dayjs(x) || dayjs()"],
+    ["??", "dayjs(x) ?? dayjs()"],
+    ["&&", "dayjs(x) && dayjs()"],
+    ["a comma", "(f(), dayjs())"],
+    ["await", "await dayjs()"],
+    ["await of a function", "await load()"],
+    ["as", "x as Dayjs"],
+    ["satisfies", "dayjs() satisfies Dayjs"],
+    ["parentheses and !", "(dayjs())!"],
+  ])("%s of dates is a date", (_, expression) => {
+    const { output, reports } = out(
+      `export async function g() {\n  const d = ${expression};\n  return [d.toString(), \`\${d}\`, String(${expression}), d.month()];\n}\nasync function load() {\n  return dayjs();\n}`
+    );
+    expect(reports).toEqual([]);
+    expect(output!.match(/toUTCString\(\)/g)).toHaveLength(3);
+    expect(output).toContain("d.month - 1");
+  });
+
+  test.each([
+    ["a ternary", "c ? dayjs() : 5"],
+    ["||", "x || dayjs()"],
+    ["??", "x ?? dayjs()"],
+    ["&&", "x && dayjs()"],
+    ["a ternary with null", "c ? dayjs() : null"],
+  ])("%s with another value gets a TODO", (_, expression) => {
+    const { output, reports } = out(`const d = ${expression};\nf(\`\${d}\`);`);
+    expect(output).toContain("f(`${d}`);");
+    expect(reports).toHaveLength(1);
+  });
+
+  test("a cast keeps its parentheses", () => {
+    expect(out("f(String(x as Dayjs));").output).toContain("f((x as Yuga).toUTCString());");
+    expect(out("f(String(dayjs() as Dayjs));").output).toContain(
+      "f((yuga() as Yuga).toUTCString());"
+    );
+  });
+});

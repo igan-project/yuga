@@ -113,8 +113,14 @@ export const rewriteText = (context: TextContext): void => {
     return /^(startOf|endOf|utc|local|clone)$/.test(name) && isValid(path, callee.object, seen);
   };
 
-  const call = (object: Loose, name: string, args: Loose[] = []): Loose =>
-    j.callExpression(j.memberExpression(object, j.identifier(name)), args);
+  const call = (object: Loose, name: string, args: Loose[] = []): Loose => {
+    // NOTE: The printer adds no parentheses around a cast: `x as Dayjs.toUTCString()`.
+    const cast = /^(TSAsExpression|TSSatisfiesExpression|TSTypeAssertion)$/.test(object.type);
+    return j.callExpression(
+      j.memberExpression(cast ? j.parenthesizedExpression(object) : object, j.identifier(name)),
+      args
+    );
+  };
 
   // NOTE: Day.js's `toJSON()`: `toISOString()`, `null` when invalid. `toISOString()` of yugajs is
   // "Invalid Date" then, and `or(null)` keeps the date read once.
