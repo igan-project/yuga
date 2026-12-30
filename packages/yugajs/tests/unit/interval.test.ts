@@ -4255,6 +4255,9 @@ describe("an interval that keeps its wall clock", () => {
   });
 });
 
+// NOTE: Temporal's text has the moment to the nanosecond, the time zone and the calendar.
+const exact = (date: yugaType.Yuga) => date.toTemporal().toString();
+
 describe("An interval's text", () => {
   const places = [...zones, "America/Argentina/Buenos_Aires", "America/Indiana/Knox"];
   const calendars = ["iso8601", "gregory", "hebrew", "persian", "japanese", "islamic-umalqura"];
@@ -4271,9 +4274,6 @@ describe("An interval's text", () => {
 
   const dateOf = ({ epoch, nanoseconds, zone, calendar }: Drawn) =>
     asValid(yuga.tz(epoch, zone).add(nanoseconds, "ns")).chronology(calendar);
-
-  // NOTE: Temporal's text has the moment to the nanosecond, the time zone and the calendar.
-  const exact = (date: yugaType.Yuga) => date.toTemporal().toString();
 
   // NOTE: The end is in the start's time zone and calendar, the interval's.
   test.prop([moment, moment])("should be read back as the same interval", (first, second) => {
@@ -4322,7 +4322,7 @@ describe("An interval's text", () => {
     ]) {
       const read = plain.interval(other);
 
-      expect([read.isValid(), (<yugaType.Interval.Invalid>(<unknown>read)).reason]).toEqual([
+      expect([read.isValid(), (<{ reason: string }>(<object>read)).reason]).toEqual([
         false,
         "unknown-calendar",
       ]);
