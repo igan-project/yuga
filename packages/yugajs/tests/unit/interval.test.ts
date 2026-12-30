@@ -4260,7 +4260,14 @@ const exact = (date: yugaType.Yuga) => date.toTemporal().toString();
 
 describe("An interval's text", () => {
   const places = [...zones, "America/Argentina/Buenos_Aires", "America/Indiana/Knox"];
-  const calendars = ["iso8601", "gregory", "hebrew", "persian", "japanese", "islamic-umalqura"];
+  const calendars = [
+    "iso8601",
+    "gregory",
+    "hebrew",
+    "persian",
+    "japanese",
+    "islamic-umalqura",
+  ] as const;
 
   // NOTE: From 1850, offsets with seconds (LMT) included, with nanoseconds.
   const moment = fc.record({
