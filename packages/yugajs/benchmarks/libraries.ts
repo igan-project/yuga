@@ -165,7 +165,12 @@ export const sameResults = (...except: string[]): void => {
   differing = new Set(except);
 };
 
-const comparable = (result: unknown): string | undefined => {
+/**
+ * What a benchmarked function returns.
+ */
+type Result = object | string | number | boolean | null | undefined | void;
+
+const comparable = (result: Result): string | undefined => {
   if (typeof result === "string") return result;
   if (typeof result !== "object" || result === null) return undefined;
   // NOTE: Temporal's objects throw on `valueOf`.
@@ -174,7 +179,7 @@ const comparable = (result: unknown): string | undefined => {
   return String(result.valueOf());
 };
 
-const runOnce = async (name: string, fns: Record<string, () => unknown>): Promise<void> => {
+const runOnce = async (name: string, fns: Record<string, () => Result>): Promise<void> => {
   const results = await Promise.all(
     Object.entries(fns).map(async ([library, fn]) => [library, await fn()] as const)
   );
