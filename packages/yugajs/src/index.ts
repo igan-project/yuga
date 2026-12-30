@@ -723,13 +723,16 @@ export class Yuga {
    * @internal
    */
   toTemporal(): Temporal.ZonedDateTime {
-    // NOTE: In the instance's calendar. One Temporal doesn't have (a custom one) stays ISO's, and
-    // an invalid instance has no value to move (`null`).
-    try {
-      return this.$T!.withCalendar(this.$k);
-    } catch {
-      return this.$T!;
-    }
+    // NOTE: In the instance's calendar. One Temporal doesn't have stays ISO's, and an invalid
+    // instance has no value to move (`null`). A registered calendar is ISO's too, whatever its id
+    // (see `yugajs/addons/custom-chronology`). perf, ISO's is returned as it is: `withCalendar`
+    // made this 10 times slower.
+    if (this.$k !== "iso8601")
+      try {
+        return this.$T!.withCalendar(this.$k);
+      } catch {}
+
+    return this.$T!;
   }
 
   /**
