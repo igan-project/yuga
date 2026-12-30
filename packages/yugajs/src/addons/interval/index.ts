@@ -768,7 +768,7 @@ const complete = (start: string, end: string): [first: string, second?: string] 
   const full = fullPattern.test(endDate);
 
   // NOTE: A start that isn't ISO 8601 (RFC 2822) has nothing to give a full end.
-  if (full && (!ownTime || !fullPattern.test(start))) return [end];
+  if (full && !fullPattern.test(start)) return [end];
 
   // NOTE: A zone's name is not searched for a `T`, a `:` or an offset.
   const open = start.indexOf("[");

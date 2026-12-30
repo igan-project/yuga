@@ -3032,7 +3032,7 @@ describe("interval mutation gaps (#285)", () => {
     useSystemZone("America/New_York");
 
     expect(yuga.interval("2024-05-15T10:00:00Z/2024-05-17").toISOString()).toBe(
-      "2024-05-15T10:00:00.000Z/2024-05-17T04:00:00.000Z"
+      "2024-05-15T10:00:00.000Z/2024-05-17T00:00:00.000Z"
     );
     // NOTE: Without an offset or zone in the start, the factory's for both ends.
     expect(yuga.interval("2024-05-15T10:00:00/2024-05-17").toISOString()).toBe(
@@ -4398,6 +4398,21 @@ describe("An interval's text", () => {
         end,
         "2024-05-15T08:00:00.000Z/2024-05-15T11:00:00.000Z",
       ]);
+  });
+
+  it("should read a full date end at midnight in the start's zone or offset", () => {
+    const paris = "2024-05-15T10:00:00+02:00[Europe/Paris]";
+
+    for (const start of ["2024-05-15T10:00[Europe/Paris]", paris])
+      expect(yuga.interval(`${start}/2024-05-17`).or(null)?.toString()).toBe(
+        `${paris}/2024-05-17T00:00:00+02:00[Europe/Paris]`
+      );
+    expect(yuga.interval("2024-05-15[Europe/Paris]/2024-05-17").or(null)?.toString()).toBe(
+      "2024-05-15T00:00:00+02:00[Europe/Paris]/2024-05-17T00:00:00+02:00[Europe/Paris]"
+    );
+    expect(yuga.interval("2024-05-15T10:00+09:00/2024-05-17").toISOString()).toBe(
+      "2024-05-15T01:00:00.000Z/2024-05-16T15:00:00.000Z"
+    );
   });
 
   it("should take the zone's offset at the end across a clock change", () => {
