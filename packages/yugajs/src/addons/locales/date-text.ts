@@ -29,6 +29,33 @@ const own = 14;
 
 const primitives = new Set(["boolean", "number", "string"]);
 
+// NOTE: The Gregorian calendar's first day, with a day of margin for the zones.
+const gregorian = Date.UTC(1582, 9, 16);
+
+// NOTE: `Temporal`'s own default pads the hour in more locales than `Intl`'s of the same fields, a
+// modern date of the same zone and calendar tells which of them it writes.
+const defaults = (
+  date: yuga.Yuga,
+  locales: Intl.LocalesArgument,
+  options: Intl.DateTimeFormatOptions | undefined,
+  settings: Intl.DateTimeFormatOptions
+): Intl.DateTimeFormat => {
+  const { timeZoneId, calendarId } = date.toTemporal()!;
+  const modern = Temporal.Instant.fromEpochMilliseconds(Date.UTC(2000, 0, 15))
+    .toZonedDateTimeISO(timeZoneId)
+    .withCalendar(calendarId)
+    .with({ hour: 5 });
+  const padded = new Intl.DateTimeFormat(locales, { ...settings, hour: "2-digit" });
+
+  return padded.format(modern.epochMilliseconds) ===
+    modern.toLocaleString(
+      locales,
+      calendarId === "iso8601" ? options : { calendar: calendarId, ...options }
+    )
+    ? padded
+    : new Intl.DateTimeFormat(locales, settings);
+};
+
 /**
  * A date's `toLocaleString` with options as `Intl.DateTimeFormat` writes it, `Temporal`'s own text
  * in the browsers. Node.js's `Temporal` has other patterns in some locales (`ja`'s long date). The
@@ -38,16 +65,22 @@ const primitives = new Set(["boolean", "number", "string"]);
  * (`timeZone`, a locale of another calendar), a zone or calendar `Intl` can't take, and no option
  * of a field, a style, an hour cycle or an era. The default text is `Temporal`'s in every engine:
  * it pads the hour as CLDR does (`05:00:00`), `Intl`'s own of the same fields doesn't everywhere.
+ * Before 1582 it is `Intl`'s too, the hour padded the same: Node.js's `Temporal` writes the Julian
+ * date there, another day than the date's.
  */
 export const dateText = (
   date: yuga.Yuga,
   locales: Intl.LocalesArgument,
   options: Intl.DateTimeFormatOptions | undefined
 ): string | undefined => {
-  if (!date.isValid() || !options || typeof options !== "object") return undefined;
+  const old = date.valueOf() < gregorian;
+
+  // NOTE: Options that aren't an object are `Temporal`'s to read, or refuse.
+  if (!date.isValid() || (options === undefined ? !old : typeof options !== "object" || !options))
+    return undefined;
 
   try {
-    if (options.timeZone !== undefined) return undefined;
+    if (options?.timeZone !== undefined) return undefined;
 
     const { timeZoneId: timeZone, calendarId: calendar } = date.toTemporal();
     const iso = calendar === "iso8601";
@@ -59,7 +92,7 @@ export const dateText = (
 
     for (let at = 0; at < names.length; at++) {
       const name = names[at]!;
-      const value = options[<keyof Intl.DateTimeFormatOptions>name];
+      const value = options?.[<keyof Intl.DateTimeFormatOptions>name];
 
       if (value === undefined) continue;
 
@@ -69,7 +102,10 @@ export const dateText = (
       else if (key !== undefined) key += `\0${at} ${typeof value} ${<string>value}`;
     }
 
-    if (first >= own) return undefined;
+    if (first >= own) {
+      if (!old) return undefined;
+      if (key !== undefined) key += "\0old";
+    }
 
     const make = (): Intl.DateTimeFormat => {
       if (first >= fields) {
@@ -78,7 +114,9 @@ export const dateText = (
         settings["timeZoneName"] ??= "short";
       }
 
-      return new Intl.DateTimeFormat(locales, settings);
+      return first >= own
+        ? defaults(date, locales, options, settings)
+        : new Intl.DateTimeFormat(locales, settings);
     };
     const format = key === undefined ? make() : cached(key, make);
 

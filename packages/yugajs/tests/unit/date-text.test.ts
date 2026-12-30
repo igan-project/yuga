@@ -69,6 +69,24 @@ describe("toLocaleString with the locales addon", () => {
     expect(date.toLocaleString("en-US", { year: "numeric" })).toBe("2024");
   });
 
+  it("writes the date's own day before 1582, the hour padded as later", () => {
+    const old = read(yuga.utc("1500-05-15T05:06:07Z"));
+
+    // NOTE: Node.js's `Temporal` writes the Julian date here, May the 5th.
+    expect(old.toLocaleString("en-US")).toBe("5/15/1500, 5:06:07 AM UTC");
+    // NOTE: Padded as the engine's text of a later date (Safari's `de` isn't).
+    const later = read(yuga.utc("1900-05-15T05:06:07Z")).toLocaleString("de");
+
+    expect(old.toLocaleString("de")).toBe(later.replace("1900", "1500"));
+    expect(old.toLocaleString(["de"], {})).toBe(later.replace("1900", "1500"));
+    expect(old.toLocaleString("en-US", { timeZoneName: "long" })).toBe(
+      "5/15/1500, 5:06:07 AM Coordinated Universal Time"
+    );
+    expect(old.chronology("gregory").toLocaleString("en-US")).toContain("5/15/1500, 5:06:07 AM");
+    expect(old.toLocaleString("en-US", { timeZone: "UTC" })).toBe(old.toString());
+    expect(old.toLocaleString("en-US", <never>null)).toBe(old.toString());
+  });
+
   it("takes a list, an Intl.Locale and the date's own locale", () => {
     const long: Intl.DateTimeFormatOptions = { dateStyle: "long" };
 
