@@ -71,6 +71,8 @@ if (monday.isValid()) {
 }
 ```
 
+An interval's text and JSON keep the time zone, as a date's do (`2024-05-13T00:00:00+02:00[Europe/Paris]/2024-05-20T00:00:00+02:00[Europe/Paris]`), and `yuga.with(interval).interval(text)` reads them back. `toISOString()` writes both ends in UTC.
+
 Type your own functions with `yuga.Yuga.Unchecked` (a date that may be invalid) and `yuga.Readable` (what `yuga()` takes), from `import type { yuga } from "yugajs"`. Durations, intervals and recurrence rules work the same way.
 
 [Try it in your browser](https://yuga.igan.dev/playground/), with every addon loaded.
