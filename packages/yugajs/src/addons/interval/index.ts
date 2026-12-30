@@ -708,9 +708,9 @@ const offsetPattern = /(?:z|[+-]\d\d(?::?\d\d)?)$/i;
  * zone's name is not searched for a `T`, a `:` or an offset.
  */
 const annotated = (text: string): [local: string, annotations: string] => {
-  const at = text.indexOf("[");
+  const open = text.indexOf("[");
 
-  return at < 0 ? [text, ""] : [text.slice(0, at), text.slice(at)];
+  return open < 0 ? [text, ""] : [text.slice(0, open), text.slice(open)];
 };
 
 /**

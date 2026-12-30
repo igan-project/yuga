@@ -4323,14 +4323,14 @@ describe("An interval's text", () => {
     for (const zone of names) {
       const start = asValid(yuga.tz("2024-05-15T10:00:00", zone));
       const later = start.add(2, "hour").toString();
-      const days = start.add(2, "day").toString();
+      const twoDays = start.add(2, "day").toString();
 
       for (const [end, expected] of [
         ["12:00", later],
         ["15T12:00", later],
         [`12:00[${zone}]`, later],
-        ["17", days],
-        [`17[${zone}]`, days],
+        ["17", twoDays],
+        [`17[${zone}]`, twoDays],
         ["PT2H", later],
         [later, later],
       ]) {
