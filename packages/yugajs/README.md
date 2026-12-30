@@ -105,7 +105,7 @@ alarm.toString(); // "2024-05-10T07:00:00"
 alarm.in("Asia/Jerusalem").toString(); // "2024-05-10T07:00:00+03:00[Asia/Jerusalem]"
 ```
 
-Text with an offset or a zone is read as the clock it shows, text with a `Z` is a moment and no plain value. Comparing a plain value with a date of `yuga()` is a type error: `yuga.plainDate(date)` takes its date in its own zone. `<` and `>` compare the clocks to the millisecond, like dates (`isBefore` and `isAfter` see the microseconds and nanoseconds). `set` comes with `setters`, `until` and `since` with `duration`, and other calendars with `chronology`.
+Text with an offset or a zone is read as the clock it shows, text with a `Z` is a moment and no plain value. Comparing a plain value with a date of `yuga()` is a type error: `yuga.plainDate(date)` takes its date in its own zone. `<` and `>` compare to the microsecond (from about 1690 to 2250, further out close clocks are equal), for exact nanoseconds use `isBefore` and `isAfter` (`bounds` addon); ordinary dates compare whole milliseconds. `set` comes with `setters`, `until` and `since` with `duration`, and other calendars with `chronology`.
 
 ## Calendar files from Outlook
 

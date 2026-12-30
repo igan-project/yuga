@@ -656,3 +656,68 @@ describe("plain values at the ends of the range", () => {
     expect([value.isValid(), value.reason]).toEqual([false, "out-of-range"]);
   });
 });
+
+describe("plain date-times with < and >", () => {
+  it.each(["2024-05-10T00:00:00", "1969-12-31T23:59:59.999999", "1700-01-01T00:00:00"])(
+    "should see a microsecond after %s",
+    (text) => {
+      const of = Temporal.PlainDateTime.from(text);
+      const at = yuga.plainDateTime(of);
+      const after = yuga.plainDateTime(of.add({ microseconds: 1 }));
+      const before = yuga.plainDateTime(of.subtract({ microseconds: 1 }));
+
+      expect([at < after, at > after, at > before, at < before]).toEqual([
+        true,
+        false,
+        true,
+        false,
+      ]);
+      expect(+after - +at).toBeGreaterThan(0);
+    }
+  );
+
+  // NOTE: A few microseconds, or nanoseconds, apart, years -768 to 2983.
+  const near = fc
+    .tuple(
+      fc.integer({ min: -1_000_000, max: 370_000 }),
+      fc.integer({ min: 0, max: 86_399 }),
+      fc.bigInt({ min: 0n, max: 999_999_999n }),
+      fc.integer({ min: -5000, max: 5000 })
+    )
+    .map(([days, seconds, fraction, apart]) => {
+      const of = epochDay
+        .add({ days })
+        .toPlainDateTime()
+        .add({ seconds, nanoseconds: Number(fraction) });
+
+      return [of, of.add({ nanoseconds: apart })] as const;
+    });
+
+  test.prop([near])("should never reverse Temporal's order", ([a, b]) => {
+    const x = yuga.plainDateTime(a);
+    const y = yuga.plainDateTime(b);
+    const order = Temporal.PlainDateTime.compare(a, b);
+
+    expect(Math.sign(+x - +y) * order).toBeGreaterThanOrEqual(0);
+    expect(order < 0 ? x > y : order > 0 ? x < y : x < y || x > y).toBe(false);
+  });
+
+  it("should sort by subtraction", () => {
+    const texts = [
+      "1969-12-31T23:59:59.999999",
+      "2024-05-10T00:00:00.000002",
+      "1969-12-31T23:59:59.999998",
+      "2024-05-10T00:00:00.000001",
+    ];
+    const sorted = texts.map((text) => yuga.plainDateTime(text)).sort((a, b) => +a - +b);
+
+    expect(sorted.map(String)).toEqual([texts[2], texts[0], texts[3], texts[1]]);
+  });
+
+  it("should compare dates as before", () => {
+    const day = yuga.plainDate("1969-12-31").or(null)!;
+
+    expect(+day).toBe(-864e5);
+    expect(Number.isNaN(+yuga.plainDateTime("nope"))).toBe(true);
+  });
+});

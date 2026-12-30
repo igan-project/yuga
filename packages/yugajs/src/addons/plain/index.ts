@@ -297,7 +297,10 @@ declare module "yugajs" {
     }
 
     /**
-     * A date and time without a zone, the same clock everywhere (`yugajs/addons/plain`).
+     * A date and time without a zone, the same clock everywhere (`yugajs/addons/plain`). `<` and
+     * `>` compare to the microsecond (from about 1690 to 2250, further out close clocks are equal),
+     * for exact nanoseconds use `isBefore` and `isAfter` (`yugajs/addons/bounds`), ordinary dates
+     * compare whole milliseconds.
      */
     export type PlainDateTime<Ids extends string = never> = PlainDateTimeMembers<Ids> &
       Kinds<Ids, "PlainDateTime"> &
@@ -768,9 +771,11 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
           return this.$u.$v ? this : fallback;
         })
       );
-      // NOTE: `<` and `>` compare the wall clocks (`valueOf` isn't in the types), text is text.
+      // NOTE: `<` and `>` compare the wall clocks (`valueOf` isn't in the types), text is text. In
+      // milliseconds with the rest as a fraction: a double holds microseconds until about 2248, and
+      // further out rounds close clocks to equal, never the other way round. Invalid is `NaN`.
       prototype[Symbol.toPrimitive] = function (this: PlainValue, hint: string): number | string {
-        return hint === "number" ? this.$u.$e : this.toString();
+        return hint === "number" ? this.$u.$e + this.$u.$n / 1e6 : this.toString();
       };
 
       for (const name of isDate ? getters : [...getters, ...timeGetters]) {
