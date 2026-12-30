@@ -1,4 +1,6 @@
 import * as everyAddon from "@/addons/index.js";
+import { interval } from "@/addons/interval/index.js";
+import { recurrence } from "@/addons/recurrence/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { conversions } from "@/addons/conversions/index.js";
 import { bounds } from "@/addons/bounds/index.js";
@@ -1774,8 +1776,10 @@ const methodsOf = (value: object) => {
 
 describe("values that may be invalid", () => {
   const built = core.with(
-    ...(<Addon[]>(<unknown>Object.values(everyAddon)))
-  ) as never as ReturnType<typeof core.with<[typeof duration, typeof interval, typeof recurrence]>>;
+    ...(<(typeof duration | typeof interval | typeof recurrence)[]>(
+      (<object>Object.values(everyAddon))
+    ))
+  ) as never as yugaType.Factory<"duration" | "interval" | "recurrence">;
   const nan = Number.NaN as number;
   const date = () => built("2024-03-01T00:00:00Z").or(null)!;
   const badZone = () => date().tz("No/Zone" as string);
@@ -1823,14 +1827,12 @@ describe("values that may be invalid", () => {
       },
     },
   };
-  const sources = import.meta.glob<string>(
+  // NOTE: Vite reads the call, and the types declared here know no options.
+  const sources = <Record<string, string>>(<object>import.meta.glob(
     ["../../src/*.ts", "../../src/{addons,shared}/**/*.ts"],
-    {
-      query: "?raw",
-      import: "default",
-      eager: true,
-    }
-  );
+    // @ts-expect-error -- the options are Vite's.
+    { query: "?raw", import: "default", eager: true }
+  ));
   const classes = Object.values(sources).flatMap((source) =>
     source
       .split(/^(?= *(?:export )?class \w)/m)
