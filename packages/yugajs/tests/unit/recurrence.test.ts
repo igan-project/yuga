@@ -11048,3 +11048,29 @@ describe("recurrence intervals of a range reversed by nanoseconds", () => {
     );
   });
 });
+
+describe("an invalid rule", () => {
+  const made = core.with(recurrence);
+
+  it("should say why it is invalid, and keep it through its methods", () => {
+    const rule = made.recurrence("nope");
+
+    expect((<yugaType.Recurrence.Invalid>rule).reason).toBe("unreadable");
+    expect(
+      (<yugaType.Recurrence.Invalid>(<unknown>(<yugaType.Recurrence>rule).locale("fr"))).reason
+    ).toBe("unreadable");
+  });
+
+  it("should have no reason when valid", () => {
+    expect((<{ reason?: null }>made.recurrence("FREQ=DAILY")).reason).toBeNull();
+  });
+
+  it("should give the fallback of `or` only when invalid", () => {
+    const valid = made.recurrence("FREQ=DAILY", "2024-01-01").or(null)!;
+    const invalid = made.recurrence("nope");
+
+    expect(valid.or(null)).toBe(valid);
+    expect(invalid.or(valid)).toBe(valid);
+    expect(invalid.or(null)).toBeNull();
+  });
+});

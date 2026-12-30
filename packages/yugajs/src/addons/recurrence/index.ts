@@ -864,7 +864,8 @@ declare module "yugajs" {
        * @example
        *   yuga
        *     .recurrence({ frequency: "daily", count: 3 }, "2024-05-15 09:00")
-       *     .cancel("2024-05-16 09:00");
+       *     .or(null)
+       *     ?.cancel("2024-05-16 09:00");
        *   // May 15 and 17
        */
       cancel(date: yugaType.Parsable<Ids>): Recurrence<Ids> | yuga.Recurrence.Invalid;
@@ -880,7 +881,8 @@ declare module "yugajs" {
        * @example
        *   yuga
        *     .recurrence({ frequency: "weekly", count: 2 }, "2024-05-15 09:00")
-       *     .move("2024-05-22 09:00", "2024-05-23 14:00", { duration: "PT1H" });
+       *     .or(null)
+       *     ?.move("2024-05-22 09:00", "2024-05-23 14:00", { duration: "PT1H" });
        *   // May 15 09:00 and May 23 14:00, for an hour
        */
       move(
@@ -917,11 +919,9 @@ declare module "yugajs" {
        *
        * @example
        *   yuga
-       *     .recurrence(
-       *       { frequency: "daily" },
-       *       yuga.tz("2024-05-15 09:00", "Europe/Paris").or(yuga())
-       *     )
-       *     .utc();
+       *     .recurrence({ frequency: "daily" }, Temporal.ZonedDateTime.from("2024-05-15T09:00[Europe/Paris]"))
+       *     .or(null)
+       *     ?.utc();
        *   // at 07:00 UTC
        *
        * @param keepLocalTime - Keep the wall clock of every date.
@@ -935,11 +935,9 @@ declare module "yugajs" {
        *
        * @example
        *   yuga
-       *     .recurrence(
-       *       { frequency: "daily" },
-       *       yuga.tz("2024-05-15 09:00", "Asia/Tokyo").or(yuga())
-       *     )
-       *     .local(true);
+       *     .recurrence({ frequency: "daily" }, Temporal.ZonedDateTime.from("2024-05-15T09:00[Asia/Tokyo]"))
+       *     .or(null)
+       *     ?.local(true);
        *   // at 09:00 where the system is
        *
        * @param keepLocalTime - Keep the wall clock of every date.
@@ -949,8 +947,8 @@ declare module "yugajs" {
        * The id of the rule's time zone, the start's (Temporal's `timeZoneId`).
        *
        * @example
-       *   yuga.recurrence({ frequency: "daily" }, yuga.tz("2024-05-15", "Asia/Tokyo").or(yuga()))
-       *     .timeZoneId; // "Asia/Tokyo"
+       *   yuga.recurrence({ frequency: "daily" }, Temporal.ZonedDateTime.from("2024-05-15[Asia/Tokyo]"))
+       *     .or(null)?.timeZoneId; // "Asia/Tokyo"
        */
       readonly timeZoneId: string;
 
@@ -1026,14 +1024,14 @@ declare module "yugajs" {
        *
        * @example
        *   ```ts
-       *   yuga.recurrence("FREQ=MONTHLY;BYDAY=-1FR;COUNT=3", "2024-01-01 09:00").all();
+       *   yuga.recurrence("FREQ=MONTHLY;BYDAY=-1FR;COUNT=3", "2024-01-01 09:00").or(null)?.all();
        *
        *   yuga.recurrence(`BEGIN:VEVENT
        *   UID:standup@example.com
        *   DTSTART:20240101T090000Z
        *   DTEND:20240101T091500Z
        *   RRULE:FREQ=DAILY;COUNT=3
-       *   END:VEVENT`).all();
+       *   END:VEVENT`).or(null)?.all();
        *   ```
        *
        *   An invalid rule (`isValid()` is `false`) when the text or an option isn't valid: a line or
@@ -1067,7 +1065,7 @@ declare module "yugajs" {
        *
        * @example
        *   ```ts
-       *   yuga.recurrence({ frequency: "weekly", byDay: ["monday", "wednesday"] }, "2024-01-01 09:00").next();
+       *   yuga.recurrence({ frequency: "weekly", byDay: ["monday", "wednesday"] }, "2024-01-01 09:00").or(null)?.next();
        *   ```
        *
        *   An invalid rule (`isValid()` is `false`) when an option isn't valid.

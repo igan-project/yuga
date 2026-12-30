@@ -4164,3 +4164,65 @@ describe("add, subtract and interval", () => {
     expect(+start.subtract(duration)).toBe(+yuga.interval({ end: start, duration }).start);
   });
 });
+
+describe("an invalid interval", () => {
+  const made = core.with(interval);
+  const reasonOf = (value: unknown) => (<yugaType.Interval.Invalid>value).reason;
+
+  it.each<[string, () => unknown, yugaType.Interval.Reason]>([
+    ["a start it can't read", () => made.interval("nope", "2024-01-01"), "unreadable"],
+    ["an end it can't read", () => made.interval("2024-01-01", "nope"), "unreadable"],
+    ["text that isn't an interval", () => made.interval("2024-01-01"), "unreadable"],
+    [
+      "a duration it can't read",
+      () => made.interval({ start: "2024-01-01", duration: "nope" }),
+      "unreadable",
+    ],
+    ["a duration alone", () => made.interval(<never>{ duration: { days: 1 } }), "unreadable"],
+    [
+      "an end before the start",
+      () => made.interval("2024-02-01", "2024-01-01"),
+      "end-before-start",
+    ],
+    [
+      "a length past the range",
+      () => made.interval({ start: "2024-01-01", duration: 9e15 }),
+      "out-of-range",
+    ],
+    [
+      "a duration out of range",
+      () => made.interval({ start: "2024-01-01", duration: { years: 1e300 } }),
+      "out-of-range",
+    ],
+    ["a number out of range", () => made.interval("2024-01-01", 9e15), "out-of-range"],
+    [
+      "a date in an unknown time zone",
+      () => made.interval(made.tz("2024-01-01", "Nowhere/City"), "2024-02-01"),
+      "unknown-zone",
+    ],
+  ])("should say why it is invalid: %s", (_, make, reason) => {
+    expect(reasonOf(make())).toBe(reason);
+  });
+
+  it("should keep its reason through its methods", () => {
+    const unread = made.interval("nope", "2024-01-01");
+    const moved = <yugaType.Interval.Invalid>(
+      (<unknown>(<yugaType.Interval>(<unknown>unread)).utc().locale("fr"))
+    );
+
+    expect(moved.reason).toBe("unreadable");
+  });
+
+  it("should have no reason when valid", () => {
+    expect(reasonOf(made.interval("2024-01-01", "2024-01-02"))).toBeNull();
+  });
+
+  it("should give the fallback of `or` only when invalid", () => {
+    const valid = made.interval("2024-01-01", "2024-01-02").or(null)!;
+    const invalid = made.interval("2024-02-01", "2024-01-01");
+
+    expect(valid.or(null)).toBe(valid);
+    expect(invalid.or(valid)).toBe(valid);
+    expect(invalid.or(null)).toBeNull();
+  });
+});

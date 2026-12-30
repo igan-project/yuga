@@ -30,11 +30,11 @@ const receivers = [
   { name: "span", code: "yuga.duration(90061001001)" },
   {
     name: "range",
-    code: `yuga.interval(yuga("2024-05-14T00:00Z").or(yuga()), yuga("2024-05-17T00:00Z").or(yuga()))`,
+    code: `[yuga.interval("2024-05-14T00:00Z", "2024-05-17T00:00Z")].flatMap((made) => made.isValid() ? [made] : [])[0]`,
   },
   {
     name: "rule",
-    code: `yuga.recurrence({ frequency: "day", start: yuga("2024-05-15T00:00Z").or(yuga()) })`,
+    code: `[yuga.recurrence({ frequency: "day", start: "2024-05-15T00:00Z" })].flatMap((made) => made.isValid() ? [made] : [])[0]`,
   },
 ];
 // NOTE: Values for the other parameters: a method is called once with each, so that one value a unit

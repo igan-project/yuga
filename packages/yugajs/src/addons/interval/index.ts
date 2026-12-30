@@ -281,7 +281,7 @@ declare module "yugajs" {
            * moved into them.
            *
            * @example
-           *   yuga.interval({ start: "2024-05-15", duration: { days: 2 } }).formatRange(); // "May 15 – 17, 2024"
+           *   yuga.interval({ start: "2024-05-15", duration: { days: 2 } }).or(null)?.formatRange(); // "May 15 – 17, 2024"
            */
           interval: {
             (
