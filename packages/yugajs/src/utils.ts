@@ -213,7 +213,8 @@ export const createUtils = (settings: Settings): yuga.Utils => {
       // so nothing else pays for a throw (~3 µs), and `valueOf` is the brand check that no override of
       // `valueOf`, `toString` or `Symbol.toStringTag` can fool.
       try {
-        if ((<string>config.parsable)?.charAt)
+        // NOTE: perf, not for a string itself, which this made 10% slower to read.
+        if (typeof config.parsable === "object" && (<string | null>config.parsable)?.charAt)
           config.parsable = String.prototype.valueOf.call(config.parsable);
       } catch {}
 
