@@ -1,6 +1,11 @@
 // cspell:ignore Kiritimati
 import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
+import {
+  customChronology,
+  type CustomChronology,
+  type CustomChronologyDate,
+} from "@/addons/custom-chronology/index.js";
 import { diff } from "@/addons/diff/index.js";
 import { duration } from "@/addons/duration/index.js";
 import { inputs } from "@/addons/inputs/index.js";
@@ -485,5 +490,169 @@ describe("values", () => {
     expect(any.toJSON()).toBeNull();
     expect(any.toTemporal()).toBeNull();
     expect(any.isBefore(day)).toBe(false);
+  });
+});
+
+describe("plain values in a calendar of the app", () => {
+  // NOTE: ISO's months and days, the years a thousand on.
+  const later = ({ year, month, day }: CustomChronologyDate): CustomChronologyDate => ({
+    year: year + 1000,
+    month,
+    day,
+  });
+  const daysInMonth = (year: number, month: number): number =>
+    new Date(Date.UTC(year - 1000, month, 0)).getUTCDate();
+  const addMonths = ({ year, month, day }: CustomChronologyDate, months: number) => {
+    const index = year * 12 + month - 1 + months;
+    const to = ((index % 12) + 12) % 12;
+    const at = (index - to) / 12;
+
+    return { year: at, month: to + 1, day: Math.min(day, daysInMonth(at, to + 1)) };
+  };
+  const shift: CustomChronology = {
+    fieldsOf: later,
+    isoOf: ({ year, month, day }) => ({ year: year - 1000, month, day }),
+    addMonths,
+    daysInMonth,
+    monthsInYear: () => 12,
+    inLeapYear: (year) => new Temporal.PlainDate(year - 1000, 1, 1).inLeapYear,
+    names: () => ({ months: Array.from({ length: 12 }, (_, at) => `M${at}`) }),
+  };
+  const app = core.with(plain, duration, diff, bounds, setters, chronology, customChronology);
+
+  app.define({ calendars: { shift } });
+
+  const shifted = app.chronology(<never>"shift");
+
+  it.each([
+    ["an ISO factory", app],
+    ["a factory of the calendar", shifted],
+  ])("should read parts and set the time, with %s", (_, factory) => {
+    const day = factory.plainDate({ year: 3024, month: 1, day: 31, calendar: "shift" });
+    const at = day.toPlainDateTime({ hour: 2 }).or(null)!;
+
+    // NOTE: As a date, a calendar of the app is printed as ISO's, without its id.
+    expect(day.toString()).toBe("2024-01-31");
+    expect(at.toString()).toBe("2024-01-31T02:00:00");
+    expect([at.year, at.month, at.day, at.hour, at.calendarId]).toEqual([3024, 1, 31, 2, "shift"]);
+    const read = factory.plainDateTime(`${String(at)}[u-ca=shift]`).or(null)!;
+
+    expect([read.year, read.hour, read.calendarId]).toEqual([3024, 2, "shift"]);
+  });
+
+  it.each([
+    ["date", "plainDate"],
+    ["date-time", "plainDateTime"],
+  ] as const)("should give a %s every method", (_, make) => {
+    const value = app[make](
+      app("2024-01-31T02:00:00Z")
+        .utc()
+        .chronology(<never>"shift")
+    );
+    const iso = app[make]("2024-01-31T02:00:00");
+    const same = app[make]({
+      year: 3024,
+      month: 1,
+      day: 31,
+      calendar: "shift",
+      ...(make === "plainDateTime" && { hour: 2 }),
+    } as { year: number; month: number; day: number });
+
+    expect(value.calendarId).toBe("shift");
+    expect([value.year, value.month, value.day, value.dayOfWeek, value.monthCode]).toEqual([
+      3024,
+      1,
+      31,
+      3,
+      "M01",
+    ]);
+    expect([value.quarter, value.daysInMonth]).toEqual([1, 31]);
+    expect(value.equals(same as never)).toBe(true);
+    expect(value.equals(iso as never)).toBe(false);
+    expect(value.add(1, "month").month).toBe(2);
+    expect(value.add(1, "month").day).toBe(29);
+    expect(value.subtract(1, "year").year).toBe(3023);
+    expect(value.add(app.duration({ months: 1 })).toString()).toContain("2024-02-29");
+    expect(value.set("day", 1).toString()).toContain("2024-01-01");
+    expect(value.set({ year: 3000 }).toString()).toContain("2000-01-31");
+    expect(value.isSame(same as never)).toBe(true);
+    expect(value.isBefore(same as never)).toBe(false);
+    expect(value.isSameOrAfter(same as never, "month")).toBe(true);
+    expect(value.diff(value.add(1, "day") as never, "day")).toBe(-1);
+    expect(value.until(value.add(1, "day") as never).toString()).toBe("P1D");
+    expect(value.since(value.add(1, "day") as never).toString()).toBe("-P1D");
+    expect(String(value)).toBe(String(iso));
+    expect(value.toJSON()).toBe(String(value));
+    expect(value.toTemporal()).toEqual(iso.toTemporal());
+    expect(String(value.toTemporal())).toBe(String(iso.toTemporal()));
+    expect(value.in("Asia/Tokyo").calendarId).toBe("shift");
+  });
+
+  it("should go to an ordinary date and back", () => {
+    const day = app.plainDate({ year: 3024, month: 1, day: 31, calendar: "shift" });
+    const at = app.plainDateTime(day.or(null)!.toPlainDateTime({ hour: 2 }));
+    const date = at.or(null)!.in("UTC");
+
+    expect([date.year, date.calendarId]).toEqual([3024, "shift"]);
+    expect(app.plainDateTime(date).toString()).toBe(at.toString());
+    expect(app.plainDate(date).toString()).toBe(day.toString());
+    const midnight = app.plainDate(at).toPlainDateTime().or(null)!;
+
+    expect([midnight.year, midnight.hour, midnight.calendarId]).toEqual([3024, 0, "shift"]);
+    expect(at.or(null)!.toPlainDate().toString()).toBe(day.toString());
+  });
+});
+
+describe("plain values at the ends of the range", () => {
+  it.each(["+275760-01-01", "+275760-09-13", "-271821-04-20", "-271821-12-31", "-271821-05-01"])(
+    "should make %s from text and from parts",
+    (text) => {
+      const of = Temporal.PlainDate.from(text);
+      const parts = { year: of.year, month: of.month, day: of.day };
+
+      for (const value of [yuga.plainDate(text), yuga.plainDate(parts)]) {
+        expect(value.toString()).toBe(text);
+        expect(String(value.toTemporal())).toBe(text);
+        expect(value.toPlainDateTime().toString()).toBe(`${text}T00:00:00`);
+      }
+
+      expect(yuga.plainDateTime(parts).toString()).toBe(`${text}T00:00:00`);
+    }
+  );
+
+  it.each(["+275760-01-01T01:00:00", "+275760-09-12T23:59:59", "-271821-04-20T01:00:00"])(
+    "should make %s from text, parts and a time",
+    (text) => {
+      const of = Temporal.PlainDateTime.from(text);
+      const { year, month, day, hour, minute, second } = of;
+      const date = yuga.plainDate({ year, month, day }).or(null)!;
+
+      expect(yuga.plainDateTime(text).toString()).toBe(text);
+      expect(yuga.plainDateTime({ year, month, day, hour, minute, second }).toString()).toBe(text);
+      expect(date.toPlainDateTime({ hour, minute, second }).toString()).toBe(text);
+    }
+  );
+
+  // NOTE: Core's range is `Date`'s: from the midnight of 04-20 to the one of 09-13.
+  it.each([
+    ["-271821-04-19", -271_821, 4, 19, 0],
+    ["-271821-04-19T12:00", -271_821, 4, 19, 12],
+    ["+275760-09-13T12:00", 275_760, 9, 13, 12],
+  ])("should say %s is out of range", (text, year, month, day, hour) => {
+    const temporal = hour ? Temporal.PlainDateTime.from(text) : Temporal.PlainDate.from(text);
+
+    for (const value of [
+      yuga.plainDateTime(text),
+      yuga.plainDateTime(temporal),
+      yuga.plainDateTime({ year, month, day, hour }),
+    ]) {
+      expect([value.isValid(), value.reason]).toEqual([false, "out-of-range"]);
+    }
+  });
+
+  it("should keep a constrained date past the last day out of range", () => {
+    const value = yuga.plainDate({ year: 275760, month: 9, day: 31 });
+
+    expect([value.isValid(), value.reason]).toEqual([false, "out-of-range"]);
   });
 });

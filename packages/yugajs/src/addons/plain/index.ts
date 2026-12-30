@@ -469,11 +469,19 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
      * An instance in the calendar of an id, invalid for one this factory doesn't read.
      */
     const inCalendar = (instance: yuga.Yuga, id: string): yuga.Yuga => {
-      const probe = <yuga.Yuga>factory(`2000-01-01T00:00+00:00[UTC][u-ca=${id}]`);
+      // NOTE: As an instance given a calendar. An unknown one is ignored, so two instances of
+      // different calendars stay different. Without the chronology addon there is only ISO's.
+      const [first, second] = ["iso8601", "gregory"].map((own) => {
+        const of = <yuga.Yuga & { chronology?(id: string): yuga.Yuga }>(
+          Class.create(instance.$e, "UTC", instance.$l, own, instance.$n)
+        );
 
-      return probe.$v
-        ? Class.create(instance.$e, "UTC", instance.$l, probe.$k, instance.$n)
-        : invalid(probe.$n);
+        return /^iso8601$/i.test(id) ? "iso8601" : (of.chronology?.(id).$k ?? own);
+      });
+
+      return first === second
+        ? Class.create(instance.$e, "UTC", instance.$l, first, instance.$n)
+        : invalid(-3);
     };
 
     const readText = (text: string): yuga.Yuga => {
@@ -485,6 +493,10 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
 
       let instance = <yuga.Yuga>factory.utc(bare);
       const offset = <string | undefined>$.offset;
+
+      // NOTE: Temporal's first and last day: core's range is `Date`'s, which starts and ends at a
+      // midnight inside them.
+      if (!instance.$v && /^(\+275760-?09-?13|-271821-?04-?19)(?!\d)/.test(bare)) return invalid(0);
 
       if (instance.$v) {
         // NOTE: A `Z`, or the name of a zone, is a moment and no wall clock.
@@ -532,9 +544,10 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
       const on = (inYear: number, index: number, date: number, nanoseconds = 0): yuga.Yuga =>
         at(wallEpoch(base, [inYear, index, date, h, m, s, ms], "UTC"), base, nanoseconds);
       // NOTE: The day before the next year, or month, starts is the last one.
-      const last = Math.min(M, on(y + 1, 0, 0).month);
+      // Past the end of core's range there is none to find (`NaN`), the date is out of it too.
+      const last = Math.min(M, on(y + 1, 0, 0).month || M);
 
-      return on(y, last - 1, Math.min(D, on(y, last, 0).day), us * 1e3 + ns);
+      return on(y, last - 1, Math.min(D, on(y, last, 0).day || D), us * 1e3 + ns);
     };
 
     const read = (value: Source): yuga.Yuga => {
