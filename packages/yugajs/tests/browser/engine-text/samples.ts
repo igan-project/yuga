@@ -38,6 +38,7 @@ export const apis = [
   "calendar",
   "duration",
   "duration-format",
+  "to-locale-string",
   "interval",
   "engine-ranges",
   "recurrence",
@@ -303,6 +304,31 @@ const durationFormats = (tag: string): Entry[] =>
   );
 
 /**
+ * The options of a date's `toLocaleString`.
+ */
+const dateStyles: [string, Intl.DateTimeFormatOptions | undefined][] = [
+  ["default", undefined],
+  ["full", { dateStyle: "full", timeStyle: "short" }],
+  ["long", { dateStyle: "long", timeStyle: "medium" }],
+  ["medium", { dateStyle: "medium", timeStyle: "short" }],
+  ["short", { dateStyle: "short", timeStyle: "short" }],
+];
+
+const localeStrings = (tag: string): Entry[] =>
+  entries([
+    ...Object.entries(instants).flatMap(([name, instant]) =>
+      dateStyles.map(([label, options]): [string, () => Sample] => [
+        `date ${name} ${label}`,
+        () => yuga.utc(instant).toLocaleString(tag, options),
+      ])
+    ),
+    ...durationStyles.map((style): [string, () => Sample] => [
+      `duration ${style}`,
+      () => yuga.duration(longSpans[1]!).toLocaleString(tag, { style }),
+    ]),
+  ]);
+
+/**
  * The ranges and options of `formatRange`.
  */
 const ranges: [string, string, string][] = [
@@ -388,6 +414,7 @@ const grids: Record<Api, (tag: string) => Entry[]> = {
   calendar: calendars,
   duration: durationTexts,
   "duration-format": durationFormats,
+  "to-locale-string": localeStrings,
   interval: intervalsOf(packOptions),
   "engine-ranges": intervalsOf(engineOptions),
   recurrence: recurrences,

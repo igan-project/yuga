@@ -3,7 +3,7 @@ import { duration } from "yugajs/addons/duration";
 import { locales } from "yugajs/addons/locales";
 import { takePacks } from "../../shared/packs.js";
 import { decimalsOf } from "../locales/decimals.js";
-import { intlName, supportedTag } from "../locales/intl-name.js";
+import { cldrText, intlName, supportedTag } from "../locales/intl-name.js";
 
 // NOTE: `T` when it is `DurationTrim` words split by spaces or commas, else `DurationTrim` (a wrong
 // literal is an error), and any `string` for a wide `T`.
@@ -350,9 +350,11 @@ function toLocaleString(
       ? requested
       : (supportedTag(requested, Intl.DurationFormat) ??
         (<(string | Intl.Locale)[]>[]).concat(requested).map(String)[0]);
-  // NOTE: A locale asked for has its own pack's words when the factory has one by that name.
-  const name = asked ?? own;
-  const tag = asked ?? factory.$.intlOf!(own);
+  // NOTE: A locale asked for has its own pack's words when the factory has one by that name. The
+  // name is read as `locale(name)` reads it: a factory merges its packs into a locale when its name
+  // is first read, one not read yet would have no pack's words.
+  const name = asked === undefined ? own : (factory.$.localeName!(asked) ?? asked);
+  const tag = factory.$.intlOf!(name);
   // NOTE: A name that isn't registered (`Yuga.create` with any name) has no pack's builder.
   const build = (<{ duration?: yugaType.DurationFormatter } | undefined>factory.locales[name])
     ?.duration;
@@ -370,14 +372,13 @@ function toLocaleString(
       formatterOf(factory.$.intlOf!(own), options)!;
 
     // NOTE: A pack's (`build`, CLDR's words, see `build.ts`), otherwise what the engine
-    // wrote, but Apple's data (Safari on macOS) wraps parts in isolates for numbering systems other
-    // than Latin, CLDR's text has none.
+    // wrote, but as CLDR writes it where Apple's data (Safari on macOS) differs (see `cldrText`).
     // NOTE: A numbering system the caller asked for (`-u-nu-` or the option) isn't a pack's default.
     const native = !!options?.numberingSystem || /-nu-/i.test(name);
     const text = (total: Temporal.Duration): string =>
       build
         ? decimalsOf(name, build(formatter, total, native), tag)
-        : formatter.format(total).replace(/[\u2068\u2069]/g, "");
+        : cldrText(formatter.format(total), tag);
 
     try {
       return text(this.toTemporal()!);

@@ -1649,3 +1649,17 @@ describe("duration toLocaleString of a list of locales or an Intl.Locale", () =>
     );
   });
 });
+
+describe("duration toLocaleString of a locale not read before", () => {
+  it("should write the words of the factory's pack", () => {
+    const pack: yugaType.DurationFormatPack = {
+      kind: "duration",
+      tag: "nl",
+      duration: () => "packed",
+    };
+    const factory = valid(core.with(duration, durationFormat)).locale("nl", [pack]).locale("en");
+
+    for (const requested of ["nl-BE", ["nl-BE"]])
+      expect(factory.duration({ hours: 2 }).toLocaleString(requested)).toBe("packed");
+  });
+});
