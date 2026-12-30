@@ -21,7 +21,8 @@ export interface TextContext {
   zoneNames: (line: number) => void;
   change: () => void;
   /**
-   * A value written as text or JSON that may be a date the file doesn't show.
+   * A value written as text or JSON that may be a date the file doesn't show, or a date that goes
+   * where it may be.
    */
   untold: (path: ASTPath<Node>) => void;
 }
@@ -49,6 +50,30 @@ const onlyDate = (value: Possible): boolean => value.date && !value.other;
 const surely = (value: Possible): boolean => onlyDate(value) && !value.nullish;
 
 const lineOf = (node: Loose): number => node.loc?.start.line ?? 0;
+
+const isAccess = (node: Loose): boolean =>
+  node?.type === "MemberExpression" || node?.type === "OptionalMemberExpression";
+/**
+ * Whether `node` is a text for sure: a literal, or a `concat()` of one.
+ */
+const isText = (node: Loose): boolean =>
+  node.type === "TemplateLiteral" ||
+  node.type === "StringLiteral" ||
+  (node.type === "Literal" && typeof node.value === "string") ||
+  (isCall(node) && isMember(node.callee) && node.callee.property.name === "concat"
+    ? isText(node.callee.object)
+    : false);
+
+// NOTE: What reads a date it is handed as a number, or not at all, and React's own hooks.
+const builtins = /^(String|Number|Boolean|isNaN|isFinite|Date)$/;
+const hooks = /^use(State|Ref|Memo|Callback|Effect|LayoutEffect)$/;
+const namespaces = /^(JSON|console|Math|Number|Date)$/;
+// NOTE: A date's own comparisons, on a value without a type too.
+const comparisons = /^(isBefore|isAfter|isSame|isSameOrBefore|isSameOrAfter|isBetween|diff)$/;
+// NOTE: What puts into or looks in a list whose dates are followed.
+const listMethods = /^(push|unshift|splice|fill|includes|indexOf|lastIndexOf|reduce|reduceRight)$/;
+// NOTE: The properties of the DOM that hold text.
+const textProperties = /^(textContent|innerText|innerHTML|outerHTML)$/;
 
 // NOTE: Only what changed: recast prints a node anew once it is assigned.
 const replace = (holder: Loose, key: string | number, next: Loose): void => {
@@ -193,6 +218,14 @@ export const rewriteText = (context: TextContext): void => {
         stringified(path, args);
         return;
       }
+      if (name === "join" && dated(path, object)) {
+        untold(path);
+        return;
+      }
+      if (name === "concat" && isText(object)) {
+        args.forEach((each: Loose, index: number) => written(path, args, index, each));
+        return;
+      }
       if (name !== "toJSON" && name !== "toString" && name !== "toLocaleString") {
         return;
       }
@@ -207,6 +240,9 @@ export const rewriteText = (context: TextContext): void => {
           flag(path, "date-text", `${text}: if this is a date, call toUTCString().`);
         }
         if (!date) {
+          if (args.length === 0) {
+            look(path, object);
+          }
           return;
         }
         if (!args.every((arg: Loose) => /Literal$|^Identifier$|^Object/.test(arg.type))) {
@@ -248,6 +284,9 @@ export const rewriteText = (context: TextContext): void => {
         flag(path, "to-json", `${json}: if this is a date, write toISOString().`);
       }
       if (!date) {
+        if (!isDuration(path, object)) {
+          look(path, object);
+        }
         return;
       }
       if (isOptional(node)) {
@@ -256,6 +295,149 @@ export const rewriteText = (context: TextContext): void => {
         path.replace(jsonOf(path, object));
       }
     });
+
+  /**
+   * Rewrites what `holder[key]` writes as text, as in a template literal.
+   */
+  function written(path: ASTPath<Node>, holder: Loose, key: string | number, node: Loose): void {
+    const value = values.possible(path, node);
+    if (surely(value)) {
+      holder[key] = utcText(lineOf(node), node);
+    } else if (value.date) {
+      flag(path, "date-text", `${text}: call toUTCString() here.`);
+    } else if (dated(path, node)) {
+      untold(path);
+    } else {
+      look(path, node);
+    }
+  }
+
+  /**
+   * Whether `node` is, or holds, a date the file shows.
+   */
+  function dated(path: ASTPath<Node>, node: Loose): boolean {
+    switch (node?.type) {
+      case undefined:
+        return false;
+      case "SpreadElement":
+        return dated(path, node.argument);
+      case "ObjectExpression":
+        return node.properties.some((each: Loose) =>
+          dated(path, each.type === "SpreadElement" ? each.argument : each.value)
+        );
+      case "ArrayExpression":
+        return node.elements.some((each: Loose) => dated(path, each));
+      case "ConditionalExpression":
+        return dated(path, node.consequent) || dated(path, node.alternate);
+      case "LogicalExpression":
+        return dated(path, node.right) || (node.operator !== "&&" && dated(path, node.left));
+      default:
+        return (
+          values.possible(path, node).date ||
+          Boolean(values.elements(path, node)?.date) ||
+          values.holds(path, node)
+        );
+    }
+  }
+
+  /**
+   * Whether what is called is known to make no text of the date it gets as argument `at`, or is
+   * followed there.
+   */
+  const known = (path: ASTPath<Node>, callee: Loose, at: number): boolean => {
+    if (callee.type === "Identifier") {
+      const { name } = callee;
+      return (
+        isFactory(path, name) ||
+        builtins.test(name) ||
+        hooks.test(name) ||
+        values.follows(path, name, at)
+      );
+    }
+    if (!isMember(callee)) {
+      return false;
+    }
+    const { object, property } = callee;
+    const name: string = property.name;
+    const owner: string = object.type === "Identifier" ? object.name : "";
+    return (
+      namespaces.test(owner) ||
+      (owner === "Array" && /^(from|isArray)$/.test(name)) ||
+      (owner === "React" && hooks.test(name)) ||
+      (owner !== "" && isFactory(path, owner)) ||
+      context.rooted(path, object) ||
+      comparisons.test(name) ||
+      values.possible(path, object).date ||
+      (listMethods.test(name) && Boolean(values.elements(path, object)?.date))
+    );
+  };
+
+  /**
+   * Names the file for a date that goes where it may be written as text or JSON: to a function that
+   * isn't known, a JSX attribute or a property. Where the target surely writes text, it is
+   * rewritten.
+   */
+  const handed = (): void => {
+    root
+      .find(j.Node)
+      .filter((path) => isCall(path.node) || path.node.type === "NewExpression")
+      .forEach((path) => {
+        const { callee, arguments: args } = path.node as Loose;
+        args.forEach((each: Loose, index: number) => {
+          // NOTE: `"".concat(d)` is rewritten or flagged already.
+          const concat = isMember(callee) && callee.property.name === "concat";
+          if (!(concat && isText(callee.object)) && !known(path, callee, index)) {
+            if (dated(path, each)) {
+              untold(path);
+            }
+          }
+        });
+      });
+
+    root.find(j.AssignmentExpression).forEach((path) => {
+      const node = path.node as Loose;
+      const { left, right, operator } = node;
+      // NOTE: `+=` adds a date's number, as in Day.js.
+      if (!/^(=|\?\?=|\|\|=)$/.test(operator) || !isAccess(left) || !dated(path, right)) {
+        return;
+      }
+      const owner = left.object;
+      const name: string = left.computed ? "" : left.property.name;
+      const followed =
+        values.holds(path, left) ||
+        (name === "current" && values.ref(path, owner.name)) ||
+        (left.computed && Boolean(values.elements(path, owner)?.date));
+      // NOTE: An export is handed on as `export const` is.
+      const exported = /^(module|exports)$/.test(owner.name ?? owner.object?.name ?? "");
+      if (followed || exported) {
+        return;
+      }
+      if (operator === "=" && textProperties.test(name)) {
+        written(path, node, "right", right);
+      } else {
+        untold(path);
+      }
+    });
+
+    root.find(j.JSXAttribute).forEach((path) => {
+      const node = path.node as Loose;
+      const { name, value } = node;
+      // NOTE: React reads `key` and `ref` itself.
+      if (value?.type !== "JSXExpressionContainer" || /^(key|ref)$/.test(name.name)) {
+        return;
+      }
+      if (!dated(path, value.expression)) {
+        return;
+      }
+      const element = (path.parent.node as Loose).name;
+      // NOTE: The attribute of `<time>`, a component's prop of the name may be anything.
+      if (name.name === "dateTime" && /^[a-z]/.test(element.name ?? "")) {
+        written(path, value, "expression", value.expression);
+      } else {
+        untold(path);
+      }
+    });
+  };
 
   /**
    * The dates written in the argument of `JSON.stringify` itself.
@@ -327,4 +509,7 @@ export const rewriteText = (context: TextContext): void => {
       }
     });
   });
+
+  // NOTE: Last, what was rewritten above is text by now.
+  handed();
 };

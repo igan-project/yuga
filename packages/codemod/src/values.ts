@@ -1,5 +1,5 @@
 import type { ASTPath, JSCodeshift, Node } from "jscodeshift";
-import type { Annotated, Shape } from "./dates.ts";
+import { hasDate, type Annotated, type Shape } from "./dates.ts";
 
 // NOTE: A structural view of the nodes, the builders check the real ones.
 // oxlint-disable-next-line typescript/no-explicit-any
@@ -230,6 +230,20 @@ export interface Values {
    * Whether the name is typed as a date.
    */
   typed: (path: ASTPath<Node>, name: string) => boolean;
+  /**
+   * Whether a type says that `node` holds a date.
+   */
+  holds: (path: ASTPath<Node>, node: Loose) => boolean;
+  /**
+   * Whether the call of `name` hands its argument `at` to what is followed: React's state by its
+   * setter, a function of the file by a parameter typed with a date, a name taken out of the
+   * factory.
+   */
+  follows: (path: ASTPath<Node>, name: string, at: number) => boolean;
+  /**
+   * Whether the name is a React ref, its `current` is followed.
+   */
+  ref: (path: ASTPath<Node>, name: string) => boolean;
 }
 
 /**
@@ -1119,9 +1133,35 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
     };
   };
 
+  /**
+   * The parameter `at` of the function of the file named `name`.
+   */
+  const parameter = (declaration: Declaration, at: number): Loose => {
+    const init = declaration.only?.node();
+    const fn: Loose =
+      declaration.fn?.node ?? (init && init.type.endsWith("FunctionExpression") ? init : undefined);
+    const param = fn?.params[at];
+    return param?.type === "AssignmentPattern" ? param.left : param;
+  };
+
   return {
     possible,
     elements,
+    holds: (path, node) => hasDate(shapeOf(path, node)),
+    follows: (path, name, at) => {
+      if (methods.has(name)) {
+        return true;
+      }
+      const declaration = find(path, name);
+      return (
+        declaration !== undefined &&
+        (stateOf.has(declaration) || hasDate(annotated.shapes.get(parameter(declaration, at))))
+      );
+    },
+    ref: (path, name) => {
+      const declaration = find(path, name);
+      return declaration !== undefined && refs.has(declaration);
+    },
     only: (path, name) => {
       const only = find(path, name)?.only;
       return only && { path: only.path, node: only.node() };

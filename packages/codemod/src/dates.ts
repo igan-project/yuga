@@ -60,6 +60,7 @@ interface Node {
   typeName: Node;
   elementType: Node;
   argument: Node;
+  elementTypes: Node[];
   expression: Node;
   extends?: Node[];
   literal?: Node;
@@ -156,6 +157,29 @@ export const shapeReader = (
     return shape;
   };
 
+  // NOTE: A tuple is read as a list of all it holds.
+  const tupleOf = (members: Node[]): Shape => {
+    const all = members.map((each) => {
+      if (each.type === "TSRestType") {
+        return shapeOf(each.typeAnnotation)?.element;
+      }
+      if (each.type === "TSOptionalType") {
+        const shape = shapeOf(each.typeAnnotation);
+        return shape && { ...shape, nullish: true };
+      }
+      return shapeOf(each.type === "TSNamedTupleMember" ? each.elementType : each);
+    });
+    if (!all.some((each) => each?.date)) {
+      return scalar;
+    }
+    const element = {
+      date: true,
+      other: all.some((each) => each === undefined || each.other),
+      nullish: all.some((each) => each?.nullish),
+    };
+    return { ...scalar, element };
+  };
+
   const shapeOf = (input: object | null | undefined): Shape | undefined => {
     const type = input as Node | null | undefined;
     if (type === undefined || type === null) {
@@ -198,6 +222,8 @@ export const shapeReader = (
         const element = shapeOf(type.elementType);
         return { ...scalar, ...(element && { element }) };
       }
+      case "TSTupleType":
+        return tupleOf(type.elementTypes);
       case "TSTypeLiteral":
         return membersOf(type.members);
       case "TSTypeReference": {

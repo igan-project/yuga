@@ -1,3 +1,7 @@
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import jscodeshift from "jscodeshift";
 import { describe, expect, test } from "vitest";
 import { plugins } from "../src/mapping.ts";
 import {
@@ -7,7 +11,10 @@ import {
   specifierOf,
   type Install,
 } from "../src/module.ts";
+import transform, { uncheckedText } from "../src/transform.ts";
 import { addonsImport, code, core, migrate, moduleOf, run } from "./helpers.ts";
+
+const tsx = jscodeshift.withParser("tsx");
 
 const todos = (output: string): string[] =>
   output
@@ -2877,5 +2884,83 @@ describe("a list without a type is of dates only when all that is put in it is o
     );
     expect(output).toContain("JSON.stringify({ d })");
     expect(reports).toHaveLength(1);
+  });
+});
+
+describe("a date handed to where it may be written as text or JSON", () => {
+  const header = `import dayjs from "dayjs";\nimport type { Dayjs } from "dayjs";\n`;
+  // NOTE: The runner of the tests sees no log, so the option is what names the file.
+  const named = (body: string): boolean => {
+    const log = join(mkdtempSync(join(tmpdir(), "codemod-")), "log");
+    transform(
+      { path: "file.tsx", source: `${header}${body}\n` },
+      { jscodeshift: tsx, j: tsx, stats: () => {}, report: () => {} },
+      { log }
+    );
+    return existsSync(log) && readFileSync(log, "utf8").includes(uncheckedText);
+  };
+
+  test.each([
+    ["an object in an argument", "res.json({ createdAt: dayjs() });"],
+    ["a variable in one", "const at = dayjs();\nres.json({ at });"],
+    ["storage", 'localStorage.setItem("k", dayjs());'],
+    ["concat of a list", "list.concat(dayjs());"],
+    ["join", "[dayjs()].join();"],
+    ["encodeURIComponent", "encodeURIComponent(dayjs());"],
+    ["a constructor", "new URLSearchParams({ d: dayjs() });"],
+    ["a typed value of dates", "export const f = (u: { at: Dayjs }) => res.json(u);"],
+    ["a function without types", "const g = (x) => x;\ng(dayjs());"],
+    ["a property", "el.value = dayjs();"],
+    ["a component's prop", "export const C = () => <Picker value={dayjs()} />;"],
+    ["a DOM attribute", "export const C = () => <input value={dayjs()} />;"],
+    ["toJSON of what isn't known", "export const f = (o) => [dayjs(), o.at.toJSON()];"],
+    ["toLocaleString of it", "export const f = (o) => [dayjs(), o.at.toLocaleString()];"],
+  ])("%s names the file", (_, body) => {
+    expect(named(body)).toBe(true);
+  });
+
+  test.each([
+    ["format and diff", 'const d = dayjs();\nf(d.format(), d.diff(dayjs(), "day"), d.year());'],
+    ["comparisons", "const d = dayjs();\nexport const f = (x) => [d.isBefore(x), x.isAfter(d)];"],
+    ["the factory's own", "const d = dayjs();\nexport const f = () => [dayjs(d), dayjs.utc(d)];"],
+    ["a date's own", 'const d = dayjs();\nd.add(1, "day").isSame(d.startOf("day"));'],
+    ["a typed function", "const g = (x: Dayjs) => x.year();\ng(dayjs());"],
+    ["a list of dates", "const l = [dayjs()];\nl.push(dayjs());\nl.includes(dayjs());"],
+    [
+      "a state and a ref",
+      "const [a, set] = useState(dayjs());\nconst r = useRef(a);\nset(dayjs());\nr.current = a;",
+    ],
+    ["a typed property", "class A { at: Dayjs;\n  f() { this.at = dayjs(); } }"],
+    ["a number made of it", "Math.abs(Number(dayjs()));\nconsole.log(dayjs(), new Date(dayjs()));"],
+  ])("%s does not", (_, body) => {
+    expect(named(body)).toBe(false);
+  });
+
+  test.each([
+    ["textContent", "el.textContent = dayjs();", "el.textContent = yuga().toUTCString();"],
+    ["concat of a text", '"at ".concat(dayjs());', '"at ".concat(yuga().toUTCString());'],
+    [
+      "dateTime",
+      "export const C = () => <time dateTime={dayjs()} />;",
+      "<time dateTime={yuga().toUTCString()} />",
+    ],
+  ])("%s surely writes text", (_, body, expected) => {
+    const { output, reports } = run(`${header}${body}\n`, "file.tsx");
+    expect(output).toContain(expected);
+    expect(reports).toEqual([]);
+  });
+
+  test("a date that may be missing gets a TODO there", () => {
+    const { reports } = run(`${header}export const f = (d?: Dayjs) => (el.textContent = d);\n`);
+    expect(reports).toHaveLength(1);
+  });
+
+  test.each([
+    ["by index", "(r: [Dayjs, Dayjs]) => r[0].toJSON()", "r[0].or(null)?.toISOString() ?? null", 0],
+    ["destructured", "([a]: readonly [from: Dayjs, to?: Dayjs]) => `${a}`", "`${a}`", 1],
+  ])("a typed tuple is a typed list, %s", (_, body, expected, todo) => {
+    const { output, reports } = run(`${header}export const f = ${body};\n`);
+    expect(output).toContain(expected);
+    expect(reports).toHaveLength(todo);
   });
 });
