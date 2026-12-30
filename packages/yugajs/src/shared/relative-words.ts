@@ -236,11 +236,7 @@ const packWords = (
     typeof text === "object"
       ? (text[new Intl.PluralRules(words!.plurals ?? name).select(amount)] ?? text.other)
       : text
-  )?.replace(
-    "{0}",
-    // NOTE: CLDR's Arabic has Latin digits, older ICU data Arabic ones.
-    new Intl.NumberFormat(name, name === "ar" ? { numberingSystem: "latn" } : {}).format(amount)
-  );
+  )?.replace("{0}", new Intl.NumberFormat(name).format(amount));
 };
 
 /**

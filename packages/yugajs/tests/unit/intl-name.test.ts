@@ -5,7 +5,7 @@
 import { format } from "@/addons/format/index.js";
 import { decimalsOf } from "@/addons/locales/decimals.js";
 import { inOlder, parentPack } from "./helpers.js";
-import { intlName } from "@/addons/locales/intl-name.js";
+import { cldrText, intlName } from "@/addons/locales/intl-name.js";
 import { hasIntlData } from "@/addons/locales/resolve.js";
 import { businessDays } from "@/addons/business-days/index.js";
 import { chronology } from "@/addons/chronology/index.js";
@@ -400,6 +400,13 @@ describe("intlName numbering systems", () => {
     ["bn-Unkn", "bn-Unkn-u-nu-beng"],
     ["bn-t-en-u-ca-gregory", "bn-t-en-u-ca-gregory-nu-beng"],
     ["ur-u-ca-gregory", "ur-u-ca-gregory"],
+    ["ar", "ar-u-nu-latn"],
+    ["ar-001", "ar-001-u-nu-latn"],
+    ["ar-u-ca-gregory", "ar-u-ca-gregory-nu-latn"],
+    ["ar-x-private", "ar-u-nu-latn-x-private"],
+    ["ar-u-nu-arab", "ar-u-nu-arab"],
+    ["ar-EG", "ar-EG"],
+    ["ar-SA", "ar-SA"],
     ["en", "en"],
   ])("should give Intl %s as %s", (name, expected) => {
     expect(intlName(name)).toBe(expected);
@@ -409,6 +416,25 @@ describe("intlName numbering systems", () => {
     expect(new Intl.NumberFormat(intlName("bn")).format(2)).toBe("২");
     expect(new Intl.NumberFormat(intlName("mr")).format(2)).toBe("२");
     expect(new Intl.NumberFormat(intlName("ur-IN")).format(2)).toBe("۲");
+  });
+
+  it("should write Latin digits in Arabic unless others are asked for", () => {
+    expect(new Intl.NumberFormat(intlName("ar")).format(2)).toBe("2");
+    expect(new Intl.NumberFormat(intlName("ar-u-nu-arab")).format(2)).toBe("٢");
+    expect(new Intl.NumberFormat(intlName("ar"), { numberingSystem: "arab" }).format(2)).toBe("٢");
+  });
+});
+
+describe("cldrText", () => {
+  it.each([
+    ["es", "11:05 p.\u00a0m.", "11:05 p. m."],
+    ["es-AR", "12:00 a.\u00a0m. – 1:00 p.\u00a0m.", "12:00 a. m. – 1:00 p. m."],
+    ["es-US", "11:05 p.m.", "11:05 p.m."],
+    ["es-CO", "1\u00a0234 km, 11:05\u00a0p. m.", "1\u00a0234 km, 11:05\u00a0p. m."],
+    ["fr", "1\u202f234 p.\u00a0m.", "1\u202f234 p.\u00a0m."],
+    ["est", "p.\u00a0m.", "p.\u00a0m."],
+  ])("should write %s's %j as %j", (name, text, expected) => {
+    expect(cldrText(text, name)).toBe(expected);
   });
 });
 

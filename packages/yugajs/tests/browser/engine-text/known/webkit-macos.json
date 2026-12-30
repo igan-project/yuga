@@ -1403,40 +1403,6 @@
     "ha": {
       "date morning default": "2024-03-05, 0:00:00 UTC"
     },
-    "hi": {
-      "date night default": "31/12/2027, रात 11:05:09 UTC",
-      "date night full": "शुक्रवार, 31 दिसंबर 2027, रात 11:05",
-      "date night long": "31 दिसंबर 2027, रात 11:05:09",
-      "date night medium": "31 दिस॰ 2027, रात 11:05",
-      "date night short": "31/12/27, रात 11:05",
-      "date morning default": "5/3/2024, रात 12:00:00 UTC",
-      "date morning full": "मंगलवार, 5 मार्च 2024, रात 12:00",
-      "date morning long": "5 मार्च 2024, रात 12:00:00",
-      "date morning medium": "5 मार्च 2024, रात 12:00",
-      "date morning short": "5/3/24, रात 12:00",
-      "date noon default": "4/7/2024, दोप॰ 12:30:45 UTC",
-      "date noon full": "गुरुवार, 4 जुलाई 2024, दोप॰ 12:30",
-      "date noon long": "4 जुलाई 2024, दोप॰ 12:30:45",
-      "date noon medium": "4 जुल॰ 2024, दोप॰ 12:30",
-      "date noon short": "4/7/24, दोप॰ 12:30"
-    },
-    "hi-IN": {
-      "date night default": "31/12/2027, रात 11:05:09 UTC",
-      "date night full": "शुक्रवार, 31 दिसंबर 2027, रात 11:05",
-      "date night long": "31 दिसंबर 2027, रात 11:05:09",
-      "date night medium": "31 दिस॰ 2027, रात 11:05",
-      "date night short": "31/12/27, रात 11:05",
-      "date morning default": "5/3/2024, रात 12:00:00 UTC",
-      "date morning full": "मंगलवार, 5 मार्च 2024, रात 12:00",
-      "date morning long": "5 मार्च 2024, रात 12:00:00",
-      "date morning medium": "5 मार्च 2024, रात 12:00",
-      "date morning short": "5/3/24, रात 12:00",
-      "date noon default": "4/7/2024, दोप॰ 12:30:45 UTC",
-      "date noon full": "गुरुवार, 4 जुलाई 2024, दोप॰ 12:30",
-      "date noon long": "4 जुलाई 2024, दोप॰ 12:30:45",
-      "date noon medium": "4 जुल॰ 2024, दोप॰ 12:30",
-      "date noon short": "4/7/24, दोप॰ 12:30"
-    },
     "hi-Latn": {
       "date night default": "31/12/2027, 11:05:09 raat UTC",
       "date night full": "Shukrawaar, 31 December 2027, 11:05 raat par",
@@ -1848,40 +1814,6 @@
     },
     "uk": {
       "date morning default": "05.03.2024, 0:00:00 UTC"
-    },
-    "ur": {
-      "date night default": "31/12/2027، 11:05:09 رات UTC",
-      "date night full": "جمعہ، 31 دسمبر، 2027 کو رات 11:05",
-      "date night long": "31 دسمبر، 2027 کو رات 11:05:09",
-      "date night medium": "31 دسمبر، 2027، رات 11:05",
-      "date night short": "31/12/27، رات 11:05",
-      "date morning default": "5/3/2024، 12:00:00 رات UTC",
-      "date morning full": "منگل، 5 مارچ، 2024 کو رات 12:00",
-      "date morning long": "5 مارچ، 2024 کو رات 12:00:00",
-      "date morning medium": "5 مارچ، 2024، رات 12:00",
-      "date morning short": "5/3/24، رات 12:00",
-      "date noon default": "4/7/2024، 12:30:45 دوپہر UTC",
-      "date noon full": "جمعرات، 4 جولائی، 2024 کو دوپہر 12:30",
-      "date noon long": "4 جولائی، 2024 کو دوپہر 12:30:45",
-      "date noon medium": "4 جولائی، 2024، دوپہر 12:30",
-      "date noon short": "4/7/24، دوپہر 12:30"
-    },
-    "ur-IN": {
-      "date night default": "۳۱/۱۲/۲۰۲۷، ۱۱:۰۵:۰۹ رات UTC",
-      "date night full": "جمعہ، ۳۱ دسمبر، ۲۰۲۷ کو رات ۱۱:۰۵",
-      "date night long": "۳۱ دسمبر، ۲۰۲۷ کو رات ۱۱:۰۵:۰۹",
-      "date night medium": "۳۱ دسمبر، ۲۰۲۷، رات ۱۱:۰۵",
-      "date night short": "۳۱/۱۲/۲۷، رات ۱۱:۰۵",
-      "date morning default": "۵/۳/۲۰۲۴، ۱۲:۰۰:۰۰ رات UTC",
-      "date morning full": "منگل، ۵ مارچ، ۲۰۲۴ کو رات ۱۲:۰۰",
-      "date morning long": "۵ مارچ، ۲۰۲۴ کو رات ۱۲:۰۰:۰۰",
-      "date morning medium": "۵ مارچ، ۲۰۲۴، رات ۱۲:۰۰",
-      "date morning short": "۵/۳/۲۴، رات ۱۲:۰۰",
-      "date noon default": "۴/۷/۲۰۲۴، ۱۲:۳۰:۴۵ دوپہر UTC",
-      "date noon full": "جمعرات، ۴ جولائی، ۲۰۲۴ کو دوپہر ۱۲:۳۰",
-      "date noon long": "۴ جولائی، ۲۰۲۴ کو دوپہر ۱۲:۳۰:۴۵",
-      "date noon medium": "۴ جولائی، ۲۰۲۴، دوپہر ۱۲:۳۰",
-      "date noon short": "۴/۷/۲۴، دوپہر ۱۲:۳۰"
     },
     "vi": {
       "date night full": "lúc 23:05 Thứ Sáu, ngày 31 tháng 12, 2027",
