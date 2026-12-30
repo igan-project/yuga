@@ -220,6 +220,9 @@ A value is rewritten when it is a date in every case the file shows:
 - A variable: all that is assigned to it is a date, wherever in the file. One declared without a
   value, or a parameter with a date by default, may be something else, so its text gets a TODO.
 - A ternary, `||`, `??`, `&&`, a comma, `await`, `as`, `!`: every value it can give is a date.
+- An element of a list typed `Dayjs[]` or `Array<Dayjs>`, or written in place (`[a, b].map(…)`): by
+  index, `for…of`, the callbacks of `map`, `forEach`, `filter` and the like, or destructuring. An
+  element taken by index or destructuring may be missing, so its text gets a TODO.
 - A function of the file, typed to return `Dayjs` or returning only dates.
 
 A value that is a date in some cases only, such as `x || dayjs()` or a variable also set to a text,
@@ -270,9 +273,13 @@ ones need no check.
 - Check the code it didn't flag too. It reads patterns, not types: a method is flagged when the chain
   starts at `dayjs` or on a date your types name, so `d.toString()` or `d.tz()` on another variable
   isn't, and its text stays yugajs's.
+- Not followed, with no TODO: what a function of another file or a method returns, a property that
+  isn't typed (`const o = { at: dayjs() }`), a list kept in a variable without a type
+  (`const all = [dayjs()]`), the result of `map`, a `Map` or a `Set`, and a list made into text as a
+  whole (`all.join()`, `String(all)`).
 - A `Dayjs` type is followed through modules of the run that re-export or alias it. Not through
   `import("./date").Dayjs`, a type built from it (`type Row = { at: Dayjs }` imported from another
-  file, `Dayjs[]`), or, with plain jscodeshift, a module it converted first.
+  file, `type Days = Dayjs[]`), or, with plain jscodeshift, a module it converted first.
 - With `advancedFormat`, `buddhistEra` or `localizedFormat`, Day.js's `format()` without a template
   ends a UTC date with `+00:00`; yuga prints `Z`. The module has a TODO for it.
 - `import dayjs = require("dayjs")` is flagged, not rewritten. Other re-exports from `dayjs` and a

@@ -46,6 +46,27 @@ export const others: ReadonlySet<string> = new Set(
   )
 );
 
+// NOTE: The array's methods that give an element, a list of the same elements, and those whose
+// callback is handed the elements, by the parameters that are one.
+const picks = new Set("at find findLast pop shift".split(" "));
+const keeps = new Set("filter slice sort reverse toSorted toReversed".split(" "));
+const callbacks: Readonly<Record<string, readonly number[]>> = {
+  map: [0],
+  flatMap: [0],
+  forEach: [0],
+  filter: [0],
+  find: [0],
+  findLast: [0],
+  findIndex: [0],
+  findLastIndex: [0],
+  some: [0],
+  every: [0],
+  reduce: [1],
+  reduceRight: [1],
+  sort: [0, 1],
+  toSorted: [0, 1],
+};
+
 const isMember = (node: Loose): boolean =>
   node?.type === "MemberExpression" || node?.type === "OptionalMemberExpression";
 export const isOptional = (node: Loose): boolean =>
@@ -100,6 +121,10 @@ export interface Values {
    * date, gives a date (a plugin's).
    */
   possible: (path: ASTPath<Node>, node: Loose, loose?: boolean) => Possible;
+  /**
+   * What the elements of `node` can be, `undefined` when it isn't known to be a list of dates.
+   */
+  elements: (path: ASTPath<Node>, node: Loose) => Possible | undefined;
   /**
    * The declaration's value of the name, when nothing else is set to it.
    */
@@ -157,12 +182,13 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
       : source;
 
   /**
-   * The names of a pattern, each with what it gets out of `source`.
+   * The names of a pattern, each with what it gets out of `source`, or of `list`'s elements.
    */
   const bound = (
     path: ASTPath<Node>,
     pattern: Loose,
     source: Source,
+    list: (() => Possible | undefined) | undefined,
     add: (id: Loose, source: Source) => void
   ): void => {
     if (!pattern) {
@@ -173,26 +199,48 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
         add(pattern, source);
         return;
       case "AssignmentPattern":
-        bound(path, pattern.left, orDefault(path, pattern, source), add);
+        bound(path, pattern.left, orDefault(path, pattern, source), list, add);
         return;
       case "ArrayPattern":
         for (const element of pattern.elements) {
-          bound(path, element, () => unknown, add);
+          bound(
+            path,
+            element,
+            element?.type === "RestElement"
+              ? () => unknown
+              : () => {
+                  const each = list?.();
+                  return each ? { ...each, nullish: true } : unknown;
+                },
+            undefined,
+            add
+          );
         }
         return;
       case "ObjectPattern":
         for (const property of pattern.properties) {
-          bound(path, property.value ?? property.argument, () => unknown, add);
+          bound(path, property.value ?? property.argument, () => unknown, undefined, add);
         }
         return;
       case "RestElement":
-        bound(path, pattern.argument, () => unknown, add);
+        bound(path, pattern.argument, () => unknown, undefined, add);
         return;
       case "TSParameterProperty":
-        bound(path, pattern.parameter, source, add);
+        bound(path, pattern.parameter, source, list, add);
         return;
       default:
     }
+  };
+
+  /**
+   * The list whose elements the callback at `path` is handed as parameter `at`.
+   */
+  const handed = (path: ASTPath<Node>, at: number): (() => Possible | undefined) | undefined => {
+    const call: Loose = path.parent?.node;
+    const callee = call?.arguments?.[0] === path.node ? call.callee : undefined;
+    return isMember(callee) && callbacks[callee.property.name]?.includes(at)
+      ? () => elements(path.parent, callee.object)
+      : undefined;
   };
 
   const paths = root.find(j.Node).paths() as ASTPath<Node>[];
@@ -209,13 +257,21 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
         if (declarator.id?.type === undefined) {
           return;
         }
+        const list = over
+          ? undefined
+          : declarator.init
+            ? () => elements(at, declarator.init)
+            : undefined;
         const source: Source = over
-          ? () => unknown
+          ? () => {
+              const each = over.type === "ForOfStatement" && elements(path.parent, over.right);
+              return each || unknown;
+            }
           : declarator.id.type !== "Identifier"
             ? () => unknown
             : (seen, loose) =>
                 declarator.init ? possible(at, declarator.init, loose, seen) : missing;
-        bound(at, declarator.id, source, (id, each) => {
+        bound(at, declarator.id, source, list, (id, each) => {
           const declaration = declare(scope, id);
           declaration.only =
             declaration.sources.length === 0 && id === declarator.id && declarator.init
@@ -233,10 +289,11 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
         declaration.fn = path;
         declaration.sources.push(() => unknown);
       }
-      node.params.forEach((param: Loose) => {
+      node.params.forEach((param: Loose, index: number) => {
+        const list = handed(path, index);
         const pattern = param.type === "TSParameterProperty" ? param.parameter : param;
-        const source: Source = () => unknown;
-        bound(path, pattern, source, (id, each) => {
+        const source: Source = () => list?.() ?? unknown;
+        bound(path, pattern, source, undefined, (id, each) => {
           const declaration = declare(node, id);
           declaration.sources.push(each);
           if (pattern.type === "AssignmentPattern") {
@@ -249,6 +306,7 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
         path,
         node.param,
         () => unknown,
+        undefined,
         (id, each) => declare(node, id).sources.push(each)
       );
     } else if (node.type === "ClassDeclaration" && node.id) {
@@ -267,7 +325,7 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
   }
 
   const assign = (path: ASTPath<Node>, target: Loose, source: Source): void => {
-    bound(path, target, source, (id, each) => {
+    bound(path, target, source, undefined, (id, each) => {
       const declaration = find(path, id.name);
       if (declaration) {
         declaration.only = undefined;
@@ -294,7 +352,10 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
       /^For(Of|In)Statement$/.test(node.type) &&
       node.left.type !== "VariableDeclaration"
     ) {
-      assign(path, node.left, () => unknown);
+      assign(path, node.left, () => {
+        const each = node.type === "ForOfStatement" && elements(path, node.right);
+        return each || unknown;
+      });
     }
   }
 
@@ -343,6 +404,48 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
     // NOTE: A body that doesn't end in one can also end without a value.
     const ends = /^(Return|Throw)Statement$/.test(node.body.body.at(-1)?.type ?? "");
     return union(ends ? all : [...all, missing]);
+  };
+
+  const elements = (
+    path: ASTPath<Node>,
+    node: Loose,
+    seen = new Set<object>()
+  ): Possible | undefined => {
+    const nullable = annotated.lists.get(node);
+    if (nullable !== undefined) {
+      return { ...date, nullish: nullable };
+    }
+    if (node.type === "ArrayExpression") {
+      const all = node.elements.map((each: Loose) =>
+        each && each.type !== "SpreadElement" ? possible(path, each, false, seen) : unknown
+      );
+      const found = union(all);
+      return found.date ? found : undefined;
+    }
+    if (node.type === "TSNonNullExpression" || node.type === "ParenthesizedExpression") {
+      return elements(path, node.expression, seen);
+    }
+    if (node.type === "CallExpression" || node.type === "OptionalCallExpression") {
+      return isMember(node.callee) && keeps.has(node.callee.property.name)
+        ? elements(path, node.callee.object, seen)
+        : undefined;
+    }
+    if (node.type !== "Identifier") {
+      return undefined;
+    }
+    const declaration = find(path, node.name);
+    if (declaration === undefined || seen.has(declaration)) {
+      return undefined;
+    }
+    const held = annotated.lists.get(declaration.id);
+    if (held !== undefined) {
+      return { ...date, nullish: held };
+    }
+    // NOTE: An array literal can be filled later, a copy of a typed list can't hold anything else.
+    const init = declaration.only?.node();
+    return init && init.type !== "ArrayExpression"
+      ? elements(declaration.only!.path, init, new Set(seen).add(declaration))
+      : undefined;
   };
 
   // NOTE: A name is read once, unless its answer hangs on the names read before it (a cycle).
@@ -452,7 +555,8 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
         if (annotated.mixed.has(node)) {
           return { date: true, other: true, nullish: true };
         }
-        return unknown;
+        const each = node.computed ? elements(path, node.object) : undefined;
+        return each ? { ...each, nullish: true } : unknown;
       }
       case "CallExpression":
       case "OptionalCallExpression":
@@ -490,6 +594,12 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
     if (callee.object.type === "Identifier" && isFactory(path, callee.object.name)) {
       return creators.has(name) ? date : unknown;
     }
+    if (picks.has(name)) {
+      const each = elements(path, callee.object);
+      if (each) {
+        return { ...each, nullish: true };
+      }
+    }
     const receiver = possible(path, callee.object, loose, seen);
     const moves = movers.has(name) || (setters.has(name) && node.arguments.length > 0);
     if (others.has(name) || setters.has(name) || /^is[A-Z]/.test(name)) {
@@ -510,6 +620,7 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
 
   return {
     possible,
+    elements,
     only: (path, name) => {
       const only = find(path, name)?.only;
       return only && { path: only.path, node: only.node() };

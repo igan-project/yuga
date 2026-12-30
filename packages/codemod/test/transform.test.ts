@@ -2594,3 +2594,68 @@ describe("dates from an expression", () => {
     );
   });
 });
+
+describe("the dates of a typed list, and of functions of the file", () => {
+  const header = `import dayjs, { Dayjs } from "dayjs";\n`;
+  const out = (source: string) => run(header + source + "\n");
+
+  test.each([
+    ["for…of", "for (const d of many) f(String(d));", "for (const d of many) f(d.toUTCString());"],
+    ["map", "many.map((d) => `${d}`);", "many.map((d) => `${d.toUTCString()}`);"],
+    ["forEach", "many.forEach((d) => f(d.month()));", "many.forEach((d) => f(d.month - 1));"],
+    [
+      "filter",
+      "many.filter((d) => d.month() > 1).map((e) => String(e));",
+      "many.filter((d) => d.month - 1 > 1).map((e) => e.toUTCString());",
+    ],
+    [
+      "sort",
+      "many.sort((a, b) => a.month() - b.month());",
+      "many.sort((a, b) => a.month - 1 - (b.month - 1));",
+    ],
+    ["an index", "f(many[0].toString());", "f(many[0].toUTCString());"],
+    ["a literal list", "[dayjs()].map((d) => String(d));", "[yuga()].map((d) => d.toUTCString());"],
+  ])("%s", (_, body, expected) => {
+    const { output, reports } = out(`export const g = (many: Dayjs[]) => {\n  ${body}\n};`);
+    expect(output).toContain(expected);
+    expect(reports).toEqual([]);
+  });
+
+  test.each([
+    ["an element past the end", "f(`${many[i]}`);"],
+    ["a destructured element", "const [d] = many;\n  f(String(d));"],
+    ["JSON.stringify of the list", "f(JSON.stringify(many));"],
+    ["at()", "f(many.at(0)?.toJSON());"],
+  ])("%s gets a TODO", (_, body) => {
+    expect(out(`export const g = (many: Dayjs[]) => {\n  ${body}\n};`).reports).toHaveLength(1);
+  });
+
+  test("Array<Dayjs>, readonly and nullable elements, a list property", () => {
+    const { output, reports } = out(
+      "export const g = (many: readonly (Dayjs | null)[], o: { all: Array<Dayjs> }) => {\n  many.map((d) => `${d}`);\n  return o.all.map((d) => String(d));\n};"
+    );
+    expect(output).toContain("many.map((d) => `${d}`);");
+    expect(output).toContain("o.all.map((d) => d.toUTCString())");
+    expect(reports).toHaveLength(1);
+  });
+
+  test("a function typed to return a date, or one whose returns are dates", () => {
+    const { output, reports } = out(
+      "function make(): Dayjs {\n  return x;\n}\nfunction start() {\n  return dayjs();\n}\nf(String(make()), String(start()));"
+    );
+    expect(output).toContain("f(make().toUTCString(), start().toUTCString());");
+    expect(reports).toEqual([]);
+  });
+
+  test("one that may return null gets a TODO", () => {
+    const { output, reports } = out(
+      "function maybe(): Dayjs | null {\n  return null;\n}\nf(String(maybe()));"
+    );
+    expect(output).toContain("f(String(maybe()));");
+    expect(reports).toHaveLength(1);
+  });
+
+  test("a date or a text gets a TODO", () => {
+    expect(out("export const g = (e: Dayjs | string) => `${e}`;").reports).toHaveLength(1);
+  });
+});

@@ -19,6 +19,10 @@ export interface Annotated {
    */
   mixed: WeakSet<object>;
   /**
+   * Arrays of dates, with whether an element may be `null` or `undefined`.
+   */
+  lists: WeakMap<object, boolean>;
+  /**
    * Whether the type is imported through a local module.
    */
   imported: boolean;
@@ -45,6 +49,10 @@ interface Node {
   property: Node;
   parameter: Node;
   typeName: Node;
+  elementType: Node;
+  argument: Node;
+  typeParameters?: { params: Node[] };
+  typeArguments?: { params: Node[] };
   typeAnnotation?: Node | null;
   returnType?: Node | null;
   members: Node[];
@@ -86,6 +94,7 @@ export const annotatedDates = (
   const functions = new WeakSet<object>();
   const optional = new WeakSet<object>();
   const mixed = new WeakSet<object>();
+  const lists = new WeakMap<object, boolean>();
   // NOTE: The names `Dayjs` is imported as, and those of the whole module.
   const types = new Set<string>();
   const modules = new Set<string>();
@@ -144,6 +153,12 @@ export const annotatedDates = (
     const own = membersOf(type).filter((member) => !isNullish(member));
     return own.length > 0 && own.every(isDayjs);
   };
+  const elementOf = (type: Node): Node | undefined =>
+    type.type === "TSArrayType"
+      ? type.elementType
+      : type.type === "TSTypeReference" && /^(Readonly)?Array$/.test(type.typeName.name)
+        ? (type.typeParameters ?? type.typeArguments)?.params[0]
+        : undefined;
   /**
    * Records what the annotation says of `node`.
    */
@@ -156,6 +171,10 @@ export const annotatedDates = (
       if (nullish) {
         optional.add(node);
       }
+    }
+    const element = own.length === 1 ? elementOf(own[0]!) : undefined;
+    if (element !== undefined && isDateType(element)) {
+      lists.set(node, membersOf(element).some(isNullish));
     }
   };
   // NOTE: The date properties of a type literal, or of an interface of the file.
@@ -185,6 +204,8 @@ export const annotatedDates = (
           type: member.typeAnnotation!,
         });
       }
+    } else if (node.type === "RestElement") {
+      note(node.argument, node.typeAnnotation);
     } else if (node.type === "TSAsExpression" || node.type === "TSTypeAssertion") {
       if (isDateType(node.typeAnnotation)) {
         values.add(node);
@@ -228,5 +249,5 @@ export const annotatedDates = (
       }
     });
   }
-  return { values, functions, optional, mixed, imported };
+  return { values, functions, optional, mixed, lists, imported };
 };

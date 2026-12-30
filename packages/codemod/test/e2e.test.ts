@@ -136,6 +136,22 @@ for (const flag of [true, false]) {
 console.log(JSON.stringify(results));
 `;
 
+// NOTE: The dates of a list and of a function, out of literal lists (a .mjs has no types).
+const listSnippet = `
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc.js";
+
+dayjs.extend(utc);
+
+const at = dayjs.utc("2024-05-15T10:00:00Z");
+const start = () => at.startOf("month");
+const results = [String(start()), start().month()];
+for (const d of [at, at.add(1, "day")]) results.push(\`\${d}\`, d.date());
+results.push([at, at.add(1, "month")].map((d) => d.toString()));
+
+console.log(JSON.stringify(results));
+`;
+
 // NOTE: Every field, read and set, over dates where the two count differently: ends of months,
 // Sundays, the turn of a year and a change of the clocks.
 const fieldsSnippet = `
@@ -314,6 +330,12 @@ describe("end to end", () => {
 
   test("dates out of expressions", () => {
     const { expected, actual, reports } = compare(expressionSnippet, "expressionSnippet");
+    expect(reports).toEqual([]);
+    expect(JSON.parse(actual)).toEqual(JSON.parse(expected));
+  });
+
+  test("dates out of lists and functions", () => {
+    const { expected, actual, reports } = compare(listSnippet, "listSnippet");
     expect(reports).toEqual([]);
     expect(JSON.parse(actual)).toEqual(JSON.parse(expected));
   });

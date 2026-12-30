@@ -271,7 +271,7 @@ export const rewriteText = (context: TextContext): void => {
         if (!read && surely(found)) {
           return jsonOf(path, node);
         }
-        if (found.date) {
+        if (found.date || values.elements(path, node)?.date) {
           flag(path, "to-json", `${json}: write toISOString() for the date here.`);
         }
       }
