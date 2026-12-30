@@ -18,6 +18,10 @@ export interface Exports {
    */
   opaque: string[];
   /**
+   * The exports that are Day.js's `Dayjs` type, under whatever name.
+   */
+  types?: string[];
+  /**
    * The factory comes from the configured module: an earlier run converted the module.
    */
   converted?: boolean;
@@ -131,7 +135,7 @@ export const exportsOf = (
    */
   const from = (specifier: string): Exports | undefined => {
     if (dayjsSource.test(specifier)) {
-      return { factory: ["default", "="], opaque: [] };
+      return { factory: ["default", "="], opaque: [], types: ["Dayjs"] };
     }
     if (yuga && specifier === "yugajs") {
       return { factory: ["yuga"], opaque: [] };
@@ -229,6 +233,28 @@ export const exportsOf = (
     );
   };
 
+  // NOTE: The names of `Dayjs` here, and those the module exports.
+  const typeNames = new Set<string>();
+  const types = new Set<string>();
+  const alias = (statement: Loose, exported: boolean): void => {
+    const type = statement["typeAnnotation"] as Loose;
+    if (type.type !== "TSTypeReference") {
+      return;
+    }
+    const reference = type["typeName"] as Loose;
+    const qualified =
+      reference.type === "TSQualifiedName" &&
+      factories.has(nameOf(reference["left"]) ?? "") &&
+      nameOf(reference["right"]) === "Dayjs";
+    if (qualified || typeNames.has(nameOf(reference) ?? "")) {
+      const name = nameOf(statement["id"])!;
+      typeNames.add(name);
+      if (exported) {
+        types.add(name);
+      }
+    }
+  };
+
   const pass = (name: string, what: "factory" | "opaque" | undefined): void => {
     if (what !== undefined) {
       (what === "factory" ? factory : hidden).add(name);
@@ -236,7 +262,9 @@ export const exportsOf = (
   };
 
   const declare = (statement: Loose, exported: boolean): void => {
-    if (statement.type === "VariableDeclaration") {
+    if (statement.type === "TSTypeAliasDeclaration") {
+      alias(statement, exported);
+    } else if (statement.type === "VariableDeclaration") {
       for (const declarator of statement["declarations"] as Loose[]) {
         const id = declarator["id"] as Loose;
         const init = declarator["init"];
@@ -320,7 +348,15 @@ export const exportsOf = (
   for (const statement of statements) {
     if (statement.type === "ImportDeclaration") {
       const exports = from(nameOf(statement["source"])!);
-      if (!exports || statement["importKind"] === "type") {
+      if (!exports) {
+        continue;
+      }
+      for (const specifier of (statement["specifiers"] ?? []) as Loose[]) {
+        if (exports.types?.includes(nameOf(specifier["imported"]) ?? "")) {
+          typeNames.add(nameOf(specifier["local"])!);
+        }
+      }
+      if (statement["importKind"] === "type") {
         continue;
       }
       for (const specifier of (statement["specifiers"] ?? []) as Loose[]) {
@@ -351,6 +387,11 @@ export const exportsOf = (
       for (const specifier of (statement["specifiers"] ?? []) as Loose[]) {
         const local = nameOf(specifier["local"]);
         const exported = nameOf(specifier["exported"])!;
+        if (
+          source === undefined ? typeNames.has(local ?? "") : exports?.types?.includes(local ?? "")
+        ) {
+          types.add(exported);
+        }
         if (specifier.type === "ExportNamespaceSpecifier") {
           pass(exported, exports && exports.factory.length > 0 ? "opaque" : undefined);
         } else if (source === undefined) {
@@ -369,6 +410,9 @@ export const exportsOf = (
     } else if (statement.type === "ExportAllDeclaration") {
       const exports = from(nameOf(statement["source"])!);
       const exported = nameOf(statement["exported"]);
+      if (exported === undefined && !dayjsSource.test(nameOf(statement["source"])!)) {
+        exports?.types?.forEach((each) => types.add(each));
+      }
       if (!exports || dayjsSource.test(nameOf(statement["source"])!)) {
         continue;
       }
@@ -441,6 +485,9 @@ export const exportsOf = (
   }
   result.factory.push(...factory);
   result.opaque.push(...hidden);
+  if (types.size > 0) {
+    result.types = [...types];
+  }
   return result;
 };
 

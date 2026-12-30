@@ -335,6 +335,7 @@ export default function transform(
       target: string;
       factory: string[];
       opaque: string[];
+      types?: string[];
       converted?: boolean;
       suspected: boolean;
       outside: boolean;
@@ -358,7 +359,7 @@ export default function transform(
       options.wrappers === undefined,
       configured
     );
-    if (exports.factory.length + exports.opaque.length > 0) {
+    if (exports.factory.length + exports.opaque.length + (exports.types?.length ?? 0) > 0) {
       const outside =
         !exports.converted && options.files !== undefined && !options.files.includes(target);
       locals.set(specifier, { target, ...exports, suspected, outside });
@@ -523,7 +524,10 @@ export default function transform(
     });
   };
   // NOTE: Read before any type is renamed.
-  const annotated = annotatedDates(root.find(j.Program).nodes()[0]!);
+  const annotated = annotatedDates(root.find(j.Program).nodes()[0]!, (specifier, name) => {
+    const module = locals.get(specifier);
+    return module !== undefined && !module.suspected && (module.types?.includes(name) ?? false);
+  });
   collect();
 
   if (
@@ -2501,9 +2505,13 @@ export default function transform(
     });
   }
 
+  // Whether the file has Day.js's dates: from Day.js or through a local module.
+  const hasDates = (): boolean =>
+    dayjsLocal !== undefined || typeImports.size > 0 || wrapped.size > 0 || annotated.imported;
+
   // Fields are properties in yugajs. Not through a module an earlier run converted: its calls are
   // yugajs's already.
-  if (dayjsLocal !== undefined || typeImports.size > 0 || wrapped.size > 0) {
+  if (hasDates()) {
     rewriteFields({
       j,
       root,
@@ -2520,7 +2528,7 @@ export default function transform(
   }
 
   // Dates written as text or JSON. Only where Day.js is imported: yugajs's own text stays.
-  if (dayjsLocal !== undefined || typeImports.size > 0 || wrapped.size > 0) {
+  if (hasDates()) {
     // NOTE: A date may reach `JSON.stringify` through what can't be followed, the summary says so.
     const stringify = root
       .find(j.CallExpression, {

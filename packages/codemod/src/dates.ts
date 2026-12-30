@@ -10,6 +10,10 @@ export interface Annotated {
    * The names of functions declared to return it.
    */
   functions: WeakSet<object>;
+  /**
+   * Whether the type is imported through a local module.
+   */
+  imported: boolean;
 }
 
 /**
@@ -62,7 +66,14 @@ const walk = (node: Node, visit: (node: Node, parents: Node[]) => void, parents:
 const isFunction = (node: Node | undefined): boolean =>
   node !== undefined && /Function|Method/.test(node.type) && !node.type.startsWith("TS");
 
-export const annotatedDates = (program: object): Annotated => {
+/**
+ * @param passes - Whether the export `name` of the local module `specifier` is the `Dayjs` type.
+ */
+export const annotatedDates = (
+  program: object,
+  passes: (specifier: string, name: string) => boolean
+): Annotated => {
+  let imported = false;
   const values = new WeakSet<object>();
   const functions = new WeakSet<object>();
   // NOTE: The names `Dayjs` is imported as, and those of the whole module.
@@ -76,6 +87,16 @@ export const annotatedDates = (program: object): Annotated => {
           modules.add(specifier.local.name);
         } else if (specifier.imported.name === "Dayjs") {
           types.add(specifier.local.name);
+        }
+      }
+    } else if (node.type === "ImportDeclaration") {
+      for (const specifier of node.specifiers ?? []) {
+        if (
+          specifier.type === "ImportSpecifier" &&
+          passes(node.source.value, specifier.imported.name)
+        ) {
+          types.add(specifier.local.name);
+          imported = true;
         }
       }
     } else if (node.type === "TSInterfaceDeclaration") {
@@ -172,5 +193,5 @@ export const annotatedDates = (program: object): Annotated => {
       }
     });
   }
-  return { values, functions };
+  return { values, functions, imported };
 };

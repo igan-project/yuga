@@ -260,6 +260,9 @@ ones need no check.
 - Check the code it didn't flag too. It reads patterns, not types: a method is flagged when the chain
   starts at `dayjs` or on a date your types name, so `d.toString()` or `d.tz()` on another variable
   isn't, and its text stays yugajs's.
+- A `Dayjs` type is followed through modules of the run that re-export or alias it. Not through
+  `import("./date").Dayjs`, a type built from it (`type Row = { at: Dayjs }` imported from another
+  file, `Dayjs[]`), or, with plain jscodeshift, a module it converted first.
 - With `advancedFormat`, `buddhistEra` or `localizedFormat`, Day.js's `format()` without a template
   ends a UTC date with `+00:00`; yuga prints `Z`. The module has a TODO for it.
 - `import dayjs = require("dayjs")` is flagged, not rewritten. Other re-exports from `dayjs` and a

@@ -293,12 +293,12 @@ export type { Dayjs } from "../date";
   "main.ts": `
 import d, { type Dayjs } from "./lib/index";
 import { date } from "./lib/all";
-import dayjs, { type Dayjs as Day } from "dayjs";
+import dayjs from "dayjs";
 
 const day: Dayjs = d.utc("2024-05-15T10:20:30Z");
 const other: Date = new Date(0);
 const values: (Dayjs | Date)[] = [day, other];
-const stamp = (value: Day) => [value.toJSON(), value.toString(), \`\${value}\`, String(value), JSON.stringify({ value })];
+const stamp = (value: Dayjs) => [value.toJSON(), value.toString(), \`\${value}\`, String(value), JSON.stringify({ value })];
 const alias = dayjs;
 const { utc, isDayjs } = dayjs;
 

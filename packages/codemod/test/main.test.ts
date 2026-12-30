@@ -447,6 +447,26 @@ export const c = dayjs().toISOString(true);
     expect((await codemod(root)).out).not.toContain("JSON.stringify");
   });
 
+  test("main follows the Dayjs type through local modules, as a date written as JSON", async () => {
+    const root = `${folder}/types`;
+    const files: Record<string, string> = {
+      "date.ts": `import dayjs from "dayjs";\nexport type { Dayjs } from "dayjs";\nexport type D = dayjs.Dayjs;\nexport default dayjs;\n`,
+      "types.ts": `import type { Dayjs } from "dayjs";\nexport type Moment = Dayjs;\nexport type { Dayjs as Stamp };\n`,
+      "all.ts": `export * from "./types";\nexport type { Dayjs as Renamed, D } from "./date";\n`,
+      "use.ts": `import type { Moment, Stamp, Renamed, D } from "./all";\nexport const f = (a: Moment, b: Stamp, c: Renamed, d: D) => JSON.stringify([a, b, c, d]);\n`,
+      "other.ts": `export type Dayjs = string;\n`,
+      "no.ts": `import type { Dayjs } from "./other";\nexport const f = (a: Dayjs) => [a.toString(), "dayjs"];\n`,
+    };
+    for (const [path, text] of Object.entries(files)) {
+      write(root, path, text);
+    }
+    await codemod(root);
+    expect(read(`${root}/use.ts`)).toContain(
+      "JSON.stringify([a.toISOString(), b.toISOString(), c.toISOString(), d.toISOString()])"
+    );
+    expect(read(`${root}/no.ts`)).toContain("a.toString()");
+  });
+
   test("main prints the usage, with no paths (exit 1) or for --help (exit 0)", async () => {
     const none = await codemod();
     expect(none.status).toBe(1);
