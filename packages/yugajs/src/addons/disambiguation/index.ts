@@ -42,10 +42,25 @@ const SKIPPED = -4;
 const REPEATED = -5;
 
 /**
- * Text that ends with an RFC 9557 annotation (`[Europe/Paris]`), which Temporal reads.
+ * The earlier and the later reading of text with an RFC 9557 annotation (`[Europe/Paris]`), which
+ * Temporal reads in that zone. `undefined` for other text, and what Temporal can't read (a week
+ * date of `yugajs/addons/iso`, whose own reader ignores the choice).
  */
-const isAnnotated = (parsable: yuga.Parsable | undefined): parsable is string =>
-  typeof parsable === "string" && parsable.endsWith("]");
+const annotated = ({
+  parsable,
+  format,
+}: yuga.Config): [Temporal.ZonedDateTime, Temporal.ZonedDateTime] | undefined => {
+  if (!format && typeof parsable === "string" && parsable.endsWith("]")) {
+    try {
+      return [
+        Temporal.ZonedDateTime.from(parsable, { disambiguation: "earlier" }),
+        Temporal.ZonedDateTime.from(parsable, { disambiguation: "later" }),
+      ];
+    } catch {}
+  }
+
+  return undefined;
+};
 
 /**
  * Temporal's `disambiguation` for the readers that take options: `yuga(text, { zone,
@@ -85,25 +100,26 @@ export const disambiguation: Addon<undefined, "disambiguation"> = defineAddon<
     },
   });
 
-  // NOTE: Core's, or what another addon wrapped it with: `parse` is wrapped by assigning it.
-  const parse = $.parse.bind($);
+  // NOTE: Looked up at each read, an addon installed later may wrap it.
+  const parse = (config: yuga.Config, timeZone: string | undefined): number =>
+    $.parse(config, timeZone);
 
-  $.parse = (config, timeZone) => {
+  $.choose = (config, timeZone) => {
     const { disambiguation: mode } = <yuga.Config & { disambiguation?: Disambiguation }>config;
 
     if (mode !== "earlier" && mode !== "later" && mode !== "reject") {
-      return parse(config, timeZone);
+      return undefined;
     }
+
+    const dates = annotated(config);
+    let wall = NaN;
 
     // NOTE: The wall clock is what's read in UTC. A wall clock moves with the zone it's read in,
     // by exactly an hour an hour away: a moment stays, and so does what is unreadable.
-    const { parsable } = config;
-    let wall = NaN;
-
-    if (!isAnnotated(parsable)) {
+    if (!dates) {
       wall = parse(config, "UTC");
 
-      if (wall - parse(config, "+01:00") !== 36e5) return parse(config, timeZone);
+      if (wall - parse(config, "+01:00") !== 36e5) return undefined;
     }
 
     // NOTE: Last, it leaves what it read on the config (nanoseconds, why it failed).
@@ -115,19 +131,8 @@ export const disambiguation: Addon<undefined, "disambiguation"> = defineAddon<
     let later: number;
     let repeated: boolean;
 
-    if (isAnnotated(parsable)) {
-      // NOTE: Temporal reads the annotation, the zone is its own. It already read the text once
-      // (in `parse`), so only the choice can't be read: core's other readers of such text have
-      // none.
-      let first: Temporal.ZonedDateTime;
-      let last: Temporal.ZonedDateTime;
-
-      try {
-        first = Temporal.ZonedDateTime.from(parsable, { disambiguation: "earlier" });
-        last = Temporal.ZonedDateTime.from(parsable, { disambiguation: "later" });
-      } catch {
-        return epoch;
-      }
+    if (dates) {
+      const [first, last] = dates;
 
       earlier = first.epochMilliseconds;
       later = last.epochMilliseconds;

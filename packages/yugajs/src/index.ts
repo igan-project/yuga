@@ -213,7 +213,9 @@ const initializeFrom = (instance: Writable, config: yuga.Config): void => {
 
   // NOTE: The fields are assigned in the same order everywhere, instances share a single shape. An
   // unknown time zone (`""`, see `zoneIdOf`) is an invalid instance in the default one.
-  instance.$e = zone === "" ? NaN : $.parse(config, zone);
+  // NOTE: `choose` reads the options of `yugajs/addons/disambiguation`, `undefined` without
+  // them. A hook of its own: wrapping `parse` would cost numbers, dates and now their fast path.
+  instance.$e = zone === "" ? NaN : ($.choose?.(config, zone) ?? $.parse(config, zone));
   // NOTE: The nanoseconds past the milliseconds (0 to 999,999): an instance's, a
   // `Temporal.ZonedDateTime`'s or `Instant`'s, or the digits 4 to 9 of the fraction of the time of a
   // date and time string. None for anything else, a string read by a format, or an invalid date.
