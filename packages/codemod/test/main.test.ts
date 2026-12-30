@@ -477,6 +477,22 @@ export const c = dayjs().toISOString(true);
     expect(read(`${root}/no.ts`)).toContain("a.toString()");
   });
 
+  test("main follows types that hold dates through local modules", async () => {
+    const root = `${folder}/shapes`;
+    const files: Record<string, string> = {
+      "types.ts": `import type { Dayjs } from "dayjs";\nexport interface Props { at: Dayjs }\ntype Row = { on: Dayjs };\nexport type { Row };\n`,
+      "index.ts": `export * from "./types";\n`,
+      "use.ts": `import type { Props, Row } from "./index";\nexport const f = ({ at }: Props, rows: Row[]) => [String(at), rows.map((r) => String(r.on))];\n`,
+    };
+    for (const [path, text] of Object.entries(files)) {
+      write(root, path, text);
+    }
+    await codemod(root);
+    expect(read(`${root}/use.ts`)).toContain(
+      "[at.toUTCString(), rows.map((r) => r.on.toUTCString())]"
+    );
+  });
+
   test("main prints the usage, with no paths (exit 1) or for --help (exit 0)", async () => {
     const none = await codemod();
     expect(none.status).toBe(1);
