@@ -2633,9 +2633,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const inZone = (parsable: yugaType.Parsable<Id>) => {
         const date = readIn(parsable, zone);
 
-        return date.isValid()
-          ? factory.$.epoch(date)
-          : fail((<yugaType.Yuga.Invalid>date).reason);
+        return date.isValid() ? factory.$.epoch(date) : fail((<yugaType.Yuga.Invalid>date).reason);
       };
 
       const start = instance(base);
