@@ -1065,9 +1065,12 @@ const names = Object.entries(packs).map(
 
 describe("toLocaleString without a pack", () => {
   // NOTE: Without a pack the engine's own text (Apple's in Safari), nothing is missing or empty.
+  // Only Arabic's digits are always Latin, as in CLDR: WebKit on Linux writes Arabic ones.
   const input = { years: 2, months: 3, days: 4, hours: 5, minutes: 6, seconds: 7 };
   const raw = (locale: string, style: "long" | "short" | "narrow" | "digital") =>
-    new Intl.DurationFormat(locale, { style }).format(input).replace(/[\u2068\u2069]/g, "");
+    new Intl.DurationFormat(locale === "ar" ? "ar-u-nu-latn" : locale, { style })
+      .format(input)
+      .replace(/[\u2068\u2069]/g, "");
 
   it.each(["de", "fr", "ja", "he", "ar", "tr", "ko", "en", "ru", "es"])(
     "Should write %s as the engine does with no pack",

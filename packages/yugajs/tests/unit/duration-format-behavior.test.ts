@@ -54,7 +54,8 @@ describe("duration format", () => {
 
   it("Should write the unit names in the locale with Intl", () => {
     for (const locale of ["en", "fr", "de", "ja", "ru", "ar", "pl"]) {
-      const numbers = new Intl.NumberFormat(locale);
+      // NOTE: Arabic's own digits are Latin in CLDR, not in WebKit on Linux.
+      const numbers = new Intl.NumberFormat(locale === "ar" ? "ar-u-nu-latn" : locale);
 
       for (const hours of [1, 2, 5, 21]) {
         expect(format(hours * hour, "h __", 0, undefined, locale)).toBe(
