@@ -724,6 +724,7 @@ describe("utcOffset(offset, keepLocalTime?)", () => {
   });
 
   it("should be invalid for an offset of a day or more, or one that isn't a number", () => {
+    // @ts-expect-error -- a day or more written in the code.
     expect(yuga.utc("2024-05-15T10:20").utcOffset(1440).isValid()).toBe(false);
     expect(yuga.utc("2024-05-15T10:20").utcOffset(NaN).isValid()).toBe(false);
   });
@@ -763,10 +764,13 @@ describe("Reasons of setters (#733)", () => {
     for (const [made, reason] of <const>[
       [factory().set("day", 40, { overflow: "reject" }), "out-of-range"],
       [factory().set("year", 1e9), "out-of-range"],
+      // @ts-expect-error -- a day or more written in the code.
       [factory().utcOffset(6000), "out-of-range"],
+      // @ts-expect-error -- a day or more written in the code.
       [factory().utcOffset(-6000, true), "out-of-range"],
       [factory().utcOffset(Number.NaN), "out-of-range"],
       [factory().utcOffset("+99:00"), "unknown-zone"],
+      // @ts-expect-error -- a day or more written in the code.
       [factory.tz("2024-01-01", "No/Zone").utcOffset(6000), "unknown-zone"],
       [factory.tz("2024-01-01", "No/Zone").set("day", 2), "unknown-zone"],
     ])
