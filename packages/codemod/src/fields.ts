@@ -150,6 +150,18 @@ const isPure = (node: Loose): boolean =>
     isPure(node.object) &&
     (!node.computed || /Literal$|^Identifier$/.test(node.property.type)));
 
+/**
+ * Whether the statement of `path` already has a TODO: a second run adds no other.
+ */
+const noted = (path: ASTPath<Node>): boolean => {
+  for (let up: ASTPath<Node> | null = path; up !== null; up = up.parent) {
+    if ((up.node as Loose).comments?.some((each: Loose) => each.value.includes("TODO(yuga)"))) {
+      return true;
+    }
+  }
+  return false;
+};
+
 export const rewriteFields = ({
   j,
   root,
@@ -237,12 +249,11 @@ export const rewriteFields = ({
     } else if (/^(ClassProperty|PropertyDefinition|ObjectProperty|Property)$/.test(node.type)) {
       const type = node.typeAnnotation?.typeAnnotation?.typeName;
       held =
-        (type?.right ?? type)?.name === "Duration" ||
-        (node.value && isDuration(path as ASTPath<Node>, node.value))
+        (type?.right ?? type)?.name === "Duration" || (node.value && isDuration(path, node.value))
           ? nameOf(node.key)
           : undefined;
     } else if (node.type === "AssignmentExpression" && isMember(node.left)) {
-      held = isDuration(path as ASTPath<Node>, node.right) ? nameOf(node.left.property) : undefined;
+      held = isDuration(path, node.right) ? nameOf(node.left.property) : undefined;
     }
     if (held !== undefined) {
       durationNames.add(held);
@@ -284,18 +295,6 @@ export const rewriteFields = ({
     return isYugajs(binding.parent, declarator.init, seen);
   };
 
-  /**
-   * Whether the statement of `path` already has a TODO: a second run adds no other.
-   */
-  const noted = (path: ASTPath<Node>): boolean => {
-    for (let up: ASTPath<Node> | null = path; up !== null; up = up.parent) {
-      if ((up.node as Loose).comments?.some((each: Loose) => each.value.includes("TODO(yuga)"))) {
-        return true;
-      }
-    }
-    return false;
-  };
-
   const onFactory = (path: ASTPath<Node>, node: Loose): boolean =>
     node.type === "Identifier" && isFactory(path, node.name);
 
@@ -312,7 +311,7 @@ export const rewriteFields = ({
       .nodes()
       .some(
         (declaration: Loose) =>
-          /^(zod|yup|joi|@hapi\/joi|valibot|superstruct|faker|@faker-js\/faker)(\/|$)/.test(
+          /^(zod|yup|joi|@hapi\/joi|valibot|faker|@faker-js\/faker)(\/|$)/.test(
             String(declaration.source.value)
           ) && declaration.specifiers?.some((item: Loose) => item.local.name === nameOf(current))
       );
@@ -447,7 +446,7 @@ export const rewriteFields = ({
     let path = at;
     next.comments = (path.node as Loose).comments;
     // NOTE: `d.month()!` would be `d.month - 1!`, and what is read is never missing.
-    while ((path.parent.node as Loose).type === "TSNonNullExpression") {
+    while (path.parent.node.type === "TSNonNullExpression") {
       path = path.parent;
     }
     const parent: Loose = path.parent.node;
@@ -476,7 +475,7 @@ export const rewriteFields = ({
   /**
    * The number `node` is known to be: a literal, a text of one, or a const of the file.
    */
-  const known = (path: ASTPath<Node>, node: Loose): number | undefined => {
+  const numberFrom = (path: ASTPath<Node>, node: Loose): number | undefined => {
     const text = textOf(node);
     if (text !== undefined) {
       return /^-?\d+$/.test(text) ? Number(text) : undefined;
@@ -518,7 +517,7 @@ export const rewriteFields = ({
     ) {
       return { next: value.left };
     }
-    const index = known(path, value);
+    const index = numberFrom(path, value);
     const fits = index !== undefined && Number.isInteger(index) && index >= 0 && index <= 11;
     if (!fits) {
       clamped(path, "month");
@@ -533,7 +532,7 @@ export const rewriteFields = ({
   const day = (path: ASTPath<Node>, value: Loose, inMonth?: number, year?: number): void => {
     const last =
       inMonth === undefined ? 28 : new Date(Date.UTC(year ?? 2023, inMonth + 1, 0)).getUTCDate();
-    const number = known(path, value);
+    const number = numberFrom(path, value);
     const fits =
       number === undefined
         ? last === 31 && reads(path, value, "day")
@@ -586,7 +585,7 @@ export const rewriteFields = ({
         rename(property, "month");
         property.value = next;
       } else if (/^(y|years?)$/.test(key)) {
-        year = known(path, property.value);
+        year = numberFrom(path, property.value);
       }
     }
     for (const { property, key } of found) {
@@ -643,7 +642,7 @@ export const rewriteFields = ({
       change();
     }
     if (third) {
-      day(path, third, inMonth, year ? known(path, year) : undefined);
+      day(path, third, inMonth, year ? numberFrom(path, year) : undefined);
     }
   };
 
@@ -678,7 +677,7 @@ export const rewriteFields = ({
    */
   const isInput = (path: ASTPath<Node>): boolean => {
     let current = path;
-    while (/^(Conditional|Logical|TSAs|TSNonNull)/.test((current.parent.node as Loose).type)) {
+    while (/^(Conditional|Logical|TSAs|TSNonNull)/.test(current.parent.node.type)) {
       current = current.parent;
     }
     const parent: Loose = current.parent.node;

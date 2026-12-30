@@ -2260,6 +2260,11 @@ describe("fields are properties", () => {
   });
 });
 
+const withPlugin = (body: string): string =>
+  migrate(
+    `import dayjs from "dayjs";\nimport objectSupport from "dayjs/plugin/objectSupport";\nimport { parts } from "./parts";\ndayjs.extend(objectSupport);\n${body}\n`
+  );
+
 describe("fields are properties: no silent difference", () => {
   test.each([
     ["d.month()!.toString();", "(d.month - 1).toString();"],
@@ -2293,11 +2298,6 @@ describe("fields are properties: no silent difference", () => {
   ])("%s gets a TODO", (line, message) => {
     expect(convert(line)).toContain(message);
   });
-
-  const withPlugin = (body: string): string =>
-    migrate(
-      `import dayjs from "dayjs";\nimport objectSupport from "dayjs/plugin/objectSupport";\nimport { parts } from "./parts";\ndayjs.extend(objectSupport);\n${body}\n`
-    );
 
   test.each([
     "export const f = (p: number[]) => dayjs(p);",
