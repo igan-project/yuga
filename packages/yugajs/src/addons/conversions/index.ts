@@ -69,7 +69,7 @@ export const conversions: Addon<undefined, "conversions"> = defineAddon<undefine
 
       const [y, M, D] = isoWallOf(real);
 
-      return new Temporal.PlainDate(y!, M! + 1, D!);
+      return new Temporal.PlainDate(y, M + 1, D);
     };
   }
 );

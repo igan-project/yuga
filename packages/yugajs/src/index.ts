@@ -970,12 +970,12 @@ const make = (
     );
 
   // NOTE: The same for addons (`yuga.$.epoch`), core calls its own.
-  let config: yuga.Config;
+  let asked: yuga.Config;
 
   $.epoch = (that: yuga.Parsable): number =>
     isYuga(that)
       ? that.$e
-      : (plainEpoch(that) ?? $.parse((config = { parsable: that }), $.zone(config)));
+      : (plainEpoch(that) ?? $.parse((asked = { parsable: that }), $.zone(asked)));
 
   yuga.isYuga = isYuga;
   // NOTE: Each addon that defines something globally adds a handler for its key (`$.definers`).
