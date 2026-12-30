@@ -24,6 +24,51 @@ interface DurationReader<Ids extends string> {
   ): yuga.Duration<Ids>;
 }
 
+// NOTE: The readings of addons, each only where the factory has its addon.
+type Format = string | readonly string[];
+
+interface FormatReader<Ids extends string> {
+  (parsable: Loose<Ids>, format: Format, locale?: string, strict?: boolean): yuga.Yuga<Ids>;
+  (parsable: Loose<Ids>, format: Format, strict: boolean): yuga.Yuga<Ids>;
+  utc(parsable: Loose<Ids>, format?: Format, locale?: string | boolean, strict?: boolean): yuga.Yuga<Ids>;
+  tz(parsable: Loose<Ids>, format: Format, zone: string): yuga.Yuga<Ids>;
+}
+
+interface ZoneReader<Ids extends string> {
+  parseZone(
+    parsable?: Loose<Ids>,
+    format?: Format,
+    locale?: string | boolean,
+    strict?: boolean
+  ): yuga.Yuga<Ids>;
+}
+
+interface PeriodsReader<Ids extends string> {
+  periods<M extends number = yuga.DayOfMonth, W extends number = yuga.DayOfWeek>(
+    parsable?: Loose<Ids>,
+    periods?: yuga.Periods<M, W>,
+    options?: yuga.Options<Ids>
+  ): yuga.Yuga<Ids>;
+}
+
+type Pick<Ids extends string> = {
+  (...instances: Loose<Ids>[]): yuga.Yuga<Ids> | null;
+  (instances: readonly Loose<Ids>[]): yuga.Yuga<Ids> | null;
+};
+
+interface PickReader<Ids extends string> {
+  min: Pick<Ids>;
+  max: Pick<Ids>;
+  median: Pick<Ids>;
+}
+
+type AddonReaders<Ids extends string> = ("customParseFormat" extends Ids
+  ? FormatReader<Ids>
+  : unknown) &
+  ("parseZone" extends Ids ? ZoneReader<Ids> : unknown) &
+  ("periods" extends Ids ? PeriodsReader<Ids> : unknown) &
+  ("minMax" extends Ids ? PickReader<Ids> : unknown);
+
 // NOTE: The factories made from one are typed the same.
 interface Makers<Ids extends string> {
   with<const Entries extends readonly unknown[]>(
@@ -34,6 +79,9 @@ interface Makers<Ids extends string> {
 
 export type ValidFactory<Ids extends string> = Readers<Ids> &
   Makers<Ids> &
+  AddonReaders<Ids> &
+  ("locales" extends Ids ? { locale(tag: string): ValidFactory<Ids> } : unknown) &
+  ("chronology" extends Ids ? { chronology(id: yuga.Chronology): ValidFactory<Ids> } : unknown) &
   ("duration" extends Ids ? DurationReader<Ids> : unknown) &
   yuga.Factory<Ids>;
 
