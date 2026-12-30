@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, sep } from "node:path";
 import type { Expression, JSCodeshift, Node, Program } from "jscodeshift";
+import { hasDate, shapeReader, type Shape } from "./dates.ts";
 import { header } from "./module.ts";
 import { foldersUp, packageImport, resolveImport } from "./resolve.ts";
 
@@ -17,6 +18,14 @@ export interface Exports {
    * The exports that hold the factory in a way that can't be followed (an object, a function).
    */
   opaque: string[];
+  /**
+   * The exports that are Day.js's `Dayjs` type, under whatever name.
+   */
+  types?: string[];
+  /**
+   * The exported types that hold dates (`interface Row { at: Dayjs }`), by export name.
+   */
+  shapes?: Record<string, Shape>;
   /**
    * The factory comes from the configured module: an earlier run converted the module.
    */
@@ -131,7 +140,7 @@ export const exportsOf = (
    */
   const from = (specifier: string): Exports | undefined => {
     if (dayjsSource.test(specifier)) {
-      return { factory: ["default", "="], opaque: [] };
+      return { factory: ["default", "="], opaque: [], types: ["Dayjs"] };
     }
     if (yuga && specifier === "yugajs") {
       return { factory: ["yuga"], opaque: [] };
@@ -229,6 +238,57 @@ export const exportsOf = (
     );
   };
 
+  // NOTE: The names of `Dayjs` here, and those the module exports.
+  const typeNames = new Set<string>();
+  const types = new Set<string>();
+  const alias = (statement: Loose, exported: boolean): void => {
+    const type = statement["typeAnnotation"] as Loose;
+    if (type.type !== "TSTypeReference") {
+      return;
+    }
+    const reference = type["typeName"] as Loose;
+    const qualified =
+      reference.type === "TSQualifiedName" &&
+      factories.has(nameOf(reference["left"]) ?? "") &&
+      nameOf(reference["right"]) === "Dayjs";
+    if (qualified || typeNames.has(nameOf(reference) ?? "")) {
+      const name = nameOf(statement["id"])!;
+      typeNames.add(name);
+      if (exported) {
+        types.add(name);
+      }
+    }
+  };
+
+  // NOTE: The types of the module, those it declares and those it imports, for what holds dates.
+  const declared = new Map<string, object>();
+  const taken = new Map<string, Shape>();
+  const shapes = new Map<string, Shape>();
+  const shapeOf = shapeReader(
+    declared,
+    (reference) => {
+      const name = (reference as Loose)["typeName"] as Loose;
+      return name.type === "TSQualifiedName"
+        ? factories.has(nameOf(name["left"]) ?? "") && nameOf(name["right"]) === "Dayjs"
+        : typeNames.has(nameOf(name) ?? "");
+    },
+    (name) => taken.get(name)
+  );
+  /**
+   * The shape of the module's type `name`, when it holds a date.
+   */
+  const holding = (name: string): Shape | undefined => {
+    const shape =
+      taken.get(name) ??
+      shapeOf({ type: "TSTypeReference", typeName: { type: "Identifier", name } });
+    return hasDate(shape) && !typeNames.has(name) ? shape : undefined;
+  };
+  const share = (name: string, shape: Shape | undefined): void => {
+    if (shape !== undefined) {
+      shapes.set(name, shape);
+    }
+  };
+
   const pass = (name: string, what: "factory" | "opaque" | undefined): void => {
     if (what !== undefined) {
       (what === "factory" ? factory : hidden).add(name);
@@ -236,7 +296,9 @@ export const exportsOf = (
   };
 
   const declare = (statement: Loose, exported: boolean): void => {
-    if (statement.type === "VariableDeclaration") {
+    if (statement.type === "TSTypeAliasDeclaration") {
+      alias(statement, exported);
+    } else if (statement.type === "VariableDeclaration") {
       for (const declarator of statement["declarations"] as Loose[]) {
         const id = declarator["id"] as Loose;
         const init = declarator["init"];
@@ -316,11 +378,31 @@ export const exportsOf = (
   };
   assignments(statements);
 
+  for (const statement of statements) {
+    const node = statement.type === "ExportNamedDeclaration" ? statement["declaration"] : statement;
+    if (isNode(node) && /^TS(Interface|TypeAlias)Declaration$/.test(node.type)) {
+      declared.set(nameOf(node["id"])!, node);
+    }
+  }
+
   // The bindings first: imports are hoisted, and an export may name what is declared after it.
   for (const statement of statements) {
     if (statement.type === "ImportDeclaration") {
       const exports = from(nameOf(statement["source"])!);
-      if (!exports || statement["importKind"] === "type") {
+      if (!exports) {
+        continue;
+      }
+      for (const specifier of (statement["specifiers"] ?? []) as Loose[]) {
+        const imported = nameOf(specifier["imported"]) ?? "";
+        if (exports.types?.includes(imported)) {
+          typeNames.add(nameOf(specifier["local"])!);
+        }
+        const shape = exports.shapes?.[imported];
+        if (shape) {
+          taken.set(nameOf(specifier["local"])!, shape);
+        }
+      }
+      if (statement["importKind"] === "type") {
         continue;
       }
       for (const specifier of (statement["specifiers"] ?? []) as Loose[]) {
@@ -345,12 +427,29 @@ export const exportsOf = (
   }
 
   for (const statement of statements) {
+    const node = statement.type === "ExportNamedDeclaration" ? statement["declaration"] : undefined;
+    if (isNode(node) && /^TS(Interface|TypeAlias)Declaration$/.test(node.type)) {
+      const name = nameOf(node["id"])!;
+      share(name, holding(name));
+    }
+  }
+
+  for (const statement of statements) {
     if (statement.type === "ExportNamedDeclaration") {
       const source = nameOf(statement["source"]);
       const exports = source === undefined ? undefined : from(source);
       for (const specifier of (statement["specifiers"] ?? []) as Loose[]) {
         const local = nameOf(specifier["local"]);
         const exported = nameOf(specifier["exported"])!;
+        if (
+          source === undefined ? typeNames.has(local ?? "") : exports?.types?.includes(local ?? "")
+        ) {
+          types.add(exported);
+        }
+        share(
+          exported,
+          source === undefined ? holding(local ?? "") : exports?.shapes?.[local ?? ""]
+        );
         if (specifier.type === "ExportNamespaceSpecifier") {
           pass(exported, exports && exports.factory.length > 0 ? "opaque" : undefined);
         } else if (source === undefined) {
@@ -369,6 +468,10 @@ export const exportsOf = (
     } else if (statement.type === "ExportAllDeclaration") {
       const exports = from(nameOf(statement["source"])!);
       const exported = nameOf(statement["exported"]);
+      if (exported === undefined && !dayjsSource.test(nameOf(statement["source"])!)) {
+        exports?.types?.forEach((each) => types.add(each));
+        Object.entries(exports?.shapes ?? {}).forEach(([name, shape]) => share(name, shape));
+      }
       if (!exports || dayjsSource.test(nameOf(statement["source"])!)) {
         continue;
       }
@@ -441,6 +544,12 @@ export const exportsOf = (
   }
   result.factory.push(...factory);
   result.opaque.push(...hidden);
+  if (types.size > 0) {
+    result.types = [...types];
+  }
+  if (shapes.size > 0) {
+    result.shapes = Object.fromEntries(shapes);
+  }
   return result;
 };
 

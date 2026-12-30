@@ -17,7 +17,7 @@ import { addonsImport, core } from "./helpers.ts";
 
 const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 const folder = mkdtempSync(`${tmpdir()}/yugajs-migrate-`);
-const source = `import dayjs from "dayjs";\nexport const s = dayjs().toString();\n`;
+const source = `import dayjs from "dayjs";\nexport const s = dayjs().toISOString(true);\n`;
 
 const yugaCodemod = (...args: string[]): { stdout: string; status: number | null } => {
   const { stdout, status } = spawnSync(process.execPath, [cli, ...args], {
@@ -83,7 +83,7 @@ describe("cli", () => {
 
     const real = yugaCodemod(folder);
     expect(real.stdout).toContain("Changed 1 file, 2 unchanged, 0 failed.");
-    expect(real.stdout).toContain("line 2: toString()");
+    expect(real.stdout).toContain("line 2: toISOString(true)");
     expect(real.stdout).toContain("1 TODO(yuga) comment to review:");
     expect(real.stdout).toContain("remove dayjs and add yugajs");
     const output = readFileSync(`${folder}/src/a.ts`, "utf8");

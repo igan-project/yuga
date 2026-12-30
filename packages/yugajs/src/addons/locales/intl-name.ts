@@ -1,21 +1,24 @@
 // cspell:ignore arabext
 /**
- * The name with the native digits of Bengali, Marathi and Urdu of India, unless it has a numbering
- * system of its own (Apple's default, Safari on macOS, is Latin for them, CLDR's is their own
- * digits: the same text in every engine). They go last in the name's `-u-` extension, or in one
- * before its private use (`-x-`).
+ * The name with CLDR's numbering system where an engine's default isn't it, unless it has one of
+ * its own: the native digits of Bengali, Marathi and Urdu of India (Apple's data, Safari on macOS,
+ * writes Latin ones) and Latin ones of Arabic without a region (older data, WebKit on Linux, writes
+ * Arabic ones). The same text in every engine. It goes last in the name's `-u-` extension, or in
+ * one before its private use (`-x-`).
  */
 const withNumbers = (name: string): string => {
-  const native = /^bn(-|$)/i.test(name)
+  const system = /^bn(-|$)/i.test(name)
     ? "beng"
     : /^mr(-|$)/i.test(name)
       ? "deva"
       : /^ur-in(-|$)/i.test(name)
         ? "arabext"
-        : "";
+        : /^ar(-001)?(-[tux]-|$)/i.test(name)
+          ? "latn"
+          : "";
 
-  return native && !/-nu-/i.test(name)
-    ? name.replace(/-u(?=-|$)(?:-\w{2,8})*|(?=-x-|$)/i, (end) => `${end || "-u"}-nu-${native}`)
+  return system && !/-nu-/i.test(name)
+    ? name.replace(/-u(?=-|$)(?:-\w{2,8})*|(?=-x-|$)/i, (end) => `${end || "-u"}-nu-${system}`)
     : name;
 };
 
@@ -52,6 +55,56 @@ export const intlName = (
     // NOTE: Malformed tags (`"en_US"`) throw a `RangeError`.
     return "en";
   }
+};
+
+/**
+ * The first of a list of locales (or a tag, or an `Intl.Locale`) `Intl` has data of, as it picks
+ * one itself, `undefined` without one or for a list it rejects.
+ */
+export const supportedTag = (
+  locales: Intl.LocalesArgument,
+  of: {
+    supportedLocalesOf(locales: Intl.LocalesArgument): string[];
+  } = Intl.DateTimeFormat
+): string | undefined => {
+  try {
+    return of.supportedLocalesOf(locales)[0];
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * The locales of a `toLocaleString` as the other text names them to `Intl` (see `intlName`), as
+ * they are when `Intl` has none of them or rejects them.
+ */
+export const intlLocales = (
+  locales: Intl.LocalesArgument,
+  of?: Parameters<typeof supportedTag>[1]
+): Intl.LocalesArgument => {
+  const tag = supportedTag(locales, of);
+
+  return tag ? intlName(tag, of) : locales;
+};
+
+/**
+ * The engine's text of a date, a range or a duration as CLDR writes it, where Apple's data (Safari
+ * on macOS) differs: no isolates, no direction marks before Urdu's time (those next to a minus are
+ * CLDR's, which keep it before its number in right-to-left text), and a plain space before Arabic's
+ * day periods (`ص`, `م`; the no-break space CLDR has inside a month's name, `ar-IQ`, stays). And a
+ * plain space inside Spanish's (`p. m.`), where WebKit on Linux has a no-break one.
+ *
+ * @param locale - The name the text was written in.
+ */
+export const cldrText = (text: string, locale: string): string => {
+  const plain = text.replace(
+    /^ur(-|$)/i.test(locale) ? /(?<!-)[\u200e\u200f](?!-)|[\u2068\u2069]/g : /[\u2068\u2069]/g,
+    ""
+  );
+
+  if (/^es(-|$)/i.test(locale)) return plain.replace(/(?<=[ap]\.)\u00A0(?=m\.)/g, " ");
+
+  return /^ar(-|$)/i.test(locale) ? plain.replace(/\u00A0(?=[صم](?!\p{L}))/gu, " ") : plain;
 };
 
 /**

@@ -276,7 +276,8 @@ const firstOf = (calendar: CustomChronology, year: number) =>
  *
  * NOTE: A registered id replaces a built-in calendar of the same id (`"persian"`, `"coptic"`…),
  * except `"gregory"` and `"iso8601"` (in any casing), the ISO calendar the others are read from:
- * those are refused, like any unusable registration.
+ * those are refused, like any unusable registration. `Temporal` doesn't have a registered calendar:
+ * `toTemporal()`, `toPlainDate()`, `toString()` and `toLocaleString()` of its dates are ISO's.
  */
 export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, Yuga, factory) => {
@@ -357,7 +358,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         hooks.chronology!(<yuga.Config>{ chronology: parsable.$k }) !== parsable.$k
       ) {
         writable.$e = NaN;
-        writable.$n = -1;
+        writable.$n = -3;
         writable.$c = undefined;
 
         return undefined;
@@ -645,6 +646,14 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       // NOTE: The sign apart from the digits (`-0005`).
       return (year < 0 ? "-" : "") + pad(Math.abs(year), 4);
     });
+
+    const inheritedTemporal = previous("toTemporal");
+
+    // NOTE: A registered calendar is none of Temporal's, one with the id of a built-in one
+    // (`"persian"`) neither: its dates are ISO's in `Temporal`, and so are their texts.
+    prototype.toTemporal = function (this: Instance) {
+      return pick(this.$k) ? this.$T! : inheritedTemporal.f!.call(this);
+    };
 
     const inheritedDiff = previous("diff");
 

@@ -110,12 +110,6 @@ for (const [unit, name] of <[yuga.Unit.Short, yuga.Unit.Long][]>Object.entries(l
 }
 
 /**
- * Whether a unit that `shortUnit` reads as a week is an ISO week (`"isoWeek"`), whose bounds start
- * on Monday rather than on the locale's `weekStart`.
- */
-export const isoWeek = (uglyUnit: string | undefined): boolean => /^iso/i.test(uglyUnit!);
-
-/**
  * Every known unit spelling and its short unit, read through `shortUnit` (`yuga.$.unit`).
  *
  * NOTE: perf, a copy: filled one key at a time, `spellings` is a hash table in V8 (dictionary
@@ -843,11 +837,8 @@ export const fieldsOf = (instance: yuga.Yuga): number[] =>
  * The wall-clock values of an instance.
  */
 export const wallOf = (instance: yuga.Yuga): Wall => {
-  // NOTE: perf, reads the fields cache rather than going through seven accessors, and copies it
-  // into an array literal (faster than `slice`).
-  const c = fieldsOf(instance);
-
-  return [c[0]!, c[1]!, c[2]!, c[3]!, c[4]!, c[5]!, c[6]!];
+  // NOTE: perf, reads the fields cache rather than going through seven accessors.
+  return <Wall>fieldsOf(instance).slice(0, 7);
 };
 
 /**
@@ -883,26 +874,6 @@ export const wallOfMatch = (
     ],
     match[8] ? "UTC" : timeZone
   );
-
-/**
- * The string of a `String` object (`new String("2024-05-15")`), `null` for anything else. A brand
- * check that no override of `valueOf`, `toString` or `Symbol.toStringTag` can fool or make throw.
- */
-// oxlint-disable-next-line typescript/no-restricted-types -- a brand check takes any value
-export const stringObjectValue = (value: unknown): string | null => {
-  if (typeof value !== "object" || value === null) return null;
-  try {
-    // NOTE: perf, a throw costs ~3 µs and almost every object (an instance, a `Date`, a Temporal
-    // value) isn't a `String`. Every `String` object has its own `length` and is never an array,
-    // what lacks one is left out before `valueOf` can throw for it.
-    if (!Object.hasOwn(value, "length") || Array.isArray(value)) return null;
-
-    // NOTE: `never`, the brand check is the point: `valueOf` throws for what isn't a `String`.
-    return String.prototype.valueOf.call(<never>value);
-  } catch {
-    return null;
-  }
-};
 
 /**
  * The IANA time zone of an instance, the system's when it has none of its own.

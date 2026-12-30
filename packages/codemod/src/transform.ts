@@ -1,7 +1,6 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import type {
   API,
-  AssignmentExpression,
   ASTPath,
   BlockStatement,
   CallExpression,
@@ -37,8 +36,10 @@ import type {
 } from "jscodeshift";
 import { links, plugins, types } from "./mapping.ts";
 import { isAbsoluteSpecifier, specifierOf, type Install } from "./module.ts";
-import { annotatedDates } from "./dates.ts";
+import { annotatedDates, type Shape } from "./dates.ts";
 import { rewriteFields } from "./fields.ts";
+import { rewriteText } from "./text.ts";
+import { dateValues } from "./values.ts";
 import { importStyle, packageOf, resolveImport } from "./resolve.ts";
 import { exportsOf, isModule, suspectedWrapper, unwrap, type Wrappers } from "./wrappers.ts";
 
@@ -105,6 +106,11 @@ const importArgument = (node: TSImportType): TSImportType["argument"] | TSLitera
   node.argument;
 
 const TODO = "TODO(yuga):";
+/**
+ * The code of a log line that is no TODO: a file with dates writes, as text or JSON, a value that
+ * may be one the codemod couldn't tell.
+ */
+export const uncheckedText = "unchecked-text";
 const dayjsSource = /^dayjs(\/esm)?$/;
 const pluginSource = /^dayjs\/(?:esm\/)?plugin\/([A-Za-z]+)(?:\.js)?$/;
 const jsdocImport = /import\((['"])dayjs(?:\/esm)?\1\)\.\w+/;
@@ -271,11 +277,6 @@ const bindingOf = (path: ASTPath<Node>, name: string) => {
   return path.scope.lookup(name)?.getBindings()[name]?.[0];
 };
 
-const rootedAt = (node: DateExpression, name: string): boolean => {
-  const next = node.callee ?? node.object;
-  return next ? rootedAt(next, name) : node.name === name;
-};
-
 /**
  * The specifiers a source imports, re-exports or requires, without parsing it.
  */
@@ -330,6 +331,8 @@ export default function transform(
       target: string;
       factory: string[];
       opaque: string[];
+      types?: string[];
+      shapes?: Record<string, Shape>;
       converted?: boolean;
       suspected: boolean;
       outside: boolean;
@@ -353,7 +356,8 @@ export default function transform(
       options.wrappers === undefined,
       configured
     );
-    if (exports.factory.length + exports.opaque.length > 0) {
+    const passed = (exports.types?.length ?? 0) + Object.keys(exports.shapes ?? {}).length;
+    if (exports.factory.length + exports.opaque.length + passed > 0) {
       const outside =
         !exports.converted && options.files !== undefined && !options.files.includes(target);
       locals.set(specifier, { target, ...exports, suspected, outside });
@@ -376,6 +380,9 @@ export default function transform(
   const root = j(file.source);
   let changed = false;
   // NOTE: Where the file imports `yuga` from: the configured module, or yugajs when there is none.
+  // NOTE: jscodeshift run on the transform alone writes no module: yuga is the bare one of yugajs, so
+  // what only an addon has gets a TODO instead of a call that would throw.
+  const bare = configured === undefined && options.collect === undefined;
   const yugaSource =
     configured === undefined
       ? "yugajs"
@@ -518,7 +525,15 @@ export default function transform(
     });
   };
   // NOTE: Read before any type is renamed.
-  const annotated = annotatedDates(root.find(j.Program).nodes()[0]!);
+  const annotated = annotatedDates(root.find(j.Program).nodes()[0]!, (specifier, name) => {
+    const module = locals.get(specifier);
+    if (module === undefined || module.suspected) {
+      return undefined;
+    }
+    return module.types?.includes(name)
+      ? { date: true, other: false, nullish: false }
+      : module.shapes?.[name];
+  });
   collect();
 
   if (
@@ -573,10 +588,12 @@ export default function transform(
 
   // --- 2. Names -------------------------------------------------------------------------------
 
+  // NOTE: With a configured module, a bare `yuga` the file imports from yugajs isn't ours to use: it
+  // lacks the addons. The configured one is imported under a free name.
   const existingYuga = root
     .find(j.ImportDeclaration, { source: { value: "yugajs" } })
     .find(j.ImportSpecifier)
-    .filter((path) => idName(path.node.imported) === "yuga");
+    .filter((path) => yugaSource === "yugajs" && idName(path.node.imported) === "yuga");
   const yugaTaken = root.find(j.Identifier, { name: "yuga" }).size() > 0;
   // `ns` is the local name of yuga in this file, `alias` is set when the import needs `yuga as ns`.
   let ns = "yuga";
@@ -2068,123 +2085,25 @@ export default function transform(
   /**
    * Whether `node` is a chain that starts at the factory: `yuga(…)`, `yuga.utc(…).add(…)`.
    */
-  // NOTE: What each variable is set to after its declaration, by its binding.
-  const reassigned = new Map<object, ASTPath<AssignmentExpression>[]>();
-  root.find(j.AssignmentExpression, { operator: "=" }).forEach((path) => {
-    const name = idName(path.node.left);
-    const binding = name === undefined ? undefined : bindingOf(path, name);
-    if (binding !== undefined) {
-      reassigned.set(binding.node, [...(reassigned.get(binding.node) ?? []), path]);
+  const isYugajs = (node: AstNode): boolean => {
+    let current = node as { object?: AstNode; callee?: AstNode; expression?: AstNode };
+    let next: AstNode | undefined;
+    while ((next = current.object ?? current.callee ?? current.expression)) {
+      current = next as typeof current;
     }
-  });
-
-  /**
-   * Whether `node` is known to be a date: a chain from the factory, or from what the file's types
-   * or one of its functions say is one. `calls` is off inside such a function.
-   */
-  const isDate = (
-    path: ASTPath<Node>,
-    node: DateExpression,
-    calls = true,
-    seen = new Set<object>()
-  ): boolean => {
-    // NOTE: A duration is made by the factory too.
-    if (
-      node.type === "CallExpression" &&
-      idName(node.callee!.property as AstNode | undefined) === "duration"
-    ) {
-      return false;
-    }
-    if (annotated.values.has(node) || fromYuga(path, node as AstNode)) {
-      return true;
-    }
-    switch (node.type) {
-      case "TSNonNullExpression":
-      case "ParenthesizedExpression":
-      case "TSAsExpression":
-        return isDate(path, node.expression!, calls, seen);
-      case "MemberExpression":
-      case "OptionalMemberExpression":
-        return isDate(path, node.object!, calls, seen);
-      case "CallExpression":
-      case "OptionalCallExpression":
-        return node.callee!.type === "Identifier"
-          ? calls && returnsDate(path, node.callee!.name!)
-          : isDate(path, node.callee!, calls, seen);
-      case "Identifier": {
-        const binding = bindingOf(path, node.name!);
-        if (binding === undefined || seen.has(binding.node)) {
-          return false;
-        }
-        seen.add(binding.node);
-        if (annotated.values.has(binding.node)) {
-          return true;
-        }
-        const declarator = binding.parent?.node;
-        return (
-          declarator?.type === "VariableDeclarator" &&
-          declarator.id === binding.node &&
-          declarator.init != null &&
-          isDate(binding.parent, declarator.init as DateExpression, calls, seen) &&
-          // NOTE: Not one that is set to something else later.
-          (reassigned.get(binding.node) ?? []).every(
-            (assigned) =>
-              isDate(assigned, assigned.node.right as DateExpression, calls, new Set(seen)) ||
-              rootedAt(assigned.node.right as DateExpression, node.name!)
-          )
-        );
-      }
-      default:
-        return false;
-    }
+    return ofYugajs.has(current);
   };
-
+  const values = dateValues({ j, root, annotated, isFactory, isYugajs, methods });
   /**
-   * Whether the function of the file named `name` returns a date: by its type, else by every
-   * return.
+   * Whether `node` is a date in every case the file shows, `mixed` in some cases only.
    */
-  const returnsDate = (path: ASTPath<Node>, name: string): boolean => {
-    const binding = path.scope.lookup(name)?.getBindings()[name]?.[0];
-    if (binding === undefined) {
-      return false;
-    }
-    if (annotated.functions.has(binding.node)) {
-      return true;
-    }
-    const parent = binding.parent as ASTPath<VariableDeclarator> | ASTPath<Node> | undefined;
-    const declarator = parent?.node as VariableDeclarator | undefined;
-    const fn = (
-      parent?.node.type === "FunctionDeclaration"
-        ? parent
-        : declarator?.type === "VariableDeclarator" &&
-            /^(Arrow)?FunctionExpression$/.test(declarator.init?.type ?? "")
-          ? parent!.get("init")
-          : undefined
-    ) as ASTPath<FunctionDeclaration> | undefined;
-    if (fn === undefined || fn.node.async || fn.node.generator) {
-      return false;
-    }
-    if (fn.node.body.type !== "BlockStatement") {
-      return isDate(fn.get("body"), fn.node.body, false);
-    }
-    const returns = j(fn)
-      .find(j.ReturnStatement)
-      .paths()
-      .filter((statement) => {
-        let current: ASTPath<Node> = statement.parent;
-        while (!/Function|Method/.test(current.node.type)) {
-          current = current.parent;
-        }
-        return current.node === fn.node;
-      });
-    return (
-      returns.length > 0 &&
-      returns.every(
-        (statement) =>
-          statement.node.argument != null &&
-          isDate(statement, statement.node.argument as DateExpression, false)
-      )
-    );
+  const isDate = (path: ASTPath<Node>, node: DateExpression): boolean => {
+    const value = values.possible(path, node, true);
+    return value.date && !value.other;
+  };
+  const isMixed = (path: ASTPath<Node>, node: DateExpression): boolean => {
+    const value = values.possible(path, node, true);
+    return value.date && value.other;
   };
 
   const fromYuga = (path: ASTPath<Node>, node: AstNode): boolean => {
@@ -2452,12 +2371,6 @@ export default function transform(
           "tz() without a zone is gone (timeZoneId is the zone's name), Day.js converts to the default zone: pass the zone."
         );
       }
-      if (method === "toString" && args.length === 0) {
-        on(
-          "to-string",
-          "toString() is the local string in the instance's zone, Day.js's is toUTCString()."
-        );
-      }
       if (method === "toISOString" && args.length > 0) {
         on(
           "iso-string",
@@ -2502,13 +2415,19 @@ export default function transform(
     });
   }
 
+  // Whether the file has Day.js's dates: from Day.js or through a local module.
+  const hasDates = (): boolean =>
+    dayjsLocal !== undefined || typeImports.size > 0 || wrapped.size > 0 || annotated.imported;
+
   // Fields are properties in yugajs. Not through a module an earlier run converted: its calls are
   // yugajs's already.
-  if (dayjsLocal !== undefined || typeImports.size > 0 || wrapped.size > 0) {
+  if (hasDates()) {
     rewriteFields({
+      bare,
       j,
       root,
       isDate: (path, node) => isDate(path, node),
+      isMixed: (path, node) => isMixed(path, node),
       isFactory,
       bindingOf,
       objectInput: usage.objectInput,
@@ -2518,6 +2437,35 @@ export default function transform(
         changed = true;
       },
     });
+  }
+
+  // Dates written as text or JSON. Only where Day.js is imported: yugajs's own text stays.
+  if (hasDates()) {
+    // NOTE: A date may be written as text or JSON from what can't be followed, the summary names the
+    // file once.
+    let unchecked: number | undefined;
+    rewriteText({
+      j,
+      root,
+      values,
+      typescript: /\.[cm]?tsx?$/.test(file.path),
+      isFactory,
+      rooted: fromYuga,
+      isYugajs,
+      flag: (path, code, message) => flag(path, code, message, diffs),
+      zoneNames: (line) => need("zoneNames", line),
+      bare,
+      change: () => {
+        changed = true;
+      },
+      untold: (path) => {
+        unchecked ??= path.node.loc?.start.line ?? 0;
+      },
+    });
+    if (unchecked !== undefined && options.log) {
+      const found = { file: file.path, line: unchecked, code: uncheckedText };
+      appendFileSync(options.log, `${JSON.stringify(found)}\n`);
+    }
   }
 
   // NOTE: Whatever it is called on: a date is often a parameter, or cast.
@@ -2634,6 +2582,14 @@ export default function transform(
       .nodes()
       .map((node) => node.name)
   );
+  // NOTE: An import's name is taken where nothing reads it too, as a `Yuga` from yugajs may be.
+  root
+    .find(j.ImportDeclaration)
+    .filter((path) => !isDayjsSource(String(path.node.source.value)))
+    .nodes()
+    .flatMap((node) => node.specifiers ?? [])
+    .filter((specifier) => !own.has(specifier.local!))
+    .forEach((specifier) => used.add(idName(specifier.local)!));
   const aliases = new Map<string, string>();
   for (const [key, entry] of wanted) {
     let local = entry.name;

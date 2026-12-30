@@ -64,6 +64,94 @@ console.log(
 );
 `;
 
+// NOTE: A date as text and JSON, valid and invalid: Day.js writes UTC.
+const textSnippet = `
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc.js";
+import timezone from "dayjs/plugin/timezone.js";
+import duration from "dayjs/plugin/duration.js";
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+dayjs.extend(duration);
+
+const results = [];
+const span = dayjs.duration(90, "minutes");
+for (const input of ["2024-05-15T10:00:00Z", "not a date"]) {
+  const date = dayjs(input);
+  const zoned = date.tz("Asia/Tokyo");
+  results.push([date.toJSON(), zoned.toJSON(), date.add(1, "day").toJSON()]);
+  results.push([date.toString(), zoned.toString(), String(date), String(zoned)]);
+  results.push([\`at \${date}\`, \`\${zoned} / \${date.year()}\`, "" + date, date + ""]);
+  results.push([date.toLocaleString(), zoned.toLocaleString("fr", { month: "long" })]);
+  results.push(JSON.stringify(date));
+  results.push(JSON.stringify({ date, list: [zoned, 1], deep: { at: date.startOf("day") } }));
+}
+const now = dayjs.utc().startOf("year");
+results.push([now.toJSON(), dayjs().startOf("day").toJSON(), JSON.stringify([now])]);
+results.push(span.toJSON());
+
+console.log(JSON.stringify(results));
+`;
+
+// NOTE: Variables set again: what is no date any more keeps its own text, a TODO leaves the rest.
+const reassignedSnippet = `
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc.js";
+
+dayjs.extend(utc);
+
+const results = [];
+let moved = dayjs.utc("2024-05-15T10:00:00Z");
+moved = moved.add(1, "day");
+moved ||= dayjs.utc();
+results.push([\`\${moved}\`, moved.toJSON(), moved.month(), JSON.stringify({ moved })]);
+let text = dayjs.utc("2024-05-15");
+text = text.format("YYYY");
+results.push([\`\${text}\`, String(text), text.toString(), JSON.stringify({ text })]);
+const find = () => undefined;
+let gone = dayjs.utc("2024-05-15");
+gone = find();
+results.push(JSON.stringify({ gone }), \`\${gone}\`);
+
+console.log(JSON.stringify(results));
+`;
+
+// NOTE: Dates out of expressions.
+const expressionSnippet = `
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc.js";
+
+dayjs.extend(utc);
+
+const at = dayjs.utc("2024-05-15T10:00:00Z");
+const results = [];
+for (const flag of [true, false]) {
+  const d = flag ? at : at.add(1, "month");
+  results.push([d.toString(), \`\${d}\`, d.toJSON(), d.month(), JSON.stringify(d)]);
+  results.push([String(flag ? at : at.add(1, "day")), \`\${(flag, at) || d}\`, (await (d ?? at)).toString()]);
+  results.push([String(d && at), \`\${flag && "no date"}\`]);
+}
+
+console.log(JSON.stringify(results));
+`;
+
+// NOTE: The dates of a list and of a function, out of literal lists (a .mjs has no types).
+const listSnippet = `
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc.js";
+
+dayjs.extend(utc);
+
+const at = dayjs.utc("2024-05-15T10:00:00Z");
+const start = () => at.startOf("month");
+const results = [String(start()), start().month()];
+for (const d of [at, at.add(1, "day")]) results.push(\`\${d}\`, d.date());
+results.push([at, at.add(1, "month")].map((d) => d.toString()));
+
+console.log(JSON.stringify(results));
+`;
+
 // NOTE: Every field, read and set, over dates where the two count differently: ends of months,
 // Sundays, the turn of a year and a change of the clocks.
 const fieldsSnippet = `
@@ -228,6 +316,30 @@ describe("end to end", () => {
     expect(actual).toBe(expected);
   });
 
+  test("a date as text and JSON is Day.js's", () => {
+    const { expected, actual, reports } = compare(textSnippet, "text");
+    expect(reports).toEqual([]);
+    expect(JSON.parse(actual)).toEqual(JSON.parse(expected));
+  });
+
+  test("a variable set again", () => {
+    const { expected, actual, reports } = compare(reassignedSnippet, "reassignedSnippet");
+    expect(reports.length).toBeGreaterThan(0);
+    expect(JSON.parse(actual)).toEqual(JSON.parse(expected));
+  });
+
+  test("dates out of expressions", () => {
+    const { expected, actual, reports } = compare(expressionSnippet, "expressionSnippet");
+    expect(reports).toEqual([]);
+    expect(JSON.parse(actual)).toEqual(JSON.parse(expected));
+  });
+
+  test("dates out of lists and functions", () => {
+    const { expected, actual, reports } = compare(listSnippet, "listSnippet");
+    expect(reports).toEqual([]);
+    expect(JSON.parse(actual)).toEqual(JSON.parse(expected));
+  });
+
   test("fields read and set as in Day.js", () => {
     const { expected, actual, reports } = compare(fieldsSnippet, "fields");
     expect(reports).toEqual([]);
@@ -262,6 +374,7 @@ import dayjs from "dayjs";
 const day: Dayjs = d.utc("2024-05-15T10:20:30Z");
 const other: Date = new Date(0);
 const values: (Dayjs | Date)[] = [day, other];
+const stamp = (value: Dayjs) => [value.toJSON(), value.toString(), \`\${value}\`, String(value), JSON.stringify({ value })];
 const alias = dayjs;
 const { utc, isDayjs } = dayjs;
 
@@ -275,8 +388,53 @@ console.log(
     values.map((value) => alias.isDayjs(value) || value instanceof alias),
     values.map((value) => isDayjs(value)),
     utc("2024-05-15T10:20:30Z").toISOString(),
+    stamp(d.utc().startOf("year")),
+    d.utc("2024-05-15T10:20:30Z").toJSON(),
+    JSON.stringify({ day, list: [d.utc("2024-05-15").toJSON()], text: \`\${day} \${d.utc().startOf("year").toString()}\` }),
   ])
 );
+import "./view";
+`,
+  // NOTE: As a React component reads its dates: props taken apart, hooks, lists.
+  "view.ts": `
+import d from "./date";
+import type { Dayjs } from "./lib/index";
+
+interface Props {
+  created: Dayjs;
+  rows: { at: Dayjs }[];
+  days: Dayjs[];
+}
+function useState<T>(initial: T): [T, (next: (previous: T) => T) => void] {
+  let value = initial;
+  return [value, (next) => void (value = next(value))];
+}
+function useRef<T>(current: T): { current: T } {
+  return { current };
+}
+function useMemo<T>(make: () => T): T {
+  return make();
+}
+
+const View = ({ created, rows, days: list }: Props) => {
+  const [selected, setSelected] = useState<Dayjs>(created);
+  setSelected((previous) => previous.add(1, "day"));
+  const anchor = useRef(d.utc().startOf("month"));
+  const end = useMemo(() => d.utc().endOf("year"));
+  return [
+    \`\${created}\`,
+    String(selected),
+    \`\${anchor.current}\`,
+    end.toString(),
+    rows.map(({ at }) => \`\${at}\`),
+    list.slice().map((each) => each.toJSON()),
+    [...list].map((each) => String(each)),
+    JSON.stringify({ created }),
+  ];
+};
+
+const at = d.utc().startOf("year");
+console.log(JSON.stringify(View({ created: at, rows: [{ at }], days: [at] })));
 `,
 };
 
@@ -391,7 +549,7 @@ describe("end to end, a TypeScript project with wrappers", () => {
       expect(readFileSync(`${migrated}${path}`, "utf8")).not.toMatch(/from "dayjs|TODO/);
     }
     // NOTE: The dates read from text, which the user checks.
-    const errors = ["main.ts(6): assignment", "main.ts(18): add", "main.ts(21): toISOString"];
+    const errors = ["main.ts(6): assignment", "main.ts(19): add", "main.ts(22): toISOString"];
     expect(compileAndRun(migrated, errors)).toBe(expected);
   }, 60_000);
 });

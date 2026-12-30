@@ -3,7 +3,7 @@ import { duration } from "yugajs/addons/duration";
 import { locales } from "yugajs/addons/locales";
 import { takePacks } from "../../shared/packs.js";
 import { decimalsOf } from "../locales/decimals.js";
-import { intlName } from "../locales/intl-name.js";
+import { cldrText, intlName, supportedTag } from "../locales/intl-name.js";
 
 // NOTE: `T` when it is `DurationTrim` words split by spaces or commas, else `DurationTrim` (a wrong
 // literal is an error), and any `string` for a wide `T`.
@@ -252,12 +252,16 @@ declare module "yugajs" {
            * }` is `"1 ms, 500 μs"`.
            *
            * @example
-           *   yuga.duration({ hours: 1, minutes: 30 }).toLocaleString({ style: "long" }); // "1 hour, 30 minutes"
-           *   yuga.duration(5400000).toLocaleString({ style: "digital" }); // "1:30:00"
+           *   yuga.duration({ hours: 1, minutes: 30 }).toLocaleString("en", { style: "long" }); // "1 hour, 30 minutes"
+           *   yuga.duration(5400000).toLocaleString("en", { style: "digital" }); // "1:30:00"
            *
+           * @param locales - The duration's locale by default.
            * @param options - `Intl.DurationFormat`'s, `style` is `"short"` by default.
            */
-          toLocaleString(options?: Intl.DurationFormatOptions): string;
+          toLocaleString(
+            locales?: Intl.LocalesArgument,
+            options?: Intl.DurationFormatOptions
+          ): string;
         };
       };
     }
@@ -333,11 +337,23 @@ const formatterOf = (
  */
 function toLocaleString(
   this: yugaType.Duration<"duration" | "locales">,
+  requested?: Intl.LocalesArgument,
   options?: Intl.DurationFormatOptions
 ): string {
   const factory = factoryOf(this);
   // NOTE: Not `localeName`, `null` when invalid: its invalid date is the locale's.
-  const name = (<yugaType.Duration & { readonly $locale: string }>this).$locale;
+  const own = (<yugaType.Duration & { readonly $locale: string }>this).$locale;
+  // NOTE: Of a list (or an `Intl.Locale`) the first one `Intl` has, as `Intl` itself picks, else
+  // the first. None for an empty list.
+  const asked =
+    requested === undefined || typeof requested === "string"
+      ? requested
+      : (supportedTag(requested, Intl.DurationFormat) ??
+        (<(string | Intl.Locale)[]>[]).concat(requested).map(String)[0]);
+  // NOTE: A locale asked for has its own pack's words when the factory has one by that name. The
+  // name is read as `locale(name)` reads it: a factory merges its packs into a locale when its name
+  // is first read, one not read yet would have no pack's words.
+  const name = asked === undefined ? own : (factory.$.localeName!(asked) ?? asked);
   const tag = factory.$.intlOf!(name);
   // NOTE: A name that isn't registered (`Yuga.create` with any name) has no pack's builder.
   const build = (<{ duration?: yugaType.DurationFormatter } | undefined>factory.locales[name])
@@ -349,18 +365,20 @@ function toLocaleString(
     // NOTE: Without `Intl.DurationFormat`, the largest units of `format`.
     if (!Intl.DurationFormat) return this.format();
 
-    // NOTE: Options `Intl` rejects are the default ones.
-    const formatter = formatterOf(tag, options) ?? formatterOf(tag)!;
+    // NOTE: Options `Intl` rejects are the default ones, a locale it rejects is the duration's.
+    const formatter =
+      formatterOf(tag, options) ??
+      formatterOf(tag) ??
+      formatterOf(factory.$.intlOf!(own), options)!;
 
     // NOTE: A pack's (`build`, CLDR's words, see `build.ts`), otherwise what the engine
-    // wrote, but Apple's data (Safari on macOS) wraps parts in isolates for numbering systems other
-    // than Latin, CLDR's text has none.
+    // wrote, but as CLDR writes it where Apple's data (Safari on macOS) differs (see `cldrText`).
     // NOTE: A numbering system the caller asked for (`-u-nu-` or the option) isn't a pack's default.
     const native = !!options?.numberingSystem || /-nu-/i.test(name);
     const text = (total: Temporal.Duration): string =>
       build
         ? decimalsOf(name, build(formatter, total, native), tag)
-        : formatter.format(total).replace(/[\u2068\u2069]/g, "");
+        : cldrText(formatter.format(total), tag);
 
     try {
       return text(this.toTemporal()!);
@@ -908,7 +926,7 @@ function format(
 type Id = "durationFormat" | "duration" | "locales";
 
 /**
- * Formats durations, `duration.toLocaleString(options)` with `Intl.DurationFormat` and
+ * Formats durations, `duration.toLocaleString(locales, options)` with `Intl.DurationFormat` and
  * `duration.format(template)` with moment-duration-format's templates. Installs the `duration`
  * addon.
  *

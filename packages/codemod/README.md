@@ -193,10 +193,71 @@ whole project at once.
 ## What it flags
 
 The TODOs link to the [parity page](https://yuga.igan.dev/about/dayjs-parity/). It finds, among
-others: the field calls above that it can't rewrite, `toString()`, `toISOString(true)`, `tz()` without a zone, `format("...q...")`, parsing with a
+others: the field calls above that it can't rewrite, text and JSON of a date it can't keep,
+`toISOString(true)`, `tz()` without a zone, `format("...q...")`, parsing with a
 format, adding a duration, `duration.format()`, negative or non-ISO durations, `weeks()`,
 `longDateFormat`, `updateLocale`, plugin configs, Day.js internals (`.$d`, `.$L`) and
 `require("dayjs")` (yugajs is ESM only).
+
+## Dates as text and JSON
+
+Day.js writes a date in UTC: `toJSON()` is `2024-05-15T14:00:00.000Z`, `toString()` is
+`Wed, 15 May 2024 14:00:00 GMT`. yugajs writes both as the local time with the offset and the zone,
+`2024-05-15T10:00:00-04:00[America/New_York]`. Where a file shows that a value is a date, the codemod
+keeps Day.js's result:
+
+| Day.js                               | yugajs                                                                                   |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `d.toJSON()`                         | `d.toISOString()`, or `d.or(null)?.toISOString() ?? null` for a date that may be invalid |
+| `d.toString()`, `d.toLocaleString()` | `d.toUTCString()`                                                                        |
+| `String(d)`, `` `${d}` ``            | `d.toUTCString()`                                                                        |
+| `JSON.stringify({ d })`              | `JSON.stringify({ d: … })`, as `toJSON()`                                                |
+
+`d + ""` is the number of milliseconds in both. A date that may be `null` or `undefined` gets a TODO.
+
+A value is rewritten when it is a date in every case the file shows:
+
+- A variable: all that is assigned to it is a date, wherever in the file. One declared without a
+  value, or a parameter with a date by default, may be something else, so its text gets a TODO.
+- A ternary, `||`, `??`, `&&`, a comma, `await`, `as`, `!`: every value it can give is a date.
+- An element of a list typed `Dayjs[]`, `Array<Dayjs>` or as a tuple, or written in place
+  (`[a, b].map(…)`): by index, `for…of`, the callbacks of `map`, `forEach`, `filter` and the like, or
+  destructuring. An element taken by index or destructuring may be missing, so its text gets a TODO.
+- An element of a list written without a type (`const all = [dayjs()]`), when all that is put into it
+  is a date and it is only read: by index, `length`, `for…of`, spread, a method that changes nothing
+  (`at`, `map`, `filter`, `find`, `some`, `reduce`, `includes`, `join`, `concat` and the like), `push`
+  and `unshift`, `String()`, `JSON.stringify()`, `dayjs.max()` and `min()`. A callback that takes the
+  list itself, or one whose parameters can't be seen, doesn't only read it. Returned, exported or used
+  in another way, its dates' text gets a TODO.
+- A function of the file, typed to return `Dayjs` or returning only dates.
+- A value destructured out of one that is typed (`({ at }: Props)`, `const { rows } = props`, the props
+  of a `React.FC<Props>`): the types are read in the file and in the run's modules it imports them
+  from.
+- React's `useState`, its setter's calls included, `useRef`'s `current` and `useMemo`. A state without
+  a type whose setter is passed on may be anything, so its text gets a TODO.
+- A copy of a list: `[...list]`, `slice()`, `Array.from(list)`.
+
+A value that is a date in some cases only, such as `x || dayjs()`, `dayjs.max(list)` or a variable
+also set to a text, keeps its call and gets a TODO.
+
+`textContent`, `innerText`, `innerHTML`, `outerHTML` and `"".concat()` are rewritten as a template
+literal is. `<time dateTime={…}>` gets a TODO: what Day.js wrote there depends on React's version.
+The dates of a `yuga` the file already imports from yugajs are left as they are, and the Day.js code
+of such a file uses the configured module's `yuga` under another name.
+
+Elsewhere the codemod can't tell whether a date becomes text: a template or `JSON.stringify` of a
+value it doesn't know, or a date handed to another function (`res.json({ at })`,
+`localStorage.setItem`), to a JSX attribute or to a property. The summary names each such file once,
+with no TODO per place: check the text of dates there. Such a date is now yugajs's text, which `new Date` doesn't read, and a server or a database column that takes only
+UTC (`Z`) refuses. To keep the old JSON everywhere, call `toISOString()` where the object is built, or
+give `JSON.stringify` a replacer:
+
+```ts
+JSON.stringify(data, function (this: Record<string, unknown>, key, value) {
+  const original = this[key];
+  return yuga.isYuga(original) ? (original.or(null)?.toISOString() ?? null) : value;
+});
+```
 
 ## Dates that may be invalid
 
@@ -230,7 +291,17 @@ ones need no check.
 
 - Check the code it didn't flag too. It reads patterns, not types: a method is flagged when the chain
   starts at `dayjs` or on a date your types name, so `d.toString()` or `d.tz()` on another variable
-  isn't.
+  isn't, and its text stays yugajs's.
+- Not followed: what a function of another file or a method returns, a property that isn't typed, the
+  result of `map`, a `Map`, a `Set` or a `Record`, a custom hook, what `.then` and generators hand
+  over, and rest parameters. The summary names a file that writes such a value in a template,
+  `String()`, `toString()`, `toJSON()`, `toLocaleString()` or `JSON.stringify`, not one that only
+  hands it on.
+- Not named either: a date in an object that is returned, exported or kept in a variable and handed on
+  later (`const o = { at: dayjs() }; res.json(o)`).
+- A `Dayjs` type is followed through modules of the run that re-export or alias it. Not through
+  `import("./date").Dayjs`, a generic type built from it (`Box<Dayjs>`), or, with plain jscodeshift, a
+  module it converted first.
 - With `advancedFormat`, `buddhistEra` or `localizedFormat`, Day.js's `format()` without a template
   ends a UTC date with `+00:00`; yuga prints `Z`. The module has a TODO for it.
 - `import dayjs = require("dayjs")` is flagged, not rewritten. Other re-exports from `dayjs` and a
@@ -246,8 +317,10 @@ npm install --save-dev @yugajs/codemod
 npx jscodeshift -t node_modules/@yugajs/codemod/dist/transform.js --parser=tsx --extensions=js,jsx,ts,tsx src
 ```
 
-This way no module is written: the imports come from `yugajs`, without any addon. Prefer
-`npx @yugajs/codemod`.
+This way no module is written: the imports come from `yugajs`, without any addon. Where the codemod
+would write a call that needs one, such as `toUTCString()` or `set()`, it leaves a TODO naming it. Your
+own calls that need one, such as `fromNow()`, stay without a TODO, and throw until you add the addon.
+Prefer `npx @yugajs/codemod`.
 
 <br>
 

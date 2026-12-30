@@ -370,7 +370,7 @@ declare module "yugajs" {
                 };
                 Duration: {
                     format<P extends number = DurationPrecision, T extends string = string>(template?: string | DurationFormatSettings<P, NoInfer<T>, Ids> | ((this: DurationFormatSettings<number, string, Ids>) => string), precision?: DurationFormatSettings<P>["precision"] | DurationFormatSettings<P, T, Ids>, settings?: DurationFormatSettings<P, T, Ids>): string;
-                    toLocaleString(options?: Intl.DurationFormatOptions): string;
+                    toLocaleString(locales?: Intl.LocalesArgument, options?: Intl.DurationFormatOptions): string;
                 };
             };
         }
@@ -474,6 +474,7 @@ declare module "yugajs" {
             toISOString(): string;
             toString(): string;
             toJSON(): string;
+            toLocaleString(locales?: Intl.LocalesArgument, options?: Intl.DurationFormatOptions): string;
             isValid(): this is Duration<Ids>;
             humanize(withSuffix?: boolean | HumanizeOptions): string;
             readonly localeName: string;
@@ -538,6 +539,7 @@ declare class Duration {
     toISOString(): string;
     toString(): string;
     toJSON(): string;
+    toLocaleString(tags?: Intl.LocalesArgument, options?: Intl.DurationFormatOptions): string;
     humanize(withSuffix?: boolean | yuga$1.HumanizeOptions): string;
     get localeName(): string;
     locale(preset: string): Duration;
@@ -1623,7 +1625,6 @@ declare module "yugajs" {
             zoneNames: {
                 Yuga: {
                     offsetName(type?: "short" | "long"): string;
-                    toString(): string;
                     toUTCString(): string;
                 };
             };
@@ -2214,11 +2215,12 @@ declare namespace yuga {
         toISOString(keepOffset?: boolean): string;
         toJSON(): string;
         toString(): string;
+        toLocaleString(locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions): string;
     }
     export type Yuga<Ids extends string = never> = YugaMembers<Ids> & Kinds<Ids, "Yuga"> & OpenMembers<Ids>;
     export namespace Yuga {
         export type Unchecked<Ids extends string = never> = OrInvalid<yuga.Yuga<Ids>, Invalid>;
-        export type Reason = "unreadable" | "out-of-range" | "unknown-zone";
+        export type Reason = "unreadable" | "out-of-range" | "unknown-zone" | "unknown-calendar";
         export interface Invalid extends InvalidValue<yuga.Yuga, Reason> {
         }
     }

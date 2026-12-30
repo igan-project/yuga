@@ -51,7 +51,7 @@ due.or(null)?.format("D MMMM") ?? "No date"; // or() gives the date, or your fal
 if (due.isValid()) {
   due.add(1, "day"); // a valid date from here on
 } else {
-  due.reason; // "unreadable", "unknown-zone" or "out-of-range"
+  due.reason; // "unreadable", "unknown-zone", "unknown-calendar" or "out-of-range"
 }
 
 yuga().add(1, "day"); // valid, no check needed

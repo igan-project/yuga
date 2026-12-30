@@ -427,7 +427,7 @@ day.monthBusinessWeeks();
 // @ts-expect-error -- yugajs/addons/duration.
 yuga.duration(1);
 // @ts-expect-error -- yugajs/addons/duration-format (and yugajs/addons/duration).
-yuga.duration(1).toLocaleString({ style: "long" });
+yuga.duration(1).toLocaleString(undefined, { style: "long" });
 // @ts-expect-error -- yugajs/addons/interval.
 yuga.interval("2024-05-15T10:00Z/PT2H");
 // @ts-expect-error -- yugajs/addons/min-max.
@@ -947,7 +947,9 @@ test("core types, a value that may be invalid", () => {
   if (read.isValid()) expectTypeOf(read).toEqualTypeOf<yuga.Yuga>();
   else {
     expectTypeOf(read).toEqualTypeOf<yuga.Yuga.Invalid>();
-    expectTypeOf(read.reason).toEqualTypeOf<"unreadable" | "out-of-range" | "unknown-zone">();
+    expectTypeOf(read.reason).toEqualTypeOf<
+      "unreadable" | "out-of-range" | "unknown-zone" | "unknown-calendar"
+    >();
     // @ts-expect-error -- read only.
     read.reason = "unreadable";
   }

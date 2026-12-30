@@ -335,6 +335,7 @@ export const describeSanity = (
         "toDate",
         "toISOString",
         "toJSON",
+        "toLocaleString",
         "toString",
         "toTemporal",
         "tz",
@@ -476,10 +477,13 @@ export const describeSanity = (
   describe("Serialization", () => {
     const value = "2024-05-15T10:20:30.040Z";
 
-    it("should serialize to JSON the same as Day.js", () => {
-      expect(JSON.stringify({ at: yuga(value) })).toBe(JSON.stringify({ at: dayjs(value) }));
-      expect(JSON.stringify({ at: yuga(value) })).toBe('{"at":"2024-05-15T10:20:30.040Z"}');
-      expect(JSON.stringify([yuga.tz(value, "Asia/Tokyo")])).toBe('["2024-05-15T10:20:30.040Z"]');
+    it("should serialize to JSON as Temporal does", () => {
+      expect(JSON.stringify({ at: yuga.utc(value) })).toBe(
+        '{"at":"2024-05-15T10:20:30.04+00:00[UTC]"}'
+      );
+      expect(JSON.stringify([yuga.tz(value, "Asia/Tokyo")])).toBe(
+        '["2024-05-15T19:20:30.04+09:00[Asia/Tokyo]"]'
+      );
       expect(JSON.stringify({ at: yuga(null) })).toBe(JSON.stringify({ at: dayjs(null) }));
       expect(JSON.stringify({ at: yuga(null) })).toBe('{"at":null}');
     });
@@ -539,11 +543,10 @@ export const describeSanity = (
 
         expect(instance.valueOf()).toBe(expected.valueOf());
         expect(instance.toISOString()).toBe(expected.toISOString());
-        expect(instance.toJSON()).toBe(expected.toJSON());
         expect(instance.toUTCString()).toBe(expected.toString());
         expect(instance.toUTCString()).toBe(date.toUTCString());
-        // NOTE: Intentional, the local string the same as `Date` (in the system's time zone).
-        expect(instance.toString()).toBe(date.toString());
+        // NOTE: Intentional, Temporal's text, not Day.js's UTC string.
+        expect(instance.toString()).toBe(instance.toTemporal().toString());
         expect((<typeof instance & yuga.Yuga<"conversions">>instance).unix()).toBe(expected.unix());
         expect(instance.toDate()).toEqual(expected.toDate());
       }
@@ -552,11 +555,7 @@ export const describeSanity = (
     it("should output strings in the instance's time zone", () => {
       const instance = yuga.tz("2024-05-15 10:20:30.040", "Asia/Kathmandu");
 
-      expect(instance.toString()).toBe("Wed May 15 2024 10:20:30 GMT+0545 (Nepal Time)");
-      // NOTE: Core's own `toString` has the offset where the name is.
-      expect(String(base.tz("2024-05-15 10:20:30.040", "Asia/Kathmandu"))).toBe(
-        "Wed May 15 2024 10:20:30 GMT+0545"
-      );
+      expect(instance.toString()).toBe("2024-05-15T10:20:30.04+05:45[Asia/Kathmandu]");
       expect(instance.toUTCString()).toBe("Wed, 15 May 2024 04:35:30 GMT");
       expect(instance.toISOString()).toBe("2024-05-15T04:35:30.040Z");
       expect(instance.format()).toBe("2024-05-15T10:20:30+05:45");

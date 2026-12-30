@@ -368,12 +368,9 @@ describe("Temporal", () => {
 
   describe("Display", () => {
     it("should format toString in the instance's time zone", () => {
-      expect(yuga("2024-05-15 06:00").toString()).toBe(new Date(2024, 4, 15, 6).toString());
-      expect(yuga(zoned).toString()).toBe(
-        "Wed May 15 2024 10:20:30 GMT+0900 (Japan Standard Time)"
-      );
+      expect(yuga(zoned).toString()).toBe("2024-05-15T10:20:30.04+09:00[Asia/Tokyo]");
       expect(new Yuga({ parsable: "2024-05-15T10:00:00Z", utc: true }).toString()).toBe(
-        "Wed May 15 2024 10:00:00 GMT+0000 (Coordinated Universal Time)"
+        "2024-05-15T10:00:00+00:00[UTC]"
       );
       expect(yuga(null).toString()).toBe("Invalid Date");
       expect(yuga("2024-05-15 06:00").get()).toBe(yuga("2024-05-15 06:00").toString());
@@ -385,56 +382,19 @@ describe("Temporal", () => {
 
     // NOTE: Shifted by the offset, these leave the range of `Date` (±8.64e15).
     it.each([
-      [-8.64e15, "UTC", "Tue Apr 20 -271821 00:00:00 GMT+0000", "-271821-04-20T00:00:00Z"],
-      [
-        -8.64e15,
-        "Asia/Tokyo",
-        "Tue Apr 20 -271821 09:18:59 GMT+0918",
-        "-271821-04-20T09:18:59+09:15",
-      ],
-      [
-        -8.64e15,
-        "America/New_York",
-        "Mon Apr 19 -271821 19:03:58 GMT-0456",
-        "-271821-04-19T19:03:58-05:00",
-      ],
-      [8.64e15, "UTC", "Sat Sep 13 275760 00:00:00 GMT+0000", "+275760-09-13T00:00:00Z"],
-      [
-        8.64e15,
-        "Asia/Tokyo",
-        "Sat Sep 13 275760 09:00:00 GMT+0900",
-        "+275760-09-13T09:00:00+09:00",
-      ],
-      [
-        8.64e15,
-        "America/New_York",
-        "Fri Sep 12 275760 20:00:00 GMT-0400",
-        "+275760-09-12T20:00:00-04:00",
-      ],
-    ])("should format the end of the range %d in %s", (epoch, zone, string, formatted) => {
+      [-8.64e15, "UTC", "-271821-04-20T00:00:00Z"],
+      [-8.64e15, "Asia/Tokyo", "-271821-04-20T09:18:59+09:15"],
+      [-8.64e15, "America/New_York", "-271821-04-19T19:03:58-05:00"],
+      [8.64e15, "UTC", "+275760-09-13T00:00:00Z"],
+      [8.64e15, "Asia/Tokyo", "+275760-09-13T09:00:00+09:00"],
+      [8.64e15, "America/New_York", "+275760-09-12T20:00:00-04:00"],
+    ])("should format the end of the range %d in %s", (epoch, zone, formatted) => {
       const instance = yuga.tz(epoch, zone);
 
-      expect(instance.toString()).toBe(`${string} (${instance.offsetName("long")})`);
+      expect(instance.toString()).toBe(instance.toTemporal().toString());
       expect(instance.format()).toBe(formatted);
       expect(instance.toISOString()).toBe(new Date(epoch).toISOString());
       expect(instance.toUTCString()).toBe(new Date(epoch).toUTCString());
-    });
-
-    it("should format toString the same as Date in the system's time zone", () => {
-      // NOTE: Years 0-999 and before year 1 are padded and signed, `Intl` and `Date` can name the
-      // time zone differently before standard time (local mean time).
-      for (const epoch of [
-        Date.UTC(-1, 0, 1, 12),
-        // NOTE: `Date.UTC` reads years 0-99 as 1900-1999.
-        new Date(Date.UTC(2000, 6, 4)).setUTCFullYear(50),
-        Date.UTC(999, 11, 31, 23),
-        Date.UTC(2024, 2, 10, 7),
-        Date.UTC(12_345, 4, 15),
-      ]) {
-        expect(yuga.tz(epoch, Temporal.Now.timeZoneId()).toString().split(" (")[0]).toBe(
-          new Date(epoch).toString().split(" (")[0]
-        );
-      }
     });
   });
 
@@ -1043,7 +1003,30 @@ describe("Fast paths", () => {
     for (const epoch of [...epochs, ...epochs.toReversed(), 864e5 - 1, 864e5, -864e5, -864e5 - 1]) {
       for (const instance of instancesOf(epoch)) {
         expect(instance.toISOString()).toBe(new Date(epoch).toISOString());
-        expect(instance.toJSON()).toBe(new Date(epoch).toISOString());
+        expect(instance.toJSON()).toBe(instance.toTemporal().toString());
+      }
+    }
+  });
+
+  // NOTE: Core writes the text of an ISO date itself, Temporal the text of the other calendars.
+  test.prop([
+    fc.integer({ min: -8.64e12, max: 8.64e12 }).map((seconds) => seconds * 1000),
+    fc.oneof(fc.integer({ min: 0, max: 999 }), fc.constant(0)),
+    fc.oneof(fc.integer({ min: 0, max: 999_999 }), fc.constant(0)),
+    fc.constantFrom(...zones, "-00:45", "+23:59", "Asia/Calcutta", "Etc/GMT+12"),
+  ])("should write toString as Temporal does", (seconds, milliseconds, nanoseconds, zone) => {
+    for (const epoch of [seconds, seconds / 1000, seconds / 2000 - 3e12]) {
+      const moment = Math.trunc(epoch) + milliseconds;
+
+      if (Math.abs(moment) <= 8.64e15) {
+        const instance = read(
+          (zone ? yuga(moment, { zone }) : yuga(moment)).add(
+            moment < 8.64e15 ? nanoseconds : 0,
+            "ns"
+          )
+        );
+
+        expect(instance.toString()).toBe(instance.toTemporal().toString());
       }
     }
   });
@@ -1101,48 +1084,19 @@ describe("Fast paths", () => {
     for (const instance of instancesOf(NaN)) expect(utcOffsetOf(instance)).toBeNaN();
   });
 
-  it("should format toString in time zones from the cached offset", () => {
+  it("should format toString in time zones as Temporal does", () => {
     for (const epoch of epochs) {
       for (const instance of instancesOf(epoch).filter(({ $z }) => $z)) {
         const zoned = Temporal.Instant.fromEpochMilliseconds(epoch).toZonedDateTimeISO(
           instance.timeZoneId
         );
-        // NOTE: From Temporal's fields, a `Date` shifted by the offset can leave its range.
-        const weekday = "MonTueWedThuFriSatSun".slice(zoned.dayOfWeek * 3 - 3, zoned.dayOfWeek * 3);
-        const month = "JanFebMarAprMayJunJulAugSepOctNovDec".slice(
-          zoned.month * 3 - 3,
-          zoned.month * 3
-        );
-        const date = String(zoned.day).padStart(2, "0");
-        const year = (zoned.year < 0 ? "-" : "") + String(Math.abs(zoned.year)).padStart(4, "0");
-        const time = zoned.toPlainTime().toString({ smallestUnit: "second" });
-        const name = new Intl.DateTimeFormat("en-US", {
-          timeZone: zoned.timeZoneId,
-          timeZoneName: "long",
-        })
-          .formatToParts(epoch)
-          .find(({ type }) => type === "timeZoneName")?.value;
 
-        expect(instance.toString()).toBe(
-          `${weekday} ${month} ${date} ${year} ${time} GMT${zoned.offset.slice(0, 6).replace(":", "")} (${name})`
-        );
+        expect(instance.toString()).toBe(zoned.toString());
       }
     }
     expect(yuga.tz(Date.UTC(1930, 5, 1, 12), "Africa/Monrovia").toString()).toBe(
-      "Sun Jun 01 1930 11:15:30 GMT-0044 (GMT-00:44:30)"
+      "1930-06-01T11:15:30-00:45[Africa/Monrovia]"
     );
-    // NOTE: The same as `Date` in the system's time zone (`TZ`, `YUGA_TZ` in the nightly run), the
-    // epochs are New York's DST transitions. The name is `Intl`'s, which `Date` can name otherwise
-    // (Casablanca's "GMT+00:00" in 2024 is its "Western European Standard Time").
-    for (const epoch of [Date.UTC(2024, 2, 10, 7), Date.UTC(2024, 10, 3, 6, 30), 0]) {
-      const name = new Intl.DateTimeFormat("en-US", { timeZoneName: "long" })
-        .formatToParts(epoch)
-        .find(({ type }) => type === "timeZoneName")?.value;
-
-      expect(yuga.tz(epoch, Temporal.Now.timeZoneId()).toString()).toBe(
-        `${new Date(epoch).toString().split(" (")[0]} (${name})`
-      );
-    }
     expect(yuga.tz(NaN, "Europe/Berlin").toString()).toBe("Invalid Date");
   });
 });
@@ -1151,25 +1105,20 @@ describe("Other calendars", () => {
   const zoned = Temporal.ZonedDateTime.from("2024-05-15T10:20:30.456[America/New_York]");
 
   it.each(["hebrew", "japanese", "persian"])(
-    "should read %s dates and date times as their ISO wall clock",
+    "should not read %s dates, date times and zoned ones without chronology",
     (calendar) => {
-      const date = zoned.toPlainDate().withCalendar(calendar);
-      const dateTime = zoned.toPlainDateTime().withCalendar(calendar);
+      for (const value of [
+        zoned.toPlainDate().withCalendar(calendar),
+        zoned.toPlainDateTime().withCalendar(calendar),
+        zoned.withCalendar(calendar),
+      ]) {
+        const instance = yuga(value, { utc: true });
 
-      expect(yuga(date, { utc: true }).toISOString()).toBe("2024-05-15T00:00:00.000Z");
-      expect(yuga(dateTime, { utc: true }).toISOString()).toBe("2024-05-15T10:20:30.456Z");
+        expect(instance.isValid()).toBe(false);
+        expect(Reflect.get(instance, "reason")).toBe("unknown-calendar");
+      }
     }
   );
-
-  it("should keep the ISO calendar for zoned date times of other calendars", () => {
-    const instance = yuga(zoned.withCalendar("hebrew"));
-
-    expect(instance.toTemporal().calendarId).toBe("iso8601");
-    expect(instance.toTemporal().equals(zoned)).toBe(true);
-    expect(instance.diff("2024-01-01", "M", { exact: true })).toBeCloseTo(
-      yuga(zoned).diff("2024-01-01", "M", { exact: true })
-    );
-  });
 
   it("should keep the sub-millisecond part of zoned date times", () => {
     const precise = zoned.add({ microseconds: 789, nanoseconds: 12 });
@@ -1264,7 +1213,7 @@ describe("Nanoseconds", () => {
     ["2024-12-31T23:59:60.5000001Z", "2024-12-31T23:59:59.5000001Z"],
   ])("should print %s as %s", (text, expected) => {
     expect(nano(text).toISOString()).toBe(expected);
-    expect(nano(text).toJSON()).toBe(expected);
+    expect(nano(text).toJSON()).toBe(nano(text).toTemporal().toString());
     expect(exact(nano(expected))).toBe(exact(nano(text)));
   });
 
@@ -1425,4 +1374,133 @@ describe("Nanoseconds", () => {
       }
     }
   );
+});
+
+const readText = (text: string, zone?: string) =>
+  <Types.Yuga>(<object>core(text, zone === undefined ? {} : { zone }));
+const reasonOf = (text: string) => Reflect.get(readText(text), "reason");
+
+describe("Text follows Temporal (#735)", () => {
+  const zones = [...Intl.supportedValuesOf("timeZone"), "UTC", "+05:30", "-03:00", "+14:00"];
+  const epochs = [
+    "1850-06-15T12:00:00Z",
+    "1900-01-01T00:00:00.1Z",
+    "1969-12-31T23:59:59.999999999Z",
+    "2024-05-15T10:20:30Z",
+    "-000001-03-01T10:20:30.000001Z",
+    "+012024-03-01T10:20:30.12345Z",
+    // NOTE: A day inside the range: at its very ends Temporal refuses its own text of some zones.
+    "-271821-04-22T00:00:00Z",
+    "+275760-09-11T00:00:00Z",
+  ].map((text) => Temporal.Instant.from(text).epochNanoseconds);
+
+  it("should write and read back every zone as Temporal does", () => {
+    for (const zone of zones) {
+      for (const epoch of epochs) {
+        const zoned = new Temporal.ZonedDateTime(epoch, zone);
+        const written = core(zoned);
+        const text = written.toString();
+        const back = readText(text);
+
+        expect(text).toBe(written.toTemporal().toString());
+        expect(written.toJSON()).toBe(text);
+        expect([text, back.isValid()]).toEqual([text, true]);
+        expect([text, back.toTemporal().epochNanoseconds]).toEqual([text, epoch]);
+        expect([text, back.timeZoneId]).toEqual([text, written.timeZoneId]);
+        expect(Temporal.ZonedDateTime.from(text).epochNanoseconds).toBe(epoch);
+      }
+    }
+  });
+
+  it.each([1, 12, 123, 1234, 12_345, 123_456, 1_234_567, 12_345_678, 123_456_789])(
+    "should read back the fraction %d",
+    (nanoseconds) => {
+      const zoned = Temporal.ZonedDateTime.from("2024-05-15T10:00[Europe/Paris]").add({
+        nanoseconds,
+      });
+      const back = readText(zoned.toString());
+
+      expect(back.toString()).toBe(zoned.toString());
+      expect(back.toTemporal().equals(zoned)).toBe(true);
+    }
+  );
+
+  it.each([
+    ["America/New_York", "2024-11-03T01:30:00"],
+    ["Europe/London", "2024-10-27T01:30:00"],
+    ["Australia/Lord_Howe", "2024-04-07T01:45:00"],
+  ])("should read back both passes of a repeated hour in %s", (zone, wall) => {
+    for (const disambiguation of ["earlier", "later"] as const) {
+      const zoned = Temporal.PlainDateTime.from(wall).toZonedDateTime(zone, { disambiguation });
+
+      expect(readText(zoned.toString()).valueOf()).toBe(zoned.epochMilliseconds);
+    }
+  });
+
+  it("should put the moment in a zone asked for", () => {
+    const date = readText("2024-05-15T10:00:00-04:00[America/New_York]", "Asia/Tokyo");
+
+    expect(date.toString()).toBe("2024-05-15T23:00:00+09:00[Asia/Tokyo]");
+  });
+
+  it.each([
+    "2024-05-15T10:00:00-04:00[America/New_York]",
+    "2024-05-15T10:00[America/New_York]",
+    "2024-05-15[Europe/Paris]",
+    "20240515T1000[Europe/Paris]",
+    "2024-05-15T10:00Z[America/New_York]",
+    "2024-05-15T10:00:00[!America/New_York]",
+    "2024-05-15T10:00:00[America/New_York][u-ca=iso8601]",
+    "2024-05-15T10:00:00[America/New_York][foo=bar]",
+    "2024-05-15T10:00:00[America/New_York][!foo=bar]",
+    "2024-05-15T10:00:00+05:00[America/New_York]",
+    "2024-05-15T10:00:00[America/New_York][Europe/Paris]",
+    "2024-05-15T10:00:00[America/New_York",
+    "2024-13-15T10:00:00[America/New_York]",
+    "2024-05-15T25:00:00[UTC]",
+    "-000000-05-15T10:00:00[UTC]",
+    "2024-05-15T10:00:00[]",
+    "nope[UTC]",
+    "[UTC]",
+    "2024-05-15T10:00:00Z[u-ca=iso8601]",
+  ])("should accept what Temporal accepts: %s", (text) => {
+    let zoned: Temporal.ZonedDateTime | undefined;
+
+    try {
+      zoned = Temporal.ZonedDateTime.from(text);
+    } catch {}
+
+    const date = readText(text);
+
+    expect(date.isValid()).toBe(!!zoned);
+    expect(date.valueOf()).toBe(zoned ? zoned.epochMilliseconds : Number.NaN);
+    expect(String(date)).toBe(zoned ? zoned.toString() : "Invalid Date");
+  });
+
+  it("should say why annotated text is invalid", () => {
+    expect(reasonOf("2024-05-15T10:00[No/Zone]")).toBe("unknown-zone");
+    expect(reasonOf("2024-05-15T10:00[UTC][u-ca=hebrew]")).toBe("unknown-calendar");
+    expect(reasonOf("2024-05-15T10:00+05:00[America/New_York]")).toBe("unreadable");
+  });
+
+  it("should print toLocaleString as Temporal, with spaces for narrow ones", () => {
+    const date = <Types.Yuga>(<object>core.tz("2024-05-15 10:00", "America/New_York"));
+    const zoned = date.toTemporal();
+
+    for (const [tags, options] of <const>[
+      ["en-US", undefined],
+      ["he-IL", { dateStyle: "full" }],
+      ["de", { hour: "2-digit" }],
+    ]) {
+      expect(date.toLocaleString(tags, options)).toBe(
+        zoned.toLocaleString(tags, options).replaceAll("\u202f", " ")
+      );
+    }
+
+    expect(date.toLocaleString()).toBe(date.toLocaleString("en"));
+    expect(date.toLocaleString("en", { timeZone: "Asia/Tokyo" })).toBe(date.toString());
+    expect(date.toLocaleString("not a locale!")).toBe(date.toString());
+    expect(<Types.Yuga>(<object>core(Number.NaN))).toHaveProperty("isValid");
+    expect((<Types.Yuga>(<object>core(Number.NaN))).toLocaleString("de")).toBe("Invalid Date");
+  });
 });

@@ -79,15 +79,15 @@ declare module "yugajs" {
            *
            * NOTE: Months are 1-based like the core's, `month` is the ordinal month of the year (the
            * Hebrew Adar I is 5 in a leap year) and `monthCode` names it. The time and the day of
-           * the week are the same in every calendar. These are ISO's: the weeks ( `weekOfYear`,
-           * `localeWeekYear`, the `W` and `w` tokens), `toPlainDate()`, `toTemporal()`,
-           * `toString()`, the default `format()` and the dates of the recurrences of
-           * `yugajs/addons/recurrence` (its rules recur in the ISO calendar, or in another one with
-           * `calendar`, RFC 7529), `diff(…, "year")` is whole months over 12 (the months are the
-           * calendar's), and `exact: true` (an option of `diff` that needs the `precise-diff`
-           * addon) counts ISO months. In the repeated hour of a fall back, setting a date keeps the
-           * earlier offset. A two-digit `YY` of a parsed format is read as a year of the ISO
-           * century (`"03"` is the year 2003 of the calendar), use `YYYY`.
+           * the week are the same in every calendar. `toTemporal()`, `toPlainDate()`, `toString()`
+           * and `toLocaleString()` keep the chronology. These are ISO's: the weeks ( `weekOfYear`,
+           * `localeWeekYear`, the `W` and `w` tokens), the default `format()` and the dates of the
+           * recurrences of `yugajs/addons/recurrence` (its rules recur in the ISO calendar, or in
+           * another one with `calendar`, RFC 7529), `diff(…, "year")` is whole months over 12 (the
+           * months are the calendar's), and `exact: true` (an option of `diff` that needs the
+           * `precise-diff` addon) counts ISO months. In the repeated hour of a fall back, setting a
+           * date keeps the earlier offset. A two-digit `YY` of a parsed format is read as a year of
+           * the ISO century (`"03"` is the year 2003 of the calendar), use `YYYY`.
            *
            * NOTE: Not `calendar(id)`: that is the calendar time of `yugajs/addons/calendar`
            * ("Tomorrow at 10:20 AM"), both addons can be installed together.
@@ -165,6 +165,12 @@ const canonicals = new Map<string, string>();
  * Whether the missing calendar of a limited `Temporal` was reported (see `canonical`).
  */
 let isWarned = false;
+
+/**
+ * The calendar a string names (`[u-ca=hebrew]`, not one read by a format), `undefined` without one.
+ */
+const annotation = ({ parsable, format }: yuga.Config): string | undefined =>
+  typeof parsable === "string" && !format ? /\[!?u-ca=([^\]]*)\]/i.exec(parsable)?.[1] : undefined;
 
 /**
  * The instance as a zoned date time in its calendar. It must be valid.
@@ -903,19 +909,37 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return id && factory.$.localeName!(<string>tag) ? id : "";
     };
-    const chronologyOf = ({
-      chronology: id,
-      locale,
-      parsable,
-    }: yuga.Config & { chronology?: yuga.Chronology }): string =>
-      canonical(id) || resolvedTag(locale) || (factory.isYuga(parsable) ? parsable.$k : hooks.id);
+    /**
+     * The calendar a parsable is in: an instance's, the one its text names, or a Temporal value's
+     * other than ISO's (a value in ISO's is read in the factory's chronology).
+     */
+    const ownCalendar = (config: yuga.Config): string => {
+      const { parsable } = config;
+
+      if (factory.isYuga(parsable)) return parsable.$k;
+
+      const id = (<Partial<Temporal.PlainDate> | null | undefined>parsable)?.calendarId;
+
+      return canonical(annotation(config) ?? (id === "iso8601" ? undefined : id)) || hooks.id;
+    };
+
+    const chronologyOf = (config: yuga.Config & { chronology?: yuga.Chronology }): string =>
+      canonical(config.chronology) || resolvedTag(config.locale) || ownCalendar(config);
 
     hooks.chronology = chronologyOf;
 
     // NOTE: Called when an instance is created, with the fields of the ISO calendar built first. An
     // instance parsed from a config gets the config's chronology first.
     hooks.fields = (instance, config) => {
-      if (config) (<Writable>instance).$k = chronologyOf(config);
+      if (config) {
+        const writable = <Writable>instance;
+        const named = annotation(config);
+
+        writable.$k = chronologyOf(config);
+
+        // NOTE: -3 is "unknown-calendar" (see `Yuga#reason`), an unknown time zone keeps its own.
+        if (writable.$n === -1 && named !== undefined && !canonical(named)) writable.$n = -3;
+      }
 
       const id = idOf(instance.$k);
 

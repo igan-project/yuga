@@ -10,7 +10,9 @@
 // spaces: the Hebrew calendar (Apple's and the GTK build's data have other month names, digits and
 // era text than CLDR's, Chromium's and Firefox's write Hebrew's own letters as Latin digits in `he`),
 // the era and day period names of the older ICU of the GTK build (and its missing locale data), a
-// day period that CLDR's range writes by the hour (Urdu) and Firefox's Greek era.
+// day period that CLDR's range writes by the hour (Urdu) and Firefox's Greek era. The same is what is
+// left of a date's `toLocaleString` (`to-locale-string`): the engine's own patterns, "at", hour digits
+// and names, which only a pack of its patterns would replace.
 import chromium from "./known/chromium.json" with { type: "json" };
 import firefox from "./known/firefox.json" with { type: "json" };
 import webkitLinux from "./known/webkit-linux.json" with { type: "json" };

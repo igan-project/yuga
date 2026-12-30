@@ -1,5 +1,6 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { locales } from "yugajs/addons/locales";
+import { cldrText, intlLocales } from "../locales/intl-name.js";
 import {
   relativeWords,
   wordsOptions,
@@ -347,6 +348,18 @@ declare module "yugajs" {
        * `toISOString()` (`JSON.stringify` gets `null` for an invalid duration).
        */
       toJSON(): string;
+      /**
+       * The duration in a locale's words, `Temporal.Duration#toLocaleString`
+       * (`Intl.DurationFormat`), "Invalid Duration" when invalid. `toISOString()` for a locale or
+       * options that are refused, and for parts `Temporal` can't hold (`{ days: 1.5 }`), which the
+       * duration-format addon balances.
+       *
+       * @example
+       *   yuga.duration({ hours: 1, minutes: 30 }).toLocaleString("de", { style: "long" });
+       *
+       * @param locales - The duration's locale by default.
+       */
+      toLocaleString(locales?: Intl.LocalesArgument, options?: Intl.DurationFormatOptions): string;
       /**
        * Whether the duration is valid: its input could be read and is finite. Only a value that may
        * be invalid needs the check (text, a unit from a `string` variable). An invalid duration has
@@ -995,6 +1008,19 @@ class Duration {
     // NOTE: `null` when invalid, which the type of an invalid duration doesn't show (the same for
     // `localeName`).
     return this.isValid() ? this.toISOString() : <never>null;
+  }
+
+  toLocaleString(tags?: Intl.LocalesArgument, options?: Intl.DurationFormatOptions): string {
+    if (!this.isValid()) return invalid;
+
+    try {
+      // NOTE: The names of the other text (`intlName`), the native digits in every engine.
+      const tag = intlLocales(tags ?? this.$f.$.intlOf!(this.$locale), Intl.DurationFormat);
+
+      return cldrText(this.toTemporal()!.toLocaleString(tag, options), String(tag));
+    } catch {
+      return this.toISOString();
+    }
   }
 
   humanize(withSuffix?: boolean | yugaType.HumanizeOptions): string {

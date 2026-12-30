@@ -162,7 +162,7 @@ export const localized: string[] = [
   day.locale("en-all").calendar(),
   day.locale("en-all").fromNow(),
   span.locale("en-all").humanize(true),
-  span.locale("en-all").toLocaleString({ style: "long" }),
+  span.locale("en-all").toLocaleString(undefined, { style: "long" }),
 ];
 
 // everything else still works together
