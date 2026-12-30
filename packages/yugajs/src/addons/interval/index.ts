@@ -616,7 +616,7 @@ const shift = (
   // instance itself. The rest is added as its duration, exact to the nanosecond.
   if (!fraction && !finer) return time === 0 ? instance : moved(instance, "add", time);
 
-  return moved(instance, "add", factoryOf(instance).duration(span));
+  return moved(instance, "add", <yugaType.Duration<Id>>factoryOf(instance).duration(span));
 };
 
 /**
@@ -809,8 +809,10 @@ class Interval {
     // NOTE: A millisecond is borrowed for negative ones, the parts have one sign.
     const borrow = ns < 0 ? 1 : 0;
 
-    return factoryOf(start).duration(
-      this.isValid() ? (ns ? { ms: ms - borrow, ns: ns + borrow * 1e6 } : { ms }) : NaN
+    return <yugaType.Duration<Id>>(
+      factoryOf(start).duration(
+        this.isValid() ? (ns ? { ms: ms - borrow, ns: ns + borrow * 1e6 } : { ms }) : NaN
+      )
     );
   }
 

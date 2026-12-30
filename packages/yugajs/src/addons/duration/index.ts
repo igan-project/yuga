@@ -61,8 +61,8 @@ declare module "yugajs" {
      * NOTE: Without the quarter and the date spellings (`quarters`, `q`, `date`, `D`), a duration
      * with one is `NaN` milliseconds at runtime, the same as Day.js (see `DurationUnit`).
      */
-    export type DurationObject = {
-      [K in yuga.Unit]?: number | undefined;
+    export type DurationObject<N extends number = number> = {
+      [K in yuga.Unit]?: N | undefined;
     };
 
     /**
@@ -264,9 +264,19 @@ declare module "yugajs" {
            * @example
            *   yuga.duration({ hours: 1, minutes: 30 }).asMinutes(); // 90
            */
-          duration(value?: DurationValue, unit?: yuga.Unit): Duration<Ids>;
+          duration(value?: Temporal.Duration | yuga.Duration): Duration<Ids>;
+          // NOTE: A number and an object apart, and not one `T`: an object written in the call keeps
+          // its excess property errors.
+          duration<const N extends number>(
+            value: N | undefined,
+            unit?: yuga.Unit
+          ): yugaType.Written<N, Duration<Ids>, yuga.Duration.Invalid>;
+          duration<const N extends number>(
+            value: DurationObject<N>
+          ): yugaType.Written<N, Duration<Ids>, yuga.Duration.Invalid>;
           /**
-           * Text may be no duration, so the result may be invalid.
+           * Text, and a `number` that isn't written in the code, may be no duration, so the result
+           * may be invalid.
            */
           duration(
             value?: DurationInput<Ids> | yuga.Duration.Invalid,

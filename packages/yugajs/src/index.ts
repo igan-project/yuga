@@ -1150,6 +1150,15 @@ declare namespace yuga {
   }
 
   /**
+   * `Valid` for an amount that is written in the code (`5`, a `const`, an object `as const`: `N` is
+   * its literal type), and `Valid | Invalid` for any `number`, which may be `NaN`. For creating a
+   * value from amounts (`yuga.duration`).
+   */
+  export type Written<N extends number, Valid, Invalid> = number extends N
+    ? Valid | Invalid
+    : Valid;
+
+  /**
    * A value that can't be used as a valid one: `isValid()`, `or()` and `reason`. At run time it has
    * every member of a valid value, and they give what they always gave.
    */
