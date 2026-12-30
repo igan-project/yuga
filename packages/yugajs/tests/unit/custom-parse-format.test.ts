@@ -840,3 +840,20 @@ describe("Reasons of custom-parse-format (#733)", () => {
       expect(Reflect.get(made, "reason")).toBe(reason);
   });
 });
+
+describe("The reason after more than 3 fraction digits", () => {
+  it("should be that of a format with 3", () => {
+    const factory = plain.with(customParseFormat);
+    const reasonOf = (fraction: string) =>
+      Reflect.get(
+        factory(
+          `2024-02-30 10:00:00.${fraction}`,
+          `YYYY-MM-DD HH:mm:ss.${"S".repeat(fraction.length)}`,
+          true
+        ),
+        "reason"
+      );
+
+    expect(reasonOf("123456")).toBe(reasonOf("123"));
+  });
+});
