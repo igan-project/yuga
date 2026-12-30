@@ -6,7 +6,7 @@ import { interval } from "yugajs/addons/interval";
 import fr from "yugajs/locale/recurrence/fr";
 import { locales } from "yugajs/addons/locales";
 import { recurrence } from "yugajs/addons/recurrence";
-import windows from "@/zones/windows.js";
+import windows from "yugajs/zones/windows";
 
 const yuga = base.with(duration, recurrence);
 
