@@ -32,13 +32,31 @@ import fr from "yugajs/locale/fr"; // the French packs, imported by the app
 // of Day.js's API are addons: `base.with(...)` makes a factory with the ones you use.
 const yuga = base.with(format);
 
-yuga("2024-01-31").or(yuga()).add(1, "month").format("dddd, MMMM D"); // "Thursday, February 29"
+yuga("2024-01-31").or(null)?.add(1, "month").format("dddd, MMMM D"); // "Thursday, February 29"
 yuga().tz("Asia/Tokyo").locale("fr").format("dddd D MMMM, HH:mm");
 
 // Factories are immutable too: these return a new factory (`locale` is synchronous, it takes the packs the app imports), nothing is set globally.
 const paris = yuga.locale(fr).tz.default("Europe/Paris");
-paris("2024-05-15T12:00Z").or(yuga()).format("dddd D MMMM, HH:mm"); // "mercredi 15 mai, 14:00"
+paris("2024-05-15T12:00Z").or(null)?.format("dddd D MMMM, HH:mm"); // "mercredi 15 mai, 14:00"
 ```
+
+Reading may fail, and TypeScript knows it: text, numbers and `Date`s give `Yuga | Yuga.Invalid`. Check before you use it.
+
+```ts
+const due = yuga(input); // input: string
+
+due.or(null)?.format("D MMMM") ?? "No date"; // or() gives the date, or your fallback
+
+if (due.isValid()) {
+  due.add(1, "day"); // a valid date from here on
+} else {
+  due.reason; // "unreadable", "unknown-zone" or "out-of-range"
+}
+
+yuga().add(1, "day"); // valid, no check needed
+```
+
+Type your own functions with `yuga.Yuga.Unchecked` (a date that may be invalid) and `yuga.Readable` (what `yuga()` takes), from `import type { yuga } from "yugajs"`. Durations, intervals and recurrence rules work the same way.
 
 [Try it in your browser](https://yuga.igan.dev/playground/), with every addon loaded.
 
@@ -63,19 +81,19 @@ const f = "YYYY-MM-DD HH:mm Z";
 
 // Add a day across the New York spring-forward (2024-03-10)
 dayjs.tz("2024-03-09 12:00", "America/New_York").add(1, "day").format(f); // "2024-03-10 12:00 -05:00" (that's 13:00 EDT)
-yuga.tz("2024-03-09 12:00", "America/New_York").or(yuga()).add(1, "day").format(f); // "2024-03-10 12:00 -04:00"
+yuga.tz("2024-03-09 12:00", "America/New_York").or(null)?.add(1, "day").format(f); // "2024-03-10 12:00 -04:00"
 
 // Add an hour across it
 dayjs.tz("2024-03-10 01:30", "America/New_York").add(1, "hour").format(f); // "2024-03-10 02:30 -05:00" (a time that doesn't exist)
-yuga.tz("2024-03-10 01:30", "America/New_York").or(yuga()).add(1, "hour").format(f); // "2024-03-10 03:30 -04:00"
+yuga.tz("2024-03-10 01:30", "America/New_York").or(null)?.add(1, "hour").format(f); // "2024-03-10 03:30 -04:00"
 
 // Convert a moment to a zone, then add a day
 dayjs("2024-03-10T06:30:00Z").tz("America/New_York").add(1, "day").format(f); // "2024-03-11 01:30 -05:00"
-yuga("2024-03-10T06:30:00Z").or(yuga()).tz("America/New_York").add(1, "day").format(f); // "2024-03-11 01:30 -04:00"
+yuga("2024-03-10T06:30:00Z").or(null)?.tz("America/New_York").add(1, "day").format(f); // "2024-03-11 01:30 -04:00"
 
 // Start of a day whose midnight doesn't exist (Sao Paulo, 2018-11-04)
 dayjs.tz("2018-11-04 12:00", "America/Sao_Paulo").startOf("day").format(f); // "2018-11-04 00:00 -03:00" (skipped by the clocks)
-yuga.tz("2018-11-04 12:00", "America/Sao_Paulo").or(yuga()).startOf("day").format(f); // "2018-11-04 01:00 -02:00"
+yuga.tz("2018-11-04 12:00", "America/Sao_Paulo").or(null)?.startOf("day").format(f); // "2018-11-04 01:00 -02:00"
 ```
 
 The rest of the differences, each on purpose, are on the [Day.js parity](https://yuga.igan.dev/about/dayjs-parity/) page.

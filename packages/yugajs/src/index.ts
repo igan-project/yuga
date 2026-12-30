@@ -1310,7 +1310,7 @@ declare namespace yuga {
      * number), is an invalid instance.
      *
      * @example
-     *   yuga("2024-01-31").or(yuga()).add(1, "month"); // 2024-02-29
+     *   yuga("2024-01-31").or(null)?.add(1, "month"); // 2024-02-29
      */
     add(value: number | bigint, unit?: Unit): Yuga<Ids>;
     /**
@@ -1325,7 +1325,7 @@ declare namespace yuga {
      * Subtracts an amount of a unit, `add` with the value negated.
      *
      * @example
-     *   yuga("2024-03-31").or(yuga()).subtract(1, "M"); // 2024-02-29
+     *   yuga("2024-03-31").or(null)?.subtract(1, "M"); // 2024-02-29
      */
     subtract(value: number | bigint, unit?: Unit): Yuga<Ids>;
     subtract<U extends string>(
@@ -1345,7 +1345,7 @@ declare namespace yuga {
      *
      * @example
      *   ```ts
-     *   yuga("2024-05-15T10:00:00Z").or(yuga()).tz("Asia/Tokyo").hour; // 19
+     *   yuga("2024-05-15T10:00:00Z").or(null)?.tz("Asia/Tokyo").hour; // 19
      *   ```
      *
      *   NOTE: An unknown time zone is an invalid instance (Day.js and Temporal throw a `RangeError`).
@@ -1692,8 +1692,8 @@ declare namespace yuga {
      *
      * @example
      *   ```ts
-     *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").or(yuga()).hour; // 10
-     *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").or(yuga()).utc().hour; // 1
+     *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").or(null)?.hour; // 10
+     *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").or(null)?.utc().hour; // 1
      *   ```
      *
      *   NOTE: An unknown time zone is an invalid instance (Day.js throws a `RangeError`), the same
@@ -1738,7 +1738,7 @@ declare namespace yuga {
        *
        * @example
        *   const tokyo = yuga.tz.default("Asia/Tokyo");
-       *   tokyo("2024-05-15").or(yuga()).format("Z"); // "+09:00"
+       *   tokyo("2024-05-15").or(null)?.format("Z"); // "+09:00"
        */
       default(zone: string | null): Factory<Ids>;
     };

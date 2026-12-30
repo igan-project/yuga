@@ -2,4 +2,39 @@
 "yugajs": minor
 ---
 
-**Breaking:** invalid values have a type of their own. Reading text, numbers, `Date`s and the rest gives a union such as `Yuga | Yuga.Invalid`, and only `isValid()`, `or()` and `reason` can be used until it's checked. Durations are read the same way, unless their amounts are written in the code. Valid values give valid values, unless a unit, a time zone or an offset comes from a `string` variable, `set` rejects values out of range, or `periods`, `parseZone`, `min`, `preciseDiff` or a format read text. A method that takes another date takes a valid one, or text as before. `or(fallback)` and `reason` (why a value is invalid) are new, `Yuga.Valid` and `Duration.Valid` are removed. What runs gives the same results.
+**Breaking:** invalid values have a type of their own, so TypeScript makes you check a value that was read before you use it. What runs gives the same results.
+
+```ts
+// Before
+yuga(input).add(1, "day");
+
+// After: `yuga(input)` is a `Yuga | Yuga.Invalid`
+yuga(input).or(null)?.add(1, "day");
+
+const date = yuga(input);
+if (date.isValid()) date.add(1, "day");
+else date.reason; // why
+```
+
+What may be invalid:
+
+- Text, numbers, `Date`s, `null`, objects and arrays read by `yuga()`, `utc`, `tz`, `unix` or a format.
+- `yuga.duration()` of text, or of an amount typed `number`. Amounts written in the code (`duration({ minutes: 5 })`, `as const`) give a `Duration`.
+- `yuga.interval()` and `yuga.recurrence()`, and their methods that can fail (`withStart`, `withEnd`, `rule.with`, `rule.cancel`, `rule.move`, `keepLocalTime` on an interval).
+- `periods`, `parseZone`, `min`, `max`, `median` and `preciseDiff` given text.
+- A unit, a time zone or an offset from a `string` variable, and `set` with `{ overflow: "reject" }`.
+
+`yuga()`, a valid value and a `Temporal` value give valid values. `date.add(n, "day")` stays valid. A method that takes another date takes a valid one, or text as before, never an unchecked value.
+
+New on dates, durations, intervals and rules:
+
+- `isValid()` narrows the type both ways.
+- `or(fallback)` gives the value, or the fallback (a valid value or `null`) when it's invalid.
+- `reason` says why an invalid value is invalid:
+  - date and rule: `"unreadable"`, `"unknown-zone"`, `"out-of-range"`
+  - duration: `"unreadable"`, `"out-of-range"`
+  - interval: those of a date, and `"end-before-start"`
+
+New type names: `yuga.Yuga.Invalid`, `yuga.Yuga.Unchecked` (valid or not), and the same for `Duration`, `Interval` and `Recurrence`; `yuga.Readable` and `yuga.Duration.Readable` (what reading takes); `yuga.Of<typeof factory>` (the types of your factory's values); `yuga.ValueClass` (for an addon with its own kind of value).
+
+`Yuga.Valid`, `Duration.Valid`, `Interval.Valid` and `Recurrence.Valid` are removed: `Yuga`, `Duration`, `Interval` and `Recurrence` are the valid values.

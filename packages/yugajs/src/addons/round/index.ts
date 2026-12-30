@@ -38,10 +38,10 @@ declare module "yugajs" {
            * `RangeError` there.
            *
            * @example
-           *   yuga("2024-05-15T10:07:30").or(yuga()).round("hour"); // 10:00
+           *   yuga("2024-05-15T10:07:30").or(null)?.round("hour"); // 10:00
            *
            * @example
-           *   yuga("2024-05-15T10:07:30").or(yuga()).round(15, "minute"); // 10:15
+           *   yuga("2024-05-15T10:07:30").or(null)?.round(15, "minute"); // 10:15
            *
            * @param direction - `"ceil"` is `ceil` and `"floor"` is `floor` (`moment-round`'s third
            *   argument).

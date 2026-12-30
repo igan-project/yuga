@@ -71,7 +71,7 @@ type Id = "localizedFormat" | "format" | "locales";
  * import { localizedFormat } from "yugajs/addons/localized-format";
  *
  * const yuga = base.with(localizedFormat);
- * yuga("2024-05-15T10:20").or(yuga()).format("LLL"); // "May 15, 2024 10:20 AM"
+ * yuga("2024-05-15T10:20").or(null)?.format("LLL"); // "May 15, 2024 10:20 AM"
  * ```
  */
 export const localizedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(

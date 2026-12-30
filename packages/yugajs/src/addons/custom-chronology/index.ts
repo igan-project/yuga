@@ -255,7 +255,7 @@ const firstOf = (calendar: CustomChronology, year: number) =>
  *     },
  *   },
  * });
- * fiscal("2024-08-12").or(yuga()).chronology("fiscal-445").format("YYYY-MM-DD");
+ * fiscal("2024-08-12").or(null)?.chronology("fiscal-445").format("YYYY-MM-DD");
  * ```
  *
  * The calendars are global, `yuga.define({ calendars })` registers one for every factory that has

@@ -34,7 +34,7 @@ declare module "yugajs" {
            * the option with that addon only.
            *
            * @example
-           *   yuga("2024-05-15").or(yuga()).diff("2024-01-31", "month", true); // 3.48…
+           *   yuga("2024-05-15").or(null)?.diff("2024-01-31", "month", true); // 3.48…
            *
            * @param options - `true` keeps the fraction (Day.js's `float`), see `DiffOptions`.
            */

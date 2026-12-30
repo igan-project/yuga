@@ -268,11 +268,22 @@ declare module "yugajs" {
            * A number is balanced into parts (`duration(90, "minutes")` is 1 hour 30 minutes), an
            * object or string keeps its parts as given (`duration({ minutes: 90 }).minutes` is 90).
            *
-           * NOTE: Passing a duration is a yugajs addition (Day.js gives `NaN`). An unknown unit, or
-           * a value that can't be read (text that isn't ISO 8601, a number that isn't one, an
-           * object with a key that isn't a unit, a `NaN` part), is an invalid duration (see
-           * `isValid`): `NaN` milliseconds, and `"Invalid Duration"` as its text. Day.js gives a
-           * zero duration for `duration("x")`, yugajs keeps a typo from becoming zero.
+           * Amounts written in the code give a `Duration`; an amount typed `number`, or text, gives
+           * `Duration | Duration.Invalid`. Keep an object of yours literal with `as const`.
+           *
+           * @example
+           *   ```ts
+           *   const step = { minutes: 15 } as const;
+           *
+           *   yuga.duration(step).asSeconds(); // 900
+           *   yuga.duration(text).or(null)?.humanize() ?? "No length"; // text: string
+           *   ```;
+           *
+           *   NOTE: Passing a duration is a yugajs addition (Day.js gives `NaN`). An unknown unit, or
+           *   a value that can't be read (text that isn't ISO 8601, a number that isn't one, an
+           *   object with a key that isn't a unit, a `NaN` part), is an invalid duration (see
+           *   `isValid`): `NaN` milliseconds, and `"Invalid Duration"` as its text. Day.js gives a
+           *   zero duration for `duration("x")`, yugajs keeps a typo from becoming zero.
            *
            * @example
            *   yuga.duration({ hours: 1, minutes: 30 }).asMinutes(); // 90

@@ -225,7 +225,7 @@ type Id = "localeData" | "format" | "locales";
  *
  * const data = yuga.with(localeData);
  * data.weekdays(true); // ["Sunday", …] (starting on the locale's first day)
- * data("2024-05-15").or(yuga()).locale("fr").localeData().months(); // ["janvier", …]
+ * data("2024-05-15").or(null)?.locale("fr").localeData().months(); // ["janvier", …]
  * ```
  */
 export const localeData: Addon<undefined, Id> = defineAddon<undefined, Id>(
