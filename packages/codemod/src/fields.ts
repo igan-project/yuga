@@ -110,6 +110,14 @@ export interface FieldsContext {
   isFactory: (path: ASTPath<Node>, name: string) => boolean;
   bindingOf: (path: ASTPath<Node>, name: string) => Loose;
   flag: (path: ASTPath<Node>, code: string, message: string) => void;
+  /**
+   * Day.js reads objects or arrays as dates here.
+   */
+  objectInput: boolean;
+  /**
+   * The identifiers that name a yuga the file had before the run.
+   */
+  ofYugajs: ReadonlySet<object>;
   change: () => void;
 }
 
@@ -149,6 +157,8 @@ export const rewriteFields = ({
   isFactory,
   bindingOf,
   flag,
+  objectInput,
+  ofYugajs,
   change,
 }: FieldsContext): void => {
   const literal = (value: number): Loose =>
@@ -172,6 +182,9 @@ export const rewriteFields = ({
       case "TSNonNullExpression":
       case "ParenthesizedExpression":
         return isDuration(path, node.expression, seen);
+      case "MemberExpression":
+      case "OptionalMemberExpression":
+        return !node.computed && durationNames.has(nameOf(node.property) ?? "");
       case "CallExpression":
       case "OptionalCallExpression": {
         const { callee } = node;
@@ -188,6 +201,9 @@ export const rewriteFields = ({
         );
       }
       case "Identifier": {
+        if (destructured.has(node.name)) {
+          return true;
+        }
         const binding = bindingOf(path, node.name);
         if (binding === undefined || seen.has(binding.node)) {
           return false;
@@ -209,28 +225,96 @@ export const rewriteFields = ({
     }
   };
 
+  // NOTE: The properties of the file that hold a duration, by name: `this.span`, `a.span`.
+  const durationNames = new Set<string>();
+  const destructured = new Set<string>();
+  root.find(j.Node).forEach((path) => {
+    const node: Loose = path.node;
+    let held: string | undefined;
+    if (node.type === "TSPropertySignature") {
+      const type = node.typeAnnotation?.typeAnnotation?.typeName;
+      held = (type?.right ?? type)?.name === "Duration" ? nameOf(node.key) : undefined;
+    } else if (/^(ClassProperty|PropertyDefinition|ObjectProperty|Property)$/.test(node.type)) {
+      const type = node.typeAnnotation?.typeAnnotation?.typeName;
+      held =
+        (type?.right ?? type)?.name === "Duration" ||
+        (node.value && isDuration(path as ASTPath<Node>, node.value))
+          ? nameOf(node.key)
+          : undefined;
+    } else if (node.type === "AssignmentExpression" && isMember(node.left)) {
+      held = isDuration(path as ASTPath<Node>, node.right) ? nameOf(node.left.property) : undefined;
+    }
+    if (held !== undefined) {
+      durationNames.add(held);
+    }
+  });
+  root.find(j.ObjectPattern).forEach(({ node }) => {
+    for (const property of node.properties as Loose[]) {
+      const local = nameOf(property.value);
+      if (local !== undefined && durationNames.has(nameOf(property.key) ?? "")) {
+        destructured.add(local);
+      }
+    }
+  });
+
+  /**
+   * Whether `node` is a chain of a yuga the file had before the run.
+   */
+  const isYugajs = (path: ASTPath<Node>, node: Loose, seen = new Set<object>()): boolean => {
+    let current = node;
+    while (current.object ?? current.callee ?? current.expression) {
+      current = current.object ?? current.callee ?? current.expression;
+    }
+    if (ofYugajs.has(current)) {
+      return true;
+    }
+    if (current.type !== "Identifier") {
+      return false;
+    }
+    const binding = bindingOf(path, current.name);
+    const declarator = binding?.parent?.node;
+    if (
+      declarator?.type !== "VariableDeclarator" ||
+      declarator.init == null ||
+      seen.has(binding.node)
+    ) {
+      return false;
+    }
+    seen.add(binding.node);
+    return isYugajs(binding.parent, declarator.init, seen);
+  };
+
+  /**
+   * Whether the statement of `path` already has a TODO: a second run adds no other.
+   */
+  const noted = (path: ASTPath<Node>): boolean => {
+    for (let up: ASTPath<Node> | null = path; up !== null; up = up.parent) {
+      if ((up.node as Loose).comments?.some((each: Loose) => each.value.includes("TODO(yuga)"))) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   const onFactory = (path: ASTPath<Node>, node: Loose): boolean =>
     node.type === "Identifier" && isFactory(path, node.name);
 
   /**
-   * Whether `node` starts at something imported from a package: `z.date()` is not a date's.
+   * Whether `node` starts at a library with methods of these names: `z.date()` is not a date's.
    */
   const fromPackage = (node: Loose): boolean => {
     let current = node;
     while (current.object ?? current.callee) {
       current = current.object ?? current.callee;
     }
-    if (current.type !== "Identifier") {
-      return false;
-    }
     return root
       .find(j.ImportDeclaration)
       .nodes()
       .some(
         (declaration: Loose) =>
-          /^(?![./~#]|@\/)/.test(String(declaration.source.value)) &&
-          !String(declaration.source.value).startsWith("yugajs") &&
-          declaration.specifiers?.some((item: Loose) => item.local.name === current.name)
+          /^(zod|yup|joi|@hapi\/joi|valibot|superstruct|faker|@faker-js\/faker)(\/|$)/.test(
+            String(declaration.source.value)
+          ) && declaration.specifiers?.some((item: Loose) => item.local.name === nameOf(current))
       );
   };
 
@@ -448,9 +532,7 @@ export const rewriteFields = ({
    */
   const day = (path: ASTPath<Node>, value: Loose, inMonth?: number, year?: number): void => {
     const last =
-      inMonth === undefined
-        ? 28
-        : new Date(Date.UTC(year ?? 2023, inMonth + 1, 0)).getUTCDate();
+      inMonth === undefined ? 28 : new Date(Date.UTC(year ?? 2023, inMonth + 1, 0)).getUTCDate();
     const number = known(path, value);
     const fits =
       number === undefined
@@ -565,23 +647,202 @@ export const rewriteFields = ({
     }
   };
 
+  /**
+   * The arguments of a call that Day.js reads as dates.
+   */
+  const inputsOf = (path: ASTPath<Node>): number[] => {
+    const { callee } = path.node as Loose;
+    if (callee.type === "Identifier") {
+      return isFactory(path, callee.name) ? [0] : [];
+    }
+    if (!isMember(callee) || callee.computed) {
+      return [];
+    }
+    const method = nameOf(callee.property) ?? "";
+    if (onFactory(path, callee.object)) {
+      return method === "utc" || method === "tz" ? [0] : [];
+    }
+    if (!isDate(path, callee.object) || isDuration(path, callee.object)) {
+      return [];
+    }
+    if (method === "isBetween") {
+      return [0, 1];
+    }
+    return /^(isSame|isBefore|isAfter|isSameOrBefore|isSameOrAfter|diff|from|to)$/.test(method)
+      ? [0]
+      : [];
+  };
+
+  /**
+   * Whether `path` is read as a date and as nothing else.
+   */
+  const isInput = (path: ASTPath<Node>): boolean => {
+    let current = path;
+    while (/^(Conditional|Logical|TSAs|TSNonNull)/.test((current.parent.node as Loose).type)) {
+      current = current.parent;
+    }
+    const parent: Loose = current.parent.node;
+    if (!String(parent.type).endsWith("CallExpression")) {
+      return false;
+    }
+    const at = parent.arguments.indexOf(current.node);
+    return inputsOf(current.parent).includes(at);
+  };
+
+  // NOTE: The types that are no object and no array.
+  const isScalarType = (type: Loose): boolean =>
+    /^TS(String|Number|Null|Undefined)Keyword$|^TSLiteralType$/.test(type.type) ||
+    (type.type === "TSUnionType" && type.types.every(isScalarType)) ||
+    (type.type === "TSTypeReference" &&
+      /^(Date|Dayjs|Yuga)$/.test((type.typeName.right ?? type.typeName).name));
+
+  const isScalar = (path: ASTPath<Node>, node: Loose): boolean =>
+    /Literal$|^(BinaryExpression|UnaryExpression)$/.test(node.type) ||
+    nameOf(node) === "undefined" ||
+    (node.type === "NewExpression" && nameOf(node.callee) === "Date") ||
+    (node.type === "CallExpression" &&
+      (/^(String|Number|parseInt|parseFloat)$/.test(nameOf(node.callee) ?? "") ||
+        /^(now|getTime|valueOf|toISOString|toString|toJSON|format|trim|join|unix)$/.test(
+          nameOf(node.callee.property) ?? ""
+        ))) ||
+    isDate(path, node);
+
+  const builtAway = (path: ASTPath<Node>): void =>
+    flag(
+      path,
+      "field-input",
+      "Day.js reads an object or array with months from 0, yugajs with months from 1: if this can be one, count its month from 1."
+    );
+
+  // The objects and arrays already in yugajs's numbers.
+  const converted = new WeakSet<object>();
+
+  /**
+   * Rewrites what `value`, read as a date by the call at `path`, is made of, or flags it.
+   */
+  const input = (path: ASTPath<Node>, value: Loose, seen = new Set<object>()): void => {
+    if (converted.has(value)) {
+      return;
+    }
+    switch (value.type) {
+      case "ObjectExpression":
+        converted.add(value);
+        keys(path, value, "input");
+        return;
+      case "ArrayExpression":
+        converted.add(value);
+        items(path, value);
+        return;
+      case "ConditionalExpression":
+        input(path, value.consequent, seen);
+        input(path, value.alternate, seen);
+        return;
+      case "LogicalExpression":
+        input(path, value.left, seen);
+        input(path, value.right, seen);
+        return;
+      case "TSAsExpression":
+      case "TSNonNullExpression":
+      case "ParenthesizedExpression":
+        input(path, value.expression, seen);
+        return;
+      case "SpreadElement":
+        builtAway(path);
+        return;
+      case "Identifier":
+        break;
+      default:
+        return;
+    }
+    const binding = bindingOf(path, value.name);
+    if (binding === undefined || seen.has(binding.node)) {
+      return;
+    }
+    seen.add(binding.node);
+    const declarator = binding.parent?.node;
+    const type = binding.node.typeAnnotation?.typeAnnotation;
+    if (type !== undefined && type !== null && isScalarType(type)) {
+      return;
+    }
+    if (
+      declarator?.type === "VariableDeclarator" &&
+      declarator.id === binding.node &&
+      declarator.init != null &&
+      binding.parent.parent.node.kind === "const"
+    ) {
+      let init = declarator.init;
+      while (init.type === "TSAsExpression") {
+        init = init.expression;
+      }
+      if (/^(Object|Array|Conditional|Logical)Expression$/.test(init.type)) {
+        const onlyInput = root
+          .find(j.Identifier, { name: value.name })
+          .paths()
+          .every(
+            (other: Loose) =>
+              other.node === binding.node ||
+              bindingOf(other, value.name)?.node !== binding.node ||
+              isInput(other)
+          );
+        if (onlyInput) {
+          input(binding.parent, init, seen);
+        } else {
+          builtAway(path);
+        }
+        return;
+      }
+      if (init.type === "Identifier") {
+        input(binding.parent, init, seen);
+        return;
+      }
+      if (objectInput && !isScalar(binding.parent, init)) {
+        builtAway(path);
+      }
+      return;
+    }
+    const byDefault: Loose = binding.parent?.node;
+    if (
+      objectInput &&
+      !(byDefault?.type === "AssignmentPattern" && isScalar(binding.parent, byDefault.right))
+    ) {
+      builtAway(path);
+    }
+  };
+
   const calls = root.find(j.CallExpression).paths().toReversed();
   for (const path of calls) {
     const node: Loose = path.node;
     const { callee, arguments: args } = node;
     const [first] = args;
 
-    // The factory's object and array input.
-    if (
-      (callee.type === "Identifier" && isFactory(path, callee.name)) ||
-      (isMember(callee) && nameOf(callee.property) === "utc" && onFactory(path, callee.object))
-    ) {
-      if (first?.type === "ObjectExpression") {
-        keys(path, first, "input");
-      } else if (first?.type === "ArrayExpression") {
-        items(path, first);
+    if (isYugajs(path, callee)) {
+      // NOTE: A getter called on it is Day.js's still, in a file that follows a converted module.
+      const name = isMember(callee) ? (nameOf(callee.property) ?? "") : "";
+      if (Object.hasOwn(fields, name) && args.length === 0 && !noted(path)) {
+        flag(
+          path,
+          "field-unconverted",
+          `${name}() is the property ${fields[name]!.property} in yugajs.`
+        );
       }
       continue;
+    }
+
+    for (const at of inputsOf(path)) {
+      if (args[at] !== undefined) {
+        input(path, args[at]);
+      }
+    }
+    if (
+      isMember(callee) &&
+      /^(max|min)$/.test(nameOf(callee.property) ?? "") &&
+      onFactory(path, callee.object)
+    ) {
+      for (const item of args.flatMap((arg: Loose) => arg.elements ?? [arg])) {
+        if (item?.type === "ObjectExpression") {
+          input(path, item);
+        }
+      }
     }
     if (!isMember(callee) || callee.computed || onFactory(path, callee.object)) {
       continue;
@@ -591,6 +852,15 @@ export const rewriteFields = ({
     const spread = args.some((item: Loose) => item.type === "SpreadElement");
     const optional =
       node.type === "OptionalCallExpression" || callee.type === "OptionalMemberExpression";
+
+    if ((method === "weeks" || method === "isoWeeks") && !isDuration(path, object)) {
+      flag(
+        path,
+        "weeks-plural",
+        "weeks() and isoWeeks() are plural getters, yuga has none: use localeWeek and weekOfYear."
+      );
+      continue;
+    }
 
     if (isDuration(path, object)) {
       const unit = textOf(first);
@@ -632,12 +902,16 @@ export const rewriteFields = ({
       const unit = textOf(first);
       const known = unit === undefined ? undefined : unitOf(unit);
       if (!dated) {
-        if ((known === "month" || known === "day") && !fromPackage(object)) {
-          flag(
-            path,
-            "field-unknown",
-            `if this is a date: "${unit}" ${known === "month" ? "counts from 1 in yugajs, from 0 in Day.js" : "is the day of the month in yugajs, the weekday in Day.js"}.`
-          );
+        const differs =
+          known === "month"
+            ? "counts from 1 in yugajs, from 0 in Day.js"
+            : known === "day"
+              ? "is the day of the month in yugajs, the weekday in Day.js"
+              : known === "date"
+                ? 'is no unit of get() and set() in yugajs, use "day"'
+                : undefined;
+        if (differs !== undefined && !fromPackage(object)) {
+          flag(path, "field-unknown", `if this is a date: "${unit}" ${differs}.`);
         }
         continue;
       }

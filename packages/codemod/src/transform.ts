@@ -116,9 +116,16 @@ const localeSource = /^dayjs\/(?:esm\/)?locale\/[\w-]+(?:\.js)?$/;
 export interface Usage {
   advancedFormat: boolean;
   otherLocales: boolean;
+  /**
+   * Day.js reads objects or arrays as dates.
+   */
+  objectInput: boolean;
 }
 
 export const usageOf = (sources: string[]): Usage => ({
+  objectInput: sources.some((source) =>
+    /plugin\/(?:objectSupport|arraySupport)\b|\{[^}]*\binputs\b[^}]*\} from ["']yugajs/.test(source)
+  ),
   // NOTE: The plugin, or its addon in a module an earlier run wrote. A comment naming it isn't one.
   advancedFormat: sources.some((source) =>
     /plugin\/advancedFormat\b|\{[^}]*\badvancedFormat\b[^}]*\} from ["']yugajs/.test(source)
@@ -723,6 +730,31 @@ export default function transform(
       }
     };
     root.find(j.TSQualifiedName).forEach(qualified);
+  }
+
+  // The uses of a yuga that was there before the run: what hangs on them is yugajs's already.
+  const ofYugajs = new Set<object>();
+  {
+    const passesYuga = (source: string | undefined): boolean =>
+      source !== undefined &&
+      (source === "yugajs" || source === yugaSource || locals.get(source)?.converted === true);
+    const names = new Set<string>();
+    root.find(j.ImportDeclaration).forEach(({ node }) => {
+      if (passesYuga(String(node.source.value))) {
+        for (const item of node.specifiers ?? []) {
+          const local = idName(item.local);
+          const imported = item.type === "ImportSpecifier" ? idName(item.imported) : "yuga";
+          if (local !== undefined && imported === "yuga" && !dayjsLocals.has(local)) {
+            names.add(local);
+          }
+        }
+      }
+    });
+    root.find(j.Identifier).forEach(({ node }) => {
+      if (names.has(node.name)) {
+        ofYugajs.add(node);
+      }
+    });
   }
 
   // --- 4. Rename `dayjs` to `yuga` ------------------------------------------------------------
@@ -2353,12 +2385,6 @@ export default function transform(
           "offsetName() is the name in the instance's zone ('UTC' for UTC) and throws a RangeError when invalid."
         );
       }
-      if (method === "weeks" || method === "isoWeeks") {
-        on(
-          "weeks-plural",
-          "weeks() and isoWeeks() are plural getters, yuga has none: use localeWeek and weekOfYear."
-        );
-      }
       if (method === "longDateFormat") {
         on(
           "long-date-format",
@@ -2478,14 +2504,15 @@ export default function transform(
 
   // Fields are properties in yugajs. Not through a module an earlier run converted: its calls are
   // yugajs's already.
-  const unconverted = [...locals.values()].some((module) => !module.converted);
-  if (dayjsLocal !== undefined || typeImports.size > 0 || (wrapped.size > 0 && unconverted)) {
+  if (dayjsLocal !== undefined || typeImports.size > 0 || wrapped.size > 0) {
     rewriteFields({
       j,
       root,
       isDate: (path, node) => isDate(path, node),
       isFactory,
       bindingOf,
+      objectInput: usage.objectInput,
+      ofYugajs,
       flag: (path, code, message) => flag(path, code, message, diffs),
       change: () => {
         changed = true;
