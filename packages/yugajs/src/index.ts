@@ -37,10 +37,23 @@ let isoDay = NaN;
 let isoDate = "";
 
 /**
- * The minutes of the last offset `toISOString(true)` wrote, and its `+02:00`.
+ * The minutes of the last offset `toISOString(true)` or `toString` wrote, and its `+02:00`.
  */
 let isoOffsetMinutes = NaN;
 let isoOffset = "";
+
+/**
+ * The `+02:00` of an offset in whole minutes.
+ */
+const offsetText = (minutes: number): string => {
+  // NOTE: perf, the offset of the last call is cached, the same as the day.
+  if (minutes !== isoOffsetMinutes) {
+    isoOffsetMinutes = minutes;
+    isoOffset = offsetString(minutes, ":");
+  }
+
+  return isoOffset;
+};
 
 /**
  * The minutes since the Unix Epoch of the last `toISOString`, and its `YYYY-MM-DDTHH:mm:`.
@@ -752,14 +765,8 @@ export class Yuga {
     if (keepOffset && this.$v) {
       const minutes = Math.trunc(secondsOf(this) / 60);
 
-      // NOTE: perf, the offset of the last call is cached, the same as the day.
-      if (minutes !== isoOffsetMinutes) {
-        isoOffsetMinutes = minutes;
-        isoOffset = offsetString(minutes, ":");
-      }
-
       epoch += minutes * 6e4;
-      offset = isoOffset;
+      offset = offsetText(minutes);
     }
 
     return utcString(epoch, finer(this, offset));
@@ -776,8 +783,19 @@ export class Yuga {
    * @internal
    */
   toString(): string {
-    // NOTE: Temporal's, with the offset, the time zone and the calendar, so it reads back.
-    return this.$v ? this.toTemporal().toString() : "Invalid Date";
+    if (!this.$v) return "Invalid Date";
+    // NOTE: Temporal's text, with the offset, the time zone and the calendar, so it reads back.
+    // Temporal writes the calendars (and knows which of them it has), ISO's is written here: 4 times
+    // as fast.
+    if (this.$k !== "iso8601") return this.toTemporal().toString();
+
+    const seconds = secondsOf(this);
+    // NOTE: The fraction without trailing zeros, none at all for a whole second.
+    const wall = utcString(this.$e + seconds * 1e3, pad(this.$n, 6)).replace(/\.?0+$/, "");
+    // NOTE: An offset with seconds is rounded to the nearest minute, a half away from zero.
+    const minutes = Math.sign(seconds) * Math.round(Math.abs(seconds) / 60);
+
+    return `${wall}${offsetText(minutes)}[${this.$z ?? systemZoneId(this.$e)}]`;
   }
 }
 

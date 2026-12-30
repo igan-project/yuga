@@ -1008,6 +1008,29 @@ describe("Fast paths", () => {
     }
   });
 
+  // NOTE: Core writes the text of an ISO date itself, Temporal the text of the other calendars.
+  test.prop([
+    fc.integer({ min: -8.64e12, max: 8.64e12 }).map((seconds) => seconds * 1000),
+    fc.oneof(fc.integer({ min: 0, max: 999 }), fc.constant(0)),
+    fc.oneof(fc.integer({ min: 0, max: 999_999 }), fc.constant(0)),
+    fc.constantFrom(...zones, "-00:45", "+23:59", "Asia/Calcutta", "Etc/GMT+12"),
+  ])("should write toString as Temporal does", (seconds, milliseconds, nanoseconds, zone) => {
+    for (const epoch of [seconds, seconds / 1000, seconds / 2000 - 3e12]) {
+      const moment = Math.trunc(epoch) + milliseconds;
+
+      if (Math.abs(moment) <= 8.64e15) {
+        const instance = read(
+          (zone ? yuga(moment, { zone }) : yuga(moment)).add(
+            moment < 8.64e15 ? nanoseconds : 0,
+            "ns"
+          )
+        );
+
+        expect(instance.toString()).toBe(instance.toTemporal().toString());
+      }
+    }
+  });
+
   it("should write toISOString of invalid instances as Invalid Date (Date throws)", () => {
     for (const instance of instancesOf(NaN)) {
       expect(instance.toISOString()).toBe("Invalid Date");
