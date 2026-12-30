@@ -2793,3 +2793,26 @@ describe("dates held by React's hooks", () => {
     expect(reports).toEqual([]);
   });
 });
+
+describe("a var is seen beyond its block", () => {
+  const header = `import dayjs from "dayjs";\n`;
+
+  test.each([
+    ["set only in a condition", "if (x) {\n  var d = dayjs();\n}\nf(`${d}`);"],
+    ["read above its value", "f(`${d}`);\nvar d = dayjs();"],
+    ["read after a loop", "for (const x of xs) {\n  var d = dayjs();\n}\nf(`${d}`);"],
+  ])("%s gets a TODO", (_, body) => {
+    const { output, reports } = run(`${header}${body}\n`);
+    expect(output).toContain("f(`${d}`);");
+    expect(reports).toHaveLength(1);
+  });
+
+  test.each([
+    ["in its block", "if (x) {\n  var d = dayjs();\n  f(`${d}`);\n}"],
+    ["below it", "var d = dayjs();\nif (x) f(`${d}`);"],
+  ])("read %s it is a date", (_, body) => {
+    const { output, reports } = run(`${header}${body}\n`);
+    expect(output).toContain("f(`${d.toUTCString()}`);");
+    expect(reports).toEqual([]);
+  });
+});

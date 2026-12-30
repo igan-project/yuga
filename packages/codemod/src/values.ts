@@ -118,6 +118,10 @@ interface Declaration {
    * What a type says of the name: its own annotation, or what it takes out of a typed value.
    */
   type?: (seen: Set<object>) => Shape | undefined;
+  /**
+   * Of a `var`, seen in the whole function: the block it is written in and where it ends there.
+   */
+  hoisted?: { block: object; end: number };
 }
 
 // NOTE: The node that scopes a declaration at `path`: `var` (`hoisted`) goes up to its function.
@@ -395,6 +399,9 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
             declaration.sources.length === 0 && name === id && declarator.init
               ? { path: at, node: () => declarator.init }
               : undefined;
+          if (node.kind === "var" && !over) {
+            declaration.hoisted = { block: scopeOf(path.parent, false), end: node.end };
+          }
           declaration.sources.push(each);
           if (declarator.init && plain) {
             declaration.written.push(each);
@@ -715,7 +722,24 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
       cycles++;
       return none;
     }
-    return valueOf(declaration, loose, seen);
+    const value = valueOf(declaration, loose, seen);
+    return early(path, declaration) ? { ...value, nullish: true } : value;
+  };
+
+  /**
+   * Whether a `var` may be read at `path` before it has its value: outside its block, or above it.
+   */
+  const early = (path: ASTPath<Node>, { hoisted }: Declaration): boolean => {
+    if (hoisted === undefined) {
+      return false;
+    }
+    let inside = false;
+    let start: number | undefined;
+    for (let current: ASTPath<Node> | null = path; current; current = current.parent) {
+      start ??= (current.node as Loose)?.start;
+      inside ||= current.node === hoisted.block;
+    }
+    return !inside || (start !== undefined && start < hoisted.end);
   };
 
   const valueOf = (declaration: Declaration, loose: boolean, seen: Set<object>): Possible => {
