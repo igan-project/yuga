@@ -1442,6 +1442,7 @@ declare namespace yuga {
      * @param that - Read the same as `yuga(that)`, a date is taken as it is.
      *
      *   NOTE: An invalid date equals nothing, itself included.
+     *   The calendar of a `Temporal` value isn't compared: it's read into the factory's.
      */
     equals(that: yuga.Parsable<Ids>): boolean;
 
