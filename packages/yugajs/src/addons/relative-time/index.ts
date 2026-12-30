@@ -8,6 +8,9 @@ import {
   type RelativeTimeOptions,
   type RelativeTimeStrings,
 } from "../../shared/relative-words.js";
+import { intlTag } from "../locales/intl-name.js";
+import { en } from "../locales/registry.js";
+import { dayWord, intlNameOf, rtfOf } from "../../shared/rtf.js";
 
 export type {
   RelativeTimeConfig,
@@ -84,6 +87,24 @@ const wordsOf = (
   const between = (unit: yuga.Unit) => (<yuga.Yuga<"diff">>from).diff(to, unit, true);
   const settings = typeof withoutSuffix === "object" && withoutSuffix ? withoutSuffix : undefined;
   let months: number | undefined;
+
+  // NOTE: Between plain dates (`$tpl`, two midnights in UTC) the days next to each other have names.
+  const days = ms / 864e5;
+
+  if (
+    ((<{ $tpl?: object }>(<object>from)).$tpl || (<{ $tpl?: object }>(<object>to)).$tpl) &&
+    Math.abs(days) <= 1 &&
+    !(settings ? settings.withoutSuffix : withoutSuffix) &&
+    (settings?.numeric ?? options.numeric) !== "always"
+  ) {
+    const of = <yuga.Locale & { relativeWords?: yuga.RelativeWords }>(locale ?? en);
+    const name = intlNameOf(intlTag(of));
+
+    return (
+      of.relativeWords?.day?.named?.[<"0">`${days}`] ??
+      dayWord(rtfOf(name, true).format(days, "day"), name, days < 0)
+    );
+  }
 
   return relativeWords(
     (unit) =>

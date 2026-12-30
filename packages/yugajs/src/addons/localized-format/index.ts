@@ -56,6 +56,8 @@ const REGEX_TOKEN = /(\[[^\]]{1,256}])|(LTS?|l{1,4}|L{1,4})/g;
 
 type Id = "localizedFormat" | "format" | "locales";
 
+type TemplateOf = (locale: yuga.Locale, token: string, of: typeof templateFor) => string;
+
 /**
  * Day.js's `localizedFormat`: the `LT`, `LTS`, `L`, `LL`, `LLL` and `LLLL` tokens, and their short
  * forms (`l`, `ll`, `lll`, `llll`), in formatting and parsing.
@@ -77,9 +79,13 @@ type Id = "localizedFormat" | "format" | "locales";
 export const localizedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, { $ }) => {
     ["LT", "LTS", "L", "LL", "LLL", "LLLL", "l", "ll", "lll", "llll"].forEach((token) =>
-      $.formatToken(token, (instance, locale, format) =>
-        format(instance, templateFor(locale, token), locale)
-      )
+      $.formatToken(token, (instance, locale, format) => {
+        // NOTE: `$tpl`, a plain date's: its templates have no time.
+        const { $tpl } = <yuga.Yuga & { $tpl?: TemplateOf }>instance;
+        const template = $tpl ? $tpl(locale, token, templateFor) : templateFor(locale, token);
+
+        return format(instance, template, locale);
+      })
     );
 
     // NOTE: Composes with the hooks of other addons (`hook`): it expands the format the one set

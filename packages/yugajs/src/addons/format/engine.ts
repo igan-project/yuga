@@ -211,17 +211,29 @@ export const createFormat = (): {
     if (!instance.$v) return locale.invalidDate || "Invalid Date";
 
     // NOTE: perf, the default templates (see `Yuga#format`) skip the token loop.
-    if (template === "YYYY-MM-DDTHH:mm:ssZ" || template === "YYYY-MM-DDTHH:mm:ss[Z]") {
+    // NOTE: `$no`, the tokens an instance has no answer for (a plain value's), written as they are.
+    const { $no } = <yuga.Yuga & { $no?: RegExp }>instance;
+
+    if (!$no && (template === "YYYY-MM-DDTHH:mm:ssZ" || template === "YYYY-MM-DDTHH:mm:ss[Z]")) {
       const [y, M, D, h, m, s] = fieldsOf(instance);
 
       return `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}${template[19] === "Z" ? offset(instance, ":") : "Z"}`;
     }
 
     const parts = templates[template] ?? compile(template);
+    const names = $no && template.split(REGEX_FORMAT);
     let result = "";
+    let index = 0;
 
-    for (const part of parts)
-      result += typeof part === "string" ? part : part(instance, locale, format);
+    for (const part of parts) {
+      result +=
+        typeof part === "string"
+          ? part
+          : names && $no.test(names[index]!)
+            ? names[index]!
+            : part(instance, locale, format);
+      index++;
+    }
 
     return result;
   };
