@@ -25,9 +25,9 @@ test("only `reject` can give an invalid date for a value that is valid", () => {
   expectTypeOf(f(plain, { zone, disambiguation: "later" }).year).toEqualTypeOf<number>();
   expectTypeOf(f(plain, { zone }).year).toEqualTypeOf<number>();
   // @ts-expect-error may be invalid
-  f(plain, { zone, disambiguation: "reject" }).year;
+  String(f(plain, { zone, disambiguation: "reject" }).year);
   // @ts-expect-error may be invalid
-  f(plain, { zone, disambiguation: mode }).year;
+  String(f(plain, { zone, disambiguation: mode }).year);
 });
 
 test("the reasons of a rejected time", () => {
@@ -44,5 +44,5 @@ test("the booking form of the README", () => {
     .map((choice) => f(typed, { zone, disambiguation: choice }))
     .filter((date) => date.isValid());
 
-  expectTypeOf(found[0]!.year).toEqualTypeOf<number>();
+  expectTypeOf(found.map((date) => date.year)).toEqualTypeOf<number[]>();
 });

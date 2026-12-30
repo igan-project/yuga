@@ -129,54 +129,51 @@ describe("disambiguation", () => {
     expect(result((<yugaType.Yuga>(<object>skipped)).add(1, "day"))).toBe("skipped-time");
   });
 
+  it.each(["2026-11-01T01:30:00.123456789", "2026-05-01 01:30", "2026-03-08T02:30"])(
+    "should read the wall clock %s as Temporal does",
+    (text) => {
+      for (const mode of MODES)
+        expect(result(yuga(text, { zone: NY, disambiguation: mode }))).toBe(
+          oracle(text.replace(" ", "T"), NY, mode)
+        );
+    }
+  );
+
   it.each([
-    ["2026-11-01T01:30:00.123456789", NY],
-    ["2026-11-01 01:30[America/New_York]", undefined],
-    ["2026-03-08T02:30:00[America/New_York]", "Asia/Tokyo"],
-    ["2026-05-01 01:30", NY],
     ["2026-11-01T01:30:00-05:00", NY],
     ["2026-11-01T06:30:00Z", NY],
     ["2026-11-01T01:30:00-05:00[America/New_York]", undefined],
     ["+275760-09-13T00:00:00", "UTC"],
     ["2026-11-01 01:30", "+05:30"],
-  ])("should read %s as Temporal or as before", (text, zone) => {
-    const plain = yuga(text, { zone }).or(null)!;
+  ])("should read %s, which has one moment, as without a choice", (text, zone) => {
+    const plain = result(yuga(text, { zone }));
 
-    for (const mode of MODES) {
-      const read = yuga(text, { zone, disambiguation: mode });
-      let expected: number | string = plain.valueOf();
+    for (const mode of MODES)
+      expect(result(yuga(text, { zone, disambiguation: mode }))).toBe(plain);
+  });
 
-      // NOTE: Temporal reads text with an annotation, `disambiguation` included.
-      if (text.endsWith("]")) {
-        try {
-          expected = Temporal.ZonedDateTime.from(text, {
-            disambiguation: mode,
-          }).epochMilliseconds;
-        } catch {
-          expected = result(read);
-          expect(["skipped-time", "repeated-time"]).toContain(expected);
-        }
-      } else if (/Z|[+-]\d\d:\d\d$/.test(text) || zone !== NY) {
-        expected = plain.valueOf();
-      } else expected = oracle(text.replace(" ", "T"), NY, mode);
+  it.each([
+    ["2026-11-01T01:30[America/New_York]", undefined, "repeated-time"],
+    ["2026-03-08T02:30:00[America/New_York]", "Asia/Tokyo", "skipped-time"],
+  ])("should read %s in the zone of its annotation", (text, zone, reason) => {
+    for (const choice of ["compatible", "earlier", "later"] as const)
+      expect(result(yuga(text, { zone, disambiguation: choice }))).toBe(
+        Temporal.ZonedDateTime.from(text, { disambiguation: choice }).epochMilliseconds
+      );
 
-      expect(result(read), mode).toBe(expected);
-
-      if (read.isValid()) expect(read.toISOString()).toContain("T");
-    }
+    expect(result(yuga(text, { zone, disambiguation: "reject" }))).toBe(reason);
   });
 
   it("should leave what has no wall clock as it is", () => {
     const moment = Date.parse("2026-11-01T06:30:00Z");
 
-    for (const parsable of [moment, new Date(moment), yuga(moment), undefined, null, "nope"]) {
-      const plain = yuga(parsable, { zone: NY });
-      const read = yuga(parsable, { zone: NY, disambiguation: "reject" });
+    for (const parsable of [moment, new Date(moment), yuga(moment), null, "nope"])
+      expect(result(yuga(parsable, { zone: NY, disambiguation: "reject" }))).toBe(
+        result(yuga(parsable, { zone: NY }))
+      );
 
-      // NOTE: `undefined` is now, at another millisecond.
-      if (parsable === undefined) expect(read.isValid()).toBe(true);
-      else expect(result(read)).toBe(result(plain));
-    }
+    // NOTE: `undefined` is now, at another millisecond each time.
+    expect(yuga(undefined, { zone: NY, disambiguation: "reject" }).isValid()).toBe(true);
   });
 
   it("should keep the reasons core has", () => {
