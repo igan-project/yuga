@@ -11076,10 +11076,11 @@ describe("an invalid rule", () => {
   });
 });
 
+const why = (rule: yugaType.Recurrence | yugaType.Recurrence.Invalid) =>
+  (<yugaType.Recurrence.Invalid>rule).reason;
+
 describe("why a rule is invalid", () => {
   const made = core.with(recurrence);
-  const why = (rule: yugaType.Recurrence | yugaType.Recurrence.Invalid) =>
-    (<yugaType.Recurrence.Invalid>rule).reason;
   // NOTE: A meeting as Outlook on the desktop writes it, with Windows' name of the time zone.
   const outlook = (start: string, ...lines: string[]) =>
     vcalendar(
@@ -11159,7 +11160,7 @@ describe("why a rule is invalid", () => {
           .move("2025-01-01", "2025-01-02"),
       "unreadable",
     ],
-  ])("should say why: %s", (_, make, reason) => {
-    expect(why(make())).toBe(reason);
+  ])("should say why: %s", (_, build, reason) => {
+    expect(why(build())).toBe(reason);
   });
 });

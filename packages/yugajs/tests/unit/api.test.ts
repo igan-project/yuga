@@ -1,3 +1,4 @@
+import * as everyAddon from "@/addons/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { conversions } from "@/addons/conversions/index.js";
 import { bounds } from "@/addons/bounds/index.js";
@@ -1747,3 +1748,163 @@ describe("The start and end of an invalid date", () => {
     ]);
   });
 });
+
+// oxlint-disable typescript/no-restricted-types, vitest/valid-expect, vitest/no-conditional-expect -- values are what the methods
+// give, of any type, and an assertion names the method it is for.
+// NOTE: Every kind of value an addon creates has the same contract (#733). The kinds are found in the
+// source, so a new one fails here until it has its examples.
+type Value = {
+  isValid(): boolean;
+  or(fallback: never): unknown;
+  readonly reason?: string | null;
+};
+const isValue = (value: unknown): value is Value =>
+  typeof (<Value | null>value)?.isValid === "function";
+const methodsOf = (value: object) => {
+  const names = new Set<string>();
+
+  for (let at = value; at !== Object.prototype; at = <object>Object.getPrototypeOf(at)) {
+    for (const [name, { value: member }] of Object.entries(Object.getOwnPropertyDescriptors(at))) {
+      if (typeof member === "function" && name !== "constructor") names.add(name);
+    }
+  }
+
+  return [...names];
+};
+
+describe("values that may be invalid", () => {
+  const built = core.with(
+    ...(<Addon[]>(<unknown>Object.values(everyAddon)))
+  ) as never as ReturnType<typeof core.with<[typeof duration, typeof interval, typeof recurrence]>>;
+  const nan = Number.NaN as number;
+  const date = () => built("2024-03-01T00:00:00Z").or(null)!;
+  const badZone = () => date().tz("No/Zone" as string);
+  const notANumber = () => built(nan);
+  type Kind<Reason extends string> = {
+    valid: () => unknown;
+    invalid: Record<Reason, () => unknown>;
+  };
+  const dates: Record<yugaType.Yuga.Reason, () => unknown> = {
+    unreadable: () => built("nope"),
+    "unknown-zone": badZone,
+    "out-of-range": notANumber,
+  };
+  const between = (start: unknown, end: unknown) => built.interval(<never>start, <never>end);
+  const kinds: {
+    Yuga: Kind<yugaType.Yuga.Reason>;
+    Duration: Kind<yugaType.Duration.Reason>;
+    Interval: Kind<yugaType.Interval.Reason>;
+    Recurrence: Kind<yugaType.Recurrence.Reason>;
+  } = {
+    Yuga: { valid: date, invalid: dates },
+    Duration: {
+      valid: () => built.duration({ days: 1 }),
+      invalid: {
+        unreadable: () => built.duration("nope"),
+        "out-of-range": () => built.duration(<number>1e300, "year"),
+      },
+    },
+    Interval: {
+      valid: () => between(date(), date().add(1, "day")),
+      invalid: {
+        unreadable: () => built.interval("nope"),
+        "unknown-zone": () => between(badZone(), date()),
+        "out-of-range": () => between(notANumber(), date()),
+        "end-before-start": () => between(date().add(1, "day"), date()),
+      },
+    },
+    Recurrence: {
+      valid: () => built.recurrence("FREQ=DAILY", date()),
+      invalid: {
+        unreadable: () => built.recurrence("nope"),
+        "unknown-zone": () =>
+          built.recurrence("DTSTART;TZID=No/Zone:20240101T000000\nRRULE:FREQ=DAILY"),
+        "out-of-range": () => built.recurrence("FREQ=DAILY", <never>notANumber()),
+      },
+    },
+  };
+  const sources = import.meta.glob<string>(
+    ["../../src/*.ts", "../../src/{addons,shared}/**/*.ts"],
+    {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    }
+  );
+  const classes = Object.values(sources).flatMap((source) =>
+    source
+      .split(/^(?= *(?:export )?class \w)/m)
+      .filter((part) => /^ *(?:export )?class /.test(part) && /^ +isValid\(\)/m.test(part))
+  );
+  it("should have examples for every class with isValid, each checked by TypeScript", () => {
+    const names = classes.map((part) => /class (\w+)/.exec(part)![1]);
+
+    expect(names.toSorted()).toEqual(Object.keys(kinds).toSorted());
+    for (const part of classes) expect(part).toMatch(/^[^{]*implements \w+\.ValueClass</);
+  });
+
+  for (const [name, { valid: make, invalid }] of Object.entries(kinds)) {
+    it(`should give a valid ${name} no reason and itself from or()`, () => {
+      const value = <Value>make();
+
+      expect(value.isValid()).toBe(true);
+      expect(value.reason).toBeNull();
+      expect(value.or(<never>null)).toBe(value);
+    });
+
+    it(`should keep the reason of an invalid ${name} through its methods`, () => {
+      const known = Object.keys(invalid);
+
+      for (const [reason, broken] of Object.entries(<Record<string, () => unknown>>invalid)) {
+        const value = <Value>broken();
+        const fallback = make();
+
+        expect(value.isValid()).toBe(false);
+        expect(value.reason).toBe(reason);
+        expect(value.or(<never>fallback)).toBe(fallback);
+
+        const methods = methodsOf(value);
+        // NOTE: Every method that needs no argument, and calls that move a value with one. `$…` are
+        // not for users.
+        const calls = [
+          ...methods
+            .filter(
+              (method) =>
+                !method.startsWith("$") &&
+                (<Record<string, () => void>>(<object>value))[method]!.length === 0
+            )
+            .map((method) => [method]),
+          ...[
+            ["add", 1, "day"],
+            ["subtract", 1, "day"],
+            ["startOf", "day"],
+            ["tz", "UTC"],
+            ["locale", "fr"],
+          ].filter(([method]) => methods.includes(<string>method)),
+        ];
+
+        for (const [called, ...args] of calls) {
+          const method = <string>called;
+          let result: unknown;
+
+          expect(
+            () => {
+              result = (<Record<string, (...all: unknown[]) => unknown>>(<object>value))[method]!(
+                ...args
+              );
+            },
+            `${method}(${String(args)})`
+          ).not.toThrow();
+
+          if (isValue(result) && !result.isValid()) {
+            expect(known, method).toContain(result.reason);
+            // oxlint-disable-next-line vitest/no-conditional-expect -- only values of this kind.
+            if (result.constructor === value.constructor)
+              expect(result.reason, `${method}(${String(args)})`).toBe(reason);
+          }
+        }
+      }
+    });
+  }
+});
+// oxlint-enable typescript/no-restricted-types, vitest/valid-expect, vitest/no-conditional-expect

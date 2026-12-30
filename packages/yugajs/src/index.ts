@@ -316,7 +316,9 @@ const initialize = (
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 export interface Yuga extends yuga.Yuga {}
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
-export class Yuga {
+export class Yuga implements yuga.ValueClass<yuga.Yuga, yuga.Yuga.Reason> {
+  declare or: yuga.ValueClass<yuga.Yuga, yuga.Yuga.Reason>["or"];
+
   /**
    * @internal
    */
@@ -1150,6 +1152,40 @@ declare namespace yuga {
    * from amounts (`yuga.duration`).
    */
   export type Written<N extends number, Valid, Unchecked> = number extends N ? Unchecked : Valid;
+
+  /**
+   * What the class of a kind of value implements, so TypeScript checks it has `isValid()`, `or()`
+   * and `reason`. An addon that creates its own kind of value declares `or` as a field with no
+   * run-time code and assigns it on the prototype.
+   *
+   * @example
+   *   ```ts
+   *   class Week implements yuga.ValueClass<Week, "unreadable"> {
+   *     declare or: yuga.ValueClass<Week, "unreadable">["or"];
+   *
+   *     constructor(readonly number: number) {}
+   *
+   *     get reason(): "unreadable" | null {
+   *       return Number.isNaN(this.number) ? "unreadable" : null;
+   *     }
+   *
+   *     isValid(): boolean {
+   *       return this.reason === null;
+   *     }
+   *   }
+   *   Week.prototype.or = function <This extends Week, F>(this: This, fallback: F) {
+   *     return this.isValid() ? this : fallback;
+   *   };
+   *   ```;
+   */
+  export interface ValueClass<Base, Reason extends string> extends Checkable<Base> {
+    isValid(): boolean;
+
+    /**
+     * Why the value is invalid, `null` when it's valid.
+     */
+    readonly reason: Reason | null;
+  }
 
   /**
    * A value that can't be used as a valid one: `isValid()`, `or()` and `reason`. At run time it has
@@ -2007,6 +2043,9 @@ declare namespace yuga {
    * `Units` is a union of the units only that addon lets `get` and `set` take (`Unit.Of`).
    * `Requires` is the ids of the addon and its dependencies, so an addon that depends on it names
    * only its id (`defineAddon<undefined, "mine" | "calendar">`).
+   *
+   * An addon that creates a kind of value of its own gives it `isValid()`, `or()` and `reason`: its
+   * class implements `yuga.ValueClass`, and its invalid type extends `yuga.InvalidValue`.
    */
   // oxlint-disable-next-line typescript/no-empty-object-type
   export interface AddonKinds<Ids extends string> {}

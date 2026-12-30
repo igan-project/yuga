@@ -982,17 +982,19 @@ test("core types, a factory's types", () => {
 });
 
 test("types, an app types its own functions with the names of values that may be invalid", () => {
+  // oxlint-disable unicorn/consistent-function-scoping -- they are what is tested here.
   const label = (date: yuga.Yuga.Unchecked): string => date.or(null)?.toISOString() ?? "No date";
   const read = (input: yuga.Readable): yuga.Yuga.Unchecked => yuga(input);
   const unchecked = read("2024-01-01");
 
-  const day = yuga.with(bounds)();
+  // oxlint-enable unicorn/consistent-function-scoping
+  const ordered = yuga.with(bounds)();
 
   label(unchecked);
   expectTypeOf(read(unchecked)).toEqualTypeOf<yuga.Yuga.Unchecked>();
   // @ts-expect-error -- a method of a date takes a checked date.
-  day.isBefore(unchecked);
+  ordered.isBefore(unchecked);
   const checked = unchecked.or(null);
 
-  if (checked) day.isBefore(checked);
+  if (checked) ordered.isBefore(checked);
 });

@@ -530,7 +530,9 @@ const nominalOf = (key: string | null, ms: number): number =>
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 interface Duration extends yugaType.DurationMembers<"duration"> {}
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
-class Duration {
+class Duration implements yugaType.ValueClass<yugaType.Duration, yugaType.Duration.Reason> {
+  declare or: yugaType.ValueClass<yugaType.Duration, yugaType.Duration.Reason>["or"];
+
   // NOTE: perf, set once by `balance` or `assign` (no initial empty object).
   declare $ms: number;
   declare $d: Parts;

@@ -2804,7 +2804,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
     interface Recurrence extends yugaType.RecurrenceMembers<Id> {}
     // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
-    class Recurrence extends RuleBase {
+    class Recurrence
+      extends RuleBase
+      implements yugaType.ValueClass<yugaType.Recurrence, yugaType.Recurrence.Reason>
+    {
+      declare or: yugaType.ValueClass<yugaType.Recurrence, yugaType.Recurrence.Reason>["or"];
+
       declare readonly options: yugaType.RecurrenceRule<Id>;
       // NOTE: The days and milliseconds of the duration, for the interval addon.
       declare $u: [number, number] | null;

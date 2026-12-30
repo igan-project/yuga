@@ -808,7 +808,9 @@ const both = (
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 interface Interval extends yugaType.IntervalMembers<Id> {}
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
-class Interval {
+class Interval implements yugaType.ValueClass<yugaType.Interval, yugaType.Interval.Reason> {
+  declare or: yugaType.ValueClass<yugaType.Interval, yugaType.Interval.Reason>["or"];
+
   // NOTE: The marker of the class (see `isInterval`).
   declare $isIntervalClass: true;
 
