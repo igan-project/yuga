@@ -2634,6 +2634,56 @@ describe("until and since", () => {
     expect(a.until(custom("2024-02-01")).isValid()).toBe(false);
   });
 
+  it("should not count in Temporal's calendar for a custom one of a built-in id", () => {
+    custom.define({
+      calendars: {
+        indian: {
+          fieldsOf: (iso) => iso,
+          isoOf: (date) => date,
+          // NOTE: A month of this calendar is two ISO months.
+          addMonths: ({ year, month, day }, by) => ({ year, month: month + 2 * by, day }),
+          daysInMonth: () => 60,
+          monthsInYear: () => 6,
+        },
+      },
+    });
+
+    const a = read(custom("2024-01-15T00:00:00Z").chronology("indian"));
+    const b = read(a.add(2, "month"));
+
+    const iso = (largestUnit: "hour" | "week") =>
+      a
+        .toTemporal()
+        .withCalendar("iso8601")
+        .until(b.toTemporal().withCalendar("iso8601"), { largestUnit })
+        .toString();
+
+    for (const other of [b, b.toTemporal(), b.valueOf()]) {
+      expect(read(a.until(other)).toISOString()).toBe(iso("hour"));
+      expect(read(a.until(other, { largestUnit: "week" })).as("weeks")).toBeCloseTo(121 / 7, 1);
+      expect(a.until(other, { largestUnit: "month" }).isValid()).toBe(false);
+      expect(a.since(other, { smallestUnit: "year" }).isValid()).toBe(false);
+    }
+  });
+
+  it("should count an ISO Temporal value in the calendar of the date", () => {
+    const zoned = zonedOf("2024-01-15T10:00[Asia/Tokyo]");
+    const later = zonedOf("2025-03-20T12:30[Asia/Tokyo]");
+    const hebrew = yg(zoned).chronology("hebrew");
+    const expected = zoned
+      .withCalendar("hebrew")
+      .until(later.withCalendar("hebrew"), { largestUnit: "year" })
+      .toString();
+
+    for (const other of [later, later.withCalendar("hebrew")])
+      expect(read(hebrew.until(other, { largestUnit: "year" })).toISOString()).toBe(expected);
+
+    expect(read(hebrew.until(hebrew.toTemporal(), { largestUnit: "year" })).toISOString()).toBe(
+      "P0D"
+    );
+    expect(hebrew.until(later.withCalendar("chinese")).isValid()).toBe(false);
+  });
+
   it("should count a moment in the zone and calendar of the date", () => {
     const date = yg(zonedOf("2024-01-01T00:00[Asia/Tokyo]")).chronology("hebrew");
     const later = "2024-03-01T00:00:00+09:00";

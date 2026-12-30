@@ -458,13 +458,15 @@ declare module "yugajs" {
            *
            * Invalid, where `Temporal` throws: two calendars, two time zones with a calendar unit,
            * options that aren't allowed (a `largestUnit` smaller than the `smallestUnit`), and
-           * years or months of a calendar of `custom-chronology`. An invalid date too.
+           * years or months of a calendar of `custom-chronology` (one that replaces a built-in id
+           * too). An invalid date too.
            *
            * @example
            *   yuga("2024-01-01").or(null)?.until(yuga(), { largestUnit: "year" }).toISOString();
            *
            * @param other - A date or a `Temporal.ZonedDateTime` has its own time zone and calendar.
-           *   Anything else (`yuga()` reads it) is a moment, counted in this date's.
+           *   Anything else (`yuga()` reads it) is a moment, counted in this date's, and a
+           *   `Temporal.ZonedDateTime` in the ISO calendar is counted in this date's calendar.
            */
           until<
             const T extends yugaType.Parsable<Ids>,
@@ -1558,19 +1560,29 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
             if (date.calendarId !== calendar) return failed();
           } else if (!zoned) to = to.withTimeZone(from.timeZoneId);
 
-          if (calendar !== "iso8601") {
-            try {
-              from = from.withCalendar(calendar);
-              if (!zoned) to = to.withCalendar(calendar);
-            } catch {
-              // NOTE: A calendar `Temporal` hasn't (`custom-chronology`), days and shorter are the
-              // same in every calendar.
-              const { largestUnit, smallestUnit } = options ?? {};
+          // NOTE: What `Temporal` counts in: ISO for a calendar it hasn't (one of
+          // `custom-chronology`, or with periods) and for a custom one of a built-in id
+          // (`"persian"`), days and shorter are the same in every calendar, years and months not.
+          let counted = yuga.$.calendar.known?.(calendar) ? "iso8601" : calendar;
 
-              if (/^(year|month)/.test(`${largestUnit}`) || /^(year|month)/.test(`${smallestUnit}`))
-                return failed();
-            }
+          try {
+            from = from.withCalendar(counted);
+          } catch {
+            counted = "iso8601";
+            from = from.withCalendar(counted);
           }
+
+          if (counted !== calendar) {
+            const { largestUnit, smallestUnit } = options ?? {};
+
+            if (/^(year|month)/.test(`${largestUnit}`) || /^(year|month)/.test(`${smallestUnit}`))
+              return failed();
+          }
+
+          // NOTE: A `Temporal` value of the ISO calendar is a moment, as text and a `Date`, one of
+          // another calendar keeps its own, which `Temporal` refuses.
+          if (!zoned || to.calendarId === "iso8601" || to.calendarId === calendar)
+            to = to.withCalendar(counted);
 
           const made = yuga.duration(
             from[name](to, <Parameters<Temporal.ZonedDateTime["until"]>[1]>options)
