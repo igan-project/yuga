@@ -92,7 +92,9 @@ export const intlLocales = (
  * on macOS) differs: no isolates, no direction marks before Urdu's time (those next to a minus are
  * CLDR's, which keep it before its number in right-to-left text), and a plain space before Arabic's
  * day periods (`ص`, `م`; the no-break space CLDR has inside a month's name, `ar-IQ`, stays). And a
- * plain space inside Spanish's (`p. m.`), where WebKit on Linux has a no-break one.
+ * plain space inside Spanish's (`p. m.`), where WebKit on Linux has a no-break one. And the thin
+ * space CLDR has between a numeric date and its time in Traditional Chinese and Cantonese, where
+ * Chromium and Firefox have a plain one.
  *
  * @param locale - The name the text was written in.
  */
@@ -101,6 +103,15 @@ export const cldrText = (text: string, locale: string): string => {
     /^ur(-|$)/i.test(locale) ? /(?<!-)[\u200e\u200f](?!-)|[\u2068\u2069]/g : /[\u2068\u2069]/g,
     ""
   );
+
+  // NOTE: Only a date's own text: CLDR's ranges (`至`, `–`) have a plain space there.
+  if (/^(?:yue(?!-Hans)|zh-(?:Hant|HK|MO|TW))(?:-|$)/i.test(locale))
+    return /至| – /.test(plain)
+      ? plain
+      : plain.replace(
+          /^((?:西元)?\d{1,4}\/\d{1,2}(?:\/\d{1,4})?(?:（[^）]*）)?) (?=\p{Script=Han}{0,2}\d)/u,
+          "$1\u2009"
+        );
 
   if (/^es(-|$)/i.test(locale)) return plain.replace(/(?<=[ap]\.)\u00A0(?=m\.)/g, " ");
 

@@ -473,3 +473,27 @@ describe("decimalsOf", () => {
     expect(decimalsOf(name, text)).toBe(expected);
   });
 });
+
+describe("cldrText's thin space of Traditional Chinese and Cantonese", () => {
+  it.each(["zh-Hant", "zh-TW", "zh-HK", "zh-MO", "zh-Hant-CN", "yue", "zh-TW-u-nu-latn"])(
+    "goes between a numeric date and its time in %s",
+    (tag) => {
+      expect(cldrText("2027/12/31 下午11:05:09 [UTC]", tag)).toBe(
+        "2027/12/31\u2009下午11:05:09 [UTC]"
+      );
+      expect(cldrText("31/12/2027 23:05", tag)).toBe("31/12/2027\u200923:05");
+      expect(cldrText("2027/12/31（週五） 下午11時", tag)).toBe("2027/12/31（週五）\u2009下午11時");
+      expect(cldrText("2027/12/31\u2009下午11:05", tag)).toBe("2027/12/31\u2009下午11:05");
+    }
+  );
+
+  it("leaves other spaces", () => {
+    expect(cldrText("2027年12月31日 下午11:05", "zh-TW")).toBe("2027年12月31日 下午11:05");
+    expect(cldrText("2024/5/15 上午9:00 – 下午5:30", "zh-TW")).toBe(
+      "2024/5/15 上午9:00 – 下午5:30"
+    );
+    expect(cldrText("2024/5/15 上午9:00至下午5:30", "zh-HK")).toBe("2024/5/15 上午9:00至下午5:30");
+    expect(cldrText("2027/12/31 23:05", "yue-Hans")).toBe("2027/12/31 23:05");
+    expect(cldrText("2027/12/31 23:05", "zh-CN")).toBe("2027/12/31 23:05");
+  });
+});
