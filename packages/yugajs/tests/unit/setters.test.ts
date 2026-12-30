@@ -763,7 +763,11 @@ describe("Reasons of setters (#733)", () => {
     for (const [made, reason] of <const>[
       [factory().set("day", 40, { overflow: "reject" }), "out-of-range"],
       [factory().set("year", 1e9), "out-of-range"],
-      [factory().utcOffset(6000), "unknown-zone"],
+      [factory().utcOffset(6000), "out-of-range"],
+      [factory().utcOffset(-6000, true), "out-of-range"],
+      [factory().utcOffset(Number.NaN), "out-of-range"],
+      [factory().utcOffset("+99:00"), "unknown-zone"],
+      [factory.tz("2024-01-01", "No/Zone").utcOffset(6000), "unknown-zone"],
       [factory.tz("2024-01-01", "No/Zone").set("day", 2), "unknown-zone"],
     ])
       expect(Reflect.get(made, "reason")).toBe(reason);

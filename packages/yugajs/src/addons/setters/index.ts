@@ -482,6 +482,8 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       function (this: yuga.Yuga, value: number | string, keepLocalTime?: boolean) {
         // NOTE: The same as Day.js, the first `±HH`, `±HHmm` or `±HH:mm` of a string (anything else
         // keeps the instance), and a number is hours when it's 16 or less in absolute value.
+        const isNumber = typeof value !== "string";
+
         if (typeof value === "string") {
           const text = /[+-]\d\d(?::?\d\d)?/.exec(value)?.[0];
 
@@ -495,10 +497,13 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
         // NOTE: A fixed offset is a time zone of its own ("-04:00"), so DST doesn't apply to it, and
         // "+00:00" is UTC. An offset of a day or more (or not a number) is no time zone, an invalid
         // instance (see `tz`).
-        return this.tz(
+        const result = this.tz(
           offsetString(Math.round(Math.abs(value) <= 16 ? value * 60 : value), ":"),
           keepLocalTime
         );
+
+        // NOTE: A number that is no offset is out of range, not the unknown zone `tz` says.
+        return isNumber && this.$v && !result.$v ? derive(result, Number.NaN, 0) : result;
       }
     );
   }
