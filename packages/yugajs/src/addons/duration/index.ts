@@ -22,28 +22,67 @@ type Increments<U> = U extends "hour" | "hours"
 type Option<O, K extends string> = K extends keyof O ? O[K] : undefined;
 
 /**
- * A text written in the code must be one of `A`, any `string` is accepted.
+ * A `string` is accepted, a text written in the code isn't.
  */
-type Allowed<V, A> = V extends string ? (string extends V ? V : A) : V;
+type Wide<V> = V extends string ? (string extends V ? V : never) : never;
+
+/**
+ * The numbers no unit takes as an increment: below 1.
+ */
+type BelowOne = "0" | `-${string}` | `0.${string}`;
 
 /**
  * What `options` must be: an error for a text or a number written in the code that isn't allowed.
+ *
+ * NOTE: Unions, not a conditional type of the whole value, so a `U extends yuga.DifferenceUnit` of a
+ * generic function is accepted.
  */
 type CheckedOptions<O> = {
-  largestUnit?: Allowed<Option<O, "largestUnit">, yugaType.DifferenceUnit | "auto"> | undefined;
-  smallestUnit?: Allowed<Option<O, "smallestUnit">, yugaType.DifferenceUnit> | undefined;
-  roundingMode?: Allowed<Option<O, "roundingMode">, yugaType.DifferenceRoundingMode> | undefined;
+  largestUnit?:
+    | yugaType.DifferenceUnit
+    | "auto"
+    | Wide<Option<O, "largestUnit">>
+    | undefined;
+  smallestUnit?: yugaType.DifferenceUnit | Wide<Option<O, "smallestUnit">> | undefined;
+  roundingMode?: yugaType.DifferenceRoundingMode | Wide<Option<O, "roundingMode">> | undefined;
   roundingIncrement?:
+    // NOTE: Every unit takes these, so a generic smallest unit does.
+    | 1
+    | 2
+    | 4
     | (number extends Option<O, "roundingIncrement">
         ? number
-        : string extends Option<O, "smallestUnit">
-          ? number
-          : Increments<Option<O, "smallestUnit">>)
+        : `${Option<O, "roundingIncrement"> & number}` extends BelowOne
+          ? never
+          : string extends Option<O, "smallestUnit">
+            ? number
+            : Increments<Option<O, "smallestUnit">>)
     | undefined;
 } & { [K in Exclude<keyof O, keyof yugaType.DifferenceOptions>]: never };
 
 /**
- * Whether no option is from a `string` or `number` variable.
+ * The increments every one of the units takes.
+ */
+type EveryIncrement<U> = (U extends unknown ? (increment: Increments<U>) => void : never) extends (
+  increment: infer N
+) => void
+  ? N
+  : never;
+
+/**
+ * The increments of `V` one of the units refuses.
+ */
+type Refused<V, U> = V extends number
+  ? `${V}` extends BelowOne
+    ? V
+    : V extends EveryIncrement<U>
+      ? never
+      : V
+  : never;
+
+/**
+ * Whether no option is from a `string` or `number` variable, and the increment is one every
+ * smallest unit takes (with a union of units it's one of them).
  */
 type IsWritten<O> = string extends
   | Option<O, "largestUnit">
@@ -52,7 +91,9 @@ type IsWritten<O> = string extends
   ? false
   : number extends Option<O, "roundingIncrement">
     ? false
-    : true;
+    : [Refused<Option<O, "roundingIncrement">, Option<O, "smallestUnit">>] extends [never]
+      ? true
+      : false;
 
 /**
  * The duration between two dates: valid from a date (or a `Temporal` value) and options written in
@@ -144,6 +185,9 @@ declare module "yugajs" {
     /**
      * The options of `until` and `since`, those of `Temporal.ZonedDateTime`'s. With a `string` or a
      * `number` variable in one, the duration may be invalid.
+     *
+     * NOTE: A function of your own takes them as `yuga.DifferenceOptions`, `until` doesn't take a
+     * type parameter of the whole object (`<O extends yuga.DifferenceOptions>`).
      */
     export interface DifferenceOptions {
       /**
@@ -470,10 +514,10 @@ declare module "yugajs" {
            */
           until<
             const T extends yugaType.Parsable<Ids>,
-            const O extends yugaType.DifferenceOptions = {},
+            const O extends yugaType.DifferenceOptions | undefined = {},
           >(
             other: T,
-            options?: O & CheckedOptions<O>
+            options?: (O & CheckedOptions<O>) | undefined
           ): Difference<T, O, Ids>;
           /**
            * The time from another date to this one, as `Temporal.ZonedDateTime#since`: positive
@@ -485,10 +529,10 @@ declare module "yugajs" {
            */
           since<
             const T extends yugaType.Parsable<Ids>,
-            const O extends yugaType.DifferenceOptions = {},
+            const O extends yugaType.DifferenceOptions | undefined = {},
           >(
             other: T,
-            options?: O & CheckedOptions<O>
+            options?: (O & CheckedOptions<O>) | undefined
           ): Difference<T, O, Ids>;
           /**
            * Adds a duration the same as Temporal: years and months (the end of a month clamped

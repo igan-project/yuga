@@ -352,6 +352,42 @@ test("until and since are valid from dates and options written in the code", () 
     yuga.Duration.Unchecked<"duration" | "locales">
   >();
 
+  // `undefined` options are none.
+  expectTypeOf(date.until(date, undefined)).toEqualTypeOf<
+    yuga.Duration<"duration" | "locales">
+  >();
+
+  // A union of units with an increment one of them refuses, or of numbers with one below 1.
+  const either = <"hour" | "minute">word;
+  const some = <0 | 5>count;
+
+  expectTypeOf(
+    date.until(date, { smallestUnit: either, roundingIncrement: 15 })
+  ).toEqualTypeOf<yuga.Duration.Unchecked<"duration" | "locales">>();
+  expectTypeOf(
+    date.until(date, { smallestUnit: either, roundingIncrement: 4 })
+  ).toEqualTypeOf<yuga.Duration<"duration" | "locales">>();
+  expectTypeOf(
+    date.until(date, { smallestUnit: "day", roundingIncrement: some })
+  ).toEqualTypeOf<yuga.Duration.Unchecked<"duration" | "locales">>();
+
+  // A generic unit.
+  const generic = <U extends yuga.DifferenceUnit>(unit: U) => {
+    date.until(date, { largestUnit: unit }).or(null);
+    date.since(date, { smallestUnit: unit }).or(null);
+  };
+
+  generic("day");
+
+  // A function of its own that takes the options.
+  const wrapped = (options?: yuga.DifferenceOptions) => date.until(date, options).or(null);
+
+  wrapped();
+
+  // @ts-expect-error 0 is no increment
+  date.until(date, { smallestUnit: "day", roundingIncrement: 0 });
+  // @ts-expect-error nor is a negative number
+  date.since(date, { roundingIncrement: -1 });
   // @ts-expect-error an unknown unit
   date.until(date, { largestUnit: "quarter" });
   // @ts-expect-error an unknown unit
