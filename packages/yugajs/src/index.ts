@@ -943,7 +943,7 @@ const make = (
             const { warn } = console;
 
             warn(
-              `yugajs: define() ignored "${key}": this factory lacks the addon that reads it (\`locales\` for locales, \`customChronology\` for calendars). Call it on a factory that has it.`
+              `yugajs: define() ignored "${key}": this factory lacks the addon that reads it (\`locales\` for locales, \`customChronology\` for calendars, \`recurrence\` for zones). Call it on a factory that has it.`
             );
           }
         } catch {}
