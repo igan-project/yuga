@@ -1034,3 +1034,13 @@ test("types, the class `Yuga` has the members of `yuga.Yuga`, after `instanceof`
   void exported;
   expectTypeOf(narrowed).toBeFunction();
 });
+
+test("equals takes what a date is read from", () => {
+  const date = yuga().add(1, "day");
+
+  expectTypeOf(date.equals(date)).toEqualTypeOf<boolean>();
+  date.equals("2024-01-01");
+  date.equals(Temporal.Now.zonedDateTimeISO());
+  // @ts-expect-error an invalid date isn't one to compare with
+  date.equals(yuga("2024-01-01"));
+});

@@ -32,9 +32,7 @@ type Allowed<V, A> = V extends string ? (string extends V ? V : A) : V;
 type CheckedOptions<O> = {
   largestUnit?: Allowed<Option<O, "largestUnit">, yugaType.DifferenceUnit | "auto"> | undefined;
   smallestUnit?: Allowed<Option<O, "smallestUnit">, yugaType.DifferenceUnit> | undefined;
-  roundingMode?:
-    | Allowed<Option<O, "roundingMode">, NonNullable<yugaType.DifferenceOptions["roundingMode"]>>
-    | undefined;
+  roundingMode?: Allowed<Option<O, "roundingMode">, yugaType.DifferenceRoundingMode> | undefined;
   roundingIncrement?:
     | (number extends Option<O, "roundingIncrement">
         ? number
@@ -130,6 +128,20 @@ declare module "yugajs" {
       | "nanosecond"}${"" | "s"}`;
 
     /**
+     * The rounding modes of `until` and `since`, `Temporal`'s.
+     */
+    export type DifferenceRoundingMode =
+      | "ceil"
+      | "floor"
+      | "expand"
+      | "trunc"
+      | "halfCeil"
+      | "halfFloor"
+      | "halfExpand"
+      | "halfTrunc"
+      | "halfEven";
+
+    /**
      * The options of `until` and `since`, those of `Temporal.ZonedDateTime`'s. With a `string` or a
      * `number` variable in one, the duration may be invalid.
      */
@@ -146,18 +158,7 @@ declare module "yugajs" {
       /**
        * `"trunc"` by default.
        */
-      roundingMode?:
-        | "ceil"
-        | "floor"
-        | "expand"
-        | "trunc"
-        | "halfCeil"
-        | "halfFloor"
-        | "halfExpand"
-        | "halfTrunc"
-        | "halfEven"
-        | (string & {})
-        | undefined;
+      roundingMode?: DifferenceRoundingMode | (string & {}) | undefined;
       /**
        * The increment of `smallestUnit` to round to, 1 by default. Of a unit shorter than a day it
        * divides the next larger unit evenly.
@@ -465,7 +466,10 @@ declare module "yugajs" {
            * @param other - A date or a `Temporal.ZonedDateTime` has its own time zone and calendar.
            *   Anything else (`yuga()` reads it) is a moment, counted in this date's.
            */
-          until<const T extends yugaType.Parsable<Ids>, const O extends yugaType.DifferenceOptions>(
+          until<
+            const T extends yugaType.Parsable<Ids>,
+            const O extends yugaType.DifferenceOptions = {},
+          >(
             other: T,
             options?: O & CheckedOptions<O>
           ): Difference<T, O, Ids>;
@@ -477,7 +481,10 @@ declare module "yugajs" {
            * @example
            *   yuga().since(yuga().subtract(90, "minute")).toISOString(); // "PT1H30M"
            */
-          since<const T extends yugaType.Parsable<Ids>, const O extends yugaType.DifferenceOptions>(
+          since<
+            const T extends yugaType.Parsable<Ids>,
+            const O extends yugaType.DifferenceOptions = {},
+          >(
             other: T,
             options?: O & CheckedOptions<O>
           ): Difference<T, O, Ids>;
