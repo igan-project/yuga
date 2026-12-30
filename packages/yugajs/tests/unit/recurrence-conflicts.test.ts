@@ -13,6 +13,7 @@ import { recurrenceConflicts } from "@/addons/recurrence-conflicts/index.js";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkRatio } from "./helpers.js";
+import { read as asValid, valid as typedFactory } from "../shared/valid.js";
 
 const daysOf = ({ year, month, day }: CustomChronologyDate) =>
   Date.UTC(year, month - 1, day) / 864e5;
@@ -103,9 +104,9 @@ const rare = (period: number): CustomChronology => {
   };
 };
 
-const yuga = core
-  .with(recurrence, recurrenceConflicts, durations, chronology, inputs)
-  .with(customChronology);
+const yuga = typedFactory(
+  core.with(recurrence, recurrenceConflicts, durations, chronology, inputs).with(customChronology)
+);
 
 yuga.define({
   calendars: {
@@ -129,7 +130,7 @@ yuga.define({
 });
 
 // NOTE: The types of this factory's rules, the plain ones are another factory's.
-type Rule = ReturnType<typeof yuga.recurrence>;
+type Rule = Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>;
 type Pair = ReturnType<typeof yuga.recurrence.conflicts>[number];
 type Conflict = Omit<Pair, "a" | "b">;
 
@@ -790,7 +791,7 @@ describe("conflicts of rules with cancelled and moved occurrences", () => {
       ["2024-03-11 09:00", false],
       ["2024-05-22 14:30", true],
     ] as const) {
-      expect(bothWays(moved, probe(start)).map((result) => result.conflict)).toEqual([
+      expect(bothWays(asValid(moved), probe(start)).map((result) => result.conflict)).toEqual([
         shared,
         shared,
       ]);
@@ -799,7 +800,7 @@ describe("conflicts of rules with cancelled and moved occurrences", () => {
     const cancelled = rule.cancel(inNewYork("2024-03-11 09:00"));
 
     for (const other of [moved, cancelled, rule]) {
-      const [calculated, generated] = bothWays(cancelled, other);
+      const [calculated, generated] = bothWays(asValid(cancelled), asValid(other));
 
       expect(calculated.conflict).toBe(true);
       expect(generated.conflict).toBe(true);
@@ -810,7 +811,10 @@ describe("conflicts of rules with cancelled and moved occurrences", () => {
     const rule = weeklyHour({ count: 2 }).cancel(inNewYork("2024-03-04 09:00"));
     const other = weeklyHour({ count: 2 }).cancel(inNewYork("2024-03-11 09:00"));
 
-    expect(bothWays(rule, other).map((result) => result.conflict)).toEqual([false, false]);
+    expect(bothWays(asValid(rule), asValid(other)).map((result) => result.conflict)).toEqual([
+      false,
+      false,
+    ]);
   });
 });
 
@@ -1140,7 +1144,7 @@ const countedBy = (
       count: input.count,
       maximumOccurrences: 1000,
     },
-    yuga.tz("2030-01-01T09:00:00", zone).add(input.shift, "minute")
+    asValid(asValid(yuga.tz("2030-01-01T09:00:00", zone).add(input.shift, "minute")))
   );
 
 describe("conflicts by calculation", () => {
@@ -1282,18 +1286,20 @@ describe("conflicts by calculation", () => {
           ? {
               until:
                 input.frequency === "monthly" || input.frequency === "yearly"
-                  ? start.add(input.size * (input.frequency === "yearly" ? 12 : 1), "M")
-                  : start.add(input.size, "d"),
+                  ? asValid(
+                      asValid(start.add(input.size * (input.frequency === "yearly" ? 12 : 1), "M"))
+                    )
+                  : asValid(asValid(start.add(input.size, "d"))),
             }
           : {}),
         ...calendarParts(input),
         ...(input.duration ? { duration: input.duration } : {}),
         dates: input.extra
           .filter(([date]) => date)
-          .map(([, at, hour]) => start.add(at, "d").set("hour", hour)),
+          .map(([, at, hour]) => asValid(asValid(start.add(at, "d"))).set("hour", hour)),
         exclude: input.extra
           .filter(([date]) => !date)
-          .map(([, at, hour]) => start.add(at, "d").set("hour", hour)),
+          .map(([, at, hour]) => asValid(asValid(start.add(at, "d"))).set("hour", hour)),
       };
 
       return yuga.recurrence(options, start);
@@ -1338,7 +1344,7 @@ describe("conflicts by calculation", () => {
           if (calculated.method === "calculated" && till - lastStart <= 730 * 864e5) {
             hooks.force = true;
 
-            const bounded = cut(a).conflicts(cut(b));
+            const bounded = asValid(cut(a)).conflicts(asValid(cut(b)));
 
             hooks.force = false;
             tally.bounded += +bounded.decided;
@@ -1523,7 +1529,9 @@ describe("conflicts by calculation", () => {
 
     // NOTE: A count with includeStart is calculated too (the start counts first).
     expect(start.conflicts(other)).toMatchObject({ method: "calculated", conflict: true });
-    expect(start.with({ count: null, until: "2024-01-05" }).conflicts(other)).toMatchObject({
+    expect(
+      asValid(start.with({ count: null, until: "2024-01-05" })).conflicts(other)
+    ).toMatchObject({
       method: "calculated",
       conflict: true,
     });
@@ -2024,7 +2032,10 @@ describe("conflicts by calculation", () => {
       zone
     );
     const steps = (interval: number, minute: number, extra: core.RecurrenceOptions["dates"] = []) =>
-      yuga.recurrence({ frequency: "minutely", interval, dates: extra }, start.add(minute, "m"));
+      yuga.recurrence(
+        { frequency: "minutely", interval, dates: extra },
+        asValid(asValid(start.add(minute, "m")))
+      );
 
     // NOTE: Every 1009 minutes and every 2018 from a minute later never meet, in a cycle of 400
     // years times 1009 (more than 3,200 years): the date far on is no first conflict then.
@@ -2410,7 +2421,7 @@ describe("conflicts by calculation", () => {
     expect(small.conflicts(other)).toMatchObject({ method: "generated", decided: true });
     expect(long.conflicts(other)).toMatchObject({ method: "calculated", decided: true });
     expect(small.conflicts(other).at?.$e).toBe(bothWays(small, other)[0].at?.$e);
-    expect(small.with({ count: null }).conflicts(other).method).toBe("calculated");
+    expect(asValid(small.with({ count: null })).conflicts(other).method).toBe("calculated");
   });
 
   it("should count a long COUNT of a calendar rule by cycles", () => {
@@ -2448,7 +2459,7 @@ describe("conflicts by calculation", () => {
     hooks.work = 0;
 
     expect(daily.conflicts(never).decided).toBe(true);
-    expect(never.with({ count: null }).conflicts(daily)).toMatchObject({
+    expect(asValid(never.with({ count: null })).conflicts(daily)).toMatchObject({
       conflict: false,
       decided: true,
       method: "calculated",
@@ -2478,10 +2489,10 @@ describe("conflicts by calculation", () => {
       [instants, weekly],
       [weekly, weekly.with({ duration: "P3D" })],
     ] as const) {
-      const [calculated, generated] = bothWays(a, b);
+      const [calculated, generated] = bothWays(a, asValid(b));
 
       hooks.work = 0;
-      a.conflicts(b);
+      a.conflicts(asValid(b));
 
       expect(calculated.method).toBe("calculated");
       expect(hooks.work).toBe(0);
@@ -2549,7 +2560,9 @@ describe("conflicts by calculation", () => {
   it("should decide a rule without an end in a time zone, after the cycle of the calendar", () => {
     // NOTE: 02:30 on the 2nd Sunday of March doesn't exist (a gap), and one of November is repeated:
     // the rules agree with themselves shifted, and never meet at other hours.
-    expect(newYorkMonthly(1).conflicts(newYorkMonthly(1).with({ interval: 2 }))).toMatchObject({
+    expect(
+      newYorkMonthly(1).conflicts(asValid(newYorkMonthly(1).with({ interval: 2 })))
+    ).toMatchObject({
       method: "calculated",
       decided: true,
     });
@@ -3099,8 +3112,8 @@ describe("conflicts of rules without an end that meet late or never", () => {
 });
 
 describe("conflicts of rules of different factories", () => {
-  const first = core.with(recurrence, recurrenceConflicts);
-  const second = core.with(recurrence).with([recurrenceConflicts, <never>undefined]);
+  const first = typedFactory(core.with(recurrence, recurrenceConflicts));
+  const second = typedFactory(core.with(recurrence).with([recurrenceConflicts, <never>undefined]));
 
   it("keeps the dates of a rule in its factory when it conflicts with one of another", () => {
     const own = first.recurrence({
@@ -3160,8 +3173,9 @@ describe("conflicts of RSCALE rules", () => {
     const capped = never.with({ maximumIterations: 20 });
 
     expect(
-      capped.conflicts(yuga.recurrence(`${start}FREQ=DAILY`).with({ maximumIterations: 20 }))
-        .decided
+      asValid(capped).conflicts(
+        asValid(yuga.recurrence(`${start}FREQ=DAILY`).with({ maximumIterations: 20 }))
+      ).decided
     ).toBe(false);
   });
 });
@@ -3177,7 +3191,7 @@ describe("the recurrence-conflicts addon", () => {
   });
 
   it("should add nothing to a factory without it", () => {
-    const bare = core.with(recurrence);
+    const bare = typedFactory(core.with(recurrence));
     const rule = bare.recurrence({ frequency: "daily" }, "2024-01-01");
 
     expect("conflicts" in rule).toBe(false);
@@ -3317,10 +3331,10 @@ describe("conflicts of long windows against dense rules", () => {
             { frequency: "daily", duration: { hours }, until: begin.add(2, "day") },
             begin
           );
-          const first = begin.add(minutes, "minute");
+          const first = asValid(asValid(begin.add(minutes, "minute")));
           const length = frequency === "secondly" ? 7200 : 200 * interval * 60;
           const late = yuga.recurrence(
-            { frequency, interval, until: first.add(length, "second") },
+            { frequency, interval, until: asValid(first.add(length, "second")) },
             first
           );
 
@@ -3534,7 +3548,11 @@ const windowsOfRule = (rule: Rule) =>
     const text = rule.duration(date);
     const own = text === null ? null : yuga.duration(String(text));
     const allDay = rule.options.allDay;
-    const end = own ? date.add(own) : allDay ? date.add(1, "day").startOf("day") : date;
+    const end = own
+      ? asValid(asValid(date.add(own)))
+      : allDay
+        ? date.add(1, "day").startOf("day")
+        : date;
 
     return [date.valueOf(), end.valueOf()] as const;
   });
@@ -3580,10 +3598,9 @@ describe("conflicts of rules with overrides", () => {
     zone: string,
     count: number | null
   ) => {
-    const start = yuga
-      .tz("2024-03-01", zone)
-      .add(day, "day")
-      .set("hour", allDay ? 0 : hour);
+    const start = asValid(
+      asValid(asValid(yuga.tz("2024-03-01", zone).add(day, "day"))).set("hour", allDay ? 0 : hour)
+    );
     const options = {
       frequency: "daily" as const,
       interval: every,
@@ -3601,7 +3618,7 @@ describe("conflicts of rules with overrides", () => {
           date.valueOf(),
           {
             date,
-            start: date.add(by, allDay ? "day" : "hour"),
+            start: asValid(asValid(date.add(by, allDay ? "day" : "hour"))),
             duration: length === null ? undefined : { hours: allDay ? length * 24 : length },
           },
         ];
@@ -3669,7 +3686,7 @@ describe("conflicts of rules with overrides", () => {
     const pair = (size: number) => {
       const start = yuga.utc("2024-01-01 09:00");
       const overrides = Array.from({ length: size }, (_, at) => ({
-        date: start.add(at, "day"),
+        date: asValid(asValid(start.add(at, "day"))),
         duration: "PT10M" as const,
       }));
 

@@ -12,8 +12,9 @@ import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
+import { read as checked, valid } from "../shared/valid.js";
 
-const yuga = base.with(bounds, dayOfYear, isLeapYear, chronology, diff, setters);
+const yuga = valid(base.with(bounds, dayOfYear, isLeapYear, chronology, diff, setters));
 
 /**
  * The calendars the extension computes, the others are Temporal's (and the Persian years after
@@ -44,13 +45,13 @@ const plainOf = (day: number, calendar: base.Chronology) =>
  * What an instance reads of its date, and Temporal's.
  */
 const read = (date: ReturnType<typeof yuga>) => [
-  date.year,
-  date.month - 1,
-  date.day,
-  date.daysInMonth,
-  date.monthCode,
-  date.dayOfYear,
-  date.isLeapYear(),
+  checked(date).year,
+  checked(date).month - 1,
+  checked(date).day,
+  checked(date).daysInMonth,
+  checked(date).monthCode,
+  checked(date).dayOfYear,
+  checked(date).isLeapYear(),
 ];
 const expected = (plain: Temporal.PlainDate) => [
   plain.year,
@@ -191,11 +192,14 @@ describe.each(
             const iso = plain.with({ day }).withCalendar("iso8601");
             // NOTE: WebKit's month lengths aren't all the addon's (see `webkit`), `set` clamps to the
             // addon's, days added roll into the next month.
-            const atMonth = yuga
-              .utc(Date.UTC(2000, 0, 1))
-              .chronology(calendar)
-              .set("year", year)
-              .set("month", month);
+            const atMonth = checked(
+              checked(
+                yuga
+                  .utc(Date.UTC(2000, 0, 1))
+                  .chronology(calendar)
+                  .set("year", year)
+              ).set("month", month)
+            );
             const date = webkit
               ? atMonth.set("day", 1).add(day - 1, "day")
               : atMonth.set("day", day);
@@ -222,7 +226,9 @@ describe.each(
     const duration =
       unit === "y" ? { years: amount } : { months: unit === "q" ? 3 * amount : amount };
 
-    expect(+date.add(amount, unit)).toBe(attempt(() => zoned.add(duration).epochMilliseconds));
+    expect(+checked(date.add(amount, unit))).toBe(
+      attempt(() => zoned.add(duration).epochMilliseconds)
+    );
   });
 
   test.prop(
@@ -257,7 +263,7 @@ describe.each(
     // (the day before the range's first day), there the instance stays.
     fc.pre(!(Number.isNaN(result) && epoch < -8.64e15 + 864e5));
 
-    expect(+date.set(unit, value)).toBe(result);
+    expect(+checked(date.set(unit, value))).toBe(result);
   });
 
   test.prop([anyEpoch, zone, arb.unit(["y", "q", "M", "w", "d"])], { numRuns: 300 })(
@@ -419,7 +425,7 @@ describe("Hebrew leap years", () => {
     const start = yuga.utc("2023-09-20").chronology("hebrew");
 
     for (let years = 0; years < 40; years++)
-      expect(start.add(years, "year").diff(start, "month")).toBe(
+      expect(checked(start.add(years, "year")).diff(start, "month")).toBe(
         Math.floor((235 * (5784 + years) - 234) / 19) - Math.floor((235 * 5784 - 234) / 19)
       );
   });
@@ -499,7 +505,7 @@ describe("Month names", () => {
       ["[|]MMM", "short", true],
     ] as const)
       expect(date.format(day ? `D${token}` : token)).toBe(
-        (day ? `${date.day}|` : "") + intl(epoch, date.localeName!, calendar, style, day)
+        (day ? `${date.day}|` : "") + intl(epoch, date.localeName, calendar, style, day)
       );
   });
 
@@ -534,14 +540,16 @@ describe("Month names", () => {
       });
 
       for (let year = 5780; year <= 5810; year++) {
-        const first = yuga
-          .utc(Date.UTC(2000, 0, 1))
-          .locale(locale)
-          .chronology("hebrew")
-          .set("year", year);
+        const first = checked(
+          yuga
+            .utc(Date.UTC(2000, 0, 1))
+            .locale(locale)
+            .chronology("hebrew")
+            .set("year", year)
+        );
 
         for (let month = 0; month < (first.isLeapYear() ? 13 : 12); month++) {
-          const date = first.set("month", month + 1).set("day", 15);
+          const date = checked(first.set("month", month + 1)).set("day", 15);
 
           count++;
           if (date.format("MMMM") !== names.format(+date))

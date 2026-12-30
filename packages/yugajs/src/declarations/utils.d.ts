@@ -24,7 +24,8 @@ declare module "yugajs" {
      */
     export interface Handler<Value> {
       parse?: (config: Config, timeZone: string | undefined) => number;
-      add?: (instance: Yuga, value: Value, sign: 1 | -1) => Yuga;
+      // NOTE: A handler calculates with a `number`, so what it returns may be typed invalid.
+      add?: (instance: Yuga, value: Value, sign: 1 | -1) => Yuga | yuga.Yuga.Invalid;
     }
 
     /**
@@ -106,11 +107,14 @@ declare module "yugajs" {
        *   const add = $.previous("add");
        *
        *   prototype.add = function (this: yuga.Yuga, value: number, unit?: yuga.Unit) {
-       *     return add.f!.call(this, value, unit);
+       *     return <yuga.Yuga>add.f!.call(this, value, unit!);
        *   };
        * });
        * ```
        *
+       * - Give the override the method's usual signature and a valid result, as above: `call` reads
+       *   the last overload (a `string` unit that may be no unit), so the unit needs `!` and the
+       *   result a cast.
        * - Read `f` in the wrapper (`add.f.call(this, ...)`), don't copy it when installing the addon,
        *   or a wrapper that an addon installed later changes isn't followed.
        * - Call it with the instance as `this`, like the method itself.

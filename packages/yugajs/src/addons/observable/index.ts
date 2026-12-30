@@ -164,10 +164,15 @@ declare module "yugajs" {
            * @param unit - `"second"`, `"minute"`, `"hour"`, `"day"`, `"week"`, `"month"` or
            *   `"year"`. Any other makes a source that ends at once.
            */
+          every<Zone extends string>(
+            unit: "second" | "minute" | "hour" | "day" | "week" | "month" | "year",
+            options?: EveryOptions & { zone?: string extends Zone ? never : Zone | undefined }
+          ): Source<yuga.Yuga<Ids>, yuga.Yuga<Ids>>;
+          // NOTE: A zone from a `string` variable may be unknown.
           every(
             unit: "second" | "minute" | "hour" | "day" | "week" | "month" | "year",
             options?: EveryOptions
-          ): Source<yuga.Yuga<Ids>, yuga.Yuga<Ids>>;
+          ): Source<yuga.Yuga.Unchecked<Ids>, yuga.Yuga.Unchecked<Ids>>;
         };
         // oxlint-disable-next-line typescript/no-empty-object-type
         Recurrence: "recurrence" extends Ids
@@ -582,14 +587,15 @@ const attach = (
 
                 // NOTE: Each one is checked just before it is called, so a subscriber that stops a
                 // later one during this notification keeps it from being called.
-                for (const entry of active) if (entry.on) notify([entry.fn], result, this);
+                for (const entry of active)
+                  if (entry.on) notify([entry.fn], <yugaType.Yuga>result, this);
 
                 const deep = active.filter((entry) => entry.on && entry.deep);
 
                 // NOTE: Without a deep subscription the result is left alone, with no wrappers.
                 // A frozen result can't take them.
                 if (deep.length && Object.isExtensible(result))
-                  attach(factory, states, result, deep);
+                  attach(factory, states, <yugaType.Yuga>result, deep);
               }
 
               return result;
@@ -680,9 +686,9 @@ export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     for (const key of readObservableKeys()) Object.assign(yugaClass.prototype, { [key]: self });
 
-    yuga.every = (unit, options) => {
+    yuga.every = (unit: Parameters<typeof yuga.every>[0], options?: yugaType.EveryOptions) => {
       const { zone, immediate, signal } = options ?? {};
-      const origin = zone == null ? yuga() : yuga.tz(Date.now(), zone);
+      const origin = <yugaType.Yuga>(zone == null ? yuga() : yuga.tz(Date.now(), zone));
       const now = () => yugaClass.create(Date.now(), origin.$z, origin.$l, origin.$k);
       const source = makeSource<yugaType.Yuga<Id>>(
         () => {
@@ -697,7 +703,11 @@ export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>(
           // NOTE: A fall back over midnight (Goose Bay, 00:01 to 23:01) repeats the date before,
           // whose end already passed: the next boundary starts a later unit. Bounded: a unit the
           // date can't add ends the source, a time that isn't after now would fire forever.
-          for (let n = 1; at <= epoch && n < 4; n++) at = time.add(n, unit).startOf(unit).valueOf();
+          for (let n = 1; at <= epoch && n < 4; n++)
+            at = time
+              .add(<0>n, unit)
+              .startOf(unit)
+              .valueOf();
 
           return at > epoch ? { at, make: now } : null;
         },

@@ -8,7 +8,7 @@ import type {
   Statement,
   V8IntrinsicIdentifier,
 } from "@babel/types";
-import { header } from "./module.ts";
+import { header, validType } from "./module.ts";
 
 // What a node or one of its fields holds.
 type Ast = Node | readonly Ast[] | string | number | boolean | null | undefined;
@@ -167,6 +167,12 @@ const withCalls = (node: Ast, found: CallExpression[] = []): CallExpression[] =>
   return found;
 };
 
+// NOTE: The type line earlier versions wrote, exactly: one the user changed is theirs.
+const oldTypes = [
+  /^((?:export )?type Yuga = )ReturnType<typeof yuga>(;)$/m,
+  /^(\/\*\* @typedef \{)ReturnType<typeof yuga>(\} Yuga \*\/)$/m,
+];
+
 /**
  * The addons a hand-written module passes to a `with(...)` call: imported from "yugajs/addons" (by
  * their imported name) and named in the call. `undefined` when `source` can't be parsed or the
@@ -218,8 +224,14 @@ export const mergeModule = (
   if (!text.startsWith(header)) {
     return undefined;
   }
+  const current = oldTypes.reduce(
+    (source, line) => source.replace(line, (_, start, end) => `${start}${validType}${end}`),
+    text
+  );
+  const restored = (source: string): string =>
+    bom + (crlf ? source.replaceAll("\n", "\r\n") : source);
   try {
-    const body = parse(text);
+    const body = parse(current);
     let init: Expression | null | undefined;
     for (const statement of body) {
       if (
@@ -267,7 +279,7 @@ export const mergeModule = (
       return undefined;
     }
     if (missing.length === 0) {
-      return { source: existing, added: [] };
+      return { source: current === text ? existing : restored(current), added: [] };
     }
     const unimported = missing.map(([name]) => name).filter((name) => !imports.values.has(name));
     const edits: [at: number, text: string][] = [];
@@ -298,12 +310,12 @@ export const mergeModule = (
         ]);
       }
     }
-    let source = text;
+    let source = current;
     for (const [at, insert] of edits.toSorted((a, b) => b[0] - a[0])) {
       source = source.slice(0, at) + insert + source.slice(at);
     }
     return {
-      source: bom + (crlf ? source.replaceAll("\n", "\r\n") : source),
+      source: restored(source),
       added: missing.map(([name]) => name),
     };
   } catch {

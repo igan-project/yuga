@@ -8,8 +8,9 @@ import * as fc from "fast-check";
 import moment from "moment";
 import { describe, expect, it } from "vitest";
 import { utcOffsetOf, checkRatio } from "./helpers.js";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(parseZone, rfc2822, format);
+const yuga = valid(base.with(parseZone, rfc2822, format));
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -249,7 +250,7 @@ describe("RFC 2822 parsing", () => {
     expect(yuga("2024-01-01T10:00:00Z").valueOf()).toBe(Date.UTC(2024, 0, 1, 10));
     expect(yuga("2024-01-01T10:00:00+02:00").valueOf()).toBe(Date.UTC(2024, 0, 1, 8));
     // NOTE: Not RFC 2822 (a long date), `lenientParse` reads them as `Date` does.
-    const lenient = base.with(parseZone, rfc2822, lenientParse);
+    const lenient = valid(base.with(parseZone, rfc2822, lenientParse));
 
     expect(lenient("January 1, 2024 10:00:00 GMT").valueOf()).toBe(Date.UTC(2024, 0, 1, 10));
     expect(lenient("Mon Jan 01 2024 10:00:00 GMT+0530").valueOf()).toBe(

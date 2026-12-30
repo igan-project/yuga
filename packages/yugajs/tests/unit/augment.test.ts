@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isNode } from "./helpers.js";
 import type { yuga as yugaType } from "@/index.js";
+import { read as checked, valid } from "../shared/valid.js";
 
 type Method = (
   this: yugaType.Yuga,
@@ -67,8 +68,8 @@ describe("Augment addon", () => {
 
   it("should change core's class for every factory, the ones made before the call too", async () => {
     const { yuga, augment, setters } = await load();
-    const factory = yuga.with(augment);
-    const early = factory.with(setters);
+    const factory = valid(yuga.with(augment));
+    const early = valid(factory.with(setters));
     const calls: yugaType.Factory[] = [];
 
     factory.augment(
@@ -84,9 +85,9 @@ describe("Augment addon", () => {
     expect(
       protoOf(classOf(early("2024-05-15")))["augmentedAnswer"]!.call(early("2024-05-15"))
     ).toBe(42);
-    expect(protoOf(classOf(yuga("2024-05-15")))["augmentedAnswer"]!.call(yuga("2024-05-15"))).toBe(
-      42
-    );
+    expect(
+      protoOf(classOf(yuga("2024-05-15")))["augmentedAnswer"]!.call(checked(yuga("2024-05-15")))
+    ).toBe(42);
     expect(calls[0]).toBe(yuga);
     // NOTE: Core's once, a factory's own copy of a new name is dropped (core has it).
     expect(Object.hasOwn(<object>classOf(early("2024-05-15")).prototype, "augmentedAnswer")).toBe(
@@ -96,10 +97,10 @@ describe("Augment addon", () => {
 
   it("should reach a method an addon installed, once, on factories made before and after", async () => {
     const { yuga, augment, chronology } = await load();
-    const factory = yuga.with(augment);
+    const factory = valid(yuga.with(augment));
     // NOTE: Where modules aren't reset between tests (a browser) an earlier test's functions stay on
     // every factory, so a test compares with what a factory gave before its own.
-    const early = factory.with(chronology);
+    const early = valid(factory.with(chronology));
     const base = early("2024-05-15").daysInMonth;
 
     factory.augment(
@@ -109,10 +110,10 @@ describe("Augment addon", () => {
       { quiet: true }
     );
 
-    const later = yuga.with(chronology);
-    const chained = early.with(chronology);
+    const later = valid(yuga.with(chronology));
+    const chained = valid(early.with(chronology));
 
-    expect(yuga("2024-05-15").daysInMonth).toBe(base + 100);
+    expect(checked(yuga("2024-05-15")).daysInMonth).toBe(base + 100);
     expect(early("2024-05-15").daysInMonth).toBe(base + 100);
     expect(later("2024-05-15").daysInMonth).toBe(base + 100);
     expect(chained("2024-05-15").daysInMonth).toBe(base + 100);
@@ -121,8 +122,8 @@ describe("Augment addon", () => {
 
   it("should pass a call through the wrapper once, whatever the addons that wrap the method", async () => {
     const { yuga, augment, chronology, duration, setters } = await load();
-    const factory = yuga.with(augment);
-    const early = factory.with(duration);
+    const factory = valid(yuga.with(augment));
+    const early = valid(factory.with(duration));
     const counts: Record<string, number> = {};
 
     factory.augment(
@@ -151,10 +152,10 @@ describe("Augment addon", () => {
 
       return counts[name];
     };
-    const chained = factory.with(duration).with(setters);
-    const both = early.with(chronology);
+    const chained = valid(factory.with(duration).with(setters));
+    const both = valid(early.with(chronology));
 
-    expect(calls(() => yuga("2024-05-15").add(1, "day"), "add")).toBe(1);
+    expect(calls(() => checked(yuga("2024-05-15")).add(1, "day"), "add")).toBe(1);
     expect(calls(() => early("2024-05-15").add(1, "day"), "add")).toBe(1);
     expect(calls(() => chained("2024-05-15").add(1, "day"), "add")).toBe(1);
     expect(calls(() => both("2024-05-15").add(1, "day"), "add")).toBe(1);
@@ -163,9 +164,9 @@ describe("Augment addon", () => {
 
   it("should apply to a factory made from a factory", async () => {
     const { yuga, augment, chronology, duration } = await load();
-    const factory = yuga.with(augment);
-    const child = factory.with(chronology);
-    const grandChild = child.with(duration);
+    const factory = valid(yuga.with(augment));
+    const child = valid(factory.with(chronology));
+    const grandChild = valid(child.with(duration));
     // NOTE: Where modules aren't reset between tests (a browser) an earlier test's functions stay on
     // every factory, so a test compares with what a factory gave before its own.
     const base = grandChild("2024-05-15").daysInMonth;
@@ -183,10 +184,10 @@ describe("Augment addon", () => {
 
   it("should end when a function makes factories", async () => {
     const { yuga, augment, setters, chronology } = await load();
-    const factory = yuga.with(augment);
+    const factory = valid(yuga.with(augment));
     // NOTE: Where modules aren't reset between tests (a browser) an earlier test's functions stay on
     // every factory, so a test compares with what a factory gave before its own.
-    const early = factory.with(chronology);
+    const early = valid(factory.with(chronology));
     const base = early("2024-05-15").daysInMonth;
     let runs = 0;
     let counted = 0;
@@ -214,7 +215,7 @@ describe("Augment addon", () => {
 
   it("should not keep a function that throws, and run a later one under its key", async () => {
     const { yuga, augment, defineAddon } = await load();
-    const factory = yuga.with(augment);
+    const factory = valid(yuga.with(augment));
     // NOTE: An addon of its own, `with` caches the factory of one used before (a browser keeps them).
     const fresh = () => defineAddon<undefined, "fresh">(() => {});
     let runs = 0;
@@ -241,7 +242,7 @@ describe("Augment addon", () => {
 
   it("should throw once from with() for a function that fails on a later factory", async () => {
     const { yuga, augment, defineAddon } = await load();
-    const factory = yuga.with(augment);
+    const factory = valid(yuga.with(augment));
     // NOTE: An addon of its own, `with` caches the factory of one used before (a browser keeps them).
     const fresh = () => defineAddon<undefined, "fresh">(() => {});
     let broken = false;
@@ -258,7 +259,7 @@ describe("Augment addon", () => {
     );
     broken = true;
 
-    expect(() => factory.with(fresh())).toThrow("later");
+    expect(() => valid(factory.with(fresh()))).toThrow("later");
 
     const reached = runs;
 
@@ -268,10 +269,10 @@ describe("Augment addon", () => {
 
   it("should give the real class", async () => {
     const { yuga, augment, chronology } = await load();
-    const factory = yuga.with(augment);
+    const factory = valid(yuga.with(augment));
     // NOTE: Where modules aren't reset between tests (a browser) an earlier test's functions stay on
     // every factory, so a test compares with what a factory gave before its own.
-    const early = factory.with(chronology);
+    const early = valid(factory.with(chronology));
     const base = early("2024-05-15").daysInMonth;
     const results: boolean[] = [];
 
@@ -296,8 +297,8 @@ describe("Augment addon", () => {
 
   it("should not wrap twice a method a factory's class inherits from core", async () => {
     const { yuga, augment, setters } = await load();
-    const factory = yuga.with(augment);
-    const early = factory.with(setters);
+    const factory = valid(yuga.with(augment));
+    const early = valid(factory.with(setters));
     let calls = 0;
 
     factory.augment(
@@ -321,9 +322,9 @@ describe("Augment addon", () => {
 
   it("should remove an addon's method with delete, falling back to core's or none", async () => {
     const { yuga, augment, format, zoneNames } = await load();
-    const factory = yuga.with(augment);
-    const withFormat = factory.with(format);
-    const withNames = factory.with(zoneNames);
+    const factory = valid(yuga.with(augment));
+    const withFormat = valid(factory.with(format));
+    const withNames = valid(factory.with(zoneNames));
 
     factory.augment(
       {
@@ -335,7 +336,7 @@ describe("Augment addon", () => {
       { quiet: true }
     );
 
-    const later = yuga.with(format);
+    const later = valid(yuga.with(format));
 
     expect(() => (<yugaType.Yuga<"format">>withFormat("2024-05-15")).format()).toThrow(TypeError);
     expect(() => (<yugaType.Yuga<"format">>later("2024-05-15")).format()).toThrow(TypeError);
@@ -367,7 +368,7 @@ describe("Augment addon", () => {
   it.runIf(isNode)("should warn once per key, in development, naming the key", async () => {
     const { yuga, augment } = await load();
     const warn = vi.mocked(console.warn);
-    const factory = yuga.with(augment);
+    const factory = valid(yuga.with(augment));
 
     factory.augment({ "fix-2551": () => {}, other: () => {} });
     expect(warn).toHaveBeenCalledTimes(2);
@@ -386,7 +387,7 @@ describe("Augment addon", () => {
   it.runIf(isNode)("should silence every key with quiet true, or the listed ones", async () => {
     const { yuga, augment } = await load();
     const warn = vi.mocked(console.warn);
-    const factory = yuga.with(augment);
+    const factory = valid(yuga.with(augment));
 
     factory.augment({ a: () => {}, b: () => {} }, { quiet: true });
     expect(warn).not.toHaveBeenCalled();
@@ -414,7 +415,7 @@ describe("Augment addon", () => {
       yuga.with(setters, chronology);
       yuga.with(setters, augment);
 
-      const factory = yuga.with(augment);
+      const factory = valid(yuga.with(augment));
 
       factory.augment(
         { loud: () => {}, hushed: () => {}, "also-loud": () => {} },
@@ -475,7 +476,7 @@ describe("Augment addon", () => {
     async () => {
       const { yuga, augment } = await load();
       const warn = vi.mocked(console.warn);
-      const factory = yuga.with(augment);
+      const factory = valid(yuga.with(augment));
       const fn = vi.fn<() => void>();
 
       factory.augment({ same: fn }, { quiet: true });
@@ -496,7 +497,7 @@ describe("Augment addon", () => {
     async () => {
       const { yuga, augment } = await load();
       const warn = vi.mocked(console.warn);
-      const factory = yuga.with(augment);
+      const factory = valid(yuga.with(augment));
       const first = vi.fn<() => void>();
       const second = vi.fn<() => void>();
 
@@ -517,7 +518,7 @@ describe("Augment addon", () => {
   it.runIf(isNode)("should say nothing in production, or without a process", async () => {
     const { yuga, augment, setters } = await load();
     const warn = vi.mocked(console.warn);
-    const factory = yuga.with(augment);
+    const factory = valid(yuga.with(augment));
 
     yuga.with(setters);
     vi.stubEnv("NODE_ENV", "production");
@@ -556,13 +557,15 @@ describe("Augment addon", () => {
     const { defineAddon } = await import("@/index.js");
     // NOTE: Where modules aren't reset between tests (a browser) an earlier test's functions stay on
     // every factory, so a test compares with what a factory gave before its own.
-    const factory = yuga.with(augment);
+    const factory = valid(yuga.with(augment));
     const base = factory.with(chronology)("2024-05-15").daysInMonth;
     // NOTE: Each addon is new, so each `with` makes a factory (the registry prunes as it grows).
     const made = Array.from({ length: 150 }, () =>
-      factory.with(
-        chronology,
-        defineAddon(() => {})
+      valid(
+        factory.with(
+          chronology,
+          defineAddon(() => {})
+        )
       )
     );
 
@@ -573,9 +576,11 @@ describe("Augment addon", () => {
       { quiet: true }
     );
 
-    const later = factory.with(
-      chronology,
-      defineAddon(() => {})
+    const later = valid(
+      factory.with(
+        chronology,
+        defineAddon(() => {})
+      )
     );
 
     expect(made.every((one) => one("2024-05-15").daysInMonth === base + 1)).toBe(true);
@@ -585,7 +590,7 @@ describe("Augment addon", () => {
   it("should skip an addon, install it with with, and ignore what isn't an object of functions", async () => {
     const { yuga, augment, setters } = await load();
     const ran = vi.fn<() => void>();
-    const factory = yuga.with(augment);
+    const factory = valid(yuga.with(augment));
 
     factory.augment({ addon: <never>augment }, { quiet: true });
     factory.augment({ addon: <never>setters, ran }, { quiet: true });

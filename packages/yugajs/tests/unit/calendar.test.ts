@@ -14,8 +14,9 @@ dayjs.extend(dayjsCalendar);
 
 // NOTE: Only the expectations use localized formats, `calendar` itself needs none.
 import { packed } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = base.with(locales, calendar, localizedFormat);
+const yuga = valid(base.with(locales, calendar, localizedFormat));
 
 afterEach(() => {
   vi.useRealTimers();
@@ -199,10 +200,10 @@ describe("calendar (time zones)", () => {
 
     // NOTE: 23:00 on the 14th in Kiritimati (UTC+14) is the 14th there, and 05:00 on the 14th in
     // New York.
-    expect(date.calendar("2024-05-14 23:00")).toBe("Tomorrow at 12:00 PM");
-    expect(date.calendar("2024-05-15 01:00")).toBe("Today at 12:00 PM");
-    expect(date.calendar(kiritimati("2024-05-16 01:00"))).toBe("Yesterday at 12:00 PM");
-    expect(date.tz("America/New_York").calendar("2024-05-15 01:00")).toBe("Today at 6:00 PM");
+    expect(read(date).calendar("2024-05-14 23:00")).toBe("Tomorrow at 12:00 PM");
+    expect(read(date).calendar("2024-05-15 01:00")).toBe("Today at 12:00 PM");
+    expect(read(date).calendar(read(kiritimati("2024-05-16 01:00")))).toBe("Yesterday at 12:00 PM");
+    expect(read(date).tz("America/New_York").calendar("2024-05-15 01:00")).toBe("Today at 6:00 PM");
   });
 
   it("Should count the days of the years 0-99 as written", () => {
@@ -227,7 +228,7 @@ describe("calendar (other locales)", () => {
   it.each(["fr", "de", "es", "ja", "ar", "pt-br", "ru", "he", "zh-cn"])(
     "Should say the days of %s with Intl",
     (name) => {
-      const at = (days: number) => yuga("2024-05-15T10:20").add(days, "day").locale(name);
+      const at = (days: number) => read(yuga("2024-05-15T10:20").add(days, "day")).locale(name);
 
       for (const days of [0, 1, -1]) {
         expect(at(days).calendar(reference)).toBe(`${word(name, days)} ${at(days).format("LT")}`);
@@ -306,7 +307,7 @@ const words = async (name: string) => {
   return [-1, 0, 1].map((offset) =>
     loaded("2024-05-16T09:00:00")
       .locale(name)
-      .calendar(loaded("2024-05-16T09:00:00").add(-offset, "day"))
+      .calendar(read(loaded("2024-05-16T09:00:00").add(-offset, "day")))
   );
 };
 
@@ -347,9 +348,7 @@ describe("calendar's yesterday in locales Safari writes differently (#444)", () 
 
     try {
       expect(
-        loaded
-          .utc("2024-06-25T12:30:00")
-          .add(days, "day")
+        read(loaded.utc("2024-06-25T12:30:00").add(days, "day"))
           .locale(name)
           .calendar(yuga.utc("2024-06-25T12:30:00"))
       ).toBe(text);
@@ -381,10 +380,12 @@ describe("word packs of the day words (#444)", () => {
 describe("a pack's parent in an older ICU", () => {
   it("should write the day as the parent does", () => {
     inOlder(["ja-jp"], () => {
-      const factory = olderCore.with(olderCalendar).locale("en-SB", [parentPack("ja-JP", "en-SB")]);
+      const factory = valid(olderCore.with(olderCalendar)).locale("en-SB", [
+        parentPack("ja-JP", "en-SB"),
+      ]);
       const day = factory.utc("2024-03-01T12:00");
 
-      expect(day.calendar(day)).toContain("今日");
+      expect(read(day).calendar(read(day))).toContain("今日");
     });
   });
 });

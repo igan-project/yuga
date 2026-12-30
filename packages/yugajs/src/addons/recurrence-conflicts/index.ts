@@ -79,7 +79,7 @@ declare module "yugajs" {
              *   const rule = (time: string) => yuga.recurrence("FREQ=DAILY;COUNT=3", `2024-01-01 ${time}`);
              *   const [standup, review, lunch] = [rule("09:00"), rule("09:00"), rule("12:00")];
              *   yuga.recurrence
-             *   .conflicts([standup, review, lunch])
+             *   .conflicts([standup, review, lunch].filter((made) => made.isValid()))
              *   .map(({ a, b, at }) => [a, b, at]);
              *   ```
              */

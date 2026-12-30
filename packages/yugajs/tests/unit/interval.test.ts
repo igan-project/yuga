@@ -20,6 +20,7 @@ import { Temporal as Oracle } from "temporal-polyfill/implementation";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { zones } from "./arbitraries.js";
 import { checkRatio, inspect, packed, useSystemZone } from "./helpers.js";
+import { read as asValid, valid as typedFactory } from "../shared/valid.js";
 
 // NOTE: The range packs by tag, what `yugajs/locale/range/<tag>` exports.
 const rangeLoaders = Object.fromEntries(
@@ -28,17 +29,19 @@ const rangeLoaders = Object.fromEntries(
   )
 ) as Record<string, () => Promise<{ default: yugaType.RangePack }>>;
 
-const yuga = core.with(
-  interval,
-  recurrence,
-  chronology,
-  isoExtension,
-  diff,
-  bounds,
-  rfc2822,
-  setters,
-  get,
-  zoneNames
+const yuga = typedFactory(
+  core.with(
+    interval,
+    recurrence,
+    chronology,
+    isoExtension,
+    diff,
+    bounds,
+    rfc2822,
+    setters,
+    get,
+    zoneNames
+  )
 );
 
 // NOTE: A unit only an addon knows, the decade of the year, by `startOf`, `endOf` and `diff`.
@@ -53,12 +56,12 @@ const original = {
 
 diffProto["startOf"] = function (this: yugaType.Yuga<"bounds" | "setters">, unit: string) {
   return unit === "decade"
-    ? this.set("year", decade(this) * 10).startOf("year")
+    ? asValid(this.set("year", decade(this) * 10)).startOf("year")
     : original.startOf.call(this, unit);
 };
 diffProto["endOf"] = function (this: yugaType.Yuga<"bounds" | "setters">, unit: string) {
   return unit === "decade"
-    ? this.set("year", decade(this) * 10 + 9).endOf("year")
+    ? asValid(this.set("year", decade(this) * 10 + 9)).endOf("year")
     : original.endOf.call(this, unit);
 };
 diffProto["diff"] = function (
@@ -90,8 +93,8 @@ const endsOf = (list: (YugaInterval | Interval | null)[]) => list.map(ends);
  */
 const luxon = (value: YugaInterval, zone = value.timeZoneId) =>
   Interval.fromDateTimes(
-    DateTime.fromMillis(+value.start, { zone: zone! }),
-    DateTime.fromMillis(+value.end, { zone: zone! })
+    DateTime.fromMillis(+value.start, { zone }),
+    DateTime.fromMillis(+value.end, { zone })
   );
 
 /**
@@ -282,9 +285,9 @@ describe("Creating", () => {
     const value = yuga.interval({ start, duration: parts });
 
     expect(value.end.format()).toBe("1973-10-28T00:00:00-03:00");
-    expect(+value.end).toBe(+start.add(yuga.duration(parts)));
+    expect(+value.end).toBe(+asValid(start.add(yuga.duration(parts))));
     expect(+yuga.interval({ duration: parts, end: value.end }).start).toBe(
-      +value.end.subtract(yuga.duration(parts))
+      +asValid(value.end.subtract(yuga.duration(parts)))
     );
     // NOTE: The steps of a split too.
     expect(
@@ -553,7 +556,7 @@ describe("Reading", () => {
     expect(invalid.duration.isValid()).toBe(false);
     expect(invalid.duration.toISOString()).toBe("Invalid Duration");
     expect(invalid.duration.toJSON()).toBeNull();
-    expect(invalid.start.add(invalid.duration).isValid()).toBe(false);
+    expect(asValid(invalid.start.add(invalid.duration)).isValid()).toBe(false);
   });
 
   it("should be a property, a rule's duration takes a date and is a method (#495)", () => {
@@ -578,7 +581,7 @@ describe("Reading", () => {
 
 describe("Comparing", () => {
   it("should give no value, never throw, for a number, an object or an instance where an interval is taken", () => {
-    const f = core.with(interval);
+    const f = typedFactory(core.with(interval));
     const value = f.interval("2024-05-15/2024-05-16");
     const others = [5, null, undefined, {}, "garbage", NaN, [], true, f("2024-05-15")];
 
@@ -1096,22 +1099,28 @@ describe("Changing", () => {
 
   it("should change an end", () => {
     expect(
-      value
-        .withStart("2024-05-15T11:00")
-        .end.diff(value.withStart("2024-05-15T11:00").start, "hour")
+      asValid(value.withStart("2024-05-15T11:00")).end.diff(
+        asValid(value.withStart("2024-05-15T11:00")).start,
+        "hour"
+      )
     ).toBe(1);
     expect(
-      value
-        .withStart((start) => start.subtract(1, "hour"))
-        .end.diff(value.withStart((start) => start.subtract(1, "hour")).start, "hour")
+      asValid(value.withStart((start) => start.subtract(1, "hour"))).end.diff(
+        asValid(value.withStart((start) => start.subtract(1, "hour"))).start,
+        "hour"
+      )
     ).toBe(3);
     expect(
-      value.withEnd("2024-05-15T11:00").end.diff(value.withEnd("2024-05-15T11:00").start, "hour")
+      asValid(value.withEnd("2024-05-15T11:00")).end.diff(
+        asValid(value.withEnd("2024-05-15T11:00")).start,
+        "hour"
+      )
     ).toBe(1);
     expect(
-      value
-        .withEnd((end) => end.add(1, "day"))
-        .end.diff(value.withEnd((end) => end.add(1, "day")).start, "hour")
+      asValid(value.withEnd((end) => end.add(1, "day"))).end.diff(
+        asValid(value.withEnd((end) => end.add(1, "day"))).start,
+        "hour"
+      )
     ).toBe(26);
     expect(value.withEnd("2024-05-15T09:00").isValid()).toBe(false);
   });
@@ -1124,7 +1133,7 @@ describe("Changing", () => {
   });
 
   it("should take any parsable as a new end, now when undefined", () => {
-    expect(value.withEnd(undefined).end.isAfter("2026-01-01")).toBe(true);
+    expect(asValid(value.withEnd(undefined)).end.isAfter("2026-01-01")).toBe(true);
     expect(value.withStart(undefined).isValid()).toBe(false);
   });
 
@@ -1136,11 +1145,13 @@ describe("Changing", () => {
 
     expect(local.timeZoneId).toBe("America/New_York");
     expect(local.tz("Asia/Tokyo").format("HH:mm")).toBe("23:00 – 01:00");
-    expect(local.tz("Asia/Tokyo", true).format("HH:mm")).toBe("10:00 – 12:00");
+    expect(asValid(local.tz("Asia/Tokyo", true)).format("HH:mm")).toBe("10:00 – 12:00");
     expect(local.utc().format("HH:mm")).toBe("14:00 – 16:00");
-    expect(local.utc(true).toISOString()).toBe("2024-05-15T10:00:00.000Z/2024-05-15T12:00:00.000Z");
+    expect(asValid(local.utc(true)).toISOString()).toBe(
+      "2024-05-15T10:00:00.000Z/2024-05-15T12:00:00.000Z"
+    );
     expect(local.utc().local().format("HH:mm")).toBe("10:00 – 12:00");
-    expect(local.utc().local(true).format("HH:mm")).toBe("14:00 – 16:00");
+    expect(asValid(local.utc().local(true)).format("HH:mm")).toBe("14:00 – 16:00");
     expect(local.localeName).toBe("en");
     expect(local.locale("fr").format("dddd")).toBe("mercredi – mercredi");
     expect(local.locale("fr").end.localeName).toBe("fr");
@@ -2253,9 +2264,11 @@ describe("Range packs", () => {
 
     const named = Intl.supportedValuesOf("timeZone");
     const texts = named.map((timeZone) =>
-      yuga
-        .interval(yuga.utc(pairs["sameMonth"]![0]), yuga.utc(pairs["sameMonth"]![1]))
-        .tz(timeZone)
+      asValid(
+        yuga
+          .interval(yuga.utc(pairs["sameMonth"]![0]), yuga.utc(pairs["sameMonth"]![1]))
+          .tz(timeZone)
+      )
         .locale(withPack({ ".M": "||D–D 5 6 X" }))
         .formatRange({ dateStyle: "medium" })
     );
@@ -2388,7 +2401,7 @@ describe("Output", () => {
 
     for (const locale of locales) {
       for (const zone of ["America/New_York", "Asia/Tokyo"]) {
-        const local = value.tz(zone).locale(locale);
+        const local = asValid(value.tz(zone)).locale(locale);
 
         // NOTE: Arabic's no-break spaces (Apple's) are plain ones, CLDR's.
         const own = (format: Intl.DateTimeFormatOptions) =>
@@ -2406,7 +2419,11 @@ describe("Output", () => {
     expect(spaces(value.formatRange())).toBe("May 15 – 17, 2024");
     expect(spaces(value.locale("fr").formatRange())).toBe("15–17 mai 2024");
     expect(
-      spaces(value.withEnd(yuga.tz("2024-06-02", "America/New_York")).locale("fr").formatRange())
+      spaces(
+        asValid(value.withEnd(yuga.tz("2024-06-02", "America/New_York")))
+          .locale("fr")
+          .formatRange()
+      )
     ).toBe("15 mai – 2 juin 2024");
     expect(invalid.formatRange()).toBe("Invalid Interval");
   });
@@ -3133,7 +3150,7 @@ const nightly = (options: object) =>
     { frequency: "daily", duration: "PT2H", ...options },
     yuga.tz("2024-05-15 23:00", "Europe/Paris")
   );
-const starts = (list: ReturnType<typeof yuga.recurrence>) =>
+const starts = (list: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>) =>
   list
     .intervals("2024-05-17T00:00+02:00", "2024-05-19T00:00+02:00")
     .map((item) => format(item.start));
@@ -3205,7 +3222,7 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should read an all-day rule's occurrences as days, an explicit duration wins", () => {
     const window = ["2024-03-29T00:00+01:00", "2024-04-05T00:00+02:00"] as const;
-    const pairs = (list: ReturnType<typeof yuga.recurrence>) =>
+    const pairs = (list: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>) =>
       list.intervals(...window).map((item) => [format(item.start), format(item.end)]);
 
     expect(pairs(allDays({}))).toEqual([
@@ -3284,7 +3301,7 @@ describe("Recurrence rules with durations (#302)", () => {
   it("should have none without a duration, and for a range it can't read", () => {
     const bare = rule.with({ duration: null });
 
-    expect(bare.intervals("2024-05-15", "2024-05-30")).toEqual([]);
+    expect(asValid(bare).intervals("2024-05-15", "2024-05-30")).toEqual([]);
     expect(rule.intervals("nope", "2024-05-30")).toEqual([]);
     expect(rule.intervals("2024-05-15", "nope")).toEqual([]);
     expect(rule.intervals(yuga.interval("nope"))).toEqual([]);
@@ -3470,7 +3487,11 @@ describe("Recurrence rules with durations (#302)", () => {
       expect(list).toHaveLength(7);
       for (const item of list) {
         expect(item.end.valueOf()).toBe(
-          item.start.add(<ReturnType<typeof yuga.duration>>daily.duration()).valueOf()
+          asValid(
+            item.start.add(
+              <Exclude<ReturnType<typeof yuga.duration>, yugaType.InvalidBrand>>daily.duration()
+            )
+          ).valueOf()
         );
       }
     }
@@ -3513,15 +3534,17 @@ describe("Recurrence rules with durations (#302)", () => {
   it("should list a zero-length duration once, inside the range", () => {
     const point = rule.with({ duration: 0 });
 
-    expect(point.intervals("2024-05-15T08:00Z", "2024-05-15T10:00Z")).toHaveLength(1);
-    expect(point.intervals("2024-05-15T09:00Z", "2024-05-15T10:00Z")).toHaveLength(0);
-    expect(point.intervals("2024-05-15T09:00Z", "2024-05-15T10:00Z", true)).toHaveLength(1);
+    expect(asValid(point).intervals("2024-05-15T08:00Z", "2024-05-15T10:00Z")).toHaveLength(1);
+    expect(asValid(point).intervals("2024-05-15T09:00Z", "2024-05-15T10:00Z")).toHaveLength(0);
+    expect(asValid(point).intervals("2024-05-15T09:00Z", "2024-05-15T10:00Z", true)).toHaveLength(
+      1
+    );
   });
 
   it("should stop at `maximumOccurrences`", () => {
     const capped = rule.with({ maximumOccurrences: 2 });
 
-    expect(capped.intervals("2024-05-15", "2025-05-15")).toHaveLength(2);
+    expect(asValid(capped).intervals("2024-05-15", "2025-05-15")).toHaveLength(2);
   });
 
   it("should keep the zone and locale of the rule", () => {
@@ -3761,23 +3784,24 @@ describe("An all-day rule on a day whose midnight is skipped", () => {
 
 describe("interval isolation between factories", () => {
   it("adds intervals to the rules of its own factory only", () => {
-    const earlier = core.with(recurrence);
+    const earlier = typedFactory(core.with(recurrence));
     const installed = earlier.with(interval);
-    const later = core.with([recurrence, <never>undefined]);
+    const later = typedFactory(core.with([recurrence, <never>undefined]));
 
     expect(typeof installed.recurrence("FREQ=DAILY").intervals).toBe("function");
     expect("intervals" in earlier.recurrence("FREQ=DAILY")).toBe(false);
     expect("intervals" in later.recurrence("FREQ=DAILY")).toBe(false);
-    expect("intervals" in core.with([recurrence, <never>undefined]).recurrence("FREQ=DAILY")).toBe(
-      false
-    );
+    expect(
+      "intervals" in
+        typedFactory(core.with([recurrence, <never>undefined])).recurrence("FREQ=DAILY")
+    ).toBe(false);
     expect("interval" in earlier).toBe(false);
   });
 });
 
 describe("interval with instances of another factory", () => {
-  const first = core.with(interval);
-  const second = core.with([interval, <never>undefined]);
+  const first = typedFactory(core.with(interval));
+  const second = typedFactory(core.with([interval, <never>undefined]));
   const own = first().constructor;
   const other = second().constructor;
 
@@ -3832,7 +3856,9 @@ describe("interval with instances of another factory", () => {
 describe("a pack's parent in an older ICU", () => {
   it("should write a range as the parent does", () => {
     inOlder(["ja-jp"], () => {
-      const factory = olderCore.with(olderInterval).locale("en-NU", [parentPack("ja-JP", "en-NU")]);
+      const factory = typedFactory(olderCore.with(olderInterval)).locale("en-NU", [
+        parentPack("ja-JP", "en-NU"),
+      ]);
       const written = factory.interval(factory.utc("2024-03-01"), factory.utc("2024-03-05"));
 
       expect(written.formatRange({ month: "long", day: "numeric" })).toContain("～");
@@ -3842,7 +3868,7 @@ describe("a pack's parent in an older ICU", () => {
 
 // NOTE: Node only, `vi.resetModules` loads no second copy in browser mode.
 describe.runIf(isNode)("intervals of another copy of yugajs", () => {
-  const here = core.with(interval);
+  const here = typedFactory(core.with(interval));
   let there: typeof here;
 
   beforeAll(async () => {
@@ -3852,7 +3878,7 @@ describe.runIf(isNode)("intervals of another copy of yugajs", () => {
       import("@/addons/interval/index.js"),
     ]);
 
-    there = otherCore.with(otherInterval);
+    there = typedFactory(otherCore.with(otherInterval));
     vi.resetModules();
   });
 
@@ -3890,7 +3916,7 @@ describe.runIf(isNode)("intervals of another copy of yugajs", () => {
 describe("interval length in the date's spellings", () => {
   // NOTE: `"date"` and `"D"` aren't units, `diff` has no difference in them.
   it.each(["date", "dates", "DATE"])("should be NaN for %s", (unit) => {
-    const span = core.with(interval).interval("2024-03-09T12:00", "2024-03-12T00:00");
+    const span = typedFactory(core.with(interval)).interval("2024-03-09T12:00", "2024-03-12T00:00");
 
     expect(span.end.diff(span.start, <never>unit)).toBeNaN();
   });
@@ -3966,12 +3992,10 @@ describe("microseconds and nanoseconds", () => {
 });
 
 describe("a rule's intervals in a range with nanoseconds", () => {
-  const rule = core
-    .with(recurrence, interval)
-    .recurrence(
-      { frequency: "daily", count: 3, duration: { hours: 1 } },
-      core.utc("2024-05-15T10:00:00Z")
-    );
+  const rule = typedFactory(core.with(recurrence, interval)).recurrence(
+    { frequency: "daily", count: 3, duration: { hours: 1 } },
+    asValid(core.utc("2024-05-15T10:00:00Z"))
+  );
 
   it("should compare the exact bounds", () => {
     const end = "2024-05-15T11:00:00.000000500Z";
@@ -3990,7 +4014,7 @@ describe("a rule's intervals in a range with nanoseconds", () => {
 });
 
 describe("the length of an interval under a millisecond", () => {
-  const nano = core.with(interval);
+  const nano = typedFactory(core.with(interval));
 
   it("should print every nanosecond and add back exactly", () => {
     const from = nano.utc("2024-01-31T10:00:00.123456789Z");
@@ -3998,7 +4022,7 @@ describe("the length of an interval under a millisecond", () => {
     const length = nano.interval(from, to).duration;
 
     expect(length.toISOString()).toBe("PT65660399.876543212S");
-    expect(from.add(length).toISOString()).toBe(to.toISOString());
+    expect(asValid(from.add(length)).toISOString()).toBe(to.toISOString());
   });
 
   it("should take a duration under a millisecond", () => {
@@ -4012,7 +4036,7 @@ describe("the length of an interval under a millisecond", () => {
 });
 
 describe("An interval to the end of a unit", () => {
-  const whole = olderCore.with(olderInterval, bounds);
+  const whole = typedFactory(olderCore.with(olderInterval, bounds));
   const date = whole.utc("2024-05-15T10:20:30");
   const span = whole.interval(date.startOf("day"), date.endOf("day"));
 
@@ -4026,7 +4050,7 @@ describe("An interval to the end of a unit", () => {
 });
 
 describe("steps of a duration under a millisecond", () => {
-  const nano = core.with(interval);
+  const nano = typedFactory(core.with(interval));
   const start = nano.utc("2023-01-01T00:00:00Z");
   const span = nano.interval(start, start.add(2, "ms"));
 
@@ -4102,16 +4126,14 @@ describe("add, subtract and interval", () => {
     ],
     { numRuns: 300 }
   )("should give the same date", (seconds, zone, calendar, unit, amount) => {
-    const start = yuga(seconds * 1e3)
-      .tz(zone)
-      .chronology(calendar);
+    const start = asValid(yuga(seconds * 1e3).tz(zone)).chronology(calendar);
     const end = +yuga.interval({ start, duration: { [unit]: amount } }).end;
     const single = <"day">unit.slice(0, -1);
 
-    expect(+start.add(amount, single)).toBe(end);
-    expect(+start.subtract(-amount, single)).toBe(end);
-    expect(+start.add(yuga.duration({ [unit]: amount }))).toBe(end);
-    expect(+start.subtract(yuga.duration({ [unit]: -amount }))).toBe(end);
+    expect(+asValid(start.add(amount, single))).toBe(end);
+    expect(+asValid(start.subtract(-amount, single))).toBe(end);
+    expect(+asValid(start.add(yuga.duration({ [unit]: amount })))).toBe(end);
+    expect(+asValid(start.subtract(yuga.duration({ [unit]: -amount })))).toBe(end);
   });
 
   test.prop(
@@ -4136,12 +4158,90 @@ describe("add, subtract and interval", () => {
     // NOTE: Time alone with a part of a millisecond is cut by `add` and rounded by an interval.
     fc.pre(["years", "months", "weeks", "days"].some((key) => (<never>parts)[key] % 1));
 
-    const start = yuga(seconds * 1e3)
-      .tz(zone)
-      .chronology(calendar);
+    const start = asValid(yuga(seconds * 1e3).tz(zone)).chronology(calendar);
     const duration = yuga.duration(parts);
 
-    expect(+start.add(duration)).toBe(+yuga.interval({ start, duration }).end);
-    expect(+start.subtract(duration)).toBe(+yuga.interval({ end: start, duration }).start);
+    expect(+asValid(start.add(duration))).toBe(+yuga.interval({ start, duration }).end);
+    expect(+asValid(start.subtract(duration))).toBe(+yuga.interval({ end: start, duration }).start);
+  });
+});
+
+// oxlint-disable-next-line typescript/no-restricted-types -- reads the reason of any value
+const reasonOf = (value: unknown) => (<yugaType.Interval.Invalid>value).reason;
+
+describe("an invalid interval", () => {
+  const made = core.with(interval);
+  it.each<[string, () => yugaType.Interval.Invalid | yugaType.Interval, yugaType.Interval.Reason]>([
+    ["a start it can't read", () => made.interval("nope", "2024-01-01"), "unreadable"],
+    ["an end it can't read", () => made.interval("2024-01-01", "nope"), "unreadable"],
+    ["text that isn't an interval", () => made.interval("2024-01-01"), "unreadable"],
+    [
+      "a duration it can't read",
+      () => made.interval({ start: "2024-01-01", duration: "nope" }),
+      "unreadable",
+    ],
+    ["a duration alone", () => made.interval(<never>{ duration: { days: 1 } }), "unreadable"],
+    [
+      "an end before the start",
+      () => made.interval("2024-02-01", "2024-01-01"),
+      "end-before-start",
+    ],
+    [
+      "a length past the range",
+      () => made.interval({ start: "2024-01-01", duration: 9e15 }),
+      "out-of-range",
+    ],
+    [
+      "a duration out of range",
+      () => made.interval({ start: "2024-01-01", duration: { years: 1e300 } }),
+      "out-of-range",
+    ],
+    ["a number out of range", () => made.interval("2024-01-01", 9e15), "out-of-range"],
+    [
+      "a date in an unknown time zone",
+      () => made.interval(made.tz("2024-01-01", "Nowhere/City"), "2024-02-01"),
+      "unknown-zone",
+    ],
+  ])("should say why it is invalid: %s", (_, make, reason) => {
+    expect(reasonOf(make())).toBe(reason);
+  });
+
+  it("should keep its reason through its methods", () => {
+    const unread = made.interval("nope", "2024-01-01");
+    const moved = <yugaType.Interval.Invalid>(
+      (<object>(<yugaType.Interval>(<object>unread)).utc().locale("fr"))
+    );
+
+    expect(moved.reason).toBe("unreadable");
+  });
+
+  it("should have no reason when valid", () => {
+    expect(reasonOf(made.interval("2024-01-01", "2024-01-02"))).toBeNull();
+  });
+
+  it("should give the fallback of `or` only when invalid", () => {
+    const valid = made.interval("2024-01-01", "2024-01-02").or(null)!;
+    const invalid = made.interval("2024-02-01", "2024-01-01");
+
+    expect(valid.or(null)).toBe(valid);
+    expect(invalid.or(valid)).toBe(valid);
+    expect(invalid.or(null)).toBeNull();
+  });
+});
+
+describe("an interval that keeps its wall clock", () => {
+  // NOTE: Why the types say `keepLocalTime` may give an invalid interval: in a repeated hour the end
+  // can read earlier than the start.
+  it("should be invalid when the end reads before the start", () => {
+    const made = core.with(interval);
+    const night = made
+      .interval(
+        made.tz("2024-11-03T05:30Z", "America/New_York"),
+        made.tz("2024-11-03T06:10Z", "America/New_York")
+      )
+      .or(null)!;
+
+    expect(reasonOf(night.utc(true))).toBe("end-before-start");
+    expect(reasonOf(night.tz("Europe/London", true))).toBe("end-before-start");
   });
 });

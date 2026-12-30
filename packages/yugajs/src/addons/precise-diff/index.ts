@@ -128,10 +128,10 @@ declare module "yugajs" {
            * options are the defaults.
            *
            * @example
-           *   yuga("2025-03-01").preciseDiff("2024-01-31", { smallest: "day" }); // 1 year 1 month 1 day
+           *   yuga("2025-03-01").or(null)?.preciseDiff("2024-01-31", { smallest: "day" }); // 1 year 1 month 1 day
            */
           preciseDiff(
-            other: yuga.Parsable<Ids>,
+            other: yuga.Known<Ids>,
             options?: yuga.PreciseDiffOptions
           ): yuga.Duration<Ids>;
 
@@ -146,12 +146,18 @@ declare module "yugajs" {
            */
           preciseDiff(other: yuga.Parsable<Ids>, object: true): yuga.PreciseDiffObject;
 
+          // NOTE: Text and the rest may not be a date.
+          preciseDiff(
+            other: yuga.Parsable<Ids>,
+            options?: yuga.PreciseDiffOptions
+          ): yuga.Duration.Unchecked<Ids>;
+
           /**
            * `diff` with the `exact` option: Temporal's calendar arithmetic, Jan 31 to Feb 29 is
            * exactly 1 month. Without the addon `diff` doesn't take `exact`.
            *
            * @example
-           *   yuga("2024-02-29").diff("2024-01-31", "month", { exact: true }); // 1
+           *   yuga("2024-02-29").or(null)?.diff("2024-01-31", "month", { exact: true }); // 1
            */
           diff(
             that?: yuga.Parsable<Ids>,
@@ -560,7 +566,8 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
           return inheritedDiff.f!.call(this, that, uglyUnit, options);
 
         // NOTE: An instance of an older copy of the library has no `$n`, the factory gives it one.
-        const other = factory.isYuga(that) && that.$n !== undefined ? that : factory(that);
+        const other =
+          factory.isYuga(that) && that.$n !== undefined ? that : <yuga.Yuga>factory(that);
         // NOTE: In the zone and chronology of this one.
         const from =
           other.$z === this.$z && other.$k === this.$k
@@ -602,13 +609,13 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
         // NOTE: `other` is moved into the time zone of the instance, so one path counts both (a fold
         // day is 24 hours and the rest in Temporal's `until`, and a day in its rounding, the same
         // instants must not differ by the time zone `other` was made in).
-        let that = factory(other);
+        let that = <yuga.Yuga>factory(other);
 
         if (that.$z !== this.$z) {
-          if (this.$z !== undefined) that = that.tz(this.$z);
+          if (this.$z !== undefined) that = <yuga.Yuga>that.tz(this.$z);
           else {
             // NOTE: The factory's own zone, a number has no microseconds or nanoseconds.
-            const local = factory(that.$e);
+            const local = <yuga.Yuga>factory(that.$e);
 
             that = Class.create(local.$e, local.$z, local.$l, local.$k, that.$n);
           }
@@ -632,7 +639,12 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
                     s: span[6],
                     ms: span[7],
                   }
-                : (span ?? NaN)
+                : // NOTE: `NaN` is out of range and `""` unreadable, the reason of the date.
+                  (span ??
+                    ((<{ reason: string | null }>(<object>(this.$v ? that : this))).reason ===
+                    "out-of-range"
+                      ? NaN
+                      : ""))
             ),
             { $locale: this.$l }
           );
@@ -678,7 +690,7 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
       };
 
       factory.preciseDiff = (a, b) =>
-        Object.entries(factory(a).preciseDiff(b, true))
+        Object.entries((<yuga.Yuga<"preciseDiff">>factory(a)).preciseDiff(b, true))
           // NOTE: The parts in order, the last entry is `firstDateWasLater`.
           .slice(0, 6)
           .filter(([, count]) => count)

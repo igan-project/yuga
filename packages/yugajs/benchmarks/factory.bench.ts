@@ -3,14 +3,15 @@ import { defineAddon } from "yugajs";
 import { locales } from "yugajs/addons/locales";
 import { describe, test } from "vitest";
 import { batch, dateFns, fixtures, instances, libraries } from "./libraries.js";
+import { valid } from "../tests/shared/valid.js";
 
 const { yuga, DateTime, dayjs, moment } = libraries;
 const { TZDate } = dateFns;
 const { date } = fixtures;
 const extension = () => {};
 const addon = defineAddon<undefined>(() => {});
-const localized = yuga.with(locales);
-const withExtension = yuga.with(addon);
+const localized = valid(yuga.with(locales));
+const withExtension = valid(yuga.with(addon));
 const withExtensionDate = withExtension(fixtures.date);
 
 dayjs.extend(utc);
@@ -52,7 +53,7 @@ describe("Factory", () => {
   test(
     "with (an addon installed already) (×100)",
     batch({
-      yugajs: () => withExtension.with(addon),
+      yugajs: () => valid(withExtension.with(addon)),
       dayjs: () => dayjs.extend(extension),
     })
   );
@@ -64,7 +65,7 @@ describe("Factory", () => {
       // hooks and settings). Day.js changes its one global in place and makes nothing, there's no
       // equal of it. Defining the addon is out of the timed call, a new plugin function of Day.js
       // costs a closure only.
-      yugajs: () => yuga.with(addon),
+      yugajs: () => valid(yuga.with(addon)),
       dayjs: () => dayjs.extend(() => {}),
     })
   );

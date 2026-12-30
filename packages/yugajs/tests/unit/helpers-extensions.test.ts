@@ -12,8 +12,9 @@ import toArrayPlugin from "dayjs/plugin/toArray.js";
 import toObjectPlugin from "dayjs/plugin/toObject.js";
 import utc from "dayjs/plugin/utc.js";
 import { describe, expect, it } from "vitest";
+import { valid, read } from "../shared/valid.js";
 
-const yuga = base.with(weeks, dayOfYear, isLeapYear, toArray, toObject);
+const yuga = valid(base.with(weeks, dayOfYear, isLeapYear, toArray, toObject));
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -64,7 +65,7 @@ describe("dayOfYear", () => {
       // wall clock its DST skips moves forward) with the offset Temporal reads there, rounded to 15
       // minutes the same as Day.js's API (see `utcOffset`).
       for (const day of [1, 60, 100, 365, 366, 0, -5, 400]) {
-        const date = yuga(value).set("dayOfYear", day);
+        const date = read(yuga(value).set("dayOfYear", day));
 
         // NOTE: A day past the year's last is the last, one below 1 is none.
         expect(date.isValid()).toBe(day >= 1);

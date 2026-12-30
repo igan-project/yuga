@@ -26,20 +26,28 @@ const approved = [
 
 const receivers = [
   { name: "factory", code: "yuga" },
-  { name: "day", code: `yuga("2024-05-15T12:34:56.789Z")` },
+  { name: "day", code: `yuga("2024-05-15T12:34:56.789Z").or(yuga())` },
   { name: "span", code: "yuga.duration(90061001001)" },
-  { name: "range", code: `yuga.interval(yuga("2024-05-14T00:00Z"), yuga("2024-05-17T00:00Z"))` },
-  { name: "rule", code: `yuga.recurrence({ frequency: "day", start: yuga("2024-05-15T00:00Z") })` },
+  {
+    name: "range",
+    code: `[yuga.interval("2024-05-14T00:00Z", "2024-05-17T00:00Z")].flatMap((made) => made.isValid() ? [made] : [])[0]`,
+  },
+  {
+    name: "rule",
+    code: `[yuga.recurrence({ frequency: "day", start: "2024-05-15T00:00Z" })].flatMap((made) => made.isValid() ? [made] : [])[0]`,
+  },
 ];
 // NOTE: Values for the other parameters: a method is called once with each, so that one value a unit
 // happens not to change (`set("day", 3)` on a Wednesday) doesn't hide it.
+// NOTE: `or`: a date made from text may be invalid, which not every method takes. The script these are
+// run in has no types, so no cast.
 const instants = [
-  `yuga("2024-05-15T12:34:56.789Z")`,
-  `yuga("2024-05-15T12:34:56.790Z")`,
-  `yuga("2024-05-14T00:00:00Z")`,
-  `yuga("2024-05-16T00:00:00Z")`,
-  `yuga("2019-02-03T04:05:06Z")`,
-  `yuga("2031-09-02T03:04:05Z")`,
+  `yuga("2024-05-15T12:34:56.789Z").or(yuga())`,
+  `yuga("2024-05-15T12:34:56.790Z").or(yuga())`,
+  `yuga("2024-05-14T00:00:00Z").or(yuga())`,
+  `yuga("2024-05-16T00:00:00Z").or(yuga())`,
+  `yuga("2019-02-03T04:05:06Z").or(yuga())`,
+  `yuga("2031-09-02T03:04:05Z").or(yuga())`,
 ];
 const numbers = ["2", "3"];
 

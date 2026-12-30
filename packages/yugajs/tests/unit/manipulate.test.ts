@@ -5,7 +5,7 @@ import { duration as durations } from "@/addons/duration/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { format } from "@/addons/format/index.js";
 import { locales } from "@/addons/locales/index.js";
-import { yuga as base } from "@/index.js";
+import { yuga as core } from "@/index.js";
 import { boundsOf } from "@/addons/bounds/bounds.js";
 import dayjs from "dayjs";
 import moment from "moment";
@@ -14,8 +14,11 @@ import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { useSystemZone } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = base.with(bounds, format, locales, setters, weeks);
+const base = valid(core);
+
+const yuga = valid(base.with(bounds, format, locales, setters, weeks));
 
 const zoned = (wall: string, zone: string) =>
   yuga(Temporal.PlainDateTime.from(wall).toZonedDateTime(zone));
@@ -117,7 +120,7 @@ const boundaries: Record<string, [string, string]> = {
 /**
  * Whether a start of a unit has the wall clock of the unit's start, a DST gap didn't move it.
  */
-const onBoundary = (start: base.Yuga<"bounds" | "format">, unit: string) => {
+const onBoundary = (start: core.Yuga<"bounds" | "format">, unit: string) => {
   const [template, value] = boundaries[unit === "q" ? "M" : unit]!;
 
   return start.format(template) === value && (unit !== "q" || (start.month - 1) % 3 === 0);
@@ -244,7 +247,7 @@ const partlyRepeated = (epoch: number, zone = Temporal.Now.timeZoneId()) => {
 /**
  * The ISO date of an instance (`YYYY-MM-DD`, years 0-99 included).
  */
-const ymd = (instance: base.Yuga<"bounds">) =>
+const ymd = (instance: core.Yuga<"bounds">) =>
   (instance.$T as Temporal.ZonedDateTime).toPlainDate().toString();
 
 describe("Manipulate", () => {
@@ -305,8 +308,8 @@ describe("Manipulate", () => {
               .epochMilliseconds;
           };
 
-          expect(+instance.add(amount, unit as base.Unit)).toBe(moved(1));
-          expect(+instance.subtract(amount, unit as base.Unit)).toBe(moved(-1));
+          expect(+read(instance.add(amount, unit as core.Unit))).toBe(moved(1));
+          expect(+read(instance.subtract(amount, unit as core.Unit))).toBe(moved(-1));
         }
       }
     );
@@ -323,20 +326,20 @@ describe("Manipulate", () => {
       const start = yuga("2024-03-30T11:00:00Z").tz("Europe/Paris");
 
       expect(start.add(amount, unit).toISOString()).toBe(end);
-      expect(start.subtract(-amount, unit).toISOString()).toBe(end);
+      expect(read(start.subtract(-amount, unit)).toISOString()).toBe(end);
     });
 
     it("should round a fraction of a calendar unit to the nearest millisecond", () => {
       const start = yuga.utc("2024-05-15");
 
-      expect(+start.add(1 / 7, "day") - +start).toBe(Math.round(864e5 / 7));
-      expect(+start.add(-1 / 7, "day") - +start).toBe(-Math.round(864e5 / 7));
+      expect(+read(start.add(1 / 7, "day")) - +start).toBe(Math.round(864e5 / 7));
+      expect(+read(start.add(-1 / 7, "day")) - +start).toBe(-Math.round(864e5 / 7));
     });
 
     it("should be invalid for an amount that is no number or out of range", () => {
       for (const unit of ["day", "week", "month", "quarter", "year"] as const)
         for (const amount of [NaN, Infinity, -Infinity, 1e15 + 0.5])
-          expect(yuga("2024-05-15").add(amount, unit).isValid()).toBe(false);
+          expect(read(yuga("2024-05-15").add(amount, unit)).isValid()).toBe(false);
     });
 
     it("should clamp months and years to the end of the month", () => {
@@ -356,8 +359,8 @@ describe("Manipulate", () => {
 
       expect(+instance.add(5)).toBe(+expected.add(5));
       // NOTE: Day.js adds milliseconds.
-      expect(instance.add(5, "foo" as base.Unit).isValid()).toBe(false);
-      expect(instance.subtract(5, "foo" as base.Unit).isValid()).toBe(false);
+      expect(instance.add(5, "foo" as core.Unit).isValid()).toBe(false);
+      expect(instance.subtract(5, "foo" as core.Unit).isValid()).toBe(false);
       expect(+instance.add(1.9)).toBe(+expected.add(1.9));
       expect(+instance.add(-1.9)).toBe(+expected.add(-1.9));
     });
@@ -415,7 +418,7 @@ describe("Manipulate", () => {
       expect(invalid.subtract(1, "d")).toBe(invalid);
       expect(invalid.add({ days: 1 } as never)).toBe(invalid);
       expect(invalid.subtract({ days: 1 } as never)).toBe(invalid);
-      expect(yuga("2024-05-15").add(Number.NaN, "d").isValid()).toBe(
+      expect(read(yuga("2024-05-15").add(Number.NaN, "d")).isValid()).toBe(
         dayjs("2024-05-15").add(Number.NaN, "d").isValid()
       );
       expect(yuga("2024-05-15").add(1e20, "ms").isValid()).toBe(
@@ -551,9 +554,9 @@ describe("Manipulate", () => {
           ? startZoned.add({ [`${startUnits[unit]}s`]: 1 }).epochMilliseconds - 1
           : next.toZonedDateTime(zone).epochMilliseconds - 1;
 
-        expect(+instance.startOf(unit as base.Unit)).toBe(expectedStart);
-        expect(+instance.endOf(unit as base.Unit)).toBe(expectedEnd);
-        expect(boundsOf(instance, unit as base.Unit, 0, 1)[0]).toBe(expectedStart);
+        expect(+instance.startOf(unit as core.Unit)).toBe(expectedStart);
+        expect(+instance.endOf(unit as core.Unit)).toBe(expectedEnd);
+        expect(boundsOf(instance, unit as core.Unit, 0, 1)[0]).toBe(expectedStart);
       }
     );
 
@@ -733,10 +736,10 @@ describe("Manipulate", () => {
           expect(() => plain.add({ [key]: amount })).toThrow(RangeError);
 
           const rest = Math.round((amount % 1) * size * 864e5);
-          const expected = +yuga("2024-05-15").add(Math.trunc(amount), whole) + rest;
+          const expected = +read(yuga("2024-05-15").add(Math.trunc(amount), whole)) + rest;
 
-          expect(+yuga("2024-05-15").add(amount, unit)).toBe(expected);
-          expect(+yuga("2024-05-15").subtract(-amount, unit)).toBe(expected);
+          expect(+read(yuga("2024-05-15").add(amount, unit))).toBe(expected);
+          expect(+read(yuga("2024-05-15").subtract(-amount, unit))).toBe(expected);
         }
       }
     });
@@ -803,16 +806,16 @@ describe("Manipulate", () => {
       const instance = yuga("2024-05-15 10:20:30.040");
 
       for (const unit of ["ms", "millisecond"]) {
-        expect(+instance.startOf(unit as base.Unit)).toBe(+instance);
-        expect(+instance.endOf(unit as base.Unit)).toBe(+instance);
+        expect(+instance.startOf(unit as core.Unit)).toBe(+instance);
+        expect(+instance.endOf(unit as core.Unit)).toBe(+instance);
       }
 
       // NOTE: Day.js returns the same moment.
       for (const unit of ["foo", ""]) {
-        expect(instance.startOf(unit as base.Unit).isValid()).toBe(false);
-        expect(instance.endOf(unit as base.Unit).isValid()).toBe(false);
-        expect(instance.isSame(instance, unit as base.Unit)).toBe(false);
-        expect(instance.isSameOrBefore(instance, unit as base.Unit)).toBe(false);
+        expect(instance.startOf(unit as core.Unit).isValid()).toBe(false);
+        expect(instance.endOf(unit as core.Unit).isValid()).toBe(false);
+        expect(instance.isSame(instance, unit as core.Unit)).toBe(false);
+        expect(instance.isSameOrBefore(instance, unit as core.Unit)).toBe(false);
       }
     });
 
@@ -849,7 +852,7 @@ describe("Manipulate", () => {
       "should add and subtract any unit the same as Day.js and round trip",
       (epoch, amount, unit) => {
         const instance = yuga(epoch);
-        const back = instance.add(amount, unit).subtract(amount, unit);
+        const back = read(instance.add(amount, unit)).subtract(amount, unit);
         // NOTE: Day.js core adds "q" as milliseconds, and its months move times out of a DST gap
         // on the 1st of the target month (see above), Temporal adds the calendar units (days and
         // weeks included, across DST gaps and skipped days) the same as yuga.
@@ -1162,7 +1165,7 @@ describe("Manipulate", () => {
       ],
       { numRuns: 3000 }
     )("should be within the bounds of the unit", (epoch, that, zone, unit) => {
-      const instance = zone ? yuga(epoch).tz(zone) : yuga(epoch);
+      const instance = read(zone ? yuga(epoch).tz(zone) : yuga(epoch));
       const start = +instance.startOf(unit);
       const end = +instance.endOf(unit);
 
@@ -1196,12 +1199,12 @@ describe("Manipulate", () => {
         ]) {
           for (const hour of [0, 1, 2, 3, 12, 23]) {
             const instance = zoned(`${day}T10:20:30.040`, zone);
-            const result = instance.set("hour", hour);
+            const result = read(instance.set("hour", hour));
             const expected = Temporal.PlainDateTime.from(`${day}T10:20:30.040`)
               .with({ hour })
               .toZonedDateTime(zone, { disambiguation: "compatible" });
 
-            expect(result.valueOf()).toBe(instance.set("h", hour).valueOf());
+            expect(result.valueOf()).toBe(read(instance.set("h", hour)).valueOf());
             // NOTE: A skipped hour moves forward, a repeated one keeps the instance's offset (the
             // hour is the same, the offset can differ from Temporal's pick).
             expect(result.hour).toBe(expected.hour);
@@ -1210,7 +1213,9 @@ describe("Manipulate", () => {
           for (const hour of [24, 25, -1, 1.5]) {
             const instance = zoned(`${day}T10:20:30.040`, zone);
 
-            expect(instance.set("hour", hour).valueOf()).toBe(instance.set("h", hour).valueOf());
+            expect(read(instance.set("hour", hour)).valueOf()).toBe(
+              read(instance.set("h", hour)).valueOf()
+            );
           }
         }
       });
@@ -1257,16 +1262,16 @@ describe("Fractions below a millisecond", () => {
             .add({ nanoseconds: nanoseconds(amount, size) })
             .toString();
           const results = [
-            date.add(amount, unit),
-            date.subtract(-amount, unit),
+            read(date.add(amount, unit)),
+            read(date.subtract(-amount, unit)),
             date.add({ [plural]: amount }),
             date.subtract({ [plural]: -amount }),
-            date.add(factory.duration(amount, unit)),
-            date.add(factory.duration({ [plural]: amount })),
+            read(date.add(read(factory.duration(amount, unit)))),
+            read(date.add(read(factory.duration({ [plural]: amount })))),
           ];
 
           expect(
-            results.map((result) => Temporal.Instant.from(result.toISOString()).toString()),
+            results.map((result) => Temporal.Instant.from(read(result).toISOString()).toString()),
             `${amount}${unit}`
           ).toEqual(results.map(() => expected));
         }
@@ -1281,8 +1286,8 @@ describe("Fractions below a millisecond", () => {
 
   it("should be invalid past the range of dates, and for a value that is no number", () => {
     expect(factory.utc(8.64e15).add(1.5, "ms").isValid()).toBe(false);
-    expect(factory.utc(0).add(NaN, "s").isValid()).toBe(false);
-    expect(factory.utc(0).add(Infinity, "ms").isValid()).toBe(false);
+    expect(read(factory.utc(0).add(NaN, "s")).isValid()).toBe(false);
+    expect(read(factory.utc(0).add(Infinity, "ms")).isValid()).toBe(false);
     expect(
       factory
         .utc(0)

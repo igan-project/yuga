@@ -5,9 +5,10 @@ import { zoneNames } from "yugajs/addons/zone-names";
 import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, inFrench, instances, libraries } from "./libraries.js";
 import { jsJoda, jsJodaInstance } from "./js-joda.js";
+import { read, valid } from "../tests/shared/valid.js";
 
 const { yuga: base, DateTime, dayjs, moment } = libraries;
-const yuga = base.with(formatAddon, get, zoneNames, conversions);
+const yuga = valid(base.with(formatAddon, get, zoneNames, conversions));
 const { format, fr, getTime, getUnixTime, toDate } = dateFns;
 const { date } = fixtures;
 const { DateTimeFormatter, Instant, Locale, ZoneId, ZonedDateTime, convert } = jsJoda;
@@ -31,7 +32,7 @@ describe("Display", () => {
   test(
     "format default",
     compare({
-      yugajs: () => yugaDate.format(),
+      yugajs: () => read(yugaDate).format(),
       dayjs: () => dayjsDate.format(),
       luxon: () => luxonDate.toISO({ suppressMilliseconds: true }),
       moment: () => momentDate.format(),
@@ -45,7 +46,7 @@ describe("Display", () => {
   test(
     "format numbers",
     compare({
-      yugajs: () => yugaDate.format("YYYY-MM-DD HH:mm:ss.SSS"),
+      yugajs: () => read(yugaDate).format("YYYY-MM-DD HH:mm:ss.SSS"),
       dayjs: () => dayjsDate.format("YYYY-MM-DD HH:mm:ss.SSS"),
       luxon: () => luxonDate.toFormat("yyyy-MM-dd HH:mm:ss.SSS"),
       moment: () => momentDate.format("YYYY-MM-DD HH:mm:ss.SSS"),
@@ -59,7 +60,7 @@ describe("Display", () => {
   test(
     "format names",
     compare({
-      yugajs: () => yugaDate.format("dddd, MMMM D YYYY h:mm A"),
+      yugajs: () => read(yugaDate).format("dddd, MMMM D YYYY h:mm A"),
       dayjs: () => dayjsDate.format("dddd, MMMM D YYYY h:mm A"),
       luxon: () => luxonDate.toFormat("cccc, MMMM d yyyy h:mm a"),
       moment: () => momentDate.format("dddd, MMMM D YYYY h:mm A"),
@@ -73,12 +74,12 @@ describe("Display", () => {
     (() => {
       const [yugaFrench, dayjsFrench, luxonFrench, momentFrench] = inFrench(
         dates,
-        dates[0].locale("fr")
+        read(dates[0]).locale("fr")
       );
       const frenchFormatter = ofPattern("EEEE d MMMM yyyy", Locale.FRENCH);
 
       return compare({
-        yugajs: () => yugaFrench.format("dddd D MMMM YYYY"),
+        yugajs: () => read(yugaFrench).format("dddd D MMMM YYYY"),
         dayjs: () => dayjsFrench.format("dddd D MMMM YYYY"),
         luxon: () => luxonFrench.toFormat("cccc d MMMM yyyy"),
         moment: () => momentFrench.format("dddd D MMMM YYYY"),
@@ -93,7 +94,7 @@ describe("Display", () => {
   test(
     "format escaped text",
     compare({
-      yugajs: () => yugaDate.format("[Today is] dddd"),
+      yugajs: () => read(yugaDate).format("[Today is] dddd"),
       dayjs: () => dayjsDate.format("[Today is] dddd"),
       luxon: () => luxonDate.toFormat("'Today is' cccc"),
       moment: () => momentDate.format("[Today is] dddd"),
@@ -156,7 +157,7 @@ describe("Display", () => {
   test(
     "toString as ISO 8601",
     compare({
-      yugajs: () => yugaDate.toISOString(true),
+      yugajs: () => read(yugaDate).toISOString(true),
       luxon: () => luxonDate.toString(),
       "js-joda": () => jsJodaDate.toString(),
     })
@@ -165,7 +166,7 @@ describe("Display", () => {
   test(
     "toUTCString",
     compare({
-      yugajs: () => yugaDate.toUTCString(),
+      yugajs: () => read(yugaDate).toUTCString(),
       dayjs: () => dayjsDate.toString(),
       luxon: () => luxonDate.toHTTP(),
       moment: () => momentDate.toDate().toUTCString(),
@@ -179,7 +180,7 @@ describe("Display", () => {
   test(
     "toJSON",
     compare({
-      yugajs: () => yugaDate.toJSON(),
+      yugajs: () => read(yugaDate).toJSON(),
       dayjs: () => dayjsDate.toJSON(),
       luxon: () => luxonDate.toJSON(),
       moment: () => momentDate.toJSON(),
@@ -193,7 +194,7 @@ describe("Display", () => {
   test(
     "toDate",
     compare({
-      yugajs: () => yugaDate.toDate(),
+      yugajs: () => read(yugaDate).toDate(),
       dayjs: () => dayjsDate.toDate(),
       luxon: () => luxonDate.toJSDate(),
       moment: () => momentDate.toDate(),
@@ -218,7 +219,7 @@ describe("Display", () => {
   test(
     "unix (×100)",
     batch({
-      yugajs: () => yugaDate.unix(),
+      yugajs: () => read(yugaDate).unix(),
       dayjs: () => dayjsDate.unix(),
       luxon: () => luxonDate.toUnixInteger(),
       moment: () => momentDate.unix(),
@@ -231,7 +232,7 @@ describe("Display", () => {
   test(
     "get the string (get())",
     compare({
-      yugajs: () => yugaDate.get(),
+      yugajs: () => read(yugaDate).get(),
     })
   );
 });

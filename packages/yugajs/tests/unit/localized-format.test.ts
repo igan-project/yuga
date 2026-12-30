@@ -18,7 +18,8 @@ import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 
 import { packed } from "./helpers.js";
-const yuga = base.with(localesAddon, formatAddon, customParseFormat, localizedFormat);
+import { read, valid } from "../shared/valid.js";
+const yuga = valid(base.with(localesAddon, formatAddon, customParseFormat, localizedFormat));
 
 dayjs.extend(customParseFormatPlugin);
 dayjs.extend(dayjsLocalizedFormat);
@@ -430,7 +431,7 @@ describe("a pack's parent in an older ICU", () => {
         .with(olderLocalizedFormat)
         .locale("en-VC", [parentPack("ja-JP", "en-VC")]);
 
-      expect(factory.utc("2024-03-01").format("LL")).toBe("2024年3月1日");
+      expect(read(factory.utc("2024-03-01")).format("LL")).toBe("2024年3月1日");
     });
   });
 });

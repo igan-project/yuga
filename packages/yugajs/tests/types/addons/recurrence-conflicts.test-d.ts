@@ -19,7 +19,10 @@ type Ids =
 type Rule = yugaType.Recurrence<Ids>;
 type Instance = yugaType.Yuga<Ids>;
 
-const rule: Rule = yuga.recurrence({ frequency: "weekly" }, "2024-01-01 09:00");
+// A rule read from text, checked.
+const checked = <Read>(read: Read) => <Exclude<Read, yugaType.InvalidBrand>>read;
+
+const rule = <Rule>yuga.recurrence({ frequency: "weekly" }, "2024-01-01 09:00");
 
 // `conflicts()` returns whether, whether it is decided, and where.
 const conflicts = rule.conflicts(rule);
@@ -51,7 +54,8 @@ export const pairIndex: number = pairs[0]!.index;
 
 test("addons/recurrence-conflicts types, a rule keeps its factory", () => {
   const f = base.with(recurrence, inputs, recurrenceConflicts);
-  const dailyRule = f.recurrence({ frequency: "daily" }, [2024, 1, 1]);
+  const read = f.recurrence({ frequency: "daily" }, [2024, 1, 1]);
+  const dailyRule = <Exclude<typeof read, yugaType.InvalidBrand>>read;
 
   expectTypeOf(f.recurrence.conflicts([dailyRule, dailyRule])[0]!.a).toEqualTypeOf<
     typeof dailyRule
@@ -69,11 +73,13 @@ test("addons/recurrence-conflicts types, a rule keeps its factory", () => {
 });
 
 test("addons/recurrence-conflicts types, a method taking a rule accepts one of any factory", () => {
-  const smaller = base.with(recurrence, recurrenceConflicts).recurrence("FREQ=DAILY;COUNT=2");
-  const bigger = base
-    .with(recurrence, recurrenceConflicts, inputs, duration)
-    .recurrence("FREQ=WEEKLY;COUNT=2");
-  const own = yuga.recurrence("FREQ=WEEKLY;COUNT=2");
+  const smaller = checked(
+    base.with(recurrence, recurrenceConflicts).recurrence("FREQ=DAILY;COUNT=2")
+  );
+  const bigger = checked(
+    base.with(recurrence, recurrenceConflicts, inputs, duration).recurrence("FREQ=WEEKLY;COUNT=2")
+  );
+  const own = checked(yuga.recurrence("FREQ=WEEKLY;COUNT=2"));
 
   expectTypeOf(own.conflicts(smaller).conflict).toBeBoolean();
   expectTypeOf(own.conflicts(bigger).conflict).toBeBoolean();
@@ -89,4 +95,18 @@ test("addons/recurrence-conflicts types, a method taking a rule accepts one of a
   own.conflicts(["FREQ=DAILY"]);
   // @ts-expect-error -- an interval is not a rule.
   yuga.recurrence.conflicts([yuga.duration("PT1H")]);
+});
+
+test("addons/recurrence-conflicts types, the other rules are valid ones", () => {
+  const unchecked = yuga.recurrence("FREQ=DAILY");
+
+  // @ts-expect-error -- unchecked.
+  rule.conflicts(unchecked);
+  // @ts-expect-error -- unchecked.
+  rule.conflicts([unchecked]);
+  // @ts-expect-error -- unchecked.
+  yuga.recurrence.conflicts([unchecked]);
+  // @ts-expect-error -- it may be invalid.
+  unchecked.conflicts(rule);
+  expectTypeOf(yuga.recurrence.conflicts([rule])[0]!.a).toEqualTypeOf<Rule>();
 });

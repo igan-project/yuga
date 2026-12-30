@@ -57,3 +57,12 @@ test("addons/bounds types, a factory without it doesn't", () => {
   // @ts-expect-error -- not installed.
   yuga().isSameOrAfter("2024-01-01");
 });
+
+test("addons/bounds types, a unit from a `string` variable may be no unit", () => {
+  const unit: string = "day";
+
+  expectTypeOf(factory().startOf(unit)).toEqualTypeOf(factory("2024"));
+  expectTypeOf(factory().endOf(unit)).toEqualTypeOf(factory("2024"));
+  expectTypeOf(factory().startOf("day")).toEqualTypeOf(factory());
+  expectTypeOf(factory().endOf("day")).toEqualTypeOf(factory());
+});

@@ -280,11 +280,8 @@ declare module "yugajs" {
      * so that a literal out of range is a type error. This is what the type parameters of
      * `RecurrenceOptions` are checked with.
      */
-    export type RecurrenceRanged<N extends number, Range extends number> = number extends N
-      ? number
-      : N extends Range
-        ? N
-        : Range;
+    export type RecurrenceRanged<N extends number, Range extends number> =
+      number extends yugaType.Unbranded<N> ? number : N extends Range ? N : Range;
 
     /**
      * A day of `byDay`: a weekday (`"monday"`), or the nth one of the month or year (`{ weekday:
@@ -683,9 +680,8 @@ declare module "yugajs" {
      *   from it (`with`, `tz`, `locale`) is invalid too. Nothing throws for text or options it
      *   can't read. Rules need `Temporal`, native or a polyfill, as core does.
      */
-    export interface RecurrenceMembers<Ids extends string = never> extends Iterable<
-      yugaType.Yuga<Ids>
-    > {
+    export interface RecurrenceMembers<Ids extends string = never>
+      extends Iterable<yugaType.Yuga<Ids>>, yugaType.Checkable<yuga.Recurrence> {
       /**
        * The normalized options, `with` takes them. An invalid rule's are the options as given (as
        * read from text, none when it can't be read).
@@ -716,10 +712,9 @@ declare module "yugajs" {
       duration(date: yugaType.Parsable<Ids> | undefined): RuleDuration<Ids> | null;
 
       /**
-       * Whether the text or the options are valid, opposite of "Invalid Recurrence". A type guard:
-       * after it, `toJSON` isn't `null` (see `Recurrence.Valid`).
+       * Whether the rule could be read. Only a value that may be invalid needs the check.
        */
-      isValid(): this is Recurrence.Valid<Ids>;
+      isValid(): this is Recurrence<Ids>;
 
       /**
        * The first occurrence after a date (now by default). `null` means there is none, or the date
@@ -853,7 +848,7 @@ declare module "yugajs" {
         S extends number = RecurrenceSixty,
       >(
         options: Partial<RecurrenceOptions<M, H, I, S, Ids>>
-      ): Recurrence<Ids>;
+      ): yuga.Recurrence.Unchecked<Ids>;
       /**
        * A new rule in which `date` isn't an occurrence: it leaves `dates`, and goes into `exclude`
        * when the rule's frequency and parts make it. An occurrence moved there by an override is
@@ -866,10 +861,11 @@ declare module "yugajs" {
        * @example
        *   yuga
        *     .recurrence({ frequency: "daily", count: 3 }, "2024-05-15 09:00")
-       *     .cancel("2024-05-16 09:00");
+       *     .or(null)
+       *     ?.cancel("2024-05-16 09:00");
        *   // May 15 and 17
        */
-      cancel(date: yugaType.Parsable<Ids>): Recurrence<Ids>;
+      cancel(date: yugaType.Parsable<Ids>): yuga.Recurrence.Unchecked<Ids>;
       /**
        * A new rule with the occurrence at `from` moved to `to`, by an override (see the `overrides`
        * option). `from` is where the occurrence is now, also when it was moved before, and it keeps
@@ -882,14 +878,15 @@ declare module "yugajs" {
        * @example
        *   yuga
        *     .recurrence({ frequency: "weekly", count: 2 }, "2024-05-15 09:00")
-       *     .move("2024-05-22 09:00", "2024-05-23 14:00", { duration: "PT1H" });
+       *     .or(null)
+       *     ?.move("2024-05-22 09:00", "2024-05-23 14:00", { duration: "PT1H" });
        *   // May 15 09:00 and May 23 14:00, for an hour
        */
       move(
         from: yugaType.Parsable<Ids>,
         to: yugaType.Parsable<Ids>,
         options?: { duration?: RecurrenceDurationInput<Ids> | undefined }
-      ): Recurrence<Ids>;
+      ): yuga.Recurrence.Unchecked<Ids>;
       /**
        * The same rule in another time zone: the same moments (`start.tz(zone)`), so a 09:00 rule in
        * New York is a 15:00 rule in Paris. An all-day rule keeps its dates. Later occurrences and
@@ -905,15 +902,26 @@ declare module "yugajs" {
        *
        * @param keepLocalTime - Keep the wall clock of every date (a 09:00 rule stays at 09:00).
        */
-      tz(zone: string, keepLocalTime?: boolean): Recurrence<Ids>;
+      tz<Zone extends string>(
+        zone: string extends Zone ? never : Zone,
+        keepLocalTime?: boolean
+      ): Recurrence<Ids>;
+      /**
+       * A time zone from a `string` variable may be unknown, so the result may be invalid.
+       */
+      tz(zone: string, keepLocalTime?: boolean): yuga.Recurrence.Unchecked<Ids>;
       /**
        * The same rule in UTC, `tz("UTC", keepLocalTime)`. Later occurrences and by-parts follow the
        * new zone's clock changes, `exclude` and `overrides` stay on their occurrences.
        *
        * @example
        *   yuga
-       *     .recurrence({ frequency: "daily" }, yuga.tz("2024-05-15 09:00", "Europe/Paris"))
-       *     .utc();
+       *     .recurrence(
+       *       { frequency: "daily" },
+       *       Temporal.ZonedDateTime.from("2024-05-15T09:00[Europe/Paris]")
+       *     )
+       *     .or(null)
+       *     ?.utc();
        *   // at 07:00 UTC
        *
        * @param keepLocalTime - Keep the wall clock of every date.
@@ -927,8 +935,12 @@ declare module "yugajs" {
        *
        * @example
        *   yuga
-       *     .recurrence({ frequency: "daily" }, yuga.tz("2024-05-15 09:00", "Asia/Tokyo"))
-       *     .local(true);
+       *     .recurrence(
+       *       { frequency: "daily" },
+       *       Temporal.ZonedDateTime.from("2024-05-15T09:00[Asia/Tokyo]")
+       *     )
+       *     .or(null)
+       *     ?.local(true);
        *   // at 09:00 where the system is
        *
        * @param keepLocalTime - Keep the wall clock of every date.
@@ -938,14 +950,15 @@ declare module "yugajs" {
        * The id of the rule's time zone, the start's (Temporal's `timeZoneId`).
        *
        * @example
-       *   yuga.recurrence({ frequency: "daily" }, yuga.tz("2024-05-15", "Asia/Tokyo")).timeZoneId; // "Asia/Tokyo"
+       *   yuga.recurrence({ frequency: "daily" }, Temporal.ZonedDateTime.from("2024-05-15[Asia/Tokyo]"))
+       *   .or(null)?.timeZoneId; // "Asia/Tokyo"
        */
-      readonly timeZoneId: string | null;
+      readonly timeZoneId: string;
 
       /**
        * The name of the start's locale, `null` when the rule is invalid.
        */
-      readonly localeName: string | null;
+      readonly localeName: string;
       /**
        * The name of the locale of the occurrences.
        */
@@ -978,7 +991,7 @@ declare module "yugajs" {
       /**
        * The same as `toString`, `null` for an invalid rule (the same as an invalid date).
        */
-      toJSON(): string | null;
+      toJSON(): string;
       /**
        * The rule in words (`"every 2 weeks on Monday and Wednesday at 9:30 AM EST for 10 times"`),
        * rrule-temporal's `toText`, in the rule's locale: names, ordinals, units and times come from
@@ -1014,14 +1027,14 @@ declare module "yugajs" {
        *
        * @example
        *   ```ts
-       *   yuga.recurrence("FREQ=MONTHLY;BYDAY=-1FR;COUNT=3", "2024-01-01 09:00").all();
+       *   yuga.recurrence("FREQ=MONTHLY;BYDAY=-1FR;COUNT=3", "2024-01-01 09:00").or(null)?.all();
        *
        *   yuga.recurrence(`BEGIN:VEVENT
        *   UID:standup@example.com
        *   DTSTART:20240101T090000Z
        *   DTEND:20240101T091500Z
        *   RRULE:FREQ=DAILY;COUNT=3
-       *   END:VEVENT`).all();
+       *   END:VEVENT`).or(null)?.all();
        *   ```
        *
        *   An invalid rule (`isValid()` is `false`) when the text or an option isn't valid: a line or
@@ -1045,13 +1058,17 @@ declare module "yugajs" {
        *   `X-YUGA-TZID` only on an all-day rule), and a leap second (60) is read as the next
        *   minute.
        */
-      (text: string, start?: yugaType.Parsable<Ids>, strict?: boolean): Recurrence<Ids>;
+      (
+        text: string,
+        start?: yugaType.Parsable<Ids>,
+        strict?: boolean
+      ): yuga.Recurrence.Unchecked<Ids>;
       /**
        * A recurrence rule from options.
        *
        * @example
        *   ```ts
-       *   yuga.recurrence({ frequency: "weekly", byDay: ["monday", "wednesday"] }, "2024-01-01 09:00").next();
+       *   yuga.recurrence({ frequency: "weekly", byDay: ["monday", "wednesday"] }, "2024-01-01 09:00").or(null)?.next();
        *   ```
        *
        *   An invalid rule (`isValid()` is `false`) when an option isn't valid.
@@ -1072,7 +1089,7 @@ declare module "yugajs" {
         options: RecurrenceOptions<M, H, I, S, Ids>,
         start?: yugaType.Parsable<Ids>,
         strict?: boolean
-      ): Recurrence<Ids>;
+      ): yuga.Recurrence.Unchecked<Ids>;
     }
 
     /**
@@ -1087,7 +1104,7 @@ declare module "yugajs" {
            * Whether a value is a recurrence rule.
            */
           // oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
-          isRecurrence(value: unknown): value is Recurrence<Ids>;
+          isRecurrence(value: unknown): value is yuga.Recurrence.Unchecked<Ids>;
         };
         Locale: {
           /**
@@ -1116,14 +1133,26 @@ declare module "yugajs" {
 
     export namespace Recurrence {
       /**
-       * A valid rule (`isValid()` narrows to it).
+       * Why a rule is invalid: a time zone `Temporal` doesn't know (a `TZID` such as Outlook's
+       * `"Pacific Standard Time"`, the start's time zone), a start or `until` outside the years 0
+       * to 9999, an invalid start's or `until`'s own reason, or text or an option that can't be
+       * read.
        */
-      export type Valid<Ids extends string = never> = {
-        readonly timeZoneId: string;
-        readonly localeName: string;
-        toJSON(): string;
-        // NOTE: The override first: it is the overload a call tries first.
-      } & Recurrence<Ids>;
+      export type Reason = yugaType.Yuga.Reason;
+
+      /**
+       * A rule that can't be used until it's checked: `yuga.recurrence(text)` gives a `Recurrence |
+       * Recurrence.Invalid`. It's the same for every factory.
+       */
+      export interface Invalid extends yugaType.InvalidValue<yuga.Recurrence, Reason> {}
+
+      /**
+       * A rule that is valid or not, what reading gives: check it with `isValid()` or `or()`.
+       */
+      export type Unchecked<Ids extends string = never> = yugaType.OrInvalid<
+        yuga.Recurrence<Ids>,
+        Invalid
+      >;
     }
   }
 }
@@ -2314,9 +2343,15 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      *
      * @throws { RangeError } Always, the constructor catches it.
      */
-    const fail = (): never => {
-      throw new RangeError("Invalid Recurrence");
+    const fail = (why?: yugaType.Recurrence.Reason | null): never => {
+      // NOTE: `$y` is the rule's `reason`, without it the rule is `"unreadable"`.
+      throw Object.assign(new RangeError("Invalid Recurrence"), { $y: why });
     };
+
+    /**
+     * The time zone of a `TZID`, one `Temporal` doesn't know is an invalid rule.
+     */
+    const zoneOfId = (zone: string): string => factory.$.zone({ zone }) || fail("unknown-zone");
 
     /**
      * A parsable's date, its text read in `zone`.
@@ -2331,12 +2366,6 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return reader.tz(parsable, zone);
     };
-
-    /**
-     * The epoch milliseconds of a parsable, read the same as `isBefore` reads its argument.
-     */
-    const epochIn = (parsable: yugaType.Parsable<Id> | undefined, zone: string | undefined) =>
-      factory.$.epoch(readIn(parsable, zone));
     let system: yugaType.Factory<Id> | undefined;
 
     const readable = (epoch: number): number => (epoch === epoch ? epoch : fail());
@@ -2582,14 +2611,15 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: RFC 5545 has no rule faster than a day for dates.
       if (f < 0 || (input.allDay && f > 3)) fail();
 
-      const base = factory.isYuga(input.start) ? input.start : factory(input.start);
+      const base = factory.isYuga(input.start) ? input.start : <yugaType.Yuga>factory(input.start);
 
-      if (!base.isValid()) fail();
+      // NOTE: An invalid start passes its own reason on.
+      if (!base.isValid()) fail((<yugaType.Yuga.Invalid>(<object>base)).reason);
 
       const { $z: zone } = base;
       // NOTE: A start of another factory takes a chosen locale, as any date given to this one. The
       // rule's own start (`with`, `locale`) keeps its own.
-      const locale = (input.start instanceof Yuga ? base : factory(base)).$l;
+      const locale = (input.start instanceof Yuga ? base : <yugaType.Yuga>factory(base)).$l;
       // NOTE: Every date is in the rule's time zone and locale, to the second (at its start of day in an
       // all-day rule).
       const instance = (parsable: yugaType.Parsable<Id>, read = epochOf) => {
@@ -2598,14 +2628,18 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const date = Yuga.create(toSecond(read(parsable)), zone, locale, "iso8601");
 
         // NOTE: RFC 5545 writes the years 0000 to 9999.
-        if (date.year < 0 || date.year > 9999) fail();
+        if (date.year < 0 || date.year > 9999) fail("out-of-range");
 
         return input.allDay ? date.startOf("day") : date;
       };
       // NOTE: RFC 5545 reads `RDATE`, `EXDATE` and `UNTIL` in the start's time zone: a wall clock (a string
       // without an offset) is read in it, as `yuga.tz(parsable, zone)` does (a gap or overlap resolves
       // the same), a moment keeps its own.
-      const inZone = (parsable: yugaType.Parsable<Id>) => readable(epochIn(parsable, zone));
+      const inZone = (parsable: yugaType.Parsable<Id>) => {
+        const date = <yugaType.Yuga.Unchecked>readIn(parsable, zone);
+
+        return date.isValid() ? factory.$.epoch(date) : fail(date.reason);
+      };
 
       const start = instance(base);
       const options = <Mutable<yugaType.RecurrenceRule<Id>>>{
@@ -2768,6 +2802,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     interface Recurrence extends yugaType.RecurrenceMembers<Id> {}
     // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
     class Recurrence extends RuleBase {
+      declare or: yugaType.ValueClass<yugaType.Recurrence, yugaType.Recurrence.Reason>["or"];
+
       declare readonly options: yugaType.RecurrenceRule<Id>;
       // NOTE: The days and milliseconds of the duration, for the interval addon.
       declare $u: [number, number] | null;
@@ -2779,6 +2815,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       declare $r: Compiled;
       // NOTE: Whether the rule was made strict: `with` (so `tz` and `locale`) checks the same.
       declare $s: boolean;
+      // NOTE: Why the rule is invalid, only an invalid one has it (see `fail`).
+      declare $y: yugaType.Recurrence.Reason | undefined;
 
       constructor(
         text: string | yugaType.RecurrenceOptions,
@@ -2814,7 +2852,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             const edited = changedBy(new Recurrence(options), changes, periods);
 
             this.options = edited.options;
-            this.$r = edited.$r || fail();
+            this.$r = edited.$r || fail(edited.$y);
           } else {
             this.$r = compile(options, f);
 
@@ -2827,6 +2865,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
           // NOTE: An override that names no occurrence is read on the compiled rule.
           if (this.$r) this.$r = <never>undefined;
+          this.$y = (<{ $y?: yugaType.Recurrence.Reason } | null>error)?.$y;
           // NOTE: The options as given (an object, so reading an option of an invalid rule doesn't throw).
           this.options = <yugaType.RecurrenceRule<Id>>input;
         }
@@ -2909,7 +2948,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         if (!days) return instance.$e + ms;
 
-        const next = instance.add(days, "d");
+        const next = instance.add(<0>days, "d");
         const shifted = (own || this.$u ? next : next.startOf("day")).$e;
 
         return (shifted === shifted ? shifted : instance.$e + days * 864e5) + ms;
@@ -2932,7 +2971,15 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return sortDates(found);
       }
 
-      isValid(): this is yugaType.Recurrence.Valid<Id> {
+      // NOTE: Not in the class's type: only a `Recurrence.Invalid` has `reason` there.
+      /**
+       * @internal
+       */
+      get reason(): yugaType.Recurrence.Reason | null {
+        return this.$r ? null : (this.$y ?? "unreadable");
+      }
+
+      isValid(): this is yugaType.Recurrence<Id> {
         return !!this.$r;
       }
 
@@ -3174,7 +3221,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const latest = first - ms;
         const back = days
           ? mathMin(
-              Yuga.create(latest, $z, $l, "iso8601").subtract(days, "d").$e,
+              Yuga.create(latest, $z, $l, "iso8601").subtract(<0>days, "d").$e,
               latest - days * 864e5
             )
           : latest;
@@ -3294,7 +3341,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const target = read.options.exclude[0]!;
 
         // NOTE: A start that is no date makes an invalid rule.
-        if (!occurs(this, source.$e)) return this.with({ start: NaN });
+        if (!occurs(this, source.$e)) return this.with({ start: "" });
 
         if (source.$e === target.$e && given == null) return this.with({});
 
@@ -3333,7 +3380,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       tz(zone: string, keepLocalTime?: boolean): Recurrence {
-        return this.$m((date, keep) => date.tz(zone, keep), keepLocalTime);
+        return this.$m((date, keep) => <yugaType.Yuga<Id>>date.tz(zone, keep), keepLocalTime);
       }
 
       utc(keepLocalTime?: boolean): Recurrence {
@@ -3344,12 +3391,14 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return this.$m((date, keep) => date.local(keep), keepLocalTime);
       }
 
-      get localeName(): string | null {
-        return this.$r ? this.options.start.localeName : null;
+      // NOTE: `null` when invalid, which the type of an invalid rule doesn't show (the same for
+      // `timeZoneId` and `toJSON`).
+      get localeName(): string {
+        return this.$r ? this.options.start.localeName : <never>null;
       }
 
-      get timeZoneId(): string | null {
-        return this.$r ? this.options.start.timeZoneId : null;
+      get timeZoneId(): string {
+        return this.$r ? this.options.start.timeZoneId : <never>null;
       }
 
       locale(preset: string): Recurrence {
@@ -3435,8 +3484,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return `DTSTART${params}:${icsDate(start, allDay)}\nRRULE:${rule}${line("RDATE", plain)}${period}${line("EXDATE", exclude)}${duration === null ? "" : `\nDURATION:${duration}`}${allDay && zone ? `\nX-YUGA-TZID:${zone}` : ""}${zone === undefined && factory.tz.default() ? "\nX-YUGA-LOCAL:TRUE" : ""}${options.includeStart ? "\nX-YUGA-INCLUDE-START:TRUE" : ""}`;
       }
 
-      toJSON(): string | null {
-        return this.$r ? this.toString() : null;
+      toJSON(): string {
+        return this.$r ? this.toString() : <never>null;
       }
 
       humanize(options?: yugaType.RecurrenceHumanizeOptions): string {
@@ -5175,7 +5224,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return [
         value.trim(),
-        tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail(),
+        tzid === undefined ? undefined : zoneOfId(tzid),
         value.trim().length === 8,
       ];
     };
@@ -5464,10 +5513,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             name,
             value,
             // NOTE: An unknown time zone is `""`, the rule is invalid.
-            tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail(),
+            tzid === undefined ? undefined : zoneOfId(tzid),
           ]);
         } else if (name === "RDATE") {
-          const zoneIn = tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail();
+          const zoneIn = tzid === undefined ? undefined : zoneOfId(tzid);
 
           for (const item of value.split(",")) {
             const [from = "", to = "", more] = item.trim().split("/");
@@ -5529,12 +5578,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // NOTE: The rule's time zone is the start's: its `TZID`, UTC for a `Z`, or floating.
       const zone =
         start !== undefined
-          ? factory(start).$z
+          ? (<yugaType.Yuga>factory(start)).$z
           : startLine?.[2] !== undefined
             ? startLine[2]
             : options["allDay"] && allDayZone !== undefined
               ? // NOTE: An unknown time zone is `""`, the rule is invalid.
-                factory.$.zone({ zone: allDayZone }) || fail()
+                zoneOfId(allDayZone)
               : (startLine?.[1].trim().slice(-1) ?? "").toLowerCase() === "z"
                 ? "UTC"
                 : floating;
@@ -5669,7 +5718,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const after = (from: number, [d, time]: readonly [number, number]) =>
         allDay
           ? d * 864e5 + time
-          : (d ? Yuga.create(from, start.$z, start.$l, "iso8601").add(d, "d").$e : from) + time;
+          : (d ? Yuga.create(from, start.$z, start.$l, "iso8601").add(<0>d, "d").$e : from) + time;
       // NOTE: The text of a length from a moment, `null` for one that ends where the rule's does.
       const own = (from: number, other: [number, number]) =>
         after(from, other) === after(from, length) ? null : writeDuration(other);
@@ -6082,6 +6131,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         exclude: out.filter((date) => !alone.has(date.$e)),
         overrides: [...kept.values()],
       };
+    };
+
+    Recurrence.prototype.or = <
+      yugaType.ContractOr<Recurrence, yugaType.Recurrence, yugaType.Recurrence.Reason>
+    >function (this: Recurrence, fallback: Recurrence | null): Recurrence | null {
+      return this.$r ? this : fallback;
     };
 
     // NOTE: `$p` is for the interval addon, which adds to the rules when it is installed second.

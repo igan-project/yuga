@@ -4,9 +4,10 @@ import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
 import { describe, test } from "vitest";
 import { batch, compare, dateFns, fixtures, instances, libraries } from "./libraries.js";
+import { valid } from "../tests/shared/valid.js";
 
 const { yuga: base, DateTime, dayjs, moment } = libraries;
-const yuga = base.with(diff, preciseDiff);
+const yuga = valid(base.with(diff, preciseDiff));
 const {
   TZDate,
   differenceInDays,

@@ -14,8 +14,9 @@ import * as fc from "fast-check";
 import moment from "moment";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { utcOffsetOf, useSystemZone } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
-const withZone = base.with(locales, formatAddon, lenientParse, rfc2822, parseZone, setters);
+const withZone = valid(base.with(locales, formatAddon, lenientParse, rfc2822, parseZone, setters));
 const yuga = withZone;
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -99,9 +100,9 @@ describe("parseZone", () => {
   it("should be the same as utcOffset", () => {
     const input = "2024-05-15T10:20:30.400+09:30";
 
-    expect(
-      yuga.parseZone(input).toTemporal()!.equals(yuga(input).utcOffset(570).toTemporal()!)
-    ).toBe(true);
+    expect(yuga.parseZone(input).toTemporal().equals(yuga(input).utcOffset(570).toTemporal())).toBe(
+      true
+    );
   });
 
   it("should be in UTC for Z, +00:00 and strings without an offset", () => {
@@ -359,7 +360,7 @@ describe("parseZone", () => {
 });
 
 describe("parseZone with custom-parse-format", () => {
-  const withFormat = withZone.with(customParseFormat);
+  const withFormat = valid(withZone.with(customParseFormat));
 
   it("should keep the offset of the Z and ZZ tokens", () => {
     expect(withFormat.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z").format()).toBe(
@@ -463,7 +464,7 @@ describe("parseZone with custom-parse-format", () => {
 });
 
 describe("parseZone with iso", () => {
-  const withIso = withZone.with(iso);
+  const withIso = valid(withZone.with(iso));
 
   it.each([
     "2026-13-01",
@@ -529,7 +530,7 @@ describe("parseZone with iso", () => {
 });
 
 describe("parseZone in another chronology", () => {
-  const withCalendar = withZone.with(customParseFormat, chronology);
+  const withCalendar = valid(withZone.with(customParseFormat, chronology));
 
   // NOTE: The chronology the string is read in, the same as `withCalendar(text, format, locale)`
   // (`yugajs/addons/chronology`): the instance was ISO.
@@ -572,8 +573,14 @@ describe("parseZone passed to map", () => {
       "2024-03-03T10:00:00+01:00",
     ];
 
-    expect(values.map(parse).map((instance) => utcOffsetOf(instance))).toEqual([300, -180, 60]);
-    expect(values.map(parse).map((instance) => instance.localeName)).toEqual(["en", "en", "en"]);
+    expect(values.map(parse).map((instance) => utcOffsetOf(read(instance)))).toEqual([
+      300, -180, 60,
+    ]);
+    expect(values.map(parse).map((instance) => read(instance).localeName)).toEqual([
+      "en",
+      "en",
+      "en",
+    ]);
   });
 
   it("should ignore them for numbers too", () => {
@@ -582,7 +589,7 @@ describe("parseZone passed to map", () => {
 });
 
 describe("parseZone with a list of formats", () => {
-  const listed = base.with(formatAddon).with(customParseFormat).with(parseZone);
+  const listed = valid(base.with(formatAddon).with(customParseFormat).with(parseZone));
   const winner = "YYYY-MM-DD HH:mm";
 
   it("keeps the offset of the format that wins, not of one tried later", () => {
@@ -595,12 +602,31 @@ describe("parseZone with a list of formats", () => {
 });
 
 describe("nanoseconds of parsed zones", () => {
-  const nano = base.with(parseZone, customParseFormat);
+  const nano = valid(base.with(parseZone, customParseFormat));
 
   it("should be read from the string", () => {
     expect(nano.parseZone("2024-05-15T10:00:00.123456789+02:00").nanosecond).toBe(789);
     expect(nano.parseZone("10:00:00.123456 +02:00", "HH:mm:ss.SSSSSS Z", true).microsecond).toBe(
       456
     );
+  });
+});
+
+describe("Reasons of parse-zone (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { parseZone: addon } = await import("@/addons/parse-zone/index.js");
+    const { yuga: plain } = await import("@/index.js");
+    const factory = valid(plain.with(addon));
+
+    for (const [made, reason] of <const>[[factory.parseZone("nope"), "unreadable"]])
+      expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});
+
+describe("Reasons of an annotation (#733)", () => {
+  it("an unknown time zone in the text is unknown-zone", () => {
+    const made = base.with(parseZone, iso).parseZone("2024-01-01T10:00:00+05:00[Not/AZone]");
+
+    expect((<{ reason?: string }>(<object>made)).reason).toBe("unknown-zone");
   });
 });

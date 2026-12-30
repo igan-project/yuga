@@ -7,7 +7,7 @@ declare module "yugajs" {
     /**
      * Values by every unit, the week included: what `add` and `subtract` take (core adds weeks).
      */
-    export type AllUnitValues = Partial<Record<yuga.Unit, number>>;
+    export type AllUnitValues<N extends number = number> = Partial<Record<yuga.Unit, N>>;
 
     /**
      * What the inputs addon adds to the types of a factory that has it.
@@ -52,12 +52,36 @@ declare module "yugajs" {
            * as `add(1.5, "day")`. A unit named twice (`{ day: 1, days: 1 }`) adds up, and an
            * `undefined` amount makes the date invalid: a duration keeps the last and ignores it.
            */
-          add(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
+          // NOTE: Keys from a `string` variable may be no unit.
+          add<T extends object>(
+            values: string extends keyof T ? T : never
+          ): yuga.Yuga.Unchecked<Ids>;
+          add(value: Temporal.Duration, unit?: yuga.Unit): yuga.Yuga<Ids>;
+          add<const N extends number = never>(
+            value: (N | bigint | AllUnitValues<N>) & yugaType.WrittenOnly<N>,
+            unit?: yuga.Unit
+          ): yuga.Yuga<Ids>;
+          add(
+            value: number | bigint | AllUnitValues | Temporal.Duration,
+            unit?: yuga.Unit
+          ): yuga.Yuga.Unchecked<Ids>;
 
           /**
            * Subtracts several units, `add` with the amounts negated.
            */
-          subtract(value: number | bigint | AllUnitValues, unit?: yuga.Unit): yuga.Yuga<Ids>;
+          // NOTE: Keys from a `string` variable may be no unit.
+          subtract<T extends object>(
+            values: string extends keyof T ? T : never
+          ): yuga.Yuga.Unchecked<Ids>;
+          subtract(value: Temporal.Duration, unit?: yuga.Unit): yuga.Yuga<Ids>;
+          subtract<const N extends number = never>(
+            value: (N | bigint | AllUnitValues<N>) & yugaType.WrittenOnly<N>,
+            unit?: yuga.Unit
+          ): yuga.Yuga<Ids>;
+          subtract(
+            value: number | bigint | AllUnitValues | Temporal.Duration,
+            unit?: yuga.Unit
+          ): yuga.Yuga.Unchecked<Ids>;
         };
       };
     }
@@ -94,7 +118,7 @@ const addObject = (
     const number = values[key]! * sign;
 
     // NOTE: `number - number` is `NaN` for `NaN` and the infinities.
-    if (!unit || number - number !== 0) return instance.add(NaN);
+    if (!unit || number - number !== 0) return instance.add(<0>NaN);
 
     // NOTE: A quarter is three months. Spellings of one unit add
     // up (`{ day: 1, days: 1 }` is two days).
@@ -207,12 +231,26 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
 
     handlers.set(BigInt, {
       // NOTE: Read as the number it is (out of range is invalid).
-      parse: ({ parsable }, timeZone) => factory.$.parse({ parsable: Number(parsable) }, timeZone),
+      parse(config, timeZone) {
+        const number = Number(config.parsable);
+        const epoch = factory.$.parse({ parsable: number }, timeZone);
+
+        // NOTE: An invalid one is "out-of-range" as a number's, core reads the config for it.
+        if (epoch !== epoch) config.parsable = number;
+
+        return epoch;
+      },
     });
 
     const plain = {
-      parse: (config: yugaType.Config, timeZone: string | undefined) =>
-        parse(factory, config, timeZone),
+      parse(config: yugaType.Config, timeZone: string | undefined) {
+        const epoch = parse(factory, config, timeZone);
+
+        // NOTE: A plain date past the range of dates is "out-of-range", as a number's (above).
+        if (epoch !== epoch) config.parsable = NaN;
+
+        return epoch;
+      },
     };
 
     handlers.set(Temporal.PlainDateTime, plain);

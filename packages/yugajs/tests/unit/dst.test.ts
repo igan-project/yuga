@@ -10,16 +10,10 @@ import { yuga as base } from "@/index.js";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { defineDstSuite } from "./dst-checks.js";
 import { useSystemZone } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = base.with(
-  bounds,
-  customParseFormat,
-  diff,
-  formatAddon,
-  locales,
-  preciseDiff,
-  setters,
-  weeks
+const yuga = valid(
+  base.with(bounds, customParseFormat, diff, formatAddon, locales, preciseDiff, setters, weeks)
 );
 
 // NOTE: The checks against Temporal in time zones other than the system's (`yuga.tz`), the system's
@@ -29,7 +23,8 @@ describe("DST in time zones", () => {
   defineDstSuite(
     {
       of: (epoch, zone) => yuga.tz(epoch, zone),
-      parse: (text, zone, format) => (format ? yuga.tz(text, format, zone) : yuga.tz(text, zone)),
+      parse: (text, zone, format) =>
+        read(format ? yuga.tz(text, format, zone) : yuga.tz(text, zone)),
       back: (instance, zone) => instance.utc().tz(zone),
     },
     () => {}

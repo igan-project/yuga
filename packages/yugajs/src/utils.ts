@@ -149,6 +149,21 @@ const scan = (text: string, end = text.length): Wall | undefined => {
 
 // NOTE: Addons add their own members to `yuga.Utils` (`tokensMap`…), core has the rest. Every
 // factory has its own hooks.
+/**
+ * The `$n` of the instance of a config that couldn't be read, which says why (see `Yuga#reason`):
+ * -1 unreadable, -2 an unknown time zone, 0 out of the range of dates (a number or a `Date`, `NaN`
+ * too).
+ */
+export const reasonOf = ({ parsable }: yuga.Config, timeZone: string | undefined): number =>
+  timeZone === ""
+    ? -2
+    : // NOTE: An invalid instance keeps its own.
+      isYuga(parsable)
+      ? parsable.$n
+      : typeof parsable === "number" || parsable instanceof Date
+        ? 0
+        : -1;
+
 export const createUtils = (settings: Settings): yuga.Utils => {
   const utils = <yuga.Utils>{
     unit: shortUnit,
@@ -168,7 +183,10 @@ export const createUtils = (settings: Settings): yuga.Utils => {
       // can (`zoneOf`, an RFC 9557 annotation with `yugajs/addons/iso`), the others never reach the
       // hook, so installing one keeps the fast path of numbers, dates and now.
       if (typeof parsable !== "object" || parsable === null || parsable instanceof Date) {
-        return utc ? "UTC" : (typeof parsable === "string" && this.zoneOf?.(config)) || settings.z;
+        // NOTE: `??`, an unknown time zone (`""`) of an annotation is kept.
+        return utc
+          ? "UTC"
+          : ((typeof parsable === "string" ? this.zoneOf?.(config) : null) ?? settings.z);
       }
       if (isYuga(parsable)) return parsable.$z;
       if (parsable instanceof Temporal.ZonedDateTime) {

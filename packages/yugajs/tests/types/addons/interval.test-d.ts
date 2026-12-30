@@ -12,7 +12,7 @@ type Ids = "interval" | "duration" | "diff" | "bounds" | "format" | "locales";
 type Interval = yugaType.Interval<Ids>;
 type Instance = yugaType.Yuga<Ids>;
 
-const start = yuga("2024-05-15");
+const start = <Instance>yuga("2024-05-15");
 const span: yugaType.Duration<Ids> = yuga.duration({ hours: 2 });
 const objects: yugaType.IntervalObject<Ids>[] = [
   { start, end: "2024-05-16" },
@@ -22,7 +22,7 @@ const objects: yugaType.IntervalObject<Ids>[] = [
   { duration: Temporal.Duration.from({ days: 1 }), end: 0 },
 ];
 
-export const intervals: Interval[] = [
+export const intervals: (Interval | yugaType.Interval.Invalid)[] = [
   yuga.interval(start, "2024-05-16"),
   yuga.interval(new Date(), Temporal.Now.instant()),
   yuga.interval("2024-05-15T10:00Z/PT2H"),
@@ -30,8 +30,8 @@ export const intervals: Interval[] = [
   ...objects.map((object) => yuga.interval(object)),
 ];
 
-const value = intervals[0]!;
-const other = intervals[1]!;
+const value = <Interval>intervals[0];
+const other = <Interval>intervals[1];
 
 export const ends: Instance[] = [value.start, value.end];
 export const numbers: number[] = [
@@ -59,7 +59,7 @@ export const combined: (Interval | null)[] = [value.intersection(other), value.u
 export const lists: Interval[][] = [
   value.difference(),
   value.difference(other, other),
-  yuga.interval.merge(intervals),
+  yuga.interval.merge([value, other]),
   yuga.interval.xor([value, other]),
   value.splitBy(1, "month"),
   value.splitBy({ hours: 1 }),
@@ -69,7 +69,7 @@ export const lists: Interval[][] = [
   value.divideEqually(3),
 ];
 export const moments: Instance[] = [...value.iterate(1, "hour"), ...value.iterate({ minutes: 30 })];
-export const changed: Interval[] = [
+export const changed: (Interval | yugaType.Interval.Invalid)[] = [
   value.withStart("2024-05-14"),
   value.withStart((instance) => instance.subtract(1, "day")),
   value.withEnd((instance) => instance.add(span)),
@@ -89,12 +89,12 @@ export const strings: (string | null)[] = [
   value.formatRange(),
   value.formatRange({ dateStyle: "long" }),
 ];
-export const json: string | null = value.toJSON();
+export const json: string = value.toJSON();
 
 // oxlint-disable-next-line typescript/no-restricted-types -- isInterval takes any value, this checks its narrowing
 const unknown: unknown = value;
 
-if (yuga.isInterval(unknown)) {
+if (yuga.isInterval(unknown) && unknown.isValid()) {
   unknown.start.format();
 }
 
@@ -107,13 +107,8 @@ value.start = start;
 // @ts-expect-error `divideEqually` takes a number of parts
 value.divideEqually("3");
 
-// `isValid()` narrows: the ends are valid instances and `toJSON` isn't `null`.
-export const checkedJson: string | undefined = value.isValid() ? value.toJSON() : undefined;
-export const checkedStart: Temporal.ZonedDateTime | undefined = value.isValid()
-  ? value.start.toTemporal()
-  : undefined;
-// @ts-expect-error -- Without the check the start can be invalid.
-export const uncheckedStart: Temporal.ZonedDateTime = value.start.toTemporal();
+// The ends of a valid interval are valid.
+export const startTemporal: Temporal.ZonedDateTime = value.start.toTemporal();
 
 // @ts-expect-error -- The interval addon alone has no `yuga.recurrence`, it is yugajs/addons/recurrence's.
 yuga.recurrence("FREQ=DAILY");
@@ -131,7 +126,8 @@ test("addons/interval types, a factory without the addon has no intervals", () =
 
 test("addons/interval types, the ends and the intervals made from one are the factory's", () => {
   const f = base.with(interval, inputs);
-  const range = f.interval({ start: [2024, 4, 15], end: [2024, 4, 16] });
+  const read = f.interval({ start: [2024, 4, 15], end: [2024, 4, 16] });
+  const range = <Exclude<typeof read, yugaType.InvalidBrand>>read;
 
   expectTypeOf(range.start).toEqualTypeOf<
     yugaType.Yuga<
@@ -144,7 +140,7 @@ test("addons/interval types, the ends and the intervals made from one are the fa
     >
   >();
   expectTypeOf(range.splitBy(1, "day")).toEqualTypeOf<(typeof range)[]>();
-  expectTypeOf(range.tz("UTC").locale("fr").withStart([2024, 1, 1])).toEqualTypeOf<typeof range>();
+  expectTypeOf(range.tz("UTC").locale("fr").withStart([2024, 1, 1])).toEqualTypeOf<typeof read>();
   expectTypeOf(range.union(range)).toEqualTypeOf<typeof range>();
   expectTypeOf(f.interval.merge([range])).toEqualTypeOf<(typeof range)[]>();
   expectTypeOf([...range.iterate(1, "day")]).toEqualTypeOf<
@@ -160,16 +156,20 @@ test("addons/interval types, the ends and the intervals made from one are the fa
   // @ts-expect-error -- the plain factory's array input is the inputs addon's.
   yuga.interval([2024, 4, 15], [2024, 4, 16]);
   // @ts-expect-error -- its ends have no `add` by object.
-  yuga.interval("2024-05-15/2024-05-16").end.add({ days: 1 });
+  value.end.add({ days: 1 });
   // Intervals work across factories at runtime, a method taking another interval accepts one of
   // any factory (what it returns is still this factory's).
-  range.overlaps(base.with(interval).interval("2024-05-15/2024-05-16"));
-  base.with(interval).interval("2024-05-15/2024-05-16").overlaps(range);
+  const plain = base.with(interval).interval("2024-05-15/2024-05-16");
+  if (plain.isValid()) {
+    range.overlaps(plain);
+    plain.overlaps(range);
+  }
 });
 
 test("addons/interval types, rules read their occurrences as intervals with recurrence", () => {
   const f = base.with(interval, recurrence);
-  const rule = f.recurrence({ frequency: "daily", duration: "PT2H" });
+  const read = f.recurrence({ frequency: "daily", duration: "PT2H" });
+  const rule = <Exclude<typeof read, yugaType.InvalidBrand>>read;
 
   expectTypeOf(rule.intervals("2024-01-01", "2024-01-08")).toEqualTypeOf<
     yugaType.Interval<
@@ -196,8 +196,8 @@ test("addons/interval types, the instance has the diff addon's method it install
 
 test("addons/interval types, a method taking an interval accepts one of any factory", () => {
   const small = base.with(interval);
-  const smaller = small.interval("2024-05-15", "2024-05-16");
-  const wide = yuga.interval("2024-05-15", "2024-05-17");
+  const smaller = <yugaType.Interval<Ids>>small.interval("2024-05-15", "2024-05-16");
+  const wide = <Interval>yuga.interval("2024-05-15", "2024-05-17");
 
   expectTypeOf(wide.overlaps(smaller)).toBeBoolean();
   expectTypeOf(wide.abuts(smaller)).toBeBoolean();
@@ -232,4 +232,84 @@ test("addons/interval types, range packs", () => {
   expectTypeOf(withLocales.define).toBeCallableWith({ locales: { en } });
   expectTypeOf(withLocales.locale("en-GB")).toEqualTypeOf<typeof withLocales>();
   expectTypeOf(withLocales.en.range).toEqualTypeOf<yugaType.RangeRules | undefined>();
+});
+
+test("addons/interval types, yuga.interval may be invalid, also from two valid dates", () => {
+  const made = yuga.interval(yuga(), yuga());
+
+  expectTypeOf(made).toEqualTypeOf<Interval | yugaType.Interval.Invalid>();
+  // @ts-expect-error -- it may be invalid.
+  made.format();
+  // @ts-expect-error -- a valid interval has no reason.
+  void value.reason;
+
+  if (made.isValid()) {
+    expectTypeOf(made).toEqualTypeOf<Interval>();
+    expectTypeOf(made.toJSON()).toBeString();
+    expectTypeOf(made.timeZoneId).toBeString();
+    expectTypeOf(made.localeName).toBeString();
+    expectTypeOf(made.duration).toEqualTypeOf<yugaType.Duration<Ids>>();
+  } else {
+    expectTypeOf(made).toEqualTypeOf<yugaType.Interval.Invalid>();
+    expectTypeOf(made.reason).toEqualTypeOf<
+      "unreadable" | "out-of-range" | "unknown-zone" | "end-before-start"
+    >();
+    // @ts-expect-error -- read only.
+    made.reason = "unreadable";
+    // @ts-expect-error -- an invalid interval has no members of a valid one.
+    void made.start;
+  }
+
+  expectTypeOf(made.or(value)).toEqualTypeOf<Interval>();
+  expectTypeOf(made.or(null)).toEqualTypeOf<Interval | null>();
+  expectTypeOf(value.or(null)).toEqualTypeOf<Interval | null>();
+  // @ts-expect-error -- the fallback is a valid interval or `null`.
+  made.or(made);
+  // @ts-expect-error -- another kind of value.
+  made.or(yuga());
+});
+
+test("addons/interval types, methods take valid values or what is read", () => {
+  const unchecked = yuga.interval("2024-05-15/2024-05-16");
+  const date = yuga("2024-05-15");
+  const length = yuga.duration("PT1H");
+
+  // Reading takes them all.
+  yuga.interval(date, "2024-05-16");
+  yuga.interval({ start: date, duration: length });
+  // @ts-expect-error -- unchecked.
+  value.overlaps(unchecked);
+  // @ts-expect-error -- unchecked.
+  value.union(unchecked);
+  // @ts-expect-error -- unchecked.
+  value.difference(unchecked);
+  // @ts-expect-error -- unchecked.
+  yuga.interval.merge([unchecked]);
+  // @ts-expect-error -- unchecked.
+  value.contains(date);
+  // @ts-expect-error -- unchecked.
+  value.withEnd(date);
+  // @ts-expect-error -- unchecked.
+  value.splitBy(length);
+});
+
+test("addons/interval types, a zone or clock kept from a variable may make it invalid", () => {
+  const zone: string = "Europe/Paris";
+  const keep: boolean = true;
+
+  expectTypeOf(value.tz("Asia/Tokyo")).toEqualTypeOf<Interval>();
+  expectTypeOf(value.utc()).toEqualTypeOf<Interval>();
+  expectTypeOf(value.local()).toEqualTypeOf<Interval>();
+  expectTypeOf(value.locale("fr")).toEqualTypeOf<Interval>();
+  expectTypeOf(value.tz(zone)).toEqualTypeOf<Interval | yugaType.Interval.Invalid>();
+  expectTypeOf(value.tz("Asia/Tokyo", keep)).toEqualTypeOf<Interval | yugaType.Interval.Invalid>();
+  expectTypeOf(value.utc(keep)).toEqualTypeOf<Interval | yugaType.Interval.Invalid>();
+  expectTypeOf(value.withStart("2024-05-14")).toEqualTypeOf<Interval | yugaType.Interval.Invalid>();
+});
+
+test("addons/interval types, the types of a factory", () => {
+  type Kinds = yugaType.Of<typeof yuga>;
+
+  expectTypeOf<Kinds["Interval"]>().toEqualTypeOf<Interval>();
+  expectTypeOf<yugaType.Of<typeof base>["Interval"]>().toBeNever();
 });

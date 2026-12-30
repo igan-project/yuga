@@ -8,8 +8,9 @@ import { test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import * as arb from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(format, locales);
+const yuga = valid(base.with(format, locales));
 
 /**
  * Compares `format` against Day.js core, `TZ` is pinned to "America/New_York" (see

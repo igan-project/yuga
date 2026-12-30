@@ -196,7 +196,9 @@ export const calendarOf = (
         let built: CalendarYear | null = null;
         // NOTE: A day of the year, then its first day (the instances don't throw, an invalid one is
         // `NaN`).
-        const first = at(1e4).set("year", year).startOf("year");
+        const first = at(1e4)
+          .set("year", <0>year)
+          .startOf("year");
         const end = first.endOf("year");
         const from = dayOf(first);
         const to = dayOf(end) + 1;
@@ -204,7 +206,7 @@ export const calendarOf = (
 
         for (let day = from; day < to && months.length < 400;) {
           const month = at(day);
-          const code = month.monthCode!;
+          const code = month.monthCode;
           const length = month.daysInMonth;
 
           months.push({

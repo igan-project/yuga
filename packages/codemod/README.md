@@ -198,6 +198,34 @@ format, adding a duration, `duration.format()`, negative or non-ISO durations, `
 `longDateFormat`, `updateLocale`, plugin configs, Day.js internals (`.$d`, `.$L`) and
 `require("dayjs")` (yugajs is ESM only).
 
+## Dates that may be invalid
+
+yugajs types say whether a date can be invalid: text, numbers and `Date`s give
+`Yuga | Yuga.Invalid`, and so do durations made from text or from a `number`. In a TypeScript project
+the converted code runs as it did with Day.js, but it doesn't type-check until you check these dates.
+The codemod leaves them to TypeScript: no TODO and no cast. Each error takes one check:
+
+```ts
+const date = yuga(input);
+
+// Stop on an invalid date; it is valid below.
+if (!date.isValid()) return;
+date.add(1, "day");
+
+// Or give a text for it.
+yuga(input).or(null)?.format("D MMMM") ?? "No date";
+
+// Or another date, where one is right.
+const start = yuga(input).or(yuga().startOf("year"));
+
+// Or, for a value you know is valid, say so.
+const epoch = yuga(0) as Yuga;
+```
+
+`yuga` and `Yuga` here are your configured module's. Don't write
+`.or(yuga())` for text: a typo would silently show today. `yuga()` itself and dates made from valid
+ones need no check.
+
 ## Limitations
 
 - Check the code it didn't flag too. It reads patterns, not types: a method is flagged when the chain

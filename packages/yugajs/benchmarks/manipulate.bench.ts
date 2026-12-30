@@ -6,6 +6,7 @@ import isoWeek from "dayjs/plugin/isoWeek.js";
 import quarterOfYear from "dayjs/plugin/quarterOfYear.js";
 import { describe, test } from "vitest";
 import { compare, dateFns, fixtures, inFrench, instances, inUTC, libraries } from "./libraries.js";
+import { valid } from "../tests/shared/valid.js";
 
 const { yuga: base, dayjs, moment } = libraries;
 const {
@@ -30,7 +31,7 @@ const {
 const { date, dstDay, monthEnd, zone } = fixtures;
 
 // NOTE: yugajs with `bounds` installed, `startOf` and `endOf` are its addon's.
-const yuga = base.with(bounds, locales);
+const yuga = valid(base.with(bounds, locales));
 
 for (const plugin of [utc, timezone, isoWeek, quarterOfYear]) dayjs.extend(plugin);
 

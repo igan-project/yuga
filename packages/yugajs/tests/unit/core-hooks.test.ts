@@ -12,6 +12,7 @@ import { defineAddon, yuga as root, type Addon, type yuga as yugaType } from "@/
 
 import { duration } from "@/addons/duration/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { read } from "../shared/valid.js";
 
 const names = [
   "inputs",
@@ -101,7 +102,7 @@ const results = (order: readonly Name[]) => {
   install(order);
   registerLocale();
 
-  const base = yuga("2024-01-30T10:00:00");
+  const base = read(yuga("2024-01-30T10:00:00"));
 
   return [
     yuga([2024, 5, 15, 10, 20]).valueOf(),
@@ -136,12 +137,12 @@ afterEach(() => {
 describe("core hooks", () => {
   it("should add null as nothing, never a throw", () => {
     expect(
-      yuga(0)
+      read(yuga(0))
         .add(<never>null, "day")
         .valueOf()
     ).toBe(0);
     expect(
-      yuga(0)
+      read(yuga(0))
         .subtract(<never>null, "day")
         .valueOf()
     ).toBe(0);
@@ -184,7 +185,7 @@ describe("core hooks", () => {
   it("should keep the core paths off the registries", () => {
     install(names);
     const handlers = vi.spyOn(yuga.$.handlers, "get");
-    const instance = yuga("2024-05-15T10:20:30");
+    const instance = read(yuga("2024-05-15T10:20:30"));
 
     yuga();
     yuga(1715767200000);
@@ -201,7 +202,7 @@ describe("core hooks", () => {
     instance.set("hour", 3);
     instance.set("day", 31);
     instance.set("year", 2020);
-    yuga(NaN).set(<never>{ hour: 1 });
+    read(yuga(NaN)).set(<never>{ hour: 1 });
 
     expect(handlers).not.toHaveBeenCalled();
 
@@ -227,7 +228,7 @@ describe("core hooks", () => {
     for (const order of [names, names.toReversed()]) {
       install(order);
 
-      expect(yuga("2024-05-15T10:20:30").set({ hour: 1, minute: 2 }).format("HH:mm:ss")).toBe(
+      expect(read(yuga("2024-05-15T10:20:30")).set({ hour: 1, minute: 2 }).format("HH:mm:ss")).toBe(
         "01:02:30"
       );
     }
@@ -235,7 +236,7 @@ describe("core hooks", () => {
 
   it("should read other values as before without the addons", () => {
     install([]);
-    const instance = yuga("2024-05-15T10:20:30");
+    const instance = read(yuga("2024-05-15T10:20:30"));
 
     expect(yuga.$.preparse).toBeUndefined();
     expect(yuga.$.postformat).toBeUndefined();
@@ -265,7 +266,7 @@ describe("core hooks", () => {
       expect(yuga(<never>value).isValid()).toBe(false);
       expect(yuga(<never>value, { zone: "Asia/Tokyo" }).isValid()).toBe(false);
       expect(yuga.utc(<never>value).isValid()).toBe(false);
-      expect(yuga("2024-05-15").isBefore(<never>value)).toBe(false);
+      expect(read(yuga("2024-05-15")).isBefore(<never>value)).toBe(false);
     }
 
     expect(yuga.unix(1715767200n).valueOf()).toBe(1715767200000);
@@ -280,7 +281,7 @@ describe("core hooks", () => {
     yuga.$.postformat = postformat;
     yuga.$.formatToken("NESTED", (instance, locale, format) => format(instance, "YYYY", locale));
 
-    expect(yuga("2024-05-15").format("NESTED-MM")).toBe("(2024-05)");
+    expect(read(yuga("2024-05-15")).format("NESTED-MM")).toBe("(2024-05)");
     expect(postformat).toHaveBeenCalledTimes(1);
   });
 });
@@ -368,22 +369,24 @@ describe("yuga.$.hook", () => {
 
     // NOTE: `iso`'s own strings: a week date (it calls `this.parse`), an annotation (`zoneOf` calls
     // `this.zone`), a date that doesn't exist, an unknown time zone.
-    expect(yuga("2024-W20-3").format("YYYY-MM-DD")).toBe("2024-05-15");
-    expect(yuga("2024-05-15T10:20:30+02:00[Europe/Paris]").timeZoneId).toBe("Europe/Paris");
+    expect(read(yuga("2024-W20-3")).format("YYYY-MM-DD")).toBe("2024-05-15");
+    expect(read(yuga("2024-05-15T10:20:30+02:00[Europe/Paris]")).timeZoneId).toBe("Europe/Paris");
     expect(yuga("2024-05-15T10:20:30+02:00[Europe/Paris]").valueOf()).toBe(
       Date.parse("2024-05-15T08:20:30Z")
     );
     expect(yuga("2024-W54-1").isValid()).toBe(false);
     expect(yuga("2024-05-15T10:20:30[Nowhere/Land]").isValid()).toBe(false);
     // NOTE: The other addon's.
-    expect(yuga("tokyo 2024-05-15 10:00").toISOString()).toBe("2024-05-15T01:00:00.000Z");
-    expect(yuga("tokyo 2024-05-15 10:00").timeZoneId).toBe("Asia/Tokyo");
-    expect(yuga("tokyo 2024-W20-3").format("YYYY-MM-DD Z")).toBe("2024-05-15 +09:00");
+    expect(read(yuga("tokyo 2024-05-15 10:00")).toISOString()).toBe("2024-05-15T01:00:00.000Z");
+    expect(read(yuga("tokyo 2024-05-15 10:00")).timeZoneId).toBe("Asia/Tokyo");
+    expect(read(yuga("tokyo 2024-W20-3")).format("YYYY-MM-DD Z")).toBe("2024-05-15 +09:00");
     // NOTE: Strings neither reads are left to `Date`, in the default time zone.
     expect(yuga("May 15, 2024 10:20").valueOf()).toBe(Date.parse("May 15, 2024 10:20"));
     // NOTE: A default time zone makes a factory of its own, without the hooks set on this one.
     expect(
-      root.with(iso, formatAddon).tz.default("Asia/Kolkata")("2024-136").format("YYYY-MM-DD Z")
+      read(root.with(iso, formatAddon).tz.default("Asia/Kolkata")("2024-136")).format(
+        "YYYY-MM-DD Z"
+      )
     ).toBe("2024-05-15 +05:30");
     // NOTE: A hook is called on `yuga.$` wherever it is in the chain.
     expect(seen.length).toBeGreaterThan(0);
@@ -396,12 +399,12 @@ describe("yuga.$.hook", () => {
     installIso();
     yuga.$.parseString = () => undefined;
 
-    expect(yuga("2024-W20-3").format("YYYY-MM-DD")).not.toBe("2024-05-15");
+    expect(read(yuga("2024-W20-3")).format("YYYY-MM-DD")).not.toBe("2024-05-15");
 
     yuga.$.hook("postformat", () => (output) => `${output}a`);
     yuga.$.postformat = (output) => `${output}!`;
 
-    expect(yuga("2024-05-15").format("YYYY")).toBe("2024!");
+    expect(read(yuga("2024-05-15")).format("YYYY")).toBe("2024!");
   });
 
   it("should compose preparse, the newest reads the output of the previous one", () => {
@@ -419,8 +422,8 @@ describe("yuga.$.hook", () => {
     );
 
     // NOTE: The other way around "first" would only become "second", an invalid date.
-    expect(yuga("first").format("YYYY-MM-DD")).toBe("2024-05-15");
-    expect(yuga("2024-05-16").format("YYYY-MM-DD")).toBe("2024-05-16");
+    expect(read(yuga("first")).format("YYYY-MM-DD")).toBe("2024-05-15");
+    expect(read(yuga("2024-05-16")).format("YYYY-MM-DD")).toBe("2024-05-16");
     // NOTE: The first hook has no previous one, and the config keeps the string as given. Each string
     // is rewritten twice, for its epoch and for its nanoseconds.
     const first = [undefined, "first"];
@@ -441,7 +444,7 @@ describe("yuga.$.hook", () => {
       (previous) => (output, instance) => `[${previous?.(output, instance) ?? output}]`
     );
 
-    expect(yuga("2024-05-15").format("YYYY")).toBe("[2024a]");
+    expect(read(yuga("2024-05-15")).format("YYYY")).toBe("[2024a]");
   });
 
   it.each(["first", "last"])(
@@ -458,8 +461,8 @@ describe("yuga.$.hook", () => {
       const instance = yuga("٢٠٢٤/٠٥/١٥", { locale: "hooks" });
 
       expect(instance.valueOf()).toBe(new Date(2024, 4, 15).getTime());
-      expect(instance.format("YYYY-MM-DD")).toBe("٢٠٢٤/٠٥/١٥");
-      expect(yuga("2024/05/16 10:20").format("YYYY-MM-DD HH:mm")).toBe("2024/05/16 10:20");
+      expect(read(instance).format("YYYY-MM-DD")).toBe("٢٠٢٤/٠٥/١٥");
+      expect(read(yuga("2024/05/16 10:20")).format("YYYY-MM-DD HH:mm")).toBe("2024/05/16 10:20");
     }
   );
 

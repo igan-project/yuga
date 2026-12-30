@@ -14,6 +14,27 @@ type Instance = yugaType.Yuga;
 type WithPeriods = yugaType.Yuga<Id>;
 type Hooks = yugaType.Utils["calendar"];
 
+type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
+
+/**
+ * `00` to `59`, the minutes and seconds.
+ */
+type Sixty = `${"0" | "1" | "2" | "3" | "4" | "5"}${Digit}`;
+
+/**
+ * `D` when it's a time of day, `"HH:mm"` or `"HH:mm:ss"`, and a type that names the form otherwise.
+ */
+type DayStart<D extends string> = D extends `${infer Hour}:${infer Rest}`
+  ? Hour extends `${"0" | "1"}${Digit}` | `2${"0" | "1" | "2" | "3"}`
+    ? (Rest extends `${infer Minute}:${infer Second}` ? [Minute, Second] : [Rest, "00"]) extends [
+        Sixty,
+        Sixty,
+      ]
+      ? D
+      : "HH:mm" | "HH:mm:ss"
+    : "HH:mm" | "HH:mm:ss"
+  : "HH:mm" | "HH:mm:ss";
+
 declare module "yugajs" {
   export namespace yuga {
     /**
@@ -53,22 +74,37 @@ declare module "yugajs" {
       | 31;
 
     /**
+     * The first day of a year, `"MM-DD"`: a day some year has (`"02-29"` too).
+     */
+    export type YearStart =
+      | `${"01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | "10" | "11" | "12"}-${"01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | `1${Digit}` | `2${Digit}`}`
+      | `${"01" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | "10" | "11" | "12"}-30`
+      | `${"01" | "03" | "05" | "07" | "08" | "10" | "12"}-31`;
+
+    /**
      * The argument of `yuga.periods`: where the periods of an instance start, when that isn't where
      * the calendar's do. Every start is optional, an omitted one is the calendar's boundary.
      *
-     * The type parameters are the types of `month` and `week`, `number` (any number) by default.
-     * `yuga.periods` infers them from a literal, so that one out of range (`month: 32`, `week: 7`)
-     * is a type error, while a wide `number` (a variable) type-checks and an invalid start is an
-     * invalid instance at runtime.
+     * The type parameters are the types of the starts, any `number` or `string` by default.
+     * `yuga.periods` infers them from a literal, so that one that isn't allowed (`month: 32`,
+     * `week: 8`, `year: "02-30"`, `day: "24:00"`) is a type error, while a wide `number` or
+     * `string` (a variable) type-checks and an invalid start is an invalid instance at runtime.
      */
-    export interface Periods<M extends number = number, W extends number = number> {
+    export interface Periods<
+      M extends number = number,
+      W extends number = number,
+      Year extends string = string,
+      Day extends string = string,
+    > {
       /**
        * The first day of the year, `"MM-DD"` (`"04-06"` is the UK tax year, `"10-01"` the US
        * federal fiscal year). A year is named by the calendar year it ends in: with `"08-01"`,
        * August 1st 2024 to July 31st 2025 is the year 2025. `"02-29"` starts on February 28th in
        * common years.
        */
-      year?: string | undefined;
+      year?:
+        | ({} extends Record<Year, 1> ? Year : Year extends YearStart ? Year : YearStart)
+        | undefined;
 
       /**
        * The day of the month a month starts on, an integer from 1 to 31 (`11` is the 11th to the
@@ -78,18 +114,22 @@ declare module "yugajs" {
        * line up with the `year`, the year starts on the first month start on or after it (`{ year:
        * "08-01", month: 11 }` starts on August 11th).
        */
-      month?: (number extends M ? number : M extends DayOfMonth ? M : DayOfMonth) | undefined;
+      month?:
+        | (number extends yugaType.Unbranded<M> ? number : M extends DayOfMonth ? M : DayOfMonth)
+        | undefined;
 
       /**
        * The time of day a day starts at, `"HH:mm"` or `"HH:mm:ss"` (`"06:00"`).
        */
-      day?: string | undefined;
+      day?: ({} extends Record<Day, 1> ? Day : DayStart<Day>) | undefined;
 
       /**
        * The day of the week a week starts on, as `dayOfWeek`: 1 (Monday) to 7 (Sunday). The
        * locale's `weekStart` by default.
        */
-      week?: (number extends W ? number : W extends DayOfWeek ? W : DayOfWeek) | undefined;
+      week?:
+        | (number extends yugaType.Unbranded<W> ? number : W extends DayOfWeek ? W : DayOfWeek)
+        | undefined;
     }
 
     /**
@@ -132,16 +172,40 @@ declare module "yugajs" {
            *
            * @example
            *   // NOTE: The UK tax year, from April 6th.
-           *   yuga.periods("2024-05-15", { year: "04-06" }).year; // 2025
+           *   yuga.periods("2024-05-15", { year: "04-06" }).or(null)?.year; // 2025
            *
            * @example
-           *   yuga.periods("2024-08-12", { year: "08-01", month: 11 }).day; // 2 (August 11th is 1)
+           *   yuga.periods("2024-08-12", { year: "08-01", month: 11 }).or(null)?.day; // 2 (August 11th is 1)
            */
-          periods<M extends number = DayOfMonth, W extends number = DayOfWeek>(
-            parsable?: yugaType.Parsable<Ids>,
-            periods?: yugaType.Periods<M, W>,
-            options?: yugaType.Options<Ids>
+          // NOTE: From a date, with starts and a zone written in the code.
+          periods<
+            M extends DayOfMonth = never,
+            W extends DayOfWeek = never,
+            Year extends yugaType.YearStart = never,
+            Day extends string = never,
+            Zone extends string = never,
+          >(
+            parsable?: yugaType.Known<Ids>,
+            periods?: {
+              year?: Year;
+              month?: number extends yugaType.Unbranded<M> ? never : M;
+              day?: string extends Day ? never : DayStart<Day>;
+              week?: number extends yugaType.Unbranded<W> ? never : W;
+            },
+            options?: yugaType.Options<Ids> & {
+              zone?: string extends Zone ? never : Zone | undefined;
+            }
           ): yugaType.Yuga<Ids>;
+          periods<
+            M extends number = DayOfMonth,
+            W extends number = DayOfWeek,
+            Year extends string = string,
+            Day extends string = string,
+          >(
+            parsable?: yugaType.Readable<Ids>,
+            periods?: yugaType.Periods<M, W, Year, Day>,
+            options?: yugaType.Options<Ids>
+          ): yugaType.Yuga.Unchecked<Ids>;
         };
         Yuga: {
           /**
@@ -359,7 +423,7 @@ type Id = "periods" | "diff" | "format" | "locales" | "setters";
  * import { periods } from "yugajs/addons/periods";
  *
  * const fiscal = yuga.with(periods);
- * fiscal.periods("2024-08-12", { year: "08-01" }).year; // 2025
+ * fiscal.periods("2024-08-12", { year: "08-01" }).or(null)?.year; // 2025
  * ```
  *
  * NOTE: An instance carries its period starts in its chronology (`$k`,
@@ -412,8 +476,9 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * An invalid instance in the zone and locale of another (it keeps its chronology, so it is
      * still one with periods).
      */
+    // NOTE: -1 is "unreadable" (see `Yuga#reason`), an invalid instance keeps its own.
     const invalid = (instance: Instance): Instance =>
-      yugaClass.create(NaN, instance.$z, instance.$l, instance.$k);
+      yugaClass.create(NaN, instance.$z, instance.$l, instance.$k, instance.$v ? -1 : instance.$n);
 
     /**
      * The epoch of a time (milliseconds since the start of the day, overflowing) of a custom day
@@ -539,7 +604,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
           if (writable.$k === "iso8601" || writable.$k === "gregory") writable.$k = parsable.$k;
           else {
             writable.$e = NaN;
-            writable.$n = 0;
+            writable.$n = -1;
 
             return undefined;
           }
@@ -800,7 +865,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
           );
         }
 
-        return original.f!.call(this, <number>value, unit);
+        return original.f!.call(this, <number>value, <yugaType.Unit>unit);
       };
     }
 
@@ -861,16 +926,27 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
         : this;
     };
 
-    factory.periods = (parsable, starts, options) => {
+    factory.periods = (
+      parsable?: yugaType.Parsable,
+      starts?: yugaType.Periods,
+      options?: yugaType.Options
+    ) => {
       // NOTE: A number is no period starts: `Array#map` passes the index, and the array as options.
       if (typeof starts === "number") starts = options = undefined;
 
       const p = starts === undefined ? read({}) : read(starts);
-      const base = factory(<yugaType.Parsable>parsable, <yugaType.Options>options);
+      const base = <yugaType.Yuga>factory(parsable, <yugaType.Options>options);
       // NOTE: an instance with periods (or a normal one in the ISO calendar) is at its epoch, in the
       // chronology of the config.
       const iso = paramsOf(base.$k) || base.$k === "iso8601" || base.$k === "gregory";
-      const result = yugaClass.create(p && iso ? base.$e : NaN, base.$z, base.$l, p?.id, base.$n);
+      const isRead = p && iso;
+      const result = yugaClass.create(
+        isRead ? base.$e : NaN,
+        base.$z,
+        base.$l,
+        p?.id,
+        isRead || !base.$v ? base.$n : -1
+      );
 
       // NOTE: Without the hooks installed (a calendar hook of another addon replaced them) the
       // fields would be the real ones, which isn't an instance with periods.

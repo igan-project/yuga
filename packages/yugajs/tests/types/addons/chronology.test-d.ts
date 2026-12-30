@@ -7,7 +7,7 @@ import { chronology } from "yugajs/addons/chronology";
 
 const factory = yuga.with(chronology);
 
-const day = factory("2024-05-15");
+const day = factory();
 
 export const id: string | null = day.calendarId;
 export const persian: yuga.Yuga<"chronology" | "locales" | "format"> = day.chronology("persian");
@@ -19,10 +19,9 @@ export const code: string | null = day.monthCode;
 // A factory is immutable: `chronology(id)` is a new factory with that default calendar.
 export const persianFactory: yuga.Factory<"chronology" | "locales" | "format"> =
   factory.chronology("persian");
-export const persianDay: yuga.Yuga<"chronology" | "locales" | "format"> =
-  persianFactory("2024-05-15");
+export const persianDay: yuga.Yuga<"chronology" | "locales" | "format"> = persianFactory();
 export const current: yuga.Chronology = factory.chronology();
-export const options: yuga.Yuga<"chronology" | "locales" | "format"> = factory("2024-05-15", {
+export const options: yuga.Yuga<"chronology" | "locales" | "format"> = factory(factory(), {
   chronology: "hebrew",
   zone: "UTC",
 });

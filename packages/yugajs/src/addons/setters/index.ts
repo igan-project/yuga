@@ -13,13 +13,57 @@ import { offsetString } from "../../text.js";
 import { fieldOf } from "../../shared/fields.js";
 import type { Settings, Values } from "../../shared/set-field.js";
 
+/**
+ * The digits of a number's text, `"0"` to `"9"`.
+ */
+type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
+
+/**
+ * A number's text without a sign that is under 1440: up to three digits, or 1000 to 1439 (the
+ * fraction aside, and `"1e-7"`).
+ */
+type Under1440<S extends string> = S extends `${string}e-${string}`
+  ? true
+  : S extends `${infer Integer}.${string}`
+    ? Under1440<Integer>
+    : S extends `1${"0" | "1" | "2" | "3"}${Digit}${Digit}` | `14${"0" | "1" | "2" | "3"}${Digit}`
+      ? true
+      : S extends `${string}${string}${string}${infer Rest}`
+        ? Rest extends ""
+          ? true
+          : false
+        : true;
+
+/**
+ * A number written in the code that is an offset of less than a day (1440 minutes, either sign),
+ * and a type no number has for any other, which names the reason in the error.
+ */
+type WithinADay<N extends number> = N extends N
+  ? Under1440<`${N}` extends `-${infer Abs}` ? Abs : `${N}`> extends true
+    ? N
+    : "an offset is less than 1440 minutes"
+  : never;
+
+// NOTE: Adds nothing to numbers and texts written in the code, each a right offset.
+type EitherOffset<T> =
+  number extends yuga.Unbranded<T>
+    ? never
+    : string extends T
+      ? never
+      : [Exclude<Extract<T, number>, WithinADay<Extract<T, number>>>] extends [never]
+        ? // oxlint-disable-next-line typescript/no-empty-object-type -- an empty part of an intersection
+          {}
+        : never;
+
 declare module "yugajs" {
   export namespace yuga {
     /**
      * Values by field (`set`, and `yuga()` of an object with `yugajs/addons/inputs`): months are 1
      * to 12, `day` is the day of the month and `dayOfWeek` is 1 (Monday) to 7 (Sunday).
      */
-    export type UnitValues<Ids extends string = never> = Partial<Record<yuga.Unit.Of<Ids>, number>>;
+    export type UnitValues<Ids extends string = never, N extends number = number> = Partial<
+      Record<yuga.Unit.Of<Ids>, N>
+    >;
 
     /**
      * `"monthCode"` where the factory has `yugajs/addons/chronology`, else nothing.
@@ -32,6 +76,13 @@ declare module "yugajs" {
        * January is the 31st), `"reject"` gives an invalid date. Temporal's `overflow`.
        */
       overflow?: "constrain" | "reject" | undefined;
+    }
+
+    /**
+     * `set` that can't give an invalid date for a value out of its range.
+     */
+    export interface ConstrainOptions {
+      overflow?: "constrain" | undefined;
     }
 
     /**
@@ -54,37 +105,104 @@ declare module "yugajs" {
            * below 1, or a value that isn't an integer give an invalid date.
            *
            * @example
-           *   yuga("2024-01-31").set("month", 2); // 2024-02-29
-           *   yuga("2024-01-31").set({ month: 2, day: 30 }, { overflow: "reject" }); // invalid
+           *   yuga("2024-01-31").or(null)?.set("month", 2); // 2024-02-29
+           *   yuga("2024-01-31").or(null)?.set({ month: 2, day: 30 }, { overflow: "reject" }); // invalid
            */
-          set(unit: yuga.Unit.Of<Ids>, value: number, options?: SetOptions): yuga.Yuga<Ids>;
-          set(values: UnitValues<Ids>, options?: SetOptions): yuga.Yuga<Ids>;
+          set<N extends number>(
+            unit: yuga.Unit.Of<Ids>,
+            value: yuga.Literal<N>,
+            options?: ConstrainOptions
+          ): yuga.Yuga<Ids>;
+          set(
+            unit: yuga.Unit.Of<Ids>,
+            value: number,
+            options?: ConstrainOptions
+          ): yuga.Yuga.Unchecked<Ids>;
+          // NOTE: Keys or a unit from a `string` variable may be no field, so the result may be
+          // invalid.
+          set<T extends object>(
+            values: string extends keyof T ? T : never,
+            options?: SetOptions
+          ): yuga.Yuga.Unchecked<Ids>;
+          set<const N extends number = never>(
+            values: UnitValues<Ids, N> & yuga.WrittenOnly<N>,
+            options?: ConstrainOptions
+          ): yuga.Yuga<Ids>;
+          set(values: UnitValues<Ids>, options?: ConstrainOptions): yuga.Yuga.Unchecked<Ids>;
+          set<U extends string>(
+            unit: string extends U ? U : never,
+            value: number,
+            options?: SetOptions
+          ): yuga.Yuga.Unchecked<Ids>;
           /**
            * The month by its code (`"M05L"` is a leap month), with `yugajs/addons/chronology`. A
            * leap month the year lacks is constrained as Temporal does.
            *
            * @example
-           *   yuga("2024-03-15").chronology("hebrew").set("monthCode", "M05L");
+           *   yuga("2024-03-15").or(null)?.chronology("hebrew").set("monthCode", "M05L");
            */
-          set(unit: MonthCode<Ids>, value: string, options?: SetOptions): yuga.Yuga<Ids>;
+          set<Code extends string>(
+            unit: MonthCode<Ids>,
+            value: string extends Code ? never : Code,
+            options?: ConstrainOptions
+          ): yuga.Yuga<Ids>;
+          set<const N extends number = never>(
+            values: (object & UnitValues<Ids, N> & Partial<Record<MonthCode<Ids>, string>>) &
+              yuga.WrittenOnly<N>,
+            options?: ConstrainOptions
+          ): yuga.Yuga<Ids>;
+          set(
+            values: object & UnitValues<Ids> & Partial<Record<MonthCode<Ids>, string>>,
+            options?: ConstrainOptions
+          ): yuga.Yuga.Unchecked<Ids>;
+
+          /**
+           * With `"reject"` a value out of its range is an invalid date, so is a month code from a
+           * `string` variable that no month has.
+           */
+          set(
+            unit: yuga.Unit.Of<Ids>,
+            value: number,
+            options?: SetOptions
+          ): yuga.Yuga.Unchecked<Ids>;
+          set(unit: MonthCode<Ids>, value: string, options?: SetOptions): yuga.Yuga.Unchecked<Ids>;
           set(
             values: object & UnitValues<Ids> & Partial<Record<MonthCode<Ids>, string>>,
             options?: SetOptions
-          ): yuga.Yuga<Ids>;
+          ): yuga.Yuga.Unchecked<Ids>;
 
           /**
            * The same moment in a fixed offset from UTC, DST doesn't apply to it.
            *
            * @example
-           *   yuga("2024-05-15T10:00:00Z").utcOffset(-240).hour; // 6
+           *   yuga("2024-05-15T10:00:00Z").or(null)?.utcOffset(-240).hour; // 6
            *
            * @param offset - Minutes (`-240`), hours when 16 or less in absolute value (`-4`), or a
            *   string (`"-04:00"`, `"+0530"`, an unparsable one returns the same instance). `0` is
            *   `utc()`. An offset of a day or more, or one that isn't a number (`NaN`), is an
-           *   invalid instance.
+           *   invalid instance. A number of a day or more written in the code is a type error, and
+           *   with a `number` the result may be invalid.
            * @param keepLocalTime - Keep the wall clock rather than the moment.
            */
-          utcOffset(offset: number | string, keepLocalTime?: boolean): yuga.Yuga<Ids>;
+          utcOffset<Offset extends string>(
+            offset: string extends Offset ? never : Offset,
+            keepLocalTime?: boolean
+          ): yuga.Yuga<Ids>;
+          // NOTE: A string from a variable may be an offset of a day or more, and a `number` may be
+          // one, or `NaN`.
+          utcOffset<V extends number | string>(
+            offset: number extends yuga.Unbranded<V> ? V : string extends V ? V : never,
+            keepLocalTime?: boolean
+          ): yuga.Yuga.Unchecked<Ids>;
+          // NOTE: Either of the two, from a condition (`utc ? 0 : "+05:00"`).
+          utcOffset<T extends number | string>(
+            offset: T & EitherOffset<T>,
+            keepLocalTime?: boolean
+          ): yuga.Yuga<Ids>;
+          utcOffset<N extends number>(
+            offset: WithinADay<N>,
+            keepLocalTime?: boolean
+          ): yuga.Yuga<Ids>;
         };
       };
     }
@@ -194,7 +312,7 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
         // NOTE: Another calendar's month keeps its code in another year (a leap month), as `add`
         // moves it.
         if (calendar && (month ?? quarter ?? monthCode ?? dayOfYear) === undefined && year !== y) {
-          const moved = instance.add(year - y, "year");
+          const moved = instance.add(<0>(year - y), "year");
 
           if (!moved.$v) return false;
 
@@ -262,14 +380,14 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
         if (name === "dayOfWeek") {
           const by = limit(v[name], 1, 7, reject) - date.dayOfWeek;
 
-          next = date.add(by, "day");
+          next = date.add(<0>by, "day");
 
           // NOTE: With a week given, the day of that week, which may not start on a Monday.
           if (
             v["weekOfYear"] !== undefined &&
             (<yuga.Yuga & Values>next)["weekOfYear"] !== (<yuga.Yuga & Values>date)["weekOfYear"]
           )
-            next = next.add(by > 0 ? -7 : 7, "day");
+            next = next.add(<0>(by > 0 ? -7 : 7), "day");
         } else next = settings[name]!(date, v[name], v, reject);
 
         if (!next?.$v) return false;
@@ -440,6 +558,8 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
       function (this: yuga.Yuga, value: number | string, keepLocalTime?: boolean) {
         // NOTE: The same as Day.js, the first `±HH`, `±HHmm` or `±HH:mm` of a string (anything else
         // keeps the instance), and a number is hours when it's 16 or less in absolute value.
+        const isNumber = typeof value !== "string";
+
         if (typeof value === "string") {
           const text = /[+-]\d\d(?::?\d\d)?/.exec(value)?.[0];
 
@@ -453,10 +573,15 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
         // NOTE: A fixed offset is a time zone of its own ("-04:00"), so DST doesn't apply to it, and
         // "+00:00" is UTC. An offset of a day or more (or not a number) is no time zone, an invalid
         // instance (see `tz`).
-        return this.tz(
-          offsetString(Math.round(Math.abs(value) <= 16 ? value * 60 : value), ":"),
-          keepLocalTime
+        const result = <yuga.Yuga>(
+          this.tz(
+            offsetString(Math.round(Math.abs(value) <= 16 ? value * 60 : value), ":"),
+            keepLocalTime
+          )
         );
+
+        // NOTE: A number that is no offset is out of range, not the unknown zone `tz` says.
+        return isNumber && this.$v && !result.$v ? derive(result, Number.NaN, 0) : result;
       }
     );
   }

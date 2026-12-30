@@ -21,9 +21,11 @@ type Definable<W extends number, Y extends number, Ids extends string> = Omit<
   yuga.LocalePartial<W, Y, Ids>,
   "weekStart" | "yearStart"
 > & {
-  weekStart?: (number extends W ? number : W extends yuga.Weekday ? W : yuga.Weekday) | undefined;
+  weekStart?:
+    | (number extends yuga.Unbranded<W> ? number : W extends yuga.Weekday ? W : yuga.Weekday)
+    | undefined;
   yearStart?:
-    | (number extends Y
+    | (number extends yuga.Unbranded<Y>
         ? number
         : Y extends 1 | 2 | 3 | 4 | 5 | 6 | 7
           ? Y
@@ -51,7 +53,7 @@ declare module "yugajs" {
        * @example
        *   const pirate = { months: Array<string>(12).fill("Mayo, matey") };
        *   yuga.define({ locales: { pirate } });
-       *   yuga.locale("pirate")("2024-05-15").format("MMMM"); // "Mayo, matey"
+       *   yuga.locale("pirate")("2024-05-15").or(null)?.format("MMMM"); // "Mayo, matey"
        */
       locales?: Record<string, LocaleInput<W, Y, Ids> | Definable<W, Y, Ids>> | undefined;
     }
@@ -76,7 +78,7 @@ declare module "yugajs" {
            *
            * @example
            *   // With `format` too.
-           *   yuga("2024-05-15").locale("fr").format("dddd D MMMM"); // "mercredi 15 mai"
+           *   yuga("2024-05-15").or(null)?.locale("fr").format("dddd D MMMM"); // "mercredi 15 mai"
            */
           locale(preset: string): yuga.Yuga<Ids>;
         };
@@ -110,11 +112,11 @@ declare module "yugajs" {
              *
              * @example
              *   const he = yuga.locale("he");
-             *   he(yuga("2026-05-15")).format("MMMM"); // "מאי"
+             *   he(yuga(Temporal.PlainDate.from("2026-05-15"))).format("MMMM"); // "מאי"
              *
              * @example
              *   const fr = yuga.locale("fr");
-             *   fr("2024-05-15").format("dddd"); // "mercredi" (the engine's text)
+             *   fr("2024-05-15").or(null)?.format("dddd"); // "mercredi" (the engine's text)
              */
             (tag: string): Factory<Ids>;
             /**
@@ -125,11 +127,11 @@ declare module "yugajs" {
              * pack's language (`fr`), for the addons the factory has: a pack for another addon is
              * ignored. The factory keeps them for good: the ones made from it (`with`, `locale`,
              * `tz.default`, `chronology`) have them, and instances use the ones of their factory
-             * (`yuga("2024-05-15").locale("fr")` reads the factory's `fr`).
+             * (`yuga("2024-05-15").or(null)?.locale("fr")` reads the factory's `fr`).
              *
              * @example
              *   import fr from "yugajs/locale/fr";
-             *   yuga.locale(fr)("2024-05-15").format("dddd"); // "mercredi"
+             *   yuga.locale(fr)("2024-05-15").or(null)?.format("dddd"); // "mercredi"
              */
             (pack: LocalePack | { readonly default: LocalePack }): Factory<Ids>;
             /**

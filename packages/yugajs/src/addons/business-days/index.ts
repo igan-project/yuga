@@ -35,7 +35,11 @@ export interface BusinessDaysConfig<W extends number = number, Ids extends strin
    * counts are 0.
    */
   workingDays?:
-    | readonly (number extends W ? number : W extends yuga.DayOfWeek ? W : yuga.DayOfWeek)[]
+    | readonly (number extends yuga.Unbranded<W>
+        ? number
+        : W extends yuga.DayOfWeek
+          ? W
+          : yuga.DayOfWeek)[]
     | undefined;
 
   /**
@@ -113,14 +117,24 @@ declare module "yugajs" {
            * range, and the result is invalid.
            *
            * @example
-           *   yuga("2024-05-17").businessAdd(1); // Friday to Monday, 2024-05-20
+           *   yuga("2024-05-17").or(null)?.businessAdd(1); // Friday to Monday, 2024-05-20
            */
-          businessAdd(n: number, unit?: yuga.Unit): yuga.Yuga<Ids>;
+          businessAdd<N extends number>(n: yuga.Literal<N>, unit?: yuga.Unit): yuga.Yuga<Ids>;
+          businessAdd(n: number, unit?: yuga.Unit): yuga.Yuga.Unchecked<Ids>;
+          businessAdd<U extends string>(
+            n: number,
+            unit: string extends U ? U : never
+          ): yuga.Yuga.Unchecked<Ids>;
 
           /**
            * `businessAdd` of `-n`.
            */
-          businessSubtract(n: number, unit?: yuga.Unit): yuga.Yuga<Ids>;
+          businessSubtract<N extends number>(n: yuga.Literal<N>, unit?: yuga.Unit): yuga.Yuga<Ids>;
+          businessSubtract(n: number, unit?: yuga.Unit): yuga.Yuga.Unchecked<Ids>;
+          businessSubtract<U extends string>(
+            n: number,
+            unit: string extends U ? U : never
+          ): yuga.Yuga.Unchecked<Ids>;
 
           /**
            * The next working day, `businessAdd(1)`.
@@ -248,7 +262,7 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
 
       if (at === day) return moved;
 
-      const back = moved.add((day - at) * 864e5 + clock(from) - clock(moved), "ms");
+      const back = moved.add(<0>((day - at) * 864e5 + clock(from) - clock(moved)), "ms");
 
       return dayOf(back) === day ? back : moved;
     };
@@ -294,7 +308,7 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
               : [
                   ...new Set(
                     (<readonly yuga.Parsable<Id>[] | undefined>holidays ?? []).map((holiday) =>
-                      dayOf(factory(holiday))
+                      dayOf(<Instance>factory(holiday))
                     )
                   ),
                 ]
@@ -317,7 +331,7 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
 
       if (day === now) return result.fn(instance);
 
-      const there = onDay(instance.add(day - now, "day"), day, instance);
+      const there = onDay(instance.add(<0>(day - now), "day"), day, instance);
 
       // NOTE: A day that the zone skipped has no instance to ask about.
       return !(there.isValid() && dayOf(there) !== day) && result.fn(there);
@@ -369,150 +383,154 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
       return this.isValid() && held(resolve(this), this, dayOf(this), dayOf(this));
     };
 
-    prototype.businessAdd = function (this: Instance, amount: number, uglyUnit?: yuga.Unit) {
-      const n = Math.trunc($.number(amount));
+    // NOTE: The class types one signature, the addon several.
+    prototype.businessAdd = <Instance["businessAdd"]>(
+      // oxlint-disable-next-line typescript/no-restricted-types -- a cast of a whole method
+      (<unknown>function (this: Instance, amount: number, uglyUnit?: yuga.Unit) {
+        const n = Math.trunc($.number(amount));
 
-      // NOTE: Invalid, and a count that isn't a number, are `add`'s.
-      if (!this.isValid() || !isFinite(n)) return this.add(n, "day");
+        // NOTE: Invalid, and a count that isn't a number, are `add`'s.
+        if (!this.isValid() || !isFinite(n)) return this.add(n, "day");
 
-      const sign = n < 0 ? -1 : 1;
-      const wanted = Math.abs(n);
-      const result = resolve(this);
-      const now = dayOf(this);
-      /**
-       * Whether the zone skipped a day, its start is on another one. A clock change over midnight
-       * moves a late time to the next day, the day is there.
-       */
-      const skipped = (day: number): boolean =>
-        dayOf(
-          this.startOf("day")
-            .add(12, "hour")
-            .add(day - now, "day")
-        ) !== day;
-      // NOTE: An unknown unit is invalid (`add`'s), a missing one is a day.
-      const unit = uglyUnit == null ? "d" : $.unit(uglyUnit);
+        const sign = n < 0 ? -1 : 1;
+        const wanted = Math.abs(n);
+        const result = resolve(this);
+        const now = dayOf(this);
+        /**
+         * Whether the zone skipped a day, its start is on another one. A clock change over midnight
+         * moves a late time to the next day, the day is there.
+         */
+        const skipped = (day: number): boolean =>
+          dayOf((<Instance>this.startOf("day")).add(12, "hour").add(<0>(day - now), "day")) !== day;
+        // NOTE: An unknown unit is invalid (`add`'s), a missing one is a day.
+        const unit = uglyUnit == null ? "d" : $.unit(uglyUnit);
 
-      // NOTE: Without working days no other day is one.
-      if (!result.mask && wanted) return this.add(NaN, "day");
+        // NOTE: Without working days no other day is one.
+        if (!result.mask && wanted) return this.add(NaN, "day");
 
-      // NOTE: Dates, months, quarters and years are counted on the calendar date, from noon, which no
-      // clock change skips. The instance's wall clock is put on the date at the end: from a time
-      // that a gap moves to the next day, a month would else start on that day, and on Saturday,
-      // count the month after.
-      const dates = unit === "M" || unit === "q" || unit === "y";
+        // NOTE: Dates, months, quarters and years are counted on the calendar date, from noon, which no
+        // clock change skips. The instance's wall clock is put on the date at the end: from a time
+        // that a gap moves to the next day, a month would else start on that day, and on Saturday,
+        // count the month after.
+        const dates = unit === "M" || unit === "q" || unit === "y";
 
-      if (unit !== "d") {
-        // NOTE: A week keeps the weekday, from a non-working one it never lands on a working day.
-        // NOTE: `n` steps go at least `n` units away, past the range of dates they're invalid at once.
-        let moved =
-          (unit === "w" && !working(result, now)) || !this.add(n, uglyUnit).isValid()
-            ? this.add(NaN, "day")
-            : this;
-        let at = now;
-
-        if (dates && moved.isValid()) {
-          const noon = this.startOf("day").add(12, "hour");
-
-          // NOTE: Noon of the last day of the range of dates is past it.
-          if (noon.isValid()) moved = noon;
-        }
-
-        // NOTE: The steps are capped (from a Saturday, `1, "ms"` is 1.7e8 of them), `add(NaN)` is
-        // invalid.
-        for (let left = wanted, budget = 1e5, weeks = 0; left && moved.isValid();) {
-          const step = budget-- > 0 ? sign : NaN;
-          let next: Instance;
-
-          // NOTE: Weeks are counted from the instance, so its wall clock is kept after a week where
-          // the clocks skipped it.
-          if (unit === "w") {
-            next = this.add((weeks += step), uglyUnit);
-
-            // NOTE: A week that ends on a day the zone skipped is a step, as the day is, unless it's
-            // a holiday. The week after it keeps the weekday, and is the result when the step was
-            // last.
-            if (next.isValid() && next.dayOfWeek !== this.dayOfWeek) {
-              let end = now + 7 * weeks;
-
-              if (skipped(end)) {
-                if (left > 1 && !held(result, this, now, end)) left--;
-
-                next = this.add((weeks += step), uglyUnit);
-                end += 7 * step;
-              }
-
-              next = onDay(next, end, this);
-            }
-          } else {
-            next = moved.add(step, uglyUnit);
-
-            // NOTE: The last day of the range of dates has no noon, its start is stepped to.
-            if (dates && !next.isValid()) next = moved.startOf("day").add(step, uglyUnit);
-          }
-
-          moved = next;
-
-          // NOTE: A holidays function isn't asked about a date past the range of dates.
-          if (dates && result.fn && !this.add(dayOf(moved) - now, "day").isValid())
-            moved = this.add(NaN, "day");
+        if (unit !== "d") {
+          // NOTE: A week keeps the weekday, from a non-working one it never lands on a working day.
+          // NOTE: `n` steps go at least `n` units away, past the range of dates they're invalid at once.
+          let moved =
+            (unit === "w" && !working(result, now)) || !this.add(n, uglyUnit).isValid()
+              ? this.add(NaN, "day")
+              : this;
+          let at = now;
 
           if (dates && moved.isValid()) {
-            at = dayOf(moved);
+            const noon = this.startOf("day").add(12, "hour");
 
-            // NOTE: The holidays' function is asked about the instance's wall clock, not noon.
-            if (isBusinessDay(result, this, now, at)) left--;
-          } else if (isWorking(moved)) left--;
+            // NOTE: Noon of the last day of the range of dates is past it.
+            if (noon.isValid()) moved = noon;
+          }
+
+          // NOTE: The steps are capped (from a Saturday, `1, "ms"` is 1.7e8 of them), `add(NaN)` is
+          // invalid.
+          for (let left = wanted, budget = 1e5, weeks = 0; left && moved.isValid();) {
+            const step = budget-- > 0 ? sign : NaN;
+            let next: Instance;
+
+            // NOTE: Weeks are counted from the instance, so its wall clock is kept after a week where
+            // the clocks skipped it.
+            if (unit === "w") {
+              next = this.add(<0>(weeks += step), uglyUnit);
+
+              // NOTE: A week that ends on a day the zone skipped is a step, as the day is, unless it's
+              // a holiday. The week after it keeps the weekday, and is the result when the step was
+              // last.
+              if (next.isValid() && next.dayOfWeek !== this.dayOfWeek) {
+                let end = now + 7 * weeks;
+
+                if (skipped(end)) {
+                  if (left > 1 && !held(result, this, now, end)) left--;
+
+                  next = this.add(<0>(weeks += step), uglyUnit);
+                  end += 7 * step;
+                }
+
+                next = onDay(next, end, this);
+              }
+            } else {
+              next = moved.add(<0>step, uglyUnit);
+
+              // NOTE: The last day of the range of dates has no noon, its start is stepped to.
+              if (dates && !next.isValid()) next = moved.startOf("day").add(<0>step, uglyUnit);
+            }
+
+            moved = next;
+
+            // NOTE: A holidays function isn't asked about a date past the range of dates.
+            if (dates && result.fn && !this.add(dayOf(moved) - now, "day").isValid())
+              moved = this.add(<0>NaN, "day");
+
+            if (dates && moved.isValid()) {
+              at = dayOf(moved);
+
+              // NOTE: The holidays' function is asked about the instance's wall clock, not noon.
+              if (isBusinessDay(result, this, now, at)) left--;
+            } else if (isWorking(moved)) left--;
+          }
+
+          if (!dates || !moved.isValid()) return moved;
+
+          return at === now ? this : onDay(this.add(<0>(at - now), "day"), at, this);
         }
 
-        if (!dates || !moved.isValid()) return moved;
+        let day = now;
+        let have = 0;
+        // NOTE: The days from the instance's up to the end of the range of dates.
+        let limit = 1e8;
 
-        return at === now ? this : onDay(this.add(at - now, "day"), at, this);
-      }
+        // NOTE: Whole weeks, then the days left to the next working weekdays, then what the holidays in
+        // the days just passed took: the result's days are `wanted` working days from the instance's
+        // when no more are needed. A holiday it lands on is counted as missing, so it ends on a working
+        // day. Each day is counted once, the holidays' function is called once for each (and again when the
+        // result would be a skipped day, which counts anew).
+        for (let need = wanted; need; need = wanted - have) {
+          const before = day;
+          const weeks = Math.floor((need - 1) / result.weekdays);
 
-      let day = now;
-      let have = 0;
-      // NOTE: The days from the instance's up to the end of the range of dates.
-      let limit = 1e8;
+          day += sign * 7 * weeks;
 
-      // NOTE: Whole weeks, then the days left to the next working weekdays, then what the holidays in
-      // the days just passed took: the result's days are `wanted` working days from the instance's
-      // when no more are needed. A holiday it lands on is counted as missing, so it ends on a working
-      // day. Each day is counted once, the holidays' function is called once for each (and again when the
-      // result would be a skipped day, which counts anew).
-      for (let need = wanted; need; need = wanted - have) {
-        const before = day;
-        const weeks = Math.floor((need - 1) / result.weekdays);
+          // NOTE: Past the range of dates, and past the holidays that the first pass found (a function
+          // that holds every day after one would go on to the end of the range), it is invalid.
+          if (Math.abs(day - now) > limit) return this.add(NaN, "day");
 
-        day += sign * 7 * weeks;
+          for (let steps = need - weeks * result.weekdays; steps; steps--)
+            do day += sign;
+            while (!working(result, day) && day === day);
 
-        // NOTE: Past the range of dates, and past the holidays that the first pass found (a function
-        // that holds every day after one would go on to the end of the range), it is invalid.
-        if (Math.abs(day - now) > limit) return this.add(NaN, "day");
+          limit = Math.min(limit, Math.abs(day - now) + 1e5);
+          have +=
+            sign > 0
+              ? count(result, this, now, before + 1, day + 1)
+              : count(result, this, now, day, before);
 
-        for (let steps = need - weeks * result.weekdays; steps; steps--)
-          do day += sign;
-          while (!working(result, day) && day === day);
+          // NOTE: A span the holidays' function can't be called for (see `count`) is invalid.
+          if (have !== have) return this.add(NaN, "day");
+        }
 
-        limit = Math.min(limit, Math.abs(day - now) + 1e5);
-        have +=
-          sign > 0
-            ? count(result, this, now, before + 1, day + 1)
-            : count(result, this, now, day, before);
+        const moved = this.add(day - now, "day");
 
-        // NOTE: A span the holidays' function can't be called for (see `count`) is invalid.
-        if (have !== have) return this.add(NaN, "day");
-      }
+        // NOTE: A day that the zone skipped isn't there to end on, it is one more working day on.
+        if (!moved.isValid() || dayOf(moved) === day) return moved;
 
-      const moved = this.add(day - now, "day");
+        return skipped(day) ? this.businessAdd(<0>(n + sign)) : onDay(moved, day, this);
+      })
+    );
 
-      // NOTE: A day that the zone skipped isn't there to end on, it is one more working day on.
-      if (!moved.isValid() || dayOf(moved) === day) return moved;
-
-      return skipped(day) ? this.businessAdd(n + sign) : onDay(moved, day, this);
-    };
-
-    prototype.businessSubtract = function (this: Instance, n, unit) {
-      return this.businessAdd(-$.number(n), unit);
+    prototype.businessSubtract = function (
+      this: Instance,
+      n: number,
+      unit?: yuga.Unit
+    ): yuga.Yuga<Id> {
+      return this.businessAdd(<0>-$.number(n), unit);
     };
 
     prototype.nextBusinessDay = function (this: Instance) {
@@ -575,7 +593,7 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
       const start = instance.startOf("month");
       const days: [Instance, number][] = [];
 
-      for (let at = 0, day = start; day.month === start.month; day = start.add(++at, "day")) {
+      for (let at = 0, day = start; day.month === start.month; day = start.add(<0>++at, "day")) {
         const number = dayOf(day);
 
         // NOTE: A day that the zone skipped lands on the next one, which is listed once.

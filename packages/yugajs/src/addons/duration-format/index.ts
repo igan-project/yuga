@@ -82,7 +82,11 @@ declare module "yugajs" {
        * cut, or rounded by `roundingMode`.
        */
       precision?:
-        | (number extends P ? number : P extends DurationPrecision ? P : DurationPrecision)
+        | (number extends yuga.Unbranded<P>
+            ? number
+            : P extends DurationPrecision
+              ? P
+              : DurationPrecision)
         | undefined;
       /**
        * How the last unit is rounded to `precision` (Temporal's): `"trunc"` (toward zero, the
@@ -364,7 +368,7 @@ function toLocaleString(
       // NOTE: Parts Temporal can't hold (`null`), balanced from the milliseconds (`{ days: 1.5 }`
       // is a day and 12 hours). A duration too long for Temporal throws again.
       try {
-        return text(factory.duration(ms).toTemporal()!);
+        return text((<yugaType.Duration>factory.duration(ms)).toTemporal()!);
       } catch {}
     }
   }
@@ -576,8 +580,10 @@ const numberFormat = (locale: string, options: Intl.NumberFormatOptions): Intl.N
  * both sides when the duration has several.
  */
 function defaultTemplate(this: Settings): string {
-  const one = factoryOf(<yugaType.Duration<"duration">>this.duration!).duration(
-    Math.abs(this.duration!.valueOf())
+  const one = <yugaType.Duration<"duration">>(
+    factoryOf(<yugaType.Duration<"duration">>this.duration!).duration(
+      Math.abs(this.duration!.valueOf())
+    )
   );
   // NOTE: The balanced parts, the smallest and the largest one that isn't zero (no weeks).
   const parts = [
@@ -644,7 +650,7 @@ function format(
 
   // NOTE: The same text as the plain `format` and `toISOString`, no locale's: an invalid duration
   // has no size to format.
-  if (!this.isValid()) return this.toISOString();
+  if (!Number.isFinite(this.valueOf())) return this.toISOString();
 
   const locale = o.userLocale || (<yugaType.Duration & { readonly $locale: string }>this).$locale;
   const tag = factory.$.intlOf!(locale);

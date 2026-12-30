@@ -255,7 +255,7 @@ const firstOf = (calendar: CustomChronology, year: number) =>
  *     },
  *   },
  * });
- * fiscal("2024-08-12").chronology("fiscal-445").format("YYYY-MM-DD");
+ * fiscal("2024-08-12").or(null)?.chronology("fiscal-445").format("YYYY-MM-DD");
  * ```
  *
  * The calendars are global, `yuga.define({ calendars })` registers one for every factory that has
@@ -357,7 +357,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         hooks.chronology!(<yuga.Config>{ chronology: parsable.$k }) !== parsable.$k
       ) {
         writable.$e = NaN;
-        writable.$n = 0;
+        writable.$n = -1;
         writable.$c = undefined;
 
         return undefined;
@@ -380,7 +380,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       if (!date) {
         // NOTE: A date the calendar can't give is an invalid instance.
         writable.$e = NaN;
-        writable.$n = 0;
+        writable.$n = -1;
         writable.$c = undefined;
 
         return undefined;
@@ -656,7 +656,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       );
       // NOTE: Read once, a missing one is the current time.
       // NOTE: An instance of an older copy of the library has no `$n`, the factory gives it one.
-      const end = factory.isYuga(that) && that.$n !== undefined ? that : factory(that);
+      const end = factory.isYuga(that) && that.$n !== undefined ? that : <yuga.Yuga>factory(that);
       // NOTE: The milliseconds from the other instance, `NaN` for an invalid pair.
       const gap =
         !!pick(this.$k) && !exact && factory.$.unit(unit ?? "") === "y"
@@ -670,7 +670,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       // have from `other`.
       const past = (this.$n - end.$n) / 1e6;
       const sign = this.$e - end.$e + past < 0 ? -1 : 1;
-      const anchor = (years: number) => from.add(years, "year").$e;
+      const anchor = (years: number) => from.add(<0>years, "year").$e;
       // NOTE: The whole years elapsed: the calendar years apart, a year fewer when `other`'s date in
       // that year is past this instance.
       let years = this.year - from.year;

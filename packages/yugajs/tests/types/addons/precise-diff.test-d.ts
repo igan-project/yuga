@@ -13,10 +13,10 @@ export const exactOptions: yuga.PreciseDiffExactOptions = { float: true, exact: 
 
 // the duration, with or without options
 export const spans: yuga.Duration<"preciseDiff" | "diff" | "duration" | "locales">[] = [
-  day.preciseDiff("2024-01-31"),
-  day.preciseDiff(factory("2024-01-31"), {}),
-  day.preciseDiff(0, { largest: "year", smallest: "day", roundingMode: "ceil" }),
-  day.preciseDiff(new Date(), { largest: "M", smallest: "Minutes" }),
+  day.preciseDiff(factory()),
+  day.preciseDiff(factory(), {}),
+  day.preciseDiff(factory(), { largest: "year", smallest: "day", roundingMode: "ceil" }),
+  day.preciseDiff(Temporal.Now.instant(), { largest: "M", smallest: "Minutes" }),
   day.preciseDiff(day, { largest: "hours", smallest: "ms", roundingMode: "halfEven" }),
 ];
 
@@ -25,7 +25,7 @@ export const object: yuga.PreciseDiffObject = day.preciseDiff("2024-01-31", true
 export const words: string = factory.preciseDiff(day, "2024-01-31");
 
 test("addons/precise-diff types", () => {
-  expectTypeOf(day.preciseDiff("2024-01-31")).toEqualTypeOf<
+  expectTypeOf(day.preciseDiff(day)).toEqualTypeOf<
     yuga.Duration<"preciseDiff" | "diff" | "duration" | "locales">
   >();
   expectTypeOf(day.preciseDiff("2024-01-31", true)).toEqualTypeOf<yuga.PreciseDiffObject>();
@@ -41,7 +41,7 @@ yuga().preciseDiff("2024-01-31");
 
 test("addons/precise-diff types keep the factory through the duration", () => {
   const both = yuga.with(preciseDiff).with(isLeapYear);
-  const span = both().preciseDiff("2024-01-31");
+  const span = both().preciseDiff(both());
 
   expectTypeOf(span).toEqualTypeOf<
     yuga.Duration<"preciseDiff" | "diff" | "duration" | "locales" | "isLeapYear">
@@ -99,3 +99,11 @@ export const quarters: Extract<
 > = "q";
 // @ts-expect-error -- the quarter in every spelling is not a `PreciseUnit`.
 export const quarterUnit: yuga.PreciseUnit = <typeof quarters>"q";
+
+test("addons/precise-diff types, text may not be a date", () => {
+  expectTypeOf(day.preciseDiff("2024-01-31")).toEqualTypeOf<
+    yuga.Duration<"preciseDiff" | "diff" | "duration" | "locales"> | yuga.Duration.Invalid
+  >();
+  // @ts-expect-error: it may be invalid
+  day.preciseDiff(factory("2024-01-31"));
+});

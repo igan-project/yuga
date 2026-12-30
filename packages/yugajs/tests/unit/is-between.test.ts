@@ -4,8 +4,9 @@ import { yuga as base } from "@/index.js";
 import dayjs from "dayjs";
 import dayjsIsBetween from "dayjs/plugin/isBetween.js";
 import { describe, expect, it } from "vitest";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = base.with(isBetween, boundsAddon);
+const yuga = valid(base.with(isBetween, boundsAddon));
 
 // NOTE: A unit only an addon knows, the decade of the year.
 const decade = (value: base.Parsable) => Math.floor(yuga(value).year / 10);
@@ -119,34 +120,36 @@ describe("isBetween (default time zone)", () => {
   it("should read string bounds in the default time zone, the same as isAfter and isBefore", () => {
     const date = kiritimati("2024-05-15 12:00");
 
-    expect(date.isAfter("2024-05-15 11:00")).toBe(true);
-    expect(date.isBefore("2024-05-15 13:00")).toBe(true);
-    expect(date.isBetween("2024-05-15 11:00", "2024-05-15 13:00")).toBe(true);
-    expect(date.isBetween("2024-05-15 13:00", "2024-05-15 11:00")).toBe(true);
-    expect(date.isBetween("2024-05-15 12:00", "2024-05-15 13:00")).toBe(false);
-    expect(date.isBetween("2024-05-15 12:00", "2024-05-15 13:00", undefined, "[)")).toBe(true);
-    expect(date.isBetween("2024-05-15 13:00", "2024-05-15 14:00")).toBe(false);
+    expect(read(date).isAfter("2024-05-15 11:00")).toBe(true);
+    expect(read(date).isBefore("2024-05-15 13:00")).toBe(true);
+    expect(read(date).isBetween("2024-05-15 11:00", "2024-05-15 13:00")).toBe(true);
+    expect(read(date).isBetween("2024-05-15 13:00", "2024-05-15 11:00")).toBe(true);
+    expect(read(date).isBetween("2024-05-15 12:00", "2024-05-15 13:00")).toBe(false);
+    expect(read(date).isBetween("2024-05-15 12:00", "2024-05-15 13:00", undefined, "[)")).toBe(
+      true
+    );
+    expect(read(date).isBetween("2024-05-15 13:00", "2024-05-15 14:00")).toBe(false);
   });
 
   it("should compare by unit with string bounds in the default time zone", () => {
     const date = kiritimati("2024-05-15 12:00");
 
-    expect(date.isBetween("2024-05-14 23:00", "2024-05-16 01:00", "day")).toBe(true);
-    expect(date.isBetween("2024-05-16 01:00", "2024-05-14 23:00", "day")).toBe(true);
-    expect(date.isBetween("2024-05-15 01:00", "2024-05-16 01:00", "day")).toBe(false);
-    expect(date.isBetween("2024-05-15 01:00", "2024-05-16 01:00", "day", "[)")).toBe(true);
+    expect(read(date).isBetween("2024-05-14 23:00", "2024-05-16 01:00", "day")).toBe(true);
+    expect(read(date).isBetween("2024-05-16 01:00", "2024-05-14 23:00", "day")).toBe(true);
+    expect(read(date).isBetween("2024-05-15 01:00", "2024-05-16 01:00", "day")).toBe(false);
+    expect(read(date).isBetween("2024-05-15 01:00", "2024-05-16 01:00", "day", "[)")).toBe(true);
   });
 
   it("should keep the moment of instances, dates and numbers", () => {
     const date = kiritimati("2024-05-15 12:00");
-    const from = date.subtract(1, "hour");
-    const to = date.add(1, "hour");
+    const from = read(date).subtract(1, "hour");
+    const to = read(date).add(1, "hour");
 
-    expect(date.isBetween(from, to)).toBe(true);
-    expect(date.isBetween(to.tz("America/New_York"), from.utc())).toBe(true);
-    expect(date.isBetween(from.toDate(), to.toDate())).toBe(true);
-    expect(date.isBetween(from.valueOf(), to.valueOf())).toBe(true);
-    expect(date.isBetween(to.valueOf(), to.toDate())).toBe(false);
+    expect(read(date).isBetween(from, to)).toBe(true);
+    expect(read(date).isBetween(to.tz("America/New_York"), from.utc())).toBe(true);
+    expect(read(date).isBetween(from.toDate(), to.toDate())).toBe(true);
+    expect(read(date).isBetween(from.valueOf(), to.valueOf())).toBe(true);
+    expect(read(date).isBetween(to.valueOf(), to.toDate())).toBe(false);
   });
 
   it("should read string bounds in the system time zone without a default", () => {
@@ -192,8 +195,8 @@ describe("Bad input", () => {
 });
 
 describe("isBetween with instances of another factory", () => {
-  const first = base.with(isBetween);
-  const second = base.with([isBetween, <never>undefined]);
+  const first = valid(base.with(isBetween));
+  const second = valid(base.with([isBetween, <never>undefined]));
 
   it("compares with the instances of another factory", () => {
     const day = first("2024-05-15T10:00Z");

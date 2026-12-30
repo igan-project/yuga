@@ -16,6 +16,7 @@ import { yuga as root } from "@/index.js";
 import { interval } from "@/addons/interval/index.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { isNode } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -156,17 +157,19 @@ const make = (text: string, zone: string | undefined, id = "fiscal-445") =>
  * The factory under test, with the calendars registered.
  */
 const build = (calendars: Record<string, CustomChronology>) => {
-  const factory = root.with(
-    bounds,
-    dayOfYear,
-    isLeapYear,
-    customParseFormat,
-    chronology,
-    interval,
-    conversions,
-    preciseDiff,
-    setters,
-    customChronology
+  const factory = valid(
+    root.with(
+      bounds,
+      dayOfYear,
+      isLeapYear,
+      customParseFormat,
+      chronology,
+      interval,
+      conversions,
+      preciseDiff,
+      setters,
+      customChronology
+    )
   );
 
   // NOTE: The registry is global to the module, every factory with the addon reads it.
@@ -309,7 +312,7 @@ describe("customChronology", () => {
       expect(at("2024-12-29").add(1, "year").format("YYYY-MM-DD")).toBe("2025-12-35");
       expect(last.add(0, "month").format("YYYY-MM-DD")).toBe("2024-03-35");
       expect(+last.add(1.9, "month")).toBe(+last.add(1, "month") + 27 * 864e5);
-      expect(last.add(NaN, "month").isValid()).toBe(false);
+      expect(read(last.add(NaN, "month")).isValid()).toBe(false);
       expect(last.add(1e12, "month").isValid()).toBe(false);
     });
 
@@ -362,7 +365,7 @@ describe("customChronology", () => {
       expect(date.set("month", 13).format("YYYY-MM-DD")).toBe("2024-12-15");
       expect(date.set("month", 0).isValid()).toBe(false);
       expect(date.set("month", 3).format("YYYY-MM-DD")).toBe("2024-03-15");
-      expect(date.set("month", NaN + 1).isValid()).toBe(false);
+      expect(read(date.set("month", NaN + 1)).isValid()).toBe(false);
     });
 
     it("should have the days in a month, the day of the year and leap years", () => {
@@ -428,7 +431,7 @@ describe("customChronology", () => {
 
       late.fail = false;
       expect(date.isValid()).toBe(false);
-      expect(date.$n).toBe(0);
+      expect(date.$n).toBe(-1);
     });
 
     it("should name a month by its number and no era when names are empty", () => {
@@ -570,16 +573,18 @@ function regular(months: number, length: number): CustomChronology {
  * The type of a factory with every addon of these tests (`fresh` installs only some, in an order).
  */
 const library = () =>
-  root.with(
-    bounds,
-    customParseFormat,
-    chronology,
-    periods,
-    dayOfYear,
-    isLeapYear,
-    interval,
-    conversions,
-    customChronology
+  valid(
+    root.with(
+      bounds,
+      customParseFormat,
+      chronology,
+      periods,
+      dayOfYear,
+      isLeapYear,
+      interval,
+      conversions,
+      customChronology
+    )
   );
 
 type Fresh = ReturnType<typeof library>;
@@ -622,7 +627,7 @@ const isolated = async (calendars: object): Promise<Fresh> => {
   const { customChronology: ownCustom } = await import("@/addons/custom-chronology/index.js");
   const { customParseFormat: ownParse } = await import("@/addons/custom-parse-format/index.js");
   const { setters: ownSetters } = await import("@/addons/setters/index.js");
-  const factory = own.with(ownBounds, ownParse, ownSetters, ownChronology, ownCustom);
+  const factory = valid(own.with(ownBounds, ownParse, ownSetters, ownChronology, ownCustom));
 
   factory.define({ calendars: <never>calendars });
 
@@ -683,7 +688,7 @@ describe("customChronology installed with others", () => {
   it("should register calendars for every factory that has the addon, and only for those", () => {
     const custom = fresh(["custom"], { "shared-445": fiscal });
     const other = fresh(["chronology"], {});
-    const later = root.with(bounds, chronology, customChronology);
+    const later = valid(root.with(bounds, chronology, customChronology));
 
     expect(
       custom("2024-08-12", { zone: "UTC" }).chronology("shared-445").format("YYYY-MM-DD")
@@ -845,14 +850,16 @@ describe("customChronology edge cases", () => {
       ] as const) {
         const amount = unit === "quarter" ? value * 3 : value;
         const whole = Math.trunc(amount);
-        const moved = own.add(unit === "quarter" ? whole : whole * months, "month");
+        const moved = read(own.add(unit === "quarter" ? whole : whole * months, "month"));
 
-        expect(+own.add(value, unit)).toBe(+moved + Math.round((amount - whole) * days * 864e5));
+        expect(+read(own.add(value, unit))).toBe(
+          +moved + Math.round((amount - whole) * days * 864e5)
+        );
       }
 
     // NOTE: As `with`, a value that isn't an integer is invalid.
-    expect(own.set("month", own.month + 0.5).isValid()).toBe(false);
-    expect(own.set("year", own.year - 0.5).isValid()).toBe(false);
+    expect(read(own.set("month", own.month + 0.5)).isValid()).toBe(false);
+    expect(read(own.set("year", own.year - 0.5)).isValid()).toBe(false);
   });
 });
 
@@ -1403,7 +1410,7 @@ describe("an instance without nanoseconds, of an older copy of the library", () 
 });
 
 describe("set in calendars of other lengths", () => {
-  const lib = library().with(dayOfYear);
+  const lib = valid(library().with(dayOfYear));
 
   lib.define({ calendars: { "ten-months": regular(10, 30), "long-years": regular(10, 50) } });
 
@@ -1411,9 +1418,9 @@ describe("set in calendars of other lengths", () => {
     const date = lib.utc("2024-03-01").chronology(<never>"ten-months");
 
     for (const month of [11, 12, 20]) {
-      expect(date.set("month", month).month).toBe(10);
-      expect(date.set("month", month, { overflow: "reject" }).isValid()).toBe(false);
-      expect(date.set({ month }, { overflow: "reject" }).isValid()).toBe(false);
+      expect(read(date.set("month", month)).month).toBe(10);
+      expect(read(date.set("month", month, { overflow: "reject" })).isValid()).toBe(false);
+      expect(read(date.set({ month }, { overflow: "reject" })).isValid()).toBe(false);
     }
   });
 
@@ -1421,9 +1428,9 @@ describe("set in calendars of other lengths", () => {
     const date = lib.utc("2024-03-01").chronology(<never>"long-years");
 
     for (const value of [1, 400, 401, 450, 500]) {
-      const set = date.set("dayOfYear", value, { overflow: "reject" });
+      const set = read(date.set("dayOfYear", value, { overflow: "reject" }));
 
-      expect([set.year, set.dayOfYear]).toEqual([date.year, value]);
+      expect([read(set).year, read(set).dayOfYear]).toEqual([date.year, value]);
     }
 
     expect(date.set("dayOfYear", 1000).dayOfYear).toBe(500);

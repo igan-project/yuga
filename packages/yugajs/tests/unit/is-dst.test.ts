@@ -6,8 +6,9 @@ import moment from "moment-timezone";
 import { describe, expect, it, vi } from "vitest";
 import * as arb from "./arbitraries.js";
 import { utcOffsetOf, isNode, useDateBackedZone, useSystemZone } from "./helpers.js";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(isDST, setters);
+const yuga = valid(base.with(isDST, setters));
 
 /**
  * The zones of the properties: both hemispheres, zones without DST, negative DST (Dublin,

@@ -245,7 +245,7 @@ import { yuga as base } from "yugajs";
 ${addonsImport("duration", "localeData", "minMax")}
 
 export const yuga = base.with(${core}, duration, minMax, localeData);
-export type Yuga = ReturnType<typeof yuga>;
+export type Yuga = import("yugajs").yuga.Of<typeof yuga>["Yuga"];
 `);
   });
 
@@ -272,7 +272,7 @@ import { yuga as base } from "yugajs";
 ${addonsImport("customParseFormat", "duration", "isBetween", "minMax")}
 
 export const yuga = base.with(${core}, minMax, customParseFormat, duration, isBetween);
-export type Yuga = ReturnType<typeof yuga>;
+export type Yuga = import("yugajs").yuga.Of<typeof yuga>["Yuga"];
 `);
   });
 
@@ -1284,17 +1284,17 @@ import { yuga as base } from "yugajs";
 ${addonsImport("duration", "inputs", "weeks")}
 
 export const yuga = base.with(${core}, inputs, weeks, duration);
-export type Yuga = ReturnType<typeof yuga>;
+export type Yuga = import("yugajs").yuga.Of<typeof yuga>["Yuga"];
 `);
   });
 
   test("a JavaScript module has the type of its factory as a typedef", () => {
     const js = buildModule([], "/p/yuga.js").source;
 
-    expect(js).toContain("/** @typedef {ReturnType<typeof yuga>} Yuga */");
+    expect(js).toContain('/** @typedef {import("yugajs").yuga.Of<typeof yuga>["Yuga"]} Yuga */');
     expect(js).not.toContain("export type");
     expect(buildModule([], "/p/yuga.mts").source).toContain(
-      "export type Yuga = ReturnType<typeof yuga>;"
+      'export type Yuga = import("yugajs").yuga.Of<typeof yuga>["Yuga"];'
     );
   });
 
@@ -1304,7 +1304,7 @@ import { yuga as base } from "yugajs";
 ${addonsImport()}
 
 export const yuga = base.with(${core});
-export type Yuga = ReturnType<typeof yuga>;
+export type Yuga = import("yugajs").yuga.Of<typeof yuga>["Yuga"];
 `);
   });
 

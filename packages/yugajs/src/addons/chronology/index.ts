@@ -101,9 +101,6 @@ declare module "yugajs" {
            * where `month` is the position in the year. `"M01"` to `"M12"` in the ISO calendar,
            * `null` when invalid.
            */
-          readonly monthCode: string | null;
-        };
-        Valid: {
           readonly monthCode: string;
         };
         Factory: {
@@ -119,7 +116,7 @@ declare module "yugajs" {
            *
            * @example
            *   const hebrew = yuga.chronology("hebrew");
-           *   hebrew("2024-05-15").year; // 5784
+           *   hebrew("2024-05-15").or(null)?.year; // 5784
            */
           chronology(id: Chronology): Factory<Ids>;
         };
@@ -1347,7 +1344,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // month the year lacks is the one Temporal's `"constrain"` takes, Adar (`M06`) for Adar I.
     settingsOf(factory.$)["monthCode"] = (first, value, values, reject) => {
       const code = String(value);
-      const id = first.calendarId!;
+      const id = first.calendarId;
       const common = reject
         ? ""
         : id === "hebrew"

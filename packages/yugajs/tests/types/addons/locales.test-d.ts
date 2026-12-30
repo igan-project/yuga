@@ -10,9 +10,9 @@ const custom: yuga.Locale = { ...factory.en, name: "en-custom", weekStart: 1, ye
 // NOTE: The addon adds `locale`, the registry and the `locale` option: it builds locales from any tag.
 export const tagged: yuga.Yuga<"locales">[] = [
   factory().locale("fr"),
-  factory("2024-05-15", { locale: "he-u-ca-hebrew" }),
-  factory("2024-05-15").locale("de-AT"),
-  factory("2024-05-15", { locale: "en-custom" }),
+  factory(factory(), { locale: "he-u-ca-hebrew" }),
+  factory().locale("de-AT"),
+  factory(factory(), { locale: "en-custom" }),
 ];
 export const registry: Record<string, yuga.Locale> = factory.locales;
 export const registryAlias: Record<string, yuga.Locale> = factory.Ls;
@@ -20,7 +20,7 @@ export const english: yuga.Locale = factory.en;
 
 test("addons/locales types, a factory with the addon takes any tag", () => {
   expectTypeOf(factory().locale("fr")).toEqualTypeOf<yuga.Yuga<"locales">>();
-  expectTypeOf(factory().localeName).toEqualTypeOf<string | null>();
+  expectTypeOf(factory().localeName).toEqualTypeOf<string>();
   // A factory is immutable: a tag is a new factory with that default locale, no tag is the name.
   expectTypeOf(factory.locale("fr")).toEqualTypeOf<yuga.Factory<"locales">>();
   expectTypeOf(factory.locale()).toBeString();
@@ -34,7 +34,7 @@ test("addons/locales types, the instance and the factory locale overloads", () =
   // @ts-expect-error -- an instance takes a name, `define` registers the locale object.
   factory().locale(custom);
   // @ts-expect-error -- the same for the `locale` option.
-  factory("2024-05-15", { locale: custom });
+  factory(factory(), { locale: custom });
   // The factory: the name of its locale, or a new factory with the tag's.
   expectTypeOf(factory.locale()).toBeString();
   expectTypeOf(factory.locale("en-global")).toEqualTypeOf<yuga.Factory<"locales">>();
@@ -67,9 +67,9 @@ test("addons/locales types, the registry, `en` and the option", () => {
   expectTypeOf(factory.en).toEqualTypeOf<yuga.Locale<"locales">>();
   expectTypeOf<yuga.Options>().not.toHaveProperty("locale");
   // @ts-expect-error -- a locale is a name or a locale object.
-  factory("2024-05-15", { locale: 1 });
+  factory(factory(), { locale: 1 });
   // @ts-expect-error -- a locale option is the instance's `locale`, not a number.
-  factory("2024-05-15", { locale: ["fr"] });
+  factory(factory(), { locale: ["fr"] });
 });
 
 test("addons/locales types, `define` checks the ranges of the week and the year", () => {

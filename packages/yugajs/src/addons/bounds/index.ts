@@ -10,6 +10,8 @@ declare module "yugajs" {
     export interface AddonKinds<Ids extends string> {
       bounds: {
         Yuga: {
+          // NOTE: A unit from a `string` variable may be no unit.
+          startOf<U extends string>(unit: string extends U ? U : never): yuga.Yuga.Unchecked<Ids>;
           /**
            * The start of a unit in the instance's time zone (`startOf("month")` is the 1st at
            * 00:00).
@@ -32,6 +34,8 @@ declare module "yugajs" {
            */
           startOf(unit: yuga.Unit | "isoWeek"): yuga.Yuga<Ids>;
 
+          // NOTE: A unit from a `string` variable may be no unit.
+          endOf<U extends string>(unit: string extends U ? U : never): yuga.Yuga.Unchecked<Ids>;
           /**
            * The end of a unit, the start of the next one minus 1 ns (`endOf("day")` is
            * 23:59:59.999999999), the same as Temporal. `endOf("nanosecond")` is the same moment.
@@ -165,7 +169,8 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
       return unit && short !== "us" && short !== "ns"
         ? 0
         : // NOTE: An instance has the nanoseconds of the parsable, as the factory reads it.
-          nanosAt(instance, unit, which) - (factory.isYuga(that) ? that.$n || 0 : factory(that).$n);
+          nanosAt(instance, unit, which) -
+            (factory.isYuga(that) ? that.$n || 0 : (<yuga.Yuga>factory(that)).$n);
     };
 
     prototype.startOf = function (
@@ -173,12 +178,17 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
       unit: yuga.Unit | "isoWeek"
     ): yuga.Yuga<"bounds"> {
       // NOTE: perf, a start has no nanoseconds past those of the instance, none to read for most.
-      return derive(this, boundsOfUnit(this, unit, 1)[0], this.$n && nanosAt(this, unit, 1));
+      return derive(
+        this,
+        boundsOfUnit(this, unit, 1)[0],
+        this.$n > 0 ? nanosAt(this, unit, 1) : this.$n
+      );
     };
 
     prototype.endOf = function (this: yuga.Yuga, unit: yuga.Unit | "isoWeek"): yuga.Yuga<"bounds"> {
       const epoch = boundsOfUnit(this, unit, 2)[1];
-      const nanoseconds = nanosAt(this, unit, 2);
+      // NOTE: An invalid instance's says why it is, the result keeps it.
+      const nanoseconds = this.$v ? nanosAt(this, unit, 2) : this.$n;
       // NOTE: perf, set after: `create` checks nanoseconds past 0, 8% of an end. It takes them at the
       // last millisecond of the range, past which there is no time (invalid).
       const end = derive(this, epoch, epoch < 8.64e15 ? 0 : nanoseconds);

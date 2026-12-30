@@ -4,6 +4,7 @@ import { locales } from "@/addons/locales/index.js";
 import { yuga as base } from "@/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useSystemZone } from "./helpers.js";
+import { valid } from "../shared/valid.js";
 
 // NOTE: Node.js only, excluded from the browser project (see `vitest.config.ts`).
 
@@ -17,7 +18,7 @@ const { inspect } = (
   }
 ).process.getBuiltinModule("node:util");
 
-const yuga = base.with(format, locales);
+const yuga = valid(base.with(format, locales));
 
 // NOTE: The instances without a time zone of their own print the system's, set to New York.
 describe("Inspect", () => {
@@ -81,7 +82,7 @@ describe("Inspect in production", () => {
     const { duration } = await import("@/addons/duration/index.js");
     const { interval } = await import("@/addons/interval/index.js");
     const { recurrence } = await import("@/addons/recurrence/index.js");
-    const full = fresh.with(duration, interval, recurrence);
+    const full = valid(fresh.with(duration, interval, recurrence));
     const values = [
       full("2024-05-15 10:20", { utc: true }),
       full.duration({ hours: 1 }),
@@ -101,7 +102,7 @@ describe("Inspect in production", () => {
     const { duration } = await import("@/addons/duration/index.js");
     const { interval } = await import("@/addons/interval/index.js");
     const { recurrence } = await import("@/addons/recurrence/index.js");
-    const full = fresh.with(duration, interval, recurrence);
+    const full = valid(fresh.with(duration, interval, recurrence));
 
     expect(inspect(full("2024-05-15 10:20", { utc: true }))).toMatch(/^Yuga</);
     expect(inspect(full.duration({ hours: 1 }))).toMatch(/^Duration</);

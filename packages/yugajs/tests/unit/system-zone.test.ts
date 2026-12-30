@@ -1,4 +1,4 @@
-import { yuga as base } from "@/index.js";
+import { yuga as core } from "@/index.js";
 import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { isDST } from "@/addons/is-dst/index.js";
 import { forgetSystemZone, fromWall } from "@/internal.js";
@@ -9,8 +9,11 @@ import { periods } from "@/addons/periods/index.js";
 import moment from "moment";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { utcOffsetOf, stubSystemZone, useDateBackedZone, useSystemZone } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = base.with(parseZone, periods, recurrence, isDST, lenientParse, preciseDiff);
+const base = valid(core);
+
+const yuga = valid(base.with(parseZone, periods, recurrence, isDST, lenientParse, preciseDiff));
 
 // NOTE: Node.js only, excluded from the browser project (see `vitest.config.ts`): browsers can't
 // change their time zone at runtime.
@@ -436,7 +439,7 @@ describe("A Date-backed system time zone follows Date's offset at every epoch", 
   it.each(cases)(
     "should start and end the hour, minute and second like %s %s",
     (id, _when, epochs) => {
-      const named = epochs.map((epoch) => yuga(epoch).tz(id));
+      const named = epochs.map((epoch) => read(yuga(epoch).tz(id)));
 
       useDateBackedZone(id);
 

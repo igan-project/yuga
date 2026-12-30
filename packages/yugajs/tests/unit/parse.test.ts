@@ -2,7 +2,7 @@ import { locales } from "@/addons/locales/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { lenientParse } from "@/addons/lenient-parse/index.js";
-import { type yuga as Types, yuga as base } from "@/index.js";
+import { type yuga as Types, yuga as core } from "@/index.js";
 import dayjs from "dayjs";
 import "dayjs/locale/es.js";
 import customParseFormatPlugin from "dayjs/plugin/customParseFormat.js";
@@ -13,8 +13,11 @@ import "moment/locale/es.js";
 import "moment/locale/fr.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { utcOffsetOf, checkRatio, useSystemZone } from "./helpers.js";
+import { read as checked, valid } from "../shared/valid.js";
 
-const yuga = base.with(locales, customParseFormat, inputs, lenientParse);
+const base = valid(core);
+
+const yuga = valid(base.with(locales, customParseFormat, inputs, lenientParse));
 // NOTE: The class of the factory's instances, the root class has none of its addons.
 const Yuga = <Types.YugaClass>yuga().constructor;
 
@@ -465,7 +468,7 @@ describe("Plain inputs", () => {
     });
 
     it("should read a String object like its string with a format", () => {
-      const parse = base.with(customParseFormat);
+      const parse = valid(base.with(customParseFormat));
 
       expect(parse(new String("15/05/2024") as never, "DD/MM/YYYY").valueOf()).toBe(
         parse("15/05/2024", "DD/MM/YYYY").valueOf()
@@ -1287,7 +1290,11 @@ describe("A factory passed to an array method", () => {
     for (const mapped of [values.map(yuga), values.map(base), Array.from(values, yuga)]) {
       expect(mapped.map((instance) => instance.valueOf())).toEqual(expected);
     }
-    expect(values.map(yuga).map((instance) => instance.localeName)).toEqual(["en", "en", "en"]);
+    expect(values.map(yuga).map((instance) => checked(instance).localeName)).toEqual([
+      "en",
+      "en",
+      "en",
+    ]);
     expect(values.flatMap(yuga).map((instance) => instance.valueOf())).toEqual(expected);
   });
 

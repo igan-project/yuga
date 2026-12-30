@@ -15,6 +15,7 @@ import momentBusinessDays from "moment-business-days/index.js?raw";
 import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import * as arb from "./arbitraries.js";
 import { isNode, useSystemZone } from "./helpers.js";
+import { read as checked, valid } from "../shared/valid.js";
 
 // NOTE: moment-business-days is a script that `require`s Moment.js (and its `module`). In a browser,
 // the `moment` Vite serves has no `fn` for that `require` to find, so the script is run here with
@@ -27,13 +28,15 @@ type Instance = yugaType.Yuga<"businessDays">;
 type Formatted = yugaType.Yuga<"businessDays" | "format">;
 type Locale = yugaType.Locale<"businessDays">;
 
-const configured = base.with([
-  businessDays,
-  {
-    holidays: ["2024-12-25", base.tz("2024-12-26T23:30", "Asia/Tokyo")],
-  },
-]);
-const yuga = configured.with(diff, locales, format);
+const configured = valid(
+  base.with([
+    businessDays,
+    {
+      holidays: ["2024-12-25", checked(base.tz("2024-12-26T23:30", "Asia/Tokyo"))],
+    },
+  ])
+);
+const yuga = valid(configured.with(diff, locales, format));
 
 let names = 0;
 
@@ -134,8 +137,8 @@ describe("moment-business-days", () => {
     (at, time, list, count) => {
       const [ours, theirs] = both(at * day + time, list);
 
-      expect(+ours.businessAdd(count)).toBe(+theirs.clone().businessAdd(count));
-      expect(+ours.businessSubtract(count)).toBe(+theirs.clone().businessSubtract(count));
+      expect(+checked(ours.businessAdd(count))).toBe(+theirs.clone().businessAdd(count));
+      expect(+checked(ours.businessSubtract(count))).toBe(+theirs.clone().businessSubtract(count));
       expect(+ours.nextBusinessDay()).toBe(+theirs.clone().nextBusinessDay());
       expect(+ours.previousBusinessDay()).toBe(+theirs.clone().prevBusinessDay());
     }
@@ -150,7 +153,9 @@ describe("moment-business-days", () => {
 
       fc.pre(ours.isBusinessDay());
 
-      expect(+ours.businessAdd(count, "week")).toBe(+theirs.clone().businessAdd(count, "weeks"));
+      expect(+checked(ours.businessAdd(count, "week"))).toBe(
+        +theirs.clone().businessAdd(count, "weeks")
+      );
     }
   );
 
@@ -219,7 +224,7 @@ const walk = (start: Instance, count: number): Instance => {
   let current = start;
 
   for (let left = Math.abs(count), at = 0; left;) {
-    current = start.add(Math.sign(count) * ++at, "day");
+    current = checked(start.add(Math.sign(count) * ++at, "day"));
 
     if (current.isBusinessDay()) left--;
   }
@@ -258,7 +263,7 @@ describe("Any weekend, holidays and time zone, against a day at a time", () => {
     (config, at, time, zoneName, count) => {
       const start = make(config, at, time, zoneName);
 
-      expect(+start.businessAdd(count)).toBe(+walk(start, count));
+      expect(+checked(start.businessAdd(count))).toBe(+walk(start, count));
     }
   );
 
@@ -273,7 +278,7 @@ describe("Any weekend, holidays and time zone, against a day at a time", () => {
         })
       );
 
-      expect(+start.businessAdd(count)).toBe(+walk(start, count));
+      expect(+checked(start.businessAdd(count))).toBe(+walk(start, count));
       expect(start.isHoliday()).toBe(dates.has(start.format("YYYY-MM-DD")));
     }
   );
@@ -305,7 +310,7 @@ describe("Any weekend, holidays and time zone, against a day at a time", () => {
     if (!start.isBusinessDay() && start.format("YYYY-MM-DD") < end.format("YYYY-MM-DD")) return;
 
     const first = (end.isBusinessDay() ? end : end.nextBusinessDay()).format("YYYY-MM-DD");
-    const result = start.businessSubtract(start.businessDiff(end));
+    const result = checked(start.businessSubtract(start.businessDiff(end)));
     const startDay = start.format("YYYY-MM-DD");
     const endDay = end.format("YYYY-MM-DD");
 
@@ -366,8 +371,8 @@ describe("businessAdd", () => {
 
   it("should stay invalid, and stop at the end of the range", () => {
     expect(yuga(NaN).businessAdd(1).isValid()).toBe(false);
-    expect(yuga.utc("2024-05-15").businessAdd(NaN).isValid()).toBe(false);
-    expect(yuga.utc("2024-05-15").businessAdd(Infinity).isValid()).toBe(false);
+    expect(checked(yuga.utc("2024-05-15").businessAdd(NaN)).isValid()).toBe(false);
+    expect(checked(yuga.utc("2024-05-15").businessAdd(Infinity)).isValid()).toBe(false);
     expect(yuga.utc("2024-05-15").businessAdd(1e15).isValid()).toBe(false);
     expect(yuga.utc("2024-05-15").businessAdd(1e15, "year").isValid()).toBe(false);
   });
@@ -394,7 +399,7 @@ describe("The weekend of the locale", () => {
     ] as const) {
       // NOTE: May 12th 2024 is a Sunday.
       const open = [1, 2, 3, 4, 5, 6, 7].map((at) =>
-        yuga.utc("2024-05-12").add(at, "day").locale(tag).isBusinessDay()
+        checked(yuga.utc("2024-05-12").add(at, "day")).locale(tag).isBusinessDay()
       );
 
       expect(open.map((is, index) => is && index + 1)).toEqual(
@@ -854,7 +859,7 @@ describe("The month in a zone that skipped a day, and weeks", () => {
 });
 
 describe("never throws", () => {
-  const chronologic = configured.with(chronology);
+  const chronologic = valid(configured.with(chronology));
 
   it("should end at the ends of the range", () => {
     const first = chronologic(-8.64e15).tz("America/New_York");
@@ -899,7 +904,7 @@ describe("never throws", () => {
       const add = vi.spyOn(Object.getPrototypeOf(sample), "add");
 
       try {
-        expect(sample.businessAdd(amount, unit).isValid()).toBe(false);
+        expect(checked(sample.businessAdd(amount, unit)).isValid()).toBe(false);
         expect(add.mock.calls.length).toBeLessThan(10);
       } finally {
         add.mockRestore();
@@ -933,8 +938,8 @@ describe.runIf(isNode)("The calendar day in a system time zone with an offset", 
 });
 
 describe("business days with instances of another factory", () => {
-  const first = base.with(businessDays, format);
-  const second = base.with(businessDays).with([format, <never>undefined]);
+  const first = valid(base.with(businessDays, format));
+  const second = valid(base.with(businessDays).with([format, <never>undefined]));
 
   it("counts the days to an instance of another factory and returns its own instances", () => {
     const friday = first("2024-05-03T10:00");
@@ -950,7 +955,7 @@ describe("business days with instances of another factory", () => {
 
   it("reads holidays that are instances of another factory", () => {
     const holiday = second("2024-05-06T00:00");
-    const calendar = base.with(format).with([businessDays, { holidays: [holiday] }]);
+    const calendar = valid(base.with(format).with([businessDays, { holidays: [holiday] }]));
     const next = calendar("2024-05-03T10:00").businessAdd(1);
 
     expect(next.format("YYYY-MM-DD")).toBe("2024-05-07");
@@ -977,7 +982,7 @@ describe("a pack's parent in an older ICU", () => {
           .with(olderBusinessDays)
           .locale("en-KI", [parentPack("ar-EG", "en-KI")]);
 
-        expect(factory.utc("2024-03-01").isBusinessDay()).toBe(false);
+        expect(checked(factory.utc("2024-03-01")).isBusinessDay()).toBe(false);
       });
     } finally {
       if (original) Object.defineProperty(Intl.Locale.prototype, "getWeekInfo", original);
@@ -1010,7 +1015,7 @@ const onOlderEngine = async (
     const { yuga: fresh } = await import("@/index.js");
     const addon = await import("@/addons/business-days/index.js");
 
-    read(fresh.with(addon.businessDays), warn);
+    read(valid(fresh.with(addon.businessDays)), warn);
   } finally {
     for (const [name, descriptor] of saved) {
       Reflect.deleteProperty(proto, name);
@@ -1052,7 +1057,7 @@ describe("Across a calendar day a time zone skipped (Apia had no 2011-12-30)", (
     ["2012-01-02", -1, "2011-12-29"],
     ["2011-12-29", 1, "2012-01-02"],
   ])("should move from %s by %i to a working day", (from, count, to) => {
-    expect(apia(from).businessAdd(count).format("YYYY-MM-DD")).toBe(to);
+    expect(checked(apia(from).businessAdd(count)).format("YYYY-MM-DD")).toBe(to);
   });
 
   it("should move back past it when every day is a working day", () => {
@@ -1070,7 +1075,7 @@ describe("Across a calendar day a time zone skipped (Apia had no 2011-12-30)", (
     ["2012-01-06", -2, "2011-12-23"],
     ["2012-01-13", -3, "2011-12-23"],
   ])("should count the skipped week as a step, from %s by %i weeks", (from, count, to) => {
-    expect(apia(from).businessAdd(count, "week").format("YYYY-MM-DD")).toBe(to);
+    expect(checked(apia(from).businessAdd(count, "week")).format("YYYY-MM-DD")).toBe(to);
   });
 
   it("should not count a holiday on the skipped day as a week", () => {
@@ -1134,8 +1139,8 @@ describe("Across a clock change at midnight", () => {
     const start = yuga.tz(from, "Asia/Dhaka");
 
     for (const moved of [
-      start.businessAdd(n),
-      start.businessSubtract(-n),
+      checked(start.businessAdd(n)),
+      checked(start.businessSubtract(-n)),
       n > 0 ? start.nextBusinessDay() : start.previousBusinessDay(),
     ])
       expect(moved.format()).toBe(expected);
@@ -1183,7 +1188,7 @@ describe("Across a clock change at midnight", () => {
                 .toPlainDateTime(plainTime)
                 .toZonedDateTime(zone, { disambiguation: "earlier" });
 
-            const moved = start.businessAdd(n).format("YYYY-MM-DDTHH:mm");
+            const moved = checked(start.businessAdd(n)).format("YYYY-MM-DDTHH:mm");
 
             if (moved !== expected.toPlainDateTime().toString().slice(0, 16))
               wrong.push(`${start.format()} ${n}: ${moved}, not ${expected.toString()}`);
@@ -1218,7 +1223,7 @@ describe("Across a clock change at midnight", () => {
                 const own = start.locale(locale);
 
                 return [
-                  ...[-5, -2, -1, 1, 2, 5].map((n) => own.businessAdd(n).format()),
+                  ...[-5, -2, -1, 1, 2, 5].map((n) => checked(own.businessAdd(n)).format()),
                   own.businessAdd(1, "week").format(),
                   own.businessDiff(start.add(9, "day")),
                   own.businessDaysIntoMonth,
@@ -1246,13 +1251,13 @@ describe("Across a clock change at midnight", () => {
     ]) {
       const start = yuga.tz(from, "Asia/Dhaka").locale(withConfig({ holidays: off }));
 
-      expect(start.businessAdd(n).format()).toBe(expected);
+      expect(checked(start.businessAdd(n)).format()).toBe(expected);
     }
   });
 });
 
 describe("business days with microseconds and nanoseconds", () => {
-  const work = base.with(businessDays);
+  const work = valid(base.with(businessDays));
   const friday = work.utc("2024-05-17T12:00:00.000000005Z");
 
   it("should count the times of day to the nanosecond", () => {
@@ -1278,7 +1283,7 @@ describe("Months, quarters and years around a clock change at midnight", () => {
     const start = yuga.tz("2009-05-19T23:30", "Asia/Dhaka");
 
     expect(start.businessAdd(n, unit).format()).toBe(expected);
-    expect(start.businessSubtract(-n, unit).format()).toBe(expected);
+    expect(checked(start.businessSubtract(-n, unit)).format()).toBe(expected);
   });
 
   it.each(midnightZones)("ends on the date stepped to in %s, %i", (zone, year) => {
@@ -1312,7 +1317,7 @@ describe("Months, quarters and years around a clock change at midnight", () => {
               if (!expected.toPlainDate().equals(date))
                 expected = at.toZonedDateTime(zone, { disambiguation: "earlier" });
 
-              const moved = start.businessAdd(n, unit).format("YYYY-MM-DDTHH:mm");
+              const moved = checked(start.businessAdd(n, unit)).format("YYYY-MM-DDTHH:mm");
 
               if (moved !== expected.toPlainDateTime().toString().slice(0, 16))
                 wrong.push(`${start.format()} ${n} ${unit}: ${moved}, not ${expected.toString()}`);
@@ -1346,8 +1351,10 @@ describe("Steps by a calendar unit that end where they start", () => {
     const start = yuga.utc("2024-05-15T09:30");
 
     for (const n of [0, -0, 0.5]) {
-      expect(start.businessAdd(n, unit).toISOString()).toBe("2024-05-15T09:30:00.000Z");
-      expect(start.businessSubtract(n, unit).toISOString()).toBe("2024-05-15T09:30:00.000Z");
+      expect(checked(start.businessAdd(n, unit)).toISOString()).toBe("2024-05-15T09:30:00.000Z");
+      expect(checked(start.businessSubtract(n, unit)).toISOString()).toBe(
+        "2024-05-15T09:30:00.000Z"
+      );
     }
   });
 
@@ -1373,5 +1380,19 @@ describe("A holidays function at the end of the range of dates", () => {
     start.businessAdd(1, "month");
 
     expect(seen).not.toContain(false);
+  });
+});
+
+describe("Reasons of business-days (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { businessDays: addon } = await import("@/addons/business-days/index.js");
+    const { yuga: plain } = await import("@/index.js");
+    const factory = valid(plain.with(addon));
+
+    for (const [made, reason] of <const>[
+      [factory().businessAdd(1e12), "out-of-range"],
+      [factory("nope").businessAdd(1), "unreadable"],
+    ])
+      expect(Reflect.get(made, "reason")).toBe(reason);
   });
 });

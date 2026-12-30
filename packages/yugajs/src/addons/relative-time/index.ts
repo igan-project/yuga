@@ -138,13 +138,25 @@ export const relativeTime: Addon<RelativeTimeConfig | undefined, "relativeTime" 
         return wordsOf(this, now(this), localeOf(this), withoutSuffix, wordsOptions(factory));
       };
       prototype.from = function (date, withoutSuffix) {
-        return wordsOf(this, factory(date), localeOf(this), withoutSuffix, wordsOptions(factory));
+        return wordsOf(
+          this,
+          <yuga.Yuga>factory(date),
+          localeOf(this),
+          withoutSuffix,
+          wordsOptions(factory)
+        );
       };
       prototype.toNow = function (withoutSuffix) {
         return wordsOf(now(this), this, localeOf(this), withoutSuffix, wordsOptions(factory));
       };
       prototype.to = function (date, withoutSuffix) {
-        return wordsOf(factory(date), this, localeOf(this), withoutSuffix, wordsOptions(factory));
+        return wordsOf(
+          <yuga.Yuga>factory(date),
+          this,
+          localeOf(this),
+          withoutSuffix,
+          wordsOptions(factory)
+        );
       };
     },
     [diff]

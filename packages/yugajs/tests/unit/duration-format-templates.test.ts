@@ -1,4 +1,5 @@
 // cspell:ignore hrs mins msec msecs secs dys wks
+import { read } from "../shared/valid.js";
 import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { durationFormat } from "@/addons/duration-format/index.js";
 import { test } from "@fast-check/vitest";
@@ -394,7 +395,7 @@ describe("duration format (moment-duration-format's templates)", () => {
       const text = `${value / scale}.${String(value % scale).padStart(places, "0")}`;
 
       expect(
-        yuga.duration(ms).format(names[which], places, { roundingMode, useGrouping: false })
+        read(yuga.duration(ms)).format(names[which], places, { roundingMode, useGrouping: false })
       ).toBe(text);
     });
 

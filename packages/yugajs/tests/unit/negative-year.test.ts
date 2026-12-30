@@ -4,8 +4,9 @@ import { yuga as base } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(customParseFormat, conversions);
+const yuga = valid(base.with(customParseFormat, conversions));
 
 // NOTE: The expected values are built with the `Date` setters and Temporal, not by parsing: WebKit's
 // `Date` reads expanded negative years (`-000001`) as positive ones.
@@ -106,7 +107,7 @@ describe("negativeYear", () => {
       expect(instance.format()).toBe(iso.replace(".000Z", "Z"));
       expect(instance.format("YYYY-MM-DDTHH:mm:ss.SSS[Z]")).toBe(iso);
       expect(instance.toJSON()).toBe(iso);
-      expect(iso).toBe(instance.toInstant()!.toString().replace("Z", ".000Z"));
+      expect(iso).toBe(instance.toInstant().toString().replace("Z", ".000Z"));
     }
   });
 

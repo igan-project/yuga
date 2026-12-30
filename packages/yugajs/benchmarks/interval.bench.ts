@@ -2,6 +2,7 @@ import type { ConfigType, Dayjs, OpUnitType, PluginFunc } from "dayjs";
 import { DateTime, Interval } from "luxon";
 import { interval } from "yugajs/addons/interval";
 import { describe, test } from "vitest";
+import { read } from "../tests/shared/valid.js";
 import { batch, compare, libraries } from "./libraries.js";
 
 /**
@@ -47,22 +48,22 @@ dayjs.extend(timeInterval);
 describe("Interval", () => {
   const start = "2024-05-15T10:00:00Z";
   const end = "2024-08-15T10:00:00Z";
-  const yugaInterval = yuga.interval(start, end);
+  const yugaInterval = read(yuga.interval(start, end));
   const luxonInterval = LuxonInterval.fromDateTimes(
     LuxonDateTime.fromISO(start),
     LuxonDateTime.fromISO(end)
   );
-  const yugaOther = yuga.interval("2024-06-01T00:00:00Z", "2024-09-01T00:00:00Z");
+  const yugaOther = read(yuga.interval("2024-06-01T00:00:00Z", "2024-09-01T00:00:00Z"));
   const luxonOther = LuxonInterval.fromISO("2024-06-01T00:00:00Z/2024-09-01T00:00:00Z");
-  const yugaDate = yuga("2024-06-15T00:00:00Z");
+  const yugaDate = read(yuga("2024-06-15T00:00:00Z"));
   const luxonDate = LuxonDateTime.fromISO("2024-06-15T00:00:00Z");
   const dayjsInterval = dayjs.timeInterval({ start, end });
   const dayjsOther = dayjs.timeInterval("2024-06-01T00:00:00Z/2024-09-01T00:00:00Z");
   const dayjsDate = dayjs("2024-06-15T00:00:00Z");
   const dayjsEnd: Dayjs = dayjs(end);
   const yugaList = Array.from({ length: 50 }, (_, index) =>
-    yugaInterval.start.add(index * 3, "day").add(index, "hour")
-  ).map((from) => yuga.interval(from, from.add(4, "day")));
+    read(read(yugaInterval.start.add(index * 3, "day")).add(index, "hour"))
+  ).map((from) => read(yuga.interval(from, from.add(4, "day"))));
   const luxonList = yugaList.map((value) =>
     LuxonInterval.fromDateTimes(
       LuxonDateTime.fromMillis(+value.start),
@@ -73,7 +74,7 @@ describe("Interval", () => {
   test(
     "from two instances",
     compare({
-      yugajs: () => yuga.interval(yugaDate, yugaInterval.end),
+      yugajs: () => read(yuga.interval(yugaDate, yugaInterval.end)),
       luxon: () => LuxonInterval.fromDateTimes(luxonDate, luxonInterval.end!),
       "dayjs-plugin-time-interval": () => dayjs.timeInterval({ start: dayjsDate, end: dayjsEnd }),
     })
@@ -83,7 +84,7 @@ describe("Interval", () => {
   test(
     "from an ISO string of two dates",
     compare({
-      yugajs: () => yuga.interval("2024-05-15T10:00:00Z/2024-06-15T10:00:00Z"),
+      yugajs: () => read(yuga.interval("2024-05-15T10:00:00Z/2024-06-15T10:00:00Z")),
       luxon: () => LuxonInterval.fromISO("2024-05-15T10:00:00Z/2024-06-15T10:00:00Z"),
       "dayjs-plugin-time-interval": () =>
         dayjs.timeInterval("2024-05-15T10:00:00Z/2024-06-15T10:00:00Z"),
@@ -93,7 +94,7 @@ describe("Interval", () => {
   test(
     "from an ISO string with a duration",
     compare({
-      yugajs: () => yuga.interval("2024-05-15T10:00:00Z/P1M2DT3H"),
+      yugajs: () => read(yuga.interval("2024-05-15T10:00:00Z/P1M2DT3H")),
       luxon: () => LuxonInterval.fromISO("2024-05-15T10:00:00Z/P1M2DT3H"),
     })
   );

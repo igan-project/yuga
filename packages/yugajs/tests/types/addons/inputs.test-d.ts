@@ -13,7 +13,7 @@ const object: yuga.Inputs<"inputs" | "setters"> = values;
 const date: yuga.Inputs<"inputs" | "setters"> = Temporal.PlainDate.from("2024-05-15");
 const dateTime: yuga.Inputs<"inputs" | "setters"> = Temporal.PlainDateTime.from("2024-05-15T10:20");
 
-export const days: yuga.Yuga<"inputs" | "setters">[] = [
+export const days: (yuga.Yuga<"inputs" | "setters"> | yuga.Yuga.Invalid)[] = [
   factory([2024, 4, 15, 10, 20]),
   factory.utc(array),
   factory(bigInt),
@@ -56,7 +56,7 @@ test("addons/inputs types", () => {
   factory().subtract({ days: 1 });
 
   // An installed addon's methods are on what the instance methods return, whatever the chain.
-  expectTypeOf(yuga.with(inputs, bounds)([2024]).startOf("day").add({ days: 1 })).toEqualTypeOf<
+  expectTypeOf(yuga.with(inputs, bounds)().startOf("day").add({ days: 1 })).toEqualTypeOf<
     yuga.Yuga<"inputs" | "setters" | "bounds">
   >();
   expectTypeOf(factory().add(1, "day").set({ hour: 1 }).tz("UTC")).toEqualTypeOf<
@@ -66,7 +66,7 @@ test("addons/inputs types", () => {
   yuga.with(bounds)().startOf("day").set({ hour: 1 });
   // The addons of the parent factory stay in the child.
   const child = factory.with(isLeapYear);
-  child([2024, 1, 1]).add({ days: 1 });
+  child().add({ days: 1 });
   expectTypeOf(child).toEqualTypeOf<yuga.Factory<"inputs" | "setters" | "isLeapYear">>();
   expectTypeOf(child().isLeapYear).toBeFunction();
 });
@@ -77,4 +77,22 @@ test("addons/inputs types, add and subtract take a bigint as core does (#492)", 
   expectTypeOf(factory().add({ days: 1 })).toEqualTypeOf(factory());
   // @ts-expect-error -- A string isn't a value.
   factory().add("1", "day");
+});
+
+test("addons/inputs types, what is read may not be a date, a plain date is one", () => {
+  expectTypeOf(factory([2024, 4, 15])).toEqualTypeOf<
+    yuga.Yuga<"inputs" | "setters"> | yuga.Yuga.Invalid
+  >();
+  expectTypeOf(factory(Temporal.PlainDate.from("2024-05-15"))).toEqualTypeOf(factory());
+  // Amounts written in the code keep the date valid, ones in a variable may not.
+  expectTypeOf(factory().add({ days: 1 })).toEqualTypeOf(factory());
+  // @ts-expect-error: it may be invalid
+  factory().add({ days: Math.random() }).add(1, "day");
+});
+
+test("addons/inputs types, keys from a `string` variable may be no unit", () => {
+  const amounts: Record<string, number> = { days: 1 };
+
+  expectTypeOf(factory().add(amounts)).toEqualTypeOf(factory([2024]));
+  expectTypeOf(factory().subtract(amounts)).toEqualTypeOf(factory([2024]));
 });

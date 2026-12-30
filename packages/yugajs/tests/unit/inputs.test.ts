@@ -17,6 +17,7 @@ import utcPlugin from "dayjs/plugin/utc.js";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import bigIntSupportPlugin from "dayjs/plugin/bigIntSupport.js";
+import { read, valid } from "../shared/valid.js";
 
 const readObject = (object: object) =>
   base
@@ -37,7 +38,7 @@ describe("arrays and objects", () => {
   dayjs.extend(arraySupportPlugin);
   dayjs.extend(objectSupportPlugin);
 
-  const yuga = base.with(customParseFormat, inputs, inputs, bounds);
+  const yuga = valid(base.with(customParseFormat, inputs, inputs, bounds));
 
   afterEach(() => {
     vi.useRealTimers();
@@ -436,8 +437,8 @@ describe("arrays and objects", () => {
       { months: 1, days: Infinity },
       { days: 1, fortnights: 1 },
     ])("should be invalid for %o", (values) => {
-      expect(yuga("2024-01-01").add(values).isValid()).toBe(false);
-      expect(yuga("2024-01-01").subtract(values).isValid()).toBe(false);
+      expect(read(yuga("2024-01-01").add(values)).isValid()).toBe(false);
+      expect(read(yuga("2024-01-01").subtract(values)).isValid()).toBe(false);
     });
 
     it("keeps the instance, its time zone and locale", () => {
@@ -515,7 +516,7 @@ const negated = (values: Record<string, number>) =>
   Object.fromEntries(Object.entries(values).map(([key, value]) => [key, -value]));
 
 describe("an object of several units", () => {
-  const factory = base.with(inputs, duration, interval, chronology);
+  const factory = valid(base.with(inputs, duration, interval, chronology));
   const units = [
     "years",
     "quarters",
@@ -587,7 +588,7 @@ describe("an object of several units", () => {
     { numRuns: 300 }
   )("should add fractions as a duration and an interval of them do", (zone, id, start, values) => {
     const instance = factory.tz(start, zone).chronology(id);
-    const expected = instance.add(factory.duration(values)).valueOf();
+    const expected = read(instance.add(factory.duration(values))).valueOf();
 
     expect(instance.add(values).valueOf()).toBe(expected);
     expect(factory.interval({ start: instance, duration: values }).end.valueOf()).toBe(expected);
@@ -597,7 +598,7 @@ describe("an object of several units", () => {
 
 describe("an object with a NaN field", () => {
   it("is an invalid date, as the object of an invalid date is", () => {
-    const yuga = base.with(inputs, toObject);
+    const yuga = valid(base.with(inputs, toObject));
 
     expect(yuga(yuga(NaN).toObject()).isValid()).toBe(false);
     expect(yuga({ year: NaN }).isValid()).toBe(false);
@@ -608,7 +609,7 @@ describe("an object with a NaN field", () => {
 
 describe("bigint", () => {
   dayjs.extend(bigIntSupportPlugin);
-  const yuga = base.with(inputs, bounds, format, conversions);
+  const yuga = valid(base.with(inputs, bounds, format, conversions));
 
   describe("BigInt support", () => {
     it.each([1715767200000n, 0n, -86400000n, 1715767200123n])("should parse %s ms", (value) => {
@@ -647,7 +648,7 @@ describe("an object with no own keys, with inputs", () => {
 
     vi.useFakeTimers({ toFake: ["Date"], now });
 
-    const factory = base.with(inputs);
+    const factory = valid(base.with(inputs));
     const values = [
       Object.create({ "": 1 }),
       Object.defineProperty({}, "", { value: 1 }),
@@ -663,7 +664,7 @@ describe("an object with no own keys, with inputs", () => {
 const foreignObject = (values: object) => Object.assign(Object.create(Object.create(null)), values);
 
 describe("plain objects of another realm", () => {
-  const factory = base.with(inputs, bounds, format, conversions);
+  const factory = valid(base.with(inputs, bounds, format, conversions));
 
   it.each([
     ["of another realm", foreignObject],
@@ -674,9 +675,9 @@ describe("plain objects of another realm", () => {
 
     expect(factory(object).hour).toBe(9);
     expect(factory.utc(object).hour).toBe(9);
-    expect(start.set(object).format("YYYY-MM-DD HH")).toBe("2024-05-15 09");
-    expect(start.add(object).format("YYYY-MM-DD HH")).toBe("2024-05-15 09");
-    expect(start.subtract(object).format("YYYY-MM-DD HH")).toBe("2024-05-14 15");
+    expect(read(start.set(object)).format("YYYY-MM-DD HH")).toBe("2024-05-15 09");
+    expect(read(start.add(object)).format("YYYY-MM-DD HH")).toBe("2024-05-15 09");
+    expect(read(start.subtract(object)).format("YYYY-MM-DD HH")).toBe("2024-05-14 15");
   });
 
   it("should keep a class instance invalid, and not throw", () => {
@@ -712,7 +713,7 @@ describe("plain objects of another realm", () => {
 });
 
 describe("nanoseconds of inputs", () => {
-  const nano = base.with(inputs);
+  const nano = valid(base.with(inputs));
 
   it("should be read from Temporal.PlainDateTime and objects", () => {
     const text = "2024-05-15T10:00:00.123456789";
@@ -742,21 +743,23 @@ describe("nanoseconds of inputs", () => {
 });
 
 describe("adding seconds and nanoseconds together", () => {
-  const amounts = base.with(inputs);
+  const amounts = valid(base.with(inputs));
 
   it("should add and subtract them, as add of each does", () => {
     const value = { seconds: 1, nanoseconds: 5 };
 
-    expect(amounts.utc(0).add(value).toISOString()).toBe("1970-01-01T00:00:01.000000005Z");
-    expect(amounts.utc(0).subtract(value).toISOString()).toBe("1969-12-31T23:59:58.999999995Z");
-    expect(amounts.utc(0).set(value).isValid()).toBe(false);
+    expect(read(amounts.utc(0).add(value)).toISOString()).toBe("1970-01-01T00:00:01.000000005Z");
+    expect(read(amounts.utc(0).subtract(value)).toISOString()).toBe(
+      "1969-12-31T23:59:58.999999995Z"
+    );
+    expect(read(amounts.utc(0).set(value)).isValid()).toBe(false);
     expect(amounts(value).isValid()).toBe(false);
   });
 });
 
 // NOTE: The exact units as `BigInt` nanoseconds, against the three ways to add an object.
 describe("an object, its duration and the end of an interval of it", () => {
-  const nano = base.with(duration, inputs, interval, conversions);
+  const nano = valid(base.with(duration, inputs, interval, conversions));
   const sizes = <const>{ hours: 36e11, minutes: 6e10, seconds: 1e9, ms: 1e6, us: 1e3, ns: 1 };
   const amount = fc.oneof(
     fc.integer({ min: -5, max: 5 }),
@@ -788,17 +791,17 @@ describe("an object, its duration and the end of an interval of it", () => {
       exact += BigInt(value) * BigInt(sizes[<keyof typeof sizes>key]);
 
     // NOTE: The calendar parts keep the wall clock, the rest is absolute time.
-    const moved = start.add(calendar);
-    const expected = moved.toInstant()!.epochNanoseconds + exact;
+    const moved = read(start.add(calendar));
+    const expected = moved.toInstant().epochNanoseconds + exact;
     const span = nano.duration(values);
 
     for (const end of [
       start.add(values),
-      start.add(span),
+      read(start.add(span)),
       nano.interval({ start, duration: span }).end,
       nano.interval({ start, duration: values }).end,
     ])
-      expect(end.toInstant()!.epochNanoseconds).toBe(expected);
+      expect(read(end).toInstant().epochNanoseconds).toBe(expected);
   });
 
   it("should not lose a fraction of a millisecond, a microsecond or a nanosecond", () => {
@@ -812,7 +815,7 @@ describe("an object, its duration and the end of an interval of it", () => {
       [{ months: 1.5, ns: 1 }, 3_974_400_000_000_001n],
       [{ seconds: 1, nanoseconds: 5 }, 1_000_000_005n],
     ]) {
-      expect(start.add(values).toInstant()!.epochNanoseconds).toBe(nanoseconds);
+      expect(start.add(values).toInstant().epochNanoseconds).toBe(nanoseconds);
     }
 
     expect(start.add({ days: 0, ns: 0 })).toBe(start);
@@ -820,7 +823,7 @@ describe("an object, its duration and the end of an interval of it", () => {
 });
 
 describe("half nanoseconds added to dates", () => {
-  const exact = base.with(inputs, duration);
+  const exact = valid(base.with(inputs, duration));
   const start = exact.utc("2024-05-15T10:00:00Z");
 
   it("should round away from zero in every form", () => {
@@ -833,12 +836,28 @@ describe("half nanoseconds added to dates", () => {
       const expected = `2024-05-15T${text}Z`;
 
       expect(start.add(amount, unit).toISOString()).toBe(expected);
-      expect(start.add({ [plural]: amount }).toISOString()).toBe(expected);
-      expect(start.add(exact.duration(amount, unit)).toISOString()).toBe(expected);
+      expect(read(start.add({ [plural]: amount })).toISOString()).toBe(expected);
+      expect(read(start.add(exact.duration(amount, unit))).toISOString()).toBe(expected);
       expect(start.add(amount, unit).subtract(amount, unit).valueOf()).toBe(start.valueOf());
       expect(start.add(amount, unit).subtract(amount, unit).toISOString()).toBe(
         start.toISOString()
       );
     }
+  });
+});
+
+describe("Reasons of inputs (#733)", () => {
+  it("should say why a date is invalid", async () => {
+    const { inputs: addon } = await import("@/addons/inputs/index.js");
+    const { yuga: plain } = await import("@/index.js");
+    const factory = valid(plain.with(addon));
+
+    for (const [made, reason] of <const>[
+      [factory([Number.NaN]), "unreadable"],
+      [factory(10n ** 30n), "out-of-range"],
+      [factory(Temporal.PlainDate.from("-271821-04-19")), "out-of-range"],
+      [factory.tz([2024], "No/Zone"), "unknown-zone"],
+    ])
+      expect(Reflect.get(made, "reason")).toBe(reason);
   });
 });

@@ -5,8 +5,9 @@ import { isBetween } from "@/addons/is-between/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { interval } from "@/addons/interval/index.js";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = base.with(recurrence, observable, setters);
+const yuga = valid(base.with(recurrence, observable, setters));
 
 const browser = typeof window !== "undefined";
 const max = 2 ** 31 - 1;
@@ -42,7 +43,7 @@ const collect = (source: base.Source<base.Yuga<"format" | "locales">>) => {
  */
 const load = (...order: ("observable" | "recurrence")[]) =>
   <yugaType.Factory<"recurrence" | "observable">>(
-    order.reduce((factory, name) => factory.with(addons[name]), base)
+    order.reduce((factory, name) => valid(factory.with(addons[name])), base)
   );
 
 const addons = { observable, recurrence };
@@ -152,7 +153,7 @@ describe("yuga.every and rule.observe across transitions", () => {
         [Date.parse(transition) - span / 3, Date.parse(transition) + 29 * 60_000].map((start) => {
           vi.setSystemTime(start);
 
-          const { emitted, delays } = run(() => yuga.every(unit, { zone }), span);
+          const { emitted, delays } = run(() => yuga.every(unit, { zone: <"UTC">zone }), span);
           const times = emitted.map((time) => yuga.tz(time, zone));
           // NOTE: A boundary is the start of its unit, and the next one comes right after its end.
           const wrong = times.filter(
@@ -1242,7 +1243,7 @@ describe("yuga.every and rule.observe across transitions", () => {
     });
 
     it("should add observe when recurrence is installed after it", () => {
-      const fresh = load("observable", "recurrence");
+      const fresh = valid(load("observable", "recurrence"));
 
       expect(fresh.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
       expect(fresh.isRecurrence(fresh.recurrence("FREQ=DAILY"))).toBe(true);
@@ -1250,13 +1251,13 @@ describe("yuga.every and rule.observe across transitions", () => {
     });
 
     it("should add observe when another addon comes in between", () => {
-      const fresh = load("observable").with(isBetween, recurrence);
+      const fresh = valid(load("observable").with(isBetween, recurrence));
 
       expect(fresh.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
     });
 
     it("should add observe when recurrence was installed first, on the factory it builds", () => {
-      const fresh = load("recurrence", "observable");
+      const fresh = valid(load("recurrence", "observable"));
 
       expect(fresh.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
     });
@@ -1278,9 +1279,9 @@ describe("yuga.every and rule.observe across transitions", () => {
 
 describe("observable isolation between factories", () => {
   it("adds observe to the rules of its own factory only", () => {
-    const earlier = base.with(recurrence);
-    const observed = earlier.with(observable);
-    const later = base.with([recurrence, <never>undefined]);
+    const earlier = valid(base.with(recurrence));
+    const observed = valid(earlier.with(observable));
+    const later = valid(base.with([recurrence, <never>undefined]));
 
     expect(typeof observed.recurrence("FREQ=DAILY").observe).toBe("function");
     expect("observe" in earlier.recurrence("FREQ=DAILY")).toBe(false);
@@ -1296,11 +1297,11 @@ const loadFresh = async () => {
   const { yuga: fresh } = await import("@/index.js");
   const { observable: fresher } = await import("@/addons/observable/index.js");
 
-  return fresh.with(fresher);
+  return valid(fresh.with(fresher));
 };
 
 describe("subscribe", () => {
-  const stream = root.with(observable, interval, setters);
+  const stream = valid(root.with(observable, interval, setters));
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -1315,7 +1316,7 @@ describe("subscribe", () => {
    */
   const watch = (day: ReturnType<typeof stream>, options?: { deep?: boolean }) => {
     const calls: Call[] = [];
-    const stop = day.subscribe(
+    const stop = read(day).subscribe(
       (next, previous) => calls.push([next.toISOString(), previous.toISOString()]),
       options
     );
@@ -1329,14 +1330,16 @@ describe("subscribe", () => {
    * Loads fresh copies of the modules, so the observable key is read again.
    */
   const withMax = () =>
-    stream.with(
-      defineAddon<undefined>((_, yugaClass) => {
-        Object.assign(yugaClass.prototype, {
-          clamp(this: yugaType.Yuga, _min: yugaType.Yuga, upper: yugaType.Yuga) {
-            return upper;
-          },
-        });
-      })
+    valid(
+      stream.with(
+        defineAddon<undefined>((_, yugaClass) => {
+          Object.assign(yugaClass.prototype, {
+            clamp(this: yugaType.Yuga, _min: yugaType.Yuga, upper: yugaType.Yuga) {
+              return upper;
+            },
+          });
+        })
+      )
     );
 
   type Clamp = { clamp(min: yugaType.Yuga, upper: yugaType.Yuga): yugaType.Yuga };
@@ -1600,14 +1603,16 @@ describe("subscribe", () => {
       });
 
       it("should notify for a method added by an addon installed after this one", () => {
-        const factory = stream.with(
-          defineAddon<undefined>((_, yugaClass) => {
-            Object.assign(yugaClass.prototype, {
-              nextWeekLater(this: yugaType.Yuga) {
-                return this.add(1, "week");
-              },
-            });
-          })
+        const factory = valid(
+          stream.with(
+            defineAddon<undefined>((_, yugaClass) => {
+              Object.assign(yugaClass.prototype, {
+                nextWeekLater(this: yugaType.Yuga) {
+                  return this.add(1, "week");
+                },
+              });
+            })
+          )
         );
 
         const day = utcDay(factory);
@@ -2100,17 +2105,19 @@ describe("subscribe", () => {
 
     describe("what is wrapped", () => {
       it("should call a subscriber only for a method that returns another instance", () => {
-        const factory = stream.with(
-          defineAddon<undefined>((_, yugaClass) => {
-            Object.assign(yugaClass.prototype, {
-              self(this: yugaType.Yuga) {
-                return this;
-              },
-              tag(this: yugaType.Yuga) {
-                return "tag";
-              },
-            });
-          })
+        const factory = valid(
+          stream.with(
+            defineAddon<undefined>((_, yugaClass) => {
+              Object.assign(yugaClass.prototype, {
+                self(this: yugaType.Yuga) {
+                  return this;
+                },
+                tag(this: yugaType.Yuga) {
+                  return "tag";
+                },
+              });
+            })
+          )
         );
 
         const day = utcDay(factory);
@@ -2144,13 +2151,15 @@ describe("subscribe", () => {
       });
 
       it("should leave a value that isn't a method as it is", () => {
-        const factory = stream.with(
-          defineAddon<undefined>((_, yugaClass) => {
-            Object.defineProperties(yugaClass.prototype, {
-              answer: { value: 42, configurable: true, writable: true },
-              lazy: { get: () => "lazy", configurable: true },
-            });
-          })
+        const factory = valid(
+          stream.with(
+            defineAddon<undefined>((_, yugaClass) => {
+              Object.defineProperties(yugaClass.prototype, {
+                answer: { value: 42, configurable: true, writable: true },
+                lazy: { get: () => "lazy", configurable: true },
+              });
+            })
+          )
         );
 
         const day = <ReturnType<typeof utcDay> & { answer: number; lazy: string }>utcDay(factory);

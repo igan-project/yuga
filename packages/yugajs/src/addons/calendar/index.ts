@@ -89,7 +89,7 @@ type Id = "calendar" | "format" | "locales";
  * import { calendar } from "yugajs/addons/calendar";
  *
  * const yuga = base.with(calendar);
- * yuga("2024-05-15T10:20").calendar("2024-05-14"); // "Tomorrow at 10:20 AM"
+ * yuga("2024-05-15T10:20").or(null)?.calendar("2024-05-14"); // "Tomorrow at 10:20 AM"
  * ```
  */
 export const calendar: Addon<undefined, Id> = defineAddon<undefined, Id>(

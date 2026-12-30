@@ -265,6 +265,11 @@ const installsOf = (
 
 const typescriptSource = /(?<!\.d)\.[cm]?tsx?$/;
 
+// NOTE: yugajs's types tell a date that may be invalid from a valid one, which the codemod leaves to
+// TypeScript: no TODO and no cast at those places.
+const invalidNote =
+  'Besides the TODOs, the type errors left are dates (durations) that may be invalid: each needs a check, see "Dates that may be invalid": https://github.com/igan-project/yuga/tree/main/packages/codemod#dates-that-may-be-invalid';
+
 /**
  * Whether there is a TypeScript file under `folder`, build output and dependencies skipped.
  */
@@ -639,7 +644,7 @@ const planned = ({ module, installs }: Plan): Written => {
     ...written,
     source: merged.source,
     added: merged.added,
-    outcome: merged.added.length > 0 ? "update" : "unchanged",
+    outcome: merged.source === text ? "unchanged" : "update",
   };
 };
 
@@ -649,7 +654,9 @@ const moduleLines = ({ module, outcome, added, missing }: Written, dry: boolean)
       return [`${dry ? "Would write" : "Wrote"} the configured module ${module}`];
     case "update":
       return [
-        `${dry ? "Would add" : "Added"} ${added.join(", ")} to the configured module ${module}`,
+        added.length > 0
+          ? `${dry ? "Would add" : "Added"} ${added.join(", ")} to the configured module ${module}`
+          : `${dry ? "Would update" : "Updated"} the Yuga type of the configured module ${module}`,
       ];
     case "unchanged":
       return [`The configured module ${module} has every addon the code needs.`];
@@ -841,6 +848,7 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
       "",
       "Your package.json is untouched: remove dayjs and add yugajs (for example `pnpm remove dayjs && pnpm add yugajs`).",
       "Search for TODO(yuga) to review the differences, see https://yuga.igan.dev/start/from-dayjs/",
+      ...(files.some((path) => typescriptSource.test(path)) ? [invalidNote] : []),
       "",
     ].join("\n")
   );

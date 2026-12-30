@@ -18,8 +18,9 @@ import { beforeAll, afterEach, describe, expect, it, onTestFinished, vi } from "
 import { inspect, packed, isNode } from "./helpers.js";
 import { durationInput, durationObject, wallClock } from "./arbitraries.js";
 import { checkRatio } from "./helpers.js";
+import { read, valid } from "../shared/valid.js";
 
-const yuga = core.with(duration, relativeTime, chronology, get, zoneNames);
+const yuga = valid(core.with(duration, relativeTime, chronology, get, zoneNames));
 dayjs.extend(dayjsDuration);
 dayjs.extend(dayjsRelativeTime);
 
@@ -30,7 +31,7 @@ const withThresholds = <T>(
   run: (custom: typeof yuga) => T
 ): T => {
   try {
-    return run(yuga.with([relativeTime, config]));
+    return run(valid(yuga.with([relativeTime, config])));
   } finally {
     core.with(relativeTime);
   }
@@ -275,10 +276,10 @@ describe("duration add / subtract (against Day.js)", () => {
         );
       }
 
-      expect(ourSnapshot(<never>yugaBase.add(yuga.duration(5000)))).toEqual(
+      expect(ourSnapshot(<never>read(yugaBase.add(yuga.duration(5000))))).toEqual(
         snapshot(dayjsBase.add(dj(5000)))
       );
-      expect(ourSnapshot(<never>yugaBase.subtract(yuga.duration(5000)))).toEqual(
+      expect(ourSnapshot(<never>read(yugaBase.subtract(yuga.duration(5000))))).toEqual(
         snapshot(dayjsBase.subtract(dj(5000)))
       );
     });
@@ -435,9 +436,9 @@ describe("duration format and toISOString (against Day.js)", () => {
     const start = yuga(0);
 
     expect([
-      start.add(yuga.duration("PT1.005S")).valueOf(),
-      start.subtract(yuga.duration("PT1.005S")).valueOf(),
-      start.add(yuga.duration(1.005, "seconds")).valueOf(),
+      read(start.add(yuga.duration("PT1.005S"))).valueOf(),
+      read(start.subtract(yuga.duration("PT1.005S"))).valueOf(),
+      read(start.add(yuga.duration(1.005, "seconds"))).valueOf(),
       yuga.duration("PT1.005S").milliseconds,
     ]).toEqual([1005, -1005, 1005, 5]);
   });
@@ -673,7 +674,13 @@ describe("duration humanize options", () => {
     "Should write the counts of the word packs with numeric %s",
     async (numeric) => {
       const humanize = async (tag: string, iso: string) =>
-        (await packed(yuga, tag)).duration(iso).locale(tag).humanize({ withSuffix: true, numeric });
+        read(
+          (await packed(<yugaType.Factory<"duration" | "locales">>(<object>yuga), tag)).duration(
+            iso
+          )
+        )
+          .locale(tag)
+          .humanize({ withSuffix: true, numeric });
 
       expect(await humanize("zh-TW", "P3D")).toBe("3 天後");
       // cspell:disable-next-line
@@ -688,7 +695,7 @@ describe("duration humanize options", () => {
     .each(["auto", "never"] as const)(
     "Should write Hausa's unit before the number without a suffix, numeric %s",
     (numeric) => {
-      const days = yuga.with(locales).duration("P14D").locale("ha");
+      const days = valid(yuga.with(locales)).duration("P14D").locale("ha");
 
       // cspell:disable
       expect(days.humanize({ round: false, numeric })).toBe("ranaku 14");
@@ -871,8 +878,8 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
         const view = (date: yugaType.Yuga<"format">) =>
           crosses ? +date : date.format("YYYY-MM-DDTHH:mm:ss.SSS Z");
 
-        expect(view(one.add(yuga.duration(input)))).toBe(expected(1));
-        expect(view(one.subtract(yuga.duration(input)))).toBe(expected(-1));
+        expect(view(read(one.add(yuga.duration(input))))).toBe(expected(1));
+        expect(view(read(one.subtract(yuga.duration(input))))).toBe(expected(-1));
       }
     });
   }
@@ -912,8 +919,8 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
 
     fc.pre(noTransition(...steps.flatMap((step) => [+step, +step.startOf("M")])));
 
-    expect(yuga(base).add(yuga.duration(days)).format()).toBe(added.format());
-    expect(yuga(base).subtract(yuga.duration(days)).format()).toBe(subtracted.format());
+    expect(read(yuga(base).add(yuga.duration(days))).format()).toBe(added.format());
+    expect(read(yuga(base).subtract(yuga.duration(days))).format()).toBe(subtracted.format());
   });
 
   // NOTE: Days up to the 28th and half past the hour, the same wall clock in every month. Day.js
@@ -944,10 +951,10 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
         .toPlainDateTime(clock)
         .toZonedDateTime(zone);
 
-    expect(+yuga(base.toString()).add(yuga.duration(input))).toBe(
+    expect(+read(yuga(base.toString()).add(yuga.duration(input)))).toBe(
       at(1).add({ milliseconds: time }).epochMilliseconds
     );
-    expect(+yuga(base.toString()).subtract(yuga.duration(input))).toBe(
+    expect(+read(yuga(base.toString()).subtract(yuga.duration(input)))).toBe(
       at(-1).subtract({ milliseconds: time }).epochMilliseconds
     );
   });
@@ -958,18 +965,18 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
     const start = yuga.tz("1971-01-30T00:00", zone);
     const parts = { years: 2, months: 8, days: 28 };
 
-    expect(start.add(yuga.duration(parts)).format()).toBe("1973-10-28T00:00:00-03:00");
-    expect(+start.add(yuga.duration(parts))).toBe(
+    expect(read(start.add(yuga.duration(parts))).format()).toBe("1973-10-28T00:00:00-03:00");
+    expect(+read(start.add(yuga.duration(parts)))).toBe(
       Temporal.ZonedDateTime.from("1971-01-30T00:00[America/Santiago]").add(parts).epochMilliseconds
     );
     // NOTE: Adding each part, 1973-09-30 00:00 is 01:00, and so is the 28th.
     expect(start.add(2, "y").add(8, "M").add(28, "d").format()).toBe("1973-10-28T01:00:00-03:00");
     // NOTE: A new date the gap skips moves forward, the same as Temporal.
-    expect(start.add(yuga.duration({ years: 2, months: 8 })).format()).toBe(
+    expect(read(start.add(yuga.duration({ years: 2, months: 8 }))).format()).toBe(
       "1973-09-30T01:00:00-03:00"
     );
     // NOTE: Back from the 28th: 1971-02-28 less 28 days (Temporal's order, the largest part first).
-    expect(yuga.tz("1973-10-28T00:00", zone).subtract(yuga.duration(parts)).format()).toBe(
+    expect(read(yuga.tz("1973-10-28T00:00", zone).subtract(yuga.duration(parts))).format()).toBe(
       Temporal.ZonedDateTime.from("1973-10-28T00:00[America/Santiago]")
         .subtract(parts)
         .toString({ timeZoneName: "never" })
@@ -982,13 +989,13 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
     const last = yuga(8.64e15).tz("Asia/Tokyo");
     const first = yuga(-8.64e15).tz("America/New_York");
 
-    expect(+last.subtract(yuga.duration({ years: 1, days: 1 }))).toBe(
+    expect(+read(last.subtract(yuga.duration({ years: 1, days: 1 })))).toBe(
       zoned(8.64e15, "Asia/Tokyo").subtract({ years: 1, days: 1 }).epochMilliseconds
     );
-    expect(+first.add(yuga.duration({ months: 1, days: 1 }))).toBe(
+    expect(+read(first.add(yuga.duration({ months: 1, days: 1 })))).toBe(
       zoned(-8.64e15, "America/New_York").add({ months: 1, days: 1 }).epochMilliseconds
     );
-    expect(+first.add(yuga.duration({ years: 1, months: 1, days: 1 }))).toBe(
+    expect(+read(first.add(yuga.duration({ years: 1, months: 1, days: 1 })))).toBe(
       zoned(-8.64e15, "America/New_York").add({ years: 1, months: 1, days: 1 }).epochMilliseconds
     );
   });
@@ -1005,7 +1012,7 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
     for (const [id, base, parts] of calendars) {
       const date = yuga.tz(base, "UTC").chronology(id);
 
-      expect([id, base, +date.add(yuga.duration(parts))]).toEqual([
+      expect([id, base, +read(date.add(yuga.duration(parts)))]).toEqual([
         id,
         base,
         Temporal.ZonedDateTime.from(`${base}[UTC][u-ca=${id}]`).add(parts).epochMilliseconds,
@@ -1023,18 +1030,17 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
     ];
 
     for (const [base, input, expected] of clamps) {
-      expect([base, input, yuga.utc(base).add(yuga.duration(input)).format("YYYY-MM-DD")]).toEqual([
+      expect([
         base,
         input,
-        expected,
-      ]);
+        read(yuga.utc(base).add(yuga.duration(input))).format("YYYY-MM-DD"),
+      ]).toEqual([base, input, expected]);
     }
 
     expect(
-      yuga
-        .utc("1976-02-29T10:20:30")
-        .subtract(yuga.duration({ years: 5, months: 1 }))
-        .format()
+      read(
+        yuga.utc("1976-02-29T10:20:30").subtract(yuga.duration({ years: 5, months: 1 }))
+      ).format()
     ).toBe("1971-01-29T10:20:30Z");
   });
 
@@ -1062,12 +1068,12 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
       .toZonedDateTimeISO("UTC")
       .add(input).epochMilliseconds;
 
-    expect(+yuga.utc(epoch).add(yuga.duration(input))).toBe(expected);
+    expect(+read(yuga.utc(epoch).add(yuga.duration(input)))).toBe(expected);
   });
 
   it("Should be immutable and keep the zone and locale", () => {
     const base = yuga.tz("2024-03-09T12:00:00", "Europe/Paris").locale("fr");
-    const result = base.add(yuga.duration({ days: 1 }));
+    const result = read(base.add(yuga.duration({ days: 1 })));
 
     expect(result.localeName).toBe("fr");
     expect(result.timeZoneId).toBe("Europe/Paris");
@@ -1078,8 +1084,8 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
     // NOTE: New York's DST started on 2024-03-10.
     const base = yuga.tz("2024-03-09T12:00:00", "America/New_York");
 
-    expect(base.add(yuga.duration({ days: 1 })).format("HH:mm")).toBe("12:00");
-    expect(base.add(yuga.duration({ hours: 24 })).format("HH:mm")).toBe("13:00");
+    expect(read(base.add(yuga.duration({ days: 1 }))).format("HH:mm")).toBe("12:00");
+    expect(read(base.add(yuga.duration({ hours: 24 }))).format("HH:mm")).toBe("13:00");
   });
 
   // NOTE: The documented bug fix: Day.js's `add(duration({ weeks: 1 }))` adds nothing.
@@ -1091,24 +1097,18 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
         .add(dj({ weeks: 1 }))
         .format("YYYY-MM-DD")
     ).toBe("2024-01-01");
+    expect(read(yuga(base).add(yuga.duration({ weeks: 1 }))).format("YYYY-MM-DD")).toBe(
+      "2024-01-08"
+    );
+    expect(read(yuga(base).add(yuga.duration("P2W"))).format("YYYY-MM-DD")).toBe("2024-01-15");
     expect(
-      yuga(base)
-        .add(yuga.duration({ weeks: 1 }))
-        .format("YYYY-MM-DD")
-    ).toBe("2024-01-08");
-    expect(yuga(base).add(yuga.duration("P2W")).format("YYYY-MM-DD")).toBe("2024-01-15");
-    expect(
-      yuga(base)
-        .subtract(yuga.duration({ weeks: 1, days: 1 }))
-        .format("YYYY-MM-DD")
+      read(yuga(base).subtract(yuga.duration({ weeks: 1, days: 1 }))).format("YYYY-MM-DD")
     ).toBe("2023-12-24");
     // NOTE: The weeks of a duration made of days aren't added twice.
-    expect(
-      yuga(base)
-        .add(yuga.duration({ days: 10 }))
-        .format("YYYY-MM-DD")
-    ).toBe("2024-01-11");
-    expect(yuga(base).add(yuga.duration(14, "days")).format("YYYY-MM-DD")).toBe("2024-01-15");
+    expect(read(yuga(base).add(yuga.duration({ days: 10 }))).format("YYYY-MM-DD")).toBe(
+      "2024-01-11"
+    );
+    expect(read(yuga(base).add(yuga.duration(14, "days"))).format("YYYY-MM-DD")).toBe("2024-01-15");
   });
 
   // NOTE: Day.js adds the seconds and then the total's milliseconds, `{ seconds: 0.5 }` is a second
@@ -1116,9 +1116,9 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
   it("Should add every part once", () => {
     const base = yuga("2024-01-01T00:00:00");
 
-    expect(base.add(yuga.duration({ milliseconds: 2500 })).format("ss.SSS")).toBe("02.500");
-    expect(base.add(yuga.duration({ seconds: 0.5 })).format("ss.SSS")).toBe("00.500");
-    expect(base.add(yuga.duration({ seconds: 1, milliseconds: 1500 })).format("ss.SSS")).toBe(
+    expect(read(base.add(yuga.duration({ milliseconds: 2500 }))).format("ss.SSS")).toBe("02.500");
+    expect(read(base.add(yuga.duration({ seconds: 0.5 }))).format("ss.SSS")).toBe("00.500");
+    expect(read(base.add(yuga.duration({ seconds: 1, milliseconds: 1500 }))).format("ss.SSS")).toBe(
       "02.500"
     );
   });
@@ -1131,7 +1131,7 @@ describe("instance add / subtract with a duration (against Day.js)", () => {
     expect(base.add(5).valueOf()).toBe(base.valueOf() + 5);
     expect(base.subtract(1, "day").format("YYYY-MM-DD")).toBe("2024-01-30");
     expect(base.subtract(2).valueOf()).toBe(base.valueOf() - 2);
-    expect(yuga("invalid").add(yuga.duration(1000)).isValid()).toBe(false);
+    expect(read(yuga("invalid").add(yuga.duration(1000))).isValid()).toBe(false);
   });
 });
 
@@ -1162,7 +1162,9 @@ type BadInput = (typeof badInputs)[number];
 /**
  * Every way a duration input reaches a method of a duration (or `yuga.duration`).
  */
-const inputCallsOf = (subject: ReturnType<typeof yuga.duration>): ((value: BadInput) => void)[] => [
+const inputCallsOf = (
+  subject: Exclude<ReturnType<typeof yuga.duration>, yugaType.InvalidBrand>
+): ((value: BadInput) => void)[] => [
   (value) => yuga.duration(<never>value),
   (value) => yuga.duration(<never>value, "day"),
   (value) => subject.add(<never>value),
@@ -1174,7 +1176,7 @@ const inputCallsOf = (subject: ReturnType<typeof yuga.duration>): ((value: BadIn
  * Every way a string reaches a method of a duration (or `yuga.duration`).
  */
 const stringCallsOf = (
-  subject: ReturnType<typeof yuga.duration>
+  subject: Exclude<ReturnType<typeof yuga.duration>, yugaType.InvalidBrand>
 ): ((value: BadInput) => void)[] => [
   (value) => yuga.duration(1, <never>value),
   (value) => yuga.duration("2020-01-01", <never>value),
@@ -1185,19 +1187,20 @@ const stringCallsOf = (
   (value) => subject.format(<never>value),
 ];
 
-const callsOf = (subject: ReturnType<typeof yuga.duration>): ((value: BadInput) => void)[] => [
-  ...inputCallsOf(subject),
-  ...stringCallsOf(subject),
-];
+const callsOf = (
+  subject: Exclude<ReturnType<typeof yuga.duration>, yugaType.InvalidBrand>
+): ((value: BadInput) => void)[] => [...inputCallsOf(subject), ...stringCallsOf(subject)];
 
 /**
  * The methods of a duration that take no argument, and `add` of it to a date.
  */
-const readsOf = (subject: ReturnType<typeof yuga.duration>): (() => void)[] => [
+const readsOf = (
+  subject: Exclude<ReturnType<typeof yuga.duration>, yugaType.InvalidBrand>
+): (() => void)[] => [
   () => subject.toTemporal(),
   () => subject.toISOString(),
   () => subject.toJSON(),
-  () => yuga().add(subject),
+  () => read(yuga().add(subject)),
 ];
 
 describe("duration never throws", () => {
@@ -1228,7 +1231,7 @@ describe("duration never throws", () => {
         runs,
         () => {
           for (const call of of(base!)) call(ordinary);
-          for (const read of readsOf(base!)) read();
+          for (const one of readsOf(base!)) one();
         },
         5
       );
@@ -1459,7 +1462,7 @@ describe("duration mutation gaps", () => {
       expect([
         base,
         zone,
-        +yuga.tz(base, zone).chronology("japanese").add(yuga.duration(parts)),
+        +read(yuga.tz(base, zone).chronology("japanese").add(yuga.duration(parts))),
       ]).toEqual([
         base,
         zone,
@@ -1471,8 +1474,8 @@ describe("duration mutation gaps", () => {
 
 describe("duration isolation between factories", () => {
   it("gives each factory its own durations, still durations to every factory", () => {
-    const first = core.with([duration, <never>undefined]);
-    const second = core.with([duration, <never>undefined]);
+    const first = valid(core.with([duration, <never>undefined]));
+    const second = valid(core.with([duration, <never>undefined]));
     const made = first.duration(90_000);
 
     expect(second.isDuration(made)).toBe(true);
@@ -1483,8 +1486,8 @@ describe("duration isolation between factories", () => {
   });
 
   it("does not move what one factory adds to its durations to another", () => {
-    const first = core.with(duration, chronology);
-    const second = core.with(duration, relativeTime);
+    const first = valid(core.with(duration, chronology));
+    const second = valid(core.with(duration, relativeTime));
 
     (<Record<string, () => string>>first.duration(1).constructor.prototype)["extra"] = () =>
       "first";
@@ -1497,17 +1500,19 @@ describe("duration isolation between factories", () => {
 });
 
 describe("durations across factories", () => {
-  const first = core.with(duration);
-  const second = core.with([duration, <never>undefined]);
+  const first = valid(core.with(duration));
+  const second = valid(core.with([duration, <never>undefined]));
 
   it("should move an instance by a duration of another factory like by its own months", () => {
     const date = second("2024-01-31T10:00:00Z", { utc: true });
 
-    expect(date.add(first.duration({ months: 1 })).toISOString()).toBe(
+    expect(read(date.add(first.duration({ months: 1 }))).toISOString()).toBe(
       date.add(1, "month").toISOString()
     );
-    expect(date.add(first.duration({ months: 1 })).toISOString()).toBe("2024-02-29T10:00:00.000Z");
-    expect(date.add(first.duration({ years: 1, months: 1 })).toISOString()).toBe(
+    expect(read(date.add(first.duration({ months: 1 }))).toISOString()).toBe(
+      "2024-02-29T10:00:00.000Z"
+    );
+    expect(read(date.add(first.duration({ years: 1, months: 1 }))).toISOString()).toBe(
       "2025-02-28T10:00:00.000Z"
     );
   });
@@ -1515,17 +1520,17 @@ describe("durations across factories", () => {
   it("should subtract a duration of another factory like its own months", () => {
     const date = second("2024-05-31T10:00:00Z", { utc: true });
 
-    expect(date.subtract(first.duration({ months: 1 })).toISOString()).toBe(
+    expect(read(date.subtract(first.duration({ months: 1 }))).toISOString()).toBe(
       date.subtract(1, "month").toISOString()
     );
-    expect(date.subtract(first.duration({ months: 1 })).toISOString()).toBe(
+    expect(read(date.subtract(first.duration({ months: 1 }))).toISOString()).toBe(
       "2024-04-30T10:00:00.000Z"
     );
   });
 
   it("should add and subtract a duration of another factory in a duration, as its own class", () => {
-    const sum = second.duration({ months: 1 }).add(first.duration({ months: 2 }));
-    const difference = second.duration({ months: 3 }).subtract(first.duration({ months: 1 }));
+    const sum = read(second.duration({ months: 1 }).add(first.duration({ months: 2 })));
+    const difference = read(second.duration({ months: 3 }).subtract(first.duration({ months: 1 })));
 
     expect(sum.months).toBe(3);
     expect(difference.months).toBe(2);
@@ -1535,8 +1540,8 @@ describe("durations across factories", () => {
 });
 
 describe("durations as data", () => {
-  const first = core.with(duration);
-  const second = core.with([duration, <never>undefined]);
+  const first = valid(core.with(duration));
+  const second = valid(core.with([duration, <never>undefined]));
 
   it("should be cloned by structuredClone", () => {
     const value = first.duration({ months: 1, hours: 2 });
@@ -1552,7 +1557,7 @@ describe("durations as data", () => {
     const made = Object.create(first.duration({ months: 1 }));
     const empty = Object.create(Object.getPrototypeOf(first.duration(1)));
 
-    expect(date.add(made).toISOString()).toBe(date.add(1, "month").toISOString());
+    expect(read(date.add(made)).toISOString()).toBe(date.add(1, "month").toISOString());
     expect(date.add(empty).isValid()).toBe(false);
     expect(date.subtract(empty).isValid()).toBe(false);
   });
@@ -1634,7 +1639,7 @@ describe("invalid durations (#495)", () => {
   });
 
   it("Should humanize a rounding that isn't finite as invalid, a valid duration (#495)", () => {
-    const custom = core.with(duration, [relativeTime, { rounding: () => Infinity }]);
+    const custom = valid(core.with(duration, [relativeTime, { rounding: () => Infinity }]));
     const value = custom.duration(1000);
 
     expect(value.isValid()).toBe(true);
@@ -1652,16 +1657,16 @@ describe("invalid durations (#495)", () => {
 
   it("Should give an invalid duration for arithmetic with an invalid one", () => {
     const invalid = yuga.duration("x");
-    const valid = yuga.duration({ hours: 1 });
+    const counted = yuga.duration({ hours: 1 });
 
-    expect(valid.add(invalid).isValid()).toBe(false);
-    expect(valid.subtract(invalid).isValid()).toBe(false);
-    expect(invalid.add(valid).isValid()).toBe(false);
+    expect(read(counted.add(invalid)).isValid()).toBe(false);
+    expect(read(counted.subtract(invalid)).isValid()).toBe(false);
+    expect(read(invalid.add(counted)).isValid()).toBe(false);
     expect(invalid.subtract(1, "hour").isValid()).toBe(false);
-    expect(valid.add("x").isValid()).toBe(false);
-    expect(valid.add({ hours: NaN }).isValid()).toBe(false);
-    expect(valid.add(yuga.duration(Infinity)).isValid()).toBe(false);
-    expect(valid.add(valid).isValid()).toBe(true);
+    expect(counted.add("x").isValid()).toBe(false);
+    expect(read(counted.add({ hours: NaN })).isValid()).toBe(false);
+    expect(read(counted.add(yuga.duration(Infinity))).isValid()).toBe(false);
+    expect(read(counted.add(counted)).isValid()).toBe(true);
   });
 
   it("Should give an invalid date for a date moved by an invalid duration", () => {
@@ -1672,20 +1677,22 @@ describe("invalid durations (#495)", () => {
       yuga.duration({ hours: NaN }),
       yuga.duration(Infinity),
     ]) {
-      expect(date.add(invalid).isValid()).toBe(false);
-      expect(date.subtract(invalid).isValid()).toBe(false);
-      expect(date.add(invalid).valueOf()).toBeNaN();
+      expect(read(date.add(invalid)).isValid()).toBe(false);
+      expect(read(date.subtract(invalid)).isValid()).toBe(false);
+      expect(read(date.add(invalid)).valueOf()).toBeNaN();
     }
 
     // NOTE: A duration with a NaN part next to a valid one still moves nothing.
-    expect(date.add(yuga.duration({ days: 1, hours: NaN })).isValid()).toBe(false);
-    expect(date.add(yuga.duration({ days: 1 })).toISOString()).toBe("2024-02-01T10:00:00.000Z");
+    expect(read(date.add(yuga.duration({ days: 1, hours: NaN }))).isValid()).toBe(false);
+    expect(read(date.add(yuga.duration({ days: 1 }))).toISOString()).toBe(
+      "2024-02-01T10:00:00.000Z"
+    );
   });
 
   it("Should give an invalid date for a duration of another factory that is invalid", () => {
-    const other = core.with([duration, <never>undefined]).duration("x");
+    const other = read(core.with([duration, <never>undefined]).duration("x"));
 
-    expect(yuga("2024-01-31T10:00:00Z").add(other).isValid()).toBe(false);
+    expect(read(yuga("2024-01-31T10:00:00Z").add(other)).isValid()).toBe(false);
   });
 
   it("Should narrow isValid like an interval's and a date's, and never throw", () => {
@@ -1697,7 +1704,7 @@ describe("invalid durations (#495)", () => {
 
     expect(() => {
       for (const make of unreadable) {
-        const invalid = make[1]();
+        const invalid = read(make[1]());
 
         invalid.isValid();
         invalid.toISOString();
@@ -1713,7 +1720,9 @@ describe("word packs of relative words in humanize (#444)", () => {
   it.skipIf(Intl.RelativeTimeFormat.supportedLocalesOf("nn").length === 0)(
     "should write CLDR's words of Nynorsk's days",
     async () => {
-      const nn = await packed(yuga, "nn");
+      const nn = valid(
+        await packed(<yugaType.Factory<"duration" | "locales">>(<object>yuga), "nn")
+      );
 
       expect(nn.duration("P3D").locale("nn").humanize(true)).toBe("om 3 døgn");
       expect(nn.duration("P3D").locale("nn").humanize()).toBe("3 døgn");
@@ -1730,7 +1739,7 @@ describe("Duration addon without setters", () => {
   });
 
   it("should set fields when setters is added with duration", () => {
-    const both = core.with(duration, setters).utc("2024-01-31T10:20");
+    const both = read(core.with(duration, setters).utc("2024-01-31T10:20"));
 
     expect(both.set("month", 2).toISOString()).toBe("2024-02-29T10:20:00.000Z");
     expect(both.set("month", 6).add(1, "month").month).toBe(7);
@@ -1739,7 +1748,7 @@ describe("Duration addon without setters", () => {
 
 // NOTE: Node only, `vi.resetModules` loads no second copy in browser mode.
 describe.runIf(isNode)("durations of another copy of yugajs", () => {
-  const here = core.with(duration);
+  const here = valid(core.with(duration));
   let there: typeof here;
 
   beforeAll(async () => {
@@ -1749,7 +1758,7 @@ describe.runIf(isNode)("durations of another copy of yugajs", () => {
       import("@/addons/duration/index.js"),
     ]);
 
-    there = otherCore.with(otherDuration);
+    there = valid(otherCore.with(otherDuration));
     vi.resetModules();
   });
 
@@ -1758,8 +1767,8 @@ describe.runIf(isNode)("durations of another copy of yugajs", () => {
 
     expect(here.isDuration(other)).toBe(true);
     expect(here.duration(other).toISOString()).toBe("P1M2D");
-    expect(here.duration({ days: 1 }).add(other).toISOString()).toBe("P1M3D");
-    expect(here("2024-01-01T00:00:00Z").utc().add(other).toISOString()).toBe(
+    expect(read(here.duration({ days: 1 }).add(other)).toISOString()).toBe("P1M3D");
+    expect(read(here("2024-01-01T00:00:00Z").utc().add(other)).toISOString()).toBe(
       "2024-02-03T00:00:00.000Z"
     );
   });
@@ -1790,7 +1799,7 @@ describe.runIf(isNode)("durations of another copy of yugajs", () => {
 });
 
 describe("duration toString", () => {
-  const factory = core.with(duration);
+  const factory = valid(core.with(duration));
 
   it("should print toISOString in String and template literals, numbers unchanged", () => {
     const value = factory.duration({ days: 1, hours: 2 });
@@ -1856,8 +1865,8 @@ describe("a Temporal.Duration with a unit", () => {
   });
 
   it("should give an invalid duration when added or subtracted with a unit", () => {
-    expect(yuga.duration(1, "d").add(oneDay(), "d").isValid()).toBe(false);
-    expect(yuga.duration(1, "d").subtract(oneDay(), "d").isValid()).toBe(false);
+    expect(read(yuga.duration(1, "d").add(oneDay(), "d")).isValid()).toBe(false);
+    expect(read(yuga.duration(1, "d").subtract(oneDay(), "d")).isValid()).toBe(false);
   });
 });
 
@@ -1877,14 +1886,14 @@ describe("fractions of calendar parts", () => {
     // NOTE: Noon in Paris, the day before the clocks go forward.
     const start = yuga("2024-03-30T11:00:00Z").tz("Europe/Paris");
 
-    expect(start.add(yuga.duration(parts)).toISOString()).toBe(end);
-    expect(start.subtract(negated(parts)).toISOString()).toBe(end);
+    expect(read(start.add(yuga.duration(parts))).toISOString()).toBe(end);
+    expect(read(start.subtract(negated(parts))).toISOString()).toBe(end);
   });
 
   it.each([{ days: NaN }, { months: Infinity }, { years: 1e9 + 0.5 }])(
     "should give an invalid date for %o",
     (parts) => {
-      expect(yuga("2024-05-15").add(yuga.duration(parts)).isValid()).toBe(false);
+      expect(read(yuga("2024-05-15").add(yuga.duration(parts))).isValid()).toBe(false);
     }
   );
 
@@ -1898,7 +1907,7 @@ describe("fractions of calendar parts", () => {
   ] as const)("should add %s as its milliseconds", (_, amount) => {
     const date = yuga("2024-05-15T00:00:00Z").utc();
 
-    expect(+date.add(amount)).toBe(+date + amount.asMilliseconds());
+    expect(+read(date.add(amount))).toBe(+date + amount.asMilliseconds());
   });
 });
 
@@ -1950,7 +1959,7 @@ describe("toTemporal without Temporal", () => {
 });
 
 describe("durations under a millisecond", () => {
-  const nano = core.with(duration);
+  const nano = valid(core.with(duration));
 
   it("should move a date the same way forward and back", () => {
     const date = nano.utc(0);
@@ -1960,18 +1969,18 @@ describe("durations under a millisecond", () => {
       nano.duration(1, "us"),
       nano.duration({ microseconds: 1 }),
     ]) {
-      expect(date.add(value).toISOString()).toBe("1970-01-01T00:00:00.000001Z");
-      expect(date.subtract(value).toISOString()).toBe("1969-12-31T23:59:59.999999Z");
+      expect(read(date.add(value)).toISOString()).toBe("1970-01-01T00:00:00.000001Z");
+      expect(read(date.subtract(value)).toISOString()).toBe("1969-12-31T23:59:59.999999Z");
     }
 
-    expect(date.add(nano.duration("PT1.000000001S")).toISOString()).toBe(
+    expect(read(date.add(nano.duration("PT1.000000001S"))).toISOString()).toBe(
       "1970-01-01T00:00:01.000000001Z"
     );
   });
 });
 
 describe("totals and arithmetic under a millisecond", () => {
-  const nano = core.with(duration);
+  const nano = valid(core.with(duration));
 
   it("should total them as Temporal", () => {
     for (const sign of [1, -1]) {
@@ -1991,12 +2000,12 @@ describe("totals and arithmetic under a millisecond", () => {
     const value = nano.duration(1, "ms").add(2, "us").subtract(1, "ns");
 
     expect(value.as("ns")).toBe(1_001_999);
-    expect(value.subtract(Number.NaN, "ns").isValid()).toBe(false);
+    expect(read(value.subtract(Number.NaN, "ns")).isValid()).toBe(false);
   });
 });
 
 describe("toISOString and arithmetic under a millisecond", () => {
-  const nano = core.with(duration);
+  const nano = valid(core.with(duration));
 
   it("should write what it was given, as Temporal", () => {
     expect(nano.duration(1.5).toISOString()).toBe("PT0.0015S");
@@ -2027,13 +2036,15 @@ describe("toISOString and arithmetic under a millisecond", () => {
   it("should move a date by every nanosecond of a long one", () => {
     const value = nano.duration({ milliseconds: 1e12, nanoseconds: 1 });
 
-    expect(nano.utc(0).add(value).subtract(value).toISOString()).toBe("1970-01-01T00:00:00.000Z");
-    expect(nano.utc(0).add(value).nanosecond).toBe(1);
+    expect(read(read(nano.utc(0).add(value)).subtract(value)).toISOString()).toBe(
+      "1970-01-01T00:00:00.000Z"
+    );
+    expect(read(nano.utc(0).add(value)).nanosecond).toBe(1);
   });
 });
 
 describe("nanoseconds of a long duration", () => {
-  const nano = core.with(duration);
+  const nano = valid(core.with(duration));
   const year = nano.duration({ years: 1 });
 
   it("should stay through add, clone and locale", () => {
@@ -2045,7 +2056,7 @@ describe("nanoseconds of a long duration", () => {
       value.locale("fr"),
       value.add(0, "ms"),
       year.add(1, "ns"),
-      year.add(nano.duration(1, "ns")),
+      read(year.add(nano.duration(1, "ns"))),
     ])
       expect(copy.toISOString().replace("P1Y", "PT31536000S")).toMatch(/\.000000001S$/);
     expect(year.add(1, "ns").subtract(1, "ns").toISOString()).toBe("P1Y");
@@ -2055,10 +2066,10 @@ describe("nanoseconds of a long duration", () => {
   it("should be read from their text", () => {
     for (const text of ["PT31536000.000000001S", "PT9000000.000000001S", "-PT9000000.000000001S"]) {
       const value = nano.duration(text);
-      const moved = nano.utc(0).add(value);
+      const moved = read(nano.utc(0).add(value));
 
       expect(value.toISOString()).toBe(text);
-      expect(moved.toTemporal()!.epochNanoseconds).toBe(
+      expect(moved.toTemporal().epochNanoseconds).toBe(
         Temporal.Duration.from(text).total("nanoseconds") === 0
           ? 0n
           : BigInt(text.replace(/[^-\d]/g, ""))
@@ -2069,21 +2080,23 @@ describe("nanoseconds of a long duration", () => {
 
 describe("a date moved by a duration with a fraction of a millisecond", () => {
   it("should move by it", () => {
-    const nano = core.with(duration);
+    const nano = valid(core.with(duration));
 
-    expect(nano.utc(0).add(nano.duration(1.5)).toISOString()).toBe("1970-01-01T00:00:00.0015Z");
+    expect(read(nano.utc(0).add(nano.duration(1.5))).toISOString()).toBe(
+      "1970-01-01T00:00:00.0015Z"
+    );
   });
 });
 
 describe("the nanoseconds of a duration of any length", () => {
-  const nano = core.with(duration);
+  const nano = valid(core.with(duration));
   const long = nano.duration("P1000DT0.000000001S");
 
   it("should stay when long amounts cancel", () => {
     for (const left of [
       long.subtract(1000, "day"),
       long.subtract({ days: 1000 }),
-      long.add(nano.duration({ days: -1000 })),
+      read(long.add(nano.duration({ days: -1000 }))),
       long.clone().subtract(1000, "day"),
       long.locale("fr").subtract(1000, "day"),
     ]) {
@@ -2102,8 +2115,8 @@ describe("the nanoseconds of a duration of any length", () => {
       nano.duration({ hours: 100_000, nanoseconds: 1 }),
       nano.duration("PT100000H0.000000001S").clone(),
     ]) {
-      expect(nano.utc(0).add(value).nanosecond).toBe(1);
-      expect(nano.utc(0).subtract(value).nanosecond).toBe(999);
+      expect(read(nano.utc(0).add(value)).nanosecond).toBe(1);
+      expect(read(nano.utc(0).subtract(value)).nanosecond).toBe(999);
     }
   });
 
@@ -2136,7 +2149,7 @@ const apart = (value: bigint): [number, number] => [
 ];
 
 describe("durations against bigint nanoseconds", () => {
-  const nano = core.with(duration, conversions);
+  const nano = valid(core.with(duration, conversions));
   const msPerDay = 86_400_000n;
   // NOTE: The fixed lengths of the parts of a duration, in nanoseconds.
   const sizes: Record<string, bigint> = {
@@ -2148,7 +2161,7 @@ describe("durations against bigint nanoseconds", () => {
     S: 1_000_000_000n,
   };
   // NOTE: ISO 8601 text of one sign for all parts, or a sign per part.
-  const read = (text: string): bigint => {
+  const nanosecondsOf = (text: string): bigint => {
     const [, lead, date = "", time = ""] = /^(-?)P([^T]*)(?:T(.*))?$/.exec(text)!;
     let total = 0n;
 
@@ -2212,10 +2225,10 @@ describe("durations against bigint nanoseconds", () => {
     });
 
   const same = (result: yugaType.Duration<"duration">, value: bigint): void => {
-    expect(read(result.toISOString())).toBe(value);
-    expect(read(result.toJSON()!)).toBe(value);
-    expect(read(nano.duration(result.toISOString()).toISOString())).toBe(value);
-    expect(read(result.clone().locale("fr").toISOString())).toBe(value);
+    expect(nanosecondsOf(result.toISOString())).toBe(value);
+    expect(nanosecondsOf(result.toJSON())).toBe(value);
+    expect(nanosecondsOf(nano.duration(result.toISOString()).toISOString())).toBe(value);
+    expect(nanosecondsOf(result.clone().locale("fr").toISOString())).toBe(value);
 
     for (const [unit, size] of <const>[
       ["ns", 1],
@@ -2233,15 +2246,15 @@ describe("durations against bigint nanoseconds", () => {
     "should add, subtract and compare exactly",
     ([a, first], [b, second]) => {
       same(first, a);
-      same(first.add(second), a + b);
-      same(first.subtract(second), a - b);
-      same(first.add(second).subtract(first), b);
-      same(first.subtract(first).add(second), b);
+      same(read(first.add(second)), a + b);
+      same(read(first.subtract(second)), a - b);
+      same(read(read(first.add(second)).subtract(first)), b);
+      same(read(read(first.subtract(first)).add(second)), b);
 
       const [milliseconds, nanoseconds] = apart(b);
 
-      same(first.add({ milliseconds, nanoseconds }), a + b);
-      same(first.add(nanoseconds, "ns").add(milliseconds, "ms"), a + b);
+      same(read(first.add({ milliseconds, nanoseconds })), a + b);
+      same(read(read(first.add(nanoseconds, "ns")).add(milliseconds, "ms")), a + b);
       expect(
         first.valueOf() < second.valueOf() ? a <= b : first.valueOf() === second.valueOf() || a >= b
       ).toBe(true);
@@ -2251,27 +2264,27 @@ describe("durations against bigint nanoseconds", () => {
   test.prop([made], { numRuns: 500 })("should move a date exactly", ([value, span]) => {
     const start = nano.utc(0);
 
-    expect(start.add(span).toInstant()!.epochNanoseconds).toBe(value);
-    expect(start.subtract(span).toInstant()!.epochNanoseconds).toBe(-value);
+    expect(read(start.add(span)).toInstant().epochNanoseconds).toBe(value);
+    expect(read(start.subtract(span)).toInstant().epochNanoseconds).toBe(-value);
   });
 });
 
 describe("nanoseconds added to a number with a fraction", () => {
-  const exact = core.with(duration);
+  const exact = valid(core.with(duration));
 
   it("should keep them from either side", () => {
     // NOTE: 116 days, a number of milliseconds doesn't hold its nanoseconds.
     const long = exact.duration(1e10);
     const short = exact.duration(1.000001);
 
-    expect(long.add(short).toISOString()).toBe("P3M24DT11H46M40.001000001S");
-    expect(short.add(long).toISOString()).toBe("P3M24DT11H46M40.001000001S");
+    expect(read(long.add(short)).toISOString()).toBe("P3M24DT11H46M40.001000001S");
+    expect(read(short.add(long)).toISOString()).toBe("P3M24DT11H46M40.001000001S");
     expect(short.clone().as("ns")).toBe(1000001);
   });
 });
 
 describe("microseconds and nanoseconds of every kind of input", () => {
-  const exact = core.with(duration).duration;
+  const exact = valid(core.with(duration)).duration;
   const inputs = [
     0,
     5,
@@ -2306,8 +2319,8 @@ describe("microseconds and nanoseconds of every kind of input", () => {
         const expected = [ms / size, (7 + ms / size) * 1, 7 - ms / size];
         const actual = [
           exact(value, unit).as("ms"),
-          exact(7).add(value, unit).as("ms"),
-          exact(7).subtract(value, unit).as("ms"),
+          read(exact(7).add(value, unit)).as("ms"),
+          read(exact(7).subtract(value, unit)).as("ms"),
         ];
 
         expect([input, unit, actual.map((n) => n.toFixed(5))]).toEqual([
@@ -2321,7 +2334,7 @@ describe("microseconds and nanoseconds of every kind of input", () => {
 });
 
 describe("half nanoseconds of durations", () => {
-  const exact = core.with(duration);
+  const exact = valid(core.with(duration));
 
   it("should round away from zero", () => {
     for (const sign of [1, -1]) {
@@ -2376,5 +2389,64 @@ describe("duration fields", () => {
     for (const name of [...names, "localeName"])
       expect(() => Object.assign(one, { [name]: 2 })).toThrow(TypeError);
     expect(one.asDays()).toBe(1);
+  });
+});
+
+const reasonOf = (value: yugaType.Duration | yugaType.Duration.Invalid) =>
+  (<yugaType.Duration.Invalid>value).reason;
+
+describe("Invalid durations", () => {
+  const factory = core.with(duration);
+  type Made = yugaType.Duration<"duration"> | yugaType.Duration.Invalid;
+  const long = 9e307;
+  const invalid: [string, () => Made, yugaType.Duration.Reason][] = [
+    ["text that isn't a duration", () => factory.duration("nope"), "unreadable"],
+    ["NaN", () => factory.duration(Number.NaN), "out-of-range"],
+    ["a part that is NaN", () => factory.duration({ days: Number.NaN }), "out-of-range"],
+    ["an unknown unit", () => factory.duration(1, <never>"fortnights"), "unreadable"],
+    ["an infinite number", () => factory.duration(Infinity), "out-of-range"],
+    ["too many of a unit", () => factory.duration(long, "year"), "out-of-range"],
+    ["an object too large", () => factory.duration({ years: long }), "out-of-range"],
+    ["text too large", () => factory.duration(`P${"9".repeat(400)}Y`), "out-of-range"],
+    ["adding too much", () => factory.duration(1e308).add(1e308), "out-of-range"],
+    ["adding too many of a unit", () => factory.duration(1).add(long, "year"), "out-of-range"],
+    ["adding unreadable text", () => factory.duration(1).add("nope"), "unreadable"],
+    ["adding NaN", () => read(factory.duration(1).subtract(Number.NaN, "day")), "unreadable"],
+  ];
+
+  it.each(invalid)("should say why: %s", (_, make, reason) => {
+    const made = make();
+
+    expect(made.isValid()).toBe(false);
+    expect(reasonOf(made)).toBe(reason);
+  });
+
+  it.each(invalid)("should keep the reason through the methods: %s", (_, make, reason) => {
+    const made = <yugaType.Duration<"duration">>make();
+    const results = [
+      made.clone(),
+      made.add(1, "day"),
+      read(made.add(Infinity)),
+      made.subtract({ hours: 1 }),
+      made.locale("fr"),
+      factory.duration(made),
+      read(factory.duration(1).add(made)),
+    ];
+
+    for (const result of results) expect(reasonOf(result)).toBe(reason);
+  });
+
+  it("should have no reason on a valid duration", () => {
+    expect(reasonOf(factory.duration(1))).toBeNull();
+  });
+
+  it("should give the duration or the fallback", () => {
+    const length = factory.duration(1);
+    const fallback = factory.duration(2);
+    const unreadable = factory.duration("nope");
+
+    expect(length.or(fallback)).toBe(length);
+    expect(unreadable.or(fallback)).toBe(fallback);
+    expect(unreadable.or(null)).toBeNull();
   });
 });

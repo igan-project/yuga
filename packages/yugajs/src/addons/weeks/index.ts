@@ -44,7 +44,7 @@ declare module "yugajs" {
           /**
            * The number of ISO weeks in `yearOfWeek`, 52 or 53. `NaN` when invalid.
            */
-          readonly weeksInYear: number;
+          readonly weeksInYear: 52 | 53;
 
           /**
            * The week of the year by the locale's `weekStart` and `yearStart`.
@@ -60,9 +60,6 @@ declare module "yugajs" {
            * The day of the locale's week, 1 (its `weekStart`) to 7.
            */
           readonly localeDayOfWeek: number;
-        };
-        Valid: {
-          readonly weeksInYear: 52 | 53;
         };
       };
     }
@@ -109,7 +106,7 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
     ): void => {
       const week = +raw;
       const weekOn = (date: number): number =>
-        localeWeek($, factory.utc(epochOf(config, [wall[0]!, wall[1]!, date])), locale);
+        localeWeek($, <yuga.Yuga>factory.utc(epochOf(config, [wall[0]!, wall[1]!, date])), locale);
 
       if (read[2] !== undefined) {
         if (weekOn(wall[2]!) !== week) wall[2] = NaN;

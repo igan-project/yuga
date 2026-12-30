@@ -3,6 +3,7 @@ import type { Addon, yuga } from "@/index.js";
 import dayjs from "dayjs";
 import moment from "moment";
 import { describe, expect, it, vi } from "vitest";
+import { valid } from "./valid.js";
 
 /**
  * Everything observable about an instance: its state, its unit fields and its outputs.
@@ -50,7 +51,7 @@ export const describeSanity = (
   // NOTE: The methods the addons add (`diff`, `offsetName`, locales of any tag) are called on a factory
   // that has them, core's own is `base`.
   const base = module.yuga;
-  const yuga = base.with(...addons);
+  const yuga = valid(base.with(...addons));
 
   /**
    * What a call returns: an instance, a primitive (by `typeof`) or an instance of a class.
@@ -323,7 +324,9 @@ export const describeSanity = (
         "month",
         "nanosecond",
         "offset",
+        "or",
         "quarter",
+        "reason",
         "second",
         "subtract",
         "timeZoneId",

@@ -34,7 +34,7 @@ declare module "yugajs" {
            * the option with that addon only.
            *
            * @example
-           *   yuga("2024-05-15").diff("2024-01-31", "month", true); // 3.48…
+           *   yuga("2024-05-15").or(null)?.diff("2024-01-31", "month", true); // 3.48…
            *
            * @param options - `true` keeps the fraction (Day.js's `float`), see `DiffOptions`.
            */
@@ -203,7 +203,7 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
       options?: boolean | yuga.DiffOptions
     ): number {
       // NOTE: An instance of an older copy of the library has no `$n`, the factory gives it one.
-      const other = factory.isYuga(that) && that.$n !== undefined ? that : factory(that);
+      const other = factory.isYuga(that) && that.$n !== undefined ? that : <yuga.Yuga>factory(that);
 
       // NOTE: In the zone and chronology of this one.
       return between(

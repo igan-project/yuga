@@ -166,11 +166,11 @@ export const localized: string[] = [
 ];
 
 // everything else still works together
-export const others: (yugaType.Yuga | null)[] = [
+export const others: (yugaType.Yuga | yugaType.Yuga.Invalid | null)[] = [
   yuga.min(day, "2024-01-01"),
   yuga.max([day, day.add(span)]),
   yuga.median(day),
-  yuga.recurrence({ frequency: "weekly", byDay: "monday" }, day).next(),
+  yuga.recurrence({ frequency: "weekly", byDay: "monday" }, day).or(null)!.next(),
   yuga.parseZone("2024-01-01T10:00:00+05:00"),
   yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
 ];
@@ -181,13 +181,13 @@ export const calendars: (yugaType.Yuga | string | number | null)[] = [
   day.chronology("islamic-umalqura").year,
   day.calendarId,
   yuga.chronology("persian").chronology(),
-  yuga.chronology("persian")("2024-05-15"),
-  yuga("2024-05-15", { chronology: "persian" }),
+  yuga.chronology("persian")(),
+  yuga(day, { chronology: "persian" }),
 ];
 // custom years, months, days and weeks next to core's units
 export const fiscal: (number | yugaType.Yuga)[] = [
   yuga.periods(day, { year: "10-01" }).year,
-  yuga.periods("2024-05-15", { year: "08-01", month: 11, day: "06:00", week: 1 }, { utc: true }),
+  yuga.periods(day, { year: "08-01", month: 11, day: "06:00", week: 1 }, { utc: true }),
   yuga.periods().startOf("quarter").endOf("year").add(1, "month").withoutPeriods(),
 ];
 // round, floor and ceil next to core's startOf
@@ -208,17 +208,17 @@ export const business: (yugaType.Yuga | number | boolean)[] = [
 ];
 // preciseDiff: a duration, the object form and the string form
 export const precise: [yugaType.Duration, yugaType.PreciseDiffObject, string] = [
-  day
-    .preciseDiff("2024-01-31", { largest: "year", smallest: "day", roundingMode: "ceil" })
-    .add(span),
+  day.preciseDiff(day, { largest: "year", smallest: "day", roundingMode: "ceil" }).add(span),
   day.preciseDiff("2024-01-31", true),
   yuga.preciseDiff(day, "2024-01-31"),
 ];
 // an interval's duration is the duration addon's, its ends have every addon's methods
-export const week: ReturnType<typeof yuga.interval> = yuga.interval({
-  start: day,
-  duration: span.add({ days: 6 }),
-});
+export const week = yuga
+  .interval({
+    start: day,
+    duration: span.add({ days: 6 }),
+  })
+  .or(null)!;
 export const intervalValues: (number | boolean | string)[] = [
   week.duration.asDays(),
   week.start.isToday(),
