@@ -2355,3 +2355,39 @@ describe("fields are properties: no silent difference", () => {
     ).toContain("if this is a date");
   });
 });
+
+const mixed = (body: string): string =>
+  `import dayjs from "dayjs";\nimport { yuga } from "yugajs";\n${body}\n`;
+
+describe("fields are properties: shared constants and later runs", () => {
+  test.each([
+    ["a const yugajs's yuga reads too", "const p = { month: 1 };\nyuga(p);\ndayjs(p);"],
+    ["an exported const", "export const p = { month: 1 };\ndayjs(p);"],
+    ["a const exported by name", "const p = { month: 1 };\ndayjs(p);\nexport { p };"],
+  ])("%s keeps its months, with a TODO", (_name, body) => {
+    const output = migrate(mixed(body));
+    expect(output).toContain("month: 1");
+    expect(output).toContain("months from 0");
+  });
+
+  test("a property of the same name is not a use of the const", () => {
+    const output = migrate(
+      mixed("const h = { month: 1 };\nconsole.log(r.h, { h: 2 });\ndayjs(h);")
+    );
+    expect(output).toContain("month: 2");
+    expect(output).not.toContain("TODO");
+  });
+
+  test("a field of yugajs's own yuga is not a method of Day.js", () => {
+    expect(
+      migrate(mixed("export const m = yuga().month;\nexport const n = dayjs().year();"))
+    ).not.toContain("TODO");
+  });
+
+  test("the TODO of an unseen object of tz names the zone", () => {
+    const output = migrate(
+      `import dayjs from "dayjs";\nimport objectSupport from "dayjs/plugin/objectSupport";\ndayjs.extend(objectSupport);\nexport const f = (p, zone) => dayjs.tz(p, zone);\n`
+    );
+    expect(output).toContain("write yuga(x).tz(zone)");
+  });
+});

@@ -162,6 +162,20 @@ const noted = (path: ASTPath<Node>): boolean => {
   return false;
 };
 
+/**
+ * Whether an identifier only names a property: `r.h`, `{ h: 2 }`.
+ */
+const isName = (path: ASTPath<Node>): boolean => {
+  const parent: Loose = path.parent.node;
+  return isMember(parent)
+    ? parent.property === path.node && !parent.computed
+    : /^(Object)?Property$/.test(parent.type) &&
+        parent.key === path.node &&
+        parent.value !== path.node &&
+        !parent.shorthand &&
+        !parent.computed;
+};
+
 export const rewriteFields = ({
   j,
   root,
@@ -328,6 +342,7 @@ export const rewriteFields = ({
       (String(parent.type).endsWith("CallExpression") && parent.callee === node) ||
       (parent.type === "AssignmentExpression" && parent.left === node) ||
       onFactory(path, node.object) ||
+      isYugajs(path, node.object) ||
       !isDate(path, node.object)
     ) {
       return;
@@ -685,7 +700,7 @@ export const rewriteFields = ({
       return false;
     }
     const at = parent.arguments.indexOf(current.node);
-    return inputsOf(current.parent).includes(at);
+    return !isYugajs(current.parent, parent.callee) && inputsOf(current.parent).includes(at);
   };
 
   // NOTE: The types that are no object and no array.
@@ -706,12 +721,15 @@ export const rewriteFields = ({
         ))) ||
     isDate(path, node);
 
-  const builtAway = (path: ASTPath<Node>): void =>
+  const builtAway = (path: ASTPath<Node>): void => {
+    const { callee, arguments: args } = path.node as Loose;
+    const zoned = args.length === 2 && isMember(callee) && nameOf(callee.property) === "tz";
     flag(
       path,
       "field-input",
-      "Day.js reads an object or array with months from 0, yugajs with months from 1: if this can be one, count its month from 1."
+      `Day.js reads an object or array with months from 0, yugajs with months from 1: if this can be one, count its month from 1${zoned ? " and write yuga(x).tz(zone): yuga.tz reads its time in the zone, Day.js in the system's and then converts" : ""}.`
     );
+  };
 
   // The objects and arrays already in yugajs's numbers.
   const converted = new WeakSet<object>();
@@ -783,16 +801,19 @@ export const rewriteFields = ({
         init = init.expression;
       }
       if (/^(Object|Array|Conditional|Logical)Expression$/.test(init.type)) {
+        // NOTE: An importer of an exported one reads it too.
+        const exported = binding.parent.parent.parent.node.type === "ExportNamedDeclaration";
         const onlyInput = root
           .find(j.Identifier, { name: value.name })
           .paths()
+          .filter((other: Loose) => !isName(other))
           .every(
             (other: Loose) =>
               other.node === binding.node ||
               bindingOf(other, value.name)?.node !== binding.node ||
               isInput(other)
           );
-        if (onlyInput) {
+        if (onlyInput && !exported) {
           input(binding.parent, init, seen);
         } else {
           builtAway(path);
@@ -840,7 +861,7 @@ export const rewriteFields = ({
     if (isYugajs(path, callee)) {
       // NOTE: A getter called on it is Day.js's still, in a file that follows a converted module.
       const name = isMember(callee) ? (nameOf(callee.property) ?? "") : "";
-      if (Object.hasOwn(fields, name) && args.length === 0 && !noted(path)) {
+      if (Object.hasOwn(fields, name) && args.length <= 1 && !noted(path)) {
         flag(
           path,
           "field-unconverted",
