@@ -1703,9 +1703,17 @@ declare namespace yuga {
      * Why a date is invalid: `"unknown-zone"` for an unknown time zone, `"unknown-calendar"` for
      * text or a `Temporal` value in a calendar that isn't read, `"unreadable"` for text or a value
      * that can't be read (a year past the range of dates too), `"out-of-range"` for a number or a
-     * `Date` (`NaN` too) or a result past the range of dates.
+     * `Date` (`NaN` too) or a result past the range of dates, `"skipped-time"` and
+     * `"repeated-time"` for a wall clock that `disambiguation: "reject"` of
+     * `yugajs/addons/disambiguation` refuses.
      */
-    export type Reason = "unreadable" | "out-of-range" | "unknown-zone" | "unknown-calendar";
+    export type Reason =
+      | "unreadable"
+      | "out-of-range"
+      | "unknown-zone"
+      | "unknown-calendar"
+      | "skipped-time"
+      | "repeated-time";
 
     /**
      * A date that can't be used until it's checked: `yuga(text)` gives a `Yuga | Yuga.Invalid`.
@@ -1831,6 +1839,14 @@ declare namespace yuga {
   }
 
   /**
+   * What the options of a valid reading can't have: `disambiguation: "reject"` of
+   * `yugajs/addons/disambiguation` refuses a `Temporal.PlainDateTime` too.
+   */
+  type Sure<Ids extends string> = "disambiguation" extends keyof Options<Ids>
+    ? { disambiguation?: "compatible" | "earlier" | "later" | undefined }
+    : unknown;
+
+  /**
    * The options of `yuga(parsable, options)` of a factory with the addons `Ids`: the fields of
    * `Config` but the parsable, plus the ones each addon adds (their `Options` kind: `locale`,
    * `format` and `strict` are theirs, without the addon they do nothing).
@@ -1905,7 +1921,7 @@ declare namespace yuga {
     (parsable?: yuga.Readable<Ids>): yuga.Yuga.Unchecked<Ids>;
     <Zone extends string>(
       parsable: Known<Ids> | undefined,
-      options: Options<Ids> & { zone?: string extends Zone ? never : Zone | undefined }
+      options: Options<Ids> & { zone?: string extends Zone ? never : Zone | undefined } & Sure<Ids>
     ): Yuga<Ids>;
     /**
      * Text, a number, a `Date`, `null` and the rest may not be a date.
