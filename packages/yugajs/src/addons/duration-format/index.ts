@@ -82,7 +82,7 @@ declare module "yugajs" {
        * cut, or rounded by `roundingMode`.
        */
       precision?:
-        | (number extends P ? number : P extends DurationPrecision ? P : DurationPrecision)
+        | (number extends yuga.Unbranded<P> ? number : P extends DurationPrecision ? P : DurationPrecision)
         | undefined;
       /**
        * How the last unit is rounded to `precision` (Temporal's): `"trunc"` (toward zero, the

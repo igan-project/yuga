@@ -1006,3 +1006,31 @@ defineAddon((_, { prototype }) => {
     return value === 0 && unit === undefined ? this : this.clone();
   };
 });
+
+// NOTE: The class's types declare no member of their own, one would hide the interface's (#733).
+type Differing<A, B> = {
+  [K in keyof A | keyof B]: K extends keyof A & keyof B
+    ? Equal<A[K], B[K]> extends true
+      ? never
+      : K
+    : K;
+}[keyof A | keyof B];
+
+test("types, the class `Yuga` has the members of `yuga.Yuga`, after `instanceof` too", () => {
+  const same: Assert<Equal<Differing<Yuga, yuga.Yuga>, never>> = true;
+  const narrowed = (value: object, amount: number, zone: string): void => {
+    if (!(value instanceof Yuga)) return;
+
+    const members: Assert<Equal<Differing<typeof value, yuga.Yuga>, never>> = true;
+
+    expectTypeOf(value.add(1, "day")).toEqualTypeOf<yuga.Yuga>();
+    expectTypeOf(value.add(amount, "day")).toEqualTypeOf<yuga.Yuga.Unchecked>();
+    expectTypeOf(value.add(1, zone)).toEqualTypeOf<yuga.Yuga.Unchecked>();
+    expectTypeOf(value.subtract(amount)).toEqualTypeOf<yuga.Yuga.Unchecked>();
+    expectTypeOf(value.tz(zone)).toEqualTypeOf<yuga.Yuga.Unchecked>();
+    void members;
+  };
+
+  void same;
+  expectTypeOf(narrowed).toBeFunction();
+});

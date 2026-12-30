@@ -40,7 +40,7 @@ for (const day of yuga.interval({ start: monday, duration: { days: 7 } }).iterat
 
 `interval({ start, duration })` (or `end`) of a valid date and a duration written in the code that isn't negative is a valid interval. A generic wrapper around `round`, `floor`, `ceil` or `utcOffset` needs a constraint narrower than `number` (`<const N extends 15 | 30>`).
 
-A handler set with `yuga.$.handlers` returns a valid date. A method that takes another date takes a valid one, or text as before, never an unchecked value.
+A handler set with `yuga.$.handlers` may return an invalid date. A method that takes another date takes a valid one, or text as before, never an unchecked value.
 
 New on dates, durations, intervals and rules:
 

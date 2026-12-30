@@ -81,7 +81,7 @@ import "yugajs/addons/locales";
 import { Addon, yuga } from "yugajs";
 type Id = "businessDays" | "bounds" | "locales";
 export interface BusinessDaysConfig<W extends number = number, Ids extends string = never> {
-    workingDays?: readonly (number extends W ? number : W extends yuga.DayOfWeek ? W : yuga.DayOfWeek)[] | undefined;
+    workingDays?: readonly (number extends yuga.Unbranded<W> ? number : W extends yuga.DayOfWeek ? W : yuga.DayOfWeek)[] | undefined;
     holidays?: readonly yuga.Parsable<Ids>[] | ((instance: yuga.Yuga<Ids>) => boolean) | undefined;
 }
 declare module "yugajs" {
@@ -325,13 +325,13 @@ export declare const diff: Addon<undefined, "diff">;
 import "yugajs/addons/duration";
 import "yugajs/addons/locales";
 import "yugajs/addons/setters";
-import { Addon, yuga } from "yugajs";
-type TrimWords<T extends string> = T extends "" ? T : T extends yuga.DurationTrim ? T : T extends `${infer A}${" " | ","}${infer B}` ? A extends yuga.DurationTrim | "" ? TrimWords<B> extends never ? never : T : never : never;
+import { Addon, yuga as yuga$1 } from "yugajs";
+type TrimWords<T extends string> = T extends "" ? T : T extends yuga$1.DurationTrim ? T : T extends `${infer A}${" " | ","}${infer B}` ? A extends yuga$1.DurationTrim | "" ? TrimWords<B> extends never ? never : T : never : never;
 type TrimOf<T extends string> = string extends T ? string : [
     T
 ] extends [
     TrimWords<T>
-] ? T : yuga.DurationTrim;
+] ? T : yuga$1.DurationTrim;
 declare module "yugajs" {
     namespace yuga {
         export type DurationPrecision = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
@@ -348,7 +348,7 @@ declare module "yugajs" {
         export type DurationTrim = "large" | "small" | "both" | "mid" | "final" | "all";
         export interface DurationFormatSettings<P extends number = number, T extends string = string, Ids extends string = never> {
             template?: string | ((this: DurationFormatSettings<number, string, Ids>) => string) | undefined;
-            precision?: (number extends P ? number : P extends DurationPrecision ? P : DurationPrecision) | undefined;
+            precision?: (number extends yuga.Unbranded<P> ? number : P extends DurationPrecision ? P : DurationPrecision) | undefined;
             roundingMode?: "ceil" | "floor" | "expand" | "trunc" | "halfCeil" | "halfFloor" | "halfExpand" | "halfTrunc" | "halfEven" | undefined;
             trim?: boolean | null | (T & TrimOf<T>) | readonly (T & TrimOf<T>)[] | undefined;
             stopTrim?: string | string[] | null | undefined;
@@ -902,8 +902,8 @@ export {};
 // dist/addons/locales/index.d.ts
 import { Addon, yuga } from "yugajs";
 type Definable<W extends number, Y extends number, Ids extends string> = Omit<yuga.LocalePartial<W, Y, Ids>, "weekStart" | "yearStart"> & {
-    weekStart?: (number extends W ? number : W extends yuga.Weekday ? W : yuga.Weekday) | undefined;
-    yearStart?: (number extends Y ? number : Y extends 1 | 2 | 3 | 4 | 5 | 6 | 7 ? Y : 1 | 2 | 3 | 4 | 5 | 6 | 7) | undefined;
+    weekStart?: (number extends yuga.Unbranded<W> ? number : W extends yuga.Weekday ? W : yuga.Weekday) | undefined;
+    yearStart?: (number extends yuga.Unbranded<Y> ? number : Y extends 1 | 2 | 3 | 4 | 5 | 6 | 7 ? Y : 1 | 2 | 3 | 4 | 5 | 6 | 7) | undefined;
 };
 declare module "yugajs" {
     namespace yuga {
@@ -1063,9 +1063,9 @@ declare module "yugajs" {
         export type YearStart = `${"01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | "10" | "11" | "12"}-${"01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | `1${Digit}` | `2${Digit}`}` | `${"01" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | "10" | "11" | "12"}-30` | `${"01" | "03" | "05" | "07" | "08" | "10" | "12"}-31`;
         export interface Periods<M extends number = number, W extends number = number, Year extends string = string, Day extends string = string> {
             year?: ({} extends Record<Year, 1> ? Year : Year extends YearStart ? Year : YearStart) | undefined;
-            month?: (number extends M ? number : M extends DayOfMonth ? M : DayOfMonth) | undefined;
+            month?: (number extends yuga$1.Unbranded<M> ? number : M extends DayOfMonth ? M : DayOfMonth) | undefined;
             day?: ({} extends Record<Day, 1> ? Day : DayStart<Day>) | undefined;
-            week?: (number extends W ? number : W extends DayOfWeek ? W : DayOfWeek) | undefined;
+            week?: (number extends yuga$1.Unbranded<W> ? number : W extends DayOfWeek ? W : DayOfWeek) | undefined;
         }
         export interface AddonKinds<Ids extends string> {
             periods: {
@@ -1074,9 +1074,9 @@ declare module "yugajs" {
                 Factory: {
                     periods<M extends DayOfMonth = never, W extends DayOfWeek = never, Year extends yuga$1.YearStart = never, Day extends string = never, Zone extends string = never>(parsable?: yuga$1.Known<Ids>, periods?: {
                         year?: Year;
-                        month?: number extends M ? never : M;
+                        month?: number extends yuga$1.Unbranded<M> ? never : M;
                         day?: string extends Day ? never : DayStart<Day>;
-                        week?: number extends W ? never : W;
+                        week?: number extends yuga$1.Unbranded<W> ? never : W;
                     }, options?: yuga$1.Options<Ids> & {
                         zone?: string extends Zone ? never : Zone | undefined;
                     }): yuga$1.Yuga<Ids>;
@@ -1199,7 +1199,7 @@ declare module "yugajs" {
         export type RecurrenceSkip = "omit" | "backward" | "forward";
         export type RecurrenceHour = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23;
         export type RecurrenceSixty = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59;
-        export type RecurrenceRanged<N extends number, Range extends number> = number extends N ? number : N extends Range ? N : Range;
+        export type RecurrenceRanged<N extends number, Range extends number> = number extends yuga$1.Unbranded<N> ? number : N extends Range ? N : Range;
         export type RecurrenceDay = RecurrenceWeekday | {
             weekday: RecurrenceWeekday;
             nth?: number | undefined;
@@ -1425,7 +1425,7 @@ type Always<U> = [
 ] extends [
     Spelled<"h">
 ] ? Divisors["hour"] : 1;
-type Increment<I extends number, U> = number extends I ? number : I extends yuga.RoundIncrement<U> ? I : yuga.RoundIncrement<U>;
+type Increment<I extends number, U> = number extends yuga.Unbranded<I> ? number : I extends yuga.RoundIncrement<U> ? I : yuga.RoundIncrement<U>;
 type Rounded<I extends number, U, Ids extends string> = yuga.Written<I, [
     I
 ] extends [
@@ -1461,11 +1461,11 @@ export declare const round: Addon<undefined, Id>;
 export {};
 
 // dist/addons/setters/index.d.ts
-import { Addon } from "yugajs";
+import { Addon, yuga } from "yugajs";
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 type Under1440<S extends string> = S extends `${string}e-${string}` ? true : S extends `${infer Integer}.${string}` ? Under1440<Integer> : S extends `1${"0" | "1" | "2" | "3"}${Digit}${Digit}` | `14${"0" | "1" | "2" | "3"}${Digit}` ? true : S extends `${string}${string}${string}${infer Rest}` ? Rest extends "" ? true : false : true;
 type WithinADay<N extends number> = N extends N ? Under1440<`${N}` extends `-${infer Abs}` ? Abs : `${N}`> extends true ? N : "an offset is less than 1440 minutes" : never;
-type EitherOffset<T> = number extends T ? never : string extends T ? never : [
+type EitherOffset<T> = number extends yuga.Unbranded<T> ? never : string extends T ? never : [
     Exclude<Extract<T, number>, WithinADay<Extract<T, number>>>
 ] extends [
     never
@@ -1496,7 +1496,7 @@ declare module "yugajs" {
                     set(unit: MonthCode<Ids>, value: string, options?: SetOptions): yuga.Yuga.Unchecked<Ids>;
                     set(values: object & UnitValues<Ids> & Partial<Record<MonthCode<Ids>, string>>, options?: SetOptions): yuga.Yuga.Unchecked<Ids>;
                     utcOffset<Offset extends string>(offset: string extends Offset ? never : Offset, keepLocalTime?: boolean): yuga.Yuga<Ids>;
-                    utcOffset<V extends number | string>(offset: number extends V ? V : string extends V ? V : never, keepLocalTime?: boolean): yuga.Yuga.Unchecked<Ids>;
+                    utcOffset<V extends number | string>(offset: number extends yuga.Unbranded<V> ? V : string extends V ? V : never, keepLocalTime?: boolean): yuga.Yuga.Unchecked<Ids>;
                     utcOffset<T extends number | string>(offset: T & EitherOffset<T>, keepLocalTime?: boolean): yuga.Yuga<Ids>;
                     utcOffset<N extends number>(offset: WithinADay<N>, keepLocalTime?: boolean): yuga.Yuga<Ids>;
                 };
@@ -1648,8 +1648,8 @@ declare module "yugajs" {
         export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
         export type DayOfWeek = 1 | 2 | 3 | 4 | 5 | 6 | 7;
         export type LocaleInput<W extends number = number, Y extends number = number, Ids extends string = never> = Locale<Ids> & {
-            weekStart?: number extends W ? number : W extends Weekday ? W : Weekday;
-            yearStart?: number extends Y ? number : Y extends 1 | 2 | 3 | 4 | 5 | 6 | 7 ? Y : 1 | 2 | 3 | 4 | 5 | 6 | 7;
+            weekStart?: number extends Unbranded<W> ? number : W extends Weekday ? W : Weekday;
+            yearStart?: number extends Unbranded<Y> ? number : Y extends 1 | 2 | 3 | 4 | 5 | 6 | 7 ? Y : 1 | 2 | 3 | 4 | 5 | 6 | 7;
         };
         export type LocalePartial<W extends number = number, Y extends number = number, Ids extends string = never> = Omit<Partial<Locale<Ids>>, "weekStart" | "yearStart"> & Pick<Partial<LocaleInput<W, Y, Ids>>, "weekStart" | "yearStart">;
         export type RelativeWords = Partial<Record<RelativeUnit, RelativeWordsUnit>>;
@@ -2096,40 +2096,9 @@ import "./addons/index.js";
 export interface Yuga extends yuga.Yuga {
 }
 export declare class Yuga {
-    or: yuga.ValueClass<yuga.Yuga, yuga.Yuga.Reason>["or"];
     static f: yuga.Factory;
-    get year(): number;
-    get month(): number;
-    get day(): number;
-    get dayOfWeek(): number;
-    get hour(): number;
-    get minute(): number;
-    get second(): number;
-    get millisecond(): number;
-    get microsecond(): number;
-    get nanosecond(): number;
-    get quarter(): number;
-    get daysInMonth(): number;
-    get offset(): string;
-    get timeZoneId(): string;
-    get calendarId(): string;
-    get localeName(): string;
     constructor(config: yuga.Config);
     static create: (epoch: number, zone: string | undefined, localeName?: string, chronology?: string, nanoseconds?: number) => yuga.Yuga;
-    clone(): yuga.Yuga;
-    add(value: number | bigint, unit?: yuga.Unit): yuga.Yuga;
-    subtract(value: number | bigint, unit?: yuga.Unit): yuga.Yuga;
-    isValid(): this is yuga.Yuga;
-    tz(zone: string, keepLocalTime?: boolean): yuga.Yuga;
-    utc(keepLocalTime?: boolean): yuga.Yuga;
-    local(keepLocalTime?: boolean): yuga.Yuga;
-    isUTC(): boolean;
-    toDate(): Date;
-    toTemporal(): Temporal.ZonedDateTime;
-    valueOf(): number;
-    toISOString(keepOffset?: boolean): string;
-    toJSON(): string;
-    toString(): string;
 }
 declare const yuga: yuga.Factory;
 declare const idsOf: unique symbol;
@@ -2151,9 +2120,18 @@ declare namespace yuga {
     export interface Checkable<Base> {
         or<This, Fallback extends ValidOf<This, Base> | null>(this: This, fallback: Fallback): Exclude<This, InvalidBrand> | Fallback;
     }
-    export type Written<N extends number, Valid, Unchecked> = number extends N ? Unchecked : Valid;
+    export type Unbranded<N> = N extends number ? [
+        Exclude<keyof N, keyof number>
+    ] extends [
+        never
+    ] ? `${N}` extends `${infer Digits extends number}` ? Digits : number : number : N extends bigint ? [
+        Exclude<keyof N, keyof bigint>
+    ] extends [
+        never
+    ] ? N : bigint : N;
+    export type Written<N extends number, Valid, Unchecked> = number extends Unbranded<N> ? Unchecked : Valid;
     export type WrittenOnly<N extends number> = Written<N, {}, never>;
-    export type Literal<N extends number | bigint> = number extends N ? never : bigint extends N ? never : N;
+    export type Literal<N extends number | bigint> = number extends Unbranded<N> ? never : bigint extends Unbranded<N> ? never : N;
     export interface ValueClass<Base, Reason extends string> extends Checkable<Base> {
         isValid(): boolean;
         readonly reason: Reason | null;

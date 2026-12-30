@@ -21,9 +21,9 @@ type Definable<W extends number, Y extends number, Ids extends string> = Omit<
   yuga.LocalePartial<W, Y, Ids>,
   "weekStart" | "yearStart"
 > & {
-  weekStart?: (number extends W ? number : W extends yuga.Weekday ? W : yuga.Weekday) | undefined;
+  weekStart?: (number extends yuga.Unbranded<W> ? number : W extends yuga.Weekday ? W : yuga.Weekday) | undefined;
   yearStart?:
-    | (number extends Y
+    | (number extends yuga.Unbranded<Y>
         ? number
         : Y extends 1 | 2 | 3 | 4 | 5 | 6 | 7
           ? Y

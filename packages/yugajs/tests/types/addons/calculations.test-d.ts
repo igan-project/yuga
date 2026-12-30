@@ -164,3 +164,56 @@ Week.prototype.or = function <This, F>(this: This, fallback: F) {
 test("an addon's own kind of value", () => {
   expectTypeOf(new Week(1).or(null)).toEqualTypeOf<Week | null>();
 });
+
+type Days = number & { readonly __days: true };
+
+declare const flavored: number & { readonly __flavor?: "days" };
+declare const days: Days;
+declare const bigDays: bigint & { readonly __days: true };
+declare const oneOrDays: 1 | Days;
+
+enum Step {
+  One = 1,
+  Fifteen = 15,
+}
+
+// NOTE: A branded number has any value, it is a `number`, not one written in the code.
+test("a branded number is a number", () => {
+  type MaybeLength = yuga.Duration.Unchecked<Ids>;
+
+  expectTypeOf(date.add(days, "day")).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.add(flavored, "day")).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.add(oneOrDays, "day")).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.subtract(bigDays)).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.add({ days })).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.set("day", days)).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.set({ day: days })).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.set({ day: days, hour: 1 })).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.businessAdd(days)).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.businessSubtract(days)).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.round(days, "minute")).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.floor(days, "minute")).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.ceil(days, "minute")).toEqualTypeOf<Unchecked>();
+  expectTypeOf(date.utcOffset(days)).toEqualTypeOf<Unchecked>();
+  expectTypeOf(all.periods(date, { month: days, week: days })).toEqualTypeOf<Unchecked>();
+  expectTypeOf(all.duration({ days })).toEqualTypeOf<MaybeLength>();
+  expectTypeOf(all.duration(days, "day")).toEqualTypeOf<MaybeLength>();
+  expectTypeOf(length.add(days, "day")).toEqualTypeOf<MaybeLength>();
+  expectTypeOf(length.add({ days })).toEqualTypeOf<MaybeLength>();
+  expectTypeOf(all({ day: days })).toEqualTypeOf<Unchecked>();
+  expectTypeOf(all.interval({ start: date, duration: { days } })).toEqualTypeOf<
+    yuga.Interval.Unchecked<Ids>
+  >();
+  expectTypeOf(all.interval({ start: date, duration: days })).toEqualTypeOf<
+    yuga.Interval.Unchecked<Ids>
+  >();
+});
+
+test("a member of a numeric enum is written in the code", () => {
+  expectTypeOf(date.add(Step.One, "day")).toEqualTypeOf<Valid>();
+  expectTypeOf(date.set("day", Step.One)).toEqualTypeOf<Valid>();
+  expectTypeOf(date.businessAdd(Step.One)).toEqualTypeOf<Valid>();
+  expectTypeOf(date.round(Step.Fifteen, "minute")).toEqualTypeOf<Valid>();
+  expectTypeOf(date.utcOffset(Step.Fifteen)).toEqualTypeOf<Valid>();
+  expectTypeOf(all.duration({ days: Step.One })).toEqualTypeOf<yuga.Duration<Ids>>();
+});

@@ -45,7 +45,7 @@ type WithinADay<N extends number> = N extends N
   : never;
 
 // NOTE: Adds nothing to numbers and texts written in the code, each a right offset.
-type EitherOffset<T> = number extends T
+type EitherOffset<T> = number extends yuga.Unbranded<T>
   ? never
   : string extends T
     ? never
@@ -190,7 +190,7 @@ declare module "yugajs" {
           // NOTE: A string from a variable may be an offset of a day or more, and a `number` may be
           // one, or `NaN`.
           utcOffset<V extends number | string>(
-            offset: number extends V ? V : string extends V ? V : never,
+            offset: number extends yuga.Unbranded<V> ? V : string extends V ? V : never,
             keepLocalTime?: boolean
           ): yuga.Yuga.Unchecked<Ids>;
           // NOTE: Either of the two, from a condition (`utc ? 0 : "+05:00"`).

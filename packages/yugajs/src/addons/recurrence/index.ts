@@ -280,7 +280,7 @@ declare module "yugajs" {
      * so that a literal out of range is a type error. This is what the type parameters of
      * `RecurrenceOptions` are checked with.
      */
-    export type RecurrenceRanged<N extends number, Range extends number> = number extends N
+    export type RecurrenceRanged<N extends number, Range extends number> = number extends yugaType.Unbranded<N>
       ? number
       : N extends Range
         ? N
