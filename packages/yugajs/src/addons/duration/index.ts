@@ -813,7 +813,7 @@ class Duration {
       );
       nominal = nominalOf(key, input);
     }
-    // NOTE: A copy (`clone`, `locale`) keeps every part (Day.js rebalances them from the
+    // NOTE: A copy (`clone`, `locale`) keeps every part (Day.js balances them again from the
     // milliseconds).
     else if (isDuration(input)) nominal = input.$n;
     else if (typeof input === "bigint") input = Number(input);
