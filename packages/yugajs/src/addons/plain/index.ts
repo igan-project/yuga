@@ -489,8 +489,8 @@ type TemplateOf = (
 ) => string;
 
 // NOTE: A date's localized formats with a time are their date (`$tpl` of the localizedFormat
-// addon): `LLL` is `LL`, `LLLL` is the locale's up to its `LL`, or `Intl`'s full date when the
-// time comes first or it doesn't have the `LL` in it.
+// addon): `LLL` is `LL`, `LLLL` is the locale's up to its `LL` and weekday, or `Intl`'s full date
+// when a time comes before them or it doesn't have the `LL` in it.
 const dateTemplate: TemplateOf = (locale, token, templateFor) => {
   if (!/^(lll|LLL)/.test(token)) return templateFor(locale, token);
   if (token.length === 3) return templateFor(locale, token.slice(1));
@@ -498,10 +498,17 @@ const dateTemplate: TemplateOf = (locale, token, templateFor) => {
   const full = templateFor(locale, token);
   const date = templateFor(locale, token.slice(2));
   const at = full.indexOf(date);
+  // NOTE: Many locales have the weekday after the date.
+  const end = [...full.matchAll(/\[[^\]]*]|ddd+/g)].reduce(
+    (last, { 0: text, index }) =>
+      text.startsWith("[") ? last : Math.max(last, index + text.length),
+    at + date.length
+  );
+  const cut = full.slice(0, end);
 
-  return at < 0 || /[Hhms]/.test(full.slice(0, at).replace(/\[[^\]]*]/g, ""))
+  return at < 0 || /[Hhms]/.test(cut.replace(/\[[^\]]*]/g, ""))
     ? templateFor(locale, token === "LLLL" ? "FULL" : "full")
-    : full.slice(0, at + date.length);
+    : cut;
 };
 
 // NOTE: The steps of a date's relative time, Day.js's from a day on.

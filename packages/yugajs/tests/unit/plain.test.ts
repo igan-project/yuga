@@ -1,4 +1,4 @@
-// cspell:ignore Kiritimati
+// cspell:ignore Kiritimati söndag
 import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import {
@@ -12,12 +12,18 @@ import { inputs } from "@/addons/inputs/index.js";
 import { iso } from "@/addons/iso/index.js";
 import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { plain } from "@/addons/plain/index.js";
+import { relativeTime } from "@/addons/relative-time/index.js";
+import { localizedFormat } from "@/addons/localized-format/index.js";
+import { format } from "@/addons/format/index.js";
+import { disambiguation } from "@/addons/disambiguation/index.js";
+import { advancedFormat } from "@/addons/advanced-format/index.js";
 import { rfc2822 } from "@/addons/rfc2822/index.js";
 import { setters } from "@/addons/setters/index.js";
 import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { packed } from "./helpers.js";
 
 const yuga = core.with(plain, duration, diff, bounds, setters);
 const calendared = yuga.with(chronology);
@@ -726,5 +732,217 @@ describe("plain date-times with < and >", () => {
 
     expect(+day).toBe(-864e5);
     expect(Number.isNaN(+yuga.plainDateTime("nope"))).toBe(true);
+  });
+});
+
+const printed = core.with(plain, localizedFormat, advancedFormat, relativeTime, disambiguation);
+const locales = Object.keys(import.meta.glob("../../src/locale/*.ts")).map(
+  (path) => /([^/]+)\.ts$/.exec(path)![1]!
+);
+const clocks = ["2024-05-05T07:05:09.123", "2021-12-31T23:59:00", "0999-01-02T12:00:00"];
+
+// NOTE: Every token a date and time answers, and those of a date.
+const dayTokens = "YY YYYY M MM MMM MMMM D DD Do d dd ddd dddd Q wo gggg GGGG L LL l ll";
+const clockTokens = `${dayTokens} H HH h hh k kk a A m mm s ss SSS SSSSSSSSS LT LTS LLL LLLL lll llll`;
+
+describe("plain values in format and toLocaleString", () => {
+  it("prints what a date of the same clock prints, in every locale", async () => {
+    for (const tag of locales) {
+      const factory = await packed(printed, tag);
+
+      for (const clock of clocks) {
+        const date = factory.utc(clock).or(null)!;
+        const value = factory.plainDateTime(clock).or(null)!;
+        const day = factory.plainDate(clock).or(null)!;
+
+        expect(value.format(clockTokens), tag).toBe(date.format(clockTokens));
+        expect(day.format(dayTokens), tag).toBe(date.format(dayTokens));
+        // NOTE: The day before the month, where the month's name has another form.
+        expect(day.format("D MMMM"), tag).toBe(date.format("D MMMM"));
+        expect(day.format("LLL | lll"), tag).toBe(date.format("LL | ll"));
+
+        // NOTE: `LLLL` is the date of the date's, with its weekday where it has one.
+        const full = day.format("LLLL");
+
+        if (date.format("LLLL").includes(date.format("dddd"))) {
+          expect(full.includes(date.format("dddd")) || tag === "ms-BN", tag).toBe(true);
+        }
+
+        expect(full, tag).not.toMatch(/:|LLL/);
+        expect(day.format("llll"), tag).not.toMatch(/:|lll/);
+      }
+    }
+  }, 60_000);
+
+  it("prints toLocaleString as a date of the same clock does, in every locale", async () => {
+    const day: Intl.DateTimeFormatOptions = { dateStyle: "full" };
+    const parts: Intl.DateTimeFormatOptions = { year: "numeric", month: "long", day: "numeric" };
+    const clock: Intl.DateTimeFormatOptions = { dateStyle: "long", timeStyle: "short" };
+
+    for (const tag of locales) {
+      const factory = await packed(printed, tag);
+
+      for (const text of clocks) {
+        const date = factory.utc(text).or(null)!;
+        const value = factory.plainDateTime(text).or(null)!;
+        const plainDay = factory.plainDate(text).or(null)!;
+
+        for (const options of [day, parts]) {
+          expect(plainDay.toLocaleString(tag, options), tag).toBe(
+            date.toLocaleString(tag, options)
+          );
+        }
+
+        expect(value.toLocaleString(tag, clock), tag).toBe(date.toLocaleString(tag, clock));
+      }
+    }
+  }, 60_000);
+
+  it("prints Temporal's text of a plain value by default", () => {
+    for (const tag of ["en-US", "en-GB", "de", "ru", "he"]) {
+      const temporal = Temporal.PlainDateTime.from("2024-05-05T07:05:09");
+      const value = printed.plainDateTime(temporal);
+      const text = (of: { toLocaleString: (locales: string) => string }) =>
+        of.toLocaleString(tag).replace(/[\u202f\u2068\u2069]/g, (space) =>
+          space === "\u202f" ? " " : ""
+        );
+
+      expect(text(value), tag).toBe(text(temporal));
+      expect(text(value.toPlainDate()), tag).toBe(text(temporal.toPlainDate()));
+    }
+  });
+
+  it("leaves out of toLocaleString what Temporal does", () => {
+    const value = printed.plainDateTime("2024-05-05T07:05:09");
+    const day = value.toPlainDate();
+
+    expect(day.toLocaleString("en", { timeZone: "Asia/Tokyo", timeZoneName: "long" })).toBe(
+      "5/5/2024"
+    );
+    expect(day.toLocaleString("en", { hour: "numeric", month: "long" })).toBe("May");
+    expect(day.toLocaleString("en", { hour12: true })).toBe("5/5/2024");
+    expect(value.toLocaleString("en", { hour12: false })).toBe("5/5/2024, 07:05:09");
+    // NOTE: What Temporal refuses is `toString`'s text.
+    expect(day.toLocaleString("en", { timeStyle: "short" })).toBe("2024-05-05");
+    expect(day.toLocaleString("en", { hour: "numeric" })).toBe("2024-05-05");
+    expect(printed.plainDateTime("1500-03-01T07:00").toLocaleString("en")).toBe(
+      "3/1/1500, 7:00:00 AM"
+    );
+    expect(printed.plainDate("1500-03-01").toLocaleString("en")).toBe("3/1/1500");
+    expect(printed.plainDate("nope").toLocaleString("en")).toBe("Invalid Date");
+  });
+
+  it("writes a token it has no answer for as it is", () => {
+    const value = printed.plainDateTime("2024-05-05T07:05:09");
+
+    expect(value.format("HH:mm Z ZZ z zzz X x [at]")).toBe("07:05 Z ZZ z zzz X x at");
+    expect(value.format("LLL Z")).toBe("May 5, 2024 7:05 AM Z");
+    expect(value.format("YYYY-MM-DDTHH:mm:ssZ")).toBe("2024-05-05T07:05:09Z");
+    expect(
+      value.toPlainDate().format("D H HH h hh k kk m mm s ss SSS SSSS a A Z X LT LTS")
+    ).toBe("5 H HH h hh k kk m mm s ss SSS SSSS a A Z X LT LTS");
+  });
+
+  it("prints ISO 8601 without a template, or the factory's own default", () => {
+    const own = core.with(plain, format);
+
+    expect(own.plainDate("2024-05-05").format()).toBe("2024-05-05");
+    expect(own.plainDateTime("2024-05-05T07:05:09.5").format()).toBe("2024-05-05T07:05:09");
+    own.$.format = "DD/MM/YYYY";
+    expect(own.plainDate("2024-05-05").format()).toBe("05/05/2024");
+    expect(own.plainDate("nope").format()).toBe("Invalid Date");
+  });
+
+  it("cuts the time out of a locale's own LLLL, or writes Intl's full date", async () => {
+    const swedish = await packed(printed, "sv");
+    const vietnamese = await packed(printed, "vi");
+
+    expect(swedish.plainDate("2024-05-05").format("LLL | LLLL")).toBe(
+      "5 maj 2024 | söndag 5 maj 2024"
+    );
+    // NOTE: Its `LLLL` starts with the time.
+    expect(vietnamese.plainDate("2024-05-05").format("LLLL")).toBe(
+      new Intl.DateTimeFormat("vi", { dateStyle: "full", timeZone: "UTC" }).format(
+        Date.UTC(2024, 4, 5)
+      )
+    );
+  });
+
+  it("has the methods of the addons installed, before or after", () => {
+    for (const factory of [core.with(plain, format), core.with(format, plain)]) {
+      expect(factory.plainDate("2024-05-05").format("D")).toBe("5");
+    }
+
+    const bare = core.with(plain).plainDate("2024-05-05");
+
+    expect(["format", "from", "to"].map((name) => Reflect.get(bare, name))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(bare.toLocaleString("de")).toBe("5.5.2024");
+  });
+});
+
+describe("relative time of plain values", () => {
+  const day = printed.plainDate("2024-05-05");
+
+  it("counts a date in days and longer", () => {
+    expect(
+      ["2024-05-04", "2024-05-05", "2024-05-06", "2024-05-02", "2023-01-01"].map((other) =>
+        day.from(other)
+      )
+    ).toEqual(["tomorrow", "today", "yesterday", "in 3 days", "in a year"]);
+    expect(day.to("2024-05-06")).toBe("tomorrow");
+    expect(day.from("2024-05-04", true)).toBe("a day");
+    expect(day.from("2024-05-05", { withoutSuffix: true })).toBe("a day");
+    expect(day.from("2024-05-04", { numeric: "always" })).toBe("in 1 day");
+    expect(day.from("nope")).toBe("Invalid Date");
+  });
+
+  it("names the days in the locale", async () => {
+    const french = await packed(printed, "fr");
+    const tomorrow = french.plainDate("2024-05-06");
+
+    expect(tomorrow.from("2024-05-05")).toBe("demain");
+    expect(tomorrow.to("2024-05-05")).toBe("hier");
+  });
+
+  it("counts a date and time in hours too", () => {
+    const value = printed.plainDateTime("2024-05-05T07:00");
+
+    expect(value.from("2024-05-05T04:00")).toBe("in 3 hours");
+    expect(value.to("2024-05-05T04:00")).toBe("3 hours ago");
+    expect(value.from("2024-05-04T07:00")).toBe("in a day");
+  });
+});
+
+describe("in() with disambiguation", () => {
+  const clocksOf: [string, string][] = [
+    ["2026-11-01T01:30", "America/New_York"],
+    ["2026-03-08T02:30", "America/New_York"],
+    // NOTE: Midnight is skipped.
+    ["2024-09-08T00:00", "America/Santiago"],
+  ];
+  const choices = ["compatible", "earlier", "later", "reject"] as const;
+
+  it("reads the clock as yuga(text, { zone, disambiguation })", () => {
+    for (const factory of [printed, core.with(disambiguation, plain)]) {
+      for (const [text, zone] of clocksOf) {
+        for (const choice of choices) {
+          const expected = factory(text, { zone, disambiguation: choice });
+          const values = [factory.plainDateTime(text)];
+
+          if (text.endsWith("00:00")) values.push(<never>factory.plainDate(text));
+
+          for (const value of values) {
+            const found = value.or(null)!.in(zone, { disambiguation: choice });
+
+            expect(found.toString()).toBe(expected.toString());
+            expect(found.reason).toBe(expected.reason);
+          }
+        }
+      }
+    }
   });
 });
