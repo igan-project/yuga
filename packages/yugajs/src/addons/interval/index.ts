@@ -784,7 +784,9 @@ const complete = (start: string, end: string): [first: string, second?: string] 
   if (clock === undefined) return [head + notes];
   if (ownOffset) return [`${head}T${clock}${ownOffset}${note}`];
 
-  const wall = `${head}T${clock.replace(offsetPattern, "")}`;
+  const local = clock.replace(offsetPattern, "");
+  // NOTE: Core reads an hour alone without an offset only.
+  const wall = `${head}T${local.length === 2 ? `${local}:00` : local}`;
 
   if (zoned) return [wall + note];
 

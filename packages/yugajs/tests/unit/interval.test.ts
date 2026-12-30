@@ -4407,6 +4407,10 @@ describe("An interval's text", () => {
       expect(yuga.interval(`${start}/2024-05-17`).or(null)?.toString()).toBe(
         `${paris}/2024-05-17T00:00:00+02:00[Europe/Paris]`
       );
+    for (const end of ["2024-05-17T00", "17 00"])
+      expect(yuga.interval(`2024-05-15T10:00Z/${end}`).toISOString()).toBe(
+        "2024-05-15T10:00:00.000Z/2024-05-17T00:00:00.000Z"
+      );
     expect(yuga.interval("2024-05-15[Europe/Paris]/2024-05-17").or(null)?.toString()).toBe(
       "2024-05-15T00:00:00+02:00[Europe/Paris]/2024-05-17T00:00:00+02:00[Europe/Paris]"
     );
