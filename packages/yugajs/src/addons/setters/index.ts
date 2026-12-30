@@ -1,21 +1,39 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import {
-  classOf,
-  fieldsOf,
-  isUndefined,
+  daysInMonth,
+  hasCalendar,
   lengths,
   offsetMinutes,
   sameWindow,
-  shortUnit,
   toNumber,
   wallEpoch,
   wallOf,
 } from "../../internal.js";
-import { valueOfAdd } from "../../manipulate.js";
 import { offsetString } from "../../text.js";
+import { fieldOf } from "../../shared/fields.js";
+import type { Settings, Values } from "../../shared/set-field.js";
 
 declare module "yugajs" {
   export namespace yuga {
+    /**
+     * Values by field (`set`, and `yuga()` of an object with `yugajs/addons/inputs`): months are 1
+     * to 12, `day` is the day of the month and `dayOfWeek` is 1 (Monday) to 7 (Sunday).
+     */
+    export type UnitValues<Ids extends string = never> = Partial<Record<yuga.Unit.Of<Ids>, number>>;
+
+    /**
+     * `"monthCode"` where the factory has `yugajs/addons/chronology`, else nothing.
+     */
+    export type MonthCode<Ids extends string> = "chronology" extends Ids ? "monthCode" : never;
+
+    export interface SetOptions {
+      /**
+       * A value out of its range: `"constrain"` (the default) takes the nearest one (day 32 of
+       * January is the 31st), `"reject"` gives an invalid date. Temporal's `overflow`.
+       */
+      overflow?: "constrain" | "reject" | undefined;
+    }
+
     /**
      * What the setters addon adds to the types of a factory that has it.
      */
@@ -23,46 +41,42 @@ declare module "yugajs" {
       setters: {
         Yuga: {
           /**
-           * Sets the unit, or reads it without a value (see `get`).
+           * The date with fields changed, the same as Temporal's `with`: every field is applied at
+           * once, the order of the keys doesn't matter. The fields are `year`, `month`, `day`,
+           * `hour`, `minute`, `second`, `millisecond`, `microsecond`, `nanosecond`, `quarter` and
+           * `dayOfWeek`, and those of addons: `dayOfYear` (`day-of-year`), `weekOfYear` (`weeks`,
+           * `periods`), `localeWeek` and `localeDayOfWeek` (`weeks`).
            *
-           * NOTE: Equivalent to `set(unit, value)`.
-           */
-          nanosecond(value: number): yuga.Yuga<Ids>;
-          microsecond(value: number): yuga.Yuga<Ids>;
-          millisecond(value: number): yuga.Yuga<Ids>;
-          second(value: number): yuga.Yuga<Ids>;
-          minute(value: number): yuga.Yuga<Ids>;
-          hour(value: number): yuga.Yuga<Ids>;
-          day(value: number): yuga.Yuga<Ids>;
-          date(value: number): yuga.Yuga<Ids>;
-          month(value: number): yuga.Yuga<Ids>;
-          quarter(value: number): yuga.Yuga<Ids>;
-          year(value: number): yuga.Yuga<Ids>;
-
-          /**
-           * Set the numeric value of the provided unit.
+           * The wall-clock time is kept across a DST change, and the date's offset where the time
+           * zone repeats the time.
            *
-           * NOTE: Equivalent to `yuga()[unit](value)`.
-           *
-           * In the repeated hour of a DST fall back the instance's offset is kept when it's valid
-           * for the new wall clock (`set("minute", 0)` of the second 01:30 is the second 01:00),
-           * the same as Temporal's `with` and Luxon. Other wall clocks the time zone repeats are
-           * the earlier offset, and ones it skips move forward.
-           *
-           * NOTE: An unknown unit, or a value that isn't a number (a bigint is its number), is an
-           * invalid instance.
-           *
-           * @param { Unit } unit - The unit of the desired value to set.
-           * @param { Number } value - The new value.
-           */
-          set(unit: yuga.Unit.Of<Ids>, value: number): yuga.Yuga<Ids>;
-
-          /**
-           * The same moment in a fixed offset from UTC, DST doesn't apply to it. Without an offset
-           * it reads the offset (see `yuga.Yuga#utcOffset`).
+           * NOTE: An unknown field, fields that disagree (`dayOfYear` with `month`), a month or day
+           * below 1, or a value that isn't an integer give an invalid date.
            *
            * @example
-           *   yuga("2024-05-15T10:00:00Z").utcOffset(-240).hour(); // 6
+           *   yuga("2024-01-31").set("month", 2); // 2024-02-29
+           *   yuga("2024-01-31").set({ month: 2, day: 30 }, { overflow: "reject" }); // invalid
+           */
+          set(unit: yuga.Unit.Of<Ids>, value: number, options?: SetOptions): yuga.Yuga<Ids>;
+          set(values: UnitValues<Ids>, options?: SetOptions): yuga.Yuga<Ids>;
+          /**
+           * The month by its code (`"M05L"` is a leap month), with `yugajs/addons/chronology`. A
+           * leap month the year lacks is constrained as Temporal does.
+           *
+           * @example
+           *   yuga("2024-03-15").chronology("hebrew").set("monthCode", "M05L");
+           */
+          set(unit: MonthCode<Ids>, value: string, options?: SetOptions): yuga.Yuga<Ids>;
+          set(
+            values: object & UnitValues<Ids> & Partial<Record<MonthCode<Ids>, string>>,
+            options?: SetOptions
+          ): yuga.Yuga<Ids>;
+
+          /**
+           * The same moment in a fixed offset from UTC, DST doesn't apply to it.
+           *
+           * @example
+           *   yuga("2024-05-15T10:00:00Z").utcOffset(-240).hour; // 6
            *
            * @param offset - Minutes (`-240`), hours when 16 or less in absolute value (`-4`), or a
            *   string (`"-04:00"`, `"+0530"`, an unparsable one returns the same instance). `0` is
@@ -78,172 +92,352 @@ declare module "yugajs" {
 }
 
 /**
- * Sets an instance by an object (or `null`) with its `set` handler when an addon added one (see
- * `yuga.$.handlers`), nothing without one: `set` then reads it as a unit, the same as before.
- *
- * NOTE: perf, out of `set` for the same reason as the handlers of `add`: they call `set` again,
- * inlined into it V8 would run out of its inlining budget (and `set` is behind every unit setter).
+ * The index in `Wall`, the largest value and the unit of the time fields a wall clock has.
  */
-const setBy = (instance: yuga.Yuga, values: object | null): yuga.Yuga | undefined => {
-  return (
-    classOf(instance)
-      .$.handlers.get(<{ readonly prototype: object }>values?.constructor)
-      // NOTE: A handler is typed with the instances of its constructor, which `values` is (see
-      // `yuga.$.handlers`).
-      ?.set?.(instance, <object>values)
+const clock: Record<string, [index: number, max: number, unit: yuga.Unit.Short]> =
+  Object.setPrototypeOf(
+    {
+      hour: [3, 23, "h"],
+      minute: [4, 59, "m"],
+      second: [5, 59, "s"],
+      millisecond: [6, 999, "ms"],
+    },
+    null
   );
+
+/**
+ * The fields that move the date within its year and month, in the order they apply.
+ */
+const dateFields = ["dayOfYear", "weekOfYear", "localeWeek", "dayOfWeek", "localeDayOfWeek"];
+
+/**
+ * A value within its range: the nearest one, or `NaN` to reject it.
+ */
+const limit = (value: number, min: number, max: number, reject: boolean): number =>
+  value >= min && value <= max ? value : reject ? NaN : value < min ? min : max;
+
+/**
+ * The fields of a plain object, `null` for anything else: another object, an unknown field, or one
+ * named twice (`day` and `days`).
+ */
+const valuesOf = (object: object | null, settings: Settings): Values | null => {
+  // NOTE: A serialized Firestore timestamp (`{ seconds, nanoseconds }`) has no values by unit.
+  if (!object || ("seconds" in object && "nanoseconds" in object)) return null;
+
+  // NOTE: A plain object, another realm's too (its `Object.prototype` has no prototype), as inputs
+  // reads one.
+  const type: (Function & { prototype?: object | null }) | undefined = object.constructor;
+
+  if (type && type !== Object && Object.getPrototypeOf(type.prototype ?? type) !== null)
+    return null;
+
+  const values: Values = {};
+
+  for (const key of Object.keys(object)) {
+    // NOTE: A field of an addon that is no unit (`monthCode`) is named as it is.
+    const name = fieldOf(key) ?? (key in settings ? key : null);
+
+    if (!name || name in values) return null;
+
+    values[name] = (<Values>object)[key]!;
+  }
+
+  return values;
 };
 
 /**
- * Adds `set` and the setter form of the unit methods (`hour(5)`). `yugajs/addons/setters`.
- *
- * NOTE: Without it the unit methods only read (`hour()`).
+ * Adds `set` and `utcOffset(value)`. `yugajs/addons/setters`.
  */
 export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "setters">(
-  (_, { prototype, create }, { $: { previous } }) => {
-    // NOTE: A setter keeps the fields below its own, as Temporal's `with`: none of them sets the part
-    // below the millisecond but `us` and `ns`, which add to it.
-    const derive = (instance: yuga.Yuga, epoch: number): yuga.Yuga<"setters"> =>
-      create(epoch, instance.$z, instance.$l, instance.$k, instance.$n);
+  (_, { prototype, create }, { $ }) => {
+    // NOTE: An addon with a field of its own says how it is set (`shared/set-field.ts`), in
+    // whatever order the addons are installed in.
+    const settings = ((<typeof $ & { settings?: Settings }>$).settings ??= Object.create(null));
 
-    // NOTE: The value is optional for the object form addons add (`set({ hour: 1 })`).
-    const set = function (
-      this: yuga.Yuga,
-      uglyUnit: yuga.Unit,
-      value?: number
-    ): yuga.Yuga<"setters"> {
-      if (!this.$v) return <yuga.Yuga<"setters">>this;
+    const derive = (
+      instance: yuga.Yuga,
+      epoch: number,
+      nanoseconds: number = instance.$n
+    ): yuga.Yuga => create(epoch, instance.$z, instance.$l, instance.$k, nanoseconds);
 
-      // NOTE: perf, units pay one `typeof`, objects go through `setBy` (the same as `add`). An object
-      // without a handler (a class instance) is no unit.
-      const handled = typeof uglyUnit === "object" && setBy(this, uglyUnit);
+    const invalid = (instance: yuga.Yuga): yuga.Yuga => derive(instance, NaN, 0);
 
-      if (handled) return <yuga.Yuga<"setters">>handled;
+    /**
+     * Noon of a date of the instance's calendar, in UTC: what the date is computed with, apart from
+     * the time zone.
+     */
+    const dateOn = (instance: yuga.Yuga, year: number, month: number, day: number): yuga.Yuga =>
+      create(
+        wallEpoch(instance, [year, month, day, 12, 0, 0, 0], "UTC"),
+        "UTC",
+        instance.$l,
+        instance.$k
+      );
 
-      // NOTE: A `String` object has its methods, another object is no unit.
-      const unit =
-        typeof uglyUnit === "object" && !(<Partial<string> | null>uglyUnit)?.toLowerCase
-          ? null
-          : shortUnit(uglyUnit);
+    /**
+     * Writes the date the values name in the wall clock of the instance, `false` when there's none.
+     */
+    const setDate = (instance: yuga.Yuga, wall: number[], v: Values, reject: boolean): boolean => {
+      const calendar = hasCalendar(instance);
+      const { year, month, quarter, monthCode, dayOfYear } = v;
+      let { day } = v;
+      let [y, M, D] = <[number, number, number]>wall;
 
-      // NOTE: An unknown unit.
-      if (!unit) return derive(this, NaN);
+      // NOTE: Fields that name one part of the date twice. The addons check their own.
+      if (
+        (month !== undefined && quarter !== undefined) ||
+        (v["dayOfWeek"] !== undefined && (day ?? v["localeDayOfWeek"]) !== undefined)
+      )
+        return false;
 
-      // NOTE: A bigint is its number.
-      value = toNumber(value);
+      if (year !== undefined) {
+        // NOTE: Another calendar's month keeps its code in another year (a leap month), as `add`
+        // moves it.
+        if (calendar && (month ?? quarter ?? monthCode ?? dayOfYear) === undefined && year !== y) {
+          const moved = instance.add(year - y, "year");
 
-      // NOTE: Past 999 these carry into the larger fields, as every other setter. A fraction is
-      // dropped, as `ms` drops one.
-      if (unit === "us" || unit === "ns") {
-        const by = Math.trunc(value) - this[unit];
+          if (!moved.$v) return false;
 
-        return <yuga.Yuga<"setters">>(Number.isFinite(by) ? this.add(by, unit) : derive(this, NaN));
+          const code = (<yuga.Yuga & { monthCode?: string }>instance).monthCode;
+
+          if (reject && (<yuga.Yuga & { monthCode?: string }>moved).monthCode !== code)
+            return false;
+
+          M = wallOf(moved)[1];
+        }
+
+        y = year;
       }
 
-      // NOTE: Moving by the difference is the same as setting: fractional weeks are rounded the same
-      // as Day.js's `add` (and Moment.js's above 0), months and years are truncated the same as
-      // `Date#setMonth` and `Date#setFullYear` and clamp the date to the end of the month
-      // (Jan 31 -> Feb 29). A quarter keeps the month within it, the same as Day.js's
-      // `quarterOfYear` and Moment.js, except a 13th month (another calendar's): the fourth quarter
-      // has four months, another one is given its third.
-      //
-      // The wall clock keeps the instance's offset when it is still valid (Temporal's `with`), see
-      // `fromWall`.
-      if (unit === "w" || unit === "M" || unit === "y" || unit === "q") {
-        const by = value - this[unit]!;
+      if (quarter !== undefined) {
+        const to = limit(quarter, 1, 4, reject);
 
-        return derive(
-          this,
-          unit === "q" && by && this.M > 11
-            ? valueOfAdd(this, 3 * by + 11 - this.M, "M", true)
-            : valueOfAdd(this, by, unit, true)
-        );
+        // NOTE: The month keeps its place in the quarter. The fourth quarter of a 13 month calendar
+        // has four months, its 13th goes to the third of another quarter.
+        if (to !== instance.quarter) M = 3 * (to - 1) + (M > 11 ? 2 : M % 3);
       }
 
-      // NOTE: perf, whole numbers of a unit shorter than a month inside one offset window move the
-      // epoch by the difference, the same as the wall clock (the instance's offset is kept).
-      const size = unit === "D" ? 864e5 : lengths[unit];
+      if (month !== undefined) M = month - 1;
 
-      if (size && Number.isInteger(value)) {
-        const epoch = this.$e + (value - this[unit]) * size;
+      if (monthCode !== undefined) {
+        const date = settings["monthCode"]!(dateOn(instance, y, 0, 1), monthCode, v, reject);
 
-        if (sameWindow(this, epoch, epoch, 0)) return derive(this, epoch);
+        if (!date) return false;
+
+        M = date.month - 1;
       }
 
-      const wall = wallOf(this);
-      const { wall: index } = classOf(this).$;
-
-      if (unit === "d") {
-        // NOTE: Moves within the current Sunday to Saturday week.
-        wall[2] += value - this.d;
-      } else {
-        // NOTE: Out of range values overflow the same as `Date`'s setters (`date(32)`, `hour(25)`).
-        wall[index[unit]] = value!;
+      // NOTE: The day of the year replaces the month and day, any day of the month will do.
+      if (dayOfYear !== undefined) {
+        M = 0;
+        D = day = 1;
       }
 
-      return derive(this, wallEpoch(this, wall, this.$z, this));
+      // NOTE: A date past the ends of the range has no month or year to measure, it isn't
+      // constrained. A custom calendar may have any number of months, every calendar has months of 5 days.
+      if (M !== wall[1] || y !== wall[0] || day !== undefined) {
+        const months = calendar ? dateOn(instance, y + 1, 0, 0).month || Infinity : 12;
+
+        M = limit(M + 1, 1, months, reject) - 1;
+
+        const to = day ?? D;
+        const days = !calendar
+          ? daysInMonth(y, M)
+          : to > 5
+            ? dateOn(instance, y, M + 1, 0).day || Infinity
+            : to;
+
+        D = limit(to, 1, days, reject);
+      }
+
+      let date: yuga.Yuga | undefined;
+
+      for (const name of dateFields) {
+        if (v[name] === undefined) continue;
+
+        date ??= dateOn(instance, y, M, D);
+
+        let next: yuga.Yuga | null;
+
+        if (name === "dayOfWeek") {
+          const by = limit(v[name], 1, 7, reject) - date.dayOfWeek;
+
+          next = date.add(by, "day");
+
+          // NOTE: With a week given, the day of that week, which may not start on a Monday.
+          if (
+            v["weekOfYear"] !== undefined &&
+            (<yuga.Yuga & Values>next)["weekOfYear"] !== (<yuga.Yuga & Values>date)["weekOfYear"]
+          )
+            next = next.add(by > 0 ? -7 : 7, "day");
+        } else next = settings[name]!(date, v[name], v, reject);
+
+        if (!next?.$v) return false;
+
+        date = next;
+      }
+
+      if (date) {
+        // NOTE: A week that isn't whole (`periods`) may lack the weekday, the date moved to it is
+        // then of another week.
+        if (
+          reject &&
+          dateFields.some(
+            (name) => v[name] !== undefined && (<yuga.Yuga & Values>date)[name] !== v[name]
+          )
+        )
+          return false;
+
+        [y, M, D] = wallOf(date);
+      }
+
+      wall[0] = y;
+      wall[1] = M;
+      wall[2] = D;
+
+      return y === y && M === M && D === D;
     };
 
-    // NOTE: perf, the setter of every accessor is its own function, called from a slot of a list. V8
-    // folds a call into the function that makes it, so `this.set(...)` made the accessors' optimized
-    // code (recompiled once a setter ran) carry `set` and everything it calls, 800 bytes of bytecode.
-    // Callers then stopped inlining the getters (`hour()` 20% slower in a loop, once `hour(5)` had
-    // run). A call through a slot of a list has no known target, so the accessors keep to their own
-    // few bytes, and each setter still folds `set` with its unit as a constant.
-    //
-    // NOTE: One row per accessor: its name, its unit, and the index of its field in `fieldsOf` (none:
-    // a quarter is read from the instance).
-    const accessors: [
-      name:
-        | "nanosecond"
-        | "microsecond"
-        | "millisecond"
-        | "second"
-        | "minute"
-        | "hour"
-        | "day"
-        | "date"
-        | "month"
-        | "quarter"
-        | "year",
-      unit: yuga.Unit,
-      field?: number,
-    ][] = [
-      ["nanosecond", "ns"],
-      ["microsecond", "us"],
-      ["millisecond", "ms", 6],
-      ["second", "s", 5],
-      ["minute", "m", 4],
-      ["hour", "h", 3],
-      ["day", "d", 7],
-      ["date", "D", 2],
-      ["month", "M", 1],
-      ["quarter", "q"],
-      ["year", "y", 0],
-    ];
+    const setAll = (
+      instance: yuga.Yuga,
+      values: Values,
+      options: yuga.SetOptions | undefined
+    ): yuga.Yuga => {
+      const reject = options?.overflow === "reject";
+      const names = Object.keys(values);
+      const wall = wallOf(instance);
+      const from = wall.slice();
+      let isDated = false;
 
-    for (const [name, unit, field] of accessors) {
-      const setter = function (this: yuga.Yuga, value?: number) {
-        return set.call(this, unit, value);
-      };
+      // NOTE: An empty object is the instance itself.
+      if (!names.length) return instance;
 
-      prototype[name] = <yuga.Yuga<"setters">["year"]>function (this: yuga.Yuga, value?: number) {
-        return isUndefined(value)
-          ? field === undefined
-            ? this[<"q">unit]
-            : fieldsOf(this)[field]
-          : setter.call(this, value);
-      };
-    }
+      for (const name of names) {
+        // NOTE: A field of an addon the factory lacks is none of the instance's.
+        if (!(name in instance)) return invalid(instance);
 
-    prototype.set = set;
+        // NOTE: The month code is text, its addon reads it.
+        if (name === "monthCode") {
+          isDated = true;
+          continue;
+        }
 
-    const offset = previous("utcOffset");
+        // NOTE: A bigint is its number.
+        const value = toNumber(values[name]);
+
+        if (!Number.isInteger(value)) return invalid(instance);
+
+        values[name] = value;
+
+        const time = clock[name];
+
+        if (time) wall[time[0]] = limit(value, 0, time[1], reject);
+        else if (name !== "microsecond" && name !== "nanosecond") {
+          if (value < 1 && name !== "year") return invalid(instance);
+
+          isDated = true;
+        }
+      }
+
+      if (isDated && !setDate(instance, wall, values, reject)) return invalid(instance);
+
+      const us = limit(values["microsecond"] ?? instance.microsecond, 0, 999, reject);
+      const ns = limit(values["nanosecond"] ?? instance.nanosecond, 0, 999, reject);
+      const fine = us * 1e3 + ns;
+
+      // NOTE: The values it has already: the same moment, in a repeated hour of a custom day too
+      // (`periods` reads its offset from its own wall clock).
+      if (
+        us === instance.microsecond &&
+        ns === instance.nanosecond &&
+        wall.every((part, index) => part === from[index])
+      )
+        return derive(instance, instance.$e, fine);
+
+      const epoch = wallEpoch(instance, wall, instance.$z, instance);
+
+      // NOTE: `NaN` of a rejected value is an invalid instance.
+      return fine === fine
+        ? derive(instance, epoch, epoch === epoch ? fine : 0)
+        : invalid(instance);
+    };
+
+    prototype.set = <yuga.Yuga<"setters">["set"]>(
+      function (
+        this: yuga.Yuga,
+        unit: yuga.Unit | object,
+        value?: number | yuga.SetOptions,
+        options?: yuga.SetOptions
+      ): yuga.Yuga {
+        if (!this.$v) return this;
+
+        // NOTE: A `String` object has its methods, it is a unit.
+        if (
+          typeof unit === "object" &&
+          !(<{ toLowerCase?: () => string } | null>unit)?.toLowerCase
+        ) {
+          const values = valuesOf(unit, settings);
+
+          return values ? setAll(this, values, <yuga.SetOptions | undefined>value) : invalid(this);
+        }
+
+        // NOTE: perf, the names of the time fields aren't looked up.
+        const name = clock[<string>unit]
+          ? <string>unit
+          : (fieldOf(<string>unit) ?? (<string>unit in settings ? <string>unit : null));
+
+        if (!name) return invalid(this);
+
+        // NOTE: perf, one field with a value it takes moves the date, without the wall clock and the
+        // checks of `setAll`.
+        const time = clock[name];
+        const number = toNumber(value);
+
+        if (time) {
+          const [, max, short] = time;
+
+          // NOTE: A whole number of a time field inside one offset window moves the epoch by the
+          // difference, the same as the wall clock (the instance's offset is kept).
+          if (number >>> 0 === number && number <= max) {
+            const epoch = this.$e + (number - (<yuga.Yuga & Values>this)[name]!) * lengths[short]!;
+
+            if (sameWindow(this, epoch, epoch, 0)) return derive(this, epoch);
+          }
+        } else if (Number.isInteger(number)) {
+          const reject = options?.overflow === "reject";
+
+          // NOTE: ISO's calendar only, known once a field is read.
+          if (name === "day" && number >= 1) {
+            const to = number > 28 ? Math.min(number, this.daysInMonth) : number;
+            const epoch = this.$e + (to - this.day) * 864e5;
+
+            // NOTE: As the time fields, within one offset window.
+            if (
+              (to === number || !reject) &&
+              !hasCalendar(this) &&
+              sameWindow(this, epoch, epoch, 0)
+            )
+              return derive(this, epoch);
+          } else if (
+            !reject &&
+            (name === "year" || (name === "month" && number >= 1 && number <= 12))
+          ) {
+            const by = number - this[name];
+
+            if (!hasCalendar(this)) {
+              const epoch = $.valueOfAdd(this, by, name, true);
+
+              return derive(this, epoch, epoch === epoch ? this.$n : 0);
+            }
+          }
+        }
+
+        return setAll(this, { [name]: <number>value }, options);
+      }
+    );
 
     prototype.utcOffset = <yuga.Yuga<"setters">["utcOffset"]>(
-      function (this: yuga.Yuga, value?: number | string, keepLocalTime?: boolean) {
-        if (isUndefined(value)) return (<() => number>offset.f).call(this);
-
+      function (this: yuga.Yuga, value: number | string, keepLocalTime?: boolean) {
         // NOTE: The same as Day.js, the first `±HH`, `±HHmm` or `±HH:mm` of a string (anything else
         // keeps the instance), and a number is hours when it's 16 or less in absolute value.
         if (typeof value === "string") {

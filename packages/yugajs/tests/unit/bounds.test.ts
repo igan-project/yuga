@@ -155,7 +155,7 @@ describe("The end of a unit", () => {
     ],
     { numRuns: 200 }
   )("should be 1 ns before the next one in another calendar", (moment, calendar) => {
-    const date = dateOf(moment).chronology(<"hebrew">calendar);
+    const date = dateOf(moment).chronology(calendar);
     const own = moment.withCalendar(calendar);
 
     for (const unit of <const>["day", "month", "quarter", "year"]) {

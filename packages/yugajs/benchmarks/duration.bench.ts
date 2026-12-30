@@ -57,7 +57,7 @@ describe("Duration", () => {
   test(
     "hours() (×100)",
     batch({
-      yugajs: () => yugaDuration.hours(),
+      yugajs: () => yugaDuration.hours,
       dayjs: () => dayjsValue.hours(),
       luxon: () => luxonDuration.hours,
     })

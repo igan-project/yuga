@@ -2,6 +2,12 @@ import { defineAddon, type yuga, type Addon } from "yugajs";
 import { format } from "yugajs/addons/format";
 import { setters } from "yugajs/addons/setters";
 import { weekOfYear, weekYear, yearStartOf } from "../../shared/week-year.js";
+import {
+  localeDayOfWeekSetting,
+  localeWeekSetting,
+  settingsOf,
+  weekOfYearSetting,
+} from "../../shared/set-field.js";
 
 type Instance = yuga.Yuga;
 
@@ -14,62 +20,47 @@ declare module "yugajs" {
       weeks: {
         Requires: Id;
         /**
-         * `get` and `set` take the week (`"week"`, `"isoWeek"`) with this addon only.
+         * `get` and `set` take the weeks and the locale's day of the week with this addon only.
          */
-        Units: yuga.Unit.Week;
+        Units: yuga.Unit.Week | yuga.Unit.Field<"weekOfYear" | "localeWeek" | "localeDayOfWeek">;
 
         Yuga: {
           /**
-           * The day of the week by the locale's `weekStart`, 0 is the first day of the locale's
-           * week (Sunday in `en`, Monday in `en-gb`). The setter moves within the week the same as
-           * `day(n)`.
-           */
-          weekday(): number;
-          weekday(value: number): yuga.Yuga<Ids>;
-
-          /**
-           * The ISO day of the week, Monday is 1 and Sunday is 7. The setter moves within the
-           * Monday to Sunday week.
-           */
-          isoWeekday(): number;
-          isoWeekday(value: number): yuga.Yuga<Ids>;
-
-          /**
-           * The ISO week of the year (weeks start on Monday, the first week contains January 4th).
-           * The setter moves to that week, keeping the day of the week.
+           * The ISO week of the year (weeks start on Monday, the first week contains January 4th),
+           * the same as Temporal's. `NaN` when invalid.
            *
-           * NOTE: Not Day.js's `weekOfYear`, which is the week of the locale
-           * (`dayjs("2023-01-01").week()` is 1, `yuga("2023-01-01").week()` is 52). `format("w")`
-           * is the locale's week while `week()` stays the ISO week, the same as `format("W")`.
+           * NOTE: Not Day.js's `week()`, which is the week of the locale (`localeWeek`).
+           * `format("W")` is this week, `format("w")` the locale's.
            */
-          week(): number;
-          week(value: number): yuga.Yuga<Ids>;
+          readonly weekOfYear: number;
 
           /**
-           * The ISO week of the year, an alias of `week()` for Day.js code.
+           * The year the ISO week belongs to (December 30th 2024 is in 2025), Temporal's.
            */
-          isoWeek(): number;
-          isoWeek(value: number): yuga.Yuga<Ids>;
+          readonly yearOfWeek: number;
 
           /**
-           * The year the ISO week belongs to (December 30th 2024 is in 2025).
+           * The number of ISO weeks in `yearOfWeek`, 52 or 53. `NaN` when invalid.
            */
-          isoWeekYear(): number;
+          readonly weeksInYear: number;
 
           /**
-           * The year the week belongs to by the locale's `weekStart` and `yearStart`.
-           *
-           * NOTE: There are two week rules. ISO weeks start on Monday and the first one has January
-           * 4 (`week()`, `isoWeek()`, `isoWeekYear()`, `W`), the locale's weeks start on its
-           * `weekStart` and the first one has January `yearStart` (`weekYear()`, `w`).
+           * The week of the year by the locale's `weekStart` and `yearStart`.
            */
-          weekYear(): number;
+          readonly localeWeek: number;
 
           /**
-           * The number of ISO weeks in the year, 52 or 53. 52 for an invalid instance (it is always
-           * a number of weeks, never `NaN`).
+           * The year `localeWeek` belongs to.
            */
-          isoWeeksInYear(): 52 | 53;
+          readonly localeWeekYear: number;
+
+          /**
+           * The day of the locale's week, 1 (its `weekStart`) to 7.
+           */
+          readonly localeDayOfWeek: number;
+        };
+        Valid: {
+          readonly weeksInYear: 52 | 53;
         };
       };
     }
@@ -81,10 +72,10 @@ const pad = (value: number): string => String(value).padStart(2, "0");
 type Id = "weeks" | "format" | "locales" | "setters";
 
 /**
- * Week getters and setters from Day.js's `weekday`, `isoWeek`, `weekYear` and `isoWeeksInYear`
- * plugins, and the week format tokens of its `weekOfYear` and `isoWeek` plugins: `w` and `ww` (the
- * locale's week, Moment.js's `w`, also parsed with `custom-parse-format`) and `W` and `WW` (the ISO
- * week, `week()`). `yugajs/addons/weeks`.
+ * The week fields (`weekOfYear`, `yearOfWeek`, `weeksInYear`, `localeWeek`, `localeWeekYear`,
+ * `localeDayOfWeek`) and the week format tokens of its `weekOfYear` and `isoWeek` plugins: `w` and
+ * `ww` (the locale's week, Moment.js's `w`, also parsed with `custom-parse-format`) and `W` and
+ * `WW` (the ISO week, `weekOfYear`). `yugajs/addons/weeks`.
  */
 export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, Class, factory) => {
@@ -150,72 +141,69 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return $.calendar.fromWall?.(config, date, "UTC") ?? $.fromWall(date, "UTC");
     };
 
-    const prototype = <yuga.Mutable<Id>>Class.prototype;
     // NOTE: Any order, tokens are read longest first (`ww` before `w`).
     const parseTokens = ($.parseTokens ??= {});
 
     $.formatToken("w", localeWeek);
     $.formatToken("ww", (instance, locale) => pad(localeWeek(instance, locale)));
-    $.formatToken("W", ({ w }) => w!);
-    $.formatToken("WW", ({ w }) => pad(w!));
+    // NOTE: Not `weekOfYear`: periods' is the week of the custom year, `W` stays the ISO week.
+    $.formatToken("W", (instance) => weekOfYear(instance, 1, 4));
+    $.formatToken("WW", (instance) => pad(weekOfYear(instance, 1, 4)));
     parseTokens["ww"] = ["(\\d{2})", parseWeek];
     parseTokens["w"] = ["(\\d{1,2})", parseWeek];
 
-    prototype.weekday = function (this: Instance, value?: number): number | Instance {
-      const weekday = (this.d - weekStartOf(this) + 7) % 7;
-
-      // NOTE: A value that isn't a number (a bigint is its number) is an invalid instance.
-      return value === undefined ? weekday : this.add(Math.round($.number(value) - weekday), "day");
-    } as yuga.Yuga<Id>["weekday"];
-
-    prototype.isoWeekday = function (this: Instance, value?: number): number | Instance {
-      // NOTE: Invalid is `NaN` (Day.js's `day() || 7` reads it as Sunday).
-      const weekday = this.d || (this.isValid() ? 7 : NaN);
-
-      return value === undefined ? weekday : this.add(Math.round($.number(value) - weekday), "day");
-    } as yuga.Yuga<Id>["isoWeekday"];
-
-    // NOTE: The ISO week of the ISO date, so it holds in every locale and calendar. The getter `week()`
-    // and the format tokens read `w`, `yugajs/addons/setters` adds the setter of `week(n)`.
-    Object.defineProperty(prototype, "w", {
-      configurable: true,
-      get(this: Instance): number {
-        return weekOfYear(this, 1, 4);
-      },
-    });
-
-    const isoWeek = function (this: Instance, value?: number): number | Instance {
-      return value === undefined ? this.w! : (<yuga.Yuga<Id>>this).set("week", value);
-    } as yuga.Yuga<Id>["week"];
-
-    // NOTE: A `week` another addon installed first stays (`yugajs/addons/periods`'s: custom weeks),
-    // `isoWeek` is always the ISO week.
-    prototype.week ??= isoWeek;
-    prototype.isoWeek = isoWeek;
-
-    prototype.isoWeekYear = function (this: Instance): number {
-      return weekYear(this, 1, 4);
+    const field = (name: string, get: (instance: Instance) => number): void => {
+      Object.defineProperty(Class.prototype, name, {
+        configurable: true,
+        get(this: Instance): number {
+          return get(this);
+        },
+      });
     };
 
-    prototype.weekYear = function (this: Instance): number {
-      const locale = $.localeOf(this);
+    // NOTE: A `weekOfYear` another addon installed first stays (`yugajs/addons/periods`'s: custom
+    // weeks).
+    const settings = settingsOf($);
 
-      return weekYear(this, $.weekStart(locale), yearStartOf(locale));
-    };
+    settings["weekOfYear"] = weekOfYearSetting;
+    settings["localeWeek"] = localeWeekSetting;
+    settings["localeDayOfWeek"] = localeDayOfWeekSetting;
 
-    prototype.isoWeeksInYear = function (this: Instance): 52 | 53 {
-      // NOTE: A year has 53 ISO weeks when it ends on a Thursday, or on a Friday in a leap year (the
-      // same test as `yugajs/addons/is-leap-year`'s, see the helper policy in `src/addons/index.ts`).
-      // NOTE: The ISO year (see `weekYear`).
-      const y = $.isoWallOf(this)[0]!;
+    if (!("weekOfYear" in Class.prototype))
+      field("weekOfYear", (instance) => weekOfYear(instance, 1, 4));
+
+    field("yearOfWeek", (instance) => weekYear(instance, 1, 4));
+
+    field("weeksInYear", (instance) => {
+      // NOTE: A year has 53 ISO weeks when December 28 is in its 53rd.
+      const year = weekYear(instance, 1, 4);
       const end = new Date(0);
 
-      end.setUTCFullYear(y, 11, 31);
+      end.setUTCFullYear(year, 11, 31);
 
       const last = end.getUTCDay();
 
-      return last === 4 || (last === 5 && !(y % 4) && (y % 100 || !(y % 400))) ? 53 : 52;
-    };
+      // NOTE: A year has 53 ISO weeks when it ends on a Thursday, or on a Friday in a leap year.
+      return year !== year
+        ? NaN
+        : last === 4 || (last === 5 && !(year % 4) && (year % 100 || !(year % 400)))
+          ? 53
+          : 52;
+    });
+
+    field("localeWeek", (instance) => localeWeek(instance, $.localeOf(instance)));
+
+    field("localeWeekYear", (instance) => {
+      const locale = $.localeOf(instance);
+
+      return weekYear(instance, $.weekStart(locale), yearStartOf(locale));
+    });
+
+    // NOTE: `NaN` when invalid.
+    field(
+      "localeDayOfWeek",
+      (instance) => ((instance.dayOfWeek - weekStartOf(instance) + 7) % 7) + 1
+    );
   },
   [format, setters]
 );

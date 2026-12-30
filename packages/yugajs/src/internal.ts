@@ -97,7 +97,6 @@ const longUnits: yuga.Unit.Map = {
   h: "hour",
   d: "day",
   w: "week",
-  D: "date",
   M: "month",
   q: "quarter",
   y: "year",
@@ -136,9 +135,8 @@ let cached = 0;
 /**
  * Normalizes any unit into its short variation, case-insensitively like Day.js's `prettyUnit`.
  *
- * NOTE: `D` (date) and `M` (month) are exact matches, `d` and `m` are what their lowercase resolves
- * to. Unknown and missing units return `null` (it is `yuga.$.unit`). `"isoWeek"` is a week (`"w"`),
- * see `isoWeek`.
+ * NOTE: `M` (month) is an exact match, `m` is what its lowercase resolves to. Unknown and missing
+ * units return `null` (it is `yuga.$.unit`). `"isoWeek"` is a week (`"w"`), see `isoWeek`.
  *
  * NOTE: perf, small enough to inline: the spellings read before (any casing) are one load, the
  * others go through `slowUnit`.
@@ -462,11 +460,10 @@ export const isoWallOf = (instance: yuga.Yuga): Wall => {
 };
 
 /**
- * The offset of an instance in milliseconds: its wall clock (with the ISO date) as UTC less its
- * epoch.
+ * The offset of an instance in milliseconds, from its fields rather than its wall clock, which is
+ * not the real one in every calendar (periods with a `day` start).
  */
-const offsetOf = (instance: yuga.Yuga): number =>
-  fromWall(isoWallOf(instance), "UTC") - instance.$e;
+const offsetOf = (instance: yuga.Yuga): number => fieldsOf(instance)[8]! * 1000;
 
 /**
  * Whether epochs `from` and `to` (valid, from the instance's arithmetic) are in the offset window
@@ -909,3 +906,8 @@ export const stringObjectValue = (value: unknown): string | null => {
     return null;
   }
 };
+
+/**
+ * The IANA time zone of an instance, the system's when it has none of its own.
+ */
+export const zoneOf = (instance: yuga.Yuga): string => instance.$z ?? systemZoneId();

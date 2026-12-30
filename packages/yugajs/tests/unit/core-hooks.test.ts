@@ -104,11 +104,11 @@ const results = (order: readonly Name[]) => {
   const base = yuga("2024-01-30T10:00:00");
 
   return [
-    yuga([2024, 4, 15, 10, 20]).valueOf(),
+    yuga([2024, 5, 15, 10, 20]).valueOf(),
     yuga([]).isValid(),
-    yuga({ year: 2024, month: 4, day: 15, hour: 10 }).valueOf(),
+    yuga({ year: 2024, month: 5, day: 15, hour: 10 }).valueOf(),
     yuga({}).isValid(),
-    yuga.utc([2024, 0, 1]).valueOf(),
+    yuga.utc([2024, 1, 1]).valueOf(),
     base.add({ months: 1, days: 1 }).valueOf(),
     base.subtract({ days: 1, hours: 2 }).valueOf(),
     base.add(yuga.duration({ months: 1, days: 2, hours: 3 })).valueOf(),
@@ -196,11 +196,11 @@ describe("core hooks", () => {
     instance.add(1);
     instance.format();
     instance.set("hour", 3);
-    instance.set("month", 1);
+    instance.set("month", 2);
     instance.set("day", 0);
-    instance.hour(3);
-    instance.date(31);
-    instance.year(2020);
+    instance.set("hour", 3);
+    instance.set("day", 31);
+    instance.set("year", 2020);
     yuga(NaN).set(<never>{ hour: 1 });
 
     expect(handlers).not.toHaveBeenCalled();
@@ -220,7 +220,6 @@ describe("core hooks", () => {
       Temporal.PlainDate,
       Object,
       yuga.duration().constructor,
-      Object,
     ]);
   });
 
@@ -232,39 +231,6 @@ describe("core hooks", () => {
         "01:02:30"
       );
     }
-  });
-
-  it("should set by the handler of an object's class", () => {
-    install([]);
-
-    class Time {
-      constructor(
-        readonly hour: number,
-        readonly minute: number
-      ) {}
-    }
-
-    const handler = vi.fn<(instance: yugaType.Yuga, time: Time) => yugaType.Yuga>(
-      (instance, time) =>
-        (<yugaType.Yuga<"setters">>instance).set("hour", time.hour).set("minute", time.minute)
-    );
-    const instance = yuga("2024-05-15T10:20:30");
-    const time = new Time(7, 45);
-
-    yuga.$.handlers.set(Time, { set: handler });
-
-    expect(instance.set(<never>time).format("YYYY-MM-DD HH:mm:ss")).toBe("2024-05-15 07:45:30");
-    expect(handler).toHaveBeenCalledExactlyOnceWith(instance, time);
-    // NOTE: An invalid instance stays as it is, the handler isn't asked.
-    expect(
-      yuga(NaN)
-        .set(<never>time)
-        .isValid()
-    ).toBe(false);
-    expect(handler).toHaveBeenCalledTimes(1);
-    // NOTE: By the value's own class: `add` has no handler here.
-    expect(instance.add(<never>time).isValid()).toBe(false);
-    expect(handler).toHaveBeenCalledTimes(1);
   });
 
   it("should read other values as before without the addons", () => {
@@ -403,7 +369,7 @@ describe("yuga.$.hook", () => {
     // NOTE: `iso`'s own strings: a week date (it calls `this.parse`), an annotation (`zoneOf` calls
     // `this.zone`), a date that doesn't exist, an unknown time zone.
     expect(yuga("2024-W20-3").format("YYYY-MM-DD")).toBe("2024-05-15");
-    expect(yuga("2024-05-15T10:20:30+02:00[Europe/Paris]").tz()).toBe("Europe/Paris");
+    expect(yuga("2024-05-15T10:20:30+02:00[Europe/Paris]").timeZoneId).toBe("Europe/Paris");
     expect(yuga("2024-05-15T10:20:30+02:00[Europe/Paris]").valueOf()).toBe(
       Date.parse("2024-05-15T08:20:30Z")
     );
@@ -411,7 +377,7 @@ describe("yuga.$.hook", () => {
     expect(yuga("2024-05-15T10:20:30[Nowhere/Land]").isValid()).toBe(false);
     // NOTE: The other addon's.
     expect(yuga("tokyo 2024-05-15 10:00").toISOString()).toBe("2024-05-15T01:00:00.000Z");
-    expect(yuga("tokyo 2024-05-15 10:00").tz()).toBe("Asia/Tokyo");
+    expect(yuga("tokyo 2024-05-15 10:00").timeZoneId).toBe("Asia/Tokyo");
     expect(yuga("tokyo 2024-W20-3").format("YYYY-MM-DD Z")).toBe("2024-05-15 +09:00");
     // NOTE: Strings neither reads are left to `Date`, in the default time zone.
     expect(yuga("May 15, 2024 10:20").valueOf()).toBe(Date.parse("May 15, 2024 10:20"));
@@ -466,7 +432,7 @@ describe("yuga.$.hook", () => {
   it("should compose postformat, the newest rewrites the output of the previous one", () => {
     yuga.$.hook("postformat", (previous) => (output, instance) => {
       expect(previous).toBeUndefined();
-      expect(instance.year()).toBe(2024);
+      expect(instance.year).toBe(2024);
 
       return `${output}a`;
     });

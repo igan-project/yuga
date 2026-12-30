@@ -14,7 +14,7 @@ export const texts: string[] = [
 ];
 export const defaultFormat: string = factory.$.format;
 // NOTE: The format addon installs `locales`: its members come with it.
-export const localeName: string = day.locale();
+export const localeName: string | null = day.localeName;
 export const switched: yuga.Yuga<"format" | "locales"> = day.locale("fr");
 export const registry: Record<string, yuga.Locale> = factory.locales;
 export const english: yuga.Locale = factory.en;
@@ -51,8 +51,8 @@ test("addons/format types, it installs the locales addon", () => {
     Readonly<Record<string, yuga.Locale<"format" | "locales">>>
   >();
   expectTypeOf(factory.en).toEqualTypeOf<yuga.Locale<"format" | "locales">>();
-  expectTypeOf(factory("2024-05-15", { locale: "fr" }).locale()).toBeString();
-  expectTypeOf(day.locale()).toBeString();
+  expectTypeOf(factory("2024-05-15", { locale: "fr" }).localeName).toEqualTypeOf<string | null>();
+  expectTypeOf(day.localeName).toEqualTypeOf<string | null>();
 });
 
 test("addons/format types, core and a factory with another addon have none of it", () => {
@@ -61,7 +61,7 @@ test("addons/format types, core and a factory with another addon have none of it
   // @ts-expect-error -- nor `format` with a template.
   yuga("2024-05-15").format("YYYY");
   // @ts-expect-error -- nor `locale()`.
-  yuga().locale();
+  yuga().locale("fr");
   // @ts-expect-error -- nor the global `locale()`.
   yuga.locale();
   // @ts-expect-error -- nor the registry.
@@ -82,7 +82,7 @@ test("addons/format types, core and a factory with another addon have none of it
   // @ts-expect-error -- nor an addon of an app's own.
   other().format();
   // @ts-expect-error -- nor `locale()`.
-  yuga.with(isLeapYear)().locale();
+  yuga.with(isLeapYear)().locale("fr");
 });
 
 const fromGenericFactory = <Ids extends string>(given: yuga.Factory<Ids | "format">) =>

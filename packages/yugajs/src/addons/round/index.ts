@@ -1,6 +1,7 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
 import { setters } from "yugajs/addons/setters";
+import { wallEpoch, wallOf } from "../../internal.js";
 
 // NOTE: The ids of a factory with the addon: its own, and `bounds` that it installs.
 type Id = "round" | "bounds" | "setters";
@@ -115,7 +116,7 @@ const boundsOf = (
  * `yugajs/addons/round`.
  */
 export const round: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, { prototype }, { $ }) => {
+  (_, { prototype, create }, { $ }) => {
     /**
      * An instance rounded to an increment of a unit, in a direction.
      */
@@ -141,7 +142,7 @@ export const round: Addon<undefined, Id> = defineAddon<undefined, Id>(
       )
         return instance.add(NaN);
 
-      const { $e, h, m, s, ms } = instance;
+      const { $e, hour: h, minute: m, second: s, millisecond: ms } = instance;
 
       // NOTE: Under a millisecond it's absolute time, on the nanoseconds past the millisecond.
       if (unit === "us" || unit === "ns") {
@@ -177,15 +178,17 @@ export const round: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const past = rest + instance.$n / 1e6;
       const up = past > 0 && (how ? how > 1 && past * 2 >= size : 1);
 
-      // NOTE: Units shorter than a day move the wall clock the same as `set`, which keeps the
-      // instance's offset when it's valid (Temporal's `round` too) and moves a skipped time forward.
-      // perf, it moves the epoch without `Date` or Temporal while the offset doesn't change.
-      // NOTE: `set` keeps the nanoseconds, `startOf` drops them.
-      return short
-        ? instance.set("ms", ms - rest + (up ? size : 0)).startOf("ms")
-        : up
-          ? next!
-          : start!;
+      if (!short) return up ? next! : start!;
+
+      // NOTE: The wall clock overflows into the next unit (`set` would clamp it), and keeps the
+      // instance's offset when it's valid (Temporal's `round` too), a skipped time moves forward.
+      const wall = wallOf(instance);
+
+      wall[6] = ms - rest + (up ? size : 0);
+
+      const epoch = wallEpoch(instance, wall, instance.$z, instance);
+
+      return create(epoch, instance.$z, instance.$l, instance.$k, 0);
     };
 
     /**

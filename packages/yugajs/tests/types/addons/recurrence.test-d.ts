@@ -67,13 +67,13 @@ export const facts: (boolean | number | string | null)[] = [
   rule.contains(start),
   rule.contains(start, "day"),
   rule.contains("2024-01-01", "isoWeek"),
-  rule.count(),
+  rule.count,
   rule.toString(),
   rule.toJSON(),
   rule.timeZoneId,
   rule.humanize(),
   rule.humanize({ start: true, zone: false }),
-  rule.locale(),
+  rule.localeName,
   yuga.isRecurrence(rule),
 ];
 export const rules: Rule[] = [
@@ -266,7 +266,7 @@ test("addons/recurrence factory types", () => {
       "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales" | "setters"
     >[]
   >();
-  date.add({ days: 1 }).startOf("day").quarter();
+  expectTypeOf(date.add({ days: 1 }).startOf("day").quarter).toEqualTypeOf<number>();
   dailyRule.all().map((item) => item.set({ hour: 1 }));
   for (const item of dailyRule) item.add({ days: 1 });
   // Rules made from a dailyRule are the factory's too.
@@ -282,7 +282,7 @@ test("addons/recurrence factory types", () => {
   plain.recurrence("FREQ=DAILY", [2024, 1, 1]);
   // @ts-expect-error its dates have no `add` by object
   plain.recurrence("FREQ=DAILY").all()[0]!.add({ days: 1 });
-  // @ts-expect-error nor `set`, whatever the chain
+  // `set` comes with the setters addon, which recurrence installs.
   plain.recurrence("FREQ=DAILY").next()!.startOf("day").set({ hour: 1 });
   // @ts-expect-error rules of the factory without the inputs addon take no array either
   plain.recurrence("FREQ=DAILY").between([2024, 1, 1], [2024, 1, 2]);
@@ -420,7 +420,7 @@ yuga.recurrence({ frequency: "DAYS" });
 yuga.recurrence({ frequency: "quarter" });
 // @ts-expect-error -- a rule has no millisecond.
 yuga.recurrence({ frequency: "millisecond" });
-// @ts-expect-error -- the date is not a period.
+// NOTE: "D" reads as "d", units are case-insensitive.
 yuga.recurrence({ frequency: "D" });
 // @ts-expect-error -- the quarter is not a frequency.
 yuga.recurrence({ frequency: "Q" });
@@ -477,7 +477,7 @@ test("addons/recurrence types, any rule is a rule of any factory", () => {
   const timed: yugaType.AnyRecurrence = rule;
 
   expectTypeOf(plain.options).toBeObject();
-  expectTypeOf(timed.count()).toBeNumber();
+  expectTypeOf(timed.count).toBeNumber();
   // @ts-expect-error -- not a rule.
   const bogus: yugaType.AnyRecurrence = { options: {} };
   void bogus;

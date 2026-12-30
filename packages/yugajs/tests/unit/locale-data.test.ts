@@ -274,14 +274,14 @@ describe("updateLocale against Day.js", () => {
   });
 
   it("should format and parse with a meridiem set after the locale was used", () => {
-    expect(yuga("2024-05-15 3 PM", "YYYY-MM-DD h A").hour()).toBe(15);
+    expect(yuga("2024-05-15 3 PM", "YYYY-MM-DD h A").hour).toBe(15);
     expect(yuga(date).format("A")).toBe("AM");
     yuga.updateLocale("en", {
       meridiem: (hour) => (hour < 12 ? "morning" : "evening"),
     });
     expect(yuga(date).format("A")).toBe("morning");
-    expect(yuga("2024-05-15 3 evening", "YYYY-MM-DD h A").hour()).toBe(15);
-    expect(yuga("2024-05-15 3 morning", "YYYY-MM-DD h A").hour()).toBe(3);
+    expect(yuga("2024-05-15 3 evening", "YYYY-MM-DD h A").hour).toBe(15);
+    expect(yuga("2024-05-15 3 morning", "YYYY-MM-DD h A").hour).toBe(3);
   });
 
   it("should not create instances for the global names", () => {

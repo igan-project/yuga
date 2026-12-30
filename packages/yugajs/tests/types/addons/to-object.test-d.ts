@@ -4,19 +4,32 @@ import { toObject } from "yugajs/addons/to-object";
 
 const factory = yuga.with(toObject);
 
-const { years, months, date, hours, minutes, seconds, milliseconds } = factory().toObject();
+const { year, month, day, hour, minute, second, millisecond, microsecond, nanosecond } =
+  factory().toObject();
 
-export const parts: number[] = [years, months, date, hours, minutes, seconds, milliseconds];
+export const parts: number[] = [
+  year,
+  month,
+  day,
+  hour,
+  minute,
+  second,
+  millisecond,
+  microsecond,
+  nanosecond,
+];
 
 test("addons/to-object types, a factory with the addon has it", () => {
   expectTypeOf(factory().toObject()).toEqualTypeOf<{
-    years: number;
-    months: number;
-    date: number;
-    hours: number;
-    minutes: number;
-    seconds: number;
-    milliseconds: number;
+    year: number;
+    month: number;
+    day: number;
+    hour: number;
+    minute: number;
+    second: number;
+    millisecond: number;
+    microsecond: number;
+    nanosecond: number;
   }>();
   expectTypeOf(factory().add(1, "day").toObject).toBeFunction();
 });

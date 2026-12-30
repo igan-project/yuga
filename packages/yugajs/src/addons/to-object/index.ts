@@ -9,17 +9,19 @@ declare module "yugajs" {
       toObject: {
         Yuga: {
           /**
-           * The date and time fields in the instance's time zone, the month is 0-based (Day.js's
-           * `toObject` addon).
+           * The date and time fields in the instance's time zone and calendar, what `yuga()` of an
+           * object takes (`yugajs/addons/inputs`).
            */
           toObject(): {
-            years: number;
-            months: number;
-            date: number;
-            hours: number;
-            minutes: number;
-            seconds: number;
-            milliseconds: number;
+            year: number;
+            month: number;
+            day: number;
+            hour: number;
+            minute: number;
+            second: number;
+            millisecond: number;
+            microsecond: number;
+            nanosecond: number;
           };
         };
       };
@@ -34,13 +36,15 @@ export const toObject: Addon<undefined, "toObject"> = defineAddon<undefined, "to
   (_, Class) => {
     (<yuga.Mutable<"toObject">>Class.prototype).toObject = function (this: yuga.Yuga<"toObject">) {
       return {
-        years: this.y,
-        months: this.M,
-        date: this.D,
-        hours: this.h,
-        minutes: this.m,
-        seconds: this.s,
-        milliseconds: this.ms,
+        year: this.year,
+        month: this.month,
+        day: this.day,
+        hour: this.hour,
+        minute: this.minute,
+        second: this.second,
+        millisecond: this.millisecond,
+        microsecond: this.microsecond,
+        nanosecond: this.nanosecond,
       };
     };
   }

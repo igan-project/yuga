@@ -108,7 +108,7 @@ describe("Time zones & Temporal", () => {
   test(
     ".tz() (get the time zone) (×100)",
     batch({
-      yugajs: () => yugaZones[(toggle ^= 1)]!.tz(),
+      yugajs: () => yugaZones[(toggle ^= 1)]!.timeZoneId,
       luxon: () => luxonZones[(toggle ^= 1)]!.zoneName,
       "date-fns": () => dateFnsZones[(toggle ^= 1)]!.timeZone,
       "js-joda": () => jsJodaZones[(toggle ^= 1)]!.zone().id(),
@@ -152,7 +152,7 @@ describe("Time zones & Temporal", () => {
   test(
     "fields with a cold offset cache",
     compare({
-      yugajs: () => yuga.tz(next(), zone).hour(),
+      yugajs: () => yuga.tz(next(), zone).hour,
       dayjs: () => dayjs(next()).tz(zone).hour(),
       luxon: () => DateTime.fromMillis(next(), { zone }).hour,
       "date-fns": () => getHours(new TZDate(next(), zone)),
@@ -165,7 +165,7 @@ describe("Time zones & Temporal", () => {
   test(
     "fields in alternating time zones",
     compare({
-      yugajs: () => yugaDate.tz(nextZone()).hour(),
+      yugajs: () => yugaDate.tz(nextZone()).hour,
     })
   );
 
@@ -173,7 +173,7 @@ describe("Time zones & Temporal", () => {
   test(
     "fields in one time zone",
     compare({
-      yugajs: () => yugaDate.tz(zone).hour(),
+      yugajs: () => yugaDate.tz(zone).hour,
     })
   );
 

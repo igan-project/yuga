@@ -10,18 +10,17 @@ import { describe, expect, it, vi } from "vitest";
 const snapshot = (instance: yuga.Yuga<"format">) => ({
   state: [instance.$e, instance.$z, instance.$l, instance.$v],
   fields: [
-    instance.y,
-    instance.M,
-    instance.D,
-    instance.d,
-    instance.h,
-    instance.m,
-    instance.s,
-    instance.ms,
-    instance.w,
-    instance.q,
+    instance.year,
+    instance.month,
+    instance.day,
+    instance.dayOfWeek,
+    instance.hour,
+    instance.minute,
+    instance.second,
+    instance.millisecond,
+    instance.quarter,
   ],
-  output: [instance.format(), instance.valueOf(), instance.toJSON(), instance.utcOffset()],
+  output: [instance.format(), instance.valueOf(), instance.toJSON(), instance.offset],
 });
 
 /**
@@ -64,7 +63,8 @@ export const describeSanity = (
     | "Date"
     | "ZonedDateTime"
     | "Instant"
-    | "PlainDate";
+    | "PlainDate"
+    | "text";
 
   /**
    * What a call returns, see `Kind`.
@@ -101,6 +101,7 @@ export const describeSanity = (
     yuga: "invalid",
     number: "NaN",
     string: "string",
+    text: "null",
     boolean: "false",
     Date: "invalid",
     ZonedDateTime: "null",
@@ -140,24 +141,23 @@ export const describeSanity = (
   ][] = [
     ["clone()", (instance) => instance.clone(), "yuga"],
     ["get()", (instance) => instance.get(), "string"],
-    ["get(unit)", (instance) => instance.get("month"), "number"],
-    ["set(unit, value)", (instance) => instance.set("month", 13), "yuga"],
+    ["get(unit)", (instance) => instance.get("month") - 1, "number"],
+    ["set(unit, value)", (instance) => instance.set("month", 15), "yuga"],
     ...(
       [
-        "millisecond",
-        "second",
-        "minute",
-        "hour",
-        "day",
-        "week",
-        "date",
-        "month",
-        "quarter",
         "year",
+        "month",
+        "day",
+        "dayOfWeek",
+        "hour",
+        "minute",
+        "second",
+        "millisecond",
+        "quarter",
       ] as const
     ).flatMap(
       (
-        unit
+        field
       ): [
         string,
         (
@@ -167,18 +167,21 @@ export const describeSanity = (
         ) => Result,
         Kind,
       ][] => [
-        [
-          `${unit}()`,
-          (instance) => (<typeof instance & yuga.Yuga<"weeks">>instance)[unit](),
-          "number",
-        ],
-        [
-          `${unit}(value)`,
-          (instance) => (<typeof instance & yuga.Yuga<"weeks">>instance)[unit](2),
-          "yuga",
-        ],
+        [field, (instance) => instance[field], "number"],
+        [`set(${field}, value)`, (instance) => instance.set(field, 2), "yuga"],
       ]
     ),
+    [
+      "weekOfYear",
+      (instance) => (<typeof instance & yuga.Yuga<"weeks">>instance).weekOfYear,
+      "number",
+    ],
+    [
+      "set(weekOfYear, value)",
+      (instance) =>
+        (<typeof instance & yuga.Yuga<"weeks" | "setters">>instance).set("weekOfYear", 2),
+      "yuga",
+    ],
     ["add(value, unit)", (instance) => instance.add(1, "month"), "yuga"],
     ["add(value)", (instance) => instance.add(1), "yuga"],
     ["subtract(value, unit)", (instance) => instance.subtract(2, "week"), "yuga"],
@@ -223,16 +226,16 @@ export const describeSanity = (
       (instance) => (<yuga.Yuga<"format">>instance).format("dddd, MMMM Do YYYY [at] h A Z"),
       "string",
     ],
-    ["locale()", (instance) => (<yuga.Yuga<"locales">>instance).locale(), "string"],
+    ["localeName", (instance) => instance.localeName, "text"],
     ["locale(preset)", (instance) => (<yuga.Yuga<"locales">>instance).locale("de"), "yuga"],
-    ["tz()", (instance) => instance.tz(), "string"],
+    ["timeZoneId", (instance) => instance.timeZoneId, "text"],
     ["tz(zone)", (instance) => instance.tz("Asia/Kathmandu"), "yuga"],
     ["tz(zone, keepLocalTime)", (instance) => instance.tz("Europe/Berlin", true), "yuga"],
     ["utc()", (instance) => instance.utc(), "yuga"],
     ["utc(keepLocalTime)", (instance) => instance.utc(true), "yuga"],
     ["local()", (instance) => instance.local(), "yuga"],
-    ["daysInMonth()", (instance) => instance.daysInMonth(), "number"],
-    ["utcOffset()", (instance) => instance.utcOffset(), "number"],
+    ["daysInMonth", (instance) => instance.daysInMonth, "number"],
+    ["offset", (instance) => instance.offset, "text"],
     [
       "unix()",
       (instance) => (<typeof instance & yuga.Yuga<"conversions">>instance).unix(),
@@ -301,45 +304,37 @@ export const describeSanity = (
         "$T",
         "$isYugaClass",
         "$v",
-        "D",
-        "M",
         "Symbol(nodejs.util.inspect.custom)",
         "add",
+        "calendarId",
         "clone",
         "constructor",
-        "d",
-        "date",
         "day",
+        "dayOfWeek",
         "daysInMonth",
-        "h",
         "hour",
         "isUTC",
         "isValid",
         "local",
-        "m",
+        "localeName",
         "microsecond",
         "millisecond",
         "minute",
         "month",
-        "ms",
         "nanosecond",
-        "ns",
-        "q",
+        "offset",
         "quarter",
-        "s",
         "second",
         "subtract",
+        "timeZoneId",
         "toDate",
         "toISOString",
         "toJSON",
         "toString",
         "toTemporal",
         "tz",
-        "us",
         "utc",
-        "utcOffset",
         "valueOf",
-        "y",
         "year",
       ]);
     });
@@ -365,7 +360,7 @@ export const describeSanity = (
 
     it.each(calls)("should return the right kind of value from %s", (_, call, kind) => {
       for (const instance of instances()) {
-        expect(kindOf(call(instance))).toBe(kind);
+        expect(kindOf(call(instance))).toBe(kind === "text" ? "string" : kind);
       }
     });
 
@@ -413,7 +408,7 @@ export const describeSanity = (
       const zoned = Temporal.ZonedDateTime.from("2024-05-15T10:20[Asia/Tokyo]");
       const source = yuga(date);
 
-      yuga(date).year(2000);
+      yuga(date).set("year", 2000);
       yuga(zoned).add(1, "day");
       yuga(source).locale("fr").utc();
 
@@ -570,7 +565,7 @@ export const describeSanity = (
   const invalids = () => [
     yuga(null),
     yuga.tz("garbage", "Asia/Tokyo"),
-    yuga("2024-05-15", { zone: "Europe/Berlin" }).year(300_000),
+    yuga("2024-05-15", { zone: "Europe/Berlin" }).set("year", 300_000),
   ];
 
   describe("Invalid instances", () => {
@@ -581,8 +576,6 @@ export const describeSanity = (
       const expected = { "toJSON()": "null" }[name] ?? invalidAnswers[kind];
 
       for (const invalid of [...invalids(), yuga(Number.NaN, { utc: true })]) {
-        if (name === "utcOffset()" && invalid.$z === "UTC") continue;
-
         expect(invalidAnswerOf(() => call(invalid))).toBe(expected);
       }
     });
@@ -600,8 +593,8 @@ export const describeSanity = (
         expect(invalid.toISOString()).toBe("Invalid Date");
         expect(() => expected.toISOString()).toThrow(RangeError);
         expect(invalid.get()).toBe("Invalid Date");
-        expect(invalid.locale()).toBe("en");
-        expect(invalid.tz()).toBe(invalid.$z ?? Temporal.Now.timeZoneId());
+        expect(invalid.localeName).toBeNull();
+        expect(invalid.timeZoneId).toBeNull();
       }
     });
 
@@ -611,8 +604,8 @@ export const describeSanity = (
       for (const invalid of invalids()) {
         expect(invalid.valueOf()).toBe(expected.valueOf());
         expect((<yuga.Yuga<"conversions">>invalid).unix()).toBe(expected.unix());
-        expect(invalid.daysInMonth()).toBe(expected.daysInMonth());
-        expect(invalid.utcOffset()).toBe(expected.utcOffset());
+        expect(invalid.daysInMonth).toBe(expected.daysInMonth());
+        expect(invalid.offset).toBeNull();
         expect(invalid.isValid()).toBe(expected.isValid());
         expect((<yuga.Yuga<"bounds">>invalid).isSame(invalid)).toBe(expected.isSame(expected));
         expect((<yuga.Yuga<"bounds">>invalid).isBefore(0)).toBe(expected.isBefore(0));
@@ -620,13 +613,6 @@ export const describeSanity = (
         expect((<yuga.Yuga<"diff">>invalid).diff(0, "ms")).toBe(expected.diff(0, "ms"));
         expect(yuga(0).diff(<never>invalid)).toBeNaN();
       }
-    });
-
-    // NOTE: Intentional, `utcOffset()` is `NaN` when invalid in every time zone, UTC included (Day.js's
-    // `utc` plugin gives `0`, `dayjs.utc(null).utcOffset()`).
-    it("should get a NaN offset in UTC when invalid", () => {
-      expect(yuga(null, { utc: true }).utcOffset()).toBeNaN();
-      expect(yuga(null).utc().utcOffset()).toBeNaN();
     });
   });
 

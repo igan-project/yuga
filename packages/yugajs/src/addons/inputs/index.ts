@@ -5,15 +5,6 @@ import { moveParts } from "../../shared/move-parts.js";
 declare module "yugajs" {
   export namespace yuga {
     /**
-     * Values by unit (`set` applies them in the order of the keys). Inside a parsed object `day`
-     * and `d` are the date of the month (`date` and `D` too), as in Day.js.
-     *
-     * NOTE: The week is a key only where `Ids` has `weeks` (`set` reads it there, a parsed object
-     * ignores it). `add` and `subtract` take it in every factory (`AllUnitValues`).
-     */
-    export type UnitValues<Ids extends string = never> = Partial<Record<yuga.Unit.Of<Ids>, number>>;
-
-    /**
      * Values by every unit, the week included: what `add` and `subtract` take (core adds weeks).
      */
     export type AllUnitValues = Partial<Record<yuga.Unit, number>>;
@@ -29,10 +20,9 @@ declare module "yugajs" {
          */
         Input:
           /**
-           * The wall-clock values `[year, month, date, hour, minute, second, millisecond]`, the
-           * same order as the `Date` constructor's arguments (the month is 0-indexed), read in the
-           * instance's time zone. Missing values are the start (`[2024, 4]` is May 1st), `[]` is
-           * now.
+           * The wall-clock values `[year, month, day, hour, minute, second, millisecond]`, months
+           * from 1 (`toArray`), read in the instance's time zone. Missing values are the start
+           * (`[2024, 5]` is May 1st), `[]` is now.
            */
           | readonly number[]
           /**
@@ -48,19 +38,13 @@ declare module "yugajs" {
            */
           | Temporal.PlainDate
           /**
-           * A plain object of values by unit (`{ year: 2024, month: 4, date: 15, hour: 10 }`), read
+           * A plain object of values by unit (`{ year: 2024, month: 5, day: 15, hour: 10 }`), read
            * in the instance's time zone. Missing parts are the start, except that the ones above
            * the greatest unit given are the current ones (`{ hour: 10 }` is today at 10:00). `{}`
            * is now.
            */
           | UnitValues;
         Yuga: {
-          /**
-           * Sets several units in the order of the object's keys (`set({ hour: 1, minute: 2 })`, no
-           * value).
-           */
-          set(unit: yuga.Unit.Of<Ids> | UnitValues<Ids>, value?: number): yuga.Yuga<Ids>;
-
           /**
            * Adds several units in one move, as Temporal and durations do, in whatever order the
            * object names them: the years, quarters and months, then the weeks and days, then the
@@ -80,8 +64,10 @@ declare module "yugajs" {
   }
 }
 
-// NOTE: Typed with `weeks`: the object may hold the week, which is invalid without the addon.
-type Instance = yugaType.Yuga<"setters" | "weeks">;
+/**
+ * A value past `max` is `max`. An infinity stays, it's no date.
+ */
+const cap = (value: number, max: number): number => (value > max && value < Infinity ? max : value);
 
 /**
  * An object added (`sign` -1 subtracts it) in one move, as a duration of it is: the years, quarters
@@ -110,27 +96,14 @@ const addObject = (
     // NOTE: `number - number` is `NaN` for `NaN` and the infinities.
     if (!unit || number - number !== 0) return instance.add(NaN);
 
-    // NOTE: A quarter is three months, and the date spellings are days. Spellings of one unit add
+    // NOTE: A quarter is three months. Spellings of one unit add
     // up (`{ day: 1, days: 1 }` is two days).
-    const part = unit === "q" ? "M" : unit === "D" ? "d" : unit;
+    const part = unit === "q" ? "M" : unit;
 
     parts[part] = (parts[part] ?? 0) + (unit === "q" ? 3 * number : number);
   }
 
   return moveParts(instance, parts, 1);
-};
-
-/**
- * Sets each key of the object in order, on the result of the one before.
- */
-const setEach = (that: Instance, values: yugaType.AllUnitValues): Instance => {
-  // NOTE: A serialized Firestore timestamp (`{ seconds, nanoseconds }`) has no values by unit. `add`
-  // and `subtract` take the two, as amounts they are no timestamp.
-  let chain = "seconds" in values && "nanoseconds" in values ? that.add(NaN) : that;
-
-  for (const key of <yugaType.Unit[]>Object.keys(values)) chain = chain.set(key, values[key]!);
-
-  return chain;
 };
 
 /**
@@ -178,10 +151,10 @@ type Id = "inputs" | "setters";
  * - `Temporal.PlainDate` and `Temporal.PlainDateTime` (any calendar), read in the instance's time
  *   zone. Without the addon they are invalid, `Temporal.ZonedDateTime` and `Temporal.Instant` are
  *   read by core.
- * - Plain objects of values by unit (`{ year: 2024, month: 4 }`), and `set`, `add` and `subtract`
- *   with an object (`add({ months: 1, days: 1 })`, in one move as a duration of it, see `add`). An
- *   object with a key that isn't a unit is invalid (a serialized Firestore timestamp has
- *   `nanoseconds`), Day.js ignores the key.
+ * - Plain objects of values by unit (`{ year: 2024, month: 5 }`), and `add` and `subtract` with an
+ *   object (`add({ months: 1, days: 1 })`, in one move as a duration of it, see `add`). An object
+ *   with a key that isn't a unit is invalid (a serialized Firestore timestamp has `nanoseconds`),
+ *   Day.js ignores the key.
  *
  * NOTE: Years 0-99 stay as written (`[50, 0, 1]` is the year 50), Day.js reads them as 1950, the
  * same as the `Date` constructor. A single value (`[2024]`) is January 1st of the year, the same as
@@ -190,9 +163,9 @@ type Id = "inputs" | "setters";
  * NOTE: Plain objects only, the same as Day.js (the handlers of `Object`): `Temporal` values, dates
  * and instances aren't.
  *
- * NOTE: Inside a parsed object `day` is the date of the month, while `set({ day })` is the weekday,
- * the same as Day.js. Years 0-99 stay as written, Day.js reads them as 19xx (but `year: 0` is the
- * current year, also the same).
+ * NOTE: The keys are `toObject`'s: `day` is the day of the month and months are from 1. A month or
+ * day past the end is the last one (`{ month: 1, day: 32 }` is January 31st), as `set` constrains
+ * it, below 1 is invalid. Arrays the same.
  */
 export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefined, Id>(
   (_, Class, factory) => {
@@ -217,9 +190,16 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
         if (!parsable.length) return factory.$.parse({ ...config, parsable: undefined }, timeZone);
 
         // NOTE: Missing values are the start, a value that is there but `undefined` is invalid.
-        const wall = [0, 0, 1, 0, 0, 0, 0].map((start, index) =>
+        const wall = [0, 1, 1, 0, 0, 0, 0].map((start, index) =>
           index < parsable.length ? <number>parsable[index] : start
         );
+
+        // NOTE: A month or day below 1 is none, as Temporal's. Months are from 0 inside.
+        if (wall[1]! < 1 || wall[2]! < 1) return NaN;
+
+        // NOTE: Past the end is the last one, as `set` constrains it.
+        wall[1] = cap(wall[1]!, 12) - 1;
+        wall[2] = cap(wall[2]!, factory.$.daysInMonth(wall[0]!, wall[1]));
 
         return factory.$.fromWall(wall, timeZone);
       },
@@ -252,32 +232,43 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
         if ("seconds" in parsable && "nanoseconds" in parsable) return NaN;
 
         for (const key of keys) {
-          // NOTE: `day` and `d` are the date inside objects (Day.js renames `date` to `day`).
           const unit = factory.$.unit(key);
+          const value = (<Record<string, number | undefined>>parsable)[key];
 
-          if (unit) values[unit === "d" ? "D" : unit] = (<Record<string, number>>parsable)[key];
           // NOTE: An object with another key is from somewhere else (a serialized Firestore
-          // timestamp), reading a part of it would be a wrong date. Day.js ignores the key.
-          else if ((<Record<string, number | undefined>>parsable)[key] !== undefined) return NaN;
+          // timestamp), reading a part of it would be a wrong date. A week or a quarter doesn't
+          // name a date. `NaN` is no value (the fields of an invalid date).
+          if (value !== value) return NaN;
+          if (unit && unit !== "w" && unit !== "q") values[unit] = <number>value;
+          else if (value !== undefined) return NaN;
         }
 
         // NOTE: The same quirks as Day.js: the current values come from the instance's time zone, and
-        // falsy values are missing (`year: 0` is the current year), the date and month depend on each
+        // falsy values are missing (`year: 0` is the current year), the day and month depend on each
         // other. The values are ISO's, the current ones too (the ISO date in another calendar, see
         // `yugajs/addons/chronology`).
         const now = (): number[] => factory.$.isoWallOf(Class.create(Date.now(), timeZone));
-        const { y: year, M: month, D: day } = values;
+        const { y: year, M: month, d: day } = values;
+
+        // NOTE: A month or day below 1 is none, as Temporal's.
+        if (month! < 1 || day! < 1) return NaN;
+
         // NOTE: Past 999 they carry into the larger fields, as the others. A fraction is dropped.
         const finer = Math.trunc(values["us"] || 0) * 1e3 + Math.trunc(values["ns"] || 0);
         const carry = Math.floor(finer / 1e6);
 
         (<{ $n?: number }>config).$n = finer - carry * 1e6;
 
+        // NOTE: A month or day past the end is the last one, as `set` constrains it.
+        const Y = year || now()[0]!;
+        const M = month! >= 1 ? cap(month!, 12) - 1 : !year && !day ? now()[1]! : 0;
+        const D = day || (!year && !(month! >= 1) ? now()[2]! : 1);
+
         return factory.$.fromWall(
           [
-            year || now()[0]!,
-            month! >= 0 ? month! : !year && !day ? now()[1]! : 0,
-            day || (!year && !(month! >= 0) ? now()[2]! : 1),
+            Y,
+            M,
+            cap(D, factory.$.daysInMonth(Y, M)),
             values["h"] || 0,
             values["m"] || 0,
             values["s"] || 0,
@@ -290,10 +281,6 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
       // NOTE: `values &&`: `null` has no constructor either, core reads it as a number.
       add: (instance, values: yugaType.AllUnitValues, sign) =>
         values && addObject(instance, factory, values, sign),
-      // NOTE: A handler rather than a wrapper of `Yuga.prototype.set`: a `set` of a unit (and every
-      // unit setter) doesn't pay for objects, and the order addons are installed in can't matter.
-      set: (instance, values: yugaType.AllUnitValues) =>
-        values && setEach(<Instance>instance, values),
     });
   },
   [setters]

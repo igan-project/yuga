@@ -174,8 +174,8 @@ describe("isToday, isTomorrow, isYesterday", () => {
     const instance = yuga.tz("2024-05-15 10:00", "Asia/Tokyo").locale("fr");
 
     expect(instance.isToday()).toBe(true);
-    expect(instance.tz()).toBe("Asia/Tokyo");
-    expect(instance.locale()).toBe("fr");
+    expect(instance.timeZoneId).toBe("Asia/Tokyo");
+    expect(instance.localeName).toBe("fr");
 
     const invalid = yuga("invalid");
 

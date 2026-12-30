@@ -51,26 +51,12 @@ declare module "yugajs" {
        * keep it.
        */
       export type Temporal = "$T";
-
-      /**
-       * The week of the year, a getter only `yugajs/addons/weeks` adds (`undefined` without it).
-       */
-      export type Week = "w";
-
-      export type Values = Record<Exclude<Unit.Short, Week>, number>;
-
-      export type Accessors = Record<Exclude<Unit.Long, "week">, () => number>;
     }
 
     /**
-     * The members of an instance that aren't public API: the short getters (`y M D h m s ms d q`,
-     * and `w` with `yugajs/addons/weeks`, fast reads of the unit fields) and the state (`$e $z $l
-     * $k $T`, `$v`, the marker). Core and addons read them, apps shouldn't. They aren't on
-     * `yuga.Yuga`: an addon (or an app) opts in with `import type {} from
-     * "yugajs/declarations/internal"`.
-     *
-     * NOTE: `D` (date) references the month date, while `d` (day) references the weekday (0 is
-     * Sunday). `M` is 0-indexed. All of them are `NaN` when invalid.
+     * The members of an instance that aren't public API: the state (`$e $n $z $l $k $T`, `$v`, the
+     * marker). Core and addons read them, apps shouldn't. They aren't on `yuga.Yuga`: an addon (or
+     * an app) opts in with `import type {} from "yugajs/declarations/internal"`.
      */
     export interface Internals extends Readonly<
       Record<Fields.Marker, true> &
@@ -80,12 +66,7 @@ declare module "yugajs" {
         Record<Fields.Locale, string> &
         Record<Fields.Chronology, string> &
         Record<Fields.Temporal, globalThis.Temporal.ZonedDateTime | null> &
-        Record<Fields.Valid, boolean> &
-        Fields.Values &
-        Partial<Record<Fields.Week, number>>
+        Record<Fields.Valid, boolean>
     > {}
-
-    // NOTE: The long unit methods only, the rest of `Internals` is hidden from the public type.
-    export interface Fields<Ids extends string = never> extends Readonly<Fields.Accessors> {}
   }
 }

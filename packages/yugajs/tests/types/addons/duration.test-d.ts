@@ -42,14 +42,14 @@ if (factory.isDuration(value)) {
 
 export const parts: number[] = [
   other.get("hours"),
-  other.milliseconds(),
-  other.seconds(),
-  other.minutes(),
-  other.hours(),
-  other.days(),
-  other.weeks(),
-  other.months(),
-  other.years(),
+  other.milliseconds,
+  other.seconds,
+  other.minutes,
+  other.hours,
+  other.days,
+  other.weeks,
+  other.months,
+  other.years,
 ];
 export const totals: number[] = [
   other.as("hours"),
@@ -78,7 +78,7 @@ export const derived: yuga.Duration<"duration" | "locales">[] = [
   other.locale(factory.locale()),
   other.clone(),
 ];
-export const strings: string[] = [
+export const strings: (string | null)[] = [
   other.format(),
   other.format("HH:mm:ss"),
   other.toISOString(),
@@ -86,7 +86,7 @@ export const strings: string[] = [
   other.humanize(true),
   other.humanize({ withSuffix: true, numeric: "always", round: false }),
   other.humanize({}),
-  other.locale(),
+  other.localeName,
 ];
 export const json: string | null = other.toJSON();
 export const asTemporal: Temporal.Duration | null = other.toTemporal();
@@ -142,9 +142,9 @@ export const leftOut: Exclude<yuga.Unit, yuga.DurationUnit>[] = [
 ];
 export const taken = [
   factory.duration({ quarters: 1, D: 1 }),
-  factory.duration(1, "q").add(1, "date").subtract(1, "quarter"),
+  factory.duration(1, "q").add(1, "day").subtract(1, "quarter"),
 ];
-export const counted: number = other.as("quarter") + other.get("date");
+export const counted: number = other.as("quarter") + other.get("day");
 
 // @ts-expect-error a duration has no quarter part (`NaN` at runtime)
 other.get("quarter");
@@ -201,7 +201,7 @@ test("addons/duration types, setters are not installed with duration", () => {
 
   expectTypeOf(alone).not.toHaveProperty("set");
   // @ts-expect-error `month` only reads without `yugajs/addons/setters`
-  alone.month(3);
+  alone.set("month", 4);
   expectTypeOf(both).toHaveProperty("set");
-  expectTypeOf(both.month(3).month()).toBeNumber();
+  expectTypeOf(both.set("month", 4).month).toBeNumber();
 });

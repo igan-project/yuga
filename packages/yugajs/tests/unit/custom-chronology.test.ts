@@ -230,15 +230,15 @@ describe("customChronology", () => {
       expect(at("2024-08-12").format("YYYY-MM-DD MMMM MMM")).toBe("2024-08-15 Period 8 P8");
       expect(at("2024-08-12").format("D MMMM")).toBe("15 Period 8");
       expect(at("2024-08-12").format("N NNNN yyyy")).toBe("Fiscal Year Fiscal Year 0024");
-      expect([at("2024-08-12").year(), at("2024-08-12").month(), at("2024-08-12").date()]).toEqual([
-        2024, 7, 15,
+      expect([at("2024-08-12").year, at("2024-08-12").month, at("2024-08-12").day]).toEqual([
+        2024, 8, 15,
       ]);
       // NOTE: The 53rd week of 2025 is in its last month, and the year starts before ISO's.
       expect(at("2024-12-30").format("YYYY-MM-DD")).toBe("2025-01-01");
       expect(at("2025-12-30").format("YYYY-MM-DD MMMM")).toBe("2025-12-37 Period 12");
       expect(at("2026-01-05").format("YYYY-MM-DD")).toBe("2026-01-01");
-      expect(at("2024-08-12").monthCode()).toBe("P8");
-      expect(at("2024-08-12").chronology()).toBe("fiscal-445");
+      expect(at("2024-08-12").monthCode).toBe("P8");
+      expect(at("2024-08-12").calendarId).toBe("fiscal-445");
     });
 
     it("should diff in milliseconds without a unit", () => {
@@ -248,7 +248,7 @@ describe("customChronology", () => {
     it("should keep the time, the day of the week and the ISO views", () => {
       const date = at("2024-08-12T10:20:30");
 
-      expect([date.hour(), date.minute(), date.day()]).toEqual([10, 20, 1]);
+      expect([date.hour, date.minute, date.dayOfWeek]).toEqual([10, 20, 1]);
       expect(date.format()).toBe(make("2024-08-12T10:20:30", zone, "iso8601").format());
       expect(date.chronology("iso8601").format("YYYY-MM-DD")).toBe("2024-08-12");
     });
@@ -260,7 +260,7 @@ describe("customChronology", () => {
         zone,
       });
 
-      expect(parsed.chronology()).toBe("fiscal-445");
+      expect(parsed.calendarId).toBe("fiscal-445");
       expect(parsed.format("YYYY-MM-DD HH:mm")).toBe("2024-08-15 10:20");
       expect(parsed.chronology("iso8601").format("YYYY-MM-DD HH:mm")).toBe("2024-08-12 10:20");
       // NOTE: A day past the month's end carries over (non-strict), month 3 has 35.
@@ -351,27 +351,29 @@ describe("customChronology", () => {
     it("should set the year, month and date", () => {
       const date = at("2024-08-12T10:20:30");
 
-      expect(date.month(0).format("YYYY-MM-DD HH:mm")).toBe("2024-01-15 10:20");
-      expect(date.month(0).chronology("iso8601").format("YYYY-MM-DD")).toBe("2024-01-15");
-      expect(date.date(1).chronology("iso8601").format("YYYY-MM-DD")).toBe("2024-07-29");
-      expect(date.year(2025).chronology("iso8601").format("YYYY-MM-DD")).toBe("2025-08-11");
-      expect(date.date(40).format("YYYY-MM-DD")).toBe("2024-09-12");
-      expect(date.date(40).chronology("iso8601").format("YYYY-MM-DD")).toBe("2024-09-06");
-      expect(date.month(12).format("YYYY-MM-DD")).toBe("2025-01-15");
-      expect(date.month(-1).format("YYYY-MM-DD")).toBe("2023-12-15");
-      expect(date.set("month", 2).format("YYYY-MM-DD")).toBe("2024-03-15");
-      expect(date.month(NaN).isValid()).toBe(false);
+      expect(date.set("month", 1).format("YYYY-MM-DD HH:mm")).toBe("2024-01-15 10:20");
+      expect(date.set("month", 1).chronology("iso8601").format("YYYY-MM-DD")).toBe("2024-01-15");
+      expect(date.set("day", 1).chronology("iso8601").format("YYYY-MM-DD")).toBe("2024-07-29");
+      expect(date.set("year", 2025).chronology("iso8601").format("YYYY-MM-DD")).toBe("2025-08-11");
+      // NOTE: As Temporal's `with`, a value past the end is the last and one below 1 is invalid.
+      expect(date.set("day", 40).format("YYYY-MM-DD")).toBe(`2024-08-${date.daysInMonth}`);
+      expect(+date.set("day", 40).startOf("day")).toBe(+date.endOf("month").startOf("day"));
+      expect(date.set("day", 40, { overflow: "reject" }).isValid()).toBe(false);
+      expect(date.set("month", 13).format("YYYY-MM-DD")).toBe("2024-12-15");
+      expect(date.set("month", 0).isValid()).toBe(false);
+      expect(date.set("month", 3).format("YYYY-MM-DD")).toBe("2024-03-15");
+      expect(date.set("month", NaN + 1).isValid()).toBe(false);
     });
 
     it("should have the days in a month, the day of the year and leap years", () => {
-      expect([1, 2, 3, 4].map((month) => at(`2024-0${month}-01`).daysInMonth())).toEqual([
+      expect([1, 2, 3, 4].map((month) => at(`2024-0${month}-01`).daysInMonth)).toEqual([
         28, 28, 35, 28,
       ]);
-      expect(at("2025-12-30").daysInMonth()).toBe(42);
-      expect(at("2024-08-12").dayOfYear()).toBe(225);
-      expect(at("2025-01-05").dayOfYear()).toBe(7);
-      expect(at("2025-12-30").dayOfYear()).toBe(366);
-      expect(at("2024-08-12").dayOfYear(1).chronology("iso8601").format("YYYY-MM-DD")).toBe(
+      expect(at("2025-12-30").daysInMonth).toBe(42);
+      expect(at("2024-08-12").dayOfYear).toBe(225);
+      expect(at("2025-01-05").dayOfYear).toBe(7);
+      expect(at("2025-12-30").dayOfYear).toBe(366);
+      expect(at("2024-08-12").set("dayOfYear", 1).chronology("iso8601").format("YYYY-MM-DD")).toBe(
         "2024-01-01"
       );
       expect(at("2025-01-05").isLeapYear()).toBe(true);
@@ -390,12 +392,12 @@ describe("customChronology", () => {
       expect(factory.chronology()).toBe("fiscal-445");
       expect(yuga.chronology()).toBe("iso8601");
       expect(
-        zone ? factory.tz("2024-08-12", zone).chronology() : factory("2024-08-12").chronology()
+        zone ? factory.tz("2024-08-12", zone).calendarId : factory("2024-08-12").calendarId
       ).toBe("fiscal-445");
       expect(
         (zone ? factory.tz("2024-08-12", zone) : factory("2024-08-12")).format("YYYY-MM-DD")
       ).toBe("2024-08-15");
-      expect(yuga("2024-08-12").chronology()).toBe("iso8601");
+      expect(yuga("2024-08-12").calendarId).toBe("iso8601");
     });
   });
 
@@ -404,11 +406,11 @@ describe("customChronology", () => {
       const date = make("2024-08-12", undefined, "fiscal-nan");
 
       expect(date.isValid()).toBe(true);
-      expect(date.month(3).isValid()).toBe(false);
+      expect(date.set("month", 4).isValid()).toBe(false);
       expect(date.add(1, "year").isValid()).toBe(false);
       expect(date.startOf("month").isValid()).toBe(false);
       expect(date.endOf("month").isValid()).toBe(false);
-      expect(date.dayOfYear()).toBeNaN();
+      expect(date.dayOfYear).toBeNaN();
       expect(date.isLeapYear()).toBe(false);
       expect(date.endOf("day").isValid()).toBe(true);
       expect(
@@ -433,7 +435,7 @@ describe("customChronology", () => {
       const date = make("2024-08-12", undefined, "fiscal-names");
 
       expect(date.format("MMMM MMM N NNNN")).toBe("8 8  ");
-      expect(date.monthCode()).toBe("M08");
+      expect(date.monthCode).toBe("M08");
       expect(date.format("yyyy")).toBe("2024");
     });
 
@@ -441,9 +443,9 @@ describe("customChronology", () => {
       for (const id of ["fiscal-incomplete", "never-registered", "", "isPrototypeOf"]) {
         const date = yuga("2024-08-12").chronology(<"fiscal-445">id);
 
-        expect(date.chronology()).toBe("iso8601");
+        expect(date.calendarId).toBe("iso8601");
         expect(date.format("YYYY-MM-DD")).toBe("2024-08-12");
-        expect(yuga("2024-08-12", { chronology: <"fiscal-445">id }).chronology()).toBe("iso8601");
+        expect(yuga("2024-08-12", { chronology: <"fiscal-445">id }).calendarId).toBe("iso8601");
         expect(yuga.chronology(<"fiscal-445">id)).toBe(yuga);
       }
     });
@@ -454,15 +456,15 @@ describe("customChronology", () => {
     it("should read Persian dates the same", () => {
       const persian = yuga.utc("2024-03-20T10:20:30").chronology("persian");
 
-      expect([persian.year(), persian.month(), persian.date(), persian.daysInMonth()]).toEqual([
-        1403, 0, 1, 31,
+      expect([persian.year, persian.month, persian.day, persian.daysInMonth]).toEqual([
+        1403, 1, 1, 31,
       ]);
       expect(persian.format("D MMMM YYYY N")).toBe("1 Farvardin 1403 AP");
       expect(persian.add(1, "month").format("YYYY-MM-DD")).toBe("1403-02-01");
       expect(persian.endOf("year").format("YYYY-MM-DD HH:mm:ss")).toBe("1403-12-30 23:59:59");
       expect(persian.startOf("month").toISOString()).toBe("2024-03-20T00:00:00.000Z");
-      expect(persian.date(30).toISOString()).toBe("2024-04-18T10:20:30.000Z");
-      expect(persian.dayOfYear()).toBe(1);
+      expect(persian.set("day", 30).toISOString()).toBe("2024-04-18T10:20:30.000Z");
+      expect(persian.dayOfYear).toBe(1);
       expect(persian.isLeapYear()).toBe(true);
       expect(persian.format("yyyy")).toBe("1403");
     });
@@ -471,7 +473,7 @@ describe("customChronology", () => {
       expect(yuga("2024-03-20", { chronology: "hebrew", utc: true }).format("YYYY MMMM D")).toBe(
         "5784 Adar II 10"
       );
-      expect(yuga.utc("2024-02-20").chronology("hebrew").monthCode()).toBe("M05L");
+      expect(yuga.utc("2024-02-20").chronology("hebrew").monthCode).toBe("M05L");
       expect(yuga.utc("2024-03-20").chronology("islamic-umalqura").format("YYYY-MM-DD")).toBe(
         "1445-09-10"
       );
@@ -483,21 +485,18 @@ describe("customChronology", () => {
     it("should keep the id lowercase and ignore a non-string id", () => {
       const date = yuga.utc("2024-03-20");
 
-      expect(date.chronology("FISCAL-445" as never).chronology()).toBe("fiscal-445");
-      expect(
-        date
-          .chronology("hebrew")
-          .chronology(["fiscal-445"] as never)
-          .chronology()
-      ).toBe("hebrew");
+      expect(date.chronology("FISCAL-445" as never).calendarId).toBe("fiscal-445");
+      expect(date.chronology("hebrew").chronology(["fiscal-445"] as never).calendarId).toBe(
+        "hebrew"
+      );
       const start = date.chronology("FISCAL-445" as never);
       const end = date.add(2, "day").chronology("fiscal-445");
       const range = yuga.interval({ start, end });
 
       // NOTE: The same calendar, so the end is kept as it is, not moved into the start's.
       expect(start.$k).toBe(end.$k);
-      expect(range.start.chronology()).toBe("fiscal-445");
-      expect(range.end.chronology()).toBe("fiscal-445");
+      expect(range.start.calendarId).toBe("fiscal-445");
+      expect(range.end.calendarId).toBe("fiscal-445");
       expect(range.end.$e).toBe(end.$e);
     });
 
@@ -516,11 +515,10 @@ describe("customChronology", () => {
         yuga
           .utc("2024-03-20")
           .chronology("hebrew")
-          .chronology("nope" as never)
-          .chronology()
+          .chronology("nope" as never).calendarId
       ).toBe("hebrew");
-      expect(yuga.utc("2024-03-20").daysInMonth()).toBe(31);
-      expect(yuga.utc("2024-03-20").dayOfYear()).toBe(80);
+      expect(yuga.utc("2024-03-20").daysInMonth).toBe(31);
+      expect(yuga.utc("2024-03-20").dayOfYear).toBe(80);
       expect(yuga.utc("2024-03-20").isLeapYear()).toBe(true);
     });
   });
@@ -641,14 +639,14 @@ describe("customChronology installed with others", () => {
 
     expect(date.chronology("fiscal-445").format("YYYY-MM-DD MMMM")).toBe("2024-08-15 Period 8");
     expect(date.chronology("fiscal-445").add(1, "month").format("MM-DD")).toBe("09-15");
-    expect(date.chronology("persian").year()).toBe(1403);
+    expect(date.chronology("persian").year).toBe(1403);
     expect(date.format("YYYY-MM-DD MMMM")).toBe("2024-08-12 August");
 
     const taxYear = lib.periods("2024-08-12T03:00", { year: "08-01" }, { zone: "UTC" });
 
-    expect(taxYear.year()).toBe(2025);
+    expect(taxYear.year).toBe(2025);
     expect(taxYear.format("MMMM")).toBe("August");
-    expect(taxYear.withoutPeriods().year()).toBe(2024);
+    expect(taxYear.withoutPeriods().year).toBe(2024);
   });
 
   it.each([
@@ -665,12 +663,12 @@ describe("customChronology installed with others", () => {
       expect(lib(taxYear, { chronology: "persian" }).isValid()).toBe(false);
       expect(lib(taxYear, { chronology: "fiscal-445" }).isValid()).toBe(false);
       expect(lib(taxYear, { chronology: "fiscal-445" }).format()).toBe("Invalid Date");
-      expect(lib(taxYear, { chronology: "fiscal-445" }).year()).toBeNaN();
+      expect(lib(taxYear, { chronology: "fiscal-445" }).year).toBeNaN();
       // NOTE: An instance in the ISO or a custom calendar is fine.
       expect(lib(plain, { chronology: "fiscal-445" }).format("YYYY-MM-DD")).toBe("2024-08-15");
-      expect(
-        lib(plain.chronology(<never>"fiscal-445"), { chronology: "fiscal-445" }).isValid()
-      ).toBe(true);
+      expect(lib(plain.chronology("fiscal-445"), { chronology: "fiscal-445" }).isValid()).toBe(
+        true
+      );
     }
   );
 
@@ -679,7 +677,7 @@ describe("customChronology installed with others", () => {
     const date = lib("2024-08-12", { zone: "UTC" });
 
     expect(date.chronology("fiscal-445").format("YYYY-MM-DD")).toBe("2024-08-15");
-    expect(lib.periods("2024-08-12", { year: "08-01" }, { zone: "UTC" }).year()).toBe(2025);
+    expect(lib.periods("2024-08-12", { year: "08-01" }, { zone: "UTC" }).year).toBe(2025);
   });
 
   it("should register calendars for every factory that has the addon, and only for those", () => {
@@ -694,7 +692,7 @@ describe("customChronology installed with others", () => {
     expect(later("2024-08-12", { zone: "UTC" }).chronology("shared-445").format("YYYY-MM-DD")).toBe(
       "2024-08-15"
     );
-    expect(other("2024-08-12", { zone: "UTC" }).chronology("shared-445").chronology()).toBe(
+    expect(other("2024-08-12", { zone: "UTC" }).chronology("shared-445").calendarId).toBe(
       "iso8601"
     );
     expect(custom.chronology("shared-445").chronology()).toBe("shared-445");
@@ -725,9 +723,9 @@ describe("customChronology installed with others", () => {
     });
     const date = lib("2024-08-12", { zone: "UTC" });
 
-    expect(date.chronology(<never>"refused-missing").chronology()).toBe("iso8601");
-    expect(date.chronology(<never>"refused-null").chronology()).toBe("iso8601");
-    expect(date.chronology(<never>"refused-number").chronology()).toBe("iso8601");
+    expect(date.chronology(<never>"refused-missing").calendarId).toBe("iso8601");
+    expect(date.chronology(<never>"refused-null").calendarId).toBe("iso8601");
+    expect(date.chronology(<never>"refused-number").calendarId).toBe("iso8601");
     expect(date.chronology("gregory").format("MMMM")).toBe("August");
     expect(date.chronology("iso8601").format("MMMM")).toBe("August");
   });
@@ -737,7 +735,7 @@ describe("customChronology installed with others", () => {
     const date = lib("2024-08-12", { zone: "UTC" });
 
     expect(date.chronology(<never>"mixed-id").format("MMMM")).toBe("Period 8");
-    expect(date.chronology(<never>"MIXED-ID").chronology()).toBe("mixed-id");
+    expect(date.chronology(<never>"MIXED-ID").calendarId).toBe("mixed-id");
     expect(date.chronology(<never>"MiXeD-Id").format("MMMM")).toBe("Period 8");
   });
 
@@ -776,7 +774,7 @@ describe("customChronology installed with others", () => {
       const date = lib("2024-08-12", { zone: "UTC" });
 
       expect(date.chronology("persian").format("MMMM MMM D MMMM")).toBe("Period 8 P8 15 Period 8");
-      expect(date.chronology("persian").year()).toBe(2024);
+      expect(date.chronology("persian").year).toBe(2024);
       // NOTE: Arithmetic built-ins (Coptic) too.
       expect(date.chronology("coptic").format("MMMM")).toBe("Period 8");
     }
@@ -786,16 +784,14 @@ describe("customChronology installed with others", () => {
     const lib = await isolated({ thirteen });
 
     for (let day = 0; day < 364; day += 14) {
-      const month = lib(base * 864e5 + day * 864e5, { zone: "UTC" }).chronology(<never>"thirteen");
+      const month = lib(base * 864e5 + day * 864e5, { zone: "UTC" }).chronology("thirteen");
 
       expect(month.format("MMMM MMM")).not.toContain("undefined");
     }
 
-    expect(
-      lib("2024-12-20", { zone: "UTC" })
-        .chronology(<never>"thirteen")
-        .format("M MMMM")
-    ).toBe("13 13");
+    expect(lib("2024-12-20", { zone: "UTC" }).chronology("thirteen").format("M MMMM")).toBe(
+      "13 13"
+    );
   });
 });
 
@@ -807,12 +803,12 @@ describe("customChronology edge cases", () => {
 
     const later = date.chronology("fiscal-late");
 
-    expect(later.year()).toBe(2024);
+    expect(later.year).toBe(2024);
     late.fail = true;
     expect(later.startOf("month").isValid()).toBe(false);
     expect(later.format("N yyyy")).toBe(" 0NaN");
     late.fail = false;
-    expect(Number.isNaN(count.daysInMonth())).toBe(true);
+    expect(Number.isNaN(count.daysInMonth)).toBe(true);
     expect(count.diff(count.add(1, "year"), "month")).toBeNaN();
     expect(bare.format("MMMM MMM N")).toBe("8 8 ");
     expect(
@@ -827,10 +823,10 @@ describe("customChronology edge cases", () => {
     const invalid = yuga(NaN).chronology("fiscal-445");
 
     expect(invalid.isValid()).toBe(false);
-    expect(invalid.year()).toBeNaN();
-    expect(invalid.daysInMonth()).toBeNaN();
-    expect(invalid.dayOfYear()).toBeNaN();
-    expect(invalid.monthCode()).toBe("");
+    expect(invalid.year).toBeNaN();
+    expect(invalid.daysInMonth).toBeNaN();
+    expect(invalid.dayOfYear).toBeNaN();
+    expect(invalid.monthCode).toBeNull();
     expect(invalid.format("N yyyy MMMM")).toBe("Invalid Date");
     expect(invalid.startOf("month").isValid()).toBe(false);
     expect(invalid.endOf("year").isValid()).toBe(false);
@@ -838,7 +834,7 @@ describe("customChronology edge cases", () => {
     expect(invalid.isLeapYear()).toBe(false);
   });
 
-  it("should add a fraction as days after the whole months, set truncates the landing", () => {
+  it("should add a fraction as days after the whole months, set rejects one", () => {
     const own = yuga.utc("2024-08-12").chronology("fiscal-445");
 
     for (const value of [0.5, -0.5, 1.5, -2.9])
@@ -854,9 +850,9 @@ describe("customChronology edge cases", () => {
         expect(+own.add(value, unit)).toBe(+moved + Math.round((amount - whole) * days * 864e5));
       }
 
-    expect(own.set("month", own.month() + 0.5).month()).toBe(own.month());
-    expect(own.set("month", own.month() - 0.5).month() - own.month()).toBe(-1);
-    expect(own.set("year", own.year() - 0.5).year() - own.year()).toBe(-1);
+    // NOTE: As `with`, a value that isn't an integer is invalid.
+    expect(own.set("month", own.month + 0.5).isValid()).toBe(false);
+    expect(own.set("year", own.year - 0.5).isValid()).toBe(false);
   });
 });
 
@@ -881,14 +877,14 @@ describe("customChronology registrations and years", () => {
   });
 
   it("should write the sign of a negative era year apart from its digits", () => {
-    const date = utc("2024-08-12").chronology(<never>"fiscal-neg");
+    const date = utc("2024-08-12").chronology("fiscal-neg");
 
     expect(date.format("yyyy")).toBe("-0005");
     expect(date.format("YYYY N")).toBe("2024 Fiscal Year");
   });
 
   it("should count years of 10 months", () => {
-    const date = utc("2024-08-12").chronology(<never>"decimal");
+    const date = utc("2024-08-12").chronology("decimal");
 
     expect(date.add(1, "year").diff(date, "year")).toBe(1);
     expect(date.add(10, "month").diff(date, "years")).toBe(1);
@@ -908,16 +904,14 @@ describe("customChronology registrations and years", () => {
       ["decimal", 10],
       ["thirteen", 13],
     ] as const) {
-      const date = utc("2024-01-01")
-        .chronology(<never>id)
-        .month(months - 1);
+      const date = utc("2024-01-01").chronology(id).set("month", months);
       const end = date.endOf("quarter");
 
       expect(date.format("YYYY-MM-DD Q")).toBe(`2024-${months}-01 4`);
-      expect(date.quarter()).toBe(4);
+      expect(date.quarter).toBe(4);
       expect(date.startOf("quarter").format("YYYY-MM-DD")).toBe("2024-10-01");
-      expect(end.year()).toBe(2024);
-      expect(end.month()).toBe(months - 1);
+      expect(end.year).toBe(2024);
+      expect(end.month - 1).toBe(months - 1);
       expect(end.toISOString()).toBe(date.endOf("year").toISOString());
       expect(end.startOf("quarter").toISOString()).toBe(date.startOf("quarter").toISOString());
       expect(end.add(1).startOf("quarter").format("YYYY-MM-DD Q")).toBe("2025-01-01 1");
@@ -925,27 +919,23 @@ describe("customChronology registrations and years", () => {
   });
 
   it("should count years of 13 months", () => {
-    const date = utc("2024-01-01").chronology(<never>"thirteen");
+    const date = utc("2024-01-01").chronology("thirteen");
 
     expect(date.add(12, "month").diff(date, "year")).toBe(0);
-    expect(date.add(12, "month").year()).toBe(2024);
+    expect(date.add(12, "month").year).toBe(2024);
     expect(date.add(13, "month").diff(date, "year")).toBe(1);
     expect(date.add(1, "year").diff(date, "year")).toBe(1);
   });
 
   it("should keep the other counts of the year difference", () => {
-    const date = utc("2024-08-12").chronology(<never>"decimal");
+    const date = utc("2024-08-12").chronology("decimal");
 
     // NOTE: The exact one counts ISO years, a plain or invalid other is read, an invalid
     // instance is `NaN`.
     expect(date.add(1, "year").diff(date, "year", { exact: true })).toBeLessThan(1);
     expect(date.diff("2023-08-12", "year")).toBeGreaterThanOrEqual(0);
     expect(date.diff(NaN, "year")).toBeNaN();
-    expect(
-      yuga(NaN)
-        .chronology(<never>"decimal")
-        .diff(date, "year")
-    ).toBeNaN();
+    expect(yuga(NaN).chronology("decimal").diff(date, "year")).toBeNaN();
     expect(utc("2025-08-12").diff(utc("2024-08-12"), "year")).toBe(1);
   });
 });
@@ -1014,13 +1004,13 @@ describe("customChronology years of a lunisolar calendar", () => {
 
     return utc(`${iso.year}-${pad(iso.month)}-${pad(iso.day)}`).chronology(<never>id);
   };
-  const fields = (date: ReturnType<typeof at>) => [date.year(), date.month() + 1, date.date()];
+  const fields = (date: ReturnType<typeof at>) => [date.year, date.month, date.day];
 
   it("should keep the month by its code when adding years", () => {
     // NOTE: Month 7 (M06) of the leap year 2024, the same month is 6 in 2025.
     const date = at("lunar-code", 2024, 7, 15);
 
-    expect(date.monthCode()).toBe("M06");
+    expect(date.monthCode).toBe("M06");
     expect(fields(date.add(1, "year"))).toEqual([2025, 6, 15]);
     expect(fields(date.add(2, "year"))).toEqual([2026, 7, 15]);
     expect(fields(date.add(-1, "year"))).toEqual([2023, 6, 15]);
@@ -1029,7 +1019,7 @@ describe("customChronology years of a lunisolar calendar", () => {
   it("should constrain a leap month the year lacks to its base month", () => {
     const date = at("lunar-code", 2024, 6, 15);
 
-    expect(date.monthCode()).toBe("M05L");
+    expect(date.monthCode).toBe("M05L");
     expect(fields(date.add(1, "year"))).toEqual([2025, 5, 15]);
     expect(fields(date.add(2, "year"))).toEqual([2026, 6, 15]);
   });
@@ -1045,7 +1035,7 @@ describe("customChronology years of a lunisolar calendar", () => {
     // NOTE: M12 is month 12 of 2023, and month 13 (after the leap month) of the leap year 2024.
     const date = at("lunar-code", 2023, 12, 15);
 
-    expect(date.monthCode()).toBe("M12");
+    expect(date.monthCode).toBe("M12");
     expect(fields(date.add(1, "year"))).toEqual([2024, 13, 15]);
     expect(fields(at("lunar-code", 2024, 13, 15).add(-1, "year"))).toEqual([2023, 12, 15]);
   });
@@ -1125,11 +1115,7 @@ describe("customChronology hardening", () => {
         .chronology(<never>"Persian")
         .format("YYYY-MM-DD")
     ).toBe("2024-08-15");
-    expect(
-      own("2024-08-12", { zone: "UTC" })
-        .chronology(<never>"persian")
-        .year()
-    ).toBe(2024);
+    expect(own("2024-08-12", { zone: "UTC" }).chronology("persian").year).toBe(2024);
   });
 
   it("should count years near the end of the range", () => {
@@ -1239,19 +1225,19 @@ describe("customChronology guards of what a calendar returns", () => {
     for (const [month, day] of notIso) {
       const date = of("2024-08-12", `iso-${month}-${day}`);
 
-      expect(date.month(3).isValid()).toBe(false);
+      expect(date.set("month", 4).isValid()).toBe(false);
       // NOTE: A fractional date is set by its wall clock, not by moving the epoch.
-      expect(date.date(15.5).isValid()).toBe(false);
+      expect(date.set("day", 15.5).isValid()).toBe(false);
       expect(date.add(1, "month").isValid()).toBe(false);
       expect(date.add(1, "year").isValid()).toBe(false);
       expect(date.startOf("month").isValid()).toBe(false);
       expect(date.endOf("year").isValid()).toBe(false);
-      expect(date.dayOfYear()).toBeNaN();
+      expect(date.dayOfYear).toBeNaN();
     }
 
     const edge = of("2024-08-12", "iso-edge");
 
-    expect(edge.month(3).chronology("iso8601").format("YYYY-MM-DD")).toBe("2024-12-31");
+    expect(edge.set("month", 4).chronology("iso8601").format("YYYY-MM-DD")).toBe("2024-12-31");
     expect(edge.startOf("month").isValid()).toBe(true);
   });
 
@@ -1260,14 +1246,14 @@ describe("customChronology guards of what a calendar returns", () => {
       const date = of("2024-08-12", `own-${month}-${day}`);
 
       expect(date.isValid()).toBe(false);
-      expect(date.year()).toBeNaN();
+      expect(date.year).toBeNaN();
       expect(date.format("YYYY-MM-DD")).toBe("Invalid Date");
     }
 
     for (const id of ["own-edge", "own-first"]) expect(of("2024-08-12", id).isValid()).toBe(true);
 
-    expect(of("2024-08-12", "own-edge").month()).toBe(12);
-    expect(of("2024-08-12", "own-edge").date()).toBe(40);
+    expect(of("2024-08-12", "own-edge").month).toBe(13);
+    expect(of("2024-08-12", "own-edge").day).toBe(40);
   });
 
   it("should keep an invalid instance invalid in a calendar that ignores its input", () => {
@@ -1275,21 +1261,21 @@ describe("customChronology guards of what a calendar returns", () => {
       const date = lib(NaN).chronology(<never>id);
 
       expect(date.isValid()).toBe(false);
-      expect(date.year()).toBeNaN();
-      expect(date.month()).toBeNaN();
-      expect(date.date()).toBeNaN();
+      expect(date.year).toBeNaN();
+      expect(date.month - 1).toBeNaN();
+      expect(date.day).toBeNaN();
       expect(date.format("YYYY-MM-DD")).toBe("Invalid Date");
     }
   });
 
   it("should end a month on the day before the next one, the last but one too", () => {
     const date = of("2024-11-12", "fiscal");
-    const month = date.month();
+    const month = date.month - 1;
 
     expect(month).toBe(10);
     expect(date.endOf("month").valueOf()).toBe(date.add(1, "month").startOf("month").valueOf() - 1);
-    expect(date.endOf("month").month()).toBe(month);
-    expect(date.endOf("month").year()).toBe(date.year());
+    expect(date.endOf("month").month - 1).toBe(month);
+    expect(date.endOf("month").year).toBe(date.year);
   });
 
   it("should add nothing when the unit lands where it was, whatever isoOf says of the date", () => {
@@ -1308,8 +1294,8 @@ describe("customChronology guards of what a calendar returns", () => {
     const date = of("2024-08-12", "bad-year");
 
     expect(date.add(1, "month").isValid()).toBe(false);
-    expect(date.month(3).isValid()).toBe(false);
-    expect(date.year(2025).isValid()).toBe(true);
+    expect(date.set("month", 4).isValid()).toBe(false);
+    expect(date.set("year", 2025).isValid()).toBe(true);
   });
 
   it("should have no bounds when the start or the end of a month isn't placed", () => {
@@ -1324,8 +1310,8 @@ describe("customChronology guards of what a calendar returns", () => {
   });
 
   it("should have no day of the year when the first day of the year isn't placed", () => {
-    expect(of("2024-08-12", "bad-jan-first").dayOfYear()).toBeNaN();
-    expect(of("2024-08-12", "bad-aug").dayOfYear()).toBe(225);
+    expect(of("2024-08-12", "bad-jan-first").dayOfYear).toBeNaN();
+    expect(of("2024-08-12", "bad-aug").dayOfYear).toBe(225);
   });
 
   it("should have no leap year in an invalid instance", () => {
@@ -1340,9 +1326,9 @@ describe("customChronology guards of what a calendar returns", () => {
   it("should end a day, the date of a month and a week, as the ISO calendar does", () => {
     const date = of("2024-08-12", "fiscal");
 
-    expect(date.startOf("date").valueOf()).toBe(date.startOf("day").valueOf());
-    expect(date.endOf("date").valueOf()).toBe(date.endOf("day").valueOf());
-    expect(date.endOf("date").format("YYYY-MM-DD HH:mm")).toBe(date.format("YYYY-MM-DD 23:59"));
+    expect(date.startOf("day").valueOf()).toBe(date.startOf("day").valueOf());
+    expect(date.endOf("day").valueOf()).toBe(date.endOf("day").valueOf());
+    expect(date.endOf("day").format("YYYY-MM-DD HH:mm")).toBe(date.format("YYYY-MM-DD 23:59"));
   });
 
   it("should start a week on the day of the locale", () => {
@@ -1386,7 +1372,7 @@ describe("customChronology guards of what a calendar returns", () => {
     // NOTE: The era year of the fiscal calendar is its year less 2000.
     const date = of("2000-06-15", "fiscal");
 
-    expect(date.year()).toBe(2000);
+    expect(date.year).toBe(2000);
     expect(date.format("yyyy")).toBe("0000");
     expect(of("1999-06-15", "fiscal").format("yyyy")).toBe("-0001");
     expect(of("2001-06-15", "fiscal").format("yyyy")).toBe("0001");
@@ -1413,5 +1399,34 @@ describe("an instance without nanoseconds, of an older copy of the library", () 
 
     Reflect.deleteProperty(old, "$n");
     expect(start.diff(old, "year", true)).toBe(-1);
+  });
+});
+
+describe("set in calendars of other lengths", () => {
+  const lib = library().with(dayOfYear);
+
+  lib.define({ calendars: { "ten-months": regular(10, 30), "long-years": regular(10, 50) } });
+
+  it("should have no month past the calendar's last", () => {
+    const date = lib.utc("2024-03-01").chronology(<never>"ten-months");
+
+    for (const month of [11, 12, 20]) {
+      expect(date.set("month", month).month).toBe(10);
+      expect(date.set("month", month, { overflow: "reject" }).isValid()).toBe(false);
+      expect(date.set({ month }, { overflow: "reject" }).isValid()).toBe(false);
+    }
+  });
+
+  it("should set any day of a year of 500 days", () => {
+    const date = lib.utc("2024-03-01").chronology(<never>"long-years");
+
+    for (const value of [1, 400, 401, 450, 500]) {
+      const set = date.set("dayOfYear", value, { overflow: "reject" });
+
+      expect([set.year, set.dayOfYear]).toEqual([date.year, value]);
+    }
+
+    expect(date.set("dayOfYear", 1000).dayOfYear).toBe(500);
+    expect(date.set("dayOfYear", 501, { overflow: "reject" }).isValid()).toBe(false);
   });
 });

@@ -12,7 +12,7 @@ import moment from "moment";
 import "moment/locale/es.js";
 import "moment/locale/fr.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkRatio, useSystemZone } from "./helpers.js";
+import { utcOffsetOf, checkRatio, useSystemZone } from "./helpers.js";
 
 const yuga = base.with(locales, customParseFormat, inputs, lenientParse);
 // NOTE: The class of the factory's instances, the root class has none of its addons.
@@ -47,7 +47,7 @@ describe.concurrent("Parsing", () => {
       24
     );
     expect(yuga("2024", `YYYY${"[".repeat(2e4)}`).isValid()).toBe(false);
-    expect(yuga("2024 at 10", "YYYY [at] HH").hour()).toBe(10);
+    expect(yuga("2024 at 10", "YYYY [at] HH").hour).toBe(10);
   });
 
   beforeEach(() => {
@@ -155,9 +155,9 @@ describe("Plain inputs", () => {
 
       expect(+utcNow).toBe(NOW);
       expect(utcNow.$z).toBe("UTC");
-      expect(utcNow.hour()).toBe(dayjs.utc().hour());
-      expect(yuga(undefined, { zone: "Asia/Tokyo" }).date()).toBe(5);
-      expect(yuga().date()).toBe(localNow.day);
+      expect(utcNow.hour).toBe(dayjs.utc().hour());
+      expect(yuga(undefined, { zone: "Asia/Tokyo" }).day).toBe(5);
+      expect(yuga().day).toBe(localNow.day);
     });
   });
 
@@ -240,7 +240,7 @@ describe("Plain inputs", () => {
 
       date.setFullYear(2000);
 
-      expect(instance.year()).toBe(2024);
+      expect(instance.year).toBe(2024);
       expect(instance.toDate()).not.toBe(date);
     });
 
@@ -249,7 +249,7 @@ describe("Plain inputs", () => {
 
       date.setFullYear(50, 0, 1);
 
-      expect(yuga(date).year()).toBe(50);
+      expect(yuga(date).year).toBe(50);
       expect(dayjs(date).year()).toBe(50);
     });
   });
@@ -270,8 +270,8 @@ describe("Plain inputs", () => {
       // NOTE: Parsables with a time zone of their own keep it over `utc`, not over `zone`.
       expect(yuga(tokyo, { utc: true }).$z).toBe("Asia/Tokyo");
       expect(yuga(tokyo, { zone: "Europe/Berlin" }).$z).toBe("Europe/Berlin");
-      expect(yuga(tokyo, { zone: "Europe/Berlin" }).hour()).toBe(3);
-      expect(yuga(tokyo, { locale: "de" }).locale()).toBe("de");
+      expect(yuga(tokyo, { zone: "Europe/Berlin" }).hour).toBe(3);
+      expect(yuga(tokyo, { locale: "de" }).localeName).toBe("de");
     });
 
     it("should keep invalid instances invalid", () => {
@@ -288,8 +288,8 @@ describe("Plain inputs", () => {
       expect(+instance).toBe(zoned.epochMilliseconds);
       expect(instance.$z).toBe("Asia/Kathmandu");
       expect(instance.$T?.equals(zoned)).toBe(true);
-      expect([instance.hour(), instance.minute(), instance.utcOffset()]).toEqual([10, 20, 345]);
-      expect(yuga(zoned, { zone: "UTC" }).hour()).toBe(4);
+      expect([instance.hour, instance.minute, instance.offset]).toEqual([10, 20, "+05:45"]);
+      expect(yuga(zoned, { zone: "UTC" }).hour).toBe(4);
     });
 
     it("should read an instant as a moment in the system time zone", () => {
@@ -298,12 +298,14 @@ describe("Plain inputs", () => {
       const zoned = instant.toZonedDateTimeISO(system);
 
       expect(+yuga(instant)).toBe(instant.epochMilliseconds);
-      expect([yuga(instant).format("YYYY-MM-DD HH:mm:ss.SSS"), yuga(instant).utcOffset()]).toEqual([
-        `${zoned.toPlainDate()} ${zoned.toPlainTime().toString({ fractionalSecondDigits: 3 })}`,
-        zoned.offsetNanoseconds / 6e10,
-      ]);
+      expect([yuga(instant).format("YYYY-MM-DD HH:mm:ss.SSS"), utcOffsetOf(yuga(instant))]).toEqual(
+        [
+          `${zoned.toPlainDate()} ${zoned.toPlainTime().toString({ fractionalSecondDigits: 3 })}`,
+          zoned.offsetNanoseconds / 6e10,
+        ]
+      );
       expect(yuga(instant).$z).toBeUndefined();
-      expect(yuga(instant, { utc: true }).hour()).toBe(10);
+      expect(yuga(instant, { utc: true }).hour).toBe(10);
       // NOTE: Nanoseconds are truncated to milliseconds.
       expect(+yuga(Temporal.Instant.fromEpochNanoseconds(1_999_999n))).toBe(1);
       expect(+yuga(Temporal.Instant.fromEpochNanoseconds(-1n))).toBe(-1);
@@ -363,7 +365,7 @@ describe("Plain inputs", () => {
     it("should keep the years 0-99 of plain values", () => {
       const date = Temporal.PlainDate.from("0050-01-01");
 
-      expect(yuga(date).year()).toBe(50);
+      expect(yuga(date).year).toBe(50);
       expect(+yuga(date)).toBe(date.toZonedDateTime(system).epochMilliseconds);
       expect(yuga(Temporal.PlainDateTime.from("0005-06-15T10:20"), { utc: true }).format()).toBe(
         "0005-06-15T10:20:00Z"
@@ -605,9 +607,9 @@ describe("Strings", () => {
 
     expect(
       values.flatMap((value) => [
-        yuga(value).millisecond(),
-        yuga(value, { utc: true }).millisecond(),
-        yuga.tz(value, "Europe/Berlin").millisecond(),
+        yuga(value).millisecond,
+        yuga(value, { utc: true }).millisecond,
+        yuga.tz(value, "Europe/Berlin").millisecond,
       ])
     ).toEqual(values.flatMap(() => [millisecond, millisecond, millisecond]));
   });
@@ -718,8 +720,8 @@ describe("Strings", () => {
     });
 
     it("should read a leap second as the second before it", () => {
-      expect(yuga("2024-05-15T10:20:60").second()).toBe(59);
-      expect(yuga("2024-05-15 10:20:60.500").millisecond()).toBe(500);
+      expect(yuga("2024-05-15T10:20:60").second).toBe(59);
+      expect(yuga("2024-05-15 10:20:60.500").millisecond).toBe(500);
     });
 
     it("should read a nonexistent day as invalid", () => {
@@ -728,8 +730,8 @@ describe("Strings", () => {
     });
 
     it("should read the years 0 to 99 as the years themselves", () => {
-      expect(yuga("0050-07-25 08:48").year()).toBe(50);
-      expect(yuga("0000-01-01").year()).toBe(0);
+      expect(yuga("0050-07-25 08:48").year).toBe(50);
+      expect(yuga("0000-01-01").year).toBe(0);
     });
 
     it("should leave anything else to the regex and to Date", () => {
@@ -910,11 +912,11 @@ describe("Custom formats", () => {
         expect(stateOf(yuga(value, format))).toEqual(stateOf(moment(value, format)));
       }
     }
-    expect(yuga("12:00 AM", "hh:mm A").hour()).toBe(0);
-    expect(yuga("12:00 PM", "hh:mm A").hour()).toBe(12);
-    expect(yuga("12:59 am", "hh:mm a").hour()).toBe(0);
-    expect(yuga("01:00 PM", "hh:mm A").hour()).toBe(13);
-    expect(yuga("11:59 PM", "hh:mm A").hour()).toBe(23);
+    expect(yuga("12:00 AM", "hh:mm A").hour).toBe(0);
+    expect(yuga("12:00 PM", "hh:mm A").hour).toBe(12);
+    expect(yuga("12:59 am", "hh:mm a").hour).toBe(0);
+    expect(yuga("01:00 PM", "hh:mm A").hour).toBe(13);
+    expect(yuga("11:59 PM", "hh:mm A").hour).toBe(23);
   });
 
   it("should read the meridiem case-insensitively (the same as Moment.js)", () => {
@@ -944,7 +946,7 @@ describe("Custom formats", () => {
   // NOTE: An hour past 12 is already in 24-hour time, an AM doesn't turn 13:30 into 01:30.
   it("should keep 24-hour hours after AM the same as Day.js and Moment.js", () => {
     for (let hour = 13; hour <= 23; hour += 1) {
-      expect(yuga(`${hour}:30 AM`, "H:mm A").hour()).toBe(hour);
+      expect(yuga(`${hour}:30 AM`, "H:mm A").hour).toBe(hour);
       expect(stateOf(yuga(`${hour}:30 AM`, "H:mm A"))).toEqual(
         stateOf(dayjs(`${hour}:30 AM`, "H:mm A"))
       );
@@ -961,10 +963,10 @@ describe("Custom formats", () => {
       expect(stateOf(yuga(value, "YY-MM-DD"))).toEqual(stateOf(dayjs(value, "YY-MM-DD")));
       expect(stateOf(yuga(value, "YY-MM-DD"))).toEqual(stateOf(moment(value, "YY-MM-DD")));
     }
-    expect(yuga("68", "YY").year()).toBe(2068);
-    expect(yuga("69", "YY").year()).toBe(1969);
-    expect(yuga("00", "YY").year()).toBe(2000);
-    expect(yuga("99", "YY").year()).toBe(1999);
+    expect(yuga("68", "YY").year).toBe(2068);
+    expect(yuga("69", "YY").year).toBe(1969);
+    expect(yuga("00", "YY").year).toBe(2000);
+    expect(yuga("99", "YY").year).toBe(1999);
   });
 
   it("should default the fields a format doesn't have to now", () => {
@@ -1020,7 +1022,7 @@ describe("Custom formats", () => {
     ] as const) {
       expect(stateOf(yuga(value, format, "es"))).toEqual(stateOf(dayjs(value, format, "es")));
       expect(stateOf(yuga(value, format, "es"))).toEqual(stateOf(moment(value, format, "es")));
-      expect(yuga(value, format, "es").locale()).toBe("es");
+      expect(yuga(value, format, "es").localeName).toBe("es");
     }
   });
 });
@@ -1034,14 +1036,14 @@ describe("Intentional differences", () => {
       ["0099-12-31 23:59", 99],
       ["0100-01-01", 100],
     ] as const) {
-      expect(yuga(value).year()).toBe(year);
-      expect(yuga(value, "YYYY-MM-DD").year()).toBe(year);
-      expect(yuga(value, { utc: true }).year()).toBe(year);
-      expect(yuga.tz(value, "Europe/Berlin").year()).toBe(year);
+      expect(yuga(value).year).toBe(year);
+      expect(yuga(value, "YYYY-MM-DD").year).toBe(year);
+      expect(yuga(value, { utc: true }).year).toBe(year);
+      expect(yuga.tz(value, "Europe/Berlin").year).toBe(year);
     }
     expect(dayjs("0050-01-01").year()).toBe(1950);
     expect(yuga("0050-01-01", { utc: true }).toISOString()).toBe("0050-01-01T00:00:00.000Z");
-    expect(yuga("0050-03-01").date()).toBe(1);
+    expect(yuga("0050-03-01").day).toBe(1);
   });
 
   it("should require the separators of the format (Day.js and Moment.js skip them)", () => {
@@ -1073,11 +1075,11 @@ describe("Intentional differences", () => {
     const instance = yuga("2024-05-15", "es");
 
     expect(instance.isValid()).toBe(false);
-    expect(instance.locale()).toBe("en");
+    expect(instance.localeName).toBeNull();
     expect(+yuga("e5", "es")).toBe(+yuga("0:0:5", "H:m:s"));
     // NOTE: The format and locale signature, or the options, set the locale.
-    expect(yuga("2024-05-15", "YYYY-MM-DD", "es").locale()).toBe("es");
-    expect(yuga("2024-05-15", { locale: "es" }).locale()).toBe("es");
+    expect(yuga("2024-05-15", "YYYY-MM-DD", "es").localeName).toBe("es");
+    expect(yuga("2024-05-15", { locale: "es" }).localeName).toBe("es");
     expect(+yuga("2024-05-15", { locale: "es" })).toBe(+dayjs("2024-05-15"));
   });
 });
@@ -1110,7 +1112,7 @@ describe("Options", () => {
     const value = "2024-05-15T10:20:30Z";
 
     expect(+yuga(value, { zone: "Asia/Tokyo" })).toBe(Date.UTC(2024, 4, 15, 10, 20, 30));
-    expect(yuga(value, { zone: "Asia/Tokyo" }).hour()).toBe(19);
+    expect(yuga(value, { zone: "Asia/Tokyo" }).hour).toBe(19);
     expect(dayjs.tz(value, "Asia/Tokyo").hour()).toBe(10);
   });
 
@@ -1126,9 +1128,9 @@ describe("Options", () => {
 
   it("should set the locale, by name or by object", () => {
     expect(yuga("2024-05-15", { locale: "fr" }).format("MMMM")).toBe("mai");
-    expect(yuga("2024-05-15", { locale: "fr" }).locale()).toBe("fr");
+    expect(yuga("2024-05-15", { locale: "fr" }).localeName).toBe("fr");
     // NOTE: An unknown locale is the global one, the same as Day.js.
-    expect(yuga("2024-05-15", { locale: "xx-invalid-" }).locale()).toBe("en");
+    expect(yuga("2024-05-15", { locale: "xx-invalid-" }).localeName).toBe("en");
     expect(dayjs("2024-05-15", { locale: "xx-invalid-" }).locale()).toBe("en");
     expect(yuga.locale()).toBe("en");
   });
@@ -1285,7 +1287,7 @@ describe("A factory passed to an array method", () => {
     for (const mapped of [values.map(yuga), values.map(base), Array.from(values, yuga)]) {
       expect(mapped.map((instance) => instance.valueOf())).toEqual(expected);
     }
-    expect(values.map(yuga).map((instance) => instance.locale())).toEqual(["en", "en", "en"]);
+    expect(values.map(yuga).map((instance) => instance.localeName)).toEqual(["en", "en", "en"]);
     expect(values.flatMap(yuga).map((instance) => instance.valueOf())).toEqual(expected);
   });
 

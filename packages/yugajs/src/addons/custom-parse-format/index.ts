@@ -567,7 +567,7 @@ const fromMatch = (
   // Use core's system zone (read once) and `Date.now` so fake timers apply.
   const now =
     year === undefined
-      ? ((today) => [today.y, today.M, today.D])(
+      ? ((today) => [today.year, today.month - 1, today.day])(
           create(Date.now(), timeZone, undefined, $.calendar.chronology?.(config))
         )
       : [];

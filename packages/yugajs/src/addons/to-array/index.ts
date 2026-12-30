@@ -9,8 +9,8 @@ declare module "yugajs" {
       toArray: {
         Yuga: {
           /**
-           * `[year, month, date, hour, minute, second, millisecond]` in the instance's time zone,
-           * the month is 0-based (Day.js's `toArray` plugin).
+           * `[year, month, day, hour, minute, second, millisecond]` in the instance's time zone,
+           * months are from 1.
            */
           toArray(): [number, number, number, number, number, number, number];
         };
@@ -25,7 +25,15 @@ declare module "yugajs" {
 export const toArray: Addon<undefined, "toArray"> = defineAddon<undefined, "toArray">(
   (_, Class) => {
     (<yuga.Mutable<"toArray">>Class.prototype).toArray = function (this: yuga.Yuga<"toArray">) {
-      return [this.y, this.M, this.D, this.h, this.m, this.s, this.ms];
+      return [
+        this.year,
+        this.month,
+        this.day,
+        this.hour,
+        this.minute,
+        this.second,
+        this.millisecond,
+      ];
     };
   }
 );

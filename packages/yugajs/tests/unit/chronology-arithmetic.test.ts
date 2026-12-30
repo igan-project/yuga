@@ -44,12 +44,12 @@ const plainOf = (day: number, calendar: base.Chronology) =>
  * What an instance reads of its date, and Temporal's.
  */
 const read = (date: ReturnType<typeof yuga>) => [
-  date.year(),
-  date.month(),
-  date.date(),
-  date.daysInMonth(),
-  date.monthCode(),
-  date.dayOfYear(),
+  date.year,
+  date.month - 1,
+  date.day,
+  date.daysInMonth,
+  date.monthCode,
+  date.dayOfYear,
   date.isLeapYear(),
 ];
 const expected = (plain: Temporal.PlainDate) => [
@@ -189,12 +189,16 @@ describe.each(
 
           for (const day of [1, plain.daysInMonth]) {
             const iso = plain.with({ day }).withCalendar("iso8601");
-            const date = yuga
+            // NOTE: WebKit's month lengths aren't all the addon's (see `webkit`), `set` clamps to the
+            // addon's, days added roll into the next month.
+            const atMonth = yuga
               .utc(Date.UTC(2000, 0, 1))
               .chronology(calendar)
               .set("year", year)
-              .set("month", month - 1)
-              .set("date", day);
+              .set("month", month);
+            const date = webkit
+              ? atMonth.set("day", 1).add(day - 1, "day")
+              : atMonth.set("day", day);
 
             expect([calendar, year, month, day, +date]).toEqual([
               calendar,
@@ -226,7 +230,7 @@ describe.each(
       anyEpoch,
       zone,
       fc.oneof(fc.integer({ min: -30, max: 30 }), fc.integer()),
-      arb.unit(["year", "month", "date"]),
+      fc.constantFrom("year", "month", "day"),
     ],
     {
       numRuns: 300,
@@ -234,42 +238,26 @@ describe.each(
       // the month is valid (here by core's arithmetic, far from the end, and by the addon's,
       // at it).
       examples: [
-        [-8.64e15, undefined, 115_763, "date"],
-        [-8.64e15, undefined, 19, "date"],
+        [-8.64e15, undefined, 115_763, "day"],
+        [-8.64e15, undefined, 19, "day"],
       ],
     }
-  )("should set the year, month and date, overflowing the same", (epoch, id, value, unit) => {
+  )("should set the year, month and day, constrained the same", (epoch, id, value, unit) => {
     const { date, zoned } = both(epoch, id, calendar);
 
     // NOTE: Far past the range (see `webkit`).
     fc.pre(trusted(zoned) && (!webkit || Math.abs(value) < 100_000));
-    const iso = attempt(() => {
-      // NOTE: A year and a month are added to the date (clamped, the same as `add`), a date is
-      // added to the first of the month (how the addon reads a wall clock), which is the date
-      // moved by the difference without the first of the month: it is out of the range of dates at
-      // its earliest date.
-      const plain = zoned
-        .toPlainDate()
-        .add(
-          unit === "date"
-            ? { days: value - zoned.day }
-            : unit === "year"
-              ? { years: value - zoned.year }
-              : { months: value - zoned.month + 1 }
-        )
-        .withCalendar("iso8601");
+    // NOTE: A month or day below 1 is none, `with` keeps the offset where it's valid.
+    const result =
+      unit !== "year" && value < 1
+        ? NaN
+        : attempt(() => zoned.with({ [unit]: value }, { offset: "prefer" }).epochMilliseconds);
 
-      // NOTE: Its own date is the instance, Temporal's `with` throws for the earliest date's wall
-      // clock in a zone west of UTC (the day before the range's first day at its end).
-      if (plain.equals(zoned.toPlainDate().withCalendar("iso8601"))) return zoned.epochMilliseconds;
+    // NOTE: Temporal's `with` throws for a wall clock of the earliest day in a zone west of UTC
+    // (the day before the range's first day), there the instance stays.
+    fc.pre(!(Number.isNaN(result) && epoch < -8.64e15 + 864e5));
 
-      // NOTE: `with` keeps the offset of the instance when it is valid, the same as `set`.
-      return zoned
-        .withCalendar("iso8601")
-        .with({ year: plain.year, month: plain.month, day: plain.day }).epochMilliseconds;
-    });
-
-    expect(+date.set(unit, value)).toBe(iso);
+    expect(+date.set(unit, value)).toBe(result);
   });
 
   test.prop([anyEpoch, zone, arb.unit(["y", "q", "M", "w", "d"])], { numRuns: 300 })(
@@ -361,10 +349,7 @@ describe("islamic-umalqura", () => {
     for (let day = -1e8; day <= 1e8; day += 997_331) days.push(day);
 
     for (const day of days) {
-      const year = yuga
-        .utc(day * 864e5)
-        .chronology("islamic-civil")
-        .year();
+      const year = yuga.utc(day * 864e5).chronology("islamic-civil").year;
 
       if (year < 1300 || year > 1601) {
         const [umalqura, years] = [dateIn(day, "islamic-umalqura"), dateIn(day, "islamic-civil")];
@@ -415,22 +400,18 @@ describe("Hebrew leap years", () => {
     const adarII = hebrew("2024-03-20");
     const nisan = hebrew("2024-04-20");
 
-    expect([adarI.monthCode(), adarII.monthCode(), nisan.monthCode()]).toEqual([
-      "M05L",
-      "M06",
-      "M07",
-    ]);
-    expect([adarI.month(), adarII.month(), nisan.month()]).toEqual([5, 6, 7]);
-    expect(adarI.add(1, "year").monthCode()).toBe("M06");
-    expect(adarII.add(1, "year").monthCode()).toBe("M06");
-    expect(nisan.add(1, "year").monthCode()).toBe("M07");
-    expect(adarI.add(3, "year").monthCode()).toBe("M05L");
-    expect(hebrew("2025-03-20").add(2, "year").monthCode()).toBe("M06");
-    expect(hebrew("2025-03-20").add(2, "year").month()).toBe(6);
+    expect([adarI.monthCode, adarII.monthCode, nisan.monthCode]).toEqual(["M05L", "M06", "M07"]);
+    expect([adarI.month, adarII.month, nisan.month]).toEqual([6, 7, 8]);
+    expect(adarI.add(1, "year").monthCode).toBe("M06");
+    expect(adarII.add(1, "year").monthCode).toBe("M06");
+    expect(nisan.add(1, "year").monthCode).toBe("M07");
+    expect(adarI.add(3, "year").monthCode).toBe("M05L");
+    expect(hebrew("2025-03-20").add(2, "year").monthCode).toBe("M06");
+    expect(hebrew("2025-03-20").add(2, "year").month).toBe(7);
   });
 
   it("should land a Shevat date in Adar of a leap year, not Adar I", () => {
-    expect(yuga.utc("2023-02-01").chronology("hebrew").add(1, "year").monthCode()).toBe("M05");
+    expect(yuga.utc("2023-02-01").chronology("hebrew").add(1, "year").monthCode).toBe("M05");
   });
 
   it("should count 235 months in 19 years", () => {
@@ -450,9 +431,7 @@ describe("Persian years after 1501", () => {
     // NOTE: 1502 has 365 days in Temporal, the rule gives it 366.
     const last = yuga.utc("2124-03-19").chronology("persian");
 
-    expect([last.year(), last.month(), last.date(), last.daysInMonth()]).toEqual([
-      1502, 11, 29, 29,
-    ]);
+    expect([last.year, last.month, last.day, last.daysInMonth]).toEqual([1502, 12, 29, 29]);
     expect(last.add(1, "day").format("YYYY-MM-DD")).toBe("1503-01-01");
     expect(last.startOf("year").add(1, "year").format("YYYY-MM-DD")).toBe("1503-01-01");
     expect(+last.subtract(1, "year").endOf("year")).toBe(Date.UTC(2123, 2, 21) - 1);
@@ -463,10 +442,10 @@ describe("Persian years after 1501", () => {
     const esfand = yuga.utc("2123-03-10").chronology("persian");
     const first = Temporal.PlainDate.from({ calendar: "persian", year: 1501, month: 12, day: 1 });
 
-    expect([esfand.year(), esfand.month()]).toEqual([1501, 11]);
+    expect([esfand.year, esfand.month]).toEqual([1501, 12]);
     expect(+esfand.startOf("month")).toBe(first.toZonedDateTime("UTC").epochMilliseconds);
     expect(+esfand.endOf("month")).toBe(Date.UTC(2123, 2, 21) - 1);
-    expect(esfand.daysInMonth()).toBe(first.daysInMonth);
+    expect(esfand.daysInMonth).toBe(first.daysInMonth);
   });
 });
 
@@ -520,7 +499,7 @@ describe("Month names", () => {
       ["[|]MMM", "short", true],
     ] as const)
       expect(date.format(day ? `D${token}` : token)).toBe(
-        (day ? `${date.date()}|` : "") + intl(epoch, date.locale(), calendar, style, day)
+        (day ? `${date.day}|` : "") + intl(epoch, date.localeName!, calendar, style, day)
       );
   });
 
@@ -562,7 +541,7 @@ describe("Month names", () => {
           .set("year", year);
 
         for (let month = 0; month < (first.isLeapYear() ? 13 : 12); month++) {
-          const date = first.set("month", month).set("date", 15);
+          const date = first.set("month", month + 1).set("day", 15);
 
           count++;
           if (date.format("MMMM") !== names.format(+date))

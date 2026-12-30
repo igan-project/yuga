@@ -48,11 +48,11 @@ describe("core without custom-parse-format", () => {
     // NOTE: The ISO format is a format too, it doesn't fall back to format-less parsing.
     () => base("2024-05-15T10:20:30Z", "YYYY-MM-DDTHH:mm:ssZ"),
   ].map((create) => read(create()));
-  const kept = [
-    base.with(locales)("15 mai 2024", "D MMMM YYYY", "fr").locale(),
-    base.utc("2024-05-15", "YYYY-MM-DD").tz(),
-    base.tz("2024-05-15", "YYYY-MM-DD", "Asia/Tokyo").tz(),
-  ];
+  const texts = [
+    base.with(locales)("15 mai 2024", "D MMMM YYYY", "fr"),
+    base.utc("2024-05-15", "YYYY-MM-DD"),
+    base.tz("2024-05-15", "YYYY-MM-DD", "Asia/Tokyo"),
+  ].flatMap((date) => [date.isValid(), date.localeName, date.timeZoneId]);
   const api = {
     parseFormatted: base.$.parseFormatted,
     parseTokens: base.$.parseTokens,
@@ -82,8 +82,8 @@ describe("core without custom-parse-format", () => {
     for (const values of invalid) expect(values).toEqual([false, NaN, "Invalid Date"]);
   });
 
-  it("should keep the locale and time zone of an invalid instance", () => {
-    expect(kept).toEqual(["fr", "UTC", "Asia/Tokyo"]);
+  it("should have no texts for an invalid instance", () => {
+    expect(texts).toEqual(Array.from({ length: 3 }, () => [false, null, null]).flat());
   });
 
   it("should leave the format API off base.$", () => {
@@ -159,7 +159,7 @@ describe("core with custom-parse-format", () => {
     // NOTE: They don't replace the built-in tokens.
     yuga.$.parseTokens["MM"] = ["(x)", () => {}];
 
-    expect(yuga("2024/05", "YYYY/MM").month()).toBe(4);
+    expect(yuga("2024/05", "YYYY/MM").month).toBe(5);
     delete yuga.$.parseTokens["MM"];
   });
 
@@ -178,8 +178,8 @@ describe("core with custom-parse-format", () => {
     try {
       const day = yuga("11~2024~09 built-in", "MM~YYYY~DD [built-in]");
 
-      expect(day.month()).toBe(10);
-      expect(day.date()).toBe(9);
+      expect(day.month).toBe(11);
+      expect(day.day).toBe(9);
     } finally {
       delete parseTokens["MM"];
       delete parseTokens["DD"];
@@ -218,7 +218,7 @@ describe("core with custom-parse-format", () => {
     // above the cache cap, or nothing is ever evicted.
     for (let index = 0; index < 2100; index++) {
       expect(yuga("2024-05-15", "YYYY-MM-DD").valueOf()).toBe(day);
-      expect(yuga(`15 ${index}`, `DD [${index}]`).date()).toBe(15);
+      expect(yuga(`15 ${index}`, `DD [${index}]`).day).toBe(15);
       expect(yuga("15/05/2024", "DD/MM/YYYY").valueOf()).toBe(day);
     }
   });
@@ -544,12 +544,12 @@ describe("Meridiem and optional-token gaps", () => {
   it("should read the lowercase meridiem the locale writes for the a token", () => {
     expect(yuga("2024-05-15T17:00").locale(mx).format("h a")).toBe("5 eve");
     expect(yuga("5 eve", "h a", mx).isValid()).toBe(true);
-    expect(yuga("5 eve", "h a", mx).hour()).toBe(17);
-    expect(yuga("5 morn", "h a", mx).hour()).toBe(5);
+    expect(yuga("5 eve", "h a", mx).hour).toBe(17);
+    expect(yuga("5 morn", "h a", mx).hour).toBe(5);
   });
 
   it("should read the meridiem of the A token and keep the two cases apart", () => {
-    expect(yuga("5 PM!", "h A", mx).hour()).toBe(17);
+    expect(yuga("5 PM!", "h A", mx).hour).toBe(17);
     expect(yuga("5 eve", "h A", mx).isValid()).toBe(false);
     expect(yuga("5 PM!", "h a", mx).isValid()).toBe(false);
   });
@@ -557,13 +557,13 @@ describe("Meridiem and optional-token gaps", () => {
   it("should treat a period that starts at 11 as the afternoon", () => {
     const id = loc((hour) => (hour < 11 ? "pagi" : hour < 15 ? "siang" : "malam"));
 
-    expect(yuga("11 siang", "h A", id).hour()).toBe(11);
+    expect(yuga("11 siang", "h A", id).hour).toBe(11);
   });
 
   it("should read a two-word meridiem followed by more words", () => {
     const es = loc((hour) => (hour < 12 ? "a. m." : "p. m."));
 
-    expect(yuga("5 p. m. foo bar", "h A", es).hour()).toBe(17);
+    expect(yuga("5 p. m. foo bar", "h A", es).hour).toBe(17);
   });
 
   it("should give an optional group of a parse token an empty string", () => {
@@ -637,7 +637,7 @@ describe("A zero month or day read by a format", () => {
   it("should read MySQL's empty date as the first day of the year 0", () => {
     const instance = zeros("0000-00-00", "YYYY-MM-DD");
 
-    expect([instance.year(), instance.month(), instance.date()]).toEqual([0, 0, 1]);
+    expect([instance.year, instance.month, instance.day]).toEqual([0, 1, 1]);
     expect(zeros("0000-00-00", "YYYY-MM-DD", true).isValid()).toBe(false);
   });
 });
@@ -807,7 +807,7 @@ describe("fractions of up to nine digits", () => {
   });
 
   it("should keep those of the format that is taken", () => {
-    expect(nano.utc("10:00:00.1234", ["HH:mm:ss.SSSS", "HH"]).microsecond()).toBe(400);
+    expect(nano.utc("10:00:00.1234", ["HH:mm:ss.SSSS", "HH"]).microsecond).toBe(400);
   });
 });
 

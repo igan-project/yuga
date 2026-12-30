@@ -446,15 +446,15 @@ describe("preciseDiff", () => {
         largest: "month",
       });
 
-      expect(span.locale()).toBe("fr");
+      expect(span.localeName).toBe("fr");
       expect(span.toISOString()).toBe("P14MT19H");
-      expect(yuga.utc("2025-03-02").preciseDiff("2024-01-01").locale()).toBe("en");
+      expect(yuga.utc("2025-03-02").preciseDiff("2024-01-01").localeName).toBe("en");
     });
 
     it("should take isoWeek as the largest unit", () => {
       const date = yuga.utc("2025-03-02");
 
-      expect(date.preciseDiff("2024-01-01", { largest: "isoWeek" }).weeks()).toBe(60);
+      expect(date.preciseDiff("2024-01-01", { largest: "isoWeek" }).weeks).toBe(60);
     });
 
     it("should be the object and the string of the addons down to the second", () => {

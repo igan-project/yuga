@@ -52,15 +52,14 @@ describe("Addons", () => {
   });
 
   it("setters: set and the setter forms of the units", async () => {
-    expect(() =>
-      (<ReturnType<typeof utc> & { hour(value: number): void }>utc("2024-05-15")).hour(5)
-    ).not.toThrow();
-    expect(utc("2024-05-15T10:20").hour()).toBe(10);
+    expect("set" in utc("2024-05-15")).toBe(false);
+    expect(() => ((<{ hour: number }>utc("2024-05-15")).hour = 5)).toThrow(TypeError);
+    expect(utc("2024-05-15T10:20").hour).toBe(10);
 
     await load("setters", "setters");
 
-    expect(utc("2024-05-15T10:20").hour(5).toISOString()).toBe("2024-05-15T05:20:00.000Z");
-    expect(utc("2024-01-31").set("month", 1).toISOString()).toBe("2024-02-29T00:00:00.000Z");
+    expect(utc("2024-05-15T10:20").set("hour", 5).toISOString()).toBe("2024-05-15T05:20:00.000Z");
+    expect(utc("2024-01-31").set("month", 2).toISOString()).toBe("2024-02-29T00:00:00.000Z");
   });
 
   it("get: get by unit name", async () => {
@@ -69,7 +68,7 @@ describe("Addons", () => {
     await load("get", "get");
 
     expect(utc("2024-05-15T10:20").get("hour")).toBe(10);
-    expect(utc("2024-05-15").get("Months")).toBe(4);
+    expect(utc("2024-05-15").get("Months")).toBe(5);
   });
 
   it("augment: changes core's class for every factory", async () => {
@@ -145,10 +144,10 @@ describe("Addons", () => {
 
     await load("locales", "locales");
 
-    expect(utc("2024-05-15").locale("fr").locale()).toBe("fr");
+    expect(utc("2024-05-15").locale("fr").localeName).toBe("fr");
     expect((await yuga.locale("de")).locale()).toBe("de");
     expect(yuga.locale()).toBe("en");
-    expect((await yuga.locale("de"))("2024-05-15").locale()).toBe("de");
+    expect((await yuga.locale("de"))("2024-05-15").localeName).toBe("de");
     expect(yuga.locales["de"]!.weekStart).toBe(1);
     expect(yuga.locales["fr"]!.months![4]).toBe("mai");
   });
@@ -227,22 +226,22 @@ describe("Addons", () => {
 
     const persian = utc("2024-03-20T10:20:30").chronology("persian");
 
-    expect([persian.year(), persian.month(), persian.date(), persian.daysInMonth()]).toEqual([
-      1403, 0, 1, 31,
+    expect([persian.year, persian.month, persian.day, persian.daysInMonth]).toEqual([
+      1403, 1, 1, 31,
     ]);
     expect(persian.format("D MMMM YYYY N")).toBe("1 Farvardin 1403 AP");
     expect(persian.add(1, "month").format("YYYY-MM-DD")).toBe("1403-02-01");
     expect(persian.endOf("year").format("YYYY-MM-DD HH:mm:ss")).toBe("1403-12-30 23:59:59");
     expect(persian.startOf("month").toISOString()).toBe("2024-03-20T00:00:00.000Z");
-    expect(persian.date(30).toISOString()).toBe("2024-04-18T10:20:30.000Z");
-    expect([persian.locale(), persian.chronology()]).toEqual(["en", "persian"]);
-    expect(persian.locale("he").chronology()).toBe("persian");
-    expect(yuga.utc("2024-03-20").locale("fa-IR-u-ca-persian").chronology()).toBe("persian");
-    expect(yuga.utc("2024-03-20").locale("fa-IR-u-ca-persian").locale()).toBe("fa-ir");
+    expect(persian.set("day", 30).toISOString()).toBe("2024-04-18T10:20:30.000Z");
+    expect([persian.localeName, persian.calendarId]).toEqual(["en", "persian"]);
+    expect(persian.locale("he").calendarId).toBe("persian");
+    expect(yuga.utc("2024-03-20").locale("fa-IR-u-ca-persian").calendarId).toBe("persian");
+    expect(yuga.utc("2024-03-20").locale("fa-IR-u-ca-persian").localeName).toBe("fa-ir");
     expect(yuga("2024-03-20", { chronology: "hebrew", utc: true }).format("YYYY MMMM D")).toBe(
       "5784 Adar II 10"
     );
-    expect(yuga.utc("2024-02-20").chronology("hebrew").monthCode()).toBe("M05L");
+    expect(yuga.utc("2024-02-20").chronology("hebrew").monthCode).toBe("M05L");
     const islamic = yuga.chronology("islamic-umalqura");
 
     expect(islamic.chronology()).toBe("islamic-umalqura");
@@ -294,7 +293,7 @@ describe("Addons", () => {
     expect(date.format("YYYY-MM-DD MMMM")).toBe("0001-03-05 Decade 3");
     expect(date.add(1, "month").format("YYYY-MM-DD")).toBe("0001-04-05");
     expect(date.endOf("month").format("YYYY-MM-DD")).toBe("0001-03-10");
-    expect(date.daysInMonth()).toBe(10);
+    expect(date.daysInMonth).toBe(10);
     expect(yuga.utc("2000-01-25").chronology("hebrew").format("YYYY MMMM")).toBe("5760 Shevat");
   });
 
@@ -312,8 +311,8 @@ describe("Addons", () => {
   it("day-of-year", async () => {
     await load("day-of-year", "dayOfYear");
 
-    expect(utc("2024-12-31").dayOfYear()).toBe(366);
-    expect(utc("2024-05-15").dayOfYear(100).format("YYYY-MM-DD")).toBe("2024-04-09");
+    expect(utc("2024-12-31").dayOfYear).toBe(366);
+    expect(utc("2024-05-15").set("dayOfYear", 100).format("YYYY-MM-DD")).toBe("2024-04-09");
   });
 
   it("is-between: units and inclusivity", async () => {
@@ -365,7 +364,7 @@ describe("Addons", () => {
 
     const parsed = yuga("2024-05-15T10:20:30+02:00[Europe/Paris]");
 
-    expect(parsed.tz()).toBe("Europe/Paris");
+    expect(parsed.timeZoneId).toBe("Europe/Paris");
     expect(parsed.toISOString()).toBe("2024-05-15T08:20:30.000Z");
     expect(yuga("nope[x]").isValid()).toBe(false);
   });
@@ -480,28 +479,30 @@ describe("Addons", () => {
   it("to-array", async () => {
     await load("to-array", "toArray");
 
-    expect(utc("2024-05-15T10:20:30.040").toArray()).toEqual([2024, 4, 15, 10, 20, 30, 40]);
+    expect(utc("2024-05-15T10:20:30.040").toArray()).toEqual([2024, 5, 15, 10, 20, 30, 40]);
   });
 
   it("to-object", async () => {
     await load("to-object", "toObject");
 
     expect(utc("2024-05-15T10:20:30.040").toObject()).toEqual({
-      years: 2024,
-      months: 4,
-      date: 15,
-      hours: 10,
-      minutes: 20,
-      seconds: 30,
-      milliseconds: 40,
+      year: 2024,
+      month: 5,
+      day: 15,
+      hour: 10,
+      minute: 20,
+      second: 30,
+      millisecond: 40,
+      microsecond: 0,
+      nanosecond: 0,
     });
   });
 
   it("weeks: week years and weeks", async () => {
     await load("weeks", "weeks");
 
-    expect(utc("2024-12-30").weekYear()).toBe(2025);
-    expect(utc("2024-05-15").week()).toBe(20);
+    expect(utc("2024-12-30").localeWeekYear).toBe(2025);
+    expect(utc("2024-05-15").weekOfYear).toBe(20);
   });
 });
 
@@ -511,7 +512,7 @@ describe("Addons that read other addons", () => {
     await load("duration", "duration");
 
     expect(yuga.duration({ hours: 1, minutes: 30 }).asMinutes()).toBe(90);
-    expect(yuga.duration("P1DT2H").hours()).toBe(2);
+    expect(yuga.duration("P1DT2H").hours).toBe(2);
     expect(yuga.duration(3661000).toISOString()).toBe("PT1H1M1S");
     expect(yuga.duration(90, "minutes").humanize()).toBe("2 hours");
   });
@@ -530,15 +531,15 @@ describe("Addons that read other addons", () => {
   it("inputs: arrays, bigints, objects and plain dates", async () => {
     const module = await load("inputs", "inputs");
 
-    expect(yuga.utc(<never>[2024, 4, 15, 10, 20]).toISOString()).toBe("2024-05-15T10:20:00.000Z");
+    expect(yuga.utc(<never>[2024, 5, 15, 10, 20]).toISOString()).toBe("2024-05-15T10:20:00.000Z");
     expect(yuga(1715767200000n).valueOf()).toBe(1715767200000);
     expect(yuga.unix(1715767200n).valueOf()).toBe(1715767200000);
     expect(yuga(10n ** 30n).isValid()).toBe(false);
     expect(yuga(1715767200000n, { zone: "Asia/Tokyo" }).format("HH")).toBe("19");
-    expect(yuga.utc(<never>{ year: 2024, month: 4, day: 15, hour: 10 }).toISOString()).toBe(
+    expect(yuga.utc(<never>{ year: 2024, month: 5, day: 15, hour: 10 }).toISOString()).toBe(
       "2024-05-15T10:00:00.000Z"
     );
-    expect(yuga.utc(<never>{ y: 2024, M: 4, d: 15 }).toISOString()).toBe(
+    expect(yuga.utc(<never>{ y: 2024, M: 5, d: 15 }).toISOString()).toBe(
       "2024-05-15T00:00:00.000Z"
     );
     expect(yuga(Temporal.PlainDate.from("2024-05-15")).format("YYYY-MM-DD")).toBe("2024-05-15");
@@ -566,7 +567,7 @@ describe("Addons that read other addons", () => {
     expect(value.splitBy({ hours: 1 })).toHaveLength(2);
     expect(value.utc().format("HH:mm", "-")).toBe("10:00-12:00");
     expect(value.utc().formatRange({ hour: "numeric", hourCycle: "h23" })).toMatch(/^10\D+12$/);
-    expect(value.duration().asHours()).toBe(2);
+    expect(value.duration.asHours()).toBe(2);
   });
 
   it("locale-data: months, weekdays and meridiems", async () => {
@@ -589,9 +590,9 @@ describe("Addons that read other addons", () => {
 
     expect(yuga.parseZone("2024-05-15T10:20:00+05:30").format()).toBe("2024-05-15T10:20:00+05:30");
     expect(yuga.parseZone("2024-05-15T10:20:00").isUTC()).toBe(true);
-    expect(yuga.parseZone("2024-05-15 10:20 -0330", "YYYY-MM-DD HH:mm ZZ").utcOffset()).toBe(-210);
-    expect(yuga.parseZone("2024-05-15T10:20+05").utcOffset()).toBe(300);
-    expect(yuga.parseZone("2024-05-15T10:20:00-04:00[America/New_York]").tz()).toBe(
+    expect(yuga.parseZone("2024-05-15 10:20 -0330", "YYYY-MM-DD HH:mm ZZ").offset).toBe("-03:30");
+    expect(yuga.parseZone("2024-05-15T10:20+05").offset).toBe("+05:00");
+    expect(yuga.parseZone("2024-05-15T10:20:00-04:00[America/New_York]").timeZoneId).toBe(
       "America/New_York"
     );
   });
@@ -644,13 +645,13 @@ describe("Addons that read other addons", () => {
       { zone: "UTC" }
     );
 
-    expect([date.year(), date.month(), date.date(), date.hour()]).toEqual([2025, 0, 1, 21]);
+    expect([date.year, date.month, date.day, date.hour]).toEqual([2025, 1, 1, 21]);
     expect(date.format("MMMM")).toBe("August");
     expect(date.startOf("year").toISOString()).toBe(
       "2024-08-11T00:00:00.000Z".replace("00:00", "06:00")
     );
     expect(date.add(1, "month").toISOString()).toBe("2024-09-12T03:00:00.000Z");
-    expect(date.withoutPeriods().hour()).toBe(3);
+    expect(date.withoutPeriods().hour).toBe(3);
   });
 
   it("recurrence: RFC 5545 rules", async () => {
@@ -665,7 +666,7 @@ describe("Addons that read other addons", () => {
       "1997-10-20 09:00 -04:00",
     ]);
     expect(rule.next("1997-09-22T13:00:00Z")!.format("YYYY-MM-DD")).toBe("1997-10-20");
-    expect(yuga.recurrence(rule.toString()).count()).toBe(2);
+    expect(yuga.recurrence(rule.toString()).count).toBe(2);
     expect(yuga.isRecurrence(rule)).toBe(true);
     expect(rule.constructor.name).toBe("Recurrence");
   });

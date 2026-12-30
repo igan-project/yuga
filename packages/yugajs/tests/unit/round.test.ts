@@ -144,7 +144,7 @@ describe("round", () => {
     expect(date.round("hours").toISOString()).toBe("2024-05-15T10:00:00.000Z");
     expect(date.round("day").toISOString()).toBe("2024-05-15T00:00:00.000Z");
     expect(date.round("ms").toISOString()).toBe("2024-05-15T10:07:30.500Z");
-    expect(yuga.utc("2024-05-15T12:00").round("date").toISOString()).toBe(
+    expect(yuga.utc("2024-05-15T12:00").round("day").toISOString()).toBe(
       "2024-05-16T00:00:00.000Z"
     );
   });
@@ -180,9 +180,9 @@ describe("round", () => {
     const rounded = date.round(15, "minute");
 
     expect(rounded.format("YYYY-MM-DD HH:mm Z")).toBe("2024-05-15 10:15 +05:30");
-    expect(rounded.tz()).toBe("Asia/Kolkata");
-    expect(rounded.locale()).toBe("fr");
-    expect(yuga("2024-05-15T10:07:30").round("hour").tz()).toBe(yuga.tz.guess());
+    expect(rounded.timeZoneId).toBe("Asia/Kolkata");
+    expect(rounded.localeName).toBe("fr");
+    expect(yuga("2024-05-15T10:07:30").round("hour").timeZoneId).toBe(yuga.tz.guess());
   });
 
   it("should keep an invalid instance invalid", () => {
@@ -190,7 +190,9 @@ describe("round", () => {
 
     for (const rounded of [invalid.round("hour"), invalid.ceil("day"), invalid.floor("month")]) {
       expect(rounded.isValid()).toBe(false);
-      expect(rounded.locale()).toBe("fr");
+      // NOTE: An invalid date has no texts, the locale shows in its invalid date.
+      expect(rounded.localeName).toBeNull();
+      expect(rounded.format()).toBe(invalid.format());
     }
   });
 
@@ -504,22 +506,27 @@ describe("round", () => {
     test.prop(
       [
         arb.epoch({ edges: false }),
-        fc.constantFrom("millisecond", "second", "minute", "hour", "date", "hours", "s"),
+        fc.constantFrom("millisecond", "second", "minute", "hour", "day", "hours", "s"),
       ],
       { numRuns: 1000 }
     )("should round and ceil the same as dayjs-plugin-round", (epoch, unit) => {
-      expect(+yuga.utc(epoch).round(unit)).toBe(+dayjs.utc(epoch).round(<never>unit));
-      expect(+yuga.utc(epoch).ceil(unit)).toBe(+dayjs.utc(epoch).ceil(unit));
+      expect(+yuga.utc(epoch).round(unit)).toBe(
+        // NOTE: Day.js's `date` is the day, its `day` the weekday.
+        +dayjs.utc(epoch).round(<never>(unit === "day" ? "date" : unit))
+      );
+      expect(+yuga.utc(epoch).ceil(unit)).toBe(
+        +dayjs.utc(epoch).ceil(unit === "day" ? "date" : unit)
+      );
     });
 
     test.prop(
-      [arb.epoch({ edges: false }), fc.constantFrom("ms", "s", "m", "h", "d", "D", "w", "M", "y")],
+      [arb.epoch({ edges: false }), fc.constantFrom("ms", "s", "m", "h", "d", "w", "M", "y")],
       { numRuns: 1000 }
     )("should floor the same as dayjs-plugin-round", (epoch, unit) => {
       expect(+yuga.utc(epoch).floor(unit)).toBe(+dayjs.utc(epoch).floor(<never>unit));
       // NOTE: In the system's time zone Day.js's `startOf` an hour or less moves the second repeated
       // hour of a fall back to the first one, yugajs keeps it the same as Temporal.
-      if (/^[dDwMy]$/.test(unit))
+      if (/^[dwMy]$/.test(unit))
         expect(+yuga(epoch).floor(unit)).toBe(+dayjs(epoch).floor(<never>unit));
     });
 
@@ -532,13 +539,13 @@ describe("round", () => {
       expect(date("2025-12-16T12:45:00").round("hours").toISOString()).toBe(
         "2025-12-16T13:00:00.000Z"
       );
-      expect(date("2025-12-16T12:12:53").round("date").toISOString()).toBe(
+      expect(date("2025-12-16T12:12:53").round("day").toISOString()).toBe(
         "2025-12-17T00:00:00.000Z"
       );
       expect(date("2025-12-16T12:45:00").floor("hours").toISOString()).toBe(
         "2025-12-16T12:00:00.000Z"
       );
-      expect(date("2025-12-16T12:12:53").floor("date").toISOString()).toBe(
+      expect(date("2025-12-16T12:12:53").floor("day").toISOString()).toBe(
         "2025-12-16T00:00:00.000Z"
       );
       expect(date("2025-12-16T12:25:00").ceil("hours").toISOString()).toBe(
@@ -547,7 +554,7 @@ describe("round", () => {
       expect(date("2025-12-16T12:00:00").ceil("hours").toISOString()).toBe(
         "2025-12-16T12:00:00.000Z"
       );
-      expect(date("2025-12-16T12:12:53").ceil("date").toISOString()).toBe(
+      expect(date("2025-12-16T12:12:53").ceil("day").toISOString()).toBe(
         "2025-12-17T00:00:00.000Z"
       );
     });

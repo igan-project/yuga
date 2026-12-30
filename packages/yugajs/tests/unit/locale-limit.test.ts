@@ -144,7 +144,7 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     expect(german.locale()).toBe("de");
     expect((await german.locale("es")).locale()).toBe("de");
     expect(await german.locale("en_US")).toBe(german);
-    expect(german("2024-05-15").locale("es").locale()).toBe("de");
+    expect(german("2024-05-15").locale("es").localeName).toBe("de");
     expect(german("2024-05-15", { locale: "es" }).format("MMMM")).toBe("Mai");
     expect((await german.locale("en")).locale()).toBe("en");
     expect(Object.keys(yuga.locales)).toHaveLength(513);
@@ -177,7 +177,7 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
   });
 
   it("should keep the locale of instances created before the limit", () => {
-    expect(before.locale()).toBe("fr");
+    expect(before.localeName).toBe("fr");
     expect(before.format("MMMM")).toBe("mai");
     expect(before.add(1, "day").format("D MMMM")).toBe("16 mai");
   });
@@ -193,7 +193,7 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     expect(yuga("2024-05-15").locale("pirate").startOf("week").format("YYYY-MM-DD")).toBe(
       "2024-05-13"
     );
-    expect(yuga("2024-05-15").locale("es").locale()).toBe("es");
+    expect(yuga("2024-05-15").locale("es").localeName).toBe("es");
 
     for (let index = 0; index < 100; index += 1) {
       yuga.define({ locales: { [`custom-${index}`]: pirate } });
@@ -209,7 +209,7 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     yuga.define({ locales: { it: { weekStart: 3 }, "past-limit": { weekStart: 3 } } });
 
     // NOTE: `Intl` knows `it`: over English it would be English under Italian's name.
-    expect(yuga("2024-05-15").locale("it").locale()).toBe("en");
-    expect(yuga("2024-05-15").locale("past-limit").locale()).toBe("past-limit");
+    expect(yuga("2024-05-15").locale("it").localeName).toBe("en");
+    expect(yuga("2024-05-15").locale("past-limit").localeName).toBe("past-limit");
   });
 });

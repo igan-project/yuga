@@ -42,6 +42,8 @@ declare module "yugajs" {
            *   Class` work. A method it wraps or replaces on a class is the outermost one the class
            *   has, so each call goes through the wrapper once, whatever addons wrapped the method
            *   before.
+           * - A property (`daysInMonth`) is a getter: replace it with `Object.defineProperty`, which
+           *   reaches the factories the same way.
            * - A method it adds goes on core once, every factory inherits it. What it sets on a
            *   factory's class for a name that class didn't have is dropped, core has it.
            * - `delete Class.prototype.format` removes an addon's method from every factory that has
@@ -80,7 +82,7 @@ declare module "yugajs" {
            *       "is-weekend": (Class) => {
            *         Object.assign(Class.prototype, {
            *           isWeekend(this: import("yugajs").yuga.Yuga) {
-           *             return this.day() % 6 === 0;
+           *             return this.dayOfWeek > 5;
            *           },
            *         });
            *       },
@@ -196,10 +198,10 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
       // NOTE: What an addon wraps through `previous` is core's method as it is now, so the
       // outermost method of each class is the one a function changes, once.
       for (const name of Object.getOwnPropertyNames(core.prototype)) {
-        const { value } = Object.getOwnPropertyDescriptor(core.prototype, name)!;
+        const { value, get } = Object.getOwnPropertyDescriptor(core.prototype, name)!;
+        const own = value ?? get;
 
-        if (typeof value === "function" && name !== "constructor")
-          coreMethods[name] ??= { f: value };
+        if (typeof own === "function" && name !== "constructor") coreMethods[name] ??= { f: own };
       }
 
       // NOTE: Plain data for the development warnings below, the factories made before are counted

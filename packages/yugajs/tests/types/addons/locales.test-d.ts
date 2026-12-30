@@ -20,7 +20,7 @@ export const english: yuga.Locale = factory.en;
 
 test("addons/locales types, a factory with the addon takes any tag", () => {
   expectTypeOf(factory().locale("fr")).toEqualTypeOf<yuga.Yuga<"locales">>();
-  expectTypeOf(factory().locale()).toBeString();
+  expectTypeOf(factory().localeName).toEqualTypeOf<string | null>();
   // A factory is immutable: a tag is a new factory with that default locale, no tag is the name.
   expectTypeOf(factory.locale("fr")).toEqualTypeOf<yuga.Factory<"locales">>();
   expectTypeOf(factory.locale()).toBeString();
@@ -28,7 +28,6 @@ test("addons/locales types, a factory with the addon takes any tag", () => {
 
 test("addons/locales types, the instance and the factory locale overloads", () => {
   // The instance: a getter, and a setter that returns the instance.
-  expectTypeOf(factory().locale).toBeCallableWith();
   expectTypeOf(factory().locale).toBeCallableWith("fr");
   // @ts-expect-error -- an instance takes no locale object with a name, `define` registers it.
   factory().locale("fr", custom);
@@ -89,8 +88,6 @@ test("addons/locales types, `define` checks the ranges of the week and the year"
 test("addons/locales types, a factory without it has none of its members", () => {
   // @ts-expect-error -- the plain factory has no `locale()`.
   yuga().locale("fr");
-  // @ts-expect-error -- nor the instance getter.
-  yuga().locale();
   // @ts-expect-error -- nor the factory's one.
   yuga.locale();
   // NOTE: `locales` is a key of `Definitions` once the addon's types are loaded, whatever the

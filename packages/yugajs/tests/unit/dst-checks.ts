@@ -2,6 +2,7 @@ import { yuga } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { utcOffsetOf } from "./helpers.js";
 
 /**
  * DST property checks against Temporal, shared by `dst.test.ts` (time zones other than the
@@ -134,14 +135,14 @@ const checkInstant = (context: Context, zone: Zone, epoch: number, other: Zone):
 
   expect(instance.valueOf()).toBe(epoch);
   expect([
-    instance.year(),
-    instance.month(),
-    instance.date(),
-    instance.day(),
-    instance.hour(),
-    instance.minute(),
-    instance.second(),
-    instance.millisecond(),
+    instance.year,
+    instance.month - 1,
+    instance.day,
+    instance.dayOfWeek % 7,
+    instance.hour,
+    instance.minute,
+    instance.second,
+    instance.millisecond,
   ]).toEqual([
     zoned.year,
     zoned.month - 1,
@@ -152,7 +153,7 @@ const checkInstant = (context: Context, zone: Zone, epoch: number, other: Zone):
     zoned.second,
     zoned.millisecond,
   ]);
-  expect(instance.utcOffset()).toBe(minutes);
+  expect(utcOffsetOf(instance)).toBe(minutes);
   expect(instance.format("Z")).toBe(
     `${minutes < 0 ? "-" : "+"}${String(Math.floor(absolute / 60)).padStart(2, "0")}:${String(absolute % 60).padStart(2, "0")}`
   );
@@ -178,7 +179,7 @@ const checkInstant = (context: Context, zone: Zone, epoch: number, other: Zone):
   const back = context.back(instance, zone);
 
   expect(back.valueOf()).toBe(epoch);
-  expect(back.hour()).toBe(zoned.hour);
+  expect(back.hour).toBe(zoned.hour);
 };
 
 const addUnits = ["day", "week", "month", "year", "hour", "minute"] as const;
@@ -326,10 +327,10 @@ const setUnits = {
   second: [0, 59],
   minute: [0, 59],
   hour: [0, 23],
-  date: [1, 28],
-  day: [0, 6],
-  week: [1, 52],
-  month: [0, 11],
+  day: [1, 28],
+  dayOfWeek: [1, 7],
+  weekOfYear: [1, 52],
+  month: [1, 12],
   quarter: [1, 4],
   year: [1969, 2030],
 } as const;
@@ -358,8 +359,7 @@ const preferring = (
   );
 
 /**
- * Checks `set` and the unit setters against Temporal's `with` (which keeps the offset when it's
- * still valid).
+ * Checks `set` against Temporal's `with` (which keeps the offset when it's still valid).
  */
 const checkSet = (
   context: Context,
@@ -374,17 +374,11 @@ const checkSet = (
   let expected: Temporal.ZonedDateTime;
 
   switch (unit) {
-    case "date":
-      expected = zoned.with({ day: value });
+    case "dayOfWeek":
+      expected = preferring(wall.add({ days: value - zoned.dayOfWeek }), zoned);
       break;
-    case "day":
-      expected = preferring(wall.add({ days: value - (zoned.dayOfWeek % 7) }), zoned);
-      break;
-    case "week":
+    case "weekOfYear":
       expected = preferring(wall.add({ weeks: value - zoned.weekOfYear! }), zoned);
-      break;
-    case "month":
-      expected = zoned.with({ month: value + 1 });
       break;
     case "quarter":
       expected = zoned.with({ month: zoned.month + 3 * (value - Math.ceil(zoned.month / 3)) });
@@ -396,9 +390,6 @@ const checkSet = (
   expect(
     (<typeof instance & yuga.Yuga<"weeks" | "setters">>instance).set(unit, value).valueOf()
   ).toBe(expected.epochMilliseconds);
-  expect((<typeof instance & yuga.Yuga<"weeks">>instance)[unit](value).valueOf()).toBe(
-    expected.epochMilliseconds
-  );
 };
 
 const diffUnits = ["day", "month", "hour"] as const;

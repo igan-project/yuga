@@ -5,7 +5,7 @@ import { businessDays, type BusinessDaysConfig } from "yugajs/addons/business-da
 const factory = yuga.with(businessDays);
 yuga.with([businessDays, { workingDays: [0, 1, 2, 3, 4] }]);
 yuga.with([businessDays, { holidays: ["2024-12-25", new Date(), yuga(), 0] }]);
-yuga.with([businessDays, { holidays: (instance) => instance.month() === 11 }]);
+yuga.with([businessDays, { holidays: (instance) => instance.month - 1 === 11 }]);
 // @ts-expect-error -- `weekend` isn't a key of the config.
 yuga.with([businessDays, { weekend: [6, 7] }]);
 
@@ -33,7 +33,7 @@ export const business: (Instance | Instance[] | Instance[][] | number | boolean)
   day.previousBusinessDay(),
   day.businessDiff("2024-01-01"),
   day.businessDiff(undefined, true),
-  day.businessDaysIntoMonth(),
+  day.businessDaysIntoMonth,
   day.monthBusinessDays(),
   day.monthBusinessWeeks(),
   day.locale("x"),
@@ -67,10 +67,10 @@ test("addons/business-days types", () => {});
 const wideDays: number[] = [1, 2, Math.random()];
 export const wideConfig: BusinessDaysConfig = { workingDays: wideDays };
 export const weekdayConfig: BusinessDaysConfig<yuga.Weekday> = {
-  workingDays: [0, 1, 2, 3, 4, 5, 6],
+  workingDays: [1, 2, 3, 4, 5, 6, 7],
 };
 export const wideLiteral: BusinessDaysConfig = { workingDays: [7, -1] };
-// @ts-expect-error -- 7 is not a weekday.
-export const badDay: BusinessDaysConfig<yuga.Weekday> = { workingDays: [1, 7] };
+// @ts-expect-error -- 0 is not a weekday.
+export const badDay: BusinessDaysConfig<yuga.Weekday> = { workingDays: [0, 7] };
 // @ts-expect-error -- a wide number is not a weekday.
 export const wideNotWeekday: BusinessDaysConfig<yuga.Weekday> = { workingDays: wideDays };

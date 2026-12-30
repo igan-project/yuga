@@ -253,7 +253,7 @@ describe("yuga.every and rule.observe across transitions", () => {
       vi.advanceTimersByTime(29_500);
 
       expect(seen[0]!.format("YYYY-MM-DD HH:mm:ss Z")).toBe("2024-05-15 19:21:00 +09:00");
-      expect(seen[0]!.locale()).toBe(yuga().locale());
+      expect(seen[0]!.localeName).toBe(yuga().localeName);
     });
 
     it("should follow the 23-hour day of a spring forward in Paris", () => {
@@ -1392,8 +1392,8 @@ describe("subscribe", () => {
         const day = utcDay();
         const { calls } = watch(day);
 
-        day.year();
-        day.month();
+        String(day.year);
+        String(day.month);
         day.format("YYYY-MM-DD");
         day.valueOf();
         day.toISOString();
@@ -1418,7 +1418,7 @@ describe("subscribe", () => {
 
         day.startOf("week");
         day.endOf("year");
-        day.set("month", 1);
+        day.set("month", 2);
 
         expect(calls).toHaveLength(3);
       });

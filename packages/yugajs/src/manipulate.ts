@@ -18,7 +18,7 @@ import {
  *
  * - `y`, `q` and `M` move the wall clock and clamp the date to the end of the month (Jan 31 + 1 month
  *   is Feb 29 in 2024).
- * - `w` and `d` (or `D`) move the wall clock by whole days, keeping the time across DST.
+ * - `w` and `d` move the wall clock by whole days, keeping the time across DST.
  * - The whole part of an amount of those units moves first, then a fraction of one is absolute time
  *   with Luxon's lengths (365, 30 and 7 days, 24 hours), to the nearest millisecond. `set` keeps
  *   the rounding of `Date`'s setters (whole days rounded, months and years truncated).
@@ -42,7 +42,7 @@ export const valueOfAdd = (
   const unit = shortUnit(uglyUnit);
   // NOTE: Hours, minutes, seconds and milliseconds (or a missing unit) are absolute time, the same
   // as Day.js. perf, comparing the unit is faster than looking it up in `lengths`.
-  const isDays = unit === "w" || unit === "d" || unit === "D";
+  const isDays = unit === "w" || unit === "d";
 
   if (!isDays && unit !== "y" && unit !== "q" && unit !== "M") {
     const ms = number * (lengths[unit!] ?? (uglyUnit == null ? 1 : NaN));

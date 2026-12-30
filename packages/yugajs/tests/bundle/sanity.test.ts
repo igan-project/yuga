@@ -33,14 +33,14 @@ describe("Sanity", () => {
   });
 
   it("Should contain time value function (`millisecond()`, `second()`, `minute()` etc..)", () => {
-    expect(yuga().millisecond()).toBeDefined();
-    expect(yuga().second()).toBeDefined();
-    expect(yuga().minute()).toBeDefined();
-    expect(yuga().hour()).toBeDefined();
-    expect(yuga().day()).toBeDefined();
-    expect(yuga().month()).toBeDefined();
-    expect(yuga().quarter()).toBeDefined();
-    expect(yuga().year()).toBeDefined();
+    expect(yuga().millisecond).toBeDefined();
+    expect(yuga().second).toBeDefined();
+    expect(yuga().minute).toBeDefined();
+    expect(yuga().hour).toBeDefined();
+    expect(yuga().dayOfWeek % 7).toBeDefined();
+    expect(yuga().month - 1).toBeDefined();
+    expect(yuga().quarter).toBeDefined();
+    expect(yuga().year).toBeDefined();
   });
 });
 
@@ -48,11 +48,11 @@ describe("Public API", () => {
   it("Should add, subtract, start and end units", () => {
     const instance = yuga.with(bounds)("2024-01-31 10:20");
 
-    expect(instance.add(1, "month").date()).toBe(29);
-    expect(instance.subtract(1, "day").date()).toBe(30);
-    expect(instance.startOf("month").date()).toBe(1);
-    expect(instance.endOf("day").hour()).toBe(23);
-    expect(instance.startOf("isoWeek").day()).toBe(1);
+    expect(instance.add(1, "month").day).toBe(29);
+    expect(instance.subtract(1, "day").day).toBe(30);
+    expect(instance.startOf("month").day).toBe(1);
+    expect(instance.endOf("day").hour).toBe(23);
+    expect(instance.startOf("isoWeek").dayOfWeek).toBe(1);
   });
 
   it("Should diff and compare", () => {
@@ -75,7 +75,7 @@ describe("Public API", () => {
     const anyTag = yuga.with(locales, format);
 
     expect(anyTag("2024-05-15").locale("fr").format("dddd D MMMM")).toBe("mercredi 15 mai");
-    expect(anyTag("2024-05-15", { locale: "de" }).locale()).toBe("de");
+    expect(anyTag("2024-05-15", { locale: "de" }).localeName).toBe("de");
     expect(anyTag.locale()).toBe("en");
     expect(anyTag.Ls).toBe(anyTag.locales);
     expect(anyTag.en.name).toBe("en");
@@ -94,8 +94,8 @@ describe("Public API", () => {
     expect(yuga.tz("2024-05-15 10:20", "Asia/Tokyo").toISOString()).toBe(
       "2024-05-15T01:20:00.000Z"
     );
-    expect(yuga("2024-05-15T10:00:00Z").tz("Asia/Tokyo").hour()).toBe(19);
-    expect(yuga().utc().tz()).toBe("UTC");
+    expect(yuga("2024-05-15T10:00:00Z").tz("Asia/Tokyo").hour).toBe(19);
+    expect(yuga().utc().timeZoneId).toBe("UTC");
     expect(yuga().utc().local().$z).toBeUndefined();
   });
 
@@ -159,9 +159,9 @@ describe("Frozen intrinsics", () => {
       const start = factory("2024-05-15T00:00:00");
       const bare = Object.assign(Object.create(null), { hour: 9 });
       const hours = [{ hour: 9 }, foreign, bare].flatMap((object) => [
-        factory(object).hour(),
-        start.set(object).hour(),
-        start.add(object).hour(),
+        factory(object).hour,
+        start.set(object).hour,
+        start.add(object).hour,
       ]);
 
       console.log(JSON.stringify({ count: Object.keys(addons).length, failed, hours }));

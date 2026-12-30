@@ -18,9 +18,9 @@ export const results: yuga.Yuga<"periods" | "format" | "locales" | "setters">[] 
 
 // NOTE: an instance with periods has the API of every instance.
 export const values: (number | string)[] = [
-  factory.periods("2024-08-12", { year: "08-01" }).year(),
-  factory.periods("2024-08-12", { year: "08-01" }).quarter(),
-  factory.periods("2024-08-12", { year: "08-01" }).week(),
+  factory.periods("2024-08-12", { year: "08-01" }).year,
+  factory.periods("2024-08-12", { year: "08-01" }).quarter,
+  factory.periods("2024-08-12", { year: "08-01" }).weekOfYear,
   factory.periods("2024-08-12", { year: "08-01" }).format("YYYY [Q]Q"),
 ];
 
@@ -41,8 +41,8 @@ if (value.isValid()) {
 // `number` passes, only a literal out of range is a type error.
 const wide: number = Math.random();
 export const ranged: yuga.Yuga<"periods" | "format" | "locales" | "setters">[] = [
-  factory.periods("2024-08-12", { month: 1, week: 0 }),
-  factory.periods("2024-08-12", { month: 31, week: 6 }),
+  factory.periods("2024-08-12", { month: 1, week: 7 }),
+  factory.periods("2024-08-12", { month: 31, week: 1 }),
   factory.periods("2024-08-12", { month: wide, week: wide }),
   factory.periods("2024-08-12", { year: "08-01", month: wide }, { utc: true }),
 ];
@@ -53,8 +53,8 @@ export const weekday: yuga.Weekday = 6;
 factory.periods("2024-08-12", { month: 0 });
 // @ts-expect-error -- a month starts on the 1st to the 31st.
 factory.periods("2024-08-12", { month: 32 });
-// @ts-expect-error -- a week starts on 0 (Sunday) to 6.
-factory.periods("2024-08-12", { week: 7 });
+// @ts-expect-error -- a week starts on 1 (Monday) to 7 (Sunday).
+factory.periods("2024-08-12", { week: 0 });
 // @ts-expect-error -- a week starts on 0 (Sunday) to 6.
 factory.periods("2024-08-12", { week: -1 }, { utc: true });
 // @ts-expect-error -- 32 is not a day of the month.

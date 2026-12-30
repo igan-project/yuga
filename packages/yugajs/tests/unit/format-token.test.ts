@@ -11,7 +11,7 @@ moment.locale("en");
 /**
  * Moment.js's `k`, the hour from 1 to 24.
  */
-const k = ({ h }: { h: number }) => h || 24;
+const k = ({ hour: h }: { hour: number }) => h || 24;
 
 const yuga = base.with(formatAddon, locales);
 
@@ -39,7 +39,7 @@ describe("yuga.$.formatToken", () => {
 
   it("should prefer longer tokens that share a prefix", () => {
     yuga.$.formatToken("k", k);
-    yuga.$.formatToken("kk", ({ h }) => String(h || 24).padStart(2, "0"));
+    yuga.$.formatToken("kk", ({ hour }) => String(hour || 24).padStart(2, "0"));
 
     expect(instance.format("kk k")).toBe(moment(instance.valueOf()).format("kk k"));
     expect(yuga("2024-05-15T13:00").format("k")).toBe(moment("2024-05-15T13:00").format("k"));
@@ -138,7 +138,7 @@ describe("yuga.$.formatToken", () => {
     for (let index = 0; index < 1500; index += 1)
       expect(instance.format(`[${index}] J`)).toBe(`${index} J`);
 
-    yuga.$.formatToken("J", ({ D }) => `day ${D}`);
+    yuga.$.formatToken("J", ({ day }) => `day ${day}`);
 
     for (let index = 0; index < 1500; index += 1)
       expect(instance.format(`[${index}] J`)).toBe(`${index} day 15`);
@@ -159,7 +159,7 @@ describe("yuga.$.formatToken", () => {
     expect(instance.format("[a] previous")).toBe("a second");
     // NOTE: A formatter can fall back to the one it replaced for the instances it leaves alone.
     const month = yuga.$.formatToken("MMMM", (that, locale, format) =>
-      that.year() === 1999 ? "millennium" : month!(that, locale, format)
+      that.year === 1999 ? "millennium" : month!(that, locale, format)
     );
 
     onTestFinished(() => {
@@ -218,7 +218,7 @@ describe("yuga.$.formatToken", () => {
   it("should work from an addon", () => {
     const extended = yuga.with(
       defineAddon<undefined>((_, __, factory) => {
-        (<yugaType.Factory<"format">>factory).$.formatToken("TEST", ({ y }) => `year ${y}`);
+        (<yugaType.Factory<"format">>factory).$.formatToken("TEST", ({ year }) => `year ${year}`);
       })
     );
 

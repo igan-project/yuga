@@ -63,10 +63,6 @@ declare module "yugajs" {
       locales: {
         Yuga: {
           /**
-           * Get the name of the instance's locale (`"en"`).
-           */
-          locale(): string;
-          /**
            * A clone in another locale, Day.js's `locale`. Names are registered locales (`en` is
            * built in) or any BCP 47 tag (built out of `Intl`). A locale of your own is defined with
            * `yuga.define({ locales })` and used by its name: `date.locale("pirate")`. An unknown
@@ -742,7 +738,7 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
     prototype.locale = <yuga.Yuga<"locales">["locale"]>(
       function (this: yuga.Yuga, preset?: string): string | yuga.Yuga {
-        if (!preset) return this.$l;
+        if (!preset) return this;
 
         const instance = <yuga.Mutable>this.clone();
 

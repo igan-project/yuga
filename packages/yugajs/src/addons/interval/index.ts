@@ -1,4 +1,5 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+
 import { bounds as boundsAddon } from "yugajs/addons/bounds";
 import { diff } from "yugajs/addons/diff";
 import { duration } from "yugajs/addons/duration";
@@ -6,6 +7,7 @@ import { format as formatAddon } from "yugajs/addons/format";
 import { intlName } from "../locales/intl-name.js";
 import { takePacks } from "../../shared/packs.js";
 import { difference, patternText, thinOf } from "./range.js";
+import { utcOffsetOf } from "../../shared/utc-offset.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -40,15 +42,15 @@ declare module "yugajs" {
       readonly end: yugaType.Yuga<Ids>;
 
       /**
-       * The length in a unit, `end.diff(start, unit, float)`. `NaN` when invalid. The date's
-       * spellings (`"date"`, `"D"`) count days.
+       * The length in milliseconds, `NaN` when invalid. In another unit: `end.diff(start, unit)`,
+       * or `duration.as(unit)`.
        */
-      length(unit?: yugaType.Unit, float?: boolean): number;
+      readonly length: number;
       /**
        * The length as a duration of milliseconds (`{ ms }`, so it adds back exactly), an invalid
        * one when the interval is.
        */
-      duration(): yugaType.Duration<Ids>;
+      readonly duration: yugaType.Duration<Ids>;
       /**
        * Both ends are valid and the start isn't after the end. An empty interval is valid. A type
        * guard: after it, the ends are valid and `toJSON` isn't `null` (see `Interval.Valid`).
@@ -156,7 +158,14 @@ declare module "yugajs" {
       /**
        * The time zone of the start.
        */
-      tz(): string;
+      /**
+       * The time zone of the start, `null` when the interval is invalid.
+       */
+      readonly timeZoneId: string | null;
+      /**
+       * The name of the start's locale, `null` when the interval is invalid.
+       */
+      readonly localeName: string | null;
       /**
        * Both ends in another time zone, see `Yuga#tz`.
        */
@@ -166,7 +175,6 @@ declare module "yugajs" {
       /**
        * The locale name of the start.
        */
-      locale(): string;
       /**
        * Both ends in another locale, see `Yuga#locale`.
        */
@@ -325,6 +333,8 @@ declare module "yugajs" {
       export type Valid<Ids extends string = never> = {
         readonly start: yugaType.Yuga.Valid<Ids>;
         readonly end: yugaType.Yuga.Valid<Ids>;
+        readonly timeZoneId: string;
+        readonly localeName: string;
         toJSON(): string;
         // NOTE: The overrides first: they are the overloads a call tries first.
       } & Interval<Ids>;
@@ -441,8 +451,8 @@ const hoursOf = ({ start, end }: Interval): number | undefined => {
     const wall = at(start, epoch);
     const date = new Date(0);
 
-    date.setUTCFullYear(wall.year(), wall.month(), wall.date());
-    date.setUTCHours(wall.hour(), wall.minute(), wall.second(), wall.millisecond());
+    date.setUTCFullYear(wall.year, wall.month - 1, wall.day);
+    date.setUTCHours(wall.hour, wall.minute, wall.second, wall.millisecond);
 
     return date.getTime() - epoch;
   };
@@ -554,11 +564,7 @@ const partsOf = (
 
     // NOTE: A quarter is 3 months, a date a day (Day.js's `add`). An unknown unit is none.
     // NOTE: A duration has no microseconds or nanoseconds, they are unknown here.
-    return key
-      ? key === "q"
-        ? { M: number * 3 }
-        : { [key === "D" ? "d" : key]: number }
-      : undefined;
+    return key ? (key === "q" ? { M: number * 3 } : { [key]: number }) : undefined;
   }
   if (value === undefined) return;
 
@@ -789,11 +795,11 @@ class Interval {
     Object.freeze(this);
   }
 
-  length(unit?: yugaType.Unit, float?: boolean): number {
-    return this.isValid() ? this.end.diff(this.start, unit, float) : NaN;
+  get length(): number {
+    return this.isValid() ? this.end.diff(this.start) : NaN;
   }
 
-  duration(): yugaType.Duration<Id> {
+  get duration(): yugaType.Duration<Id> {
     // NOTE: An object keeps its milliseconds, a number would be balanced into months. `NaN` in an
     // object is a part of 0, the invalid duration is `NaN` itself.
     // NOTE: Microseconds and nanoseconds apart, a sum would lose them in a long one.
@@ -836,10 +842,10 @@ class Interval {
 
     // NOTE: A year has four quarters, whatever its months (another calendar's can have 13, a third
     // more than `diff`'s 3 months each).
-    if (key === "q") return (to.y - from.y) * 4 + to.q - from.q;
+    if (key === "q") return (to.year - from.year) * 4 + to.quarter - from.quarter;
 
     // NOTE: Both are starts of the unit, the difference is whole (rounded for floating point).
-    return Math.round(to.diff(from, key === "D" ? "d" : key, true));
+    return Math.round(to.diff(from, key, true));
   }
 
   contains(date: yugaType.Parsable<Id>, unit?: yugaType.Unit | "isoWeek"): boolean {
@@ -1032,7 +1038,7 @@ class Interval {
 
     // NOTE: None past `maxParts` days, checked before any step: the span with the change of offset
     // is the wall-clock time, so its whole days (rounded up) are the days `iterate` gives.
-    return end.$e - start.$e + (end.utcOffset() - start.utcOffset()) * 6e4 <= maxParts * day
+    return end.$e - start.$e + (utcOffsetOf(end) - utcOffsetOf(start)) * 6e4 <= maxParts * day
       ? this.iterate(1, "day")
       : this.iterate(0);
   }
@@ -1055,12 +1061,16 @@ class Interval {
     );
   }
 
-  tz(): string;
-  tz(zone: string, keepLocalTime?: boolean): Interval;
-  tz(zone?: string, keepLocalTime?: boolean): string | Interval {
-    return zone === undefined
-      ? this.start.tz()
-      : both(this, (instance) => moved(instance, "tz", zone, keepLocalTime));
+  get timeZoneId(): string | null {
+    return this.isValid() ? this.start.timeZoneId : null;
+  }
+
+  get localeName(): string | null {
+    return this.isValid() ? this.start.localeName : null;
+  }
+
+  tz(zone: string, keepLocalTime?: boolean): Interval {
+    return both(this, (instance) => moved(instance, "tz", zone, keepLocalTime));
   }
 
   utc(keepLocalTime?: boolean): Interval {
@@ -1071,12 +1081,8 @@ class Interval {
     return both(this, (instance) => moved(instance, "local", keepLocalTime));
   }
 
-  locale(): string;
-  locale(preset: string): Interval;
-  locale(preset?: string): string | Interval {
-    return preset
-      ? both(this, (instance) => moved(instance, "locale", preset))
-      : this.start.locale();
+  locale(preset: string): Interval {
+    return preset ? both(this, (instance) => moved(instance, "locale", preset)) : this;
   }
 
   toISOString(): string {
@@ -1242,7 +1248,7 @@ try {
     ] = function (this: Interval) {
       const { start, end } = this;
 
-      return `Interval<${this.isValid() ? `${isoOf(start)}/${isoOf(end)} ${start.tz()}` : invalid}>`;
+      return `Interval<${this.isValid() ? `${isoOf(start)}/${isoOf(end)} ${start.timeZoneId}` : invalid}>`;
     };
 } catch {}
 

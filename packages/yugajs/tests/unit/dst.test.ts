@@ -46,23 +46,23 @@ describe("DST regressions", () => {
 
     expect(second.set("hour", 1).format()).toBe("2015-11-01T01:29:00-05:00");
     expect(second.set("minute", 0).format()).toBe("2015-11-01T01:00:00-05:00");
-    expect(second.minute(0).second(30).format()).toBe("2015-11-01T01:00:30-05:00");
-    expect(first.minute(0).format()).toBe("2015-11-01T01:00:00-04:00");
+    expect(second.set("minute", 0).set("second", 30).format()).toBe("2015-11-01T01:00:30-05:00");
+    expect(first.set("minute", 0).format()).toBe("2015-11-01T01:00:00-04:00");
     // NOTE: The offset of the instance when it's valid, otherwise the earlier one.
-    expect(yuga.tz("2015-11-01T03:00:00-05:00", zone).hour(1).format()).toBe(
+    expect(yuga.tz("2015-11-01T03:00:00-05:00", zone).set("hour", 1).format()).toBe(
       "2015-11-01T01:00:00-05:00"
     );
-    expect(yuga.tz("2015-11-01T00:30:00-04:00", zone).hour(1).format()).toBe(
+    expect(yuga.tz("2015-11-01T00:30:00-04:00", zone).set("hour", 1).format()).toBe(
       "2015-11-01T01:30:00-04:00"
     );
-    expect(yuga.tz("2015-11-15T01:30:00-05:00", zone).date(1).format()).toBe(
+    expect(yuga.tz("2015-11-15T01:30:00-05:00", zone).set("day", 1).format()).toBe(
       "2015-11-01T01:30:00-05:00"
     );
-    expect(yuga.tz("2020-11-01T01:30:00-05:00", zone).year(2015).format()).toBe(
+    expect(yuga.tz("2020-11-01T01:30:00-05:00", zone).set("year", 2015).format()).toBe(
       "2015-11-01T01:30:00-05:00"
     );
     // NOTE: A gap moves forward.
-    expect(yuga.tz("2015-03-08T01:30:00-05:00", zone).hour(2).format()).toBe(
+    expect(yuga.tz("2015-03-08T01:30:00-05:00", zone).set("hour", 2).format()).toBe(
       "2015-03-08T03:30:00-04:00"
     );
   });
@@ -72,8 +72,10 @@ describe("DST regressions", () => {
 
     const second = yuga("2015-11-01T01:29:00-05:00");
 
-    expect(second.minute(0).format()).toBe("2015-11-01T01:00:00-05:00");
-    expect(yuga("2015-11-01T01:29:00-04:00").minute(0).format()).toBe("2015-11-01T01:00:00-04:00");
+    expect(second.set("minute", 0).format()).toBe("2015-11-01T01:00:00-05:00");
+    expect(yuga("2015-11-01T01:29:00-04:00").set("minute", 0).format()).toBe(
+      "2015-11-01T01:00:00-04:00"
+    );
   });
 
   it("should add the same as Temporal in a repeated hour", () => {
@@ -212,7 +214,7 @@ describe("DST regressions", () => {
     const havana = yuga.tz("2015-11-01T00:30:00-05:00", "America/Havana");
 
     expect(havana.startOf("day").format()).toBe("2015-11-01T00:00:00-04:00");
-    expect(havana.minute(0).format()).toBe("2015-11-01T00:00:00-05:00");
+    expect(havana.set("minute", 0).format()).toBe("2015-11-01T00:00:00-05:00");
 
     const santiago = yuga.tz("2016-05-14 12:00", "America/Santiago");
 
@@ -227,7 +229,7 @@ describe("DST regressions", () => {
     expect(yuga.tz("2015-07-15 12:00", zone).format()).toBe("2015-07-15T12:00:00+01:00");
     expect(yuga.tz("2015-03-29 01:30", zone).format()).toBe("2015-03-29T02:30:00+01:00");
     expect(yuga.tz("2015-10-25 01:30", zone).format()).toBe("2015-10-25T01:30:00+01:00");
-    expect(yuga.tz("2015-10-25T01:30:00+00:00", zone).minute(0).format()).toBe(
+    expect(yuga.tz("2015-10-25T01:30:00+00:00", zone).set("minute", 0).format()).toBe(
       "2015-10-25T01:00:00+00:00"
     );
     expect(yuga.tz("2015-10-25T01:30:00+00:00", zone).startOf("hour").format()).toBe(
@@ -243,7 +245,7 @@ describe("DST regressions", () => {
 
     const second = yuga.tz("2015-10-25T02:30:00+00:00", zone);
 
-    expect(second.minute(0).format()).toBe("2015-10-25T02:00:00+00:00");
+    expect(second.set("minute", 0).format()).toBe("2015-10-25T02:00:00+00:00");
     expect(second.startOf("hour").format()).toBe("2015-10-25T02:00:00+00:00");
     expect(yuga.tz("2015-10-25T02:30:00+02:00", zone).add(1, "hour").format()).toBe(
       "2015-10-25T01:30:00+00:00"
@@ -288,7 +290,7 @@ describe("yuga.$.offsetWindow", () => {
     const window = yuga.$.offsetWindow(Date.UTC(2024, 5, 1), "Europe/Paris");
 
     Object.assign(window, { 2: 0 });
-    expect(yuga.tz("2024-06-01 12:00", "Europe/Paris").utcOffset()).toBe(120);
+    expect(yuga.tz("2024-06-01 12:00", "Europe/Paris").offset).toBe("+02:00");
     expect(yuga.$.offsetWindow(Date.UTC(2024, 5, 1), "Europe/Paris")[2]).toBe(2 * 36e5);
   });
 

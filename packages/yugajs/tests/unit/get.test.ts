@@ -12,15 +12,15 @@ describe("Get addon", () => {
     expect([
       instance.get("year"),
       instance.get("M"),
-      instance.get("Dates"),
+      instance.get("day"),
       instance.get("hour"),
       instance.get("minutes"),
       instance.get("SECOND"),
       instance.get("ms"),
-      instance.get("day"),
+      instance.get("dayOfWeek"),
       instance.get("quarter"),
       instance.get("week"),
-    ]).toEqual([2024, 4, 15, 10, 20, 30, 40, 3, 2, 20]);
+    ]).toEqual([2024, 5, 15, 10, 20, 30, 40, 3, 2, 20]);
   });
 
   it("should be NaN for an unknown unit, and for an invalid instance", () => {

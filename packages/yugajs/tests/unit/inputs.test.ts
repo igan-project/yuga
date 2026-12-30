@@ -1,4 +1,5 @@
 import { conversions } from "@/addons/conversions/index.js";
+import { toObject } from "@/addons/to-object/index.js";
 
 import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
@@ -24,6 +25,11 @@ const readObject = (object: object) =>
       inputs
     )(object as never)
     .format("YYYY-MM-DD HH:mm:ss.SSS");
+
+/**
+ * An array of Day.js's (months from 0) as yugajs takes it (from 1).
+ */
+const oneBased = (array: number[]) => array.map((value, i) => (i === 1 ? value + 1 : value));
 
 describe("arrays and objects", () => {
   dayjs.extend(utcPlugin);
@@ -51,15 +57,9 @@ describe("arrays and objects", () => {
     [2024, 4, 15, 10, 20],
     [2024, 4, 15, 10, 20, 30],
     [2024, 4, 15, 10, 20, 30, 40],
-    [2024, 12],
-    [2024, 13, 1],
-    [2024, -1, 1],
-    [2024, 0, 0],
-    [2024, 0, 32],
     [2024, 0, 1, 24],
     [2024, 0, 1, 0, 61, 61, 1001],
     [2024, 1, 29],
-    [2023, 1, 29],
     [2024, 2, 10, 2, 30],
     [2024, 10, 3, 1, 30],
     [1969, 11, 31, 23, 59],
@@ -75,13 +75,29 @@ describe("arrays and objects", () => {
     // NOTE: Each array is one argument: a row that is an array is spread, `%j` would print only its
     // first number and the arrays that start with 2024 would share a title.
     it.each(arrays.map((array) => [array]))("%j is the same as Day.js", (array) => {
-      expect(yuga(array).valueOf()).toBe(dayjs(array as never).valueOf());
-      expect(yuga(array).isValid()).toBe(dayjs(array as never).isValid());
+      expect(yuga(oneBased(array)).valueOf()).toBe(dayjs(array as never).valueOf());
+      expect(yuga(oneBased(array)).isValid()).toBe(dayjs(array as never).isValid());
     });
 
     it.each(arrays.map((array) => [array]))("%j in UTC is the same as Day.js", (array) => {
-      expect(yuga.utc(array).valueOf()).toBe(dayjs.utc(array as never).valueOf());
-      expect(yuga(array, { utc: true }).valueOf()).toBe(dayjs.utc(array as never).valueOf());
+      expect(yuga.utc(oneBased(array)).valueOf()).toBe(dayjs.utc(array as never).valueOf());
+      expect(yuga(oneBased(array), { utc: true }).valueOf()).toBe(
+        dayjs.utc(array as never).valueOf()
+      );
+    });
+
+    it.each([
+      [[2024, 13], "2024-12-01"],
+      [[2024, 14, 1], "2024-12-01"],
+      [[2024, 1, 32], "2024-01-31"],
+      [[2023, 2, 29], "2023-02-28"],
+      [[2024, 4, 31], "2024-04-30"],
+    ])("constrains %j to %s", (array, expected) => {
+      expect(yuga(array).format("YYYY-MM-DD")).toBe(expected);
+    });
+
+    it.each([[[2024, 0]], [[2024, -1, 1]], [[2024, 1, 0]]])("is invalid for %j", (array) => {
+      expect(yuga(array).isValid()).toBe(false);
     });
 
     it("[] is now, partial arrays default to the start", () => {
@@ -91,8 +107,8 @@ describe("arrays and objects", () => {
       expect(yuga([]).valueOf()).toBe(now.getTime());
       expect(yuga([]).valueOf()).toBe(dayjs([] as never).valueOf());
       expect(yuga.utc([]).valueOf()).toBe(now.getTime());
-      expect(yuga([2024, 4]).format()).toBe(dayjs([2024, 4] as never).format());
-      expect(yuga([2024, 4]).format("YYYY-MM-DD HH:mm:ss.SSS")).toBe("2024-05-01 00:00:00.000");
+      expect(yuga([2024, 5]).format()).toBe(dayjs([2024, 4] as never).format());
+      expect(yuga([2024, 5]).format("YYYY-MM-DD HH:mm:ss.SSS")).toBe("2024-05-01 00:00:00.000");
     });
 
     it("[year] is the same as the string of the year", () => {
@@ -104,51 +120,53 @@ describe("arrays and objects", () => {
     });
 
     it("reads years 0-99 as written (Day.js reads them as 19xx)", () => {
-      expect(yuga([50, 0, 1]).year()).toBe(50);
+      expect(yuga([50, 1, 1]).year).toBe(50);
       expect(dayjs([50, 0, 1] as never).year()).toBe(1950);
-      expect(yuga([0, 11, 31, 23, 59]).format("YYYY-MM-DD HH:mm")).toBe("0000-12-31 23:59");
-      expect(yuga([99, 12, 1]).format("YYYY-MM-DD")).toBe("0100-01-01");
+      expect(yuga([0, 12, 31, 23, 59]).format("YYYY-MM-DD HH:mm")).toBe("0000-12-31 23:59");
+      expect(yuga([99, 12, 31, 24]).format("YYYY-MM-DD")).toBe("0100-01-01");
       expect(yuga([5]).format("YYYY-MM-DD")).toBe("0005-01-01");
-      expect(yuga.utc([50, 0, 1]).toISOString()).toBe("0050-01-01T00:00:00.000Z");
-      expect(yuga.tz([50, 0, 1], "Asia/Tokyo").format("YYYY-MM-DD")).toBe("0050-01-01");
+      expect(yuga.utc([50, 1, 1]).toISOString()).toBe("0050-01-01T00:00:00.000Z");
+      expect(yuga.tz([50, 1, 1], "Asia/Tokyo").format("YYYY-MM-DD")).toBe("0050-01-01");
     });
 
     it("reads the wall clock in the time zone", () => {
-      expect(yuga.tz([2024, 4, 15, 10], "Asia/Tokyo").toISOString()).toBe(
+      expect(yuga.tz([2024, 5, 15, 10], "Asia/Tokyo").toISOString()).toBe(
         "2024-05-15T01:00:00.000Z"
       );
-      expect(yuga([2024, 4, 15, 10], { zone: "Europe/Paris" }).toISOString()).toBe(
+      expect(yuga([2024, 5, 15, 10], { zone: "Europe/Paris" }).toISOString()).toBe(
         "2024-05-15T08:00:00.000Z"
       );
-      expect(yuga.tz([2024, 4, 15, 10], "Asia/Tokyo").format("YYYY-MM-DD HH:mm Z")).toBe(
+      expect(yuga.tz([2024, 5, 15, 10], "Asia/Tokyo").format("YYYY-MM-DD HH:mm Z")).toBe(
         "2024-05-15 10:00 +09:00"
       );
       // NOTE: Overflow and DST gaps (2024-03-10 02:30 doesn't exist in New York).
-      expect(yuga.tz([2024, 12, 1], "Asia/Tokyo").format("YYYY-MM-DD")).toBe("2025-01-01");
-      expect(yuga.tz([2024, 2, 10, 2, 30], "America/New_York").format("HH:mm")).toBe("03:30");
+      expect(yuga.tz([2024, 12, 31, 24], "Asia/Tokyo").format("YYYY-MM-DD")).toBe("2025-01-01");
+      expect(yuga.tz([2024, 3, 10, 2, 30], "America/New_York").format("HH:mm")).toBe("03:30");
     });
 
     it("is invalid for values out of range", () => {
       expect(yuga([NaN, 0]).isValid()).toBe(false);
       expect(yuga([2024, undefined as never]).isValid()).toBe(false);
-      expect(yuga([300000, 0, 1]).isValid()).toBe(false);
-      expect(yuga.tz([275760, 8, 14], "Asia/Tokyo").isValid()).toBe(false);
+      expect(yuga([300000, 1, 1]).isValid()).toBe(false);
+      expect(yuga.tz([275760, 9, 14], "Asia/Tokyo").isValid()).toBe(false);
     });
 
     it("reads the wall clock of the first day of the range, the same as core", () => {
       // NOTE: The first valid epoch is -271821-04-20T00:00Z, 19:03:58 of the 19th in New York (its
       // offset is LMT, -4:56:02). reading the wall clock in UTC first was NaN here, before
       // the range.
-      const wall = [-271821, 3, 19, 23];
+      const wall = [-271821, 4, 19, 23];
       const date = yuga.tz(wall, "America/New_York");
 
       expect(date.isValid()).toBe(true);
-      expect(date.valueOf()).toBe(yuga.$.fromWall([...wall, 0, 0, 0], "America/New_York"));
+      expect(date.valueOf()).toBe(
+        yuga.$.fromWall([-271821, 3, 19, 23, 0, 0, 0], "America/New_York")
+      );
       expect(date.format("YYYY-MM-DD HH:mm")).toBe("-271821-04-19 23:00");
       expect(
-        yuga.tz({ year: -271821, month: 3, date: 19, hour: 23 }, "America/New_York").valueOf()
+        yuga.tz({ year: -271821, month: 4, day: 19, hour: 23 }, "America/New_York").valueOf()
       ).toBe(date.valueOf());
-      expect(yuga.tz([-271821, 3, 19, 18], "America/New_York").isValid()).toBe(false);
+      expect(yuga.tz([-271821, 4, 19, 18], "America/New_York").isValid()).toBe(false);
     });
 
     it("leaves other parsables alone", () => {
@@ -201,20 +219,23 @@ describe("arrays and objects", () => {
     { year: 2025 },
     { year: 2024, day: 20 },
     { month: 3, date: 20 },
-    { month: 13 },
-    { year: 2024, month: 12 },
-    { year: 2024, month: -1 },
-    { year: 2024, month: 1, date: 30 },
-    { year: 2024, month: 1, date: 0 },
-    { year: 2024, month: 0, date: 32 },
     { year: 2024, hour: 25, minute: 61 },
     { year: 2024, month: 2, date: 10, hour: 2, minute: 30 },
     { year: 2024, month: 10, date: 3, hour: 1, minute: 30 },
     { year: "2024", month: "4", date: "15" },
-    { year: 2024, week: 3, quarter: 2 },
-    { year: 2024, month: NaN },
     { year: 2024, hour: 10.9, minute: 5.5 },
   ];
+
+  /**
+   * An object of Day.js's (months from 0, `date` the day of the month) as yugajs takes it.
+   */
+  const asYuga = (values: Values): Values =>
+    Object.fromEntries(
+      Object.entries(values).map(([key, value]) => [
+        /^(date|D)$/i.test(key) ? "day" : key,
+        /^months?$/i.test(key) || key === "M" ? Number(value) + 1 : value,
+      ])
+    );
 
   describe("inputs", () => {
     it.each(objects)("%j is the same as Day.js", (values) => {
@@ -227,9 +248,32 @@ describe("arrays and objects", () => {
       ]) {
         vi.setSystemTime(system);
 
-        expect(yuga(values as never).valueOf()).toBe(dayjs(values as never).valueOf());
-        expect(yuga.utc(values as never).valueOf()).toBe(dayjs.utc(values as never).valueOf());
+        expect(yuga(asYuga(values) as never).valueOf()).toBe(dayjs(values as never).valueOf());
+        expect(yuga.utc(asYuga(values) as never).valueOf()).toBe(
+          dayjs.utc(values as never).valueOf()
+        );
       }
+    });
+
+    it.each([
+      [{ year: 2024, month: 13 }, "2024-12-01"],
+      [{ year: 2024, month: 1, day: 32 }, "2024-01-31"],
+      [{ year: 2023, month: 2, day: 29 }, "2023-02-28"],
+      [{ year: 2024, month: 2, day: 30 }, "2024-02-29"],
+    ])("constrains %o to %s", (values, expected) => {
+      expect(yuga(values).format("YYYY-MM-DD")).toBe(expected);
+    });
+
+    it.each([
+      { year: 2024, month: 0 },
+      { year: 2024, month: -1 },
+      { year: 2024, month: 1, day: 0 },
+      { year: 2024, week: 3 },
+      { year: 2024, quarter: 2 },
+      { year: 2024, dayOfWeek: 2 },
+      { year: 2024, date: 2 },
+    ])("is invalid for %o", (values) => {
+      expect(yuga(<never>values).isValid()).toBe(false);
     });
 
     it("{} is now", () => {
@@ -246,7 +290,7 @@ describe("arrays and objects", () => {
       vi.setSystemTime(now);
 
       expect(yuga({ hour: 10 }).format("YYYY-MM-DD HH:mm")).toBe("2024-05-15 10:00");
-      expect(yuga({ month: 1 }).format("YYYY-MM-DD HH:mm")).toBe("2024-02-01 00:00");
+      expect(yuga({ month: 2 }).format("YYYY-MM-DD HH:mm")).toBe("2024-02-01 00:00");
       expect(yuga({ year: 2020 }).format("YYYY-MM-DD HH:mm")).toBe("2020-01-01 00:00");
     });
 
@@ -259,14 +303,14 @@ describe("arrays and objects", () => {
         "2024-05-16 01:00 +09:00"
       );
       expect(
-        yuga({ year: 2024, month: 4, date: 15, hour: 10 }, { zone: "Europe/Paris" }).toISOString()
+        yuga({ year: 2024, month: 5, day: 15, hour: 10 }, { zone: "Europe/Paris" }).toISOString()
       ).toBe("2024-05-15T08:00:00.000Z");
     });
 
     it("reads the years 0-99 of an object as written (Day.js reads them as 19xx)", () => {
-      expect(yuga({ year: 50, month: 0, date: 1 }).format("YYYY-MM-DD")).toBe("0050-01-01");
+      expect(yuga({ year: 50, month: 1, day: 1 }).format("YYYY-MM-DD")).toBe("0050-01-01");
       expect(dayjs({ year: 50, month: 0, date: 1 }).year()).toBe(1950);
-      expect(yuga.utc({ year: 99, month: 11, date: 31 }).toISOString()).toBe(
+      expect(yuga.utc({ year: 99, month: 12, day: 31 }).toISOString()).toBe(
         "0099-12-31T00:00:00.000Z"
       );
       expect(yuga.tz({ year: 5 }, "Asia/Tokyo").format("YYYY-MM-DD")).toBe("0005-01-01");
@@ -274,8 +318,11 @@ describe("arrays and objects", () => {
 
     it("is invalid out of range", () => {
       expect(yuga({ year: 300000 }).isValid()).toBe(false);
-      expect(yuga({ year: 2024, hour: NaN }).valueOf()).toBe(yuga({ year: 2024 }).valueOf());
+      expect(yuga({ year: 2024, hour: NaN }).isValid()).toBe(false);
       expect(yuga({ year: 2024, month: Infinity }).isValid()).toBe(false);
+      expect(yuga({ year: 2024, day: Infinity }).isValid()).toBe(false);
+      expect(yuga([2024, Infinity]).isValid()).toBe(false);
+      expect(yuga([2024, 1, Infinity]).isValid()).toBe(false);
     });
 
     it("only reads plain objects", () => {
@@ -294,27 +341,9 @@ describe("arrays and objects", () => {
     });
 
     it("works together with arrays", () => {
-      expect(yuga([2024, 4, 15]).valueOf()).toBe(
-        yuga({ year: 2024, month: 4, date: 15 }).valueOf()
-      );
+      expect(yuga([2024, 5, 15]).valueOf()).toBe(yuga({ year: 2024, month: 5, day: 15 }).valueOf());
     });
   });
-
-  const calls: Values[] = [
-    { hour: 10 },
-    { hour: 10, minute: 5 },
-    { year: 2025, month: 0, date: 31 },
-    { date: 31, month: 1 },
-    { month: 1, date: 31 },
-    { day: 3 },
-    { Month: 3, DATE: 20 },
-    { hours: 25 },
-    { minute: 90, second: 90, millisecond: 1500 },
-    { year: 2000, month: 13 },
-    { D: 5, M: 5, y: 2020, h: 3, m: 2, s: 1, ms: 5 },
-    { month: 3, year: 2021 },
-    {},
-  ];
 
   const adds: Values[] = [
     { days: 1, hours: 2 },
@@ -339,29 +368,6 @@ describe("arrays and objects", () => {
 
   describe("inputs methods", () => {
     describe.each(starts)("%s", (start) => {
-      it.each(calls)("set(%j)", (values) => {
-        expect(
-          yuga(start)
-            .set(values as never)
-            .valueOf()
-        ).toBe(
-          dayjs(start)
-            .set(values as never)
-            .valueOf()
-        );
-        expect(
-          yuga
-            .utc(start)
-            .set(values as never)
-            .valueOf()
-        ).toBe(
-          dayjs
-            .utc(start)
-            .set(values as never)
-            .valueOf()
-        );
-      });
-
       it("should add a fraction of a calendar unit as core does", () => {
         expect(+yuga(start).add({ days: 0.5 })).toBe(+yuga(start).add(0.5, "day"));
         expect(+yuga(start).subtract({ months: 1.5 })).toBe(+yuga(start).subtract(1.5, "month"));
@@ -449,24 +455,10 @@ describe("arrays and objects", () => {
 
       expect(start.add(1, "month").valueOf()).toBe(dayjs(text).add(1, "month").valueOf());
       expect(start.subtract(1, "day").valueOf()).toBe(dayjs(text).subtract(1, "day").valueOf());
-      expect(start.set("hour", 3).hour()).toBe(3);
+      expect(start.set("hour", 3).hour).toBe(3);
       expect(start.add(1).valueOf()).toBe(dayjs(text).add(1).valueOf());
       expect(yuga(NaN).add({ days: 1 }).isValid()).toBe(false);
       expect(yuga(NaN).set({ hour: 1 }).isValid()).toBe(false);
-    });
-
-    it("applies set in the order of the keys, each on the result of the one before", () => {
-      const start = yuga("2024-01-31T10:00:00");
-
-      // NOTE: The date is clamped by the month set before it (February has no 31st), not after.
-      expect(start.set({ month: 1, date: 31 }).format("YYYY-MM-DD")).toBe(
-        dayjs("2024-01-31T10:00:00").set({ month: 1, date: 31 }).format("YYYY-MM-DD")
-      );
-      expect(start.set({ month: 1, date: 31 }).format("YYYY-MM-DD")).toBe("2024-03-02");
-      expect(start.set({ date: 15, month: 1 }).format("YYYY-MM-DD")).toBe("2024-02-15");
-      expect(start.set({}).valueOf()).toBe(start.valueOf());
-      expect(start.set({ Hours: 3, MINUTE: 4 } as never).format("HH:mm")).toBe("03:04");
-      expect(start.format("YYYY-MM-DD HH:mm")).toBe("2024-01-31 10:00");
     });
 
     // NOTE: Day.js ignores such a key and reads the rest. An object with one is from somewhere else
@@ -498,21 +490,16 @@ describe("arrays and objects", () => {
     });
 
     it("should ignore a key without a value", () => {
-      expect(yuga({ year: 2024, month: 4, foo: undefined } as never).format("YYYY-MM-DD")).toBe(
+      expect(yuga({ year: 2024, month: 5, foo: undefined } as never).format("YYYY-MM-DD")).toBe(
         "2024-05-01"
       );
     });
 
-    it("should read the objects of toObject() of Day.js and Moment.js, and of Luxon", () => {
-      const fields = { years: 2024, months: 4, date: 15, hours: 10, minutes: 20 };
-
-      expect(readObject({ ...fields, seconds: 30, milliseconds: 40 })).toBe(
-        "2024-05-15 10:20:30.040"
-      );
+    it("should read the objects of toObject() of Luxon", () => {
       expect(
         readObject({
           year: 2024,
-          month: 4,
+          month: 5,
           day: 15,
           hour: 10,
           minute: 20,
@@ -583,7 +570,7 @@ describe("an object of several units", () => {
         .toZonedDateTimeISO(zone)
         .withCalendar(id)
         .add({ ...rest, months: months + 3 * quarters }).epochMilliseconds;
-      const instance = factory.tz(start, zone).chronology(id as "iso8601");
+      const instance = factory.tz(start, zone).chronology(id);
 
       expect(instance.add(amounts).valueOf()).toBe(expected);
       expect(instance.subtract(negated(amounts)).valueOf()).toBe(expected);
@@ -599,12 +586,23 @@ describe("an object of several units", () => {
     ],
     { numRuns: 300 }
   )("should add fractions as a duration and an interval of them do", (zone, id, start, values) => {
-    const instance = factory.tz(start, zone).chronology(id as "iso8601");
+    const instance = factory.tz(start, zone).chronology(id);
     const expected = instance.add(factory.duration(values)).valueOf();
 
     expect(instance.add(values).valueOf()).toBe(expected);
     expect(factory.interval({ start: instance, duration: values }).end.valueOf()).toBe(expected);
     expect(instance.subtract(negated(values)).valueOf()).toBe(expected);
+  });
+});
+
+describe("an object with a NaN field", () => {
+  it("is an invalid date, as the object of an invalid date is", () => {
+    const yuga = base.with(inputs, toObject);
+
+    expect(yuga(yuga(NaN).toObject()).isValid()).toBe(false);
+    expect(yuga({ year: NaN }).isValid()).toBe(false);
+    expect(yuga({ year: 2024, month: 3, day: NaN }).isValid()).toBe(false);
+    expect(yuga.utc({ year: 2024, month: 3, second: NaN }).isValid()).toBe(false);
   });
 });
 
@@ -674,8 +672,8 @@ describe("plain objects of another realm", () => {
     const object = make({ hour: 9 });
     const start = factory("2024-05-15T00:00:00");
 
-    expect(factory(object).hour()).toBe(9);
-    expect(factory.utc(object).hour()).toBe(9);
+    expect(factory(object).hour).toBe(9);
+    expect(factory.utc(object).hour).toBe(9);
     expect(start.set(object).format("YYYY-MM-DD HH")).toBe("2024-05-15 09");
     expect(start.add(object).format("YYYY-MM-DD HH")).toBe("2024-05-15 09");
     expect(start.subtract(object).format("YYYY-MM-DD HH")).toBe("2024-05-14 15");
@@ -709,7 +707,7 @@ describe("plain objects of another realm", () => {
     // oxlint-disable-next-line unicorn/new-for-builtins -- the object is what is tested.
     const unit = <never>new String("hour");
 
-    expect(factory("2024-05-15T00:00:00").set(unit, 9).hour()).toBe(9);
+    expect(factory("2024-05-15T00:00:00").set(unit, 9).hour).toBe(9);
   });
 });
 

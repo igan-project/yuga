@@ -34,7 +34,7 @@ describe("Calendar systems", () => {
   test(
     "the year of a Persian date, creating the date",
     compare({
-      yugajs: () => yuga(date).chronology("persian").year(),
+      yugajs: () => yuga(date).chronology("persian").year,
       dayjs: () =>
         (<ReturnType<typeof dayjs> & { calendar(id: string): ReturnType<typeof dayjs> }>dayjs(date))
           .calendar("jalali")
@@ -49,7 +49,7 @@ describe("Calendar systems", () => {
   test(
     "the month of a Persian date, fields cached",
     compare({
-      yugajs: () => persian.month(),
+      yugajs: () => persian.month - 1,
       dayjs: () => jalali.month(),
       temporal: () => temporal.month - 1,
     })
@@ -91,7 +91,7 @@ describe("Calendar systems", () => {
   test(
     "ISO: the year, add a month and the start of a month, with the extension installed",
     compare({
-      yugajs: () => iso.add(1, "month").startOf("month").year(),
+      yugajs: () => iso.add(1, "month").startOf("month").year,
     })
   );
 });

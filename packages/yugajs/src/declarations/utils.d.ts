@@ -25,7 +25,6 @@ declare module "yugajs" {
     export interface Handler<Value> {
       parse?: (config: Config, timeZone: string | undefined) => number;
       add?: (instance: Yuga, value: Value, sign: 1 | -1) => Yuga;
-      set?: (instance: Yuga, values: Value) => Yuga;
     }
 
     /**
@@ -248,9 +247,9 @@ declare module "yugajs" {
        * is installed. `add` and `bounds` only run for an instance whose fields `fields` set, the
        * others answer `undefined` for the ISO calendar (core then goes on as if they weren't set).
        *
-       * NOTE: An instance's fields (`year()`, `month()`, `date()`, and the wall clock of `set`) are
-       * the calendar's (its chronology, `$k`), the rest (the time, the day of the week) is the same
-       * in every calendar.
+       * NOTE: An instance's fields (`year`, `month`, `day`, and the wall clock of `set`) are the
+       * calendar's (its chronology, `$k`), the rest (the time, the day of the week) is the same in
+       * every calendar.
        */
       readonly calendar: {
         /**

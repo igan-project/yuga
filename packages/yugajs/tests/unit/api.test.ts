@@ -33,7 +33,7 @@ import {
   onTestFinished,
   vi,
 } from "vitest";
-import { isNode } from "./helpers.js";
+import { utcOffsetOf, isNode } from "./helpers.js";
 
 const yuga = base.with(customParseFormat, inputs, diff, locales, bounds, conversions, weeks);
 
@@ -59,8 +59,8 @@ describe("Factory", () => {
   it("should read the quarter, not the week, on a factory with no addon", () => {
     const date = base("2024-05-15 10:20");
 
-    expect(date.quarter()).toBe(2);
-    expect((<typeof date & { week?: yugaType.Yuga<"weeks">["week"] }>date).week).toBeUndefined();
+    expect(date.quarter).toBe(2);
+    expect(Reflect.get(date, "week")).toBeUndefined();
   });
 
   describe("Options", () => {
@@ -79,7 +79,7 @@ describe("Factory", () => {
       const instance = yuga("2024-05-15", { locale: "es" });
       const expected = dayjs("2024-05-15", { locale: "es" });
 
-      expect(instance.locale()).toBe(expected.locale());
+      expect(instance.localeName).toBe(expected.locale());
       expect(instance.format("MMMM")).toBe(expected.locale(es).format("MMMM"));
       // NOTE: Day.js core ignores a string as the second argument, yuga reads it as a format.
       expect(dayjs("2024-05-15", "es" as never).locale()).toBe("en");
@@ -113,7 +113,7 @@ describe("Factory", () => {
 
       expect(instance.$z).toBe("Europe/Berlin");
       expect(+instance).toBe(zoned.epochMilliseconds);
-      expect(instance.hour()).toBe(3);
+      expect(instance.hour).toBe(3);
       // NOTE: In the time zone asked for, not the parsed one's.
       expect(instance.$T?.timeZoneId).toBe("Europe/Berlin");
       expect(yuga(zoned, {}).$T?.equals(zoned)).toBe(true);
@@ -143,9 +143,9 @@ describe("Factory", () => {
 
       expect(british).not.toBe(yuga);
       expect(british.locale()).toBe("en-gb");
-      expect(british().locale()).toBe("en-gb");
+      expect(british().localeName).toBe("en-gb");
       expect(yuga.locale()).toBe("en");
-      expect(yuga().locale()).toBe("en");
+      expect(yuga().localeName).toBe("en");
       // NOTE: An unknown tag, or the locale it has already, is the same factory.
       expect(await british.locale("xx-unknown-tag-!")).toBe(british);
       expect(await british.locale("en-gb")).toBe(british);
@@ -156,8 +156,8 @@ describe("Factory", () => {
     });
 
     it("should create unix timestamps in the locale of the factory", async () => {
-      expect((await yuga.locale("fr")).unix(1715767230).locale()).toBe("fr");
-      expect(yuga.unix(1715767230).locale()).toBe("en");
+      expect((await yuga.locale("fr")).unix(1715767230).localeName).toBe("fr");
+      expect(yuga.unix(1715767230).localeName).toBe("en");
     });
   });
 
@@ -289,19 +289,25 @@ describe("augment", () => {
         "fn-3": (Class) => {
           calls.push(2);
 
-          const { daysInMonth } = Class.prototype;
+          // NOTE: A class without its own inherits core's.
+          const own = Object.getOwnPropertyDescriptor(Class.prototype, "daysInMonth");
 
-          Class.prototype.daysInMonth = function () {
-            return daysInMonth.call(this) + 1000;
-          };
+          if (!own) return;
+
+          Object.defineProperty(Class.prototype, "daysInMonth", {
+            configurable: true,
+            get(this: object) {
+              return <number>own.get!.call(this) + 1000;
+            },
+          });
         },
         "fn-4": () => calls.push(3),
       },
       { quiet: true }
     );
     expect([...new Set(calls)]).toEqual([1, 2, 3]);
-    expect(root("2024-05-15T10:00:00Z", { utc: true }).daysInMonth()).toBe(1031);
-    expect(child("2024-05-15T10:00:00Z", { utc: true }).daysInMonth()).toBe(1031);
+    expect(root("2024-05-15T10:00:00Z", { utc: true }).daysInMonth).toBe(1031);
+    expect(child("2024-05-15T10:00:00Z", { utc: true }).daysInMonth).toBe(1031);
   });
 
   it.runIf(isNode)(
@@ -316,8 +322,13 @@ describe("augment", () => {
       root.augment(
         {
           "fn-5": (Class) => {
-            for (const name of ["add", "subtract", "daysInMonth", "toString"])
+            for (const name of ["add", "subtract", "toString"])
               Object.assign(Class.prototype, { [name]: () => `core ${name}` });
+
+            Object.defineProperty(Class.prototype, "daysInMonth", {
+              configurable: true,
+              get: () => "core daysInMonth",
+            });
           },
         },
         { quiet: true }
@@ -331,7 +342,7 @@ describe("augment", () => {
         expect(date.add(1, "day")).toBe("core add");
         expect(date.add(factory.duration(1, "day"))).toBe("core add");
         expect(date.subtract(1, "day")).toBe("core subtract");
-        expect(date.daysInMonth()).toBe("core daysInMonth");
+        expect(date.daysInMonth).toBe("core daysInMonth");
         expect(date.toString()).toBe("core toString");
       }
     }
@@ -345,7 +356,10 @@ describe("augment", () => {
     root.augment(
       {
         "fn-6": (Class) => {
-          Object.assign(Class.prototype, { daysInMonth: () => "core daysInMonth" });
+          Object.defineProperty(Class.prototype, "daysInMonth", {
+            configurable: true,
+            get: () => "core daysInMonth",
+          });
         },
       },
       { quiet: true }
@@ -354,7 +368,7 @@ describe("augment", () => {
     const after = root.with(customChronology);
 
     for (const factory of [before, after]) {
-      expect(factory("2024-05-15").daysInMonth()).toBe("core daysInMonth");
+      expect(factory("2024-05-15").daysInMonth).toBe("core daysInMonth");
     }
   });
 
@@ -663,7 +677,7 @@ describe("with", () => {
     const child = parent.with(isDST);
 
     expect(child.locale()).toBe("fr");
-    expect(child("2024-05-15T00:00:00Z").tz()).toBe("Asia/Tokyo");
+    expect(child("2024-05-15T00:00:00Z").timeZoneId).toBe("Asia/Tokyo");
 
     const other = (await child.locale("de")).tz.default("America/New_York");
     const spanish = await parent.locale("es");
@@ -672,11 +686,11 @@ describe("with", () => {
     expect(child.locale()).toBe("fr");
     expect(other.locale()).toBe("de");
     expect(spanish.locale()).toBe("es");
-    expect(other("2024-05-15").locale()).toBe("de");
-    expect(spanish("2024-05-15").locale()).toBe("es");
-    expect(parent("2024-05-15T00:00:00Z").tz()).toBe("Asia/Tokyo");
-    expect(spanish("2024-05-15T00:00:00Z").tz()).toBe("Asia/Tokyo");
-    expect(other("2024-05-15T00:00:00Z").tz()).toBe("America/New_York");
+    expect(other("2024-05-15").localeName).toBe("de");
+    expect(spanish("2024-05-15").localeName).toBe("es");
+    expect(parent("2024-05-15T00:00:00Z").timeZoneId).toBe("Asia/Tokyo");
+    expect(spanish("2024-05-15T00:00:00Z").timeZoneId).toBe("Asia/Tokyo");
+    expect(other("2024-05-15T00:00:00Z").timeZoneId).toBe("America/New_York");
     // NOTE: Not the root's.
     expect(root.locale()).toBe("en");
     expect(root.tz.default()).toBeNull();
@@ -706,9 +720,9 @@ describe("with", () => {
     expect(named.locale()).toBe("with-test");
     expect(first.locale()).toBe("en");
     expect(second.locale()).toBe("en");
-    expect(named("2024-05-15").locale()).toBe("with-test");
-    expect(first("2024-05-15").locale()).toBe("en");
-    expect(second("2024-05-15").locale()).toBe("en");
+    expect(named("2024-05-15").localeName).toBe("with-test");
+    expect(first("2024-05-15").localeName).toBe("en");
+    expect(second("2024-05-15").localeName).toBe("en");
   });
 
   it("compares across factories, and every instance is a yuga", () => {
@@ -752,7 +766,7 @@ describe("with", () => {
     expect(Object.hasOwn(proto, "constructor")).toBe(true);
     expect(Object.keys(instance)).toEqual(Object.keys(base("2024-05-15")));
     const later = instance.add(1, "day").add(1, "month");
-    expect([later.month(), later.date()]).toEqual([5, 16]);
+    expect([later.month, later.day]).toEqual([6, 16]);
   });
 });
 
@@ -855,7 +869,7 @@ describe("Format parsing", () => {
         const instance = yuga(value, format, "fr");
 
         expect(+instance).toBe(+moment(value, format, "fr"));
-        expect(instance.locale()).toBe("fr");
+        expect(instance.localeName).toBe("fr");
       }
     }
     expect(+(await yuga.locale("fr"))("15 mai 2024", "D MMMM YYYY")).toBe(
@@ -883,7 +897,7 @@ describe("Format parsing", () => {
 
   it("should keep years 0-99 as written", () => {
     // NOTE: Intentional, Day.js reads them as 1900-1999.
-    expect(yuga("0050-03-01", "YYYY-MM-DD").year()).toBe(50);
+    expect(yuga("0050-03-01", "YYYY-MM-DD").year).toBe(50);
     expect(+yuga("0050-03-01Z", "YYYY-MM-DDZ")).toBe(+moment.utc("0050-03-01", "YYYY-MM-DD"));
   });
 });
@@ -893,13 +907,12 @@ describe("Locale on instances", () => {
     const before = yuga("2024-05-15");
     const fr = await yuga.locale("fr");
 
-    expect(before.locale()).toBe("en");
-    expect(yuga("2024-05-15").locale()).toBe("en");
-    expect(fr("2024-05-15").locale()).toBe("fr");
+    expect(before.localeName).toBe("en");
+    expect(yuga("2024-05-15").localeName).toBe("en");
+    expect(fr("2024-05-15").localeName).toBe("fr");
     expect(
-      (<yugaType.Yuga<"locales">>(
-        (<yugaType.YugaClass>fr().constructor).create(0, undefined)
-      )).locale()
+      (<yugaType.Yuga<"locales">>(<yugaType.YugaClass>fr().constructor).create(0, undefined))
+        .localeName
     ).toBe("fr");
     expect(fr("2024-05-15").format("dddd")).toBe("mercredi");
   });
@@ -908,8 +921,8 @@ describe("Locale on instances", () => {
     const instance = yuga("2024-05-15 10:20").locale("fr");
     const derived = [
       instance.clone(),
-      instance.set("month", 0),
-      instance.year(2020),
+      instance.set("month", 1),
+      instance.set("year", 2020),
       instance.add(1, "d"),
       instance.subtract(1, "M"),
       instance.startOf("week"),
@@ -921,16 +934,16 @@ describe("Locale on instances", () => {
       yuga(instance),
     ];
 
-    for (const result of derived) expect(result.locale()).toBe("fr");
-    expect(yuga(instance, { locale: "de" }).locale()).toBe("de");
+    for (const result of derived) expect(result.localeName).toBe("fr");
+    expect(yuga(instance, { locale: "de" }).localeName).toBe("de");
   });
 
   it("should not change the instance nor the global locale", () => {
     const instance = yuga("2024-05-15");
     const french = instance.locale("fr");
 
-    expect(instance.locale()).toBe("en");
-    expect(french.locale()).toBe("fr");
+    expect(instance.localeName).toBe("en");
+    expect(french.localeName).toBe("fr");
     expect(yuga.locale()).toBe("en");
     expect(+french).toBe(+instance);
   });
@@ -940,7 +953,7 @@ describe("Locale on instances", () => {
       locales: { "custom-weeks": { ...yuga.en, name: "custom-weeks", weekStart: 3 } },
     });
 
-    expect(yuga("2024-05-13").locale("custom-weeks").startOf("week").date()).toBe(8);
+    expect(yuga("2024-05-13").locale("custom-weeks").startOf("week").day).toBe(8);
   });
 
   it("should start weeks on the locale's week start the same as Day.js", () => {
@@ -960,7 +973,7 @@ describe("Locale on instances", () => {
 
   it("should keep ISO weeks on Monday whatever the locale", () => {
     expect(+yuga("2024-05-19").startOf("isoWeek")).toBe(+moment("2024-05-19").startOf("isoWeek"));
-    expect(yuga("2024-05-19").locale("ar").week()).toBe(moment("2024-05-19").isoWeek());
+    expect(yuga("2024-05-19").locale("ar").weekOfYear).toBe(moment("2024-05-19").isoWeek());
   });
 });
 
@@ -1137,9 +1150,9 @@ describe("Time zones", () => {
       const instance = yuga.tz(wall, zone);
 
       expect(+instance).toBe(expected.epochMilliseconds);
-      expect(instance.tz()).toBe(zone);
-      expect(instance.hour()).toBe(expected.hour);
-      expect(instance.utcOffset()).toBe(Math.round(expected.offsetNanoseconds / 9e11) * 15);
+      expect(instance.timeZoneId).toBe(zone);
+      expect(instance.hour).toBe(expected.hour);
+      expect(utcOffsetOf(instance)).toBe(Math.round(expected.offsetNanoseconds / 9e11) * 15);
       expect(instance.format()).toBe(
         `${expected.toPlainDateTime().toString({ smallestUnit: "second" })}${zone === "UTC" ? "Z" : expected.offset.slice(0, 6)}`
       );
@@ -1178,11 +1191,11 @@ describe("Time zones", () => {
 
       expect(+instance).toBe(expected.epochMilliseconds);
       expect([
-        instance.year(),
-        instance.month(),
-        instance.date(),
-        instance.hour(),
-        instance.minute(),
+        instance.year,
+        instance.month - 1,
+        instance.day,
+        instance.hour,
+        instance.minute,
       ]).toEqual([expected.year, expected.month - 1, expected.day, expected.hour, expected.minute]);
       expect(instance.toTemporal()!.equals(expected)).toBe(true);
     }
@@ -1193,14 +1206,14 @@ describe("Time zones", () => {
     const expected = Temporal.PlainDateTime.from("2024-05-15T10:20").toZonedDateTime(zone);
 
     expect(+instance).toBe(expected.epochMilliseconds);
-    expect(instance.hour()).toBe(10);
+    expect(instance.hour).toBe(10);
   });
 
   it("should get the time zone of the instance", () => {
-    expect(yuga().tz()).toBe(Temporal.Now.timeZoneId());
-    expect(yuga().utc().tz()).toBe("UTC");
-    expect(yuga.tz(0, "asia/tokyo").tz()).toBe("Asia/Tokyo");
-    expect(yuga.tz(0, "+05:30").utcOffset()).toBe(330);
+    expect(yuga().timeZoneId).toBe(Temporal.Now.timeZoneId());
+    expect(yuga().utc().timeZoneId).toBe("UTC");
+    expect(yuga.tz(0, "asia/tokyo").timeZoneId).toBe("Asia/Tokyo");
+    expect(yuga.tz(0, "+05:30").offset).toBe("+05:30");
   });
 
   it("should convert to UTC and back to the system's time zone the same as Day.js", () => {
@@ -1217,7 +1230,7 @@ describe("Time zones", () => {
     expect(instance.format()).toBe(
       inUtc.toString({ timeZoneName: "never", smallestUnit: "second" }).replace(/\+00:00$/, "Z")
     );
-    expect(instance.hour()).toBe(inUtc.hour);
+    expect(instance.hour).toBe(inUtc.hour);
     expect(+yuga(value).utc(true)).toBe(Date.UTC(2024, 4, 15, 10, 20, 30, 40));
     expect(instance.local().$z).toBeUndefined();
     expect(instance.local().format()).toBe(
@@ -1235,13 +1248,13 @@ describe("Time zones", () => {
     expect(yuga(null).tz("Asia/Tokyo").isValid()).toBe(false);
     expect(yuga(null).tz("Asia/Tokyo", true).isValid()).toBe(false);
     expect(yuga.tz(null, "Asia/Tokyo").isValid()).toBe(false);
-    expect(yuga(null).tz("Asia/Tokyo").utcOffset()).toBeNaN();
+    expect(utcOffsetOf(yuga(null).tz("Asia/Tokyo"))).toBeNaN();
   });
 
   it("should read offsets in a time zone", () => {
     const berlin = yuga.tz("2024-05-15 10:20", "Europe/Berlin");
 
-    expect(berlin.utcOffset()).toBe(120);
+    expect(berlin.offset).toBe("+02:00");
     expect(berlin.format("Z ZZ")).toBe("+02:00 +0200");
   });
 });
@@ -1357,18 +1370,18 @@ describe("Frozen and compared instances", () => {
   it("should read a frozen instance", () => {
     const frozen = () => Object.freeze(yuga.utc("2024-03-01T10:20:00Z"));
 
-    expect(frozen().year()).toBe(2024);
-    expect(frozen().day()).toBe(5);
+    expect(frozen().year).toBe(2024);
+    expect(frozen().dayOfWeek).toBe(5);
     expect(frozen().diff("2024-01-01T00:00:00Z", "month")).toBe(2);
     expect(frozen().startOf("month").toISOString()).toBe("2024-03-01T00:00:00.000Z");
-    expect(frozen().clone().month()).toBe(2);
-    expect(Object.freeze(yuga("2024-03-01")).date()).toBe(1);
+    expect(frozen().clone().month).toBe(3);
+    expect(Object.freeze(yuga("2024-03-01")).day).toBe(1);
   });
 
   it("should read through a frozen factory", () => {
     const factory = Object.freeze(base.with(diff));
 
-    expect(factory("2024-03-01").year()).toBe(2024);
+    expect(factory("2024-03-01").year).toBe(2024);
   });
 
   it("should read an instance of another copy, one without this copy's caches", () => {
@@ -1382,9 +1395,9 @@ describe("Frozen and compared instances", () => {
       }
     );
 
-    expect(yuga(older).year()).toBe(1970);
-    expect(older.month()).toBe(0);
-    expect(older.clone().date()).toBe(1);
+    expect(yuga(older).year).toBe(1970);
+    expect(older.month).toBe(1);
+    expect(older.clone().day).toBe(1);
   });
 
   it("should read through a deep proxy without writing to it", () => {
@@ -1401,7 +1414,7 @@ describe("Frozen and compared instances", () => {
       });
     const proxy = proxyOf(yuga.utc("2024-03-01T10:20:00Z"));
 
-    expect(proxy.year()).toBe(2024);
+    expect(proxy.year).toBe(2024);
     expect(proxy.startOf("month").toISOString()).toBe("2024-03-01T00:00:00.000Z");
     expect(proxy.diff("2024-01-01T00:00:00Z", "month")).toBe(2);
     expect(written).not.toHaveBeenCalled();
@@ -1411,7 +1424,7 @@ describe("Frozen and compared instances", () => {
     const read = yuga("2024-03-01");
     const unread = yuga("2024-03-01");
 
-    expect(read.year()).toBe(2024);
+    expect(read.year).toBe(2024);
     expect(read).toStrictEqual(unread);
     expect(read.clone()).toStrictEqual(unread);
     expect(read).not.toStrictEqual(yuga("2024-03-02"));
@@ -1603,7 +1616,7 @@ describe("combining factories and configs", () => {
 
 describe("options of a factory call", () => {
   it("honours options on a prototype", () => {
-    expect(base("2024-05-15T10:00:00Z", Object.create({ utc: true })).utcOffset()).toBe(0);
+    expect(base("2024-05-15T10:00:00Z", Object.create({ utc: true })).offset).toBe("+00:00");
   });
 });
 

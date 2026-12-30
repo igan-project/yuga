@@ -1,5 +1,6 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { fieldsAt, type Writable } from "../../internal.js";
+import { propertyOf } from "../../shared/property-of.js";
 import { chronology } from "yugajs/addons/chronology";
 import { diff } from "yugajs/addons/diff";
 import { format as formatAddon } from "yugajs/addons/format";
@@ -35,9 +36,9 @@ export interface CustomChronologyFields extends CustomChronologyDate {
   eraYear?: number | undefined;
 
   /**
-   * The code of the month (`"M01"`), the same in every year, for `monthCode()` (`"M"` and the
-   * month's number by default). `add` of years keeps the month by it (a month the year lacks is its
-   * base month, `"M05L"` is `"M05"`), and by its position without it.
+   * The code of the month (`"M01"`), the same in every year, for `monthCode` (`"M"` and the month's
+   * number by default). `add` of years keeps the month by it (a month the year lacks is its base
+   * month, `"M05L"` is `"M05"`), and by its position without it.
    */
   monthCode?: string | undefined;
 }
@@ -226,7 +227,7 @@ const firstOf = (calendar: CustomChronology, year: number) =>
  * know (a fiscal 4-4-5 calendar, the Jalali calendar…), as chronologies of
  * `yugajs/addons/chronology`: `chronology(id)`, `yuga.chronology(id)` and the `chronology` of a
  * config then read the calendar's years, months and dates, and `format`, `add`, `startOf`, `endOf`,
- * `diff`, `set`, `daysInMonth()`, `dayOfYear()`, `isLeapYear()` and `monthCode()` work in it.
+ * `diff`, `set`, `daysInMonth`, `dayOfYear`, `isLeapYear()` and `monthCode` work in it.
  * `chronology` is its dependency, `with` installs it first when the factory lacks it.
  * `yugajs/addons/custom-chronology`.
  *
@@ -426,8 +427,8 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       const own = fieldsOf(instance, calendar);
       // NOTE: Truncated the same as core: the year and month it lands on.
       const by = (current: number, times: number) => Math.trunc(current + value * times) - current;
-      const years = unit === "y" ? by(instance.y, 1) : 0;
-      const months = unit === "y" ? 0 : by(instance.M, unit === "q" ? 3 : 1);
+      const years = unit === "y" ? by(instance.year, 1) : 0;
+      const months = unit === "y" ? 0 : by(instance.month - 1, unit === "q" ? 3 : 1);
 
       if (!own || !(Math.abs(years * 12 + months) < 1e8)) return NaN;
       if (!years && !months) return instance.$e;
@@ -468,7 +469,15 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
 
       return iso
         ? fromWall(
-            [iso.year, iso.month - 1, iso.day, instance.h, instance.m, instance.s, instance.ms],
+            [
+              iso.year,
+              iso.month - 1,
+              iso.day,
+              instance.hour,
+              instance.minute,
+              instance.second,
+              instance.millisecond,
+            ],
             instance.$z,
             prefer ? instance : undefined
           )
@@ -489,19 +498,19 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
 
       if (!own) return [NaN, NaN];
 
-      if (unit === "d" || unit === "D" || unit === "w") {
+      if (unit === "d" || unit === "w") {
         // NOTE: A day is the same in every calendar, the ISO date's.
         if (unit === "w") {
           days = 7;
           from = {
             ...today,
-            day: today.day - ((instance.d - weekStart + 7) % 7),
+            day: today.day - ((instance.dayOfWeek - weekStart + 7) % 7),
           };
         }
       } else {
         // NOTE: Quarters are 3 months from the first of the year, by position.
         // The fourth quarter has every month from the 10th, it ends with the year.
-        const first = unit === "y" ? 1 : unit === "q" ? 3 * instance.q - 2 : own.month;
+        const first = unit === "y" ? 1 : unit === "q" ? 3 * instance.quarter - 2 : own.month;
         const next = first + (unit === "q" ? 3 : 1);
 
         from = read(() => calendar.isoOf({ year: own.year, month: first, day: 1 }), true);
@@ -509,7 +518,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
           () =>
             calendar.isoOf(
               unit === "y" ||
-                (unit === "q" && instance.q === 4) ||
+                (unit === "q" && instance.quarter === 4) ||
                 next > calendar.monthsInYear(own.year)
                 ? { year: own.year + 1, month: 1, day: 1 }
                 : { year: own.year, month: next, day: 1 }
@@ -535,16 +544,16 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       if (!calendar) return before.months!(a, b);
 
       // NOTE: The months from the month of `a` to the one of `b`, by the years' months.
-      let total = b.M - a.M;
+      let total = b.month - a.month;
 
-      if (!(Math.abs(a.y - b.y) <= LIMIT)) return NaN;
+      if (!(Math.abs(a.year - b.year) <= LIMIT)) return NaN;
 
-      for (let year = Math.min(a.y, b.y); year < Math.max(a.y, b.y); year++) {
+      for (let year = Math.min(a.year, b.year); year < Math.max(a.year, b.year); year++) {
         const length = count(() => calendar.monthsInYear(year));
 
         if (!(length <= 1000)) return NaN;
 
-        total += (b.y > a.y ? 1 : -1) * length;
+        total += (b.year > a.year ? 1 : -1) * length;
       }
 
       return total;
@@ -556,7 +565,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       if (!calendar) return before.dayOfYear!(instance);
 
       const [year, month, day] = isoWallOf(instance);
-      const first = instance.$v && firstOf(calendar, instance.y);
+      const first = instance.$v && firstOf(calendar, instance.year);
 
       return first
         ? Math.round(dayOf({ year: year!, month: month! + 1, day: day! }) - dayOf(first)) + 1
@@ -569,34 +578,40 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       if (!calendar) return before.inLeapYear!(instance);
       if (!instance.$v) return false;
 
-      const { y } = instance;
+      const { year: y } = instance;
 
       return calendar.inLeapYear?.(y) === true;
     };
 
-    const daysInMonth = previous("daysInMonth");
-    const monthCode = previous("monthCode");
+    const override = (
+      name: string,
+      get: (
+        instance: Instance,
+        calendar: NonNullable<ReturnType<typeof pick>>
+      ) => number | string | boolean | null
+    ) => {
+      const inherited = propertyOf(prototype, name);
 
-    prototype.daysInMonth = function (this: Instance) {
-      const calendar = pick(this.$k);
+      Object.defineProperty(prototype, name, {
+        configurable: true,
+        get(this: Instance): number | string | boolean | null {
+          const calendar = pick(this.$k);
 
-      return calendar
-        ? this.$v
-          ? count(() => calendar.daysInMonth(this.y, this.M + 1))
-          : NaN
-        : daysInMonth.f!.call(this);
+          return calendar ? get(this, calendar) : inherited.get!.call(this);
+        },
+      });
     };
 
-    prototype.monthCode = function (this: Instance) {
-      const calendar = pick(this.$k);
+    override("daysInMonth", (instance, calendar) =>
+      instance.$v ? count(() => calendar.daysInMonth(instance.year, instance.month)) : NaN
+    );
 
-      if (!calendar) return monthCode.f!.call(this);
-
-      const own = fieldsOf(this, calendar);
+    override("monthCode", (instance, calendar) => {
+      const own = fieldsOf(instance, calendar);
       const code = own?.monthCode;
 
-      return own ? (code ?? `M${String(this.M + 1).padStart(2, "0")}`) : "";
-    };
+      return own ? (code ?? `M${String(instance.month).padStart(2, "0")}`) : null;
+    });
 
     hooks.names = (instance, type, style, withDay, locale) => {
       const calendar = pick(instance.$k);
@@ -609,11 +624,11 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
         type === "era"
           ? names?.eras?.[own?.era ?? ""]
           : (style === "short" && names?.monthsShort ? names.monthsShort : names?.months)?.[
-              instance.M
+              instance.month - 1
             ];
 
       // NOTE: Never `Intl`'s, it ignores a calendar it doesn't know (the locale's own is used).
-      return name ?? (type === "month" ? String(instance.M + 1) : "");
+      return name ?? (type === "month" ? String(instance.month) : "");
     };
 
     // NOTE: The era year, the year by default.
@@ -657,7 +672,7 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       const anchor = (years: number) => from.add(years, "year").$e;
       // NOTE: The whole years elapsed: the calendar years apart, a year fewer when `other`'s date in
       // that year is past this instance.
-      let years = this.y - from.y;
+      let years = this.year - from.year;
 
       if ((this.$e - anchor(years) + past) * sign < 0) years -= sign;
 

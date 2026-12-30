@@ -120,7 +120,7 @@ const boundaries: Record<string, [string, string]> = {
 const onBoundary = (start: base.Yuga<"bounds" | "format">, unit: string) => {
   const [template, value] = boundaries[unit === "q" ? "M" : unit]!;
 
-  return start.format(template) === value && (unit !== "q" || start.month() % 3 === 0);
+  return start.format(template) === value && (unit !== "q" || (start.month - 1) % 3 === 0);
 };
 
 /**
@@ -341,9 +341,9 @@ describe("Manipulate", () => {
 
     it("should clamp months and years to the end of the month", () => {
       expect(+yuga("2024-01-31").add(1, "M")).toBe(+dayjs("2024-01-31").add(1, "M"));
-      expect(yuga("2024-01-31").add(1, "M").date()).toBe(29);
-      expect(yuga("2023-01-31").add(1, "month").date()).toBe(28);
-      expect(yuga("2024-02-29").add(1, "y").date()).toBe(28);
+      expect(yuga("2024-01-31").add(1, "M").day).toBe(29);
+      expect(yuga("2023-01-31").add(1, "month").day).toBe(28);
+      expect(yuga("2024-02-29").add(1, "y").day).toBe(28);
       expect(+yuga("2024-02-29").add(1, "y")).toBe(+dayjs("2024-02-29").add(1, "y"));
       expect(+yuga("2024-02-29").add(4, "y")).toBe(+dayjs("2024-02-29").add(4, "y"));
       expect(+yuga("2024-03-31").subtract(1, "M")).toBe(+dayjs("2024-03-31").subtract(1, "M"));
@@ -389,8 +389,8 @@ describe("Manipulate", () => {
     });
 
     it("should add dates as days (Day.js core adds 1 ms)", () => {
-      expect(+yuga("2024-05-15").add(2, "D")).toBe(+dayjs("2024-05-15").add(2, "d"));
-      expect(+yuga("2024-05-15").add(2, "date")).toBe(+dayjs("2024-05-15").add(2, "d"));
+      expect(+yuga("2024-05-15").add(2, "day")).toBe(+dayjs("2024-05-15").add(2, "d"));
+      expect(+yuga("2024-05-15").add(2, "day")).toBe(+dayjs("2024-05-15").add(2, "d"));
     });
 
     it("should keep the wall clock for days and the absolute time for hours across DST", () => {
@@ -399,9 +399,9 @@ describe("Manipulate", () => {
 
       const instance = yuga("2024-03-09 12:00");
 
-      expect(instance.add(1, "d").hour()).toBe(12);
-      expect(instance.add(24, "h").hour()).toBe(13);
-      expect(yuga("2024-03-09 02:30").add(1, "d").hour()).toBe(3);
+      expect(instance.add(1, "d").hour).toBe(12);
+      expect(instance.add(24, "h").hour).toBe(13);
+      expect(yuga("2024-03-09 02:30").add(1, "d").hour).toBe(3);
     });
 
     it("should keep invalid instances invalid", () => {
@@ -429,7 +429,7 @@ describe("Manipulate", () => {
 
       expect(result).not.toBe(instance);
       expect(+instance).toBe(+yuga("2024-05-15 10:20"));
-      expect(instance.month()).toBe(4);
+      expect(instance.month).toBe(5);
     });
 
     it("should match Day.js in UTC", () => {
@@ -451,7 +451,7 @@ describe("Manipulate", () => {
 
       expect(instance.add(1, "d").$z).toBe("Europe/Berlin");
       expect(+instance.add(1, "d")).toBe(temporal.add({ days: 1 }).epochMilliseconds);
-      expect(instance.add(1, "d").hour()).toBe(3);
+      expect(instance.add(1, "d").hour).toBe(3);
       expect(+instance.add(1, "w")).toBe(temporal.add({ weeks: 1 }).epochMilliseconds);
       expect(+instance.add(25, "h")).toBe(temporal.add({ hours: 25 }).epochMilliseconds);
 
@@ -478,8 +478,6 @@ describe("Manipulate", () => {
       "week",
       "d",
       "day",
-      "D",
-      "date",
       "h",
       "hour",
       "m",
@@ -498,8 +496,6 @@ describe("Manipulate", () => {
       week: "week",
       d: "day",
       day: "day",
-      D: "day",
-      date: "day",
       h: "hour",
       hour: "hour",
       m: "minute",
@@ -577,11 +573,11 @@ describe("Manipulate", () => {
       // NOTE: 2024-05-15 is a Wednesday.
       const instance = yuga("2024-05-15 10:20");
 
-      expect(instance.startOf("w").date()).toBe(12);
-      expect(instance.locale(weekStarting(1)).startOf("w").date()).toBe(13);
-      expect(instance.locale(weekStarting(3)).startOf("w").date()).toBe(15);
-      expect(instance.locale(weekStarting(4)).startOf("w").date()).toBe(9);
-      expect(instance.locale(weekStarting(6)).startOf("w").date()).toBe(11);
+      expect(instance.startOf("w").day).toBe(12);
+      expect(instance.locale(weekStarting(1)).startOf("w").day).toBe(13);
+      expect(instance.locale(weekStarting(3)).startOf("w").day).toBe(15);
+      expect(instance.locale(weekStarting(4)).startOf("w").day).toBe(9);
+      expect(instance.locale(weekStarting(6)).startOf("w").day).toBe(11);
       expect(+instance.locale(weekStarting(1)).endOf("w")).toBe(
         +new Date(2024, 4, 19, 23, 59, 59, 999)
       );
@@ -637,7 +633,7 @@ describe("Manipulate", () => {
       // NOTE: The second 01:30 on 2024-11-03 (EST).
       const instance = yuga("2024-11-03T06:30:20.500Z");
 
-      expect(instance.hour()).toBe(1);
+      expect(instance.hour).toBe(1);
       expect(instance.startOf("h").toISOString()).toBe("2024-11-03T06:00:00.000Z");
       expect(instance.endOf("h").toISOString()).toBe("2024-11-03T06:59:59.999999999Z");
       expect(instance.startOf("m").toISOString()).toBe("2024-11-03T06:30:00.000Z");
@@ -668,12 +664,12 @@ describe("Manipulate", () => {
       // NOTE: A time zone that skips midnight (Santiago, 2024-09-08 00:00 -> 01:00).
       const santiago = zoned("2024-09-08T12:00", "America/Santiago");
 
-      expect(santiago.startOf("d").hour()).toBe(1);
+      expect(santiago.startOf("d").hour).toBe(1);
       expect(+santiago.startOf("d")).toBe(
         Temporal.ZonedDateTime.from("2024-09-08T12:00[America/Santiago]").startOfDay()
           .epochMilliseconds
       );
-      expect(zoned("2024-09-07T12:00", "America/Santiago").endOf("d").hour()).toBe(23);
+      expect(zoned("2024-09-07T12:00", "America/Santiago").endOf("d").hour).toBe(23);
     });
 
     it("should keep invalid instances invalid", () => {
@@ -699,14 +695,14 @@ describe("Manipulate", () => {
       expect(start).not.toBe(instance);
       expect(end).not.toBe(instance);
       expect(+instance).toBe(+yuga("2024-05-15 10:20"));
-      expect(instance.date()).toBe(15);
+      expect(instance.day).toBe(15);
     });
 
     it("should keep years 0-99 as is", () => {
       const instance = yuga("0050-05-15").startOf("y");
 
-      expect(instance.year()).toBe(50);
-      expect(yuga("0050-05-15").endOf("y").year()).toBe(50);
+      expect(instance.year).toBe(50);
+      expect(yuga("0050-05-15").endOf("y").year).toBe(50);
     });
   });
 
@@ -729,7 +725,6 @@ describe("Manipulate", () => {
 
       for (const [unit, key, whole, size] of [
         ["d", "days", "d", 1],
-        ["D", "days", "d", 1],
         ["w", "weeks", "w", 7],
         ["M", "months", "M", 30],
         ["y", "years", "y", 365],
@@ -747,8 +742,8 @@ describe("Manipulate", () => {
     });
 
     it("should split hours and smaller units", () => {
-      expect(yuga("2024-05-15 10:00").add(0.5, "h").minute()).toBe(30);
-      expect(yuga("2024-05-15 10:00").add(1.5, "m").second()).toBe(30);
+      expect(yuga("2024-05-15 10:00").add(0.5, "h").minute).toBe(30);
+      expect(yuga("2024-05-15 10:00").add(1.5, "m").second).toBe(30);
     });
 
     it("should keep the instance for no days", () => {
@@ -759,10 +754,10 @@ describe("Manipulate", () => {
       expect(+second.subtract(0, "w")).toBe(+second);
     });
 
-    it("should keep the rounding of `Date`'s setters in set with a fraction", () => {
-      expect(yuga("2024-05-15").set("M", 5.9).month()).toBe(5);
-      expect(yuga("2024-05-15").set("y", 2025.5).year()).toBe(2025);
-      expect(yuga("2024-05-15").weekday(4.5).date()).toBe(17);
+    it("should be invalid for set with a fraction", () => {
+      expect(yuga("2024-05-15").set("month", 6.9).isValid()).toBe(false);
+      expect(yuga("2024-05-15").set("year", 2025.5).isValid()).toBe(false);
+      expect(yuga("2024-05-15").set("day", 4.5).isValid()).toBe(false);
     });
 
     it("should keep years 0-99 as written", () => {
@@ -771,11 +766,11 @@ describe("Manipulate", () => {
       expect(ymd(yuga("0050-01-31").add(1, "M"))).toBe("0050-02-28");
       expect(ymd(yuga("0048-01-31").add(1, "M"))).toBe("0048-02-29");
       expect(ymd(yuga("0099-12-31").add(1, "d"))).toBe("0100-01-01");
-      expect(yuga("0100-01-01").subtract(1, "y").year()).toBe(99);
-      expect(yuga("0000-06-15").add(-1, "y").year()).toBe(-1);
+      expect(yuga("0100-01-01").subtract(1, "y").year).toBe(99);
+      expect(yuga("0000-06-15").add(-1, "y").year).toBe(-1);
       expect(ymd(yuga("0050-05-15").startOf("q"))).toBe("0050-04-01");
       expect(ymd(yuga("0050-05-15").endOf("M"))).toBe("0050-05-31");
-      expect(yuga("0050-05-15").endOf("M").hour()).toBe(23);
+      expect(yuga("0050-05-15").endOf("M").hour).toBe(23);
       // NOTE: 0050-05-18 is a Wednesday (proleptic Gregorian).
       expect(ymd(yuga("0050-05-18").startOf("w"))).toBe("0050-05-15");
       expect(ymd(yuga("0050-05-18").endOf("isoWeek"))).toBe("0050-05-22");
@@ -787,7 +782,7 @@ describe("Manipulate", () => {
       // NOTE: DST started on 1990-04-01 in New York (02:00 to 03:00), 30 April isn't in the gap: the
       // time stays 02:30, as Temporal adds the month to the date and keeps the wall clock.
       const value = "1990-03-30 02:30";
-      expect(yuga(value).add(1, "M").hour()).toBe(2);
+      expect(yuga(value).add(1, "M").hour).toBe(2);
       expect(+yuga(value).add(1, "M")).toBe(added(value, 1));
       expect(+yuga("1987-04-30 02:59:40").add(12, "q")).toBe(added("1987-04-30 02:59:40", 36));
     });
@@ -883,7 +878,7 @@ describe("Manipulate", () => {
           .toPlainDateTime();
         const roundTrips =
           absolute.includes(unit as (typeof absolute)[number]) ||
-          (instance.date() <= 28 &&
+          (instance.day <= 28 &&
             once(wall) &&
             once(
               wall.add({
@@ -1201,7 +1196,7 @@ describe("Manipulate", () => {
         ]) {
           for (const hour of [0, 1, 2, 3, 12, 23]) {
             const instance = zoned(`${day}T10:20:30.040`, zone);
-            const result = instance.hour(hour);
+            const result = instance.set("hour", hour);
             const expected = Temporal.PlainDateTime.from(`${day}T10:20:30.040`)
               .with({ hour })
               .toZonedDateTime(zone, { disambiguation: "compatible" });
@@ -1209,77 +1204,26 @@ describe("Manipulate", () => {
             expect(result.valueOf()).toBe(instance.set("h", hour).valueOf());
             // NOTE: A skipped hour moves forward, a repeated one keeps the instance's offset (the
             // hour is the same, the offset can differ from Temporal's pick).
-            expect(result.hour()).toBe(expected.hour);
+            expect(result.hour).toBe(expected.hour);
           }
 
           for (const hour of [24, 25, -1, 1.5]) {
             const instance = zoned(`${day}T10:20:30.040`, zone);
 
-            expect(instance.hour(hour).valueOf()).toBe(instance.set("h", hour).valueOf());
+            expect(instance.set("hour", hour).valueOf()).toBe(instance.set("h", hour).valueOf());
           }
         }
       });
     }
 
-    it("should set each unit the same as `set` with its unit", () => {
-      const units = {
-        millisecond: "ms",
-        second: "s",
-        minute: "m",
-        hour: "h",
-        day: "d",
-        week: "w",
-        date: "D",
-        month: "M",
-        quarter: "q",
-        year: "y",
-      } as const;
-
-      for (const [name, unit] of Object.entries(units)) {
-        for (const value of [0, 1, 5, 11, 31, 59, 61, 100, 2020, -1, 1.5, NaN]) {
-          const instance = yuga(at);
-          const accessor = (<
-            typeof instance & Record<string, (value: number) => base.Yuga<"bounds">>
-          >instance)[name]!;
-
-          expect(accessor.call(instance, value).valueOf()).toBe(
-            instance.set(unit, value).valueOf()
-          );
-        }
-      }
-    });
-
-    it("should call `Yuga.prototype.set` with its unit from every accessor", () => {
-      const calls = [
-        ["millisecond", "ms"],
-        ["second", "s"],
-        ["minute", "m"],
-        ["hour", "h"],
-        ["day", "d"],
-        ["week", "w"],
-        ["date", "D"],
-        ["month", "M"],
-        ["quarter", "q"],
-        ["year", "y"],
-      ] as const;
-      for (const [name, unit] of calls) {
-        const instance = yuga("2024-05-15T10:20:30.040Z");
-        const accessor = (<
-          typeof instance & Record<typeof name, (value?: number) => { valueOf(): number }>
-        >instance)[name];
-
-        expect(accessor.call(instance, 3).valueOf()).toBe(instance.set(unit, 3).valueOf());
-      }
-    });
-
     it("should read the unit after it was set, and keep an invalid instance invalid", () => {
       const instance = yuga(at);
 
-      expect(instance.hour(5).hour()).toBe(5);
-      expect(instance.month(1).month()).toBe(1);
-      expect(instance.year(2020).year()).toBe(2020);
-      expect(yuga(NaN).hour(5).isValid()).toBe(false);
-      expect(yuga(NaN).month(5).isValid()).toBe(false);
+      expect(instance.set("hour", 5).hour).toBe(5);
+      expect(instance.set("month", 2).month).toBe(2);
+      expect(instance.set("year", 2020).year).toBe(2020);
+      expect(yuga(NaN).set("hour", 5).isValid()).toBe(false);
+      expect(yuga(NaN).set("month", 6).isValid()).toBe(false);
     });
   });
 });

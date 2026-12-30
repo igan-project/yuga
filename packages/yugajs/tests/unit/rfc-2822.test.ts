@@ -7,7 +7,7 @@ import { test } from "@fast-check/vitest";
 import * as fc from "fast-check";
 import moment from "moment";
 import { describe, expect, it } from "vitest";
-import { checkRatio } from "./helpers.js";
+import { utcOffsetOf, checkRatio } from "./helpers.js";
 
 const yuga = base.with(parseZone, rfc2822, format);
 
@@ -148,7 +148,7 @@ describe("RFC 2822 parsing", () => {
       const instance = yuga(`${stamp} ${zone}`);
 
       expect([zone, instance.valueOf()]).toEqual([zone, Date.UTC(2024, 0, 1, 10) - offset * 6e4]);
-      expect([zone, yuga.parseZone(`${stamp} ${zone}`).utcOffset()]).toEqual([zone, offset]);
+      expect([zone, utcOffsetOf(yuga.parseZone(`${stamp} ${zone}`))]).toEqual([zone, offset]);
     }
   });
 
@@ -202,7 +202,7 @@ describe("RFC 2822 parsing", () => {
       ["99", 1999],
     ] as const) {
       // NOTE: The year in UTC, 10:00 GMT is still the year before west of -10:00 (American Samoa).
-      expect(yuga(`01 Jan ${year} 10:00 GMT`).utc().year()).toBe(expected);
+      expect(yuga(`01 Jan ${year} 10:00 GMT`).utc().year).toBe(expected);
       expect(yuga(`01 Jan ${year} 10:00 GMT`).valueOf()).toBe(
         rfc(`01 Jan ${year} 10:00 GMT`).valueOf()
       );

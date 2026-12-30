@@ -119,6 +119,42 @@ export type Yuga = ReturnType<typeof yuga>;
 `locale` and `tz.default` return a new factory: use it where the old global setting applied. A form
 the codemod can't rewrite safely stays, with a TODO.
 
+## Fields
+
+yugajs reads a field as a property and changes one with `set()`. On dates and durations it
+recognizes, the codemod rewrites both, with Day.js's results:
+
+| Day.js                                             | yugajs                                                                |
+| -------------------------------------------------- | --------------------------------------------------------------------- |
+| `d.year()`, `d.hour()`, `d.daysInMonth()`, …       | `d.year`, `d.hour`, `d.daysInMonth`                                   |
+| `d.month()`, `d.date()`, `d.day()`                 | `d.month - 1`, `d.day`, `d.dayOfWeek % 7`                             |
+| `d.week()`, `d.weekYear()`, `d.weekday()`          | `d.localeWeek`, `d.localeWeekYear`, `d.localeDayOfWeek - 1`           |
+| `d.isoWeek()`, `d.isoWeekYear()`, `d.isoWeekday()` | `d.weekOfYear`, `d.yearOfWeek`, `d.dayOfWeek`                         |
+| `d.locale()`                                       | `d.localeName`                                                        |
+| `d.utcOffset()`                                    | `d.utcOffset(0, true).diff(d, "minute")`                              |
+| `d.year(2025)`, `d.month(0)`                       | `d.set("year", 2025)`, `d.set("month", 1)`                            |
+| `d.month(n)`, `d.date(31)`                         | `d.set("month", 1).add(n, "month")`, `d.set("day", 1).add(30, "day")` |
+| `d.day(1)`                                         | `d.add(1 - d.dayOfWeek % 7, "day")`                                   |
+| `d.get("month")`, `d.set("date", 3)`               | `d.month - 1`, `d.set("day", 3)`                                      |
+| `dayjs({ year, month: 0, date: 1 })`               | `yuga({ year, month: 1, day: 1 })`                                    |
+| `duration.hours()`                                 | `duration.hours`                                                      |
+
+It leaves a TODO where it can't keep Day.js's result, among others:
+
+- a value that may be out of range, which Day.js rolls over and `set()` clamps: an hour, minute,
+  second or millisecond that isn't known to fit, and a month or a day in an object;
+- a setter that needs the date twice on a chain of calls, `?.`, a getter passed without being
+  called, a unit that isn't a literal, `toObject()`, `toArray()`, `add({ date })`;
+- a getter on a value it doesn't know to be a date;
+- an object or array it can't rewrite: one that is also used otherwise, or spread. With
+  `arraySupport` or `objectSupport`, so is a parameter, an import or a variable passed as a date,
+  unless its type or its value says it's a text, a number or a date.
+
+Objects and arrays are rewritten where they are written in the call, or in a `const` of the same
+file that is only passed as a date. One reached through a property (`dayjs(props.start)`) or returned
+by a call written in the argument is not looked at: with `arraySupport` or `objectSupport`, check
+those yourself.
+
 ## Your own modules around Day.js
 
 A module such as `date.ts` that extends the plugins and has `export default dayjs` is followed to the
@@ -136,7 +172,9 @@ TODO.
 A workspace package is followed by its name, through its `exports`, `types` or `main` to the source
 file. The summary also names the files of the same workspace (else package) that import a converted
 module but are outside the paths, with the command that converts them. A later run over them follows
-the converted module.
+the converted module, but can't tell their Day.js dates from yugajs's: it rewrites none of their
+fields, objects or arrays, and flags only a getter or setter called as a method. Run it over the
+whole project at once.
 
 ## Plugins
 
@@ -155,7 +193,7 @@ the converted module.
 ## What it flags
 
 The TODOs link to the [parity page](https://yuga.igan.dev/about/dayjs-parity/). It finds, among
-others: `toString()`, `toISOString(true)`, `tz()` without a zone, `format("...q...")`, parsing with a
+others: the field calls above that it can't rewrite, `toString()`, `toISOString(true)`, `tz()` without a zone, `format("...q...")`, parsing with a
 format, adding a duration, `duration.format()`, negative or non-ISO durations, `weeks()`,
 `longDateFormat`, `updateLocale`, plugin configs, Day.js internals (`.$d`, `.$L`) and
 `require("dayjs")` (yugajs is ESM only).
@@ -163,7 +201,8 @@ format, adding a duration, `duration.format()`, negative or non-ISO durations, `
 ## Limitations
 
 - Check the code it didn't flag too. It reads patterns, not types: a method is flagged when the chain
-  starts at `dayjs`, so `d.toString()` or `d.tz()` on a variable isn't.
+  starts at `dayjs` or on a date your types name, so `d.toString()` or `d.tz()` on another variable
+  isn't.
 - With `advancedFormat`, `buddhistEra` or `localizedFormat`, Day.js's `format()` without a template
   ends a UTC date with `+00:00`; yuga prints `Z`. The module has a TODO for it.
 - `import dayjs = require("dayjs")` is flagged, not rewritten. Other re-exports from `dayjs` and a

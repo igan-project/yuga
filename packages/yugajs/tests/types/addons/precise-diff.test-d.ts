@@ -78,7 +78,7 @@ export const units: yuga.PreciseUnit[] = [
   "months",
   "d",
   "D",
-  "date",
+  "day",
   "Hours",
   "MINUTE",
   "s",

@@ -13,6 +13,7 @@ import {
   shortUnit,
   systemZoneId,
   timeClip,
+  zoneOf,
   toNumber,
   wallEpoch,
   wallOf,
@@ -394,106 +395,90 @@ export class Yuga {
     return zonedDateTimeOf(this);
   }
 
-  // NOTE: The unit fields are computed together (`fieldsOf`) on the first read of any of them,
-  // most instances are created and compared or formatted without reading every unit.
+  // NOTE: The fields are computed together (`fieldsOf`) on the first read of any of them, most
+  // instances are created and compared or formatted without reading every one.
   //
-  // NOTE: perf, every accessor is its own function literal. Closures of one literal (created in a
-  // loop) share their type feedback and optimized code, reading one unit slowed the others (3x on
+  // NOTE: perf, every getter is its own function literal. Closures of one literal (created in a
+  // loop) share their type feedback and optimized code, reading one field slowed the others (3x on
   // `quarter`).
-  /**
-   * @internal
-   */
-  get y(): number {
+  get year(): number {
     return fieldsOf(this)[0]!;
   }
 
-  /**
-   * @internal
-   */
-  get M(): number {
-    return fieldsOf(this)[1]!;
+  get month(): number {
+    return fieldsOf(this)[1]! + 1;
   }
 
-  /**
-   * @internal
-   */
-  get D(): number {
+  get day(): number {
     return fieldsOf(this)[2]!;
   }
 
-  /**
-   * @internal
-   */
-  get h(): number {
+  get dayOfWeek(): number {
+    // NOTE: Sunday is 0 in the fields. `NaN` isn't 0.
+    const day = fieldsOf(this)[7]!;
+
+    return day === 0 ? 7 : day;
+  }
+
+  get hour(): number {
     return fieldsOf(this)[3]!;
   }
 
-  /**
-   * @internal
-   */
-  get m(): number {
+  get minute(): number {
     return fieldsOf(this)[4]!;
   }
 
-  /**
-   * @internal
-   */
-  get s(): number {
+  get second(): number {
     return fieldsOf(this)[5]!;
   }
 
-  /**
-   * @internal
-   */
-  get ms(): number {
+  get millisecond(): number {
     return fieldsOf(this)[6]!;
   }
 
-  /**
-   * @internal
-   */
-  get d(): number {
-    return fieldsOf(this)[7]!;
-  }
-
-  /**
-   * @internal
-   */
-  get us(): number {
+  get microsecond(): number {
     return this.$v ? ~~(this.$n / 1e3) : NaN;
   }
 
-  /**
-   * @internal
-   */
-  get ns(): number {
+  get nanosecond(): number {
     return this.$v ? this.$n % 1e3 : NaN;
   }
 
-  // NOTE: The unit accessors are generated onto the prototype below the class.
-  declare readonly nanosecond: yuga.Yuga["nanosecond"];
-  declare readonly microsecond: yuga.Yuga["microsecond"];
-  declare readonly millisecond: yuga.Yuga["millisecond"];
-  declare readonly second: yuga.Yuga["second"];
-  declare readonly minute: yuga.Yuga["minute"];
-  declare readonly hour: yuga.Yuga["hour"];
-  declare readonly day: yuga.Yuga["day"];
-  declare readonly date: yuga.Yuga["date"];
-  declare readonly month: yuga.Yuga["month"];
-  declare readonly quarter: yuga.Yuga["quarter"];
-  declare readonly year: yuga.Yuga["year"];
-
-  /**
-   * NOTE: The quarter is computed on access since it is rarely used. A year of another calendar can
-   * have more than 12 months, the 10th and later are the fourth quarter.
-   *
-   * @internal
-   */
-  get q(): number {
+  get quarter(): number {
     // NOTE: perf, no `%`: once it has seen the `NaN` of an invalid instance, V8 computes it on
-    // doubles, a call into C (~2 ns). A division and a floor stay a couple of instructions.
-    // `NaN` stays `NaN` when invalid.
+    // doubles, a call into C (~2 ns). A division and a floor stay a couple of instructions. A year
+    // of another calendar can have more than 12 months, the 10th and later are the fourth quarter.
     return Math.min(4, Math.floor(fieldsOf(this)[1]! / 3) + 1);
+  }
+
+  get daysInMonth(): number {
+    const fields = fieldsOf(this);
+
+    // NOTE: `NaN` when invalid.
+    return daysInMonth(fields[0]!, fields[1]!);
+  }
+
+  get offset(): string | null {
+    if (!this.$v) return null;
+
+    const seconds = secondsOf(this);
+    // NOTE: Local mean time has seconds, written as Temporal writes them.
+    const past = seconds % 60;
+    const text = offsetString((seconds - past) / 60, ":");
+
+    return past ? `${text}:${pad(Math.abs(past))}` : text;
+  }
+
+  get timeZoneId(): string | null {
+    return this.$v ? zoneOf(this) : null;
+  }
+
+  get calendarId(): string | null {
+    return this.$v ? this.$k : null;
+  }
+
+  get localeName(): string | null {
+    return this.$v ? this.$l : null;
   }
 
   // NOTE: perf, `create` builds instances with this constructor too (an epoch instead of a config):
@@ -572,11 +557,7 @@ export class Yuga {
     return this.$v;
   }
 
-  tz(): string;
-  tz(zone: string, keepLocalTime?: boolean): yuga.Yuga;
-  tz(zone?: string, keepLocalTime?: boolean): string | yuga.Yuga {
-    if (isUndefined(zone)) return this.$z ?? systemZoneId();
-
+  tz(zone: string, keepLocalTime?: boolean): yuga.Yuga {
     const id = zoneIdOf(zone);
 
     // NOTE: An unknown time zone is an invalid instance.
@@ -594,19 +575,6 @@ export class Yuga {
 
   isUTC(): boolean {
     return this.$z === "UTC";
-  }
-
-  daysInMonth(): number {
-    const fields = fieldsOf(this);
-
-    // NOTE: `NaN` when invalid.
-    return daysInMonth(fields[0]!, fields[1]!);
-  }
-
-  utcOffset(): number {
-    // NOTE: Rounded to 15 minutes the same as Day.js, `+ 0` turns the `-0` of UTC into `0`. The
-    // setter is `yugajs/addons/setters`'.
-    return -Math.round(-secondsOf(this) / 900) * 15 + 0;
   }
 
   toDate(): Date {
@@ -672,43 +640,9 @@ try {
     ] = function (this: yuga.Yuga) {
       const [y, M, D, h, m, s, ms] = fieldsOf(this);
 
-      return `Yuga<${this.$v ? `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}.${pad(ms!, 3)}${finer(this, offsetString(this.utcOffset(), ":"))}` : "Invalid Date"} ${this.tz()}>`;
+      return `Yuga<${this.$v ? `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}.${pad(ms!, 3)}${finer(this, this.offset!)}` : "Invalid Date"} ${zoneOf(this)}>`;
     };
 } catch {}
-
-prototype.nanosecond = function (this: yuga.Yuga) {
-  return this.ns;
-};
-prototype.microsecond = function (this: yuga.Yuga) {
-  return this.us;
-};
-prototype.millisecond = function (this: yuga.Yuga) {
-  return fieldsOf(this)[6];
-} as typeof prototype.millisecond;
-prototype.second = function (this: yuga.Yuga) {
-  return fieldsOf(this)[5];
-} as typeof prototype.second;
-prototype.minute = function (this: yuga.Yuga) {
-  return fieldsOf(this)[4];
-} as typeof prototype.minute;
-prototype.hour = function (this: yuga.Yuga) {
-  return fieldsOf(this)[3];
-} as typeof prototype.hour;
-prototype.day = function (this: yuga.Yuga) {
-  return fieldsOf(this)[7];
-} as typeof prototype.day;
-prototype.date = function (this: yuga.Yuga) {
-  return fieldsOf(this)[2];
-} as typeof prototype.date;
-prototype.month = function (this: yuga.Yuga) {
-  return fieldsOf(this)[1];
-} as typeof prototype.month;
-prototype.quarter = function (this: yuga.Yuga) {
-  return this.q;
-};
-prototype.year = function (this: yuga.Yuga) {
-  return fieldsOf(this)[0];
-} as typeof prototype.year;
 
 // NOTE: The time of a `Date`, `undefined` for anything else.
 const dateTime = (value: yuga.Parsable): number | undefined =>
@@ -1143,7 +1077,7 @@ declare namespace yuga {
    */
   export type IdsOf<Ids extends string> = { [Id in Ids]: true };
 
-  export interface YugaMembers<Ids extends string = never> extends Fields<Ids> {
+  export interface YugaMembers<Ids extends string = never> {
     readonly [idsOf]?: IdsOf<Ids>;
 
     /**
@@ -1152,36 +1086,66 @@ declare namespace yuga {
     readonly constructor: YugaClass<Ids>;
 
     /**
-     * The nanosecond within the microsecond, 0 to 999, the same as Temporal's (`NaN` when invalid).
+     * The year, `NaN` when invalid (as every number field).
      */
-    nanosecond(): number;
+    readonly year: number;
 
     /**
-     * The microsecond within the millisecond, 0 to 999, the same as Temporal's (`NaN` when
-     * invalid).
+     * The month, 1 to 12 (a calendar of another addon can have more).
      */
-    microsecond(): number;
+    readonly month: number;
 
     /**
-     * Get the current millisecond.
+     * The day of the month.
      */
-    millisecond(): number;
+    readonly day: number;
 
-    second(): number;
+    /**
+     * The day of the week, 1 (Monday) to 7 (Sunday).
+     */
+    readonly dayOfWeek: number;
 
-    minute(): number;
+    readonly hour: number;
 
-    hour(): number;
+    readonly minute: number;
 
-    day(): number;
+    readonly second: number;
 
-    date(): number;
+    readonly millisecond: number;
 
-    month(): number;
+    /**
+     * The microsecond within the millisecond, 0 to 999, the same as Temporal's.
+     */
+    readonly microsecond: number;
 
-    quarter(): number;
+    /**
+     * The nanosecond within the microsecond, 0 to 999, the same as Temporal's.
+     */
+    readonly nanosecond: number;
 
-    year(): number;
+    readonly quarter: number;
+
+    readonly daysInMonth: number;
+
+    /**
+     * The offset from UTC, written as Temporal's (`"-04:00"`), `null` when invalid.
+     */
+    readonly offset: string | null;
+
+    /**
+     * The IANA time zone (the system's when it has none of its own), `null` when invalid.
+     */
+    readonly timeZoneId: string | null;
+
+    /**
+     * The calendar (`"iso8601"`), `null` when invalid.
+     */
+    readonly calendarId: string | null;
+
+    /**
+     * The name of the locale (`"en"`), `null` when invalid.
+     */
+    readonly localeName: string | null;
 
     /**
      * Creates a clone of the current `Yuga` class.
@@ -1233,15 +1197,11 @@ declare namespace yuga {
     isValid(): this is Yuga.Valid<Ids>;
 
     /**
-     * Get the IANA time zone of the instance (the system's when it has none of its own).
-     */
-    tz(): string;
-    /**
      * The same moment in another time zone (an IANA name, or an offset such as `"+05:30"`).
      *
      * @example
      *   ```ts
-     *   yuga("2024-05-15T10:00:00Z").tz("Asia/Tokyo").hour(); // 19
+     *   yuga("2024-05-15T10:00:00Z").tz("Asia/Tokyo").hour; // 19
      *   ```
      *
      *   NOTE: An unknown time zone is an invalid instance (Day.js and Temporal throw a `RangeError`).
@@ -1270,21 +1230,6 @@ declare namespace yuga {
      * `"Etc/GMT"` and `"+00:00"`).
      */
     isUTC(): boolean;
-
-    /**
-     * Get the number of days in the current month.
-     *
-     * NOTE: `NaN` when invalid.
-     */
-    daysInMonth(): number;
-
-    /**
-     * Get the offset from UTC in minutes, rounded to 15 minutes like Day.js (`-240` for New York in
-     * summer).
-     *
-     * NOTE: `NaN` when invalid.
-     */
-    utcOffset(): number;
 
     /**
      * Formats to a Date class equivalent value of the class.
@@ -1360,6 +1305,10 @@ declare namespace yuga {
     export type Valid<Ids extends string = never> = {
       toTemporal(): Temporal.ZonedDateTime;
       toJSON(): string;
+      readonly offset: string;
+      readonly timeZoneId: string;
+      readonly calendarId: string;
+      readonly localeName: string;
       // NOTE: The overrides first: they are the overloads a call tries first.
     } & Kinds<Ids, "Valid"> &
       Yuga<Ids>;
@@ -1525,8 +1474,8 @@ declare namespace yuga {
      *
      * @example
      *   ```ts
-     *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").hour(); // 10
-     *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").utc().hour(); // 1
+     *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").hour; // 10
+     *   yuga.tz("2024-05-15 10:20", "Asia/Tokyo").utc().hour; // 1
      *   ```
      *
      *   NOTE: An unknown time zone is an invalid instance (Day.js throws a `RangeError`), the same
@@ -1547,8 +1496,8 @@ declare namespace yuga {
        * has at its instant. So `endOf("hour" | "minute" | "second")` in the repeated hour of a fall
        * back ends one unit late (`startOf` is right), precise-diff and the recurrence, shift and
        * interval addons are exact only when both instants share an offset, the interval addon's
-       * `formatRange` and `tz()` use the offset `Date` has now, and two offset changes within two
-       * days that cancel out are missed.
+       * `formatRange` and `timeZoneId` use the offset `Date` has now, and two offset changes within
+       * two days that cancel out are missed.
        */
       guess(): string;
       /**
@@ -1765,8 +1714,8 @@ declare namespace yuga {
   /**
    * The types list each unit in lower case (`"month"`, `"months"`, `"ms"`), Capitalized (`"Month"`)
    * and UPPER case (`"MONTH"`, `"MS"`), but at runtime a unit is read in any case (`"mONTH"`),
-   * except the short `D` (date) and `M` (month), which differ from `d` (day) and `m` (minute).
-   * `"isoWeek"` is a week everywhere (`add`, `diff`…), whose bounds start on Monday (`startOf`).
+   * except the short `M` (month), which differs from `m` (minute). `"isoWeek"` is a week everywhere
+   * (`add`, `diff`…), whose bounds start on Monday (`startOf`).
    *
    * One rule for an unknown unit (`"bogus"`), in core and every addon: a method that returns an
    * instance returns an invalid one, a number is `NaN`, a comparison is `false` and a list is
@@ -1783,7 +1732,6 @@ declare namespace yuga {
       m: "minute";
       h: "hour";
       d: "day";
-      D: "date";
       w: "week";
       M: "month";
       q: "quarter";
@@ -1817,12 +1765,23 @@ declare namespace yuga {
       | Uppercase<"isoWeek" | "isoWeeks">;
 
     /**
+     * The name of a field that is no unit of `add` or `startOf` (`"dayOfWeek"`), for `get` and
+     * `set`, in any case.
+     */
+    export type Field<Name extends string> =
+      | Name
+      | Lowercase<Name>
+      | Uppercase<Name>
+      | Capitalize<Name>;
+
+    /**
      * The units `get` and `set` take in a factory with the addons `Ids`: every unit, except the
      * ones only an addon reads and sets (the `Units` kind of its `AddonKinds` entry, the week for
      * `weeks`) unless the factory has that addon.
      */
     export type Of<Ids extends string> =
       | Exclude<Unit, Week>
+      | Field<"dayOfWeek">
       | {
           [I in Ids]: I extends keyof AddonKinds<Ids>
             ? AddonKinds<Ids>[I] extends Record<"Units", infer Units extends string>
@@ -1979,11 +1938,10 @@ const addAddon = <TConfig, Ids extends string>(
  * factory: add methods to `Class.prototype`, functions to the factory, and hooks through
  * `factory.$`.
  *
- * Instances don't expose their internals in types (the short getters `y M D h m s ms d q w` and the
- * fields `$e $z $l $k $T`, `$v`). An addon that reads them adds `import type {} from
- * "yugajs/declarations/internal"`, which types them on `yuga.Yuga` again (types only, nothing at
- * runtime). It is a global augmentation, so an addon whose published d.ts mentions internal members
- * makes its consumers import it too.
+ * Instances don't expose their internals in types (the fields `$e $n $z $l $k $T`, `$v`). An addon
+ * that reads them adds `import type {} from "yugajs/declarations/internal"`, which types them on
+ * `yuga.Yuga` again (types only, nothing at runtime). It is a global augmentation, so an addon
+ * whose published d.ts mentions internal members makes its consumers import it too.
  *
  * To wrap a method that exists (core's, or another addon's installed before this one), get it from
  * `factory.$.previous(name)`. It returns a holder, `{ f }`: call `f` in the wrapper rather than

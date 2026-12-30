@@ -57,8 +57,8 @@ describe("negativeYear", () => {
     expect(yuga.tz(input, "Asia/Tokyo").valueOf()).toBe(
       zoned(y, M, D, h, m, "Asia/Tokyo") + s * 1e3 + ms
     );
-    expect(yuga.utc(input).year()).toBe(y);
-    expect(yuga.utc(input).hour()).toBe(h);
+    expect(yuga.utc(input).year).toBe(y);
+    expect(yuga.utc(input).hour).toBe(h);
   });
 
   it.each([
@@ -78,8 +78,8 @@ describe("negativeYear", () => {
   });
 
   it("should read the fraction of a local time as a fraction, the same as 4-digit years", () => {
-    expect(yuga.utc("-000001-01-01T10:00:00.5").millisecond()).toBe(500);
-    expect(yuga.utc("2024-01-01T10:00:00.5").millisecond()).toBe(500);
+    expect(yuga.utc("-000001-01-01T10:00:00.5").millisecond).toBe(500);
+    expect(yuga.utc("2024-01-01T10:00:00.5").millisecond).toBe(500);
   });
 
   it("should format the year as ISO 8601", () => {

@@ -12,8 +12,8 @@ declare module "yugajs" {
   export namespace yuga {
     /**
      * The units of a duration's parts, what `get` takes: every unit `yuga.Unit` spells but the
-     * quarter, which a duration has no part for (`"date"` is a day). The constructor, `add`,
-     * `subtract` and `as` take any `yuga.Unit`, a quarter is three months there.
+     * quarter, which a duration has no part for. The constructor, `add`, `subtract` and `as` take
+     * any `yuga.Unit`, a quarter is three months there.
      */
     export type DurationUnit = Exclude<
       yuga.Unit,
@@ -93,14 +93,21 @@ declare module "yugajs" {
        * `NaN` for an unknown unit, 0 for the quarter and the date (Day.js's).
        */
       get(unit: DurationUnit): number;
-      milliseconds(): number;
-      seconds(): number;
-      minutes(): number;
-      hours(): number;
-      days(): number;
-      weeks(): number;
-      months(): number;
-      years(): number;
+      /**
+       * The milliseconds within the second, then the microseconds and nanoseconds below them, 0 to
+       * 999 (negative in a negative duration): 1.5 milliseconds are 1 and 500 microseconds, as
+       * Temporal's.
+       */
+      readonly milliseconds: number;
+      readonly microseconds: number;
+      readonly nanoseconds: number;
+      readonly seconds: number;
+      readonly minutes: number;
+      readonly hours: number;
+      readonly days: number;
+      readonly weeks: number;
+      readonly months: number;
+      readonly years: number;
 
       /**
        * The whole duration in a unit (`duration(90, "minutes").as("hours")` is 1.5), `NaN` for an
@@ -174,10 +181,13 @@ declare module "yugajs" {
        */
       humanize(withSuffix?: boolean | HumanizeOptions): string;
       /**
-       * The locale name of the duration (`humanize` uses it), the factory's locale when it was
-       * created. An unknown locale keeps the current one.
+       * The name of the duration's locale (`humanize` uses it), the factory's locale when it was
+       * created. `null` when invalid.
        */
-      locale(): string;
+      readonly localeName: string | null;
+      /**
+       * The duration in another locale. An unknown locale keeps the current one.
+       */
       locale(preset: string | yugaType.Locale<Ids>): Duration<Ids>;
       clone(): Duration<Ids>;
       /**
@@ -223,8 +233,7 @@ declare module "yugajs" {
            * string, a `Temporal.Duration` or another duration, Day.js's `duration` plugin.
            *
            * A number is balanced into parts (`duration(90, "minutes")` is 1 hour 30 minutes), an
-           * object or string keeps its parts as given (`duration({ minutes: 90 }).minutes()` is
-           * 90).
+           * object or string keeps its parts as given (`duration({ minutes: 90 }).minutes` is 90).
            *
            * NOTE: Passing a duration is a yugajs addition (Day.js gives `NaN`). An unknown unit, or
            * a value that can't be read (text that isn't ISO 8601, a number that isn't one, an
@@ -344,12 +353,12 @@ const plain = (value: number | string): string =>
 // as one number.
 type Parts = Partial<Record<string, number>>;
 
-// NOTE: The short unit of any spelling (`"Days"`). A duration's days are what `"date"` spells.
+// NOTE: The short unit of any spelling (`"Days"`).
 const unitOf = (unit: string, factory: yugaType.Factory): string | null => {
   const short = factory.$.unit(unit);
 
   // NOTE: A duration has no microseconds or nanoseconds.
-  return short === "D" ? "d" : short === "us" || short === "ns" ? null : short;
+  return short === "us" || short === "ns" ? null : short;
 };
 
 // NOTE: The length of any spelling of a unit, normalized the same as the methods'.
@@ -524,6 +533,15 @@ class Duration {
   }
 
   get(unit: yugaType.DurationUnit): number {
+    const short = this.$f.$.unit(unit);
+
+    if (short === "ms" || short === "us" || short === "ns")
+      return short === "ms"
+        ? this.milliseconds
+        : short === "us"
+          ? this.microseconds
+          : this.nanoseconds;
+
     const key = unitOf(unit, this.$f);
 
     return key && key !== "q" ? part(this, key) : NaN;
@@ -536,7 +554,7 @@ class Duration {
     if (short === "us" || short === "ns")
       return roundOut(this.$ms * 1e6) / (short === "us" ? 1e3 : 1);
 
-    return this.$ms / <number>lengths[short === "D" ? "d" : short!];
+    return this.$ms / <number>lengths[short!];
   }
 
   valueOf(): number {
@@ -675,10 +693,12 @@ class Duration {
     return humanized.call(this, withSuffix);
   }
 
-  locale(): string;
-  locale(preset: string): Duration;
-  locale(preset?: string): string | Duration {
-    if (!preset) return this.$locale;
+  get localeName(): string | null {
+    return this.isValid() ? this.$locale : null;
+  }
+
+  locale(preset: string): Duration {
+    if (!preset) return this;
 
     // NOTE: Rebalanced from the milliseconds, the same as Day.js.
     return new (<typeof Duration>this.constructor)(
@@ -1111,13 +1131,40 @@ const part = (duration: Duration, key: string): number =>
           : duration.$d[key]) || 0
     : NaN;
 
-// NOTE: The getters (`hours()`) and totals (`asHours()`) come from the list of units.
-for (const [key, plural] of units) {
-  const prototype = <Duration & Record<string, () => number | Duration>>Duration.prototype;
+/**
+ * The milliseconds within the second and the nanoseconds below them, `NaN` when invalid.
+ */
+const fraction = (duration: Duration): [ms: number, ns: number] => {
+  if (!duration.isValid()) return [NaN, NaN];
+  // NOTE: perf, most are whole milliseconds, their parts aren't read.
+  if (!duration.$e && Math.trunc(duration.$ms) === duration.$ms) return [duration.$ms % 1e3, 0];
 
-  prototype[plural] = function (this: Duration) {
-    return part(this, key);
-  };
+  const [ms, ns] = exactOf(duration.$e ?? duration.$d);
+
+  // NOTE: Whole nanoseconds, as `toTemporal` and the texts, never a millisecond more than the
+  // truncated parts above.
+  return [ms % 1e3, Math.max(-999_999, Math.min(999_999, Math.round(ns)))];
+};
+
+const getter = (name: string, get: (duration: Duration) => number): void => {
+  Object.defineProperty(Duration.prototype, name, {
+    configurable: true,
+    get(this: Duration): number {
+      return get(this);
+    },
+  });
+};
+
+// NOTE: `+ 0` turns `-0` into `0`.
+getter("milliseconds", (duration) => fraction(duration)[0] + 0);
+getter("microseconds", (duration) => Math.trunc(fraction(duration)[1] / 1e3) + 0);
+getter("nanoseconds", (duration) => Math.trunc(fraction(duration)[1] % 1e3) + 0);
+
+// NOTE: The other fields (`hours`) and the totals (`asHours()`) come from the list of units.
+for (const [key, plural] of units) {
+  const prototype = <Duration & Record<string, () => number>>Duration.prototype;
+
+  if (key !== "ms") getter(plural, (duration) => part(duration, key));
   prototype[`as${plural[0]!.toUpperCase()}${plural.slice(1)}`] = function (this: Duration) {
     return this.$ms / <number>lengths[key];
   };

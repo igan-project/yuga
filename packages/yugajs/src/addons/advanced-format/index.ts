@@ -36,8 +36,8 @@ export const advancedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     $.formatToken("X", ({ $e }) => Math.floor($e / 1e3));
     $.formatToken("x", ({ $e }) => $e);
-    $.formatToken("k", ({ h }) => h || 24);
-    $.formatToken("kk", ({ h }) => String(h || 24).padStart(2, "0"));
+    $.formatToken("k", ({ hour }) => hour || 24);
+    $.formatToken("kk", ({ hour }) => String(hour || 24).padStart(2, "0"));
     // NOTE: Day.js-style locales wrap ordinals in brackets (`[20th]`), the same as `Do`.
     $.formatToken("wo", (instance, locale) =>
       String(locale.ordinal(localeWeek(factory, instance, locale), "W")).replace(/^\[|]$/g, "")

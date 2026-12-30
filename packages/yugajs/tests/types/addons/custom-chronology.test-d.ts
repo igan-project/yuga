@@ -36,7 +36,7 @@ export const defined: null = factory.define({ calendars: { "fiscal-445": calenda
 export const definedOnRoot: null = yuga.define({ calendars: { "fiscal-445": calendar } });
 export const fiscal: yuga.Yuga<"chronology" | "customChronology"> =
   factory("2024-08-12").chronology("fiscal-445");
-export const installedFirst: yuga.Chronology = reversed("2024-08-12").chronology();
+export const installedFirst: string | null = reversed("2024-08-12").calendarId;
 export const id: yuga.Chronology = "fiscal-445";
 export const config: yuga.Yuga<"chronology" | "customChronology"> = factory("2024-08-12", {
   chronology: "fiscal-445",

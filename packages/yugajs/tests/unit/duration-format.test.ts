@@ -42,19 +42,17 @@ const limits: Record<string, number> = {
  */
 const balanced = (ms: number) => {
   const one = yuga.duration(ms);
-  // NOTE: The fraction in whole nanoseconds, split by integer division.
-  const nanoseconds = Math.round((one.milliseconds() % 1) * 1e6);
 
   return {
-    years: one.years(),
-    months: one.months(),
-    days: one.days(),
-    hours: one.hours(),
-    minutes: one.minutes(),
-    seconds: one.seconds(),
-    milliseconds: Math.trunc(one.milliseconds()),
-    microseconds: Math.trunc(nanoseconds / 1e3),
-    nanoseconds: nanoseconds % 1e3,
+    years: one.years,
+    months: one.months,
+    days: one.days,
+    hours: one.hours,
+    minutes: one.minutes,
+    seconds: one.seconds,
+    milliseconds: one.milliseconds,
+    microseconds: one.microseconds,
+    nanoseconds: one.nanoseconds,
   };
 };
 
@@ -67,6 +65,17 @@ describe("duration-format addon", () => {
 
     expect(other.duration(5_400_000).toLocaleString()).toBe("1 hr, 30 min");
     expect(yuga.duration(5_400_000).toLocaleString()).toBe("1 hr, 30 min");
+  });
+});
+
+describe("format without a template, below a millisecond", () => {
+  it("counts in milliseconds, as moment-duration-format does", () => {
+    expect(yuga.duration(0.5).format()).toBe("0 milliseconds");
+    expect(yuga.duration(0.5).format({ precision: 1 })).toBe("0.5 milliseconds");
+    expect(yuga.duration(-0.5).format({ precision: 1 })).toBe("-0.5 milliseconds");
+    expect(yuga.duration(1500.5).format({ precision: 1 })).toBe(
+      yuga.duration(1500.5).format("*_MS_", { precision: 1 })
+    );
   });
 });
 
@@ -104,7 +113,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
 
     const result = expected(input, locale, style);
 
-    expect(one.locale()).toBe(locale);
+    expect(one.localeName).toBe(locale);
 
     expect(one.toLocaleString({ style })).toBe(result);
   });
@@ -258,7 +267,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
 
     const one = yuga.duration(5_400_000).locale("x_duration");
 
-    expect(one.locale()).toBe("x_duration");
+    expect(one.localeName).toBe("x_duration");
     expect(one.toLocaleString({ style: "long" })).toBe("1 hour, 30 minutes");
   });
 
@@ -278,7 +287,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
       const one = yuga.duration(5_400_000).locale(name);
 
       expect(Intl.DurationFormat.supportedLocalesOf(name)).toEqual([]);
-      expect(one.locale()).toBe(name);
+      expect(one.localeName).toBe(name);
       expect(one.toLocaleString({ style: "long" })).toBe("1 hour, 30 minutes");
     }
 

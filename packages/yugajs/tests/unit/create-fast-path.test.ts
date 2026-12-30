@@ -28,9 +28,9 @@ describe("creating from a number, a Date or nothing", () => {
   ];
 
   it.each(creators)("%s is in the default time zone", (_, create) => {
-    expect(create(yuga).utcOffset()).toBe(create(yuga).utcOffset());
-    expect(create(yuga.tz.default("Asia/Tokyo")).utcOffset()).toBe(540);
-    expect(create(yuga.tz.default("UTC")).utcOffset()).toBe(0);
+    expect(create(yuga).offset).toBe(create(yuga).offset);
+    expect(create(yuga.tz.default("Asia/Tokyo")).offset).toBe("+09:00");
+    expect(create(yuga.tz.default("UTC")).offset).toBe("+00:00");
   });
 
   it.each(creators)("%s goes through a wrapped yuga.$.parse", (_, create) => {
@@ -47,7 +47,7 @@ describe("creating from a number, a Date or nothing", () => {
 
     factory.$.zone = vi.fn<typeof zone>(() => "Asia/Tokyo");
 
-    expect(create(factory).utcOffset()).toBe(540);
+    expect(create(factory).offset).toBe("+09:00");
     expect(factory.$.zone).toHaveBeenCalledTimes(1);
   });
 
@@ -57,7 +57,7 @@ describe("creating from a number, a Date or nothing", () => {
 
     factory.$.zoneOf = zoneOf;
 
-    expect(create(factory).utcOffset()).toBe(330);
+    expect(create(factory).offset).toBe("+05:30");
     expect(zoneOf).not.toHaveBeenCalled();
   });
 
@@ -67,11 +67,11 @@ describe("creating from a number, a Date or nothing", () => {
 
     factory.$.zoneOf = zoneOf;
 
-    expect(factory("2024-05-15 10:20").utcOffset()).toBe(540);
+    expect(factory("2024-05-15 10:20").offset).toBe("+09:00");
     expect(zoneOf).toHaveBeenCalledTimes(1);
     // NOTE: `utc` and a `zone` of the config come first.
-    expect(factory.utc("2024-05-15 10:20").utcOffset()).toBe(0);
-    expect(factory("2024-05-15 10:20", { zone: "Europe/Paris" }).utcOffset()).toBe(120);
+    expect(factory.utc("2024-05-15 10:20").offset).toBe("+00:00");
+    expect(factory("2024-05-15 10:20", { zone: "Europe/Paris" }).offset).toBe("+02:00");
     expect(zoneOf).toHaveBeenCalledTimes(1);
   });
 
@@ -82,12 +82,12 @@ describe("creating from a number, a Date or nothing", () => {
     const tokyo = base.tz.default("Asia/Tokyo");
     const tokyoZoneOf = vi.spyOn(tokyo.$, "zoneOf");
 
-    expect(create(tokyo).utcOffset()).toBe(540);
-    expect(create(tokyo).tz()).toBe("Asia/Tokyo");
-    expect(create(base).utcOffset()).toBe(create(base).local().utcOffset());
+    expect(create(tokyo).offset).toBe("+09:00");
+    expect(create(tokyo).timeZoneId).toBe("Asia/Tokyo");
+    expect(create(base).offset).toBe(create(base).local().offset);
     expect(zoneOf).not.toHaveBeenCalled();
     expect(tokyoZoneOf).not.toHaveBeenCalled();
-    expect(base("2024-05-15T10:20:30+02:00[Europe/Paris]").tz()).toBe("Europe/Paris");
+    expect(base("2024-05-15T10:20:30+02:00[Europe/Paris]").timeZoneId).toBe("Europe/Paris");
     expect(zoneOf).toHaveBeenCalledTimes(1);
   });
 
