@@ -221,6 +221,9 @@ export const round: Addon<undefined, Id> = defineAddon<undefined, Id>(
       uglyUnit: yuga.Unit | "isoWeek",
       direction = "round"
     ): Instance => {
+      // NOTE: An invalid instance keeps its reason.
+      if (!instance.$v) return instance;
+
       // NOTE: `startOf` and `endOf` read the unit as given (`isoWeek` starts on Monday).
       const unit = $.unit(uglyUnit);
       const short = unit && clock[unit];
@@ -262,8 +265,7 @@ export const round: Addon<undefined, Id> = defineAddon<undefined, Id>(
         [start, next, rest, size] = boundsOf(instance, uglyUnit);
 
         // NOTE: At the ends of the range one of them is invalid, both times are measured 400 years
-        // toward the epoch (the calendar and the weeks repeat, and the offsets there are fixed). An
-        // invalid instance stays invalid.
+        // toward the epoch (the calendar and the weeks repeat, and the offsets there are fixed).
         if (size !== size)
           [, , rest, size] = boundsOf(instance.add($e > 0 ? -400 : 400, "y"), uglyUnit);
       }

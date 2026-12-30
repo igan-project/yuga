@@ -964,6 +964,11 @@ class Interval {
   }
 
   union(other: Interval): Interval {
+    // NOTE: One that ends before it starts has dates with no reason of their own.
+    const bad = this.isValid() ? other : this;
+
+    if ((<{ reason?: string } | null | undefined>(<object>bad))?.reason === "end-before-start") return bad;
+
     const [start, end, otherStart, otherEnd] = boundsOfBoth(this, other);
 
     return between(this.start, earlier(start, otherStart), later(end, otherEnd));
