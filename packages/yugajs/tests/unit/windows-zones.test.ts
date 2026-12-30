@@ -138,6 +138,31 @@ describe("yugajs/zones/windows", () => {
     expect(zoneOf("depot")).toBe("+03:00");
   });
 
+  it("should read a quoted name with several colons and semicolons", () => {
+    factory.define({ zones: { "a:b:c": "Europe/Paris", "A, B; C": "Asia/Tokyo" } });
+
+    expect(zoneOf('"a:b:c"')).toBe("Europe/Paris");
+    expect(zoneOf('"A, B; C"')).toBe("Asia/Tokyo");
+    expect(zoneOf('"A, B; C";X="d;e:f","g:h"')).toBe("Asia/Tokyo");
+  });
+
+  it.each(['X="a', 'X="', 'X=a"b', 'X="a;Y=b'])(
+    "should read past a quote that isn't closed (%s)",
+    (param) => {
+      for (const strict of [false, true])
+        expect(
+          why(read(`DTSTART;${param}:20240515T100000\r\nRRULE:FREQ=DAILY;COUNT=3`, strict))
+        ).toBeNull();
+    }
+  );
+
+  it("should keep the zone of a name that is one", () => {
+    factory.define({ zones: { "Europe/Paris": "Asia/Tokyo" } });
+
+    expect(zoneOf("Europe/Paris")).toBe("Europe/Paris");
+    expect(zoneOf("europe/paris")).toBe("Europe/Paris");
+  });
+
   it("should have CLDR's zone of every name, each one a zone of the engine", () => {
     const { mapTimezones } = cldr.supplemental.windowsZones;
 

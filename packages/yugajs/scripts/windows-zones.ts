@@ -33,7 +33,7 @@ writeFileSync(
  *
  *   const factory = yuga.with(recurrence);
  *   factory.define({ zones: windows }); // for every factory with the addon
- *   factory.recurrence("DTSTART;TZID=Pacific Standard Time:20240515T100000\\\\nRRULE:FREQ=DAILY");
+ *   factory.recurrence("DTSTART;TZID=Pacific Standard Time:20240515T100000\\nRRULE:FREQ=DAILY");
  */
 const zones: Readonly<Record<string, string>> = Object.fromEntries(
   ${JSON.stringify(data)}

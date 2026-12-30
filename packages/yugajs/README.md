@@ -87,7 +87,7 @@ import { recurrence } from "yugajs/addons/recurrence";
 import windows from "yugajs/zones/windows";
 
 const yuga = base.with(recurrence);
-yuga.define({ zones: windows }); // for every factory that has `recurrence`
+yuga.define({ zones: windows }); // after `with(recurrence)`, then for every factory that has it
 
 yuga.recurrence("DTSTART;TZID=Pacific Standard Time:20240515T100000\nRRULE:FREQ=DAILY").or(null)
   ?.timeZoneId; // "America/Los_Angeles"

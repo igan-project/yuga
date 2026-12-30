@@ -38,9 +38,10 @@ declare module "yugajs" {
       /**
        * Other names of time zones for the `TZID`s of calendar files, each with its IANA name (or
        * offset), for every factory that has `recurrence`. Names are read case-insensitively, the
-       * last definition of one wins. `yugajs/zones/windows` has the Windows names Outlook and
-       * Exchange write. A rule keeps the IANA name, so `toString` writes that.
-       * `yugajs/addons/recurrence`.
+       * last definition of one wins, and a name that `Temporal` knows as a zone keeps that zone.
+       * Call it on a factory with the addon, after `with(recurrence)`. `yugajs/zones/windows` has
+       * the Windows names Outlook and Exchange write. A rule keeps the IANA name, so `toString`
+       * writes that. `yugajs/addons/recurrence`.
        *
        * @example
        *   import windows from "yugajs/zones/windows";
@@ -2388,7 +2389,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * The time zone of a `TZID`, one `Temporal` doesn't know is an invalid rule.
      */
     const zoneOfId = (id: string): string =>
-      factory.$.zone({ zone: zoneAliases.get(id.toLowerCase()) ?? id }) || fail("unknown-zone");
+      factory.$.zone({ zone: id }) ||
+      factory.$.zone({ zone: zoneAliases.get(id.toLowerCase()) || id }) ||
+      fail("unknown-zone");
 
     /**
      * A parsable's date, its text read in `zone`.
@@ -5028,12 +5031,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         at++;
       }
 
-      let colon = trimmed.indexOf(":", at);
+      // NOTE: The first colon outside quotes, a quoted parameter can have colons of its own
+      // (RFC 5545 3.1). A quote that isn't closed is a character like any other.
+      let colon = trimmed.match(/("[^"]*"|[^:])*/)![0].length;
 
-      // NOTE: A colon that isn't the value's: one in a quoted parameter (a name given to
-      // `define({ zones })` can have one), or that of an offset time zone, as `toString` writes it
-      // (`TZID=+03:00:…`).
-      if (/;TZID=[+-]\d\d$|="[^"]*$/i.test(trimmed.slice(at, colon)))
+      // NOTE: The colon of an offset time zone, as `toString` writes it (`TZID=+03:00:…`). RFC 5545
+      // has no such zone, its `TZID` has no colon.
+      if (/;TZID="?[+-]\d\d$/i.test(trimmed.slice(at, colon)))
         colon = trimmed.indexOf(":", colon + 1);
 
       const params = trimmed.slice(at, colon);
@@ -5041,7 +5045,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: A name, parameters that aren't empty, and a value of one line.
       return at &&
-        colon >= 0 &&
+        trimmed[colon] === ":" &&
         (!params || (params[0] === ";" && !params.includes(";;") && !params.endsWith(";"))) &&
         !/[\n\r\u2028\u2029]/.test(value)
         ? [trimmed.slice(0, at).toUpperCase(), params, value]
@@ -5056,15 +5060,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const paramsOf = (params: string): [tzid?: string, kind?: string] => {
       const result: [string?, string?] = [];
 
-      for (const param of params.split(";")) {
+      // NOTE: A `;` in quotes is the value's.
+      for (const param of params.match(/("[^"]*"|[^;])*/g)!) {
         const [key, value] = pair(param);
         const at = ["TZID", "VALUE"].indexOf(key.toUpperCase());
 
         if (at >= 0) {
-          result[at] = value.charCodeAt(0) === 34 ? value.slice(1) : value;
-
-          if (result[at].charCodeAt(result[at].length - 1) === 34)
-            result[at] = result[at].slice(0, -1);
+          result[at] = value.replace(/^"|"$/g, "");
         }
       }
 
@@ -5254,11 +5256,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const [tzid, kind] = paramsOf(params);
 
       // NOTE: `RANGE=THISANDFUTURE` changes every later occurrence, a rule has no such change.
-      if (
-        kind?.toUpperCase() === "PERIOD" ||
-        params.split(";").some((param) => pair(param)[0].toUpperCase() === "RANGE")
-      )
-        fail();
+      if (kind?.toUpperCase() === "PERIOD" || /;RANGE(=|;|$)/i.test(params)) fail();
 
       return [
         value.trim(),
