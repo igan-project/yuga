@@ -164,8 +164,9 @@ export const reasonOf = (config: yuga.Config, timeZone: string | undefined): num
       ? parsable.$n
       : typeof parsable === "number" || parsable instanceof Date
         ? 0
-        : // NOTE: `-3` when what was read names another calendar (see `epochOf`).
-          (<{ $n?: number }>config).$n || -1;
+        : // NOTE: `-3` when what was read names another calendar (see `epochOf`). A positive one is
+          // the nanoseconds a format read before the date was refused.
+          Math.min(-1, (<{ $n: number }>config).$n | 0);
 };
 
 /**

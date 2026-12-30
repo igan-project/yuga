@@ -55,6 +55,53 @@ export const intlName = (
 };
 
 /**
+ * The first of a list of locales (or a tag, or an `Intl.Locale`) `Intl` has data of, as it picks
+ * one itself, `undefined` without one or for a list it rejects.
+ */
+export const supportedTag = (
+  locales: Intl.LocalesArgument,
+  of: {
+    supportedLocalesOf(locales: Intl.LocalesArgument): string[];
+  } = Intl.DateTimeFormat
+): string | undefined => {
+  try {
+    return of.supportedLocalesOf(locales)[0];
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * The locales of a `toLocaleString` as the other text names them to `Intl` (see `intlName`), as
+ * they are when `Intl` has none of them or rejects them.
+ */
+export const intlLocales = (
+  locales: Intl.LocalesArgument,
+  of?: Parameters<typeof supportedTag>[1]
+): Intl.LocalesArgument => {
+  const tag = supportedTag(locales, of);
+
+  return tag ? intlName(tag, of) : locales;
+};
+
+/**
+ * The engine's text of a date, a range or a duration as CLDR writes it, where Apple's data (Safari
+ * on macOS) differs: no isolates, no direction marks before Urdu's time, and a plain space before
+ * Arabic's day periods (`ص`, `م`; the no-break space CLDR has inside a month's name, `ar-IQ`,
+ * stays).
+ *
+ * @param locale - The name the text was written in.
+ */
+export const cldrText = (text: string, locale: string): string => {
+  const plain = text.replace(
+    /^ur(-|$)/i.test(locale) ? /[\u200e\u200f\u2068\u2069]/g : /[\u2068\u2069]/g,
+    ""
+  );
+
+  return /^ar(-|$)/i.test(locale) ? plain.replace(/\u00A0(?=[صم](?!\p{L}))/gu, " ") : plain;
+};
+
+/**
  * An `Intl.Locale` week, as `getWeekInfo()` and the older `weekInfo` getter give it (neither is in
  * TypeScript's library yet).
  */

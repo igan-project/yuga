@@ -74,17 +74,19 @@ export const iso: Addon<undefined, "iso"> = defineAddon<undefined, "iso">((_, __
         const date = calendar(input);
 
         if (date === undefined) return NaN;
-        if (date !== input) return this.parse({ ...config, parsable: date }, timeZone);
 
-        const match = ISO.exec(input);
+        const match = ISO.exec(date);
 
-        if (!match) return previous?.(input, config, timeZone);
-        // NOTE: Another calendar needs `yugajs/addons/chronology`, which reads its name.
-        if (!this.calendar.chronology && /u-ca=(?!iso8601])/i.test(match[5]!)) {
+        // NOTE: Another calendar needs `yugajs/addons/chronology`, which reads its name. Before a
+        // week date is read as a calendar date, the reason is left on this config.
+        if (match && !this.calendar.chronology && /u-ca=(?!iso8601])/i.test(match[5]!)) {
           (<{ $n?: number }>config).$n = -3;
 
           return NaN;
         }
+
+        if (date !== input) return this.parse({ ...config, parsable: date }, timeZone);
+        if (!match) return previous?.(input, config, timeZone);
 
         // NOTE: Outside the `try`: without `Temporal` it throws, it doesn't give an invalid date.
         const { Instant, PlainDateTime } = Temporal;
@@ -98,10 +100,12 @@ export const iso: Addon<undefined, "iso"> = defineAddon<undefined, "iso">((_, __
                 ((this.offset = match[3]), Instant.from(input).epochMilliseconds)
               : // NOTE: Normalized (basic format, a `,` fraction, annotations) for core's wall-clock
                 // regex, which reads it in the instance's time zone. 3 digits, it reads `.5` as 5 ms.
+                // Without the calendar, `chronology` reads its name from the config's own text.
                 this.parse(
                   {
                     ...config,
                     parsable: PlainDateTime.from(input).toString({
+                      calendarName: "never",
                       fractionalSecondDigits: 3,
                     }),
                   },

@@ -1633,3 +1633,33 @@ describe("duration-format under a frozen Object.prototype (SES)", () => {
     }
   });
 });
+
+describe("duration toLocaleString of a list of locales or an Intl.Locale", () => {
+  const span = { hours: 2 };
+
+  it.each<[Intl.LocalesArgument, string]>([
+    [["de", "fr"], "de"],
+    [new Intl.Locale("de"), "de"],
+    [[new Intl.Locale("fr")], "fr"],
+    [["zz", "de"], "de"],
+    [[], "en"],
+  ])("should read %s as Intl does", (requested, tag) => {
+    expect(yuga.duration(span).toLocaleString(requested)).toBe(
+      yuga.duration(span).toLocaleString(tag)
+    );
+  });
+});
+
+describe("duration toLocaleString of a locale not read before", () => {
+  it("should write the words of the factory's pack", () => {
+    const pack: yugaType.DurationFormatPack = {
+      kind: "duration",
+      tag: "nl",
+      duration: () => "packed",
+    };
+    const factory = valid(core.with(duration, durationFormat)).locale("nl", [pack]).locale("en");
+
+    for (const requested of ["nl-NL", ["nl-NL"]])
+      expect(factory.duration({ hours: 2 }).toLocaleString(requested)).toBe("packed");
+  });
+});
