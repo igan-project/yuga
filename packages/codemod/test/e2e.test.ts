@@ -297,9 +297,43 @@ const sh = (command: string, args: string[], cwd: string): string => {
 };
 
 /**
+ * The type errors of a migrated project, each as `file(line): what`. The one kind the codemod
+ * leaves is a date that may be invalid: any other error stays as TypeScript printed it, so that no
+ * expected list matches it. The output is written all the same.
+ */
+const typeErrors = (root: string): string[] => {
+  const compiler = fileURLToPath(new URL("../node_modules/typescript/bin/tsc", import.meta.url));
+  const { status, stdout } = spawnSync(
+    process.execPath,
+    [compiler, "-p", ".", "--pretty", "false"],
+    {
+      cwd: root,
+      encoding: "utf8",
+    }
+  );
+  const errors = stdout
+    .split("\n")
+    .filter((line) => line !== "" && !line.startsWith(" "))
+    .map((line) => {
+      const [, file, at, message] = /^(.+?)\((\d+),\d+\): error (.*)$/.exec(line) ?? [];
+      const missing = /^TS2339: Property '(\w+)' does not exist on type 'Unchecked</.exec(
+        message ?? ""
+      );
+      if (missing) {
+        return `${file}(${at}): ${missing[1]}`;
+      }
+      return /^TS2322: Type 'Unchecked<.*' is not assignable to type /.test(message ?? "")
+        ? `${file}(${at}): assignment`
+        : line;
+    });
+  expect(status === 0).toBe(errors.length === 0);
+  return errors;
+};
+
+/**
  * Writes the sample to `folder`, compiles it in strict mode and runs it.
  */
-const compileAndRun = (root: string): string => {
+const compileAndRun = (root: string, errors: string[] = []): string => {
   writeFileSync(`${root}package.json`, `{ "type": "commonjs" }`);
   writeFileSync(
     `${root}tsconfig.json`,
@@ -319,8 +353,7 @@ const compileAndRun = (root: string): string => {
       exclude: ["out", "node_modules"],
     })
   );
-  const compiler = fileURLToPath(new URL("../node_modules/typescript/bin/tsc", import.meta.url));
-  sh(process.execPath, [compiler, "-p", "."], root);
+  expect(typeErrors(root)).toEqual(errors);
   return sh(process.execPath, ["out/main.js"], root);
 };
 
@@ -357,7 +390,9 @@ describe("end to end, a TypeScript project with wrappers", () => {
     for (const path of Object.keys(sample)) {
       expect(readFileSync(`${migrated}${path}`, "utf8")).not.toMatch(/from "dayjs|TODO/);
     }
-    expect(compileAndRun(migrated)).toBe(expected);
+    // NOTE: The dates read from text, which the user checks.
+    const errors = ["main.ts(6): assignment", "main.ts(18): add", "main.ts(21): toISOString"];
+    expect(compileAndRun(migrated, errors)).toBe(expected);
   }, 60_000);
 });
 
@@ -384,6 +419,12 @@ const members: Record<string, Record<string, string>> = {
   b: member("dayOfYear", `dayjs.utc("2024-05-15").dayOfYear()`),
   // NOTE: It has no `extend` for `dayOfYear`: in Day.js b's is global.
   c: { "main.ts": `\nimport dayjs from "dayjs";\n\nexport const day = dayjs().dayOfYear();\n` },
+};
+
+// NOTE: The dates read from text, which the user checks. `c` reads none.
+const memberErrors: Record<string, string[]> = {
+  a: ["main.ts(4): isBetween"],
+  b: ["main.ts(4): dayOfYear"],
 };
 
 describe("end to end, a workspace", () => {
@@ -423,7 +464,7 @@ describe("end to end, a workspace", () => {
         mkdirSync(`${alone}node_modules/yugajs`, { recursive: true });
         const unpack = ["-xzf", `${root}${tarball}`, "-C", "node_modules/yugajs"];
         sh("tar", [...unpack, "--strip-components=1"], alone);
-        const output = compileAndRun(alone);
+        const output = compileAndRun(alone, memberErrors[name]);
         expect(output).toBe(expected.get(name) ?? "");
       }
     },
@@ -451,14 +492,13 @@ const writeProject = (root: string, files: Record<string, string>): void => {
   }
 };
 
-const check = (root: string): void => {
+const check = (root: string, errors: string[]): void => {
   mkdirSync(`${root}node_modules`, { recursive: true });
   symlinkSync(
     fileURLToPath(new URL("../../yugajs/", import.meta.url)),
     `${root}node_modules/yugajs`
   );
-  const compiler = fileURLToPath(new URL("../node_modules/typescript/bin/tsc", import.meta.url));
-  sh(process.execPath, [compiler, "-p", "."], root);
+  expect(typeErrors(root)).toEqual(errors);
 };
 
 describe("end to end, module resolution", () => {
@@ -480,7 +520,8 @@ describe("end to end, module resolution", () => {
       }
       expect(await main([root], () => {})).toBe(0);
       for (const [at, files] of Object.entries(parts)) {
-        check(`${root}${at}`);
+        // NOTE: `add` on the date read from text, which the user checks.
+        check(`${root}${at}`, ["src/main.ts(3): add"]);
         const extension = files === nodenext ? ".js" : "";
         expect(readFileSync(`${root}${at}src/main.ts`, "utf8")).toContain(
           `from "./yuga${extension}";`

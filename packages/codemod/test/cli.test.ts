@@ -139,7 +139,7 @@ describe("cli", () => {
           addonsImport("duration", "inputs"),
           ``,
           `export const yuga = base.with(${core}, duration, inputs);`,
-          `export type Yuga = ReturnType<typeof yuga>;`,
+          `export type Yuga = import("yugajs").yuga.Of<typeof yuga>["Yuga"];`,
           ``,
         ].join("\n")
       );
