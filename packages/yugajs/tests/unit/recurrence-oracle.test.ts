@@ -5,8 +5,9 @@ import { fc, test } from "@fast-check/vitest";
 import { rrulestr } from "rrule";
 import { RRuleTemporal } from "rrule-temporal";
 import { describe, expect, it } from "vitest";
+import { valid } from "../shared/valid.js";
 
-const yuga = core.with(recurrence);
+const yuga = valid(core.with(recurrence));
 
 // NOTE: Random rules against rrule-temporal (and rrule.js in UTC): every frequency and `BY*` part,
 // `COUNT`, time zones with DST, negative indices, `BYSETPOS` and leap years. Only the combinations
@@ -326,7 +327,7 @@ describe("Against rrule-temporal", () => {
       // NOTE: Added dates days after the start (at its time), excluded ones among the occurrences.
       const dates = added.map((days) => origin.add(days, "day"));
       const exclude = excluded.map((at) => yuga(occurrences[at % occurrences.length]));
-      const recurrenceRule = base.with({ dates, exclude, includeStart });
+      const recurrenceRule = valid(base.with({ dates, exclude, includeStart }));
       const text = recurrenceRule.toString();
 
       const expected = theirs(() =>

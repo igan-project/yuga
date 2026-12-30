@@ -20,6 +20,7 @@ import { Temporal as Oracle } from "temporal-polyfill/implementation";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { zones } from "./arbitraries.js";
 import { checkRatio, inspect, packed, useSystemZone } from "./helpers.js";
+import { valid } from "../shared/valid.js";
 
 // NOTE: The range packs by tag, what `yugajs/locale/range/<tag>` exports.
 const rangeLoaders = Object.fromEntries(
@@ -28,17 +29,21 @@ const rangeLoaders = Object.fromEntries(
   )
 ) as Record<string, () => Promise<{ default: yugaType.RangePack }>>;
 
-const yuga = core.with(
-  interval,
-  recurrence,
-  chronology,
-  isoExtension,
-  diff,
-  bounds,
-  rfc2822,
-  setters,
-  get,
-  zoneNames
+const yuga = valid(
+  valid(
+    core.with(
+      interval,
+      recurrence,
+      chronology,
+      isoExtension,
+      diff,
+      bounds,
+      rfc2822,
+      setters,
+      get,
+      zoneNames
+    )
+  )
 );
 
 // NOTE: A unit only an addon knows, the decade of the year, by `startOf`, `endOf` and `diff`.
@@ -578,7 +583,7 @@ describe("Reading", () => {
 
 describe("Comparing", () => {
   it("should give no value, never throw, for a number, an object or an instance where an interval is taken", () => {
-    const f = core.with(interval);
+    const f = valid(core.with(interval));
     const value = f.interval("2024-05-15/2024-05-16");
     const others = [5, null, undefined, {}, "garbage", NaN, [], true, f("2024-05-15")];
 
@@ -3133,7 +3138,7 @@ const nightly = (options: object) =>
     { frequency: "daily", duration: "PT2H", ...options },
     yuga.tz("2024-05-15 23:00", "Europe/Paris")
   );
-const starts = (list: ReturnType<typeof yuga.recurrence>) =>
+const starts = (list: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.Unchecked>) =>
   list
     .intervals("2024-05-17T00:00+02:00", "2024-05-19T00:00+02:00")
     .map((item) => format(item.start));
@@ -3205,7 +3210,7 @@ describe("Recurrence rules with durations (#302)", () => {
 
   it("should read an all-day rule's occurrences as days, an explicit duration wins", () => {
     const window = ["2024-03-29T00:00+01:00", "2024-04-05T00:00+02:00"] as const;
-    const pairs = (list: ReturnType<typeof yuga.recurrence>) =>
+    const pairs = (list: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.Unchecked>) =>
       list.intervals(...window).map((item) => [format(item.start), format(item.end)]);
 
     expect(pairs(allDays({}))).toEqual([
@@ -3761,23 +3766,23 @@ describe("An all-day rule on a day whose midnight is skipped", () => {
 
 describe("interval isolation between factories", () => {
   it("adds intervals to the rules of its own factory only", () => {
-    const earlier = core.with(recurrence);
+    const earlier = valid(core.with(recurrence));
     const installed = earlier.with(interval);
-    const later = core.with([recurrence, <never>undefined]);
+    const later = valid(core.with([recurrence, <never>undefined]));
 
     expect(typeof installed.recurrence("FREQ=DAILY").intervals).toBe("function");
     expect("intervals" in earlier.recurrence("FREQ=DAILY")).toBe(false);
     expect("intervals" in later.recurrence("FREQ=DAILY")).toBe(false);
-    expect("intervals" in core.with([recurrence, <never>undefined]).recurrence("FREQ=DAILY")).toBe(
-      false
-    );
+    expect(
+      "intervals" in valid(core.with([recurrence, <never>undefined])).recurrence("FREQ=DAILY")
+    ).toBe(false);
     expect("interval" in earlier).toBe(false);
   });
 });
 
 describe("interval with instances of another factory", () => {
-  const first = core.with(interval);
-  const second = core.with([interval, <never>undefined]);
+  const first = valid(core.with(interval));
+  const second = valid(core.with([interval, <never>undefined]));
   const own = first().constructor;
   const other = second().constructor;
 
@@ -3832,7 +3837,9 @@ describe("interval with instances of another factory", () => {
 describe("a pack's parent in an older ICU", () => {
   it("should write a range as the parent does", () => {
     inOlder(["ja-jp"], () => {
-      const factory = olderCore.with(olderInterval).locale("en-NU", [parentPack("ja-JP", "en-NU")]);
+      const factory = valid(olderCore.with(olderInterval)).locale("en-NU", [
+        parentPack("ja-JP", "en-NU"),
+      ]);
       const written = factory.interval(factory.utc("2024-03-01"), factory.utc("2024-03-05"));
 
       expect(written.formatRange({ month: "long", day: "numeric" })).toContain("～");
@@ -3842,7 +3849,7 @@ describe("a pack's parent in an older ICU", () => {
 
 // NOTE: Node only, `vi.resetModules` loads no second copy in browser mode.
 describe.runIf(isNode)("intervals of another copy of yugajs", () => {
-  const here = core.with(interval);
+  const here = valid(core.with(interval));
   let there: typeof here;
 
   beforeAll(async () => {
@@ -3890,7 +3897,7 @@ describe.runIf(isNode)("intervals of another copy of yugajs", () => {
 describe("interval length in the date's spellings", () => {
   // NOTE: `"date"` and `"D"` aren't units, `diff` has no difference in them.
   it.each(["date", "dates", "DATE"])("should be NaN for %s", (unit) => {
-    const span = core.with(interval).interval("2024-03-09T12:00", "2024-03-12T00:00");
+    const span = valid(core.with(interval)).interval("2024-03-09T12:00", "2024-03-12T00:00");
 
     expect(span.end.diff(span.start, <never>unit)).toBeNaN();
   });
@@ -3966,12 +3973,10 @@ describe("microseconds and nanoseconds", () => {
 });
 
 describe("a rule's intervals in a range with nanoseconds", () => {
-  const rule = core
-    .with(recurrence, interval)
-    .recurrence(
-      { frequency: "daily", count: 3, duration: { hours: 1 } },
-      core.utc("2024-05-15T10:00:00Z")
-    );
+  const rule = valid(core.with(recurrence, interval)).recurrence(
+    { frequency: "daily", count: 3, duration: { hours: 1 } },
+    core.utc("2024-05-15T10:00:00Z")
+  );
 
   it("should compare the exact bounds", () => {
     const end = "2024-05-15T11:00:00.000000500Z";
@@ -3990,7 +3995,7 @@ describe("a rule's intervals in a range with nanoseconds", () => {
 });
 
 describe("the length of an interval under a millisecond", () => {
-  const nano = core.with(interval);
+  const nano = valid(core.with(interval));
 
   it("should print every nanosecond and add back exactly", () => {
     const from = nano.utc("2024-01-31T10:00:00.123456789Z");
@@ -4012,7 +4017,7 @@ describe("the length of an interval under a millisecond", () => {
 });
 
 describe("An interval to the end of a unit", () => {
-  const whole = olderCore.with(olderInterval, bounds);
+  const whole = valid(olderCore.with(olderInterval, bounds));
   const date = whole.utc("2024-05-15T10:20:30");
   const span = whole.interval(date.startOf("day"), date.endOf("day"));
 
@@ -4026,7 +4031,7 @@ describe("An interval to the end of a unit", () => {
 });
 
 describe("steps of a duration under a millisecond", () => {
-  const nano = core.with(interval);
+  const nano = valid(core.with(interval));
   const start = nano.utc("2023-01-01T00:00:00Z");
   const span = nano.interval(start, start.add(2, "ms"));
 

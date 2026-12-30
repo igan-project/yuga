@@ -34,6 +34,7 @@ import {
   vi,
 } from "vitest";
 import { checkRatio, inspect, stubSystemZone, useDateBackedZone } from "./helpers.js";
+import { valid } from "../shared/valid.js";
 
 declare global {
   interface ImportMeta {
@@ -136,9 +137,9 @@ const rare = (period: number): CustomChronology => {
 
 let reads = 0;
 
-const yuga = core
-  .with(recurrence, durations, chronology, inputs, get, zoneNames)
-  .with(customChronology);
+const yuga = valid(
+  core.with(recurrence, durations, chronology, inputs, get, zoneNames).with(customChronology)
+);
 
 yuga.define({
   calendars: {
@@ -171,7 +172,7 @@ yuga.define({
 });
 
 // NOTE: The types of this factory's rules, the plain ones are another factory's.
-type Rule = ReturnType<typeof yuga.recurrence>;
+type Rule = Exclude<ReturnType<typeof yuga.recurrence>, yugaType.Unchecked>;
 
 const paris = (input: string) => yuga.tz(input, "Europe/Paris");
 const iso = (list: readonly core.Yuga<"format">[]) =>
@@ -4173,7 +4174,7 @@ describe("Durations (#302)", () => {
   });
 
   it("should read `duration` as text without the duration addon", () => {
-    const fresh = core.with(recurrence);
+    const fresh = valid(core.with(recurrence));
 
     const rule = fresh.recurrence({ frequency: "weekly", duration: "P1DT2H" }, "2024-01-01 09:00");
 
@@ -4192,10 +4193,11 @@ describe("Durations (#302)", () => {
   });
 
   it("should read `duration()` as a method, like an interval's, null when invalid (#495)", () => {
-    const rule = core
-      .with(recurrence, durations)
-      .recurrence({ frequency: "weekly", duration: "PT1H" }, "2024-01-01 09:00");
-    const invalid = core.with(recurrence, durations).recurrence("bogus");
+    const rule = valid(core.with(recurrence, durations)).recurrence(
+      { frequency: "weekly", duration: "PT1H" },
+      "2024-01-01 09:00"
+    );
+    const invalid = valid(core.with(recurrence, durations)).recurrence("bogus");
 
     expect(typeof rule.duration).toBe("function");
     expect(rule.duration()!.asHours()).toBe(1);
@@ -4207,7 +4209,7 @@ describe("Durations (#302)", () => {
   });
 
   it("should be an invalid rule for an invalid duration option (#495)", () => {
-    const fresh = core.with(recurrence, durations);
+    const fresh = valid(core.with(recurrence, durations));
 
     expect(
       fresh
@@ -4526,7 +4528,7 @@ describe("Durations (#302)", () => {
 
   describe("without the duration addon", () => {
     it("should read the same inputs as the same ISO text", () => {
-      const fresh = core.with(recurrence);
+      const fresh = valid(core.with(recurrence));
 
       const text = (duration: Record<string, number>) =>
         fresh.recurrence({ ...weekly, duration: duration }, start).options.duration;
@@ -4560,7 +4562,7 @@ describe("Durations (#302)", () => {
 
   describe("without the interval addon", () => {
     it("should have no `intervals` and not throw", () => {
-      const fresh = core.with(recurrence);
+      const fresh = valid(core.with(recurrence));
 
       const rule = fresh.recurrence({ ...weekly, duration: "PT1H" }, start);
 
@@ -4577,8 +4579,8 @@ describe("Durations (#302)", () => {
   describe.each(["recurrence then interval", "interval then recurrence"])("%s", (order) => {
     it("should have `intervals` whichever is installed second", () => {
       const fresh = order.startsWith("recurrence")
-        ? core.with(recurrence, intervalAddon)
-        : core.with(intervalAddon, recurrence);
+        ? valid(core.with(recurrence, intervalAddon))
+        : valid(core.with(intervalAddon, recurrence));
 
       const rule = fresh.recurrence({ ...weekly, duration: "PT1H" }, start);
       const [first] = rule.intervals("2024-01-01", "2024-01-31");
@@ -5515,7 +5517,7 @@ describe("contains and between agree with the list around a clock change (#445)"
       const base = first.add({ seconds: n * rule.interval * seconds[rule.frequency] });
       const clocks =
         rule.frequency === "hourly" && rule.byMinute
-          ? rule.byMinute.map((minute) => base.with({ minute }))
+          ? rule.byMinute.map((minute) => valid(base.with({ minute })))
           : [base];
 
       for (const clock of clocks) {
@@ -6574,7 +6576,7 @@ describe("RSCALE and SKIP (RFC 7529)", () => {
   });
 
   it("should be invalid without the chronology addon", () => {
-    const bare = core.with(recurrence);
+    const bare = valid(core.with(recurrence));
 
     expect(bare.recurrence(`${start}RSCALE=HEBREW;FREQ=YEARLY`).isValid()).toBe(false);
     expect(bare.recurrence(`${start}RSCALE=GREGORIAN;FREQ=YEARLY;SKIP=FORWARD`).isValid()).toBe(
@@ -7292,8 +7294,8 @@ describe("Durations of other objects", () => {
 
 describe("recurrence isolation between factories", () => {
   it("keeps what is added to the rules of one factory from another", () => {
-    const first = core.with(recurrence);
-    const second = core.with([recurrence, <never>undefined]);
+    const first = valid(core.with(recurrence));
+    const second = valid(core.with([recurrence, <never>undefined]));
     const withInterval = first.with(intervalAddon);
 
     expect("intervals" in withInterval.recurrence("FREQ=DAILY")).toBe(true);
@@ -7304,8 +7306,8 @@ describe("recurrence isolation between factories", () => {
 });
 
 describe("recurrence with instances of another factory", () => {
-  const first = core.with(recurrence);
-  const second = core.with([recurrence, <never>undefined]);
+  const first = valid(core.with(recurrence));
+  const second = valid(core.with([recurrence, <never>undefined]));
 
   it("returns every date in the factory of the rule when its start is from another factory", () => {
     const start = second("2024-05-01T10:00Z");
@@ -7344,7 +7346,7 @@ describe("recurrence with instances of another factory", () => {
 
 describe("isRecurrence across factories", () => {
   it("should be true for a rule of any factory, false for anything else", () => {
-    const other = core.with([recurrence, <never>undefined]);
+    const other = valid(core.with([recurrence, <never>undefined]));
 
     expect(other.isRecurrence(yuga.recurrence("FREQ=DAILY"))).toBe(true);
     expect(yuga.isRecurrence(other.recurrence("FREQ=DAILY"))).toBe(true);
@@ -7687,7 +7689,7 @@ const weekdayIn = (tag: string, date: number) =>
   );
 // NOTE: The factory the packs are registered in, and the one that reads the locales built from
 // `Intl` (the registry is shared by every factory of a module).
-const packed = core.with(recurrence);
+const packed = valid(core.with(recurrence));
 const bare = packed;
 type Fresh = typeof packed;
 
@@ -9024,9 +9026,9 @@ describe("A COUNT rule ends in 9999 (#567)", () => {
 describe("a pack's parent in an older ICU", () => {
   it("should write a rule's days as the parent does", () => {
     inOlder(["ja-jp"], () => {
-      const factory = olderCore
-        .with(olderRecurrence)
-        .locale("es-BZ", [parentPack("ja-JP", "es-BZ")]);
+      const factory = valid(olderCore.with(olderRecurrence)).locale("es-BZ", [
+        parentPack("ja-JP", "es-BZ"),
+      ]);
       const rule = factory.recurrence(
         { frequency: "weekly", byDay: ["monday", "wednesday"], count: 3 },
         factory.utc("2024-03-04")
@@ -9160,7 +9162,7 @@ describe("Dates given to a query, in the rule's time zone", () => {
 
 // NOTE: Node only, `vi.resetModules` loads no second copy in browser mode.
 describe.runIf(isNode)("rules of another copy of yugajs", () => {
-  const here = core.with(recurrence);
+  const here = valid(core.with(recurrence));
   let there: typeof here;
 
   beforeAll(async () => {
@@ -9242,7 +9244,7 @@ const localesOf = (dates: readonly { localeName: string | null }[]): (string | n
   dates.map((date) => date.localeName);
 
 describe("the locale of a rule's dates (#723)", () => {
-  const plain = core.with(recurrence, localesAddon, formatAddon);
+  const plain = valid(core.with(recurrence, localesAddon, formatAddon));
   const french = plain("2024-05-15").locale("fr");
   it("should be the chosen locale of the factory, whatever date it is given", () => {
     const hebrew = plain.locale("he");
@@ -9902,9 +9904,10 @@ describe("reading an iCalendar event", () => {
 const monthDays = (dates: readonly { day: number }[]) => dates.map((date) => date.day);
 
 describe("a moment with microseconds or nanoseconds", () => {
-  const daily = core
-    .with(recurrence)
-    .recurrence("FREQ=DAILY;COUNT=3", core.utc("2024-05-15T10:00:00Z"));
+  const daily = valid(core.with(recurrence)).recurrence(
+    "FREQ=DAILY;COUNT=3",
+    core.utc("2024-05-15T10:00:00Z")
+  );
   const after = "2024-05-15T10:00:00.000000500Z";
   const before = "2024-05-15T09:59:59.999999500Z";
 
@@ -9925,7 +9928,7 @@ describe("a moment with microseconds or nanoseconds", () => {
   });
 
   it("should be dropped from a start, as milliseconds are", () => {
-    const rule = core.with(recurrence).recurrence("FREQ=DAILY;COUNT=1", core.utc(after));
+    const rule = valid(core.with(recurrence)).recurrence("FREQ=DAILY;COUNT=1", core.utc(after));
 
     expect(rule.all()[0]!.toISOString()).toBe("2024-05-15T10:00:00.000Z");
   });
@@ -9935,7 +9938,7 @@ describe("a moment with microseconds or nanoseconds", () => {
 // `BYWEEKNO` finds them in both.
 const dayStamps = (list: readonly core.Yuga[]) =>
   list.map((date) => date.toISOString().slice(0, 10));
-const queries = (rule: ReturnType<typeof yuga.recurrence>, limit: number) => {
+const queries = (rule: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.Unchecked>, limit: number) => {
   const all = rule.all(limit);
 
   return all.map((date, index) => [
@@ -9947,7 +9950,7 @@ const queries = (rule: ReturnType<typeof yuga.recurrence>, limit: number) => {
     index ? rule.previous(date)?.valueOf() : null,
   ]);
 };
-const listed = (rule: ReturnType<typeof yuga.recurrence>, limit: number) => {
+const listed = (rule: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.Unchecked>, limit: number) => {
   const all = rule.all(limit);
 
   return all.map((date, index) => [
@@ -10221,7 +10224,7 @@ describe("overrides a changed rule carries along", () => {
 
 const changedEvent = (lines: string) =>
   `BEGIN:VEVENT\nUID:a\nRECURRENCE-ID:20240102T090000Z\nDTSTART:20240102T090000Z\n${lines}\nEND:VEVENT`;
-const lengthAt = (rule: ReturnType<typeof yuga.recurrence>, date: yugaType.Parsable) =>
+const lengthAt = (rule: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.Unchecked>, date: yugaType.Parsable) =>
   rule.duration(date)?.toString() ?? null;
 
 describe("periods and lengths in iCalendar text", () => {
@@ -10679,7 +10682,7 @@ describe("changed occurrences through chains of zones", () => {
   });
 });
 
-type AnyRule = ReturnType<typeof yuga.recurrence>;
+type AnyRule = Exclude<ReturnType<typeof yuga.recurrence>, yugaType.Unchecked>;
 
 const daysIn = (rule: AnyRule) => rule.all().map(({ day }) => day);
 const instantsOf = (rule: AnyRule) => rule.all().map((date) => date.toISOString());
@@ -10826,7 +10829,7 @@ describe("humanize of moved occurrences", () => {
 
   it("should say it in a locale's words", async () => {
     const { default: pack } = await import("@/locale/recurrence/fr.js");
-    const french = core.with(recurrence).locale("fr", [pack]);
+    const french = valid(core.with(recurrence)).locale("fr", [pack]);
 
     expect(french.recurrence(moved.options).humanize()).toContain("avec 1 date déplacée");
   });
@@ -10834,7 +10837,7 @@ describe("humanize of moved occurrences", () => {
 
 describe("without Temporal", () => {
   it("should throw core's ReferenceError for a rule that needs it", () => {
-    const calendars = core.with(recurrence, chronology);
+    const calendars = valid(core.with(recurrence, chronology));
     // NOTE: A year no other test reads, the calendar keeps the ones it has read.
     const start = calendars.utc("2387-05-15 09:00");
 
@@ -10896,9 +10899,9 @@ describe("humanize of moved occurrences with a pack that has no phrase for them"
   it("should write what Intl gives, not English", async () => {
     const { default: pack } = await import("@/locale/recurrence/fr.js");
     const { movedDates: _, ...words } = pack.recurrence;
-    const french = core
-      .with(recurrence)
-      .locale("fr-x-x2", [<typeof pack>{ ...pack, tag: "fr-x-x2", recurrence: words }]);
+    const french = valid(core.with(recurrence)).locale("fr-x-x2", [
+      <typeof pack>{ ...pack, tag: "fr-x-x2", recurrence: words },
+    ]);
     const rule = french
       .recurrence({ frequency: "weekly", count: 4 }, "2024-05-15 09:00")
       .move("2024-05-22 09:00", "2024-05-23 14:00");
@@ -10932,9 +10935,9 @@ describe("recurrence contains with microseconds and lengths of their own", () =>
 });
 
 describe("recurrence intervals of a range reversed by nanoseconds", () => {
-  const rule = core
-    .with(recurrence, durations, intervalAddon)
-    .recurrence("DTSTART:20240513T090000Z\nDURATION:PT1H\nRRULE:FREQ=DAILY;COUNT=3");
+  const rule = valid(core.with(recurrence, durations, intervalAddon)).recurrence(
+    "DTSTART:20240513T090000Z\nDURATION:PT1H\nRRULE:FREQ=DAILY;COUNT=3"
+  );
   const moment = core.utc("2024-05-14 09:30");
 
   it("should have none", () => {

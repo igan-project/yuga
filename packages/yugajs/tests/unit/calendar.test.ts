@@ -14,8 +14,9 @@ dayjs.extend(dayjsCalendar);
 
 // NOTE: Only the expectations use localized formats, `calendar` itself needs none.
 import { packed } from "./helpers.js";
+import { valid } from "../shared/valid.js";
 
-const yuga = base.with(locales, calendar, localizedFormat);
+const yuga = valid(base.with(locales, calendar, localizedFormat));
 
 afterEach(() => {
   vi.useRealTimers();
@@ -381,7 +382,9 @@ describe("word packs of the day words (#444)", () => {
 describe("a pack's parent in an older ICU", () => {
   it("should write the day as the parent does", () => {
     inOlder(["ja-jp"], () => {
-      const factory = olderCore.with(olderCalendar).locale("en-SB", [parentPack("ja-JP", "en-SB")]);
+      const factory = valid(olderCore.with(olderCalendar)).locale("en-SB", [
+        parentPack("ja-JP", "en-SB"),
+      ]);
       const day = factory.utc("2024-03-01T12:00");
 
       expect(day.calendar(day)).toContain("今日");
