@@ -267,7 +267,7 @@ export const exportsOf = (
   const shapeOf = shapeReader(
     declared,
     (reference) => {
-      const name = (reference as object as Loose)["typeName"] as Loose;
+      const name = (reference as Loose)["typeName"] as Loose;
       return name.type === "TSQualifiedName"
         ? factories.has(nameOf(name["left"]) ?? "") && nameOf(name["right"]) === "Dayjs"
         : typeNames.has(nameOf(name) ?? "");

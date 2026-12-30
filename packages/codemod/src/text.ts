@@ -20,6 +20,10 @@ export interface TextContext {
   flag: (path: ASTPath<Node>, code: string, message: string) => void;
   zoneNames: (line: number) => void;
   change: () => void;
+  /**
+   * A value written as text or JSON that may be a date the file doesn't show.
+   */
+  untold: (path: ASTPath<Node>) => void;
 }
 
 const json =
@@ -58,7 +62,17 @@ const replace = (holder: Loose, key: string | number, next: Loose): void => {
  * `toLocaleString()`, `String()`, template literals and `JSON.stringify`.
  */
 export const rewriteText = (context: TextContext): void => {
-  const { j, root, values, isFactory, flag, change } = context;
+  const { j, root, values, isFactory, flag, change, untold } = context;
+
+  /**
+   * Notes a value that nothing shows to be a date, or not to be one.
+   */
+  const look = (path: ASTPath<Node>, node: Loose): void => {
+    const value = values.possible(path, node);
+    if (!value.date && (value.unsure || values.elements(path, node)?.date)) {
+      untold(path);
+    }
+  };
 
   const isDuration = (path: ASTPath<Node>, node: Loose, seen = new Set<object>()): boolean => {
     if (isWrapper(node)) {
@@ -164,6 +178,8 @@ export const rewriteText = (context: TextContext): void => {
           path.replace(utcText(lineOf(node), date));
         } else if (value.date) {
           flag(path, "date-text", `${text}: call toUTCString() here.`);
+        } else {
+          look(path, date);
         }
         return;
       }
@@ -223,6 +239,8 @@ export const rewriteText = (context: TextContext): void => {
             !others.has(object.callee.property?.name))
         ) {
           flag(path, "to-string", `${text}: if this is a date, call toUTCString().`);
+        } else if (!isDuration(path, object)) {
+          look(path, object);
         }
         return;
       }
@@ -271,6 +289,8 @@ export const rewriteText = (context: TextContext): void => {
       } else if (node.type === "SpreadElement") {
         if (values.elements(path, node.argument)?.date) {
           flag(path, "to-json", `${json}: write toISOString() for the date here.`);
+        } else {
+          look(path, node.argument);
         }
       } else {
         const found = values.possible(path, node);
@@ -279,6 +299,8 @@ export const rewriteText = (context: TextContext): void => {
         }
         if (found.date || values.elements(path, node)?.date) {
           flag(path, "to-json", `${json}: write toISOString() for the date here.`);
+        } else if (found.unsure) {
+          untold(path);
         }
       }
       return node;
@@ -300,6 +322,8 @@ export const rewriteText = (context: TextContext): void => {
         node.expressions[index] = utcText(lineOf(node), date);
       } else if (value.date) {
         flag(path, "date-text", `${text}: call toUTCString() here.`);
+      } else {
+        look(path, date);
       }
     });
   });

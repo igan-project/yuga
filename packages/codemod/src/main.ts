@@ -27,7 +27,7 @@ import {
   type Provider,
 } from "./packages.ts";
 import { foldersUp, packageOf, resolveImport, workspaceOf } from "./resolve.ts";
-import transform, { jsonStringify, specifiersOf, usageOf, type Usage } from "./transform.ts";
+import transform, { specifiersOf, uncheckedText, usageOf, type Usage } from "./transform.ts";
 import { exportsOf, type Wrappers } from "./wrappers.ts";
 
 const usage = `Usage: npx @yugajs/codemod <paths...> [--module <path>] [--dry]
@@ -303,11 +303,11 @@ const summarize = (log: string): string[] => {
   const counts = new Map<string, number>();
   // NOTE: The imports that may still be of Day.js are named: nothing about them was rewritten.
   const unconverted: string[] = [];
-  let stringifies = false;
+  const unchecked = new Set<string>();
   for (const line of log.split("\n").filter(Boolean)) {
     const { code, file, line: at }: { code: string; file: string; line: number } = JSON.parse(line);
-    if (code === jsonStringify) {
-      stringifies = true;
+    if (code === uncheckedText) {
+      unchecked.add(`  ${relative(process.cwd(), file)}`);
       continue;
     }
     counts.set(code, (counts.get(code) ?? 0) + 1);
@@ -325,12 +325,12 @@ const summarize = (log: string): string[] => {
           ...unconverted.toSorted(),
         ]
       : []),
-    ...(stringifies ? [jsonNote] : []),
+    ...(unchecked.size > 0 ? [uncheckedNote, ...[...unchecked].toSorted()] : []),
   ];
 };
 
-const jsonNote =
-  "JSON.stringify of a value that holds dates now writes their local time and zone, not Day.js's UTC: see the README.";
+const uncheckedNote =
+  "Check the text of dates in these files: a template, String(), toString() or JSON.stringify writes a value the codemod couldn't tell, and a date there is now its local time and zone, not Day.js's UTC (see the README):";
 
 const isGenerated = (file: string): boolean => {
   const [source] = sourcesOf([file]);

@@ -107,9 +107,10 @@ const importArgument = (node: TSImportType): TSImportType["argument"] | TSLitera
 
 const TODO = "TODO(yuga):";
 /**
- * The code of a log line that is no TODO: a file with dates calls `JSON.stringify`.
+ * The code of a log line that is no TODO: a file with dates writes, as text or JSON, a value that
+ * may be one the codemod couldn't tell.
  */
-export const jsonStringify = "json-stringify";
+export const uncheckedText = "unchecked-text";
 const dayjsSource = /^dayjs(\/esm)?$/;
 const pluginSource = /^dayjs\/(?:esm\/)?plugin\/([A-Za-z]+)(?:\.js)?$/;
 const jsdocImport = /import\((['"])dayjs(?:\/esm)?\1\)\.\w+/;
@@ -2426,19 +2427,9 @@ export default function transform(
 
   // Dates written as text or JSON. Only where Day.js is imported: yugajs's own text stays.
   if (hasDates()) {
-    // NOTE: A date may reach `JSON.stringify` through what can't be followed, the summary says so.
-    const stringify = root
-      .find(j.CallExpression, {
-        callee: { object: { name: "JSON" }, property: { name: "stringify" } },
-      })
-      .paths()[0];
-    if (stringify !== undefined && options.log) {
-      const line = lineOf(stringify);
-      appendFileSync(
-        options.log,
-        `${JSON.stringify({ file: file.path, line, code: jsonStringify })}\n`
-      );
-    }
+    // NOTE: A date may be written as text or JSON from what can't be followed, the summary names the
+    // file once.
+    let unchecked: number | undefined;
     rewriteText({
       j,
       root,
@@ -2451,7 +2442,14 @@ export default function transform(
       change: () => {
         changed = true;
       },
+      untold: (path) => {
+        unchecked ??= path.node.loc?.start.line ?? 0;
+      },
     });
+    if (unchecked !== undefined && options.log) {
+      const found = { file: file.path, line: unchecked, code: uncheckedText };
+      appendFileSync(options.log, `${JSON.stringify(found)}\n`);
+    }
   }
 
   // NOTE: Whatever it is called on: a date is often a parameter, or cast.

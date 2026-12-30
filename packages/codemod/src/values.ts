@@ -12,12 +12,18 @@ export interface Possible {
   date: boolean;
   other: boolean;
   nullish: boolean;
+  /**
+   * Whether what it is can't be told: it may be a date the file doesn't show.
+   */
+  unsure?: boolean;
 }
 
 // NOTE: A value being read already (`d = d.add(1, "day")`) adds nothing.
 const none: Possible = { date: false, other: false, nullish: false };
 const date: Possible = { date: true, other: false, nullish: false };
-const unknown: Possible = { date: false, other: true, nullish: true };
+const unknown: Possible = { date: false, other: true, nullish: true, unsure: true };
+// NOTE: An object or a list: what is in it is written with it.
+const holder: Possible = { date: false, other: true, nullish: false, unsure: true };
 const scalar: Possible = { date: false, other: true, nullish: false };
 const missing: Possible = { date: false, other: false, nullish: true };
 
@@ -25,6 +31,7 @@ const union = (all: Possible[]): Possible => ({
   date: all.some((each) => each.date),
   other: all.some((each) => each.other),
   nullish: all.some((each) => each.nullish),
+  unsure: all.some((each) => each.unsure),
 });
 
 // NOTE: What gives a date, of the factory and of a date. The setters only with an argument.
@@ -44,6 +51,16 @@ export const others: ReadonlySet<string> = new Set(
   "format get diff valueOf unix toISOString toJSON toString toUTCString toLocaleString toDate toObject toArray from to fromNow toNow calendar humanize offsetName daysInMonth".split(
     " "
   )
+);
+
+// NOTE: What gives a text or a number, of anything, and the functions that do.
+const textual = new Set(
+  "toFixed toPrecision toUpperCase toLowerCase trim padStart padEnd charAt substring replace replaceAll".split(
+    " "
+  )
+);
+const primitives = new Set(
+  "Math String Number Boolean parseInt parseFloat encodeURIComponent".split(" ")
 );
 
 // NOTE: The array's methods that give an element, a list of the same elements, and those whose
@@ -87,9 +104,11 @@ const hookOf = (node: Loose): string | undefined => {
     return undefined;
   }
   const { callee } = node;
-  const name: unknown = callee.type === "Identifier" ? callee.name : callee.property?.name;
-  return typeof name === "string" && /^use(State|Ref|Memo)$/.test(name) ? name : undefined;
+  const name: string | undefined =
+    callee.type === "Identifier" ? callee.name : callee.property?.name;
+  return /^use(State|Ref|Memo)$/.test(name ?? "") ? name : undefined;
 };
+const surely = (value: Possible): boolean => value.date && !value.other;
 const isInline = (node: Loose): boolean => /^(Arrow)?FunctionExpression$/.test(node?.type ?? "");
 const isBlock = (node: Loose): boolean =>
   /^(Program|BlockStatement|StaticBlock|SwitchStatement|TSModuleBlock|ForStatement|ForInStatement|ForOfStatement|CatchClause)$/.test(
@@ -136,6 +155,36 @@ const scopeOf = (path: ASTPath<Node>, hoisted: boolean): object => {
   }
   return current.node;
 };
+
+const elementOf = (shape: Shape | undefined): Shape | undefined =>
+  shape?.element && { ...shape.element, nullish: true };
+
+/**
+ * Whether the setter named at `path` is only called, or listed as a dependency, there.
+ */
+const contained = (path: ASTPath<Node>): boolean => {
+  const parent: Loose = path.parent.node;
+  if (parent.type === "CallExpression") {
+    return parent.callee === path.node;
+  }
+  if (parent.type === "ArrayPattern") {
+    return true;
+  }
+  const call: Loose = path.parent.parent?.node;
+  return (
+    parent.type === "ArrayExpression" &&
+    call?.type === "CallExpression" &&
+    /^use[A-Z]/.test(call.callee.name ?? call.callee.property?.name ?? "") &&
+    call.arguments.at(-1) === parent
+  );
+};
+
+const of = (shape: Shape): Possible => ({
+  date: shape.date,
+  other: shape.other,
+  nullish: shape.nullish,
+  unsure: !shape.date && Boolean(shape.element ?? shape.properties),
+});
 
 export interface ValuesContext {
   j: JSCodeshift;
@@ -206,9 +255,6 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
   };
 
   type Typed = NonNullable<Declaration["type"]>;
-
-  const elementOf = (shape: Shape | undefined): Shape | undefined =>
-    shape?.element && { ...shape.element, nullish: true };
 
   /**
    * The names of a pattern, each with what a type says it takes out of `from`.
@@ -306,10 +352,10 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
    * The value handed to a hook or a setter, at `node` of `holder`: a function is called for it.
    */
   const given = (
-    holder: ASTPath<Node>,
+    owner: ASTPath<Node>,
     ...at: [string, number] | [string, string, number]
   ): Source => {
-    const path = holder.get(...at) as ASTPath<Node>;
+    const path = owner.get(...at) as ASTPath<Node>;
     const node: Loose = path.value;
     if (node === undefined) {
       return () => missing;
@@ -487,26 +533,6 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
       }
     });
   };
-  /**
-   * Whether the setter named at `path` is only called, or listed as a dependency, there.
-   */
-  const contained = (path: ASTPath<Node>): boolean => {
-    const parent: Loose = path.parent.node;
-    if (parent.type === "CallExpression") {
-      return parent.callee === path.node;
-    }
-    if (parent.type === "ArrayPattern") {
-      return true;
-    }
-    const call: Loose = path.parent.parent?.node;
-    return (
-      parent.type === "ArrayExpression" &&
-      call?.type === "CallExpression" &&
-      /^use[A-Z]/.test(call.callee.name ?? call.callee.property?.name ?? "") &&
-      call.arguments.at(-1) === parent
-    );
-  };
-
   /**
    * What React's setters and refs are given, away from their declaration.
    */
@@ -693,12 +719,6 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
     }
   };
 
-  const of = (shape: Shape): Possible => ({
-    date: shape.date,
-    other: shape.other,
-    nullish: shape.nullish,
-  });
-
   const elements = (path: ASTPath<Node>, node: Loose): Possible | undefined => {
     const element = shapeOf(path, node)?.element;
     return element?.date ? of(element) : undefined;
@@ -716,7 +736,10 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
   ): Possible => {
     const declaration = find(path, name);
     if (declaration === undefined) {
-      return name === "undefined" ? missing : unknown;
+      if (name === "undefined") {
+        return missing;
+      }
+      return name === "NaN" || name === "Infinity" ? scalar : unknown;
     }
     if (seen.has(declaration)) {
       cycles++;
@@ -773,6 +796,7 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
       date: shape.date,
       other: shape.other || written.some((each) => each.other && !each.nullish),
       nullish: Boolean(id.optional) || shape.nullish || written.some((each) => each.nullish),
+      unsure: of(shape).unsure,
     };
   };
 
@@ -830,15 +854,24 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
           return { ...date, nullish: true };
         }
         const shape = shapeOf(path, node, seen);
-        return shape ? of(shape) : unknown;
+        if (shape) {
+          return of(shape);
+        }
+        // NOTE: A date's field (`d.year`) and a length are numbers.
+        const known =
+          !node.computed && (node.property.name === "length" || surely(value(node.object)));
+        return known ? scalar : unknown;
       }
       case "CallExpression":
       case "OptionalCallExpression":
         return called(path, node, loose, seen);
+      case "ObjectExpression":
+      case "ArrayExpression":
+        return holder;
+      case "NewExpression":
+        return node.callee.name === "Date" ? scalar : holder;
       default:
-        return /Literal$|^(BinaryExpression|UnaryExpression|UpdateExpression|ObjectExpression|ArrayExpression)$/.test(
-          node.type
-        )
+        return /Literal$|^(BinaryExpression|UnaryExpression|UpdateExpression)$/.test(node.type)
           ? scalar
           : unknown;
     }
@@ -859,6 +892,9 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
       if (methods.has(callee.name)) {
         return { date: true, other: !loose, nullish: false };
       }
+      if (primitives.has(callee.name)) {
+        return scalar;
+      }
       return returned(path, callee.name, false, loose, seen) ?? unknown;
     }
     if (!isMember(callee) || callee.computed) {
@@ -866,13 +902,21 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
     }
     const name: string = callee.property.name;
     if (callee.object.type === "Identifier" && isFactory(path, callee.object.name)) {
-      return creators.has(name) ? date : unknown;
+      // NOTE: `dayjs.duration()`, `dayjs.locale()` and the like make no date.
+      return creators.has(name) ? date : scalar;
     }
     if (picks.has(name)) {
       const each = elements(path, callee.object);
       if (each) {
         return { ...each, nullish: true };
       }
+    }
+    if (textual.has(name) || primitives.has(callee.object.name)) {
+      return scalar;
+    }
+    // NOTE: A list's text is its elements'.
+    if (name === "join") {
+      return elements(path, callee.object) ? holder : scalar;
     }
     const receiver = possible(path, callee.object, loose, seen);
     const moves = movers.has(name) || (setters.has(name) && node.arguments.length > 0);
@@ -889,6 +933,7 @@ export const dateValues = ({ j, root, annotated, isFactory, methods }: ValuesCon
       date: receiver.date,
       other: receiver.other || (!moves && !loose),
       nullish: isOptional(node) && receiver.nullish,
+      unsure: receiver.unsure || (!moves && !loose),
     };
   };
 
