@@ -1153,6 +1153,8 @@ export {};
 import "yugajs/addons/diff";
 import "yugajs/addons/duration";
 import { Addon } from "yugajs";
+import { Disambiguation } from "../disambiguation/index.js";
+import { RelativeTimeOptions } from "../../relative-words.js";
 type TimeName = "nanosecond" | "microsecond" | "millisecond" | "second" | "minute" | "hour";
 type TimeShort = "ns" | "us" | "ms" | "s" | "m" | "h";
 type TimeUnit = TimeShort | Uppercase<Exclude<TimeShort, "m">> | TimeName | `${TimeName}s` | Capitalize<TimeName | `${TimeName}s`> | Uppercase<TimeName | `${TimeName}s`>;
@@ -1202,6 +1204,7 @@ declare module "yugajs" {
             subtract<N extends number>(value: yuga.Literal<N>, unit: Unit): Self;
             subtract(value: number, unit: Unit): OrInvalid<Self, PlainInvalid<Self>>;
             equals(other: Other): boolean;
+            toLocaleString(locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions): string;
             toString(): string;
             toJSON(): string;
         }
@@ -1253,7 +1256,22 @@ declare module "yugajs" {
             in<Zone extends string>(zone: Zone): string extends Zone ? Yuga.Unchecked<Ids> : yuga.Yuga<Ids>;
             toTemporal(): Temporal.PlainDate;
         }
-        export type PlainDate<Ids extends string = never> = PlainDateMembers<Ids> & Kinds<Ids, "PlainDate"> & ("bounds" extends Ids ? PlainCompare<PlainDateInput<Ids>, PlainDateUnit> : object) & ("diff" extends Ids ? PlainDiff<PlainDateInput<Ids>, PlainDateUnit> : object) & ("setters" extends Ids ? PlainSet<PlainDate<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDate<Ids>, PlainDateInput<Ids>, PlainDate.Invalid, PlainDateDifferenceOptions, Ids> : object) & ("chronology" extends Ids ? {
+        export interface PlainDisambiguation<Ids extends string> {
+            in<Zone extends string>(zone: Zone, options: {
+                disambiguation?: Exclude<Disambiguation, "reject"> | undefined;
+            }): string extends Zone ? Yuga.Unchecked<Ids> : yuga.Yuga<Ids>;
+            in(zone: string, options: {
+                disambiguation?: Disambiguation | undefined;
+            }): Yuga.Unchecked<Ids>;
+        }
+        export interface PlainFormat {
+            format(template?: string): string;
+        }
+        export interface PlainRelativeTime<Other> {
+            from(other: Other, withoutSuffix?: boolean | RelativeTimeOptions): string;
+            to(other: Other, withoutSuffix?: boolean | RelativeTimeOptions): string;
+        }
+        export type PlainDate<Ids extends string = never> = PlainDateMembers<Ids> & Kinds<Ids, "PlainDate"> & ("bounds" extends Ids ? PlainCompare<PlainDateInput<Ids>, PlainDateUnit> : object) & ("diff" extends Ids ? PlainDiff<PlainDateInput<Ids>, PlainDateUnit> : object) & ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) & ("format" extends Ids ? PlainFormat : object) & ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateInput<Ids>> : object) & ("setters" extends Ids ? PlainSet<PlainDate<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDate<Ids>, PlainDateInput<Ids>, PlainDate.Invalid, PlainDateDifferenceOptions, Ids> : object) & ("chronology" extends Ids ? {
             readonly monthCode: string;
         } : object);
         export namespace PlainDate {
@@ -1274,7 +1292,7 @@ declare module "yugajs" {
             in<Zone extends string>(zone: Zone): string extends Zone ? Yuga.Unchecked<Ids> : yuga.Yuga<Ids>;
             toTemporal(): Temporal.PlainDateTime;
         }
-        export type PlainDateTime<Ids extends string = never> = PlainDateTimeMembers<Ids> & Kinds<Ids, "PlainDateTime"> & ("bounds" extends Ids ? PlainCompare<PlainDateTimeInput<Ids>, yuga.Unit> : object) & ("diff" extends Ids ? PlainDiff<PlainDateTimeInput<Ids>, yuga.Unit> : object) & ("setters" extends Ids ? PlainSet<PlainDateTime<Ids>, yuga.Unit, PlainDateTime.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDateTime<Ids>, PlainDateTimeInput<Ids>, PlainDateTime.Invalid, DifferenceOptions, Ids> : object) & ("chronology" extends Ids ? {
+        export type PlainDateTime<Ids extends string = never> = PlainDateTimeMembers<Ids> & Kinds<Ids, "PlainDateTime"> & ("bounds" extends Ids ? PlainCompare<PlainDateTimeInput<Ids>, yuga.Unit> : object) & ("diff" extends Ids ? PlainDiff<PlainDateTimeInput<Ids>, yuga.Unit> : object) & ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) & ("format" extends Ids ? PlainFormat : object) & ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateTimeInput<Ids>> : object) & ("setters" extends Ids ? PlainSet<PlainDateTime<Ids>, yuga.Unit, PlainDateTime.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDateTime<Ids>, PlainDateTimeInput<Ids>, PlainDateTime.Invalid, DifferenceOptions, Ids> : object) & ("chronology" extends Ids ? {
             readonly monthCode: string;
         } : object);
         export namespace PlainDateTime {

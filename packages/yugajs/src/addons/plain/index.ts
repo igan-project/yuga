@@ -479,8 +479,10 @@ const comparisons = ["isBefore", "isAfter", "isSame", "isSameOrBefore", "isSameO
 
 // NOTE: The format tokens a value can't answer, `format` writes them as they are (see `$no` of the
 // format addon): the offset, zone and timestamp, and the time of a date.
-const zoned = /^(ZZ?|z|zzz|X|x)$/;
-const timed = /^(ZZ?|z|zzz|X|x|HH?|hh?|kk?|mm?|ss?|S{3,9}|A|a|LTS?)$/;
+const noZone = /^(ZZ?|z|zzz|X|x)$/;
+const noTime = /^(ZZ?|z|zzz|X|x|HH?|hh?|kk?|mm?|ss?|S{3,9}|A|a|LTS?)$/;
+
+type Setting = Intl.DateTimeFormatOptions[keyof Intl.DateTimeFormatOptions];
 
 type TemplateOf = (
   locale: yuga.Locale,
@@ -727,7 +729,7 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
 
           const formatted = <{ $no?: RegExp; $tpl?: TemplateOf }>(<object>this.$u);
 
-          formatted.$no = isDate ? timed : zoned;
+          formatted.$no = isDate ? noTime : noZone;
           if (isDate) formatted.$tpl = dateTemplate;
         }
 
@@ -884,7 +886,7 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
           if (!temporal) return call(u, "toLocaleString");
 
           const { calendarId } = temporal;
-          let settings = <Record<string, unknown> | undefined>options;
+          let settings = <Record<string, Setting> | undefined>options;
           // NOTE: Before 1582 Node.js's `Temporal` writes the Julian date.
           const isOld = u.$e < Date.UTC(1582, 9, 16);
 
@@ -916,7 +918,7 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
             }
           }
 
-          const on = <Record<string, unknown>>Object.create(u);
+          const on = <Record<string, Function>>Object.create(u);
 
           on["toString"] = () => this.toString();
           on["toTemporal"] = () => ({
@@ -986,31 +988,28 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         },
       };
 
-      for (const name of ["from", "to"]) {
-        methods[name] = function (
-          this: PlainValue,
-          other?: Source,
-          options?: boolean | object
-        ): string {
-          return call(
-            this.$u,
-            name,
-            this.$other(other!),
-            <object>(isDate
-              ? {
-                  ...(typeof options === "object" ? options : { withoutSuffix: !!options }),
-                  thresholds: dateSteps,
-                }
-              : options)
-          );
+      // NOTE: No `"from"` as text: the bundle's imports are found by it.
+      const relative = (words: (of: yuga.Yuga<"relativeTime">) => Function) =>
+        function (this: PlainValue, other: Source, options?: boolean | object): string {
+          const u = <yuga.Yuga<"relativeTime">>(<object>this.$u);
+          const settings = !isDate
+            ? options
+            : {
+                ...(typeof options === "object" ? options : { withoutSuffix: !!options }),
+                thresholds: dateSteps,
+              };
+
+          return Reflect.apply(words(u), u, [this.$other(other), settings]);
         };
-      }
+
+      methods["from"] = relative((of) => of.from);
+      methods["to"] = relative((of) => of.to);
 
       for (const [name, method] of Object.entries(methods)) {
         Object.defineProperty(prototype, name, {
           configurable: true,
           get(this: PlainValue): Function | undefined {
-            return (<Record<string, unknown> | undefined>(<object | undefined>this.$u))?.[name]
+            return (<Record<string, Function> | undefined>(<object | undefined>this.$u))?.[name]
               ? method
               : undefined;
           },

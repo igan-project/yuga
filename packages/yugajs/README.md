@@ -113,6 +113,8 @@ Text with an offset or a zone is read as the clock it shows, text with a `Z` is 
 const printed = base.with(plain, localizedFormat, relativeTime);
 const day = printed.plainDate("2024-05-05");
 
+if (!day.isValid()) throw new Error(day.reason);
+
 day.format("LLLL"); // "Sunday, May 5, 2024"
 day.format("D MMMM HH:mm"); // "5 May HH:mm"
 day.toLocaleString("de", { dateStyle: "long" }); // "5. Mai 2024"
