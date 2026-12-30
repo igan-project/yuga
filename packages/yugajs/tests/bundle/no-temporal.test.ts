@@ -67,7 +67,7 @@ describe("Without Temporal", () => {
   it("should import core and every addon", () => {
     const { imported, failed } = result();
 
-    expect(entries).toHaveLength(2 + 45);
+    expect(entries).toHaveLength(2 + 46);
     expect(failed).toEqual({});
     expect(imported).toEqual(entries);
   });

@@ -235,7 +235,7 @@ export const factory = yuga.with([businessDays, { weekend: [6, 7] }]);
 
 describe("Exports", () => {
   it("should resolve every addon of the source in `dist`", () => {
-    expect(addons).toHaveLength(45);
+    expect(addons).toHaveLength(46);
 
     for (const subpath of subpaths) {
       for (const condition of <const>["default", "types"]) {
