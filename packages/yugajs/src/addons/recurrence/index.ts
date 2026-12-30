@@ -1136,9 +1136,12 @@ declare module "yugajs" {
 
     export namespace Recurrence {
       /**
-       * Why a rule is invalid: its text or an option can't be read.
+       * Why a rule is invalid: a time zone `Temporal` doesn't know (a `TZID` such as Outlook's
+       * `"Pacific Standard Time"`, the start's time zone), a start or `until` outside the years 0
+       * to 9999, an invalid start's or `until`'s own reason, or text or an option that can't be
+       * read.
        */
-      export type Reason = "unreadable";
+      export type Reason = yugaType.Yuga.Reason;
 
       /**
        * A rule that can't be used until it's checked: `yuga.recurrence(text)` gives a `Recurrence |
@@ -2335,9 +2338,15 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      *
      * @throws { RangeError } Always, the constructor catches it.
      */
-    const fail = (): never => {
-      throw new RangeError("Invalid Recurrence");
+    const fail = (why?: yugaType.Recurrence.Reason | null): never => {
+      // NOTE: `$y` is the rule's `reason`, without it the rule is `"unreadable"`.
+      throw Object.assign(new RangeError("Invalid Recurrence"), { $y: why });
     };
+
+    /**
+     * The time zone of a `TZID`, one `Temporal` doesn't know is an invalid rule.
+     */
+    const zoneOfId = (zone: string): string => factory.$.zone({ zone }) || fail("unknown-zone");
 
     /**
      * A parsable's date, its text read in `zone`.
@@ -2352,12 +2361,6 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return reader.tz(parsable, zone);
     };
-
-    /**
-     * The epoch milliseconds of a parsable, read the same as `isBefore` reads its argument.
-     */
-    const epochIn = (parsable: yugaType.Parsable<Id> | undefined, zone: string | undefined) =>
-      factory.$.epoch(<yugaType.Parsable>readIn(parsable, zone));
     let system: yugaType.Factory<Id> | undefined;
 
     const readable = (epoch: number): number => (epoch === epoch ? epoch : fail());
@@ -2605,7 +2608,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       const base = factory.isYuga(input.start) ? input.start : <yugaType.Yuga>factory(input.start);
 
-      if (!base.isValid()) fail();
+      // NOTE: An invalid start passes its own reason on.
+      if (!base.isValid()) fail((<yugaType.Yuga.Invalid>(<object>base)).reason);
 
       const { $z: zone } = base;
       // NOTE: A start of another factory takes a chosen locale, as any date given to this one. The
@@ -2619,14 +2623,20 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const date = Yuga.create(toSecond(read(parsable)), zone, locale, "iso8601");
 
         // NOTE: RFC 5545 writes the years 0000 to 9999.
-        if (date.year < 0 || date.year > 9999) fail();
+        if (date.year < 0 || date.year > 9999) fail("out-of-range");
 
         return input.allDay ? date.startOf("day") : date;
       };
       // NOTE: RFC 5545 reads `RDATE`, `EXDATE` and `UNTIL` in the start's time zone: a wall clock (a string
       // without an offset) is read in it, as `yuga.tz(parsable, zone)` does (a gap or overlap resolves
       // the same), a moment keeps its own.
-      const inZone = (parsable: yugaType.Parsable<Id>) => readable(epochIn(parsable, zone));
+      const inZone = (parsable: yugaType.Parsable<Id>) => {
+        const date = readIn(parsable, zone);
+
+        return date.isValid()
+          ? factory.$.epoch(date)
+          : fail((<yugaType.Yuga.Invalid>date).reason);
+      };
 
       const start = instance(base);
       const options = <Mutable<yugaType.RecurrenceRule<Id>>>{
@@ -2800,6 +2810,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       declare $r: Compiled;
       // NOTE: Whether the rule was made strict: `with` (so `tz` and `locale`) checks the same.
       declare $s: boolean;
+      // NOTE: Why the rule is invalid, only an invalid one has it (see `fail`).
+      declare $y: yugaType.Recurrence.Reason | undefined;
 
       constructor(
         text: string | yugaType.RecurrenceOptions,
@@ -2835,7 +2847,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             const edited = changedBy(new Recurrence(options), changes, periods);
 
             this.options = edited.options;
-            this.$r = edited.$r || fail();
+            this.$r = edited.$r || fail(edited.$y);
           } else {
             this.$r = compile(options, f);
 
@@ -2848,6 +2860,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
           // NOTE: An override that names no occurrence is read on the compiled rule.
           if (this.$r) this.$r = <never>undefined;
+          this.$y = (<{ $y?: yugaType.Recurrence.Reason } | null>error)?.$y;
           // NOTE: The options as given (an object, so reading an option of an invalid rule doesn't throw).
           this.options = <yugaType.RecurrenceRule<Id>>input;
         }
@@ -2958,7 +2971,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
        * @internal
        */
       get reason(): yugaType.Recurrence.Reason | null {
-        return this.$r ? null : "unreadable";
+        return this.$r ? null : (this.$y ?? "unreadable");
       }
 
       isValid(): this is yugaType.Recurrence<Id> {
@@ -3323,7 +3336,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const target = read.options.exclude[0]!;
 
         // NOTE: A start that is no date makes an invalid rule.
-        if (!occurs(this, source.$e)) return this.with({ start: NaN });
+        if (!occurs(this, source.$e)) return this.with({ start: "" });
 
         if (source.$e === target.$e && given == null) return this.with({});
 
@@ -5206,7 +5219,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       return [
         value.trim(),
-        tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail(),
+        tzid === undefined ? undefined : zoneOfId(tzid),
         value.trim().length === 8,
       ];
     };
@@ -5495,10 +5508,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             name,
             value,
             // NOTE: An unknown time zone is `""`, the rule is invalid.
-            tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail(),
+            tzid === undefined ? undefined : zoneOfId(tzid),
           ]);
         } else if (name === "RDATE") {
-          const zoneIn = tzid === undefined ? undefined : factory.$.zone({ zone: tzid }) || fail();
+          const zoneIn = tzid === undefined ? undefined : zoneOfId(tzid);
 
           for (const item of value.split(",")) {
             const [from = "", to = "", more] = item.trim().split("/");
@@ -5565,7 +5578,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             ? startLine[2]
             : options["allDay"] && allDayZone !== undefined
               ? // NOTE: An unknown time zone is `""`, the rule is invalid.
-                factory.$.zone({ zone: allDayZone }) || fail()
+                zoneOfId(allDayZone)
               : (startLine?.[1].trim().slice(-1) ?? "").toLowerCase() === "z"
                 ? "UTC"
                 : floating;

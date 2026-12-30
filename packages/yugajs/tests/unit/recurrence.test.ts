@@ -11075,3 +11075,91 @@ describe("an invalid rule", () => {
     expect(invalid.or(null)).toBeNull();
   });
 });
+
+describe("why a rule is invalid", () => {
+  const made = core.with(recurrence);
+  const why = (rule: yugaType.Recurrence | yugaType.Recurrence.Invalid) =>
+    (<yugaType.Recurrence.Invalid>rule).reason;
+  // NOTE: A meeting as Outlook on the desktop writes it, with Windows' name of the time zone.
+  const outlook = (start: string, ...lines: string[]) =>
+    vcalendar(
+      "METHOD:REQUEST",
+      "PRODID:Microsoft Exchange Server 2010",
+      "BEGIN:VTIMEZONE",
+      "TZID:Pacific Standard Time",
+      "BEGIN:STANDARD",
+      "DTSTART:16010101T020000",
+      "TZOFFSETFROM:-0700",
+      "TZOFFSETTO:-0800",
+      "RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=1SU;BYMONTH=11",
+      "END:STANDARD",
+      "END:VTIMEZONE",
+      vevent(
+        "RRULE:FREQ=WEEKLY;UNTIL=20240930T130000Z;INTERVAL=1;BYDAY=TU",
+        "UID:040000008200E00074C5B7101A82E008000000000000000000000000000000000000",
+        "SUMMARY;LANGUAGE=en-US:Planning",
+        start,
+        ...lines
+      )
+    );
+  const known = 'DTSTART;TZID="America/Los_Angeles":20240514T090000';
+
+  it.each([
+    ["DTSTART", outlook('DTSTART;TZID="Pacific Standard Time":20240514T090000')],
+    ["EXDATE", outlook(known, "EXDATE;TZID=Pacific Standard Time:20240521T090000")],
+    ["RDATE", outlook(known, "RDATE;TZID=Pacific Standard Time:20240522T090000")],
+    [
+      "RECURRENCE-ID",
+      vcalendar(
+        vevent("RRULE:FREQ=WEEKLY;COUNT=3", known),
+        vevent("RECURRENCE-ID;TZID=Pacific Standard Time:20240521T090000", known)
+      ),
+    ],
+  ])("should name the unknown time zone of a %s", (_, text) => {
+    expect(why(made.recurrence(text))).toBe("unknown-zone");
+  });
+
+  it("should read the same event with an IANA time zone", () => {
+    expect(made.recurrence(outlook(known)).isValid()).toBe(true);
+  });
+
+  it.each<[string, () => yugaType.Recurrence | yugaType.Recurrence.Invalid, string]>([
+    [
+      "a time zone it moves to",
+      () =>
+        made
+          .recurrence(outlook(known))
+          .or(null)!
+          .tz(<string>"Pacific Standard Time"),
+      "unknown-zone",
+    ],
+    [
+      "a start in an unknown time zone",
+      () => made.recurrence("FREQ=DAILY", <never>made.tz("2024-05-14", "Nowhere/City")),
+      "unknown-zone",
+    ],
+    [
+      "a start past the years",
+      () => made.recurrence("FREQ=DAILY", "+020000-01-01"),
+      "out-of-range",
+    ],
+    ["a start past the dates", () => made.recurrence("FREQ=DAILY", 9e15), "out-of-range"],
+    [
+      "an until past the years",
+      () => made.recurrence({ frequency: "daily", start: "2024-01-01", until: "+020000-01-01" }),
+      "out-of-range",
+    ],
+    ["a start it can't read", () => made.recurrence("FREQ=DAILY", "soon"), "unreadable"],
+    [
+      "a move of no occurrence",
+      () =>
+        made
+          .recurrence("FREQ=DAILY;COUNT=2", "2024-05-14")
+          .or(null)!
+          .move("2025-01-01", "2025-01-02"),
+      "unreadable",
+    ],
+  ])("should say why: %s", (_, make, reason) => {
+    expect(why(make())).toBe(reason);
+  });
+});

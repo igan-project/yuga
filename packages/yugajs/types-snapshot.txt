@@ -1294,7 +1294,7 @@ declare module "yugajs" {
         export type AnyRecurrence = Pick<RecurrenceMembers<string>, "options" | "count" | "toString" | "toJSON" | "humanize">;
         export type Recurrence<Ids extends string = never> = RecurrenceMembers<Ids> & yuga$1.Kinds<Ids, "Recurrence">;
         export namespace Recurrence {
-            export type Reason = "unreadable";
+            export type Reason = yuga$1.Yuga.Reason;
             export interface Invalid extends yuga$1.InvalidValue<yuga.Recurrence, Reason> {
             }
         }

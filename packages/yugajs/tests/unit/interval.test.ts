@@ -4226,3 +4226,20 @@ describe("an invalid interval", () => {
     expect(invalid.or(null)).toBeNull();
   });
 });
+
+describe("an interval that keeps its wall clock", () => {
+  // NOTE: Why the types say `keepLocalTime` may give an invalid interval: in a repeated hour the end
+  // can read earlier than the start.
+  it("should be invalid when the end reads before the start", () => {
+    const made = core.with(interval);
+    const night = made
+      .interval(
+        made.tz("2024-11-03T05:30Z", "America/New_York"),
+        made.tz("2024-11-03T06:10Z", "America/New_York")
+      )
+      .or(null)!;
+
+    expect(reasonOf(night.utc(true))).toBe("end-before-start");
+    expect(reasonOf(night.tz("Europe/London", true))).toBe("end-before-start");
+  });
+});
