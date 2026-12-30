@@ -269,9 +269,7 @@ const initializeFrom = (instance: Writable, config: yuga.Config): void => {
 
   // NOTE: Why it's invalid is kept apart, valid instances have no slot for it.
   if (instance.$e !== instance.$e) {
-    const reason = reasonOf(config, zone);
-
-    if (reason) reasons.set(<yuga.Yuga>(<unknown>instance), reason);
+    blame(<yuga.Yuga>(<unknown>instance), reasonOf(config, zone), parsable);
   }
   // NOTE: The locale of the config, with `yugajs/addons/locales` (without it every instance is `en`),
   // else a date's own, unless the factory's was chosen.
@@ -551,7 +549,7 @@ export class Yuga {
     // NOTE: Instances are immutable, a clone has the same caches.
     instance.$h = (<Writable>(<yuga.Yuga>this)).$h;
 
-    return blame(<yuga.Yuga>instance, "unreadable", this);
+    return blame(<yuga.Yuga>instance, "unreadable", <yuga.Yuga>(<unknown>this));
   }
 
   // NOTE: perf, numbers pay one `typeof`, objects go through `shiftBy`.
@@ -1447,13 +1445,17 @@ declare namespace yuga {
    *
    * @example
    *   ```ts
+   *   import { yuga } from "yugajs";
+   *   import { duration } from "yugajs/addons/duration";
+   *   import { format } from "yugajs/addons/format";
+   *
    *   const dates = yuga.with(format, duration);
    *   type Dates = yuga.Of<typeof dates>;
    *   const label = (date: Dates["Yuga"], length: Dates["Duration"]) =>
    *   `${date.format("YYYY")} ${length.toISOString()}`;
    *   ```
    */
-  export type Of<F extends { unix: (value: never) => unknown }> = {
+  export type Of<F extends { unix: (value: number) => yuga.Yuga | yuga.Yuga.Invalid }> = {
     Yuga: Exclude<ReturnType<F["unix"]>, Unchecked>;
     Duration: F extends { duration: (...args: never[]) => infer R } ? Exclude<R, Unchecked> : never;
     Interval: F extends { interval: (...args: never[]) => infer R } ? Exclude<R, Unchecked> : never;

@@ -4,5 +4,5 @@ import { format, observable } from "yugajs/addons";
 
 const yuga = base.with(format, observable);
 
-export const text: string = yuga("2024-05-15").format("YYYY");
+export const text: string = yuga().format("YYYY");
 export const stop = yuga.every("minute").subscribe(() => undefined);

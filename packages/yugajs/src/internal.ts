@@ -35,16 +35,19 @@ export const rangeReason = (value: number): yuga.Yuga.Reason =>
   value === value ? "out-of-range" : "unreadable";
 
 /**
- * Records why `result` is invalid, when it is: the reason of `source` when that one is invalid too,
- * otherwise `reason`. Returns `result`.
+ * Records why `result` is invalid, when it is: the reason of `source` when that one is an invalid
+ * instance, otherwise `reason`. Returns `result`.
  */
 export const blame = (
   result: yuga.Yuga,
   reason: yuga.Yuga.Reason,
-  source?: yuga.Yuga
+  source?: yuga.Config["parsable"]
 ): yuga.Yuga => {
   if (!result.$v)
-    reasons.set(result, source && !source.$v ? (reasons.get(source) ?? "unreadable") : reason);
+    reasons.set(
+      result,
+      isYuga(source) && !source.$v ? (reasons.get(source) ?? "unreadable") : reason
+    );
 
   return result;
 };

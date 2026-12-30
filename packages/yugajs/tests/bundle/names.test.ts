@@ -101,7 +101,7 @@ describe("Names the minifier keeps", () => {
 
   it("should keep the names of the instance's methods", () => {
     expect(methods.toSorted()).toEqual(
-      `constructor $v $T $isYugaClass clone add subtract isValid
+      `constructor $v $T $isYugaClass clone add subtract isValid or reason
         tz utc local isUTC
         year month day dayOfWeek hour minute second millisecond microsecond nanosecond
         quarter daysInMonth offset timeZoneId calendarId localeName
@@ -142,7 +142,7 @@ describe("Names the minifier keeps", () => {
     expect(
       Object.getOwnPropertyNames(Object.getPrototypeOf(Object.getPrototypeOf(value))).toSorted()
     ).toEqual(
-      `constructor $isDurationClass get as toString valueOf add subtract format toISOString toJSON isValid humanize
+      `constructor $isDurationClass get as toString valueOf add subtract format toISOString toJSON isValid reason or humanize
         locale localeName clone toTemporal
         microseconds nanoseconds
         years asYears months asMonths weeks asWeeks days asDays hours asHours
