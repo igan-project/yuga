@@ -658,10 +658,10 @@ describe("Addons that read other addons", () => {
   it("plain: dates and date-times without a zone", async () => {
     await load("plain", "plain");
 
-    const day = yuga.plainDate("2024-05-10");
+    const date = yuga.plainDate("2024-05-10");
 
-    expect(day.add(1, "month").toString()).toBe("2024-06-10");
-    expect(yuga.plainDateTime(day).in("Asia/Tokyo").toString()).toBe(
+    expect(date.add(1, "month").toString()).toBe("2024-06-10");
+    expect(yuga.plainDateTime(date).in("Asia/Tokyo").toString()).toBe(
       "2024-05-10T00:00:00+09:00[Asia/Tokyo]"
     );
   });

@@ -82,8 +82,8 @@ const dateUnit = fc.constantFrom("year", "month", "week", "day");
 const timeUnit = fc.constantFrom("hour", "minute", "second", "millisecond", "nanosecond");
 
 // NOTE: Both as yuga writes a duration (weeks as days, no time as "P0D").
-const written = (duration: { toString(): string }) =>
-  calendared.duration(Temporal.Duration.from(duration.toString())).toString();
+const written = (of: { toString(): string }) =>
+  calendared.duration(Temporal.Duration.from(of.toString())).toString();
 
 const readDate = (text: string) => calendared.plainDate(text).or(null)!;
 const readDateTime = (text: string) => calendared.plainDateTime(text).or(null)!;
@@ -171,28 +171,19 @@ describe("plainDate and plainDateTime against Temporal", () => {
     (day, id, amount, unit) => {
       const temporal = day.withCalendar(id);
 
-      expect(
-        calendared
-          .plainDate(temporal)
-          .add(<number>amount, unit)
-          .toString()
-      ).toBe(temporal.add({ [`${unit}s`]: amount }).toString());
-      expect(
-        calendared
-          .plainDate(temporal)
-          .subtract(<number>amount, unit)
-          .toString()
-      ).toBe(temporal.subtract({ [`${unit}s`]: amount }).toString());
+      expect(calendared.plainDate(temporal).add(amount, unit).toString()).toBe(
+        temporal.add({ [`${unit}s`]: amount }).toString()
+      );
+      expect(calendared.plainDate(temporal).subtract(amount, unit).toString()).toBe(
+        temporal.subtract({ [`${unit}s`]: amount }).toString()
+      );
     }
   );
 
   test.prop([dateTime, whole(100_000), timeUnit])("clock hours and smaller", (clock, by, unit) => {
-    expect(
-      yuga
-        .plainDateTime(clock)
-        .add(<number>by, unit)
-        .toString()
-    ).toBe(clock.add({ [`${unit}s`]: by }).toString());
+    expect(yuga.plainDateTime(clock).add(by, unit).toString()).toBe(
+      clock.add({ [`${unit}s`]: by }).toString()
+    );
   });
 
   test.prop([
@@ -233,7 +224,7 @@ describe("plainDate and plainDateTime against Temporal", () => {
       let expected: string;
 
       try {
-        expected = a[name](b, <never>options).toString();
+        expected = a[name](b, options).toString();
       } catch {
         expect(value[name](b, <never>options).isValid()).toBe(false);
         continue;
@@ -296,11 +287,11 @@ describe("plainDate and plainDateTime against Temporal", () => {
   });
 });
 
+const text = (value: { isValid(): boolean; toString(): string; reason?: string | null }) =>
+  value.isValid() ? value.toString() : value.reason;
+
 describe("reading", () => {
   const all = core.with(plain, duration, lenientParse, iso, rfc2822, inputs);
-  const text = (value: { isValid(): boolean; toString(): string; reason?: string | null }) =>
-    value.isValid() ? value.toString() : value.reason;
-
   it.each([
     ["2024-05-10", "2024-05-10T00:00:00"],
     ["2024-05-10 23:00+05:00", "2024-05-10T23:00:00"],
@@ -397,15 +388,12 @@ describe("values", () => {
   });
 
   it("have no zone, offset or epoch, and a date no time", () => {
-    for (const value of [day, clock]) {
-      for (const name of ["tz", "utc", "local", "valueOf", "offset", "timeZoneId"]) {
-        if (name !== "valueOf") expect(name in value).toBe(false);
-      }
-    }
-    for (const name of ["hour", "minute", "second", "millisecond", "nanosecond"]) {
-      expect(name in day).toBe(false);
-      expect(name in clock).toBe(true);
-    }
+    const zoned = ["tz", "utc", "local", "offset", "timeZoneId"];
+    const time = ["hour", "minute", "second", "millisecond", "nanosecond"];
+
+    expect(zoned.filter((name) => name in day || name in clock)).toEqual([]);
+    expect(time.filter((name) => name in day)).toEqual([]);
+    expect(time.filter((name) => name in clock)).toEqual(time);
   });
 
   it("have no units below a day on a date", () => {

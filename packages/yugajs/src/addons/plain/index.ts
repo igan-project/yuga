@@ -557,7 +557,7 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
       }
 
       // NOTE: The wall clock of a date in its own time zone.
-      if (factory.isYuga(<yuga.Parsable>value) || tag === "Temporal.ZonedDateTime") {
+      if (factory.isYuga(value) || tag === "Temporal.ZonedDateTime") {
         const date = <yuga.Yuga>factory(<yuga.Parsable>value);
 
         return at(date.utc(true).$e, date);
@@ -600,7 +600,7 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         $move(method: "add" | "subtract", value: number | object, unit?: yuga.Unit): PlainValue {
           const u = this.$u;
           const move = (on: yuga.Yuga, amount: number | object, of?: yuga.Unit): yuga.Yuga =>
-            call(on, method, amount, of!);
+            call(on, method, amount, of);
 
           if (typeof value === "object" && value !== null) {
             const duration = dates.duration?.(<yuga.DurationInput>value);
@@ -669,7 +669,7 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         // kind, is invalid.
         $other(other: Source): yuga.Yuga {
           return (isPlain(other) && other.$plain !== kind) ||
-            factory.isYuga(<yuga.Parsable>other) ||
+            factory.isYuga(other) ||
             tagOf(other) === (isDate ? "Temporal.PlainDateTime" : "Temporal.PlainDate")
             ? invalid(-1)
             : new PlainValue(read(other)).$u;
@@ -682,7 +682,7 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         diff(other: Source, unit?: yuga.Unit, options?: yuga.DiffOptions): number {
           return isDate && isTimeUnit(unit)
             ? NaN
-            : call(this.$u, "diff", this.$other(other), unit ?? (isDate ? "d" : "ms"), options!);
+            : call(this.$u, "diff", this.$other(other), unit ?? (isDate ? "d" : "ms"), options);
         }
         $between(
           name: "until" | "since",
@@ -699,7 +699,7 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
           const of = this.$u.$v ? this.$other(other) : this.$u;
 
           return isDate && /(hour|min|sec|milli|micro|nano)/.test(largestUnit + smallestUnit)
-            ? dates.duration(<number>NaN)
+            ? dates.duration(NaN)
             : call(this.$u, name, of, { ...options, largestUnit });
         }
         until(other: Source, options?: yuga.DifferenceOptions): yuga.Duration.Unchecked {
@@ -771,7 +771,7 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
 
       for (const name of comparisons) {
         prototype[name] = function (this: PlainValue, other: Source, unit?: yuga.Unit): boolean {
-          return !(isDate && isTimeUnit(unit)) && call(this.$u, name, this.$other(other), unit!);
+          return !(isDate && isTimeUnit(unit)) && call(this.$u, name, this.$other(other), unit);
         };
       }
 
