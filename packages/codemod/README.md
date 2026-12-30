@@ -224,7 +224,9 @@ A value is rewritten when it is a date in every case the file shows:
   (`[a, b].map(…)`): by index, `for…of`, the callbacks of `map`, `forEach`, `filter` and the like, or
   destructuring. An element taken by index or destructuring may be missing, so its text gets a TODO.
 - An element of a list written without a type (`const all = [dayjs()]`), when all that is put into it
-  is a date and it gets no other name and goes to no function that may change it.
+  is a date and it is only read: by index, `length`, `for…of`, spread, `at`, `slice`, `map`,
+  `filter`, `forEach`, `find`, `push` and `unshift`. Returned, exported or used in another way, its
+  dates' text gets a TODO.
 - A function of the file, typed to return `Dayjs` or returning only dates.
 - A value destructured out of one that is typed (`({ at }: Props)`, `const { rows } = props`, the props
   of a `React.FC<Props>`): the types are read in the file and in the run's modules it imports them

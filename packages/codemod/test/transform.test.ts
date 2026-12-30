@@ -2863,6 +2863,23 @@ describe("a list without a type is of dates only when all that is put in it is o
     ["a property of an argument", "change({ l });"],
     ["another name", 'const m = l;\nm.push("x");'],
     ["a method that isn't an array's", "l.add(x);"],
+    ["returned by a function", "const g = () => l;\ng().push(null);"],
+    ["sort", "l.sort().push(null);"],
+    ["reverse", "l.reverse();"],
+    ["a cast", "(l as any).push(null);"],
+    ["a non-null", "l!.push(null);"],
+    ["a fallback", "(l || []).push(null);"],
+    ["a wrapping list", "[l].forEach((x) => x.push(null));"],
+    ["a loop of it", "for (const x of [l]) x.push(null);"],
+    ["forEach's list", "l.forEach((d, i, all) => all.push(null));"],
+    ["a loop target", "for (l[0] of xs);"],
+    ["a pattern", "[l[0]] = [null];"],
+    ["a Set", "new Set([l]).forEach((x) => x.push(null));"],
+    ["a default", "const g = (x = l) => x.push(null);"],
+    ["a tag", "tag`${l}`;"],
+    ["a computed call", "l[m](null);"],
+    ["an export", "export { l };"],
+    ["its length set", "l.length = 4;"],
   ])("%s gets a TODO", (_, change) => {
     const { output, reports } = run(`${header}${change}\n${read}\n`);
     expect(output).toContain(read);
@@ -2872,7 +2889,10 @@ describe("a list without a type is of dates only when all that is put in it is o
   test.each([
     ["push of a date", 'l.push(dayjs(x), l[0].add(1, "day"));'],
     ["spread of its own", "l.push(...l);"],
-    ["passed where it stays", "f(String(l), JSON.stringify({ n: l.length }), dayjs.max(l));"],
+    [
+      "reads",
+      "for (const d of l) f(d.year());\nf(l[0], l.length, [...l], l.at(0), l.slice(1), l.filter(Boolean), l.find((d) => d));",
+    ],
   ])("with %s it is one of dates", (_, change) => {
     const { output } = run(`${header}${change}\n${read}\n`);
     expect(output).toContain("f(l.map((d) => `${d.toUTCString()}`));");

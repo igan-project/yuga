@@ -86,12 +86,45 @@ const callbacks: Readonly<Record<string, readonly number[]>> = {
   toSorted: [0, 1],
 };
 
-// NOTE: The array's methods that put nothing into the list.
-const readsOnly = new Set(
-  "at find findLast findIndex findLastIndex filter map flatMap forEach some every reduce reduceRight sort toSorted reverse toReversed slice join concat includes indexOf lastIndexOf entries keys values toString toLocaleString pop shift flat with".split(
-    " "
-  )
-);
+/**
+ * Whether the method `name` of a list, called with `args`, only reads it: its callback isn't handed
+ * the list.
+ */
+const reads = (name: string, args: Loose[]): boolean => {
+  if (name === "at" || name === "slice") {
+    return true;
+  }
+  const [callback] = args;
+  return (
+    /^(map|filter|forEach|find)$/.test(name) &&
+    ((callback?.type === "Identifier" && callback.name === "Boolean") ||
+      (isInline(callback) &&
+        callback.params.length <= 2 &&
+        callback.params.every((each: Loose) => each.type !== "RestElement")))
+  );
+};
+
+/**
+ * Whether the member at `path` is written, or called by a computed name.
+ */
+const changes = (path: ASTPath<Node>): boolean => {
+  let current = path;
+  while (
+    /^(TS\w+Expression|TSTypeAssertion|ParenthesizedExpression)$/.test(current.parent.node.type)
+  ) {
+    current = current.parent;
+  }
+  const { node } = current;
+  const parent: Loose = current.parent.node;
+  return (
+    (/^(AssignmentExpression|AssignmentPattern|ForOfStatement|ForInStatement)$/.test(parent.type) &&
+      parent.left === node) ||
+    /^(UpdateExpression|ArrayPattern|RestElement)$/.test(parent.type) ||
+    (parent.type === "UnaryExpression" && parent.operator === "delete") ||
+    current.parent.parent?.node.type === "ObjectPattern" ||
+    (/^(Optional)?CallExpression$/.test(parent.type) && parent.callee === node)
+  );
+};
 
 const isMember = (node: Loose): boolean =>
   node?.type === "MemberExpression" || node?.type === "OptionalMemberExpression";
@@ -597,119 +630,92 @@ export const dateValues = (context: ValuesContext): Values => {
   };
 
   /**
-   * Whether the function or constructor `callee` leaves a list it is handed as it is.
-   */
-  const leaves = (path: ASTPath<Node>, callee: Loose): boolean => {
-    if (callee.type === "Identifier") {
-      return /^(String|Set|Map)$/.test(callee.name) || isFactory(path, callee.name);
-    }
-    if (!isMember(callee) || callee.computed) {
-      return false;
-    }
-    const owner: string = callee.object.name;
-    const name: string = callee.property.name;
-    return (
-      name === "concat" ||
-      /^(JSON|console|Math|Promise)$/.test(owner) ||
-      (owner === "Object" && name !== "assign") ||
-      (owner === "Array" && /^(from|isArray)$/.test(name)) ||
-      isFactory(path, owner)
-    );
-  };
-
-  /**
-   * Whether the list named at `path` may be changed from where it goes: it gets another name, or a
-   * function that isn't known to leave it gets it.
-   */
-  const escapes = (path: ASTPath<Node>): boolean => {
-    let current = path;
-    for (;;) {
-      const parent: Loose = current.parent.node;
-      if (/^(CallExpression|OptionalCallExpression|NewExpression)$/.test(parent.type)) {
-        return parent.callee !== current.node && !leaves(current, parent.callee);
-      }
-      if (parent.type === "VariableDeclarator") {
-        return parent.init === current.node && parent.id.type === "Identifier";
-      }
-      if (parent.type === "AssignmentExpression") {
-        return parent.right === current.node;
-      }
-      if (
-        !/^(ObjectExpression|ArrayExpression|ConditionalExpression|LogicalExpression|TS\w+Expression|ParenthesizedExpression)$/.test(
-          parent.type
-        ) &&
-        !(/^(ObjectProperty|Property)$/.test(parent.type) && parent.value === current.node)
-      ) {
-        return false;
-      }
-      current = current.parent;
-    }
-  };
-
-  /**
-   * What is put into the list a name holds where it is read at `path`, without a type that says
-   * what it holds.
+   * What is put into the list a name holds, by the use of the name at `path`. Only what is known to
+   * read it, and `push` and `unshift`, keep it followed.
    */
   const listWrites = (path: ASTPath<Node>): void => {
     const node: Loose = path.node;
     const parent: Loose = path.parent?.node;
     if (
       node.type !== "Identifier" ||
+      parent.type === "TSTypeQuery" ||
       (isMember(parent) && !parent.computed && parent.property === node) ||
       (/Property|Method/.test(parent.type) && !parent.computed && parent.value !== node)
     ) {
       return;
     }
     const declaration = find(path, node.name);
-    if (declaration === undefined || annotated.shapes.has(declaration.id)) {
+    if (declaration === undefined || !isLocalList(declaration)) {
       return;
     }
     const put = (source: Source): void => {
       (declaration.puts ??= []).push(source);
     };
-    const value =
-      (at: ASTPath<Node>, next: Loose): Source =>
-      (seen, loose) => {
-        if (next.type !== "SpreadElement") {
-          return possible(at, next, loose, seen);
-        }
-        return elements(at, next.argument) ?? unknown;
-      };
-    if (!isMember(parent) || parent.object !== node) {
-      if (escapes(path)) {
+    if (node === declaration.id) {
+      // NOTE: Another module may put anything into an exported list.
+      if (path.parent.parent?.parent?.node.type === "ExportNamedDeclaration") {
         put(() => unknown);
       }
+      return;
+    }
+    if (
+      (parent.type === "ForOfStatement" && parent.right === node) ||
+      (parent.type === "SpreadElement" && parent.argument === node) ||
+      (parent.type === "AssignmentExpression" && parent.left === node)
+    ) {
+      return;
+    }
+    if (!isMember(parent) || parent.object !== node) {
+      put(() => unknown);
       return;
     }
     const member = path.parent as ASTPath<Node>;
     const outer: Loose = member.parent.node;
-    const written = outer.type === "AssignmentExpression" && outer.left === parent;
     if (parent.computed) {
-      if (written) {
-        put(outer.operator === "=" ? value(member, outer.right) : () => scalar);
-      } else if (outer.type === "UpdateExpression") {
-        put(() => scalar);
-      } else if (outer.type === "UnaryExpression" && outer.operator === "delete") {
-        put(() => missing);
+      if (/^(String|Template)Literal$/.test(parent.property.type) || changes(member)) {
+        put(() => unknown);
       }
       return;
     }
     const name: string = parent.property.name;
-    if (outer.type.endsWith("CallExpression") && outer.callee === parent) {
-      const added = /^(push|unshift|fill)$/.test(name)
-        ? outer.arguments.slice(0, name === "fill" ? 1 : undefined)
-        : name === "splice"
-          ? outer.arguments.slice(2)
-          : undefined;
-      for (const each of added ?? []) {
-        put(value(member.parent, each));
-      }
-      if (added === undefined && !readsOnly.has(name)) {
+    if (/^(Optional)?CallExpression$/.test(outer.type) && outer.callee === parent) {
+      if (name === "push" || name === "unshift") {
+        for (const each of outer.arguments) {
+          put((seen, loose) =>
+            each.type === "SpreadElement"
+              ? (elements(member.parent, each.argument) ?? unknown)
+              : possible(member.parent, each, loose, seen)
+          );
+        }
+      } else if (!reads(name, outer.arguments)) {
         put(() => unknown);
       }
-    } else if (written) {
+    } else if (name !== "length" || changes(member)) {
       put(() => unknown);
     }
+  };
+
+  /**
+   * Whether the name holds a list the file writes, or a copy of one, with no type of its own.
+   */
+  const isLocalList = ({ id, only }: Declaration): boolean => {
+    let init: Loose = only?.node();
+    while (
+      init &&
+      /^(TSNonNullExpression|TSSatisfiesExpression|ParenthesizedExpression|TSAsExpression)$/.test(
+        init.type
+      )
+    ) {
+      if (annotated.shapes.has(init)) {
+        return false;
+      }
+      init = init.expression;
+    }
+    return (
+      !annotated.shapes.has(id) &&
+      (init?.type === "ArrayExpression" ||
+        (init?.type === "CallExpression" && isMember(init.callee)))
+    );
   };
 
   for (const path of paths) {
