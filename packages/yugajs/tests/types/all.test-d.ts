@@ -170,7 +170,7 @@ export const others: (yugaType.Yuga | yugaType.Yuga.Invalid | null)[] = [
   yuga.min(day, "2024-01-01"),
   yuga.max([day, day.add(span)]),
   yuga.median(day),
-  yuga.recurrence({ frequency: "weekly", byDay: "monday" }, day).next(),
+  yuga.recurrence({ frequency: "weekly", byDay: "monday" }, day).or(null)!.next(),
   yuga.parseZone("2024-01-01T10:00:00+05:00"),
   yuga.parseZone("2024-01-01 10:00 +05:00", "YYYY-MM-DD HH:mm Z", true),
 ];
@@ -213,10 +213,12 @@ export const precise: [yugaType.Duration, yugaType.PreciseDiffObject, string] = 
   yuga.preciseDiff(day, "2024-01-31"),
 ];
 // an interval's duration is the duration addon's, its ends have every addon's methods
-export const week: ReturnType<typeof yuga.interval> = yuga.interval({
-  start: day,
-  duration: span.add({ days: 6 }),
-});
+export const week = yuga
+  .interval({
+    start: day,
+    duration: span.add({ days: 6 }),
+  })
+  .or(null)!;
 export const intervalValues: (number | boolean | string)[] = [
   week.duration.asDays(),
   week.start.isToday(),

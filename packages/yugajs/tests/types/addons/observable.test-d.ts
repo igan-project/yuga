@@ -103,7 +103,7 @@ test("addons/observable types, subscribe keeps the factory through a chain", () 
 test("addons/observable types, a rule has `observe` only with both addons, in either order", () => {
   const both = base.with(recurrence, observable);
   const other = base.with(observable, recurrence);
-  const rule = both.recurrence("FREQ=DAILY");
+  const rule = both.recurrence("FREQ=DAILY").or(null)!;
   const source = rule.observe({ signal: AbortSignal.abort() });
 
   expectTypeOf(source.current).toEqualTypeOf<yugaType.Yuga<
@@ -114,11 +114,11 @@ test("addons/observable types, a rule has `observe` only with both addons, in ei
       "recurrence" | "observable" | "bounds" | "zoneNames" | "format" | "locales" | "setters"
     > | null>
   >();
-  expectTypeOf(other.recurrence("FREQ=DAILY").observe).toBeFunction();
+  expectTypeOf(other.recurrence("FREQ=DAILY").or(null)!.observe).toBeFunction();
   // A rule made from one still has it.
-  expectTypeOf(rule.with({ count: 1 }).tz("UTC").observe).toBeFunction();
+  expectTypeOf(rule.with({ count: 1 }).or(null)!.tz("UTC").observe).toBeFunction();
   // @ts-expect-error -- the recurrence addon alone: no `observe`.
-  base.with(recurrence).recurrence("FREQ=DAILY").observe();
+  base.with(recurrence).recurrence("FREQ=DAILY").or(null)!.observe();
   // @ts-expect-error -- the observable addon alone: no rules.
   void base.with(observable).recurrence;
 });

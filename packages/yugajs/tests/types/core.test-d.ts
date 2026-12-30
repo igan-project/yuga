@@ -556,7 +556,12 @@ const bundle = defineAddon<
   undefined,
   "recurrence" | "inputs" | "zoneNames" | "bounds" | "format" | "locales" | "setters"
 >(() => {}, [recurrence, inputs]);
-export const bundled: Yuga = yuga.with(bundle).recurrence("FREQ=DAILY").all()[0]!.add({ days: 1 });
+export const bundled: Yuga = yuga
+  .with(bundle)
+  .recurrence("FREQ=DAILY")
+  .or(null)!
+  .all()[0]!
+  .add({ days: 1 });
 // @ts-expect-error the ids of the dependencies are missing from the addon's
 defineAddon<undefined, "recurrence">(() => {}, [recurrence, inputs]);
 // Every dependency with dependencies of its own, named by its id alone.
@@ -595,7 +600,7 @@ const many = yuga
 export const manyChained: [number, boolean, number[]] = [
   many().add(1, "day").startOf("week").dayOfYear,
   many().add(1, "day").isLeapYear(),
-  many.recurrence("FREQ=DAILY").all(2)[0]!.add(1, "day").toArray(),
+  many.recurrence("FREQ=DAILY").or(null)!.all(2)[0]!.add(1, "day").toArray(),
 ];
 // @ts-expect-error -- Not an addon of this factory: `Property 'nope' does not exist on type
 // 'Yuga<"dayOfYear" | "inputs" | "isDST" | "isLeapYear" | ...>'`.

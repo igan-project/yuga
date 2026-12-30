@@ -137,14 +137,16 @@ show('trip.locale("fr").toLocaleString()', trip.locale("fr").toLocaleString());
 // Addons that add to the factory. An interval contains its start but not its end.
 const stay = yuga.interval("2024-05-15T10:00/P2DT2H");
 
-show('yuga.interval("2024-05-15T10:00/P2DT2H")', stay.toISOString());
-show("stay.formatRange()", stay.formatRange());
-show('stay.locale("fr").formatRange()', stay.locale("fr").formatRange());
-show('stay.count("day")', stay.count("day"));
-show(
-  'stay.splitBy(1, "day")',
-  stay.splitBy(1, "day").map((part) => part.format("ddd HH:mm", " – "))
-);
+if (stay.isValid()) {
+  show('yuga.interval("2024-05-15T10:00/P2DT2H")', stay.toISOString());
+  show("stay.formatRange()", stay.formatRange());
+  show('stay.locale("fr").formatRange()', stay.locale("fr").formatRange());
+  show('stay.count("day")', stay.count("day"));
+  show(
+    'stay.splitBy(1, "day")',
+    stay.splitBy(1, "day").map((part) => part.format("ddd HH:mm", " – "))
+  );
+}
 
 // Addons that add to the factory, here RFC 5545 recurrence rules.
 const meetings = yuga.recurrence(
@@ -152,8 +154,10 @@ const meetings = yuga.recurrence(
   yuga(Temporal.ZonedDateTime.from("2024-05-01T09:00[Europe/Paris]"))
 );
 
-show(
-  'recurrence({ frequency: "monthly", byDay: { weekday: "friday", nth: -1 } })',
-  meetings.all().map((meeting) => meeting.format("D MMM"))
-);
+if (meetings.isValid()) {
+  show(
+    'recurrence({ frequency: "monthly", byDay: { weekday: "friday", nth: -1 } })',
+    meetings.all().map((meeting) => meeting.format("D MMM"))
+  );
+}
 show("meetings.toString()", meetings.toString());

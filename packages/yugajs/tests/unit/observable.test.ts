@@ -1243,7 +1243,7 @@ describe("yuga.every and rule.observe across transitions", () => {
     });
 
     it("should add observe when recurrence is installed after it", () => {
-      const fresh = load("observable", "recurrence");
+      const fresh = valid(load("observable", "recurrence"));
 
       expect(fresh.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
       expect(fresh.isRecurrence(fresh.recurrence("FREQ=DAILY"))).toBe(true);
@@ -1257,7 +1257,7 @@ describe("yuga.every and rule.observe across transitions", () => {
     });
 
     it("should add observe when recurrence was installed first, on the factory it builds", () => {
-      const fresh = load("recurrence", "observable");
+      const fresh = valid(load("recurrence", "observable"));
 
       expect(fresh.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
     });

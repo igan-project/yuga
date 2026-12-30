@@ -4,6 +4,7 @@ import { RRuleTemporal } from "rrule-temporal";
 import { recurrence } from "yugajs/addons/recurrence";
 import { recurrenceConflicts } from "yugajs/addons/recurrence-conflicts";
 import { afterAll, describe, test } from "vitest";
+import { read } from "../tests/shared/valid.js";
 import { compare, libraries } from "./libraries.js";
 
 const { yuga: base } = libraries;
@@ -30,7 +31,7 @@ describe("Recurrence", () => {
   test(
     "parse a rule",
     compare({
-      yugajs: () => yuga.recurrence(`${zoned}${rules.weekly}`),
+      yugajs: () => read(yuga.recurrence(`${zoned}${rules.weekly}`)),
       "rrule-temporal": () => new TemporalRule({ rruleString: `${zoned}${rules.weekly}` }),
     })
   );
@@ -41,7 +42,7 @@ describe("Recurrence", () => {
     test(
       `the first 100 occurrences of a new rule, ${name}`,
       compare({
-        yugajs: () => yuga.recurrence(`${zoned}${rule};COUNT=100`).all(),
+        yugajs: () => read(yuga.recurrence(`${zoned}${rule};COUNT=100`)).all(),
         "rrule-temporal": () =>
           new TemporalRule({ rruleString: `${zoned}${rule};COUNT=100` }).all(),
         rrule: () => ruleFromString(`${utc}${rule};COUNT=100`).all(),
@@ -49,7 +50,7 @@ describe("Recurrence", () => {
     );
   }
 
-  const ours = yuga.recurrence(`${zoned}${rules.weekly}`);
+  const ours = read(yuga.recurrence(`${zoned}${rules.weekly}`));
   const theirs = new TemporalRule({ rruleString: `${zoned}${rules.weekly}` });
   const rruleJs = ruleFromString(`${utc}${rules.weekly}`);
 
@@ -136,8 +137,8 @@ describe("Recurrence conflicts", () => {
   const slow = new Set(["every 12th day in Kolkata against secondly at :30 in New York, to 2030"]);
 
   for (const [name, [a, b]] of Object.entries(pairs)) {
-    const first = yuga.recurrence(a);
-    const second = yuga.recurrence(b);
+    const first = read(yuga.recurrence(a));
+    const second = read(yuga.recurrence(b));
 
     test(
       `conflicts, ${name}`,
@@ -178,8 +179,10 @@ describe("Recurrence conflicts of a list", () => {
     const hour = String(6 + ((at * 7) % 14)).padStart(2, "0");
     const minute = at % 3 ? "00" : "30";
 
-    return yuga.recurrence(
-      `DTSTART;TZID=${zone}:2024010${1 + (at % 7)}T${hour}${minute}00\nRRULE:${shapes[at % shapes.length]!}\nDURATION:PT${1 + (at % 3)}H`
+    return read(
+      yuga.recurrence(
+        `DTSTART;TZID=${zone}:2024010${1 + (at % 7)}T${hour}${minute}00\nRRULE:${shapes[at % shapes.length]!}\nDURATION:PT${1 + (at % 3)}H`
+      )
     );
   });
   const pairwise = () => {
