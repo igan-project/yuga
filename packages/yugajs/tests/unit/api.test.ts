@@ -1779,8 +1779,8 @@ describe("values that may be invalid", () => {
     ...(<(typeof duration | typeof interval | typeof recurrence)[]>(
       (<object>Object.values(everyAddon))
     ))
-  ) as never as yugaType.Factory<"duration" | "interval" | "recurrence">;
-  const nan = Number.NaN as number;
+  ) as yugaType.Factory<"duration" | "interval" | "recurrence">;
+  const nan: number = Number.NaN;
   const date = () => built("2024-03-01T00:00:00Z").or(null)!;
   const badZone = () => date().tz("No/Zone" as string);
   const notANumber = () => built(nan);
