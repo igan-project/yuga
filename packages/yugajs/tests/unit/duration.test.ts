@@ -2450,3 +2450,240 @@ describe("Invalid durations", () => {
     expect(unreadable.or(null)).toBeNull();
   });
 });
+
+describe("until and since", () => {
+  const yg = valid(core.with(duration, chronology, conversions));
+  const zoned = (text: string) => Temporal.ZonedDateTime.from(text);
+  const units = [
+    "year",
+    "month",
+    "week",
+    "day",
+    "hour",
+    "minute",
+    "second",
+    "millisecond",
+    "microsecond",
+    "nanosecond",
+  ];
+  const modes = [
+    "ceil",
+    "floor",
+    "expand",
+    "trunc",
+    "halfCeil",
+    "halfFloor",
+    "halfExpand",
+    "halfTrunc",
+    "halfEven",
+  ];
+  const zones = [
+    "UTC",
+    "+05:45",
+    "America/New_York",
+    "Europe/London",
+    "Asia/Kolkata",
+    "Australia/Lord_Howe",
+    "Pacific/Chatham",
+    "Pacific/Apia",
+    "America/Havana",
+    "Africa/Casablanca",
+    "America/St_Johns",
+    "Europe/Dublin",
+  ];
+  const texts = (zone: string): [string, string][] => [
+    // DST days.
+    [`2024-03-09T12:00[${zone}]`, `2024-03-10T12:00[${zone}]`],
+    [`2024-03-30T01:30[${zone}]`, `2024-10-27T01:30[${zone}]`],
+    // Nanoseconds, month ends, years.
+    [`2020-01-31T23:59:59.999999999[${zone}]`, `2024-02-29T00:00:00.000000001[${zone}]`],
+    [`2011-12-29T12:00[${zone}]`, `2012-01-01T12:00[${zone}]`],
+    [`1890-05-05T05:05:05[${zone}]`, `2024-11-03T01:30[${zone}]`],
+  ];
+
+  /**
+   * The same text of the two, `"Invalid Duration"` where Temporal throws.
+   */
+  const expected = (
+    name: "until" | "since",
+    a: Temporal.ZonedDateTime,
+    b: Temporal.ZonedDateTime,
+    options?: object
+  ) => {
+    try {
+      return a[name](b, <never>options).toString();
+    } catch {
+      return "Invalid Duration";
+    }
+  };
+  const actual = (
+    name: "until" | "since",
+    a: Temporal.ZonedDateTime,
+    b: Temporal.ZonedDateTime,
+    options?: object
+  ) => {
+    const result = yg(a)[name](yg(b), <yugaType.DifferenceOptions>options);
+
+    return result.isValid() ? result.toTemporal()!.toString() : "Invalid Duration";
+  };
+  const reasonOf = (value: object) => (<{ reason: string }>value).reason;
+  const check = (a: string, b: string, options?: object) => {
+    for (const name of <const>["until", "since"])
+      for (const [x, y] of [
+        [a, b],
+        [b, a],
+      ])
+        expect(
+          actual(name, zoned(x!), zoned(y!), options),
+          `${x} ${name} ${y} ${JSON.stringify(options)}`
+        ).toBe(expected(name, zoned(x!), zoned(y!), options));
+  };
+
+  it("should give Temporal's results in many zones", () => {
+    for (const zone of zones)
+      for (const [a, b] of texts(zone)) {
+        check(a, b);
+
+        for (const largestUnit of units) check(a, b, { largestUnit });
+      }
+  });
+
+  it("should round the same as Temporal, every pair of units and every mode", () => {
+    const pairs = [
+      texts("America/New_York")[0]!,
+      texts("Australia/Lord_Howe")[1]!,
+      texts("Asia/Kolkata")[2]!,
+    ];
+
+    for (const [a, b] of pairs)
+      for (const largestUnit of units)
+        for (const smallestUnit of units)
+          for (const roundingMode of modes)
+            check(a, b, { largestUnit, smallestUnit, roundingMode });
+  });
+
+  it("should round to increments the same as Temporal", () => {
+    const [a, b] = texts("America/New_York")[2]!;
+
+    for (const smallestUnit of units)
+      for (const roundingIncrement of [1, 2, 7, 8, 12, 15, 24, 60, 500, 1000, 1.5, 0, -1, NaN])
+        check(a, b, { smallestUnit, roundingIncrement, roundingMode: "halfExpand" });
+  });
+
+  it("should count both passes of a repeated hour", () => {
+    const first = "2024-11-03T01:30-04:00[America/New_York]";
+    const second = "2024-11-03T01:30-05:00[America/New_York]";
+
+    expect(read(read(yg(zoned(first))).until(read(yg(zoned(second))))).toISOString()).toBe("PT1H");
+
+    for (const largestUnit of units) check(first, second, { largestUnit });
+  });
+
+  it("should work at the ends of the range", () => {
+    const first = "-271821-04-20T00:00Z[UTC]";
+    const last = "+275760-09-13T00:00Z[UTC]";
+
+    for (const largestUnit of units) check(first, last, { largestUnit });
+  });
+
+  it("should count in the calendar of the date", () => {
+    for (const calendar of ["hebrew", "chinese", "japanese", "islamic-umalqura", "gregory"])
+      for (const largestUnit of ["year", "month", "day"]) {
+        const a = `2023-01-15T10:00[Asia/Tokyo][u-ca=${calendar}]`;
+        const b = `2025-03-20T12:30[Asia/Tokyo][u-ca=${calendar}]`;
+        const date = (text: string) =>
+          yg(zoned(text).withCalendar("iso8601")).chronology(<"hebrew">calendar);
+
+        expect(
+          read(read(date(a)).until(read(date(b)), { largestUnit })).toISOString(),
+          `${calendar} ${largestUnit}`
+        ).toBe(
+          zoned(a)
+            .until(zoned(b), { largestUnit: <"year">largestUnit })
+            .toString()
+        );
+      }
+  });
+
+  it("should count only days and shorter in a calendar Temporal hasn't", async () => {
+    const { customChronology } = await import("@/addons/custom-chronology/index.js");
+    const custom = valid(core.with(chronology, customChronology, duration));
+
+    custom.define({
+      calendars: {
+        "until-calendar": {
+          fieldsOf: (iso) => iso,
+          isoOf: (date) => date,
+          addMonths: ({ year, month, day }, by) => ({ year, month: month + by, day }),
+          daysInMonth: () => 30,
+          monthsInYear: () => 12,
+          names: () => ({ months: Array.from({ length: 12 }, (_, at) => `Month ${at + 1}`) }),
+        },
+      },
+    });
+
+    const a = read(custom("2024-01-01T00:00:00Z").chronology(<never>"until-calendar"));
+    const b = read(a.add(40, "day"));
+
+    expect(a.calendarId).toBe("until-calendar");
+    expect(read(a.until(b)).toISOString()).toBe("PT960H");
+    expect(read(a.until(b, { largestUnit: "day" })).toISOString()).toBe("P40D");
+    expect(a.until(b, { largestUnit: "month" }).isValid()).toBe(false);
+    expect(a.until(b, { smallestUnit: "years" }).isValid()).toBe(false);
+    expect(a.until(custom("2024-02-01")).isValid()).toBe(false);
+  });
+
+  it("should count a moment in the zone and calendar of the date", () => {
+    const date = yg(zoned("2024-01-01T00:00[Asia/Tokyo]")).chronology("hebrew");
+    const later = "2024-03-01T00:00:00+09:00";
+
+    for (const other of [later, Date.parse(later), new Date(later), Temporal.Instant.from(later)])
+      expect(read(read(date).until(other, { largestUnit: "day" })).toISOString()).toBe("P60D");
+  });
+
+  it("should be invalid for two calendars, and for two zones with a calendar unit", () => {
+    const tokyo = yg(zoned("2024-01-01T00:00[Asia/Tokyo]"));
+    const paris = yg(zoned("2024-03-01T00:00[Europe/Paris]"));
+
+    expect(tokyo.until(paris).isValid()).toBe(true);
+    expect(reasonOf(tokyo.until(paris, { largestUnit: "day" }))).toBe("out-of-range");
+    expect(tokyo.until(zoned("2024-03-01T00:00[Europe/Paris]")).isValid()).toBe(true);
+    expect(reasonOf(tokyo.until(read(paris.chronology("hebrew"))))).toBe("out-of-range");
+    expect(tokyo.until(zoned("2024-03-01T00:00[Asia/Tokyo][u-ca=hebrew]")).isValid()).toBe(false);
+  });
+
+  it("should give an invalid duration for invalid input, never throw", () => {
+    const date = yg("2024-01-01");
+
+    for (const other of ["no date", NaN, new Date(NaN)])
+      expect(date.until(other).isValid()).toBe(false);
+
+    expect(reasonOf(date.until("no date"))).toBe("unreadable");
+    const broken = <yugaType.Yuga<"duration">>(<unknown>yg("no date"));
+
+    expect(reasonOf(broken.since(date))).toBe("unreadable");
+
+    for (const options of [
+      { largestUnit: "second", smallestUnit: "hour" },
+      { largestUnit: "quarter" },
+      { smallestUnit: "M" },
+      { roundingMode: "up" },
+      { smallestUnit: "minute", roundingIncrement: 7 },
+      {
+        get largestUnit(): string {
+          throw new Error("hostile");
+        },
+      },
+      null,
+      5,
+    ])
+      expect(date.until("2025-01-01", <never>options).isValid()).toBe(false);
+  });
+
+  it("should give the duration the locale of the date", () => {
+    const factory = valid(core.with(duration, locales));
+    const date = read(factory("2024-01-01"));
+
+    expect(read(date.until("2024-01-02")).localeName).toBe(date.localeName);
+  });
+});

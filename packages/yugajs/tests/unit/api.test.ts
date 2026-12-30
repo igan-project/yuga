@@ -2027,6 +2027,7 @@ describe("equals", () => {
     "Africa/Abidjan",
   ];
   const factory = core.with(conversions);
+  const date = (value: yugaType.Parsable) => checked(factory(value));
 
   it("should agree with Temporal on every pair of zones", () => {
     for (const a of zones)
@@ -2034,45 +2035,45 @@ describe("equals", () => {
         const one = new Temporal.ZonedDateTime(instant, a);
         const other = new Temporal.ZonedDateTime(instant, b);
 
-        expect(factory(one).equals(factory(other)), `${a} ${b}`).toBe(one.equals(other));
+        expect(date(one).equals(date(other)), `${a} ${b}`).toBe(one.equals(other));
       }
   });
 
   it("should compare the moment to the nanosecond", () => {
-    const date = factory(new Temporal.ZonedDateTime(instant, "UTC"));
+    const one = date(new Temporal.ZonedDateTime(instant, "UTC"));
 
-    expect(date.equals(factory(new Temporal.ZonedDateTime(instant, "UTC")))).toBe(true);
-    expect(date.equals(date.add(1, "ns"))).toBe(false);
-    expect(date.equals(date.add(1, "ms"))).toBe(false);
+    expect(one.equals(factory(new Temporal.ZonedDateTime(instant, "UTC")))).toBe(true);
+    expect(one.equals(one.add(1, "ns"))).toBe(false);
+    expect(one.equals(one.add(1, "ms"))).toBe(false);
   });
 
   it("should read its argument the same as the factory", () => {
-    const date = factory("2024-05-15T10:00:00.000Z");
+    const one = date("2024-05-15T10:00:00.000Z");
 
-    expect(date.equals("2024-05-15T10:00:00Z")).toBe(true);
-    expect(date.equals(date.valueOf())).toBe(true);
-    expect(date.equals(new Date(date.valueOf()))).toBe(true);
+    expect(one.equals("2024-05-15T10:00:00Z")).toBe(true);
+    expect(one.equals(one.valueOf())).toBe(true);
+    expect(one.equals(new Date(one.valueOf()))).toBe(true);
     // NOTE: A string is read in the factory's zone, not in the date's.
-    expect(date.tz("Asia/Tokyo").equals("2024-05-15T10:00:00Z")).toBe(
-      date.timeZoneId === "Asia/Tokyo"
+    expect(one.tz("Asia/Tokyo").equals("2024-05-15T10:00:00Z")).toBe(
+      one.timeZoneId === "Asia/Tokyo"
     );
     expect(
-      factory(zoned("2024-05-15T10:00[Asia/Tokyo]")).equals(zoned("2024-05-15T10:00[Asia/Tokyo]"))
+      date(zoned("2024-05-15T10:00[Asia/Tokyo]")).equals(zoned("2024-05-15T10:00[Asia/Tokyo]"))
     ).toBe(true);
   });
 
   it("should not count the locale, and count the calendar", () => {
     const english = core.with(locales, chronology, conversions);
-    const date = english(new Temporal.ZonedDateTime(instant, "UTC"));
+    const one = checked(english(new Temporal.ZonedDateTime(instant, "UTC")));
 
-    expect(date.equals(date.locale("fr"))).toBe(true);
-    expect(date.equals(date.chronology("hebrew"))).toBe(false);
-    expect(date.chronology("hebrew").equals(date.chronology("hebrew"))).toBe(true);
-    expect(core(date.valueOf()).equals(date.chronology("hebrew"))).toBe(false);
+    expect(one.equals(one.locale("fr"))).toBe(true);
+    expect(one.equals(one.chronology("hebrew"))).toBe(false);
+    expect(one.chronology("hebrew").equals(one.chronology("hebrew"))).toBe(true);
+    expect(checked(core(one.valueOf())).equals(one.chronology("hebrew"))).toBe(false);
   });
 
   it("should be false for an invalid date, itself included", () => {
-    const invalid = factory("no date");
+    const invalid = <yugaType.Yuga<"conversions">>(<unknown>factory("no date"));
 
     expect(invalid.equals(invalid)).toBe(false);
     expect(invalid.equals("no date")).toBe(false);

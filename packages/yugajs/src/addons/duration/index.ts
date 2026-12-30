@@ -8,6 +8,66 @@ import {
 } from "../../shared/relative-words.js";
 import { moveParts, msOf, roundOut } from "../../shared/move-parts.js";
 
+/**
+ * The increments `until` and `since` take for a smallest unit.
+ */
+type Increments<U> = U extends "hour" | "hours"
+  ? 1 | 2 | 3 | 4 | 6 | 8 | 12
+  : U extends "minute" | "second" | "minutes" | "seconds"
+    ? 1 | 2 | 3 | 4 | 5 | 6 | 10 | 12 | 15 | 20 | 30
+    : U extends "year" | "month" | "week" | "day" | "years" | "months" | "weeks" | "days"
+      ? number
+      : 1 | 2 | 4 | 5 | 8 | 10 | 20 | 25 | 40 | 50 | 100 | 125 | 200 | 250 | 500;
+
+type Option<O, K extends string> = K extends keyof O ? O[K] : undefined;
+
+/**
+ * A text written in the code must be one of `A`, any `string` is accepted.
+ */
+type Allowed<V, A> = V extends string ? (string extends V ? V : A) : V;
+
+/**
+ * What `options` must be: an error for a text or a number written in the code that isn't allowed.
+ */
+type CheckedOptions<O> = {
+  largestUnit?: Allowed<Option<O, "largestUnit">, yugaType.DifferenceUnit | "auto"> | undefined;
+  smallestUnit?: Allowed<Option<O, "smallestUnit">, yugaType.DifferenceUnit> | undefined;
+  roundingMode?:
+    | Allowed<Option<O, "roundingMode">, NonNullable<yugaType.DifferenceOptions["roundingMode"]>>
+    | undefined;
+  roundingIncrement?:
+    | (number extends Option<O, "roundingIncrement">
+        ? number
+        : string extends Option<O, "smallestUnit">
+          ? number
+          : Increments<Option<O, "smallestUnit">>)
+    | undefined;
+} & { [K in Exclude<keyof O, keyof yugaType.DifferenceOptions>]: never };
+
+/**
+ * Whether no option is from a `string` or `number` variable.
+ */
+type IsWritten<O> = string extends
+  | Option<O, "largestUnit">
+  | Option<O, "smallestUnit">
+  | Option<O, "roundingMode">
+  ? false
+  : number extends Option<O, "roundingIncrement">
+    ? false
+    : true;
+
+/**
+ * The duration between two dates: valid from a date (or a `Temporal` value) and options written in
+ * the code.
+ */
+type Difference<T, O, Ids extends string> = [T] extends [
+  yugaType.Yuga | Temporal.ZonedDateTime | Temporal.Instant,
+]
+  ? IsWritten<O> extends true
+    ? yugaType.Duration<Ids>
+    : yugaType.Duration.Unchecked<Ids>
+  : yugaType.Duration.Unchecked<Ids>;
+
 declare module "yugajs" {
   export namespace yuga {
     /**
@@ -52,6 +112,57 @@ declare module "yugajs" {
        * a second is `"a few seconds"` (`Intl` locales count it, `"0 seconds"`). `true` by default.
        */
       round?: boolean | undefined;
+    }
+
+    /**
+     * What `until` and `since` count in, `Temporal`'s spellings.
+     */
+    export type DifferenceUnit = `${
+      | "year"
+      | "month"
+      | "week"
+      | "day"
+      | "hour"
+      | "minute"
+      | "second"
+      | "millisecond"
+      | "microsecond"
+      | "nanosecond"}${"" | "s"}`;
+
+    /**
+     * The options of `until` and `since`, those of `Temporal.ZonedDateTime`'s. With a `string` or a
+     * `number` variable in one, the duration may be invalid.
+     */
+    export interface DifferenceOptions {
+      /**
+       * The largest unit of the result, `"hour"` by default (`"auto"` too, and then the
+       * `smallestUnit` when it is larger).
+       */
+      largestUnit?: DifferenceUnit | "auto" | (string & {}) | undefined;
+      /**
+       * The smallest unit of the result, what it is rounded to. `"nanosecond"` by default.
+       */
+      smallestUnit?: DifferenceUnit | (string & {}) | undefined;
+      /**
+       * `"trunc"` by default.
+       */
+      roundingMode?:
+        | "ceil"
+        | "floor"
+        | "expand"
+        | "trunc"
+        | "halfCeil"
+        | "halfFloor"
+        | "halfExpand"
+        | "halfTrunc"
+        | "halfEven"
+        | (string & {})
+        | undefined;
+      /**
+       * The increment of `smallestUnit` to round to, 1 by default. Of a unit shorter than a day it
+       * divides the next larger unit evenly.
+       */
+      roundingIncrement?: number | undefined;
     }
 
     /**
@@ -335,6 +446,41 @@ declare module "yugajs" {
           isDuration(value: unknown): value is yuga.Duration.Unchecked<Ids>;
         };
         Yuga: {
+          /**
+           * The time from this date to another, as `Temporal.ZonedDateTime#until`: positive when
+           * the other is later, hours and smaller by default. Years, months, weeks and days are
+           * calendar units, counted in the time zone and calendar of the date.
+           *
+           * `diff` gives a number of one unit and takes the other sign (`a.diff(b)` is positive
+           * when `a` is later): use it for "how many days", `until` and `since` for the parts of
+           * the time between.
+           *
+           * Invalid, where `Temporal` throws: two calendars, two time zones with a calendar unit,
+           * options that aren't allowed (a `largestUnit` smaller than the `smallestUnit`), and
+           * years or months of a calendar of `custom-chronology`. An invalid date too.
+           *
+           * @example
+           *   yuga("2024-01-01").or(null)?.until(yuga(), { largestUnit: "year" }).toISOString();
+           *
+           * @param other - A date or a `Temporal.ZonedDateTime` has its own time zone and calendar.
+           *   Anything else (`yuga()` reads it) is a moment, counted in this date's.
+           */
+          until<const T extends yugaType.Parsable<Ids>, const O extends yugaType.DifferenceOptions>(
+            other: T,
+            options?: O & CheckedOptions<O>
+          ): Difference<T, O, Ids>;
+          /**
+           * The time from another date to this one, as `Temporal.ZonedDateTime#since`: positive
+           * when this date is later (`a.since(b)` has the sign of `a.diff(b)`). Otherwise as
+           * `until`, with the calendar units counted from this date.
+           *
+           * @example
+           *   yuga().since(yuga().subtract(90, "minute")).toISOString(); // "PT1H30M"
+           */
+          since<const T extends yugaType.Parsable<Ids>, const O extends yugaType.DifferenceOptions>(
+            other: T,
+            options?: O & CheckedOptions<O>
+          ): Difference<T, O, Ids>;
           /**
            * Adds a duration the same as Temporal: years and months (the end of a month clamped
            * once, after both), then weeks and days move the date, the wall clock is resolved once
@@ -1373,6 +1519,71 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
         return Reflect.apply(method.f!, this, [own(value), unit]);
       };
     }
+
+    /**
+     * `until` and `since`: `Temporal`'s, between the two dates as `Temporal` values.
+     */
+    const between = (name: "until" | "since") =>
+      function (
+        this: yugaType.Yuga,
+        other: yugaType.Parsable,
+        options?: yugaType.DifferenceOptions
+      ): yugaType.Duration.Unchecked {
+        const dated = yuga.isYuga(other);
+        const date = <yugaType.Yuga>(<unknown>(dated ? other : yuga(other)));
+        const invalid = () =>
+          yuga.duration(
+            <1>(
+              (<unknown>(
+                ([this, date].some(
+                  (of) => (<{ reason: unknown }>(<unknown>of)).reason === "unreadable"
+                )
+                  ? "?"
+                  : NaN)
+              ))
+            )
+          );
+
+        try {
+          const calendar = this.calendarId;
+          const zoned = other instanceof Temporal.ZonedDateTime;
+          // NOTE: `null` for an invalid date, `until` throws then.
+          let from = this.toTemporal();
+          let to = zoned ? <Temporal.ZonedDateTime>other : date.toTemporal();
+
+          if (dated) {
+            if (date.calendarId !== calendar) return invalid();
+          } else if (!zoned) to = to.withTimeZone(from.timeZoneId);
+
+          if (calendar !== "iso8601") {
+            try {
+              from = from.withCalendar(calendar);
+              if (!zoned) to = to.withCalendar(calendar);
+            } catch {
+              // NOTE: A calendar `Temporal` hasn't (`custom-chronology`), days and shorter are the
+              // same in every calendar.
+              const { largestUnit, smallestUnit } = options ?? {};
+
+              if (/^(year|month)/.test(`${largestUnit}`) || /^(year|month)/.test(`${smallestUnit}`))
+                return invalid();
+            }
+          }
+
+          const made = yuga.duration(
+            from[name](to, <Parameters<Temporal.ZonedDateTime["until"]>[1]>options)
+          );
+
+          // NOTE: Not `locale()`, which balances the parts again.
+          (<Duration>(<unknown>made)).$locale = this.localeName;
+
+          return made;
+        } catch {
+          return invalid();
+        }
+      };
+
+    Class.prototype.until = <never>between("until");
+    Class.prototype.since = <never>between("since");
 
     yuga.$.handlers.set(Own, {
       add: (instance, { $d, $e }: Duration, sign) => moveParts(instance, $e ?? $d, sign),
