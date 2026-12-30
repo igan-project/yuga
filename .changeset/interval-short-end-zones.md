@@ -1,7 +1,13 @@
 ---
-"yugajs": patch
+"yugajs": minor
 ---
 
-`yuga.interval(text)` with a shortened end no longer searches the time zone's name for the time: after `2024-05-15T10:00:00-04:00[America/Toronto]`, the end `12:00` takes the start's offset again (it was read in the default time zone, or invalid, for names with a `T` such as `America/Toronto`, `Asia/Tokyo` or `UTC`, and after a `[u-ca=…]` annotation), and an end with its own time zone, such as `12:00[America/Toronto]` or `17[Europe/Paris]`, is read.
+**Breaking:** in `yuga.interval(text)` (the `interval` addon), an end without its own offset or time zone takes the start's, the calendar included, when it is written in ISO 8601: a short end (`12:00`, `17T12:00`, `06-01T08:00`), a full date and time, or a full date, which ends at its midnight.
 
-An end without an offset or a time zone of its own now takes the start's, the zone and the calendar included, also a full date and time: in `2024-05-15T10:00[Europe/Paris]/12:00` and `…/2024-05-16T12:00` the end is in Paris (it was read in the default time zone), with the zone's offset at the end. An end with its own time zone, such as `12:00[Asia/Tokyo]`, is read in it, without the start's offset.
+- An offset: `2024-05-15T10:00Z/2024-05-16T12:00` ends at 12:00 UTC (it was 12:00 in the default time zone).
+- A time zone: `2024-05-15T10:00[Europe/Paris]/12:00` ends at 12:00 in Paris, with Paris's offset at that moment.
+- A full date: `2024-05-15T10:00Z/2024-05-17` ends at `2024-05-17T00:00Z`, and `2024-05-15T10:00[Europe/Paris]/2024-05-17` at midnight in Paris (both were midnight in the default time zone).
+
+To keep the old reading, write the end's own offset: `2024-05-15T10:00Z/2024-05-16T12:00-04:00`. An end in any other form (such as `2024-05-16 3:00 PM` with `lenient-parse`) is read as before.
+
+Also fixed: the start's time zone name is no longer searched for the time, so a short end after `[America/Toronto]`, `[Asia/Tokyo]`, `[UTC]` or a `[u-ca=…]` annotation takes the start's offset, and an end with its own time zone, such as `17[Europe/Paris]`, is read.

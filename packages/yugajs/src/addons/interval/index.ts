@@ -766,6 +766,28 @@ const complete = (start: string, end: string): [first: string, second?: string] 
   ];
 };
 
+/**
+ * The two sides of the `/` of an interval, `null` without exactly one. A `/` in an annotation
+ * (`[Europe/Paris]`), where the next bracket is a `]`, is not it.
+ */
+const sides = (text: string): [start: string, end: string] | null => {
+  let inside = false;
+  let separator = -1;
+
+  // NOTE: From the end, one pass (a lookahead for the `]` is quadratic on hostile text).
+  for (let index = text.length; index--;) {
+    const char = text[index];
+
+    if (char === "]" || char === "[") inside = char === "]";
+    else if (char === "/" && !inside) {
+      if (separator >= 0) return null;
+      separator = index;
+    }
+  }
+
+  return separator < 0 ? null : [text.slice(0, separator), text.slice(separator + 1)];
+};
+
 const isDuration = (part: string): boolean => {
   const code = part.charCodeAt(0);
 
@@ -777,13 +799,12 @@ const isDuration = (part: string): boolean => {
  * An ISO 8601 interval, `start/end`, `start/duration` or `duration/end`.
  */
 const fromISO = (text: string, factory: Factory): Interval => {
-  // NOTE: A `/` in an annotation (`[Europe/Paris]`) is not the interval's.
-  // NOTE: perf, without a `]` no `/` is in an annotation, the split needs no regex.
-  const [start, end, extra] = <[string, string?, string?]>(
-    (text.includes("]") ? text.split(/\/(?![^[]*\])/) : text.split("/"))
-  );
+  const parts = sides(text);
 
-  if (end === undefined || extra !== undefined) return fromParts(factory, null, null);
+  if (!parts) return fromParts(factory, null, null);
+
+  const [start, end] = parts;
+
   if (isDuration(start)) return fromParts(factory, undefined, end, start);
   if (isDuration(end)) return fromParts(factory, start, undefined, end);
 

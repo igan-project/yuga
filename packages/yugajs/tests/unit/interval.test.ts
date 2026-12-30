@@ -4420,6 +4420,11 @@ describe("An interval's text", () => {
       );
   });
 
+  it("should split only at a slash outside an annotation, also in hostile text", () => {
+    for (const text of ["]/".repeat(1e5), "/".repeat(1e5) + "]", "[/".repeat(1e5)])
+      expect(yuga.interval(text).isValid()).toBe(false);
+  });
+
   it("should need chronology to read another calendar", () => {
     const plain = typedFactory(core.with(interval));
     const written =
