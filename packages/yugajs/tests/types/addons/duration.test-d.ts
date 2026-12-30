@@ -17,7 +17,7 @@ const inputs: yuga.DurationInput<"duration" | "locales">[] = [
   other,
 ];
 
-export const durations: yuga.Duration<"duration" | "locales">[] = [
+export const durations: (yuga.Duration<"duration" | "locales"> | yuga.Duration.Invalid)[] = [
   factory.duration(),
   factory.duration(1000),
   factory.duration(90, "minutes"),
@@ -37,7 +37,7 @@ export const is: boolean[] = [
 const value: unknown = other;
 
 if (factory.isDuration(value)) {
-  value.asHours();
+  value.or(other).asHours();
 }
 
 export const parts: number[] = [
@@ -67,7 +67,7 @@ export const derived: yuga.Duration<"duration" | "locales">[] = [
   other.add(1),
   other.add(1, "hour"),
   other.add(object),
-  other.add("PT1H"),
+  other.add(1, "hours"),
   other.add(temporal),
   other.add(other),
   other.subtract(1),
@@ -181,27 +181,133 @@ test("addons/duration types, a method taking a duration accepts one of any facto
   const smaller = yuga.with(duration).duration(5, "minutes");
   const wider = factory.with(isLeapYear);
 
-  expectTypeOf(wider().add(smaller)).toEqualTypeOf<ReturnType<typeof wider>>();
-  expectTypeOf(wider().subtract(smaller)).toEqualTypeOf<ReturnType<typeof wider>>();
+  expectTypeOf(wider().add(smaller)).toEqualTypeOf<yuga.Of<typeof wider>["Yuga"]>();
+  expectTypeOf(wider().subtract(smaller)).toEqualTypeOf<yuga.Of<typeof wider>["Yuga"]>();
   expectTypeOf(wider.duration(1).add(smaller)).not.toBeAny();
 });
 
-test("addons/duration types, isValid narrows toJSON like an interval's", () => {
+test("addons/duration types, a valid duration has no null for invalid", () => {
   const span = yuga.with(duration).duration(1, "day");
 
-  expectTypeOf(span.toJSON()).toEqualTypeOf<string | null>();
+  expectTypeOf(span.toJSON()).toEqualTypeOf<string>();
+  expectTypeOf(span.localeName).toEqualTypeOf<string>();
+  // NOTE: `null` for another reason too: parts of different signs.
+  expectTypeOf(span.toTemporal()).toEqualTypeOf<Temporal.Duration | null>();
   expectTypeOf(span.isValid()).toBeBoolean();
-
-  if (span.isValid()) expectTypeOf(span.toJSON()).toEqualTypeOf<string>();
 });
 
 test("addons/duration types, setters are not installed with duration", () => {
-  const alone = yuga.with(duration)("2024-01-31");
-  const both = yuga.with(duration, setters)("2024-01-31");
+  const alone = yuga.with(duration)();
+  const both = yuga.with(duration, setters)();
 
   expectTypeOf(alone).not.toHaveProperty("set");
   // @ts-expect-error `month` only reads without `yugajs/addons/setters`
   alone.set("month", 4);
   expectTypeOf(both).toHaveProperty("set");
   expectTypeOf(both.set("month", 4).month).toBeNumber();
+});
+
+declare const input: string;
+declare const amount: number;
+declare const someUnit: string;
+const dates = yuga.with(duration);
+type Dates = yuga.Of<typeof dates>;
+declare const span: Dates["Duration"];
+declare const broken: yuga.Duration.Invalid;
+
+test("addons/duration types, only numbers written in the code skip the check", () => {
+  const five = 5;
+  const saved = { minutes: 5 } as const;
+  const times = { short: { minutes: 5 } } as const;
+  const checked = { minutes: 5 } satisfies yuga.DurationObject;
+  const annotated: yuga.DurationObject = { minutes: 5 };
+  let changing = 5;
+  changing += 1;
+
+  type Valid = Dates["Duration"];
+  type Read = Dates["Duration"] | yuga.Duration.Invalid;
+
+  expectTypeOf(dates.duration()).toEqualTypeOf<Valid>();
+  expectTypeOf(dates.duration(5)).toEqualTypeOf<Valid>();
+  expectTypeOf(dates.duration(5, "minutes")).toEqualTypeOf<Valid>();
+  expectTypeOf(dates.duration(-5, "minutes")).toEqualTypeOf<Valid>();
+  expectTypeOf(dates.duration(five, "minutes")).toEqualTypeOf<Valid>();
+  expectTypeOf(dates.duration({ hours: 1, minutes: -30 })).toEqualTypeOf<Valid>();
+  expectTypeOf(dates.duration({ minutes: five })).toEqualTypeOf<Valid>();
+  expectTypeOf(dates.duration(saved)).toEqualTypeOf<Valid>();
+  expectTypeOf(dates.duration(times.short)).toEqualTypeOf<Valid>();
+  expectTypeOf(dates.duration(<5 | 10>five, "days")).toEqualTypeOf<Valid>();
+  expectTypeOf(dates.duration(<{ minutes?: 5 }>saved)).toEqualTypeOf<Valid>();
+  expectTypeOf(dates.duration(span)).toEqualTypeOf<Valid>();
+  expectTypeOf(dates.duration(Temporal.Duration.from("P1D"))).toEqualTypeOf<Valid>();
+
+  expectTypeOf(dates.duration(input)).toEqualTypeOf<Read>();
+  expectTypeOf(dates.duration("P1D")).toEqualTypeOf<Read>();
+  expectTypeOf(dates.duration(amount)).toEqualTypeOf<Read>();
+  expectTypeOf(dates.duration(amount, "minutes")).toEqualTypeOf<Read>();
+  expectTypeOf(dates.duration(Number.NaN)).toEqualTypeOf<Read>();
+  expectTypeOf(dates.duration(5 * 60, "seconds")).toEqualTypeOf<Read>();
+  expectTypeOf(dates.duration(changing, "minutes")).toEqualTypeOf<Read>();
+  expectTypeOf(dates.duration(5, someUnit)).toEqualTypeOf<Read>();
+  expectTypeOf(dates.duration({ minutes: amount })).toEqualTypeOf<Read>();
+  expectTypeOf(dates.duration({ hours: 1, minutes: amount })).toEqualTypeOf<Read>();
+  expectTypeOf(dates.duration(checked)).toEqualTypeOf<Read>();
+  expectTypeOf(dates.duration(annotated)).toEqualTypeOf<Read>();
+  expectTypeOf(dates.duration(<Record<string, number>>{})).toEqualTypeOf<Read>();
+  expectTypeOf(dates.duration(span.or(null) ?? broken)).toEqualTypeOf<Read>();
+  // NOTE: An object with a unit is no duration.
+  expectTypeOf(dates.duration({ minutes: 5 }, "hours")).toEqualTypeOf<Read>();
+
+  // @ts-expect-error -- not a unit.
+  dates.duration({ minuts: 5 });
+  // @ts-expect-error -- not a unit.
+  dates.duration({ minutes: 5, minuts: 1 });
+  // @ts-expect-error -- not a unit.
+  dates.duration(5, "minuts");
+  // @ts-expect-error -- a bigint isn't taken.
+  dates.duration(5n, "minutes");
+  // @ts-expect-error -- a part is a number.
+  dates.duration({ minutes: "5" });
+});
+
+test("addons/duration types, a value that may be invalid", () => {
+  const read = dates.duration(input);
+
+  // @ts-expect-error -- it isn't checked.
+  read.asMinutes();
+  // @ts-expect-error -- only an invalid one has it.
+  void read.reason;
+
+  if (read.isValid()) expectTypeOf(read).toEqualTypeOf<Dates["Duration"]>();
+  else {
+    expectTypeOf(read).toEqualTypeOf<yuga.Duration.Invalid>();
+    expectTypeOf(read.reason).toEqualTypeOf<"unreadable" | "out-of-range">();
+    // @ts-expect-error -- read only.
+    read.reason = "unreadable";
+  }
+
+  expectTypeOf(read.or(span)).toEqualTypeOf<Dates["Duration"]>();
+  expectTypeOf(read.or(null)).toEqualTypeOf<Dates["Duration"] | null>();
+  expectTypeOf(span.or(null)).toEqualTypeOf<Dates["Duration"] | null>();
+  // @ts-expect-error -- the fallback is valid or `null`.
+  read.or(read);
+  // @ts-expect-error -- the fallback is a duration.
+  read.or(dates());
+});
+
+test("addons/duration types, methods", () => {
+  // NOTE: Numbers stay valid once there's a duration, only creating one asks for literals.
+  expectTypeOf(span.add(amount, "days")).toEqualTypeOf<Dates["Duration"]>();
+  expectTypeOf(span.subtract({ days: amount })).toEqualTypeOf<Dates["Duration"]>();
+  expectTypeOf(dates().add(amount, "day")).toEqualTypeOf<Dates["Yuga"]>();
+  expectTypeOf(span.add("P1D")).toEqualTypeOf<Dates["Duration"] | yuga.Duration.Invalid>();
+  expectTypeOf(span.add(1, someUnit)).toEqualTypeOf<Dates["Duration"] | yuga.Duration.Invalid>();
+  // @ts-expect-error -- not checked.
+  span.add(broken);
+  // @ts-expect-error -- not checked.
+  span.add(dates.duration(input));
+  // @ts-expect-error -- not checked.
+  dates().add(broken);
+  // @ts-expect-error -- not a unit.
+  span.add(1, "dayz");
 });

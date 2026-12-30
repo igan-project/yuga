@@ -7,7 +7,7 @@ import { test } from "vitest";
 import type {} from "yugajs/declarations/internal";
 import { yuga } from "yugajs";
 
-const day = yuga("2024-05-15 10:20");
+const day = yuga();
 
 export const valid: boolean = day.$v;
 export const epoch: number = day.$e;

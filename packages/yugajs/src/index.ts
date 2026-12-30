@@ -1602,6 +1602,11 @@ declare namespace yuga {
      * @example
      *   yuga("2024-05-15", { locale: "es" });
      */
+    /**
+     * Text, a number, a `Date`, `null` and the rest may not be a date. NOTE: Apart from the last
+     * signature for `Array#map`, which gives an index where the options go.
+     */
+    (parsable?: Parsable<Ids> | yuga.Yuga.Invalid): Yuga<Ids> | yuga.Yuga.Invalid;
     <Zone extends string>(
       parsable: Known<Ids> | undefined,
       options: Options<Ids> & { zone?: string extends Zone ? never : Zone | undefined }

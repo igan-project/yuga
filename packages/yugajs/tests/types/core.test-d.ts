@@ -97,13 +97,13 @@ const locale: yuga.Locale = {
 
 // The locales members come from a factory with `format` (it installs `locales`).
 const withFormat = yuga.with(formatAddon);
-const formattedDay = withFormat("2024-05-15 10:20");
+const formattedDay = withFormat();
 const monthsInDate: readonly string[] | undefined = withFormat.en.$months;
 // @ts-expect-error -- Names are strings.
 const notMonths: yuga.Locale["$monthsShort"] = [1];
 
 // `Fields` (declarations/fields.d.ts): an instance is the class, like Day.js's `Dayjs`, both ways.
-const day: Yuga = yuga("2024-05-15 10:20");
+const day: Yuga = yuga();
 const same: yuga.Yuga = day;
 
 // The short getters and the `$` fields are internal: not on instances (`yugajs/declarations/internal` opens them, see `internal.test-d.ts`).
@@ -275,7 +275,7 @@ const compare: boolean[] = [day.isValid(), day.isUTC()];
 // @ts-expect-error -- yugajs/addons/diff.
 day.diff("2024-01-31", "month", true);
 const formatted: string = formattedDay.format("dddd, MMMM Do YYYY");
-const instanceLocale: string | null = formattedDay.localeName;
+const instanceLocale: string = formattedDay.localeName;
 formattedDay.locale("fr");
 // @ts-expect-error -- An instance's `locale` takes a name, `define` registers a locale.
 formattedDay.locale(locale);
@@ -369,7 +369,7 @@ const bounded = yuga.with(bounds)();
 
 type Checks = [
   Assert<Equal<ReturnType<typeof yuga.tz.guess>, string>>,
-  Assert<Equal<ReturnType<Yuga["toTemporal"]>, Temporal.ZonedDateTime | null>>,
+  Assert<Equal<ReturnType<Yuga["toTemporal"]>, Temporal.ZonedDateTime>>,
   Assert<Equal<Parameters<typeof bounded.startOf>[0], yuga.Unit | "isoWeek">>,
 ];
 
@@ -448,7 +448,7 @@ type MoreDay = ReturnType<typeof more>;
 type QuietDay = ReturnType<typeof quiet>;
 const inMore: MoreDay[] = [more()];
 const inFewer: Day[] = [more(), quiet(), fewer()];
-const inQuiet: QuietDay[] = [quiet(), quiet.utc(), quiet("2024-05-15").add(1, "day")];
+const inQuiet: QuietDay[] = [quiet(), quiet.utc(), quiet().add(1, "day")];
 export const brands: [Day[], MoreDay[], QuietDay[], Yuga[]] = [
   inFewer,
   inMore,
@@ -464,9 +464,6 @@ export const addMember: MoreDay = fewer();
 export const addQuiet: QuietDay = fewer();
 // @ts-expect-error -- the other way too.
 export const addQuietBack: MoreDay = quiet();
-// @ts-expect-error -- a valid instance of a factory with fewer addons.
-export const validFewer: yuga.Yuga.Valid<"format" | "lenientParse"> =
-  fewer() as yuga.Yuga.Valid<"format">;
 // @ts-expect-error -- factories follow the instances.
 export const factoryFewer: yuga.Factory<"format" | "isLeapYear"> = fewer;
 export const factoryMore: yuga.Factory<"format"> = more;
@@ -540,20 +537,16 @@ export {
   yugaClass,
 };
 
-// `isValid()` narrows: the conversions aren't `null` after it, and are without it (or after a
-// call that returns another instance).
-if (day.isValid()) {
-  const zoned: Temporal.ZonedDateTime = day.toTemporal();
+// A value that may be invalid is checked, a valid one has no `null` for it.
+const readDay = yuga("2024-05-15");
 
-  // @ts-expect-error -- Another instance isn't checked.
-  const moved: Temporal.ZonedDateTime = day.add(1, "day").toTemporal();
+if (readDay.isValid()) {
+  const zoned: Temporal.ZonedDateTime = readDay.add(1, "day").toTemporal();
 
-  void [zoned, moved];
+  void zoned;
 } else {
-  // @ts-expect-error -- `null` when invalid.
-  const unchecked: Temporal.ZonedDateTime = day.toTemporal();
-
-  void unchecked;
+  // @ts-expect-error -- an invalid date has no conversions.
+  void readDay.toTemporal();
 }
 
 // An addon that installs others (`dependencies`) names their ids in its own, so the factory's type
@@ -600,8 +593,8 @@ const many = yuga
   .with(weeks, round, minMax)
   .with(relativeTime, inputs, recurrence, bounds);
 export const manyChained: [number, boolean, number[]] = [
-  many([2024, 4, 15]).add(1, "day").startOf("week").dayOfYear,
-  many("2024-05-15").add(1, "day").isLeapYear(),
+  many().add(1, "day").startOf("week").dayOfYear,
+  many().add(1, "day").isLeapYear(),
   many.recurrence("FREQ=DAILY").all(2)[0]!.add(1, "day").toArray(),
 ];
 // @ts-expect-error -- Not an addon of this factory: `Property 'nope' does not exist on type
@@ -634,9 +627,9 @@ yuga.with(augment).augment({
     root.patchedAnswer = () => 42;
   },
 });
-yuga("2024-05-15").isPatchedWeekend() satisfies boolean;
+yuga().isPatchedWeekend() satisfies boolean;
 yuga.with(inputs).patchedAnswer() satisfies number;
-yuga.with(inputs)([2024]).isPatchedWeekend() satisfies boolean;
+yuga.with(inputs)().isPatchedWeekend() satisfies boolean;
 // @ts-expect-error -- Only what is declared.
 yuga("2024-05-15").isPatchedNever();
 
@@ -671,14 +664,14 @@ test("core types", () => {});
 const combinedA = yuga.with(formatAddon);
 const combinedB = yuga.with(isLeapYear);
 const combined: yuga.Factory<"format" | "isLeapYear"> = combinedA.with(combinedB);
-export const combinedDay: yuga.Yuga<"format" | "isLeapYear"> = combined("2024-05-15");
+export const combinedDay: yuga.Yuga<"format" | "isLeapYear"> = combined();
 void combinedA
-  .with(combinedB, isDST, [relativeTime, { rounding: Math.floor }])("2024-05-15")
+  .with(combinedB, isDST, [relativeTime, { rounding: Math.floor }])()
   .isDST();
-combinedA.with(combinedB)("2024-05-15").format("YYYY");
-combinedA.with(combinedB)("2024-05-15").isLeapYear();
-combinedA(combinedB)("2024-05-15").isLeapYear();
-combinedA(combinedB)("2024-05-15").format("YYYY");
+combinedA.with(combinedB)().format("YYYY");
+combinedA.with(combinedB)().isLeapYear();
+combinedA(combinedB)().isLeapYear();
+combinedA(combinedB)().format("YYYY");
 // @ts-expect-error -- the instance of the one with fewer addons lacks the other's.
 combinedA.with(combinedA)("2024-05-15").isLeapYear();
 // @ts-expect-error -- an addon with a required config alone is not an entry, a factory is.
@@ -687,7 +680,7 @@ void yuga.with(1);
 // A value of a generic type is parsed, never taken for a factory, and a value of an unknown type is
 // no parsable (the same as before factories combined).
 export function generic<T extends Date | string>(value: T) {
-  const fromGeneric: Yuga = yuga(value);
+  const fromGeneric: Yuga | yuga.Yuga.Invalid = yuga(value);
 
   return fromGeneric;
 }
@@ -884,4 +877,102 @@ test("types, core has no addon's field", () => {
   void yuga().monthCode;
   // @ts-expect-error -- an addon's.
   void yuga().businessDaysIntoMonth;
+});
+
+declare const text: string;
+declare const count: number;
+declare const word: string;
+
+test("core types, which results may be invalid", () => {
+  type Valid = yuga.Yuga;
+  type Read = yuga.Yuga | yuga.Yuga.Invalid;
+  const valid = yuga();
+
+  expectTypeOf(yuga()).toEqualTypeOf<Valid>();
+  expectTypeOf(yuga(valid)).toEqualTypeOf<Valid>();
+  expectTypeOf(yuga(Temporal.Now.zonedDateTimeISO())).toEqualTypeOf<Valid>();
+  expectTypeOf(yuga(Temporal.Now.instant())).toEqualTypeOf<Valid>();
+  expectTypeOf(yuga.utc()).toEqualTypeOf<Valid>();
+  expectTypeOf(yuga.utc(valid)).toEqualTypeOf<Valid>();
+  expectTypeOf(yuga.tz(valid, "Asia/Tokyo")).toEqualTypeOf<Valid>();
+  expectTypeOf(yuga(valid, { zone: "Asia/Tokyo" })).toEqualTypeOf<Valid>();
+
+  expectTypeOf(yuga(text)).toEqualTypeOf<Read>();
+  expectTypeOf(yuga("2024-05-15")).toEqualTypeOf<Read>();
+  expectTypeOf(yuga(count)).toEqualTypeOf<Read>();
+  expectTypeOf(yuga(0)).toEqualTypeOf<Read>();
+  expectTypeOf(yuga(new Date())).toEqualTypeOf<Read>();
+  expectTypeOf(yuga(null)).toEqualTypeOf<Read>();
+  expectTypeOf(yuga(<string | undefined>text)).toEqualTypeOf<Read>();
+  expectTypeOf(yuga(yuga(text))).toEqualTypeOf<Read>();
+  expectTypeOf(yuga.utc(text)).toEqualTypeOf<Read>();
+  expectTypeOf(yuga.tz(text)).toEqualTypeOf<Read>();
+  expectTypeOf(yuga.tz(valid, word)).toEqualTypeOf<Read>();
+  expectTypeOf(yuga(valid, { zone: word })).toEqualTypeOf<Read>();
+  expectTypeOf(yuga.unix(0)).toEqualTypeOf<Read>();
+
+  expectTypeOf(valid.add(1, "day")).toEqualTypeOf<Valid>();
+  expectTypeOf(valid.add(count, "day")).toEqualTypeOf<Valid>();
+  expectTypeOf(valid.subtract(1)).toEqualTypeOf<Valid>();
+  expectTypeOf(valid.tz("Asia/Tokyo")).toEqualTypeOf<Valid>();
+  expectTypeOf(valid.utc().local().clone()).toEqualTypeOf<Valid>();
+  expectTypeOf(valid.add(1, word)).toEqualTypeOf<Read>();
+  expectTypeOf(valid.subtract(1, word)).toEqualTypeOf<Read>();
+  expectTypeOf(valid.tz(word)).toEqualTypeOf<Read>();
+  // @ts-expect-error -- not a unit.
+  valid.add(1, "dayz");
+
+  expectTypeOf(valid.toJSON()).toEqualTypeOf<string>();
+  expectTypeOf(valid.offset).toEqualTypeOf<string>();
+  expectTypeOf(valid.timeZoneId).toEqualTypeOf<string>();
+  expectTypeOf(valid.calendarId).toEqualTypeOf<string>();
+  expectTypeOf(valid.localeName).toEqualTypeOf<string>();
+});
+
+test("core types, a value that may be invalid", () => {
+  const read = yuga(text);
+
+  // @ts-expect-error -- it isn't checked.
+  void read.year;
+  // @ts-expect-error -- it isn't checked.
+  read.add(1, "day");
+  // @ts-expect-error -- only an invalid one has it.
+  void read.reason;
+
+  if (read.isValid()) expectTypeOf(read).toEqualTypeOf<yuga.Yuga>();
+  else {
+    expectTypeOf(read).toEqualTypeOf<yuga.Yuga.Invalid>();
+    expectTypeOf(read.reason).toEqualTypeOf<
+      "unreadable" | "out-of-range" | "unknown-zone" | "unknown-calendar"
+    >();
+    // @ts-expect-error -- read only.
+    read.reason = "unreadable";
+  }
+
+  expectTypeOf(read.or(yuga())).toEqualTypeOf<yuga.Yuga>();
+  expectTypeOf(read.or(null)).toEqualTypeOf<yuga.Yuga | null>();
+  expectTypeOf(yuga().or(null)).toEqualTypeOf<yuga.Yuga | null>();
+  // @ts-expect-error -- the fallback is valid or `null`.
+  read.or(read);
+  // @ts-expect-error -- the fallback is a date.
+  read.or(text);
+  // @ts-expect-error -- not checked.
+  const unchecked: yuga.Yuga = read;
+  void unchecked;
+});
+
+test("core types, a factory's types", () => {
+  const dates = yuga.with(formatAddon);
+  type Dates = yuga.Of<typeof dates>;
+  const read: Dates["Yuga"] | yuga.Yuga.Invalid = dates(text);
+  const date: Dates["Yuga"] = read.or(dates());
+
+  date.format("YYYY");
+  // NOTE: A plain date takes a factory's, not the other way.
+  const plain: yuga.Yuga = date;
+  // @ts-expect-error -- no `format`.
+  const more: Dates["Yuga"] = plain;
+  expectTypeOf<Dates["Duration"]>().toBeNever();
+  expectTypeOf<yuga.Of<typeof yuga>["Recurrence"]>().toBeNever();
+  void more;
 });
