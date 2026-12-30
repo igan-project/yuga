@@ -33,7 +33,7 @@ export const localized: string[] = [
 
 // @ts-expect-error not a style of `Intl.DurationFormat`
 other.toLocaleString(undefined, { style: "full" });
-// @ts-expect-error the locale is the duration's (`duration.locale("fr")`)
+// NOTE: A locale can be asked for, `Temporal.Duration`'s arguments.
 other.toLocaleString("fr");
 
 export const formatted: string[] = [
@@ -130,10 +130,9 @@ other.format("h:mm", { trim: "first mid" });
 // @ts-expect-error not a word
 other.format("h:mm", { trim: ["large", "mdi"] });
 
-// A factory with the duration addon only has no `toLocaleString` with options, and the options of
-// `format` are the moment-duration-format's only with this addon.
+// A factory with the duration addon only has `Temporal`'s `toLocaleString`, the options of `format`
+// are the moment-duration-format's only with this addon.
 const plain = yuga.with(duration);
-// @ts-expect-error -- `toLocaleString` with options is this addon's.
 plain.duration(1).toLocaleString(undefined, { style: "long" });
 // @ts-expect-error -- `precision` is this addon's.
 plain.duration(1).format("h", 2);
