@@ -9,6 +9,7 @@ import { duration } from "@/addons/duration/index.js";
 import { setters } from "@/addons/setters/index.js";
 import { conversions } from "@/addons/conversions/index.js";
 import { chronology } from "@/addons/chronology/index.js";
+import { customChronology } from "@/addons/custom-chronology/index.js";
 import dayjs from "dayjs";
 import dayjsDuration from "dayjs/plugin/duration.js";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime.js";
@@ -2452,6 +2453,7 @@ describe("Invalid durations", () => {
 });
 
 const differences = valid(core.with(duration, chronology, conversions));
+const custom = valid(core.with(chronology, customChronology, duration));
 const zonedOf = (text: string) => Temporal.ZonedDateTime.from(text);
 const temporalUnits = [
   "year",
@@ -2607,10 +2609,7 @@ describe("until and since", () => {
       }
   });
 
-  it("should count only days and shorter in a calendar Temporal hasn't", async () => {
-    const { customChronology } = await import("@/addons/custom-chronology/index.js");
-    const custom = valid(core.with(chronology, customChronology, duration));
-
+  it("should count only days and shorter in a calendar Temporal hasn't", () => {
     custom.define({
       calendars: {
         "until-calendar": {
