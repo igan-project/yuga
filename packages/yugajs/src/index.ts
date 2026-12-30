@@ -649,8 +649,13 @@ export class Yuga {
     // a number: out of range. Every method passes it on.
     return this.$v
       ? null
-      : <yuga.Yuga.Reason>["", "unreadable", "unknown-zone", "unknown-calendar"][-this.$n] ||
-          "out-of-range";
+      : this.$n === -1
+        ? "unreadable"
+        : this.$n === -2
+          ? "unknown-zone"
+          : this.$n === -3
+            ? "unknown-calendar"
+            : "out-of-range";
   }
 
   /**
