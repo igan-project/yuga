@@ -508,6 +508,11 @@ declare module "yugajs" {
            * @example
            *   yuga("2024-01-01").or(null)?.until(yuga(), { largestUnit: "year" }).toISOString();
            *
+           *   NOTE: With a `largestUnit` below a second, the text, `toTemporal()` and `as()` are
+           *   Temporal's, the `milliseconds` getter is the total modulo 1000, as in every duration.
+           *   At the very ends of the range of dates, `a.add(a.until(b))` can be invalid, or a
+           *   millisecond short of `b`.
+           *
            * @param other - A date or a `Temporal.ZonedDateTime` has its own time zone and calendar.
            *   Anything else (`yuga()` reads it) is a moment, counted in this date's, and a
            *   `Temporal.ZonedDateTime` in the ISO calendar is counted in this date's calendar.
@@ -525,7 +530,9 @@ declare module "yugajs" {
            * `until`, with the calendar units counted from this date.
            *
            * @example
-           *   yuga().since(yuga().subtract(90, "minute")).toISOString(); // "PT1H30M"
+           *   const now = yuga();
+           *
+           *   now.or(null)?.since(now.subtract(90, "minute")).toISOString(); // "PT1H30M"
            */
           since<
             const T extends yugaType.Parsable<Ids>,
@@ -655,13 +662,17 @@ const lengthOf = (unit: string, factory: yugaType.Factory): number => {
   return short ? lengths[short]! : NaN;
 };
 
+// NOTE: The whole `size`s of an amount, exact: the quotient of a long one (nanoseconds of centuries)
+// can round up to the next whole number.
+const whole = (value: number, size: number): number => Math.round((value - (value % size)) / size);
+
 // NOTE: Milliseconds, microseconds and nanoseconds as milliseconds and the nanoseconds left (`ns`).
 const split = (ms: number, us: number, ns: number): Parts => {
   const rest = (us % 1e3) * 1e3 + (ns % 1e6);
-  const whole = ms + Math.trunc(us / 1e3) + Math.trunc(ns / 1e6) + Math.trunc(rest / 1e6);
+  const total = ms + whole(us, 1e3) + whole(ns, 1e6) + Math.trunc(rest / 1e6);
   const left = rest % 1e6;
 
-  return left ? { ms: whole, ns: left } : { ms: whole };
+  return left ? { ms: total, ns: left } : { ms: total };
 };
 
 // NOTE: Whole milliseconds and nanoseconds as `split`'s, both of one sign.

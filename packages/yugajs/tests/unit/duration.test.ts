@@ -2590,6 +2590,25 @@ describe("until and since", () => {
     for (const largestUnit of temporalUnits) checkDifference(first, last, { largestUnit });
   });
 
+  it("should keep every millisecond of centuries in nanoseconds", () => {
+    const start = "1970-01-01T00:00Z[UTC]";
+
+    for (const [seconds, nanoseconds] of [
+      [8993732204n, 890999808n],
+      [9007199254n, 999999999n],
+      [315537897599n, 999999999n],
+      [1n, 999999n],
+    ]) {
+      const end = new Temporal.ZonedDateTime(
+        seconds! * 1_000_000_000n + nanoseconds!,
+        "UTC"
+      ).toString();
+
+      for (const largestUnit of ["nanosecond", "microsecond", "millisecond"])
+        checkDifference(start, end, { largestUnit });
+    }
+  });
+
   it("should count in the calendar of the date", () => {
     for (const calendar of ["hebrew", "chinese", "japanese", "islamic-umalqura", "gregory"])
       for (const largestUnit of ["year", "month", "day"]) {
