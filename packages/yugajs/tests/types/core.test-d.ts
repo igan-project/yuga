@@ -998,3 +998,11 @@ test("types, an app types its own functions with the names of values that may be
 
   if (checked) ordered.isBefore(checked);
 });
+
+// NOTE: A method with a `string` unit overload takes an override with the one signature it had
+// before (#733), and so do `subtract`, `tz` and the rest.
+defineAddon((_, { prototype }) => {
+  prototype.add = function (this: Yuga, value: number, unit?: yuga.Unit): Yuga {
+    return value === 0 && unit === undefined ? this : this.clone();
+  };
+});
