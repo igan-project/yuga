@@ -107,6 +107,33 @@ alarm.in("Asia/Jerusalem").toString(); // "2024-05-10T07:00:00+03:00[Asia/Jerusa
 
 Text with an offset or a zone is read as the clock it shows, text with a `Z` is a moment and no plain value. Comparing a plain value with a date of `yuga()` is a type error: `yuga.plainDate(date)` takes its date in its own zone. `<` and `>` compare to the microsecond (from about 1690 to 2250, further out close clocks are equal), for exact nanoseconds use `isBefore` and `isAfter` (`bounds` addon); ordinary dates compare whole milliseconds. `set` comes with `setters`, `until` and `since` with `duration`, and other calendars with `chronology`.
 
+## Times that happen twice, or not at all
+
+Clocks that spring forward skip a time, clocks that fall back repeat one. Reading takes `Temporal`'s `"compatible"` choice: a skipped time moves forward, a repeated one is the earlier. `yugajs/addons/disambiguation` adds the choice to the options: `"compatible"`, `"earlier"`, `"later"` or `"reject"`, which gives an invalid date whose `reason` is `"skipped-time"` or `"repeated-time"`.
+
+```ts
+import { yuga as base } from "yugajs";
+import { disambiguation } from "yugajs/addons/disambiguation";
+
+const yuga = base.with(disambiguation);
+const zone = "America/New_York";
+
+// The times a booking form can offer for a typed one: one, two, or none.
+const timesOf = (typed: string) => {
+  const date = yuga(typed, { zone, disambiguation: "reject" });
+
+  if (date.isValid()) return [date];
+  if (date.reason !== "repeated-time") return []; // "skipped-time", or unreadable text
+
+  return (["earlier", "later"] as const)
+    .map((choice) => yuga(typed, { zone, disambiguation: choice }))
+    .filter((found) => found.isValid());
+};
+
+timesOf("2026-11-01 01:30").map((date) => date.toISOString(true)); // ["2026-11-01T01:30:00.000-04:00", "2026-11-01T01:30:00.000-05:00"]
+timesOf("2026-03-08 02:30"); // []
+```
+
 ## Calendar files from Outlook
 
 Outlook and Exchange name time zones as Windows does (`TZID=Pacific Standard Time`), which `Temporal` doesn't know: such a rule is invalid, its `reason` `"unknown-zone"`. The names are a pack of their own, from CLDR, only apps that import it pay for it (about 1.5 kB of brotli):

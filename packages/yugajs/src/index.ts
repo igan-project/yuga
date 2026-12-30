@@ -213,7 +213,9 @@ const initializeFrom = (instance: Writable, config: yuga.Config): void => {
 
   // NOTE: The fields are assigned in the same order everywhere, instances share a single shape. An
   // unknown time zone (`""`, see `zoneIdOf`) is an invalid instance in the default one.
-  instance.$e = zone === "" ? NaN : $.parse(config, zone);
+  // NOTE: `choose` reads the options of `yugajs/addons/disambiguation`, `undefined` without
+  // them. A hook of its own: wrapping `parse` would cost numbers, dates and now their fast path.
+  instance.$e = zone === "" ? NaN : ($.choose?.(config, zone) ?? $.parse(config, zone));
   // NOTE: The nanoseconds past the milliseconds (0 to 999,999): an instance's, a
   // `Temporal.ZonedDateTime`'s or `Instant`'s, or the digits 4 to 9 of the fraction of the time of a
   // date and time string. None for anything else, a string read by a format, or an invalid date.
@@ -1665,6 +1667,9 @@ declare namespace yuga {
      * The date and time in a locale's words, in the instance's time zone and calendar, the same as
      * `Temporal.ZonedDateTime#toLocaleString` (`"5/15/2024, 6:00:00 AM EDT"`), "Invalid Date" when
      * invalid. A locale or options that are refused (`timeZone`) give the text of `toString()`.
+     * With core alone in Node.js it is `Temporal`'s, whose patterns differ from
+     * `Intl.DateTimeFormat`'s in some locales (with the `locales` addon, options of a field, a
+     * style, an hour cycle or an era write `Intl`'s).
      *
      * @example
      *   yuga().toLocaleString("he-IL", { dateStyle: "full" });
@@ -1703,9 +1708,17 @@ declare namespace yuga {
      * Why a date is invalid: `"unknown-zone"` for an unknown time zone, `"unknown-calendar"` for
      * text or a `Temporal` value in a calendar that isn't read, `"unreadable"` for text or a value
      * that can't be read (a year past the range of dates too), `"out-of-range"` for a number or a
-     * `Date` (`NaN` too) or a result past the range of dates.
+     * `Date` (`NaN` too) or a result past the range of dates, `"skipped-time"` and
+     * `"repeated-time"` for a wall clock that `disambiguation: "reject"` of
+     * `yugajs/addons/disambiguation` refuses.
      */
-    export type Reason = "unreadable" | "out-of-range" | "unknown-zone" | "unknown-calendar";
+    export type Reason =
+      | "unreadable"
+      | "out-of-range"
+      | "unknown-zone"
+      | "unknown-calendar"
+      | "skipped-time"
+      | "repeated-time";
 
     /**
      * A date that can't be used until it's checked: `yuga(text)` gives a `Yuga | Yuga.Invalid`.
@@ -1837,6 +1850,14 @@ declare namespace yuga {
   }
 
   /**
+   * What the options of a valid reading can't have: `disambiguation: "reject"` of
+   * `yugajs/addons/disambiguation` refuses a `Temporal.PlainDateTime` too.
+   */
+  export type Sure<Ids extends string> = "disambiguation" extends keyof Options<Ids>
+    ? { disambiguation?: "compatible" | "earlier" | "later" | undefined }
+    : object;
+
+  /**
    * The options of `yuga(parsable, options)` of a factory with the addons `Ids`: the fields of
    * `Config` but the parsable, plus the ones each addon adds (their `Options` kind: `locale`,
    * `format` and `strict` are theirs, without the addon they do nothing).
@@ -1911,7 +1932,7 @@ declare namespace yuga {
     (parsable?: yuga.Readable<Ids>): yuga.Yuga.Unchecked<Ids>;
     <Zone extends string>(
       parsable: Known<Ids> | undefined,
-      options: Options<Ids> & { zone?: string extends Zone ? never : Zone | undefined }
+      options: Options<Ids> & { zone?: string extends Zone ? never : Zone | undefined } & Sure<Ids>
     ): Yuga<Ids>;
     /**
      * Text, a number, a `Date`, `null` and the rest may not be a date.

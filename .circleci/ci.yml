@@ -384,9 +384,10 @@ jobs:
       - run:
           name: Size Map 📦
           # NOTE: The same tsdown config as the published build, with a source map in a separate folder.
+          # `NODE_ENV` as an app's bundler sets it, the size test does too: checks of development are dropped.
           # Before the tests: the reporter puts the size in the banner and `summary` it writes.
           working_directory: packages/yugajs
-          command: pnpm tsdown --sourcemap -d .size && pnpm vitest-report size .size/index.js --out site --fold tokens,tokenIndexes
+          command: pnpm tsdown --sourcemap -d .size --env.NODE_ENV=production && pnpm vitest-report size .size/index.js --out site --fold tokens,tokenIndexes
       - run:
           name: Test Report 🧾
           # NOTE: `|| true` so failing tests are still published, the test and `build` jobs gate the
