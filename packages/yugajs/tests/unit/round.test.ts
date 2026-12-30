@@ -708,9 +708,9 @@ describe("Rounding the end of a unit", () => {
 
 describe("Reasons of round (#733)", () => {
   it("should say why a date is invalid", async () => {
-    const { round } = await import("@/addons/round/index.js");
-    const { yuga: core } = await import("@/index.js");
-    const factory = valid(core.with(round));
+    const { round: addon } = await import("@/addons/round/index.js");
+    const { yuga: plain } = await import("@/index.js");
+    const factory = valid(plain.with(addon));
 
     for (const [made, reason] of <const>[
       [factory().round(<never>"nope"), "out-of-range"],

@@ -1381,9 +1381,9 @@ describe("A holidays function at the end of the range of dates", () => {
 
 describe("Reasons of business-days (#733)", () => {
   it("should say why a date is invalid", async () => {
-    const { businessDays } = await import("@/addons/business-days/index.js");
-    const { yuga: core } = await import("@/index.js");
-    const factory = valid(core.with(businessDays));
+    const { businessDays: addon } = await import("@/addons/business-days/index.js");
+    const { yuga: plain } = await import("@/index.js");
+    const factory = valid(plain.with(addon));
 
     for (const [made, reason] of <const>[
       [factory().businessAdd(1e12), "out-of-range"],

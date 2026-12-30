@@ -829,9 +829,9 @@ describe("The year -000000", () => {
 
 describe("Reasons of custom-parse-format (#733)", () => {
   it("should say why a date is invalid", async () => {
-    const { customParseFormat } = await import("@/addons/custom-parse-format/index.js");
-    const { yuga: core } = await import("@/index.js");
-    const factory = valid(core.with(customParseFormat));
+    const { customParseFormat: addon } = await import("@/addons/custom-parse-format/index.js");
+    const { yuga: fresh } = await import("@/index.js");
+    const factory = valid(fresh.with(addon));
 
     for (const [made, reason] of <const>[
       [factory("nope", "YYYY"), "unreadable"],

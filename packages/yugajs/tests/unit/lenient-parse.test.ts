@@ -92,9 +92,9 @@ describe("The lenientParse addon", () => {
 
 describe("Reasons of lenient-parse (#733)", () => {
   it("should say why a date is invalid", async () => {
-    const { lenientParse } = await import("@/addons/lenient-parse/index.js");
-    const { yuga: core } = await import("@/index.js");
-    const factory = valid(core.with(lenientParse));
+    const { lenientParse: addon } = await import("@/addons/lenient-parse/index.js");
+    const { yuga: plain } = await import("@/index.js");
+    const factory = valid(plain.with(addon));
 
     for (const [made, reason] of <const>[[factory("garbage"), "unreadable"]])
       expect(Reflect.get(made, "reason")).toBe(reason);

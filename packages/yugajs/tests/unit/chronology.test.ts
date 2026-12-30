@@ -2849,9 +2849,9 @@ describe("The fields in every calendar", () => {
 
 describe("Reasons of chronology (#733)", () => {
   it("should say why a date is invalid", async () => {
-    const { chronology } = await import("@/addons/chronology/index.js");
-    const { yuga: core } = await import("@/index.js");
-    const factory = valid(core.with(chronology));
+    const { chronology: addon } = await import("@/addons/chronology/index.js");
+    const { yuga: plain } = await import("@/index.js");
+    const factory = valid(plain.with(addon));
 
     for (const [made, reason] of <const>[
       [factory("nope").chronology("hebrew"), "unreadable"],

@@ -203,9 +203,9 @@ describe("iso fractions", () => {
 
 describe("Reasons of iso (#733)", () => {
   it("should say why a date is invalid", async () => {
-    const { iso } = await import("@/addons/iso/index.js");
-    const { yuga: core } = await import("@/index.js");
-    const factory = valid(core.with(iso));
+    const { iso: addon } = await import("@/addons/iso/index.js");
+    const { yuga: plain } = await import("@/index.js");
+    const factory = valid(plain.with(addon));
 
     for (const [made, reason] of <const>[
       [factory("2024-01-01T00:00[No/Zone]"), "unknown-zone"],

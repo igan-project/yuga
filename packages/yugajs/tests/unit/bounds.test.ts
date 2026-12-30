@@ -231,9 +231,9 @@ describe("The end of a unit", () => {
 
 describe("Reasons of bounds (#733)", () => {
   it("should say why a date is invalid", async () => {
-    const { bounds } = await import("@/addons/bounds/index.js");
-    const { yuga: core } = await import("@/index.js");
-    const factory = valid(core.with(bounds));
+    const { bounds: addon } = await import("@/addons/bounds/index.js");
+    const { yuga: plain } = await import("@/index.js");
+    const factory = valid(plain.with(addon));
 
     for (const [made, reason] of <const>[
       [factory("nope").startOf("day"), "unreadable"],

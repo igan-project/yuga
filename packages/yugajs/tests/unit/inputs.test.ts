@@ -846,9 +846,9 @@ describe("half nanoseconds added to dates", () => {
 
 describe("Reasons of inputs (#733)", () => {
   it("should say why a date is invalid", async () => {
-    const { inputs } = await import("@/addons/inputs/index.js");
-    const { yuga: core } = await import("@/index.js");
-    const factory = valid(core.with(inputs));
+    const { inputs: addon } = await import("@/addons/inputs/index.js");
+    const { yuga: plain } = await import("@/index.js");
+    const factory = valid(plain.with(addon));
 
     for (const [made, reason] of <const>[
       [factory([Number.NaN]), "unreadable"],

@@ -756,9 +756,9 @@ it.runIf(typeof window === "undefined")(
 
 describe("Reasons of setters (#733)", () => {
   it("should say why a date is invalid", async () => {
-    const { setters } = await import("@/addons/setters/index.js");
-    const { yuga: core } = await import("@/index.js");
-    const factory = valid(core.with(setters));
+    const { setters: addon } = await import("@/addons/setters/index.js");
+    const { yuga: plain } = await import("@/index.js");
+    const factory = valid(plain.with(addon));
 
     for (const [made, reason] of <const>[
       [factory().set("day", 40, { overflow: "reject" }), "out-of-range"],

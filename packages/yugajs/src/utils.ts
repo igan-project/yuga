@@ -184,7 +184,9 @@ export const createUtils = (settings: Settings): yuga.Utils => {
       // hook, so installing one keeps the fast path of numbers, dates and now.
       if (typeof parsable !== "object" || parsable === null || parsable instanceof Date) {
         // NOTE: `??`, an unknown time zone (`""`) of an annotation is kept.
-        return utc ? "UTC" : ((typeof parsable === "string" ? this.zoneOf?.(config) : null) ?? settings.z);
+        return utc
+          ? "UTC"
+          : ((typeof parsable === "string" ? this.zoneOf?.(config) : null) ?? settings.z);
       }
       if (isYuga(parsable)) return parsable.$z;
       if (parsable instanceof Temporal.ZonedDateTime) {
