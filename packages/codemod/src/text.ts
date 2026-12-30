@@ -429,7 +429,7 @@ export const rewriteText = (context: TextContext): void => {
       if (!dated(path, value.expression)) {
         return;
       }
-      const element = (path.parent.node as Loose).name;
+      const element: Loose = path.parent.node.name;
       // NOTE: The attribute of `<time>`, a component's prop of the name may be anything.
       if (name.name === "dateTime" && /^[a-z]/.test(element.name ?? "")) {
         written(path, value, "expression", value.expression);

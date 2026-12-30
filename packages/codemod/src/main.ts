@@ -330,7 +330,7 @@ const summarize = (log: string): string[] => {
 };
 
 const uncheckedNote =
-  "Check the text of dates in these files: a template, String(), toString() or JSON.stringify writes a value the codemod couldn't tell, and a date there is now its local time and zone, not Day.js's UTC (see the README):";
+  "Check the text of dates in these files: the codemod couldn't tell where each goes, and as text or JSON it is now the local time with its zone, not Day.js's UTC (see the README):";
 
 const isGenerated = (file: string): boolean => {
   const [source] = sourcesOf([file]);

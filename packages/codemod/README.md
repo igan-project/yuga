@@ -220,9 +220,11 @@ A value is rewritten when it is a date in every case the file shows:
 - A variable: all that is assigned to it is a date, wherever in the file. One declared without a
   value, or a parameter with a date by default, may be something else, so its text gets a TODO.
 - A ternary, `||`, `??`, `&&`, a comma, `await`, `as`, `!`: every value it can give is a date.
-- An element of a list typed `Dayjs[]` or `Array<Dayjs>`, or written in place (`[a, b].map(…)`): by
-  index, `for…of`, the callbacks of `map`, `forEach`, `filter` and the like, or destructuring. An
-  element taken by index or destructuring may be missing, so its text gets a TODO.
+- An element of a list typed `Dayjs[]`, `Array<Dayjs>` or as a tuple, or written in place
+  (`[a, b].map(…)`): by index, `for…of`, the callbacks of `map`, `forEach`, `filter` and the like, or
+  destructuring. An element taken by index or destructuring may be missing, so its text gets a TODO.
+- An element of a list written without a type (`const all = [dayjs()]`), when all that is put into it
+  is a date and it gets no other name and goes to no function that may change it.
 - A function of the file, typed to return `Dayjs` or returning only dates.
 - A value destructured out of one that is typed (`({ at }: Props)`, `const { rows } = props`, the props
   of a `React.FC<Props>`): the types are read in the file and in the run's modules it imports them
@@ -231,13 +233,16 @@ A value is rewritten when it is a date in every case the file shows:
   a type whose setter is passed on may be anything, so its text gets a TODO.
 - A copy of a list: `[...list]`, `slice()`, `Array.from(list)`.
 
-A value that is a date in some cases only, such as `x || dayjs()` or a variable also set to a text,
-keeps its call and gets a TODO.
+A value that is a date in some cases only, such as `x || dayjs()`, `dayjs.max(list)` or a variable
+also set to a text, keeps its call and gets a TODO.
 
-A date can also be written from a value the codemod can't tell: a template, `String()`, `toString()`
-or `JSON.stringify` of an object built elsewhere, a response or a stored state. The summary names each
-file of dates that does so once, with no TODO per place: check the text of dates there. Such a date is
-now yugajs's text, which `new Date` doesn't read, and a server or a database column that takes only
+`textContent`, `innerText`, `innerHTML`, `outerHTML`, `"".concat()` and `<time dateTime={…}>` are
+rewritten as a template literal is.
+
+Elsewhere the codemod can't tell whether a date becomes text: a template or `JSON.stringify` of a
+value it doesn't know, or a date handed to another function (`res.json({ at })`,
+`localStorage.setItem`), to a JSX attribute or to a property. The summary names each such file once,
+with no TODO per place: check the text of dates there. Such a date is now yugajs's text, which `new Date` doesn't read, and a server or a database column that takes only
 UTC (`Z`) refuses. To keep the old JSON everywhere, call `toISOString()` where the object is built, or
 give `JSON.stringify` a replacer:
 
@@ -281,11 +286,13 @@ ones need no check.
 - Check the code it didn't flag too. It reads patterns, not types: a method is flagged when the chain
   starts at `dayjs` or on a date your types name, so `d.toString()` or `d.tz()` on another variable
   isn't, and its text stays yugajs's.
-- Not followed, with no TODO on the place: what a function of another file or a method returns, a
-  property that isn't typed (`const o = { at: dayjs() }`), a list kept in a variable without a type
-  (`const all = [dayjs()]`), the result of `map`, a `Map`, a `Set` or a `Record`, a custom hook, what
-  `.then` and generators hand over, rest parameters, and a list made into text as a whole
-  (`all.join()`, `String(all)`). The summary names the file when such a value is written as text.
+- Not followed: what a function of another file or a method returns, a property that isn't typed, the
+  result of `map`, a `Map`, a `Set` or a `Record`, a custom hook, what `.then` and generators hand
+  over, and rest parameters. The summary names a file that writes such a value in a template,
+  `String()`, `toString()`, `toJSON()`, `toLocaleString()` or `JSON.stringify`, not one that only
+  hands it on.
+- Not named either: a date in an object that is returned, exported or kept in a variable and handed on
+  later (`const o = { at: dayjs() }; res.json(o)`).
 - A `Dayjs` type is followed through modules of the run that re-export or alias it. Not through
   `import("./date").Dayjs`, a generic type built from it (`Box<Dayjs>`), or, with plain jscodeshift, a
   module it converted first.
