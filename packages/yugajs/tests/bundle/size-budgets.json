@@ -1,5 +1,5 @@
 {
-  "index": 6900,
+  "index": 6950,
   "addons/advanced-format": 610,
   "addons/augment": 640,
   "addons/bounds": 1400,
@@ -12,7 +12,7 @@
   "addons/custom-parse-format": 2400,
   "addons/day-of-year": 750,
   "addons/diff": 900,
-  "addons/duration": 6800,
+  "addons/duration": 7050,
   "addons/duration-format": 3500,
   "addons/format": 1300,
   "addons/get": 520,

@@ -105,7 +105,7 @@ describe("Names the minifier keeps", () => {
         tz utc local isUTC
         year month day dayOfWeek hour minute second millisecond microsecond nanosecond
         quarter daysInMonth offset timeZoneId calendarId localeName
-        toDate toTemporal
+        toDate toTemporal equals
         valueOf toISOString toJSON toString toLocaleString`
         .split(/\s+/)
         .toSorted()

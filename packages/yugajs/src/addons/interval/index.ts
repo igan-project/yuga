@@ -594,8 +594,8 @@ const lengths: Parts = {
  * `yuga.duration`, a number is milliseconds), `undefined` when unreadable or missing and `null` for
  * a duration out of range.
  *
- * NOTE: A duration is kept as is, `yuga.duration(duration)` would rebalance it from its
- * milliseconds, and so would `yuga.duration(number)` (a month would be 30.4 days).
+ * NOTE: A duration is kept as is, `yuga.duration(number)` would rebalance it from its milliseconds
+ * (a month would be 30.4 days).
  */
 const partsOf = (
   value: yugaType.Duration.Readable<Id> | undefined,

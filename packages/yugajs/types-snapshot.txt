@@ -385,6 +385,30 @@ import "yugajs/addons/locales";
 import "yugajs/addons/setters";
 import { Addon, yuga as yuga$1 } from "yugajs";
 import { RelativeTimeNumeric } from "../../relative-words.js";
+type Increments<U> = U extends "hour" | "hours" ? 1 | 2 | 3 | 4 | 6 | 8 | 12 : U extends "minute" | "second" | "minutes" | "seconds" ? 1 | 2 | 3 | 4 | 5 | 6 | 10 | 12 | 15 | 20 | 30 : U extends "year" | "month" | "week" | "day" | "years" | "months" | "weeks" | "days" ? number : 1 | 2 | 4 | 5 | 8 | 10 | 20 | 25 | 40 | 50 | 100 | 125 | 200 | 250 | 500;
+type Option<O, K extends string> = K extends keyof O ? O[K] : undefined;
+type Wide<V> = V extends string ? (string extends V ? V : never) : never;
+type BelowOne = "0" | `-${string}` | `0.${string}`;
+type CheckedOptions<O> = {
+    largestUnit?: yuga$1.DifferenceUnit | "auto" | Wide<Option<O, "largestUnit">> | undefined;
+    smallestUnit?: yuga$1.DifferenceUnit | Wide<Option<O, "smallestUnit">> | undefined;
+    roundingMode?: yuga$1.DifferenceRoundingMode | Wide<Option<O, "roundingMode">> | undefined;
+    roundingIncrement?: 1 | 2 | 4 | (number extends Option<O, "roundingIncrement"> ? number : `${Option<O, "roundingIncrement"> & number}` extends BelowOne ? never : string extends Option<O, "smallestUnit"> ? number : Increments<Option<O, "smallestUnit">>) | undefined;
+} & {
+    [K in Exclude<keyof O, keyof yuga$1.DifferenceOptions>]: never;
+};
+type EveryIncrement<U> = (U extends string | undefined ? (increment: Increments<U>) => void : never) extends ((increment: infer N) => void) ? N : never;
+type Refused<V, U> = V extends number ? `${V}` extends BelowOne ? V : V extends EveryIncrement<U> ? never : V : never;
+type IsWritten<O> = string extends Option<O, "largestUnit"> | Option<O, "smallestUnit"> | Option<O, "roundingMode"> ? false : number extends Option<O, "roundingIncrement"> ? false : [
+    Refused<Option<O, "roundingIncrement">, Option<O, "smallestUnit">>
+] extends [
+    never
+] ? true : false;
+type Difference<T, O, Ids extends string> = [
+    T
+] extends [
+    yuga$1.Yuga | Temporal.ZonedDateTime | Temporal.Instant
+] ? IsWritten<O> extends true ? yuga$1.Duration<Ids> : yuga$1.Duration.Unchecked<Ids> : yuga$1.Duration.Unchecked<Ids>;
 declare module "yugajs" {
     namespace yuga {
         export type DurationUnit = Exclude<yuga.Unit, "q" | "Q" | "quarter" | "quarters" | Capitalize<"quarter" | "quarters"> | Uppercase<"quarter" | "quarters">>;
@@ -397,6 +421,14 @@ declare module "yugajs" {
             withSuffix?: boolean | undefined;
             numeric?: RelativeTimeNumeric | undefined;
             round?: boolean | undefined;
+        }
+        export type DifferenceUnit = `${"year" | "month" | "week" | "day" | "hour" | "minute" | "second" | "millisecond" | "microsecond" | "nanosecond"}${"" | "s"}`;
+        export type DifferenceRoundingMode = "ceil" | "floor" | "expand" | "trunc" | "halfCeil" | "halfFloor" | "halfExpand" | "halfTrunc" | "halfEven";
+        export interface DifferenceOptions {
+            largestUnit?: DifferenceUnit | "auto" | (string & {}) | undefined;
+            smallestUnit?: DifferenceUnit | (string & {}) | undefined;
+            roundingMode?: DifferenceRoundingMode | (string & {}) | undefined;
+            roundingIncrement?: number | undefined;
         }
         export type DurationObject<N extends number = number> = {
             [K in yuga.Unit]?: N | undefined;
@@ -472,6 +504,8 @@ declare module "yugajs" {
                     isDuration(value: unknown): value is yuga.Duration.Unchecked<Ids>;
                 };
                 Yuga: {
+                    until<const T extends yuga$1.Parsable<Ids>, const O extends yuga$1.DifferenceOptions | undefined = {}>(other: T, options?: (O & CheckedOptions<O>) | undefined): Difference<T, O, Ids>;
+                    since<const T extends yuga$1.Parsable<Ids>, const O extends yuga$1.DifferenceOptions | undefined = {}>(other: T, options?: (O & CheckedOptions<O>) | undefined): Difference<T, O, Ids>;
                     add<N extends number = never>(duration: yuga$1.Literal<N> | Duration): yuga$1.Yuga<Ids>;
                     add(duration: number | Duration): yuga$1.Yuga.Unchecked<Ids>;
                     subtract<N extends number = never>(duration: yuga$1.Literal<N> | Duration): yuga$1.Yuga<Ids>;
@@ -2161,6 +2195,7 @@ declare namespace yuga {
         readonly timeZoneId: string;
         readonly calendarId: string;
         readonly localeName: string;
+        equals(that: yuga.Parsable<Ids>): boolean;
         clone(): Yuga<Ids>;
         add<N extends number | bigint>(value: Literal<N>, unit?: Unit): Yuga<Ids>;
         add(value: number | bigint, unit?: Unit): yuga.Yuga.Unchecked<Ids>;
