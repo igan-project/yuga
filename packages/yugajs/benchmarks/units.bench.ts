@@ -287,7 +287,7 @@ describe("Units", () => {
       return compare({
         yugajs: () => yugaTransition.set("hour", 2),
         luxon: () => luxonTransition.set({ hour: 2 }),
-        temporal: () => temporalTransition!.with({ hour: 2 }),
+        temporal: () => temporalTransition.with({ hour: 2 }),
       });
     })()
   );

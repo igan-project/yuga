@@ -790,7 +790,7 @@ describe("an object, its duration and the end of an interval of it", () => {
 
     // NOTE: The calendar parts keep the wall clock, the rest is absolute time.
     const moved = start.add(calendar);
-    const expected = moved.toInstant()!.epochNanoseconds + exact;
+    const expected = moved.toInstant().epochNanoseconds + exact;
     const span = nano.duration(values);
 
     for (const end of [
@@ -799,7 +799,7 @@ describe("an object, its duration and the end of an interval of it", () => {
       nano.interval({ start, duration: span }).end,
       nano.interval({ start, duration: values }).end,
     ])
-      expect(end.toInstant()!.epochNanoseconds).toBe(expected);
+      expect(end.toInstant().epochNanoseconds).toBe(expected);
   });
 
   it("should not lose a fraction of a millisecond, a microsecond or a nanosecond", () => {
@@ -813,7 +813,7 @@ describe("an object, its duration and the end of an interval of it", () => {
       [{ months: 1.5, ns: 1 }, 3_974_400_000_000_001n],
       [{ seconds: 1, nanoseconds: 5 }, 1_000_000_005n],
     ]) {
-      expect(start.add(values).toInstant()!.epochNanoseconds).toBe(nanoseconds);
+      expect(start.add(values).toInstant().epochNanoseconds).toBe(nanoseconds);
     }
 
     expect(start.add({ days: 0, ns: 0 })).toBe(start);

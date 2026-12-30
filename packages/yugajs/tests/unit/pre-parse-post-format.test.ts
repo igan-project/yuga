@@ -54,7 +54,7 @@ describe("preParsePostFormat", () => {
   });
 
   it("should read the nanoseconds of what preparse returns", () => {
-    const read = (input: string) => yuga(input, { locale: "xx" }).toTemporal()!.epochNanoseconds;
+    const read = (input: string) => yuga(input, { locale: "xx" }).toTemporal().epochNanoseconds;
     const nanoseconds = Temporal.Instant.from("2024-05-15T10:20:30.123456789Z").epochNanoseconds;
 
     expect(read("٢٠٢٤-٠٥-١٥T١٠:٢٠:٣٠.١٢٣٤٥٦٧٨٩Z")).toBe(nanoseconds);
@@ -70,7 +70,7 @@ describe("preParsePostFormat", () => {
     yuga.define({ locales: { fixed } });
 
     expect(
-      yuga("2024-05-15T10:20:30.123456789Z", { locale: "fixed" }).toTemporal()!.epochNanoseconds
+      yuga("2024-05-15T10:20:30.123456789Z", { locale: "fixed" }).toTemporal().epochNanoseconds
     ).toBe(Temporal.Instant.from("2024-01-01T00:00:00Z").epochNanoseconds);
   });
 

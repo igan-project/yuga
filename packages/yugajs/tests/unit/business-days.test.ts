@@ -15,7 +15,7 @@ import momentBusinessDays from "moment-business-days/index.js?raw";
 import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import * as arb from "./arbitraries.js";
 import { isNode, useSystemZone } from "./helpers.js";
-import { read, valid } from "../shared/valid.js";
+import { read as checked, valid } from "../shared/valid.js";
 
 // NOTE: moment-business-days is a script that `require`s Moment.js (and its `module`). In a browser,
 // the `moment` Vite serves has no `fn` for that `require` to find, so the script is run here with
@@ -32,7 +32,7 @@ const configured = valid(
   base.with([
     businessDays,
     {
-      holidays: ["2024-12-25", read(base.tz("2024-12-26T23:30", "Asia/Tokyo"))],
+      holidays: ["2024-12-25", checked(base.tz("2024-12-26T23:30", "Asia/Tokyo"))],
     },
   ])
 );
@@ -980,7 +980,7 @@ describe("a pack's parent in an older ICU", () => {
           .with(olderBusinessDays)
           .locale("en-KI", [parentPack("ar-EG", "en-KI")]);
 
-        expect(read(factory.utc("2024-03-01")).isBusinessDay()).toBe(false);
+        expect(checked(factory.utc("2024-03-01")).isBusinessDay()).toBe(false);
       });
     } finally {
       if (original) Object.defineProperty(Intl.Locale.prototype, "getWeekInfo", original);

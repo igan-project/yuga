@@ -500,7 +500,7 @@ describe("Month names", () => {
       ["[|]MMM", "short", true],
     ] as const)
       expect(date.format(day ? `D${token}` : token)).toBe(
-        (day ? `${date.day}|` : "") + intl(epoch, date.localeName!, calendar, style, day)
+        (day ? `${date.day}|` : "") + intl(epoch, date.localeName, calendar, style, day)
       );
   });
 

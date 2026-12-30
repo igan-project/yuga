@@ -241,11 +241,11 @@ describe("ISO 8601 and RFC 9557 with yugajs/addons/iso", () => {
     "should read toTemporal().toString() back to the same instance",
     (epoch, zone) => {
       const instance = yuga.tz(epoch, zone);
-      const parsed = yuga(instance.toTemporal()!.toString());
+      const parsed = yuga(instance.toTemporal().toString());
 
       expect(parsed.valueOf()).toBe(instance.valueOf());
       expect(parsed.timeZoneId).toBe(instance.timeZoneId);
-      expect(yuga(yuga(epoch).toTemporal()!.toString()).timeZoneId).toBe(system);
+      expect(yuga(yuga(epoch).toTemporal().toString()).timeZoneId).toBe(system);
     }
   );
 });
@@ -468,7 +468,7 @@ describe("ISO strings of expanded years with annotations", () => {
       hour: 12,
       timeZone: zone,
     }).epochMilliseconds;
-    const parsed = yuga(yuga.tz(epoch, zone).toTemporal()!.toString());
+    const parsed = yuga(yuga.tz(epoch, zone).toTemporal().toString());
 
     expect(+parsed).toBe(epoch);
     expect(parsed.timeZoneId).toBe(zone);

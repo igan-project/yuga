@@ -26,9 +26,9 @@ describe("Calendar systems", () => {
   const jalali = (<ReturnType<typeof dayjs> & { calendar(id: string): ReturnType<typeof dayjs> }>(
     dayjs(date)
   )).calendar("jalali");
-  const temporal = persian.toTemporal()!.withCalendar("persian");
-  const temporalZoned = persianZoned.toTemporal()!.withCalendar("persian");
-  const temporalHebrew = hebrew.toTemporal()!.withCalendar("hebrew");
+  const temporal = persian.toTemporal().withCalendar("persian");
+  const temporalZoned = persianZoned.toTemporal().withCalendar("persian");
+  const temporalHebrew = hebrew.toTemporal().withCalendar("hebrew");
   const systemZone = Temporal.Now.timeZoneId();
   const iso = yuga(date);
 

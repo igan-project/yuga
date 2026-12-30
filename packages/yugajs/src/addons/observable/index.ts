@@ -686,39 +686,36 @@ export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     for (const key of readObservableKeys()) Object.assign(yugaClass.prototype, { [key]: self });
 
-    yuga.every = <typeof yuga.every>(
-      ((unit: Parameters<typeof yuga.every>[0], options?: yugaType.EveryOptions) => {
-        const { zone, immediate, signal } = options ?? {};
-        const origin = <yugaType.Yuga>(zone == null ? yuga() : yuga.tz(Date.now(), zone));
-        const now = () => yugaClass.create(Date.now(), origin.$z, origin.$l, origin.$k);
-        const source = makeSource<yugaType.Yuga<Id>>(
-          () => {
-            if (!origin.isValid() || !units.has(unit)) return null;
+    yuga.every = (unit: Parameters<typeof yuga.every>[0], options?: yugaType.EveryOptions) => {
+      const { zone, immediate, signal } = options ?? {};
+      const origin = <yugaType.Yuga>(zone == null ? yuga() : yuga.tz(Date.now(), zone));
+      const now = () => yugaClass.create(Date.now(), origin.$z, origin.$l, origin.$k);
+      const source = makeSource<yugaType.Yuga<Id>>(
+        () => {
+          if (!origin.isValid() || !units.has(unit)) return null;
 
-            const time = now();
-            const epoch = time.valueOf();
-            // NOTE: The first instant after the unit of the time, not a unit later floored: in the 30
-            // minutes repeated on Lord Howe, an hour later is still in the same hour.
-            let at = time.endOf(unit).valueOf() + 1;
+          const time = now();
+          const epoch = time.valueOf();
+          // NOTE: The first instant after the unit of the time, not a unit later floored: in the 30
+          // minutes repeated on Lord Howe, an hour later is still in the same hour.
+          let at = time.endOf(unit).valueOf() + 1;
 
-            // NOTE: A fall back over midnight (Goose Bay, 00:01 to 23:01) repeats the date before,
-            // whose end already passed: the next boundary starts a later unit. Bounded: a unit the
-            // date can't add ends the source, a time that isn't after now would fire forever.
-            for (let n = 1; at <= epoch && n < 4; n++)
-              at = time.add(n, unit).startOf(unit).valueOf();
+          // NOTE: A fall back over midnight (Goose Bay, 00:01 to 23:01) repeats the date before,
+          // whose end already passed: the next boundary starts a later unit. Bounded: a unit the
+          // date can't add ends the source, a time that isn't after now would fire forever.
+          for (let n = 1; at <= epoch && n < 4; n++) at = time.add(n, unit).startOf(unit).valueOf();
 
-            return at > epoch ? { at, make: now } : null;
-          },
-          // NOTE: In an unknown zone, the invalid date `yuga.tz` gives (its `$z` alone would be read as
-          // the system's).
-          origin.isValid() ? now() : origin,
-          immediate ? now : undefined,
-          signal
-        );
+          return at > epoch ? { at, make: now } : null;
+        },
+        // NOTE: In an unknown zone, the invalid date `yuga.tz` gives (its `$z` alone would be read as
+        // the system's).
+        origin.isValid() ? now() : origin,
+        immediate ? now : undefined,
+        signal
+      );
 
-        return source;
-      })
-    );
+      return source;
+    };
 
     const target = <Partial<Pick<yugaType.Factory<"recurrence">, "recurrence">>>yuga;
 

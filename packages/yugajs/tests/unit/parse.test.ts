@@ -13,7 +13,7 @@ import "moment/locale/es.js";
 import "moment/locale/fr.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { utcOffsetOf, checkRatio, useSystemZone } from "./helpers.js";
-import { read, valid } from "../shared/valid.js";
+import { read as checked, valid } from "../shared/valid.js";
 
 const base = valid(core);
 
@@ -1290,7 +1290,7 @@ describe("A factory passed to an array method", () => {
     for (const mapped of [values.map(yuga), values.map(base), Array.from(values, yuga)]) {
       expect(mapped.map((instance) => instance.valueOf())).toEqual(expected);
     }
-    expect(values.map(yuga).map((instance) => read(instance).localeName)).toEqual([
+    expect(values.map(yuga).map((instance) => checked(instance).localeName)).toEqual([
       "en",
       "en",
       "en",

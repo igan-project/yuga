@@ -519,11 +519,13 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
       return skipped(day) ? this.businessAdd(n + sign) : onDay(moved, day, this);
     };
 
-    prototype.businessSubtract = <typeof prototype.businessSubtract>(
-      function (this: Instance, n: number, unit?: yuga.Unit): yuga.Yuga<Id> {
-        return this.businessAdd(-$.number(n), unit);
-      }
-    );
+    prototype.businessSubtract = function (
+      this: Instance,
+      n: number,
+      unit?: yuga.Unit
+    ): yuga.Yuga<Id> {
+      return this.businessAdd(-$.number(n), unit);
+    };
 
     prototype.nextBusinessDay = function (this: Instance) {
       return this.businessAdd(1);

@@ -675,7 +675,7 @@ describe("duration humanize options", () => {
     async (numeric) => {
       const humanize = async (tag: string, iso: string) =>
         read(
-          (await packed(<yugaType.Factory<"duration" | "locales">>(<unknown>yuga), tag)).duration(
+          (await packed(<yugaType.Factory<"duration" | "locales">>(<object>yuga), tag)).duration(
             iso
           )
         )
@@ -1238,7 +1238,7 @@ describe("duration never throws", () => {
         runs,
         () => {
           for (const call of of(base!)) call(ordinary);
-          for (const read of readsOf(base!)) read();
+          for (const one of readsOf(base!)) one();
         },
         5
       );
@@ -1662,16 +1662,16 @@ describe("invalid durations (#495)", () => {
 
   it("Should give an invalid duration for arithmetic with an invalid one", () => {
     const invalid = yuga.duration("x");
-    const valid = yuga.duration({ hours: 1 });
+    const counted = yuga.duration({ hours: 1 });
 
-    expect(valid.add(invalid).isValid()).toBe(false);
-    expect(valid.subtract(invalid).isValid()).toBe(false);
-    expect(invalid.add(valid).isValid()).toBe(false);
+    expect(counted.add(invalid).isValid()).toBe(false);
+    expect(counted.subtract(invalid).isValid()).toBe(false);
+    expect(invalid.add(counted).isValid()).toBe(false);
     expect(invalid.subtract(1, "hour").isValid()).toBe(false);
-    expect(valid.add("x").isValid()).toBe(false);
-    expect(valid.add({ hours: NaN }).isValid()).toBe(false);
-    expect(valid.add(yuga.duration(Infinity)).isValid()).toBe(false);
-    expect(valid.add(valid).isValid()).toBe(true);
+    expect(counted.add("x").isValid()).toBe(false);
+    expect(counted.add({ hours: NaN }).isValid()).toBe(false);
+    expect(counted.add(yuga.duration(Infinity)).isValid()).toBe(false);
+    expect(counted.add(counted).isValid()).toBe(true);
   });
 
   it("Should give an invalid date for a date moved by an invalid duration", () => {
@@ -1724,7 +1724,7 @@ describe("word packs of relative words in humanize (#444)", () => {
     "should write CLDR's words of Nynorsk's days",
     async () => {
       const nn = valid(
-        await packed(<yugaType.Factory<"duration" | "locales">>(<unknown>yuga), "nn")
+        await packed(<yugaType.Factory<"duration" | "locales">>(<object>yuga), "nn")
       );
 
       expect(nn.duration("P3D").locale("nn").humanize(true)).toBe("om 3 døgn");
@@ -2160,7 +2160,7 @@ describe("durations against bigint nanoseconds", () => {
     S: 1_000_000_000n,
   };
   // NOTE: ISO 8601 text of one sign for all parts, or a sign per part.
-  const read = (text: string): bigint => {
+  const nanosecondsOf = (text: string): bigint => {
     const [, lead, date = "", time = ""] = /^(-?)P([^T]*)(?:T(.*))?$/.exec(text)!;
     let total = 0n;
 
@@ -2224,10 +2224,10 @@ describe("durations against bigint nanoseconds", () => {
     });
 
   const same = (result: yugaType.Duration<"duration">, value: bigint): void => {
-    expect(read(result.toISOString())).toBe(value);
-    expect(read(result.toJSON())).toBe(value);
-    expect(read(nano.duration(result.toISOString()).toISOString())).toBe(value);
-    expect(read(result.clone().locale("fr").toISOString())).toBe(value);
+    expect(nanosecondsOf(result.toISOString())).toBe(value);
+    expect(nanosecondsOf(result.toJSON())).toBe(value);
+    expect(nanosecondsOf(nano.duration(result.toISOString()).toISOString())).toBe(value);
+    expect(nanosecondsOf(result.clone().locale("fr").toISOString())).toBe(value);
 
     for (const [unit, size] of <const>[
       ["ns", 1],
@@ -2391,6 +2391,9 @@ describe("duration fields", () => {
   });
 });
 
+const reasonOf = (value: yugaType.Duration | yugaType.Duration.Invalid) =>
+  (<yugaType.Duration.Invalid>value).reason;
+
 describe("Invalid durations", () => {
   const factory = core.with(duration);
   type Made = yugaType.Duration<"duration"> | yugaType.Duration.Invalid;
@@ -2409,8 +2412,6 @@ describe("Invalid durations", () => {
     ["adding unreadable text", () => factory.duration(1).add("nope"), "unreadable"],
     ["adding NaN", () => factory.duration(1).subtract(Number.NaN, "day"), "unreadable"],
   ];
-  const reasonOf = (value: yugaType.Duration | yugaType.Duration.Invalid) =>
-    (<yugaType.Duration.Invalid>value).reason;
 
   it.each(invalid)("should say why: %s", (_, make, reason) => {
     const made = make();

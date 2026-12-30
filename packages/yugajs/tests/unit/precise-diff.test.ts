@@ -84,8 +84,8 @@ const temporal = (
   roundingMode: string,
   plain = false
 ) => {
-  const id = a.toTemporal()!.timeZoneId;
-  const [from, to] = (a.$e > b.$e ? [b, a] : [a, b]).map((x) => x.toTemporal()!.withTimeZone(id));
+  const id = a.toTemporal().timeZoneId;
+  const [from, to] = (a.$e > b.$e ? [b, a] : [a, b]).map((x) => x.toTemporal().withTimeZone(id));
   const options = {
     largestUnit: largestUnit as Temporal.PluralizeUnit<Temporal.DateUnit>,
     // NOTE: `plain` is Temporal's `until` without rounding, see the test of fold days below.
@@ -134,8 +134,8 @@ const temporalParts = (span: Temporal.Duration) => {
  */
 const hasFold = (a: yugaType.Yuga, b: yugaType.Yuga): boolean => {
   const [from, to] = a.$e > b.$e ? [b, a] : [a, b];
-  const id = a.toTemporal()!.timeZoneId;
-  let current = from.toTemporal()!.withTimeZone(id);
+  const id = a.toTemporal().timeZoneId;
+  let current = from.toTemporal().withTimeZone(id);
   const end = to.$e;
 
   try {
@@ -695,7 +695,7 @@ describe("preciseDiff", () => {
         const span = a.preciseDiff(b, { largest }).toTemporal()!;
         const [early, late] = a.$e > b.$e ? [b, a] : [a, b];
 
-        expect(early.toTemporal()!.add(span.abs()).epochMilliseconds).toBe(late.$e);
+        expect(early.toTemporal().add(span.abs()).epochMilliseconds).toBe(late.$e);
       },
       30_000
     );

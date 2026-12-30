@@ -97,5 +97,5 @@ test("addons/setters types, what may give an invalid date", () => {
   expectTypeOf(factory().utcOffset(offset)).toEqualTypeOf<Result>();
   expectTypeOf(factory().set("day", Math.random())).toEqualTypeOf(factory());
   // @ts-expect-error: it may be invalid
-  factory().set("day", 31, { overflow: "reject" }).hour;
+  void factory().set("day", 31, { overflow: "reject" }).hour;
 });

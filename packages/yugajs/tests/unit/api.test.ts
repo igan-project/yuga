@@ -34,7 +34,7 @@ import {
   vi,
 } from "vitest";
 import { utcOffsetOf, isNode } from "./helpers.js";
-import { read, valid } from "../shared/valid.js";
+import { read as checked, valid } from "../shared/valid.js";
 
 const base = valid(core);
 
@@ -159,7 +159,7 @@ describe("Factory", () => {
     });
 
     it("should create unix timestamps in the locale of the factory", async () => {
-      expect(read((await yuga.locale("fr")).unix(1715767230)).localeName).toBe("fr");
+      expect(checked((await yuga.locale("fr")).unix(1715767230)).localeName).toBe("fr");
       expect(yuga.unix(1715767230).localeName).toBe("en");
     });
   });
@@ -233,16 +233,16 @@ describe("augment", () => {
   });
 
   it.runIf(isNode)("combines with a factory that has augment", async () => {
-    const { yuga: root, core } = await freshAugment();
+    const { yuga: root, core: bare } = await freshAugment();
     const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
     const { isDST: dst } = await import("@/addons/is-dst/index.js");
 
-    expect(read(core.with(dst).with(root.with(leap))("2024-05-15")).isLeapYear()).toBe(true);
-    expect(read(core.with(leap)(root)("2024-05-15")).isLeapYear()).toBe(true);
+    expect(checked(bare.with(dst).with(root.with(leap))("2024-05-15")).isLeapYear()).toBe(true);
+    expect(checked(bare.with(leap)(root)("2024-05-15")).isLeapYear()).toBe(true);
   });
 
   it.runIf(isNode)("changes every factory, the ones made before too", async () => {
-    const { yuga: root, core } = await freshAugment();
+    const { yuga: root, core: bare } = await freshAugment();
     const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
     const { isDST: dst } = await import("@/addons/is-dst/index.js");
     const before = valid(root.with(leap));
@@ -274,10 +274,10 @@ describe("augment", () => {
     for (const factory of [root, before, after, root.with(dst), after.with(leap)]) {
       expect((<typeof factory & { answered(): number }>factory).answered()).toBe(43);
     }
-    expect((<typeof core & { isYuga(): string }>core).isYuga()).toBe("root");
+    expect((<typeof core & { isYuga(): string }>bare).isYuga()).toBe("root");
     expect(before.isYuga(before("2024-05-15"))).toBe(true);
     expect(after.isYuga(after("2024-05-15"))).toBe(true);
-    expect(received[1]).toBe(core);
+    expect(received[1]).toBe(bare);
     expect(received[0]).toBe(Object.getPrototypeOf(root.with(leap)("2024-05-15").constructor));
   });
 
@@ -309,8 +309,8 @@ describe("augment", () => {
       { quiet: true }
     );
     expect([...new Set(calls)]).toEqual([1, 2, 3]);
-    expect(read(root("2024-05-15T10:00:00Z", { utc: true })).daysInMonth).toBe(1031);
-    expect(read(child("2024-05-15T10:00:00Z", { utc: true })).daysInMonth).toBe(1031);
+    expect(checked(root("2024-05-15T10:00:00Z", { utc: true })).daysInMonth).toBe(1031);
+    expect(checked(child("2024-05-15T10:00:00Z", { utc: true })).daysInMonth).toBe(1031);
   });
 
   it.runIf(isNode)(
@@ -340,7 +340,7 @@ describe("augment", () => {
       const after = valid(root.with(durations, periods).with(chronology));
 
       for (const factory of [before, after]) {
-        const date = read(factory("2024-05-15"));
+        const date = checked(factory("2024-05-15"));
 
         expect(date.add(1, "day")).toBe("core add");
         expect(date.add(factory.duration(1, "day"))).toBe("core add");
@@ -371,7 +371,7 @@ describe("augment", () => {
     const after = valid(root.with(customChronology));
 
     for (const factory of [before, after]) {
-      expect(read(factory("2024-05-15")).daysInMonth).toBe("core daysInMonth");
+      expect(checked(factory("2024-05-15")).daysInMonth).toBe("core daysInMonth");
     }
   });
 
@@ -416,7 +416,7 @@ describe("augment", () => {
     expect(ran).toEqual([]);
     expect("isLeapYear" in root("2024-05-15")).toBe(false);
     expect(augmentWarnings()).toEqual([]);
-    expect(read(root.with(leap)("2024-05-15")).isLeapYear()).toBe(true);
+    expect(checked(root.with(leap)("2024-05-15")).isLeapYear()).toBe(true);
   });
 });
 
@@ -659,7 +659,7 @@ describe("with", () => {
   it("has no format or locale in core, and ignores the locale option without locales", () => {
     expect(typeof (<yugaType.Yuga<"format">>base()).format).toBe("undefined");
     expect(typeof (<yugaType.Yuga<"locales">>base()).locale).toBe("undefined");
-    expect(typeof (<yugaType.Factory<"locales">>(<unknown>base)).locale).toBe("undefined");
+    expect(typeof (<yugaType.Factory<"locales">>(<object>base)).locale).toBe("undefined");
     // @ts-expect-error core has no locale option
     expect(base("2024-05-15", { locale: "fr" }).valueOf()).toBe(base("2024-05-15").valueOf());
   });
@@ -684,7 +684,7 @@ describe("with", () => {
     const child = valid(parent.with(isDST));
 
     expect(child.locale()).toBe("fr");
-    expect(read(child("2024-05-15T00:00:00Z")).timeZoneId).toBe("Asia/Tokyo");
+    expect(checked(child("2024-05-15T00:00:00Z")).timeZoneId).toBe("Asia/Tokyo");
 
     const other = (await child.locale("de")).tz.default("America/New_York");
     const spanish = await parent.locale("es");
@@ -693,11 +693,11 @@ describe("with", () => {
     expect(child.locale()).toBe("fr");
     expect(other.locale()).toBe("de");
     expect(spanish.locale()).toBe("es");
-    expect(read(other("2024-05-15")).localeName).toBe("de");
-    expect(read(spanish("2024-05-15")).localeName).toBe("es");
-    expect(read(parent("2024-05-15T00:00:00Z")).timeZoneId).toBe("Asia/Tokyo");
-    expect(read(spanish("2024-05-15T00:00:00Z")).timeZoneId).toBe("Asia/Tokyo");
-    expect(read(other("2024-05-15T00:00:00Z")).timeZoneId).toBe("America/New_York");
+    expect(checked(other("2024-05-15")).localeName).toBe("de");
+    expect(checked(spanish("2024-05-15")).localeName).toBe("es");
+    expect(checked(parent("2024-05-15T00:00:00Z")).timeZoneId).toBe("Asia/Tokyo");
+    expect(checked(spanish("2024-05-15T00:00:00Z")).timeZoneId).toBe("Asia/Tokyo");
+    expect(checked(other("2024-05-15T00:00:00Z")).timeZoneId).toBe("America/New_York");
     // NOTE: Not the root's.
     expect(root.locale()).toBe("en");
     expect(root.tz.default()).toBeNull();
@@ -727,7 +727,7 @@ describe("with", () => {
     expect(named.locale()).toBe("with-test");
     expect(first.locale()).toBe("en");
     expect(second.locale()).toBe("en");
-    expect(read(named("2024-05-15")).localeName).toBe("with-test");
+    expect(checked(named("2024-05-15")).localeName).toBe("with-test");
     expect(first("2024-05-15").localeName).toBe("en");
     expect(second("2024-05-15").localeName).toBe("en");
   });
@@ -916,12 +916,12 @@ describe("Locale on instances", () => {
 
     expect(before.localeName).toBe("en");
     expect(yuga("2024-05-15").localeName).toBe("en");
-    expect(read(fr("2024-05-15")).localeName).toBe("fr");
+    expect(checked(fr("2024-05-15")).localeName).toBe("fr");
     expect(
       (<yugaType.Yuga<"locales">>(<yugaType.YugaClass>fr().constructor).create(0, undefined))
         .localeName
     ).toBe("fr");
-    expect(read(fr("2024-05-15")).format("dddd")).toBe("mercredi");
+    expect(checked(fr("2024-05-15")).format("dddd")).toBe("mercredi");
   });
 
   it("should carry the locale through every derived instance", () => {
@@ -1193,7 +1193,7 @@ describe("Time zones", () => {
       "2024-03-31T01:00:00Z",
       "2024-11-03T06:30:00Z",
     ]) {
-      const instance = read(yuga(iso).tz(zone));
+      const instance = checked(yuga(iso).tz(zone));
       const expected = Temporal.Instant.from(iso).toZonedDateTimeISO(zone);
 
       expect(+instance).toBe(expected.epochMilliseconds);
@@ -1209,7 +1209,7 @@ describe("Time zones", () => {
   });
 
   it.each(zones)("should keep the local time converting to %s", (zone) => {
-    const instance = read(yuga("2024-05-15 10:20").tz(zone, true));
+    const instance = checked(yuga("2024-05-15 10:20").tz(zone, true));
     const expected = Temporal.PlainDateTime.from("2024-05-15T10:20").toZonedDateTime(zone);
 
     expect(+instance).toBe(expected.epochMilliseconds);
@@ -1403,8 +1403,8 @@ describe("Frozen and compared instances", () => {
     );
 
     expect(yuga(older).year).toBe(1970);
-    expect(read(older).month).toBe(1);
-    expect(read(older).clone().day).toBe(1);
+    expect(checked(older).month).toBe(1);
+    expect(checked(older).clone().day).toBe(1);
   });
 
   it("should read through a deep proxy without writing to it", () => {
@@ -1471,7 +1471,7 @@ type Probe = {
 };
 // NOTE: What a config does, through the factory: `from` rounds as the config says.
 const from = (factory: yugaType.Factory<"relativeTime">) =>
-  read(factory("2024-05-15T10:00:00Z")).from("2024-05-15T11:40:00Z");
+  checked(factory("2024-05-15T10:00:00Z")).from("2024-05-15T11:40:00Z");
 const optionAddon = defineAddon<{ option: number } | undefined>((config, Class) => {
   Object.assign(Class.prototype, { option: () => config?.option ?? null });
 });
@@ -1490,7 +1490,7 @@ describe("combining factories", () => {
     const both = valid(a.with(b));
 
     expect(both("2024-05-15").isLeapYear()).toBe(true);
-    expect(read(both("2024-05-15", { utc: true })).isDST()).toBe(false);
+    expect(checked(both("2024-05-15", { utc: true })).isDST()).toBe(false);
     expect(Object.keys(Object.getPrototypeOf(both("2024-05-15")))).toEqual(
       Object.keys(Object.getPrototypeOf(a.with(isDST)("2024-05-15")))
     );
@@ -1522,7 +1522,7 @@ describe("combining factories", () => {
     const both = valid(base.with(isLeapYear).with(base.with(isDST), minMax, [relativeTime, ceil]));
 
     expect(both("2024-05-15").isLeapYear()).toBe(true);
-    expect(read(both("2024-05-15", { utc: true })).isDST()).toBe(false);
+    expect(checked(both("2024-05-15", { utc: true })).isDST()).toBe(false);
     expect(both.min).toBeTypeOf("function");
     expect(from(both)).toBe("2 hours ago");
   });
@@ -1551,7 +1551,7 @@ describe("combining factories", () => {
 
   it("with(factory) takes a factory made from a factory made from a factory", () => {
     const deep = valid(base.with(isLeapYear).with(isDST).with(minMax));
-    const day = read(base.with(deep)("2024-05-15", { utc: true }));
+    const day = checked(base.with(deep)("2024-05-15", { utc: true }));
 
     expect(day.isLeapYear()).toBe(true);
     expect(day.isDST()).toBe(false);
@@ -1563,7 +1563,7 @@ describe("combining factories", () => {
     const b = valid(base.with([relativeTime, floor]));
 
     expect(from(a(b))).toBe("an hour ago");
-    expect(read(a(b)("2024-05-15")).isLeapYear()).toBe(true);
+    expect(checked(a(b)("2024-05-15")).isLeapYear()).toBe(true);
     expect(from(base.with([relativeTime, floor])(base.with([relativeTime, ceil])))).toBe(
       "2 hours ago"
     );
@@ -1575,7 +1575,7 @@ describe("combining factories", () => {
     expect(a(a)).toBe(a);
     expect(a(base)).toBe(a);
     expect(base(base)).toBe(base);
-    expect(read(base(a)("2024-05-15")).isLeapYear()).toBe(true);
+    expect(checked(base(a)("2024-05-15")).isLeapYear()).toBe(true);
   });
 
   it("a factory called with an addon or another function parses it as invalid", () => {
@@ -1623,7 +1623,9 @@ describe("combining factories and configs", () => {
 
 describe("options of a factory call", () => {
   it("honours options on a prototype", () => {
-    expect(read(base("2024-05-15T10:00:00Z", Object.create({ utc: true }))).offset).toBe("+00:00");
+    expect(checked(base("2024-05-15T10:00:00Z", Object.create({ utc: true }))).offset).toBe(
+      "+00:00"
+    );
   });
 });
 
@@ -1664,7 +1666,7 @@ describe("Mistakes a factory reports", () => {
 });
 
 describe("Invalid dates", () => {
-  const value = read;
+  const value = checked;
   const invalid: [string, () => yugaType.Yuga | yugaType.Yuga.Invalid, yugaType.Yuga.Reason][] = [
     ["text that isn't a date", () => base("nope"), "unreadable"],
     ["a day the month doesn't have", () => base("2024-02-30"), "unreadable"],
@@ -1693,7 +1695,7 @@ describe("Invalid dates", () => {
     const date = value(make());
 
     expect(date.isValid()).toBe(false);
-    expect((<yugaType.Yuga.Invalid>(<unknown>date)).reason).toBe(reason);
+    expect((<yugaType.Yuga.Invalid>(<object>date)).reason).toBe(reason);
   });
 
   it.each(invalid)("should keep the reason through the methods: %s", (_, make, reason) => {
@@ -1712,12 +1714,12 @@ describe("Invalid dates", () => {
     ];
 
     for (const result of results) {
-      expect((<yugaType.Yuga.Invalid>(<unknown>result)).reason).toBe(reason);
+      expect((<yugaType.Yuga.Invalid>(<object>result)).reason).toBe(reason);
     }
   });
 
   it("should have no reason on a valid date", () => {
-    expect((<{ reason: unknown }>(<unknown>base(0))).reason).toBeNull();
+    expect((<{ reason: string | null }>(<object>base(0))).reason).toBeNull();
   });
 
   it("should give the date or the fallback", () => {
@@ -1739,7 +1741,7 @@ describe("The start and end of an invalid date", () => {
     const date = bounded("nope");
     const results = [date.startOf(unit), date.endOf(unit)];
 
-    expect(results.map((result) => (<yugaType.Yuga.Invalid>(<unknown>result)).reason)).toEqual([
+    expect(results.map((result) => (<yugaType.Yuga.Invalid>(<object>result)).reason)).toEqual([
       "unreadable",
       "unreadable",
     ]);

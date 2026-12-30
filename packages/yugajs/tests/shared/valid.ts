@@ -69,14 +69,14 @@ interface PickReader<Ids extends string> {
 
 type AddonReaders<Ids extends string> = ("customParseFormat" extends Ids
   ? FormatReader<Ids>
-  : unknown) &
-  ("parseZone" extends Ids ? ZoneReader<Ids> : unknown) &
-  ("periods" extends Ids ? PeriodsReader<Ids> : unknown) &
-  ("minMax" extends Ids ? PickReader<Ids> : unknown);
+  : object) &
+  ("parseZone" extends Ids ? ZoneReader<Ids> : object) &
+  ("periods" extends Ids ? PeriodsReader<Ids> : object) &
+  ("minMax" extends Ids ? PickReader<Ids> : object);
 
 // NOTE: The factories made from one are typed the same.
 interface Makers<Ids extends string> {
-  with<const Entries extends readonly unknown[]>(
+  with<const Entries extends readonly object[]>(
     ...entries: Entries
   ): ValidFactory<Ids | yuga.WithIds<Entries[number]>>;
   tz: { default(zone: string | null): ValidFactory<Ids> };
@@ -87,16 +87,16 @@ export type ValidFactory<Ids extends string> = Readers<Ids> &
   AddonReaders<Ids> &
   ("locales" extends Ids
     ? { locale(tag: string | yuga.Pack, packs?: readonly yuga.Pack[]): ValidFactory<Ids> }
-    : unknown) &
-  ("chronology" extends Ids ? { chronology(id: yuga.Chronology): ValidFactory<Ids> } : unknown) &
-  ("duration" extends Ids ? DurationReader<Ids> : unknown) &
+    : object) &
+  ("chronology" extends Ids ? { chronology(id: yuga.Chronology): ValidFactory<Ids> } : object) &
+  ("duration" extends Ids ? DurationReader<Ids> : object) &
   yuga.Factory<Ids>;
 
 /**
  * The factory itself, typed as one whose readings are valid.
  */
 export const valid = <Ids extends string>(factory: yuga.Factory<Ids>): ValidFactory<Ids> =>
-  <ValidFactory<Ids>>(<unknown>factory);
+  <ValidFactory<Ids>>(<object>factory);
 
 /**
  * A value itself, typed as valid: a duration of a number in a variable, a unit or a time zone that

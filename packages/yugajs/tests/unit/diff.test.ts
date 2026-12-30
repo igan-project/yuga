@@ -909,7 +909,7 @@ describe("A difference between the start and the end of a unit", () => {
       [first, second],
       [second, first],
     ]) {
-      const [to, from] = [a!.toTemporal()!, b!.toTemporal()!];
+      const [to, from] = [a!.toTemporal(), b!.toTemporal()];
       const day = Math.max(to.day, from.day);
 
       const by = { largestUnit: "month", smallestUnit: "month" } as const;

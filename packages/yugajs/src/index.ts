@@ -643,9 +643,11 @@ export class Yuga {
 
 const prototype: yuga.Mutable = Yuga.prototype;
 
-prototype.or = <yuga.Yuga["or"]>(<unknown>function (this: yuga.Yuga, fallback: unknown): unknown {
-  return this.$v ? this : fallback;
-});
+prototype.or = <yuga.Yuga["or"]>(
+  function (this: yuga.Yuga, fallback: yuga.Yuga | null): yuga.Yuga | null {
+    return this.$v ? this : fallback;
+  }
+);
 
 prototype.$isYugaClass = true;
 
@@ -1942,6 +1944,7 @@ declare namespace yuga {
      * ones only an addon reads and sets (the `Units` kind of its `AddonKinds` entry, the week for
      * `weeks`) unless the factory has that addon.
      */
+    // oxlint-disable-next-line no-shadow -- the units of a factory, `yuga.Of` is its values
     export type Of<Ids extends string> =
       | Exclude<Unit, Week>
       | Field<"dayOfWeek">

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isNode } from "./helpers.js";
 import type { yuga as yugaType } from "@/index.js";
-import { read, valid } from "../shared/valid.js";
+import { read as checked, valid } from "../shared/valid.js";
 
 type Method = (
   this: yugaType.Yuga,
@@ -86,7 +86,7 @@ describe("Augment addon", () => {
       protoOf(classOf(early("2024-05-15")))["augmentedAnswer"]!.call(early("2024-05-15"))
     ).toBe(42);
     expect(
-      protoOf(classOf(yuga("2024-05-15")))["augmentedAnswer"]!.call(read(yuga("2024-05-15")))
+      protoOf(classOf(yuga("2024-05-15")))["augmentedAnswer"]!.call(checked(yuga("2024-05-15")))
     ).toBe(42);
     expect(calls[0]).toBe(yuga);
     // NOTE: Core's once, a factory's own copy of a new name is dropped (core has it).
@@ -113,7 +113,7 @@ describe("Augment addon", () => {
     const later = valid(yuga.with(chronology));
     const chained = valid(early.with(chronology));
 
-    expect(read(yuga("2024-05-15")).daysInMonth).toBe(base + 100);
+    expect(checked(yuga("2024-05-15")).daysInMonth).toBe(base + 100);
     expect(early("2024-05-15").daysInMonth).toBe(base + 100);
     expect(later("2024-05-15").daysInMonth).toBe(base + 100);
     expect(chained("2024-05-15").daysInMonth).toBe(base + 100);
@@ -155,7 +155,7 @@ describe("Augment addon", () => {
     const chained = valid(factory.with(duration).with(setters));
     const both = valid(early.with(chronology));
 
-    expect(calls(() => read(yuga("2024-05-15")).add(1, "day"), "add")).toBe(1);
+    expect(calls(() => checked(yuga("2024-05-15")).add(1, "day"), "add")).toBe(1);
     expect(calls(() => early("2024-05-15").add(1, "day"), "add")).toBe(1);
     expect(calls(() => chained("2024-05-15").add(1, "day"), "add")).toBe(1);
     expect(calls(() => both("2024-05-15").add(1, "day"), "add")).toBe(1);

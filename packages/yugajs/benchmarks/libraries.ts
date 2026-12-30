@@ -85,7 +85,7 @@ export const instances = <Y = Yuga>(value: Date, factory?: (value: Date) => Y): 
 /**
  * Each library's instance in UTC, from `instances` (Day.js needs its `utc` plugin).
  */
-export const inUTC = <Y extends { utc(): unknown }>([
+export const inUTC = <Y extends { utc(): object }>([
   yugaDate,
   dayjsDate,
   luxonDate,
