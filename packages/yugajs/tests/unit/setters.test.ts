@@ -45,6 +45,93 @@ const withFields = (
   }
 };
 
+// NOTE: The Hebrew calendar by its own rule (Calendrical Calculations), as yuga counts it: WebKit's
+// Temporal on Linux has other year lengths (5806's first of Kislev is a day later than V8's).
+const newYear = (year: number): number => {
+  const months = Math.floor((235 * year - 234) / 19);
+  const days = 29 * months + Math.floor((12084 + 13753 * months) / 25920);
+
+  return (3 * (days + 1)) % 7 < 3 ? days + 1 : days;
+};
+
+/**
+ * The days since 1970-01-01 of the first of Tishrei.
+ */
+const tishrei = (year: number): number => {
+  const [before, at, after] = [newYear(year - 1), newYear(year), newYear(year + 1)];
+
+  return at + (after - at === 356 ? 2 : at - before === 382 ? 1 : 0);
+};
+
+/**
+ * The month codes of a year and the days of its months.
+ */
+const hebrewMonths = (year: number): Array<[code: string, days: number]> => {
+  const length = tishrei(year + 1) - tishrei(year);
+  const lengths = [30, length % 10 === 5 ? 30 : 29, length % 10 === 3 ? 29 : 30, 29, 30];
+  const months = lengths
+    .concat(29, 30, 29, 30, 29, 30, 29)
+    .map((days, i): [string, number] => [`M${String(i + 1).padStart(2, "0")}`, days]);
+
+  if (length > 380) months.splice(5, 0, ["M05L", 30]);
+
+  return months;
+};
+
+/**
+ * What Temporal's `with` gives in the Hebrew calendar, from a date of those fields.
+ */
+const withHebrewFields = (
+  temporal: Temporal.ZonedDateTime,
+  date: { year: number; monthCode: string | null; day: number },
+  values: { year?: number; month?: number; monthCode?: string; day?: number },
+  overflow: "constrain" | "reject"
+): string | null => {
+  const { year = date.year, month, day = date.day } = values;
+  const months = hebrewMonths(year);
+  const reject = overflow === "reject";
+  const code = values.monthCode ?? (month === undefined ? date.monthCode! : undefined);
+  let index = month === undefined ? months.findIndex(([name]) => name === code) : month - 1;
+
+  // NOTE: A year without the leap month has its Adar instead.
+  if (index < 0 && code === "M05L" && !reject) index = 5;
+
+  if (index < 0 || day < 1 || (reject && (index >= months.length || day > months[index]![1])))
+    return null;
+
+  index = Math.min(index, months.length - 1);
+
+  // NOTE: 5806 starts on 2045-09-12.
+  const at =
+    Date.UTC(2045, 8, 12) / 864e5 +
+    tishrei(year) -
+    tishrei(5806) +
+    months.slice(0, index).reduce((sum, [, days]) => sum + days, 0) +
+    Math.min(day, months[index]![1]) -
+    1;
+  const on = new Date(at * 864e5);
+
+  return withFields(
+    temporal.withCalendar("iso8601"),
+    { year: on.getUTCFullYear(), month: on.getUTCMonth() + 1, day: on.getUTCDate() },
+    "reject"
+  );
+};
+
+/**
+ * `with` in a calendar: Temporal's, and the Hebrew one's rule.
+ */
+const withIn = (
+  calendar: string,
+  temporal: Temporal.ZonedDateTime,
+  date: Parameters<typeof withHebrewFields>[1],
+  values: Parameters<typeof withHebrewFields>[2],
+  overflow: "constrain" | "reject"
+): string | null =>
+  calendar === "hebrew"
+    ? withHebrewFields(temporal, date, values, overflow)
+    : withFields(temporal, values, overflow);
+
 const fieldValues: Record<string, fc.Arbitrary<number>> = {
   year: fc.integer({ min: 1900, max: 2100 }),
   month: fc.integer({ min: -2, max: 15 }),
@@ -152,13 +239,15 @@ describe("set()", () => {
       .toZonedDateTimeISO("Europe/London")
       .withCalendar(calendar);
     const date = all(temporal.withCalendar("iso8601")).chronology(calendar);
-    const fields = year === undefined ? rest : { ...rest, year: temporal.year + year };
+    const fields = year === undefined ? rest : { ...rest, year: date.year + year };
 
     if (!Object.keys(fields).length) return;
 
-    expect(written(date.set(<never>fields))).toBe(withFields(temporal, fields, "constrain"));
+    expect(written(date.set(<never>fields))).toBe(
+      withIn(calendar, temporal, date, fields, "constrain")
+    );
     expect(written(date.set(fields, { overflow: "reject" }))).toBe(
-      withFields(temporal, fields, "reject")
+      withIn(calendar, temporal, date, fields, "reject")
     );
   });
 
@@ -175,11 +264,13 @@ describe("set()", () => {
       .toZonedDateTimeISO("UTC")
       .withCalendar(calendar);
     const date = all(temporal.withCalendar("iso8601")).chronology(calendar);
-    const fields = years === undefined ? { monthCode } : { monthCode, year: temporal.year + years };
+    const fields = years === undefined ? { monthCode } : { monthCode, year: date.year + years };
 
-    expect(written(date.set(<never>fields))).toBe(withFields(temporal, fields, "constrain"));
+    expect(written(date.set(<never>fields))).toBe(
+      withIn(calendar, temporal, date, fields, "constrain")
+    );
     expect(written(date.set(fields, { overflow: "reject" }))).toBe(
-      withFields(temporal, fields, "reject")
+      withIn(calendar, temporal, date, fields, "reject")
     );
   });
 

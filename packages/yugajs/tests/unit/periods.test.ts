@@ -1392,6 +1392,14 @@ describe("set of a week that isn't whole, rejecting", () => {
     ).toBe(false);
   });
 
+  it("finds a weekday that a partial week has and the week of the date's weekday lacks", () => {
+    const date = custom.periods("2021-01-18T12:00:00Z", { week: 3 }, { zone: "UTC" });
+    const values = { weekOfYear: 53, dayOfWeek: 5 };
+
+    for (const set of [date.set(values), date.set(values, reject)])
+      expect(set.toISOString()).toBe("2021-12-31T12:00:00.000Z");
+  });
+
   it("has exactly the week and weekday asked for, or is invalid", () => {
     let seed = 5;
     const random = (size: number) => (seed = (seed * 48271) % 2147483647) % size;
@@ -1425,6 +1433,62 @@ describe("set of a week that isn't whole, rejecting", () => {
       );
     }
   });
+});
+
+describe("set of a week and a weekday, against the days of the year", () => {
+  const custom = base.with(setters, weeks, periods);
+  const reject = { overflow: "reject" } as const;
+
+  it.each<Periods>([{}, { week: 1 }, { week: 3 }, { week: 7 }, { year: "04-06", week: 6 }])(
+    "is the day with those fields, if there is one: %j",
+    (starts) => {
+      for (const year of [2000, 2021, 2024]) {
+        const first = custom.periods(`${year}-07-01T12:00:00Z`, starts, { zone: "UTC" });
+        const days = Array.from({ length: 800 }, (_, i) => first.add(i - 400, "day")).filter(
+          (day) => day.year === first.year
+        );
+
+        for (const [week, weekday] of [
+          ["weekOfYear", "dayOfWeek"],
+          ["localeWeek", "localeDayOfWeek"],
+        ] as const) {
+          const inYear =
+            week === "localeWeek"
+              ? Array.from({ length: 800 }, (_, i) => first.add(i - 400, "day")).filter(
+                  (day) => day.localeWeekYear === first.localeWeekYear
+                )
+              : days;
+          const truth = new Map(
+            inYear.map((day) => [`${day[week]}/${day[weekday]}`, day.valueOf()])
+          );
+          const from = [inYear[0]!, inYear[3]!, inYear[180]!, inYear.at(-2)!];
+          const wrong: string[] = [];
+
+          for (let value = 1; value <= 53; value++) {
+            for (let day = 1; day <= 7; day++) {
+              const date = from[(value + day) % from.length]!;
+              const values = { [week]: value, [weekday]: day };
+              const expected = truth.get(`${value}/${day}`) ?? null;
+              const rejected = date.set(values, reject);
+              const got = rejected.isValid() ? rejected.valueOf() : null;
+              const constrained = date.set(values).valueOf();
+              const given = date.set({ year: date.year, ...values }, reject);
+
+              if (
+                got !== expected ||
+                (expected !== null && constrained !== expected) ||
+                // NOTE: The year given first keeps the month and day, so the week year too.
+                (week === "weekOfYear" && (given.isValid() ? given.valueOf() : null) !== expected)
+              )
+                wrong.push(`${date.toISOString()} ${value}/${day}`);
+            }
+          }
+
+          expect([week, wrong.slice(0, 5)]).toEqual([week, []]);
+        }
+      }
+    }
+  );
 });
 
 describe("set with a day start, around transitions", () => {
