@@ -1,5 +1,5 @@
-import type { ASTPath, AssignmentExpression, JSCodeshift, Node } from "jscodeshift";
-import type { Annotated } from "./dates.ts";
+import type { ASTPath, JSCodeshift, Node } from "jscodeshift";
+import { isOptional, others, type Possible, type Values } from "./values.ts";
 
 /**
  * The fields of a parser's node that are read here.
@@ -10,35 +10,17 @@ type Loose = any;
 export interface TextContext {
   j: JSCodeshift;
   root: ReturnType<JSCodeshift>;
-  annotated: Annotated;
+  values: Values;
   typescript: boolean;
   isFactory: (path: ASTPath<Node>, name: string) => boolean;
   /**
    * Whether `node` is a chain that starts at the factory.
    */
   rooted: (path: ASTPath<Node>, node: Loose) => boolean;
-  returnsDate: (path: ASTPath<Node>, name: string) => boolean;
-  bindingOf: (path: ASTPath<Node>, name: string) => Loose;
-  reassigned: Map<object, ASTPath<AssignmentExpression>[]>;
   flag: (path: ASTPath<Node>, code: string, message: string) => void;
   zoneNames: (line: number) => void;
   change: () => void;
 }
-
-// NOTE: What gives a date, of the factory and of a date. The setters only with an argument.
-const creators = new Set(["utc", "tz", "unix", "max", "min"]);
-const movers = new Set("add subtract startOf endOf set clone utc local tz".split(" "));
-const setters = new Set(
-  "utcOffset locale year month date day hour minute second millisecond week weekday isoWeek isoWeekday dayOfYear quarter weekYear isoWeekYear".split(
-    " "
-  )
-);
-// NOTE: What gives no date: its text is left alone.
-const others = new Set(
-  "format get diff valueOf unix toISOString toJSON toString toUTCString toDate from to fromNow toNow calendar humanize offsetName daysInMonth".split(
-    " "
-  )
-);
 
 const json =
   "Day.js writes a date in JSON as toISOString() (null when invalid), yugajs as its local time with the zone";
@@ -53,12 +35,14 @@ const isWrapper = (node: Loose): boolean =>
   /^(TSNonNullExpression|ParenthesizedExpression|TSAsExpression|TSSatisfiesExpression)$/.test(
     node.type
   );
-const isOptional = (node: Loose): boolean =>
-  node !== null &&
-  typeof node === "object" &&
-  (node.type.startsWith("Optional") ||
-    node.optional === true ||
-    isOptional(node.object ?? node.callee ?? node.expression ?? null));
+/**
+ * Whether a value is a date in every case.
+ */
+const onlyDate = (value: Possible): boolean => value.date && !value.other;
+/**
+ * Whether it is a date that is surely there.
+ */
+const surely = (value: Possible): boolean => onlyDate(value) && !value.nullish;
 
 const lineOf = (node: Loose): number => node.loc?.start.line ?? 0;
 
@@ -74,67 +58,7 @@ const replace = (holder: Loose, key: string | number, next: Loose): void => {
  * `toLocaleString()`, `String()`, template literals and `JSON.stringify`.
  */
 export const rewriteText = (context: TextContext): void => {
-  const { j, root, annotated, isFactory, bindingOf, reassigned, flag, change } = context;
-
-  /**
-   * The declaration's value of the variable named `node`, when nothing else is set to it.
-   */
-  const initOf = (path: ASTPath<Node>, node: Loose) => {
-    const binding = bindingOf(path, node.name);
-    const declarator = binding?.parent?.node;
-    return declarator?.type === "VariableDeclarator" &&
-      declarator.id === binding.node &&
-      declarator.init
-      ? { path: binding.parent as ASTPath<Node>, node: declarator.init, binding }
-      : undefined;
-  };
-
-  const isDate = (path: ASTPath<Node>, node: Loose, seen = new Set<object>()): boolean => {
-    if (annotated.values.has(node)) {
-      return true;
-    }
-    if (isWrapper(node)) {
-      return isDate(path, node.expression, seen);
-    }
-    if (isCall(node)) {
-      const { callee } = node;
-      if (callee.type === "Identifier") {
-        return isFactory(path, callee.name) || context.returnsDate(path, callee.name);
-      }
-      if (!isMember(callee)) {
-        return false;
-      }
-      const name: string = callee.property.name;
-      if (callee.object.type === "Identifier" && isFactory(path, callee.object.name)) {
-        return creators.has(name);
-      }
-      return (
-        (movers.has(name) || (setters.has(name) && node.arguments.length > 0)) &&
-        isDate(path, callee.object, seen)
-      );
-    }
-    if (node.type !== "Identifier") {
-      return false;
-    }
-    const binding = bindingOf(path, node.name);
-    if (binding === undefined || seen.has(binding.node)) {
-      return false;
-    }
-    seen.add(binding.node);
-    if (annotated.values.has(binding.node)) {
-      return true;
-    }
-    const init = initOf(path, node);
-    return (
-      init !== undefined &&
-      isDate(init.path, init.node, seen) &&
-      (reassigned.get(binding.node) ?? []).every((assigned) => {
-        const value: Loose = assigned.node.right;
-        // NOTE: `d = d.add(1, "day")`.
-        return isDate(assigned, value, new Set(seen)) || value.callee?.object?.name === node.name;
-      })
-    );
-  };
+  const { j, root, values, isFactory, flag, change } = context;
 
   const isDuration = (path: ASTPath<Node>, node: Loose, seen = new Set<object>()): boolean => {
     if (isWrapper(node)) {
@@ -152,65 +76,41 @@ export const rewriteText = (context: TextContext): void => {
     if (node.type !== "Identifier" || seen.has(node)) {
       return false;
     }
-    const init = initOf(path, node);
+    const init = values.only(path, node.name);
     return init !== undefined && isDuration(init.path, init.node, seen.add(node));
-  };
-
-  // NOTE: A parameter or a variable typed as a date and nothing else (no `null`, not optional).
-  const typedName = (path: ASTPath<Node>, node: Loose): boolean => {
-    const binding = node.type === "Identifier" ? bindingOf(path, node.name) : undefined;
-    return (
-      binding !== undefined &&
-      annotated.values.has(binding.node) &&
-      !binding.node.optional &&
-      binding.node.typeAnnotation?.typeAnnotation?.type === "TSTypeReference"
-    );
-  };
-
-  /**
-   * Whether a date is surely there, not `null` or `undefined`.
-   */
-  const isPresent = (path: ASTPath<Node>, node: Loose): boolean => {
-    if (isOptional(node)) {
-      return false;
-    }
-    if (isWrapper(node)) {
-      return isPresent(path, node.expression);
-    }
-    if (isCall(node)) {
-      return node.callee.type === "Identifier"
-        ? isFactory(path, node.callee.name)
-        : isMember(node.callee);
-    }
-    const init = node.type === "Identifier" ? initOf(path, node) : undefined;
-    return init === undefined ? typedName(path, node) : isPresent(init.path, init.node);
   };
 
   /**
    * Whether a date is surely valid: now, or what TypeScript's types say is a valid one.
    */
-  const isValid = (path: ASTPath<Node>, node: Loose): boolean => {
-    if (context.typescript && typedName(path, node)) {
-      return true;
+  const isValid = (path: ASTPath<Node>, node: Loose, seen = new Set<object>()): boolean => {
+    if (node.type === "Identifier") {
+      if (context.typescript && values.typed(path, node.name)) {
+        return true;
+      }
+      const init = values.only(path, node.name);
+      return (
+        init !== undefined && !seen.has(init.node) && isValid(init.path, init.node, seen.add(node))
+      );
     }
-    if (isCall(node)) {
-      const { callee, arguments: args } = node;
-      if (callee.type === "Identifier") {
-        return args.length === 0 && isFactory(path, callee.name);
-      }
-      if (!isMember(callee)) {
-        return false;
-      }
-      const name: string = callee.property.name;
-      if (callee.object.type === "Identifier" && isFactory(path, callee.object.name)) {
-        return name === "utc" && args.length === 0;
-      }
-      return /^(startOf|endOf|utc|local|clone)$/.test(name) && isValid(path, callee.object);
+    if (node.type === "ConditionalExpression") {
+      return isValid(path, node.consequent, seen) && isValid(path, node.alternate, seen);
     }
-    const init = node.type === "Identifier" ? initOf(path, node) : undefined;
-    return (
-      init !== undefined && !reassigned.has(init.binding.node) && isValid(init.path, init.node)
-    );
+    if (!isCall(node)) {
+      return false;
+    }
+    const { callee, arguments: args } = node;
+    if (callee.type === "Identifier") {
+      return args.length === 0 && isFactory(path, callee.name);
+    }
+    if (!isMember(callee)) {
+      return false;
+    }
+    const name: string = callee.property.name;
+    if (callee.object.type === "Identifier" && isFactory(path, callee.object.name)) {
+      return name === "utc" && args.length === 0;
+    }
+    return /^(startOf|endOf|utc|local|clone)$/.test(name) && isValid(path, callee.object, seen);
   };
 
   const call = (object: Loose, name: string, args: Loose[] = []): Loose =>
@@ -253,12 +153,11 @@ export const rewriteText = (context: TextContext): void => {
 
       if (callee.type === "Identifier" && callee.name === "String" && args.length === 1) {
         const [date] = args;
-        if (isDate(path, date)) {
-          if (isPresent(path, date)) {
-            path.replace(utcText(lineOf(node), date));
-          } else {
-            flag(path, "date-text", `${text}: call toUTCString() here.`);
-          }
+        const value = values.possible(path, date);
+        if (surely(value)) {
+          path.replace(utcText(lineOf(node), date));
+        } else if (value.date) {
+          flag(path, "date-text", `${text}: call toUTCString() here.`);
         }
         return;
       }
@@ -275,10 +174,16 @@ export const rewriteText = (context: TextContext): void => {
       if (name !== "toJSON" && name !== "toString" && name !== "toLocaleString") {
         return;
       }
-      const date = isDate(path, object);
+      const value = values.possible(path, object);
+      const date = onlyDate(value);
+      // NOTE: A date in some cases only: what to call depends on which it is.
+      const mixed = value.date && value.other;
       // NOTE: Day.js has no `toLocaleString`, a date's is its `toString()`. The arguments are
       // ignored, one that runs code is left.
       if (name === "toLocaleString") {
+        if (mixed) {
+          flag(path, "date-text", `${text}: if this is a date, call toUTCString().`);
+        }
         if (!date) {
           return;
         }
@@ -305,14 +210,18 @@ export const rewriteText = (context: TextContext): void => {
           context.zoneNames(lineOf(node));
           change();
         } else if (
-          context.rooted(path, object) &&
-          !isDuration(path, object) &&
-          isCall(object) &&
-          !others.has(object.callee.property?.name)
+          mixed ||
+          (context.rooted(path, object) &&
+            !isDuration(path, object) &&
+            isCall(object) &&
+            !others.has(object.callee.property?.name))
         ) {
           flag(path, "to-string", `${text}: if this is a date, call toUTCString().`);
         }
         return;
+      }
+      if (mixed) {
+        flag(path, "to-json", `${json}: if this is a date, write toISOString().`);
       }
       if (!date) {
         return;
@@ -351,11 +260,14 @@ export const rewriteText = (context: TextContext): void => {
       } else if (node.type === "ConditionalExpression") {
         replace(node, "consequent", visit(node.consequent));
         replace(node, "alternate", visit(node.alternate));
-      } else if (isDate(path, node)) {
-        if (!read && isPresent(path, node)) {
+      } else {
+        const found = values.possible(path, node);
+        if (!read && surely(found)) {
           return jsonOf(path, node);
         }
-        flag(path, "to-json", `${json}: write toISOString() for the date here.`);
+        if (found.date) {
+          flag(path, "to-json", `${json}: write toISOString() for the date here.`);
+        }
       }
       return node;
     };
@@ -371,12 +283,10 @@ export const rewriteText = (context: TextContext): void => {
     }
     const node = path.node as Loose;
     node.expressions.forEach((date: Loose, index: number) => {
-      if (!isDate(path, date)) {
-        return;
-      }
-      if (isPresent(path, date)) {
+      const value = values.possible(path, date);
+      if (surely(value)) {
         node.expressions[index] = utcText(lineOf(node), date);
-      } else {
+      } else if (value.date) {
         flag(path, "date-text", `${text}: call toUTCString() here.`);
       }
     });

@@ -11,6 +11,14 @@ export interface Annotated {
    */
   functions: WeakSet<object>;
   /**
+   * Those of `values` and `functions` whose type also takes `null` or `undefined`.
+   */
+  optional: WeakSet<object>;
+  /**
+   * Names and properties typed as a date or something else.
+   */
+  mixed: WeakSet<object>;
+  /**
    * Whether the type is imported through a local module.
    */
   imported: boolean;
@@ -76,6 +84,8 @@ export const annotatedDates = (
   let imported = false;
   const values = new WeakSet<object>();
   const functions = new WeakSet<object>();
+  const optional = new WeakSet<object>();
+  const mixed = new WeakSet<object>();
   // NOTE: The names `Dayjs` is imported as, and those of the whole module.
   const types = new Set<string>();
   const modules = new Set<string>();
@@ -108,17 +118,20 @@ export const annotatedDates = (
       declared.set(node.id!.name, node.typeAnnotation.members);
     }
   });
-  const isDateType = (type: Node | null | undefined): boolean => {
+  /**
+   * The members of a type, unions and `readonly` taken apart.
+   */
+  const membersOf = (type: Node | null | undefined): Node[] => {
     if (type === undefined || type === null) {
-      return false;
+      return [];
     }
-    if (type.type === "TSTypeAnnotation") {
-      return isDateType(type.typeAnnotation);
+    if (/^TS(TypeAnnotation|ParenthesizedType|TypeOperator)$/.test(type.type)) {
+      return membersOf(type.typeAnnotation);
     }
-    if (type.type === "TSUnionType") {
-      const own = type.types.filter((member) => !/^TS(Null|Undefined)Keyword$/.test(member.type));
-      return own.length > 0 && own.every(isDateType);
-    }
+    return type.type === "TSUnionType" ? type.types.flatMap(membersOf) : [type];
+  };
+  const isNullish = (type: Node): boolean => /^TS(Null|Undefined)Keyword$/.test(type.type);
+  const isDayjs = (type: Node): boolean => {
     if (type.type !== "TSTypeReference") {
       return false;
     }
@@ -127,8 +140,26 @@ export const annotatedDates = (
       ? modules.has(name.left.name) && name.right.name === "Dayjs"
       : types.has(name.name);
   };
+  const isDateType = (type: Node | null | undefined): boolean => {
+    const own = membersOf(type).filter((member) => !isNullish(member));
+    return own.length > 0 && own.every(isDayjs);
+  };
+  /**
+   * Records what the annotation says of `node`.
+   */
+  const note = (node: object, type: Node | null | undefined): void => {
+    const all = membersOf(type);
+    const own = all.filter((member) => !isNullish(member));
+    const nullish = own.length < all.length;
+    if (own.some(isDayjs)) {
+      (own.every(isDayjs) ? values : mixed).add(node);
+      if (nullish) {
+        optional.add(node);
+      }
+    }
+  };
   // NOTE: The date properties of a type literal, or of an interface of the file.
-  const propertiesOf = (type: Node | null | undefined): string[] => {
+  const propertiesOf = (type: Node | null | undefined): Node[] => {
     if (type?.type === "TSTypeAnnotation") {
       return propertiesOf(type.typeAnnotation);
     }
@@ -138,20 +169,21 @@ export const annotatedDates = (
         : type?.type === "TSTypeReference"
           ? (declared.get(type.typeName.name) ?? [])
           : [];
-    return members
-      .filter((member) => isDateType(member.typeAnnotation))
-      .map((member) => member.key?.name);
+    return members.filter((member) => member.typeAnnotation !== undefined);
   };
   // NOTE: By the class or the name that holds them.
-  const owners: { scope: Node; object: string; property: string }[] = [];
+  const owners: { scope: Node; object: string; property: string; type: Node }[] = [];
   walk(program as Node, (node, parents) => {
     if (node.type === "Identifier") {
-      if (isDateType(node.typeAnnotation)) {
-        values.add(node);
-      }
+      note(node, node.typeAnnotation);
       const scope = parents.findLast(isFunction) ?? parents[0]!;
-      for (const property of propertiesOf(node.typeAnnotation)) {
-        owners.push({ scope, object: node.name, property });
+      for (const member of propertiesOf(node.typeAnnotation)) {
+        owners.push({
+          scope,
+          object: node.name,
+          property: member.key?.name,
+          type: member.typeAnnotation!,
+        });
       }
     } else if (node.type === "TSAsExpression" || node.type === "TSTypeAssertion") {
       if (isDateType(node.typeAnnotation)) {
@@ -161,16 +193,16 @@ export const annotatedDates = (
       const scope = parents.findLast((parent) =>
         /^Class(Body|Declaration|Expression)$/.test(parent.type)
       );
-      if (scope !== undefined && isDateType(node.typeAnnotation)) {
-        owners.push({ scope, object: "this", property: node.key.name });
+      if (scope !== undefined && node.typeAnnotation) {
+        owners.push({ scope, object: "this", property: node.key.name, type: node.typeAnnotation });
       }
     } else if (node.type === "TSParameterProperty") {
       const scope = parents.findLast((parent) =>
         /^Class(Body|Declaration|Expression)$/.test(parent.type)
       );
       const name = node.parameter.left ?? node.parameter;
-      if (scope !== undefined && isDateType(name.typeAnnotation)) {
-        owners.push({ scope, object: "this", property: name.name });
+      if (scope !== undefined && name.typeAnnotation) {
+        owners.push({ scope, object: "this", property: name.name, type: name.typeAnnotation });
       }
     }
     if (isFunction(node) && isDateType(node.returnType)) {
@@ -178,10 +210,13 @@ export const annotatedDates = (
       const name = node.id ?? (parent?.type === "VariableDeclarator" ? parent.id : undefined);
       if (name) {
         functions.add(name);
+        if (membersOf(node.returnType).some(isNullish)) {
+          optional.add(name);
+        }
       }
     }
   });
-  for (const { scope, object, property } of owners) {
+  for (const { scope, object, property, type } of owners) {
     walk(scope, (node) => {
       if (
         (node.type === "MemberExpression" || node.type === "OptionalMemberExpression") &&
@@ -189,9 +224,9 @@ export const annotatedDates = (
         node.property.name === property &&
         (object === "this" ? node.object.type === "ThisExpression" : node.object.name === object)
       ) {
-        values.add(node);
+        note(node, type);
       }
     });
   }
-  return { values, functions, imported };
+  return { values, functions, optional, mixed, imported };
 };

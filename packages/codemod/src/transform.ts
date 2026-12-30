@@ -1,7 +1,6 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import type {
   API,
-  AssignmentExpression,
   ASTPath,
   BlockStatement,
   CallExpression,
@@ -40,6 +39,7 @@ import { isAbsoluteSpecifier, specifierOf, type Install } from "./module.ts";
 import { annotatedDates } from "./dates.ts";
 import { rewriteFields } from "./fields.ts";
 import { rewriteText } from "./text.ts";
+import { dateValues } from "./values.ts";
 import { importStyle, packageOf, resolveImport } from "./resolve.ts";
 import { exportsOf, isModule, suspectedWrapper, unwrap, type Wrappers } from "./wrappers.ts";
 
@@ -274,11 +274,6 @@ const bindingOf = (path: ASTPath<Node>, name: string) => {
     }
   }
   return path.scope.lookup(name)?.getBindings()[name]?.[0];
-};
-
-const rootedAt = (node: DateExpression, name: string): boolean => {
-  const next = node.callee ?? node.object;
-  return next ? rootedAt(next, name) : node.name === name;
 };
 
 /**
@@ -2077,123 +2072,17 @@ export default function transform(
   /**
    * Whether `node` is a chain that starts at the factory: `yuga(…)`, `yuga.utc(…).add(…)`.
    */
-  // NOTE: What each variable is set to after its declaration, by its binding.
-  const reassigned = new Map<object, ASTPath<AssignmentExpression>[]>();
-  root.find(j.AssignmentExpression, { operator: "=" }).forEach((path) => {
-    const name = idName(path.node.left);
-    const binding = name === undefined ? undefined : bindingOf(path, name);
-    if (binding !== undefined) {
-      reassigned.set(binding.node, [...(reassigned.get(binding.node) ?? []), path]);
-    }
-  });
-
+  const values = dateValues({ j, root, annotated, isFactory, methods });
   /**
-   * Whether `node` is known to be a date: a chain from the factory, or from what the file's types
-   * or one of its functions say is one. `calls` is off inside such a function.
+   * Whether `node` is a date in every case the file shows, `mixed` in some cases only.
    */
-  const isDate = (
-    path: ASTPath<Node>,
-    node: DateExpression,
-    calls = true,
-    seen = new Set<object>()
-  ): boolean => {
-    // NOTE: A duration is made by the factory too.
-    if (
-      node.type === "CallExpression" &&
-      idName(node.callee!.property as AstNode | undefined) === "duration"
-    ) {
-      return false;
-    }
-    if (annotated.values.has(node) || fromYuga(path, node as AstNode)) {
-      return true;
-    }
-    switch (node.type) {
-      case "TSNonNullExpression":
-      case "ParenthesizedExpression":
-      case "TSAsExpression":
-        return isDate(path, node.expression!, calls, seen);
-      case "MemberExpression":
-      case "OptionalMemberExpression":
-        return isDate(path, node.object!, calls, seen);
-      case "CallExpression":
-      case "OptionalCallExpression":
-        return node.callee!.type === "Identifier"
-          ? calls && returnsDate(path, node.callee!.name!)
-          : isDate(path, node.callee!, calls, seen);
-      case "Identifier": {
-        const binding = bindingOf(path, node.name!);
-        if (binding === undefined || seen.has(binding.node)) {
-          return false;
-        }
-        seen.add(binding.node);
-        if (annotated.values.has(binding.node)) {
-          return true;
-        }
-        const declarator = binding.parent?.node;
-        return (
-          declarator?.type === "VariableDeclarator" &&
-          declarator.id === binding.node &&
-          declarator.init != null &&
-          isDate(binding.parent, declarator.init as DateExpression, calls, seen) &&
-          // NOTE: Not one that is set to something else later.
-          (reassigned.get(binding.node) ?? []).every(
-            (assigned) =>
-              isDate(assigned, assigned.node.right as DateExpression, calls, new Set(seen)) ||
-              rootedAt(assigned.node.right as DateExpression, node.name!)
-          )
-        );
-      }
-      default:
-        return false;
-    }
+  const isDate = (path: ASTPath<Node>, node: DateExpression): boolean => {
+    const value = values.possible(path, node, true);
+    return value.date && !value.other;
   };
-
-  /**
-   * Whether the function of the file named `name` returns a date: by its type, else by every
-   * return.
-   */
-  const returnsDate = (path: ASTPath<Node>, name: string): boolean => {
-    const binding = path.scope.lookup(name)?.getBindings()[name]?.[0];
-    if (binding === undefined) {
-      return false;
-    }
-    if (annotated.functions.has(binding.node)) {
-      return true;
-    }
-    const parent = binding.parent as ASTPath<VariableDeclarator> | ASTPath<Node> | undefined;
-    const declarator = parent?.node as VariableDeclarator | undefined;
-    const fn = (
-      parent?.node.type === "FunctionDeclaration"
-        ? parent
-        : declarator?.type === "VariableDeclarator" &&
-            /^(Arrow)?FunctionExpression$/.test(declarator.init?.type ?? "")
-          ? parent!.get("init")
-          : undefined
-    ) as ASTPath<FunctionDeclaration> | undefined;
-    if (fn === undefined || fn.node.async || fn.node.generator) {
-      return false;
-    }
-    if (fn.node.body.type !== "BlockStatement") {
-      return isDate(fn.get("body"), fn.node.body, false);
-    }
-    const returns = j(fn)
-      .find(j.ReturnStatement)
-      .paths()
-      .filter((statement) => {
-        let current: ASTPath<Node> = statement.parent;
-        while (!/Function|Method/.test(current.node.type)) {
-          current = current.parent;
-        }
-        return current.node === fn.node;
-      });
-    return (
-      returns.length > 0 &&
-      returns.every(
-        (statement) =>
-          statement.node.argument != null &&
-          isDate(statement, statement.node.argument as DateExpression, false)
-      )
-    );
+  const isMixed = (path: ASTPath<Node>, node: DateExpression): boolean => {
+    const value = values.possible(path, node, true);
+    return value.date && value.other;
   };
 
   const fromYuga = (path: ASTPath<Node>, node: AstNode): boolean => {
@@ -2516,6 +2405,7 @@ export default function transform(
       j,
       root,
       isDate: (path, node) => isDate(path, node),
+      isMixed: (path, node) => isMixed(path, node),
       isFactory,
       bindingOf,
       objectInput: usage.objectInput,
@@ -2545,13 +2435,10 @@ export default function transform(
     rewriteText({
       j,
       root,
-      annotated,
+      values,
       typescript: /\.[cm]?tsx?$/.test(file.path),
       isFactory,
       rooted: fromYuga,
-      returnsDate,
-      bindingOf,
-      reassigned,
       flag: (path, code, message) => flag(path, code, message, diffs),
       zoneNames: (line) => need("zoneNames", line),
       change: () => {

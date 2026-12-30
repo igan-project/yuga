@@ -94,6 +94,29 @@ results.push(span.toJSON());
 console.log(JSON.stringify(results));
 `;
 
+// NOTE: Variables set again: what is no date any more keeps its own text, a TODO leaves the rest.
+const reassignedSnippet = `
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc.js";
+
+dayjs.extend(utc);
+
+const results = [];
+let moved = dayjs.utc("2024-05-15T10:00:00Z");
+moved = moved.add(1, "day");
+moved ||= dayjs.utc();
+results.push([\`\${moved}\`, moved.toJSON(), moved.month(), JSON.stringify({ moved })]);
+let text = dayjs.utc("2024-05-15");
+text = text.format("YYYY");
+results.push([\`\${text}\`, String(text), text.toString(), JSON.stringify({ text })]);
+const find = () => undefined;
+let gone = dayjs.utc("2024-05-15");
+gone = find();
+results.push(JSON.stringify({ gone }), \`\${gone}\`);
+
+console.log(JSON.stringify(results));
+`;
+
 // NOTE: Every field, read and set, over dates where the two count differently: ends of months,
 // Sundays, the turn of a year and a change of the clocks.
 const fieldsSnippet = `
@@ -261,6 +284,12 @@ describe("end to end", () => {
   test("a date as text and JSON is Day.js's", () => {
     const { expected, actual, reports } = compare(textSnippet, "text");
     expect(reports).toEqual([]);
+    expect(JSON.parse(actual)).toEqual(JSON.parse(expected));
+  });
+
+  test("a variable set again", () => {
+    const { expected, actual, reports } = compare(reassignedSnippet, "reassignedSnippet");
+    expect(reports.length).toBeGreaterThan(0);
     expect(JSON.parse(actual)).toEqual(JSON.parse(expected));
   });
 

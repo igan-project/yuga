@@ -215,6 +215,15 @@ keeps Day.js's result:
 
 `d + ""` is the number of milliseconds in both. A date that may be `null` or `undefined` gets a TODO.
 
+A value is rewritten when it is a date in every case the file shows:
+
+- A variable: all that is assigned to it is a date, wherever in the file. One declared without a
+  value, or a parameter with a date by default, may be something else, so its text gets a TODO.
+- A function of the file, typed to return `Dayjs` or returning only dates.
+
+A value that is a date in some cases only, such as a variable also set to a text,
+keeps its call and gets a TODO.
+
 `JSON.stringify` also reaches dates the codemod can't see: in an object built elsewhere, a response or
 a stored state. Those now write yugajs's text, which `new Date` doesn't read, and a server or a
 database column that takes only UTC (`Z`) refuses. To keep the old text everywhere, call
