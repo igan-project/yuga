@@ -875,7 +875,6 @@ export const wallOfMatch = (
     match[8] ? "UTC" : timeZone
   );
 
-
 /**
  * The IANA time zone of an instance, the system's when it has none of its own.
  */
