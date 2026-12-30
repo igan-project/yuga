@@ -1,6 +1,7 @@
 import { yuga as core, type yuga } from "yugajs";
 import { disambiguation, type Disambiguation } from "yugajs/addons/disambiguation";
 import { inputs } from "yugajs/addons/inputs";
+import { periods } from "yugajs/addons/periods";
 import { expectTypeOf, test } from "vitest";
 
 const f = core.with(disambiguation, inputs);
@@ -45,4 +46,15 @@ test("the booking form of the README", () => {
     .filter((date) => date.isValid());
 
   expectTypeOf(found.map((date) => date.year)).toEqualTypeOf<number[]>();
+});
+
+test("periods refuses too", () => {
+  const plain = Temporal.PlainDateTime.from("2026-11-01T01:30");
+  const all = core.with(disambiguation, inputs, periods);
+
+  expectTypeOf(
+    all.periods(plain, {}, { zone, disambiguation: "later" }).year
+  ).toEqualTypeOf<number>();
+  // @ts-expect-error may be invalid
+  String(all.periods(plain, {}, { zone, disambiguation: "reject" }).year);
 });

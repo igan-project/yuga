@@ -1844,7 +1844,7 @@ declare namespace yuga {
    * What the options of a valid reading can't have: `disambiguation: "reject"` of
    * `yugajs/addons/disambiguation` refuses a `Temporal.PlainDateTime` too.
    */
-  type Sure<Ids extends string> = "disambiguation" extends keyof Options<Ids>
+  export type Sure<Ids extends string> = "disambiguation" extends keyof Options<Ids>
     ? { disambiguation?: "compatible" | "earlier" | "later" | undefined }
     : object;
 
