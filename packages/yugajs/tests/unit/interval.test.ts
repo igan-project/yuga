@@ -4315,6 +4315,52 @@ describe("An interval's text", () => {
     );
   });
 
+  // NOTE: Zone names with a `T`, a `Z`, a `P`, `+` or `-` (`America/Toronto`, `Etc/GMT+12`, `UTC`).
+  it("should read every zone's text with a short end, a duration and a full end", () => {
+    const names = [...Intl.supportedValuesOf("timeZone"), "UTC", "Etc/GMT+12", "Etc/GMT-14"];
+    const wrong: string[] = [];
+
+    for (const zone of names) {
+      const start = asValid(yuga.tz("2024-05-15T10:00:00", zone));
+      const later = start.add(2, "hour").toString();
+      const days = start.add(2, "day").toString();
+
+      for (const [end, expected] of [
+        ["12:00", later],
+        ["15T12:00", later],
+        [`12:00[${zone}]`, later],
+        ["17", days],
+        [`17[${zone}]`, days],
+        ["PT2H", later],
+        [later, later],
+      ]) {
+        const read = yuga.interval(`${start.toString()}/${end}`).or(null);
+
+        if (read?.toString() !== `${start.toString()}/${expected}`)
+          wrong.push(`${zone} ${end}: ${String(read)}`);
+      }
+
+      if (asValid(yuga.interval(`PT2H/${later}`)).toString() !== `${start.toString()}/${later}`)
+        wrong.push(`${zone} PT2H/`);
+    }
+
+    expect(wrong).toEqual([]);
+  });
+
+  it("should carry the offset of a start with a calendar to a short end", () => {
+    const start = "2024-05-15T10:00:00-04:00[America/Toronto][u-ca=hebrew]";
+
+    expect(asValid(yuga.interval(`${start}/12:00`)).toString()).toBe(
+      `${start}/2024-05-15T12:00:00-04:00[America/Toronto][u-ca=hebrew]`
+    );
+  });
+
+  it("should read a date without a time with its time zone before a shortened end", () => {
+    expect(asValid(yuga.interval("2024-05-15[America/Toronto]/17")).toString()).toBe(
+      "2024-05-15T00:00:00-04:00[America/Toronto]/2024-05-17T00:00:00-04:00[America/Toronto]"
+    );
+  });
+
   it("should need chronology to read another calendar", () => {
     const plain = typedFactory(core.with(interval));
     const written =

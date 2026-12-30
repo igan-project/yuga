@@ -700,36 +700,49 @@ const fromParts = (
   );
 };
 
-// NOTE: The offset at the end of an ISO 8601 time (`Z`, `+02`, `-05:00`), before an RFC 9557
-// annotation (`[Europe/Paris]`) if there is one. Its first group is the offset.
-const offsetPattern = /(z|[+-]\d\d(:?\d\d)?)(\[[^\]]*\])?$/i;
+// NOTE: The offset at the end of an ISO 8601 time (`Z`, `+02`, `-05:00`), without annotations.
+const offsetPattern = /(?:z|[+-]\d\d(?::?\d\d)?)$/i;
+
+/**
+ * A date or time, and its RFC 9557 annotations (`[America/Toronto][u-ca=hebrew]`, `""` without). A
+ * zone's name is not searched for a `T`, a `:` or an offset.
+ */
+const annotated = (text: string): [local: string, annotations: string] => {
+  const at = text.indexOf("[");
+
+  return at < 0 ? [text, ""] : [text.slice(0, at), text.slice(at)];
+};
 
 /**
  * The end of an ISO 8601 interval with its missing parts from the start: the date's from the left
- * (`2024-05-15/17` is the 17th), the time and offset of the start when it has none.
+ * (`2024-05-15/17` is the 17th), the time and offset of the start when it has none, and with the
+ * start's time its annotations.
  */
 const complete = (start: string, end: string): string => {
   if (/^([+-]\d{6}|\d{4})/.test(end)) return end;
 
+  const [local, startNote] = annotated(start);
+  const [clock, note] = annotated(end);
   // NOTE: The date and the time are apart by a `T` or a space, the same as core's parsing.
-  const [date, time] = <[string, string?]>start.split(/[t ]/i);
+  const [date, time] = <[string, string?]>local.split(/[t ]/i);
   // NOTE: A time alone (`12:00`) has no date, a date alone (`17`, `05-17`) has the start's time.
-  let [endDate, endTime = time] = <[string, string?]>(
-    (/[t ]/i.test(end) || !end.includes(":") ? end.split(/[t ]/i) : ["", end])
+  let [endDate, endTime] = <[string, string?]>(
+    (/[t ]/i.test(clock) || !clock.includes(":") ? clock.split(/[t ]/i) : ["", clock])
   );
+  const inherited = endTime === undefined;
 
-  if (endTime && time) {
-    // NOTE: The offset goes before the end's annotation.
-    const note = endTime.indexOf("[");
-    const clock = note < 0 ? endTime : endTime.slice(0, note);
-
-    if (!offsetPattern.test(clock)) {
-      endTime =
-        clock + (offsetPattern.exec(time)?.[1] ?? "") + (note < 0 ? "" : endTime.slice(note));
-    }
+  if (inherited) endTime = time;
+  if (endTime && time && !offsetPattern.test(endTime)) {
+    endTime += offsetPattern.exec(time)?.[0] ?? "";
   }
 
-  return date.slice(0, date.length - endDate.length) + endDate + (endTime ? `T${endTime}` : "");
+  // NOTE: A `T` with an annotation and no time is kept, core refuses it.
+  return (
+    date.slice(0, date.length - endDate.length) +
+    endDate +
+    (endTime || (!inherited && note) ? `T${endTime}` : "") +
+    (note || (inherited ? startNote : ""))
+  );
 };
 
 const isDuration = (part: string): boolean => {
