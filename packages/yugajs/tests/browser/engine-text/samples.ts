@@ -297,7 +297,7 @@ const durationFormats = (tag: string): Entry[] =>
     longSpans.flatMap((span): [string, () => Sample][] =>
       durationStyles.map((style) => [
         `${JSON.stringify(span)} ${style}`,
-        () => yuga.duration(span).locale(tag).toLocaleString({ style }),
+        () => yuga.duration(span).locale(tag).toLocaleString(undefined, { style }),
       ])
     )
   );

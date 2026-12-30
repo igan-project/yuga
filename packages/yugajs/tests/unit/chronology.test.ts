@@ -786,12 +786,12 @@ describe("format", () => {
   it("should print an instance in the ISO calendar", () => {
     const date = yuga.tz("2024-03-20T10:20:30", "Asia/Tokyo");
 
-    expect(String(date.chronology("persian"))).toBe(String(date));
+    expect(String(date.chronology("persian"))).toBe(`${String(date)}[u-ca=persian]`);
     expect(String(yuga("2024-03-20T10:20:30").chronology("persian"))).toBe(
-      String(yuga("2024-03-20T10:20:30"))
+      `${String(yuga("2024-03-20T10:20:30"))}[u-ca=persian]`
     );
     expect(date.chronology("persian").toISOString()).toBe(date.toISOString());
-    expect(date.chronology("persian").toPlainDate().toString()).toBe("2024-03-20");
+    expect(date.chronology("persian").toPlainDate().toString()).toBe("2024-03-20[u-ca=persian]");
   });
 });
 
@@ -1176,8 +1176,12 @@ describe("ISO instances", () => {
         expect(+other.startOf(unit)).toBe(+date.startOf(unit));
         expect(+other.endOf(unit)).toBe(+date.endOf(unit));
         expect(+other.set("month", 4)).toBe(+date.set("month", 4));
-        expect(other.toPlainDate().toString()).toBe(date.toPlainDate().toString());
-        expect(String(other)).toBe(String(date));
+        const named = calendar === "gregory" ? "[u-ca=gregory]" : "";
+
+        expect(other.toPlainDate().toString()).toBe(
+          date.toPlainDate().withCalendar(calendar).toString()
+        );
+        expect(String(other)).toBe(String(date) + named);
       }
     }
   );
@@ -1946,8 +1950,10 @@ describe("Never throws", () => {
       for (const at of [Date.UTC(2024, 4, 15), -8.64e15, 8.64e15]) {
         const instance = yuga(at).chronology(id);
 
-        expect(instance.toPlainDate()?.toString()).toBe(yuga(at).toPlainDate()?.toString());
-        expect(instance.toString()).toBe(yuga(at).toString());
+        expect(instance.toPlainDate()?.toString()).toBe(
+          yuga(at).toPlainDate()?.withCalendar(id).toString()
+        );
+        expect(instance.toString()).toBe(instance.toTemporal().toString());
         expect(instance.format()).toBe(yuga(at).format());
       }
     }

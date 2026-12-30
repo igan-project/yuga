@@ -520,10 +520,12 @@ describe("Addons that read other addons", () => {
   it("duration-format: a duration in words with Intl.DurationFormat", async () => {
     await load("duration-format", "durationFormat");
 
-    expect(yuga.duration({ hours: 1, minutes: 30 }).toLocaleString({ style: "long" })).toBe(
-      "1 hour, 30 minutes"
+    expect(
+      yuga.duration({ hours: 1, minutes: 30 }).toLocaleString(undefined, { style: "long" })
+    ).toBe("1 hour, 30 minutes");
+    expect(yuga.duration(5_400_000).toLocaleString(undefined, { style: "digital" })).toBe(
+      "1:30:00"
     );
-    expect(yuga.duration(5_400_000).toLocaleString({ style: "digital" })).toBe("1:30:00");
     expect(yuga.duration({ days: 1.5 }).toLocaleString()).toBe("1 day, 12 hr");
     expect(yuga.duration("nonsense").toLocaleString()).toBe("Invalid Date");
   });

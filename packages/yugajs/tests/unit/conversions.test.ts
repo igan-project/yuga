@@ -63,13 +63,13 @@ describe("Conversions addon", () => {
     }
   });
 
-  it("should convert an instance in another calendar to the real ISO date", () => {
+  it("should convert an instance in another calendar to the real date in it", () => {
     expect(
       read(base.with(chronology, conversions)("2024-03-15T03:00:00", { zone: "UTC" }))
         .chronology("persian")
         .toPlainDate()
         .toString()
-    ).toBe("2024-03-15");
+    ).toBe("2024-03-15[u-ca=persian]");
   });
 
   it("should not add its methods to a factory without it", () => {

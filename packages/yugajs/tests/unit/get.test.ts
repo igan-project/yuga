@@ -29,11 +29,11 @@ describe("Get addon", () => {
     expect(yuga("garbage").get("year")).toBeNaN();
   });
 
-  it("should get the string of the instance without a unit, with the time zone names", () => {
+  it("should get the string of the instance without a unit", () => {
     const named = base.with(get, zoneNames).tz("2024-05-15 10:20", "Asia/Tokyo");
 
     expect(read(named).get()).toBe(named.toString());
-    expect(read(named).get()).toMatch(/^Wed May 15 2024 10:20:00 GMT\+0900/);
+    expect(read(named).get()).toMatch(/^2024-05-15T10:20:00\+09:00\[Asia\/Tokyo\]$/);
   });
 
   it("should get NaN for the week without the weeks addon", () => {

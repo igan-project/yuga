@@ -252,12 +252,16 @@ declare module "yugajs" {
            * }` is `"1 ms, 500 μs"`.
            *
            * @example
-           *   yuga.duration({ hours: 1, minutes: 30 }).toLocaleString({ style: "long" }); // "1 hour, 30 minutes"
-           *   yuga.duration(5400000).toLocaleString({ style: "digital" }); // "1:30:00"
+           *   yuga.duration({ hours: 1, minutes: 30 }).toLocaleString("en", { style: "long" }); // "1 hour, 30 minutes"
+           *   yuga.duration(5400000).toLocaleString("en", { style: "digital" }); // "1:30:00"
            *
+           * @param locales - The duration's locale by default.
            * @param options - `Intl.DurationFormat`'s, `style` is `"short"` by default.
            */
-          toLocaleString(options?: Intl.DurationFormatOptions): string;
+          toLocaleString(
+            locales?: Intl.LocalesArgument,
+            options?: Intl.DurationFormatOptions
+          ): string;
         };
       };
     }
@@ -333,12 +337,15 @@ const formatterOf = (
  */
 function toLocaleString(
   this: yugaType.Duration<"duration" | "locales">,
+  locales?: Intl.LocalesArgument,
   options?: Intl.DurationFormatOptions
 ): string {
   const factory = factoryOf(this);
   // NOTE: Not `localeName`, `null` when invalid: its invalid date is the locale's.
-  const name = (<yugaType.Duration & { readonly $locale: string }>this).$locale;
-  const tag = factory.$.intlOf!(name);
+  const own = (<yugaType.Duration & { readonly $locale: string }>this).$locale;
+  // NOTE: A locale asked for has its own pack's words when the factory has one by that name.
+  const name = locales === undefined ? own : String(Array.isArray(locales) ? locales[0] : locales);
+  const tag = locales === undefined ? factory.$.intlOf!(own) : <string>locales;
   // NOTE: A name that isn't registered (`Yuga.create` with any name) has no pack's builder.
   const build = (<{ duration?: yugaType.DurationFormatter } | undefined>factory.locales[name])
     ?.duration;
@@ -349,8 +356,11 @@ function toLocaleString(
     // NOTE: Without `Intl.DurationFormat`, the largest units of `format`.
     if (!Intl.DurationFormat) return this.format();
 
-    // NOTE: Options `Intl` rejects are the default ones.
-    const formatter = formatterOf(tag, options) ?? formatterOf(tag)!;
+    // NOTE: Options `Intl` rejects are the default ones, a locale it rejects is the duration's.
+    const formatter =
+      formatterOf(tag, options) ??
+      formatterOf(tag) ??
+      formatterOf(factory.$.intlOf!(own), options)!;
 
     // NOTE: A pack's (`build`, CLDR's words, see `build.ts`), otherwise what the engine
     // wrote, but Apple's data (Safari on macOS) wraps parts in isolates for numbering systems other
@@ -908,7 +918,7 @@ function format(
 type Id = "durationFormat" | "duration" | "locales";
 
 /**
- * Formats durations, `duration.toLocaleString(options)` with `Intl.DurationFormat` and
+ * Formats durations, `duration.toLocaleString(locales, options)` with `Intl.DurationFormat` and
  * `duration.format(template)` with moment-duration-format's templates. Installs the `duration`
  * addon.
  *

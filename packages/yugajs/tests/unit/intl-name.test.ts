@@ -305,7 +305,7 @@ describe("a custom locale in every addon", () => {
         target["duration"] = yuga
           .duration(5_400_000)
           .locale(name)
-          .toLocaleString({ style: "long" });
+          .toLocaleString(undefined, { style: "long" });
         target["durationFormat"] = yuga
           .duration(1_234_567_000)
           .locale(name)
@@ -349,7 +349,7 @@ describe("a custom locale in every addon", () => {
     }
 
     const tags = tagsOf(() => {
-      yuga.duration(5_400_000).locale(french).toLocaleString({ style: "long" });
+      yuga.duration(5_400_000).locale(french).toLocaleString(undefined, { style: "long" });
       yuga.duration(1_234_567_000).locale(french).format("s", 0);
       yuga.utc("2024-05-15").locale(french).from(yuga.utc("2024-05-16"));
     });

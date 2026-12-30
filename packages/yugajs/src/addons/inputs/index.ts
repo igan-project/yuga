@@ -255,7 +255,7 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
         const epoch = parse(factory, config, timeZone);
 
         // NOTE: A plain date past the range of dates is "out-of-range", as a number's (above).
-        if (epoch !== epoch) config.parsable = NaN;
+        if (epoch !== epoch && (<{ $n?: number }>config).$n !== -3) config.parsable = NaN;
 
         return epoch;
       },

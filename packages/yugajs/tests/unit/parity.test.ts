@@ -274,8 +274,8 @@ describe("Day.js parity", () => {
 
       expect(instance.valueOf()).toBe(expected.valueOf());
       expect(instance.unix()).toBe(expected.unix());
-      expect(instance.toJSON()).toBe(expected.toJSON());
-      expect(instance.toISOString()).toBe(expected.toISOString());
+      // NOTE: Day.js's JSON is `toISOString()`, yuga's `toJSON()` is Temporal's text.
+      expect(instance.toISOString()).toBe(expected.toJSON());
       expect(instance.toUTCString()).toBe(expected.toString());
       expect(instance.daysInMonth).toBe(expected.daysInMonth());
       // NOTE: The offset in the system's time zone at the moment, Temporal's, rounded to 15 minutes
@@ -290,7 +290,6 @@ describe("Day.js parity", () => {
           0
       );
       expect(+instance.toDate()).toBe(+expected.toDate());
-      expect(JSON.stringify({ instance })).toBe(JSON.stringify({ instance: expected }));
     });
 
     it("should display invalid instances", () => {

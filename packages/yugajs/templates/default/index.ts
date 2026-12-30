@@ -131,7 +131,7 @@ const trip = yuga.duration({ days: 2, hours: 2, minutes: 30 });
 
 show("yuga.duration({ days: 2, hours: 2, minutes: 30 })", trip.toISOString());
 show("trip.humanize()", trip.humanize());
-show('trip.toLocaleString({ style: "long" })', trip.toLocaleString({ style: "long" }));
+show('trip.toLocaleString({ style: "long" })', trip.toLocaleString(undefined, { style: "long" }));
 show('trip.locale("fr").toLocaleString()', trip.locale("fr").toLocaleString());
 
 // Addons that add to the factory. An interval contains its start but not its end.

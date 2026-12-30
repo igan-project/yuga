@@ -21,18 +21,18 @@ const options: Intl.DurationFormatOptions = {
 
 export const localized: string[] = [
   other.toLocaleString(),
-  other.toLocaleString({ style: "long" }),
-  other.toLocaleString({ style: "short" }),
-  other.toLocaleString({ style: "narrow" }),
-  other.toLocaleString({ style: "digital", fractionalDigits: 2 }),
-  other.toLocaleString({ hoursDisplay: "always", seconds: "numeric" }),
-  other.toLocaleString(options),
-  other.locale("fr").toLocaleString({ style: "long" }),
+  other.toLocaleString(undefined, { style: "long" }),
+  other.toLocaleString(undefined, { style: "short" }),
+  other.toLocaleString(undefined, { style: "narrow" }),
+  other.toLocaleString(undefined, { style: "digital", fractionalDigits: 2 }),
+  other.toLocaleString(undefined, { hoursDisplay: "always", seconds: "numeric" }),
+  other.toLocaleString(undefined, options),
+  other.locale("fr").toLocaleString(undefined, { style: "long" }),
   factory.duration({ hours: 1, minutes: 30 }).toLocaleString(),
 ];
 
 // @ts-expect-error not a style of `Intl.DurationFormat`
-other.toLocaleString({ style: "full" });
+other.toLocaleString(undefined, { style: "full" });
 // @ts-expect-error the locale is the duration's (`duration.locale("fr")`)
 other.toLocaleString("fr");
 
@@ -134,13 +134,13 @@ other.format("h:mm", { trim: ["large", "mdi"] });
 // `format` are the moment-duration-format's only with this addon.
 const plain = yuga.with(duration);
 // @ts-expect-error -- `toLocaleString` with options is this addon's.
-plain.duration(1).toLocaleString({ style: "long" });
+plain.duration(1).toLocaleString(undefined, { style: "long" });
 // @ts-expect-error -- `precision` is this addon's.
 plain.duration(1).format("h", 2);
 
 test("addons/duration-format types", () => {
   expectTypeOf(other.toLocaleString).toBeFunction();
-  expectTypeOf(other.toLocaleString({ style: "long" })).toBeString();
+  expectTypeOf(other.toLocaleString(undefined, { style: "long" })).toBeString();
   expectTypeOf(other.format("h:mm", 2)).toBeString();
 });
 

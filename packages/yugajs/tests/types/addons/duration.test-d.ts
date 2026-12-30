@@ -149,7 +149,7 @@ export const counted: number = other.as("quarter") + other.get("day");
 // @ts-expect-error a duration has no quarter part (`NaN` at runtime)
 other.get("quarter");
 // @ts-expect-error `toLocaleString` with options is `yugajs/addons/duration-format`'s
-other.toLocaleString({ style: "long" });
+other.toLocaleString(undefined, { style: "long" });
 
 // A plain factory has no duration, and an instance of it no duration to add.
 // @ts-expect-error -- `duration` is only on a factory with the addon.

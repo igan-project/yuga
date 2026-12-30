@@ -1325,29 +1325,21 @@ describe("toISOString, toJSON and toString", () => {
 
   it("should serialize to JSON, null when invalid", () => {
     expect(JSON.stringify({ at: base.utc("2024-05-15") })).toBe(
-      '{"at":"2024-05-15T00:00:00.000Z"}'
+      '{"at":"2024-05-15T00:00:00+00:00[UTC]"}'
     );
     expect(base("garbage").toJSON()).toBeNull();
     expect(JSON.stringify(base("garbage"))).toBe("null");
   });
 
-  it("should write toString with the numeric offset, never the zone's name", () => {
+  it("should write toString as Temporal does", () => {
     expect(String(base.tz("2026-12-21 10:00", "Asia/Jerusalem"))).toBe(
-      "Mon Dec 21 2026 10:00:00 GMT+0200"
+      "2026-12-21T10:00:00+02:00[Asia/Jerusalem]"
     );
-    expect(`${base.tz("2024-05-15 12:00", "America/New_York")}`).toBe(
-      "Wed May 15 2024 12:00:00 GMT-0400"
+    expect(`${base.tz("2024-05-15 12:00:00.5", "America/New_York")}`).toBe(
+      "2024-05-15T12:00:00.5-04:00[America/New_York]"
     );
-    expect(base.tz(Date.UTC(-1, 0, 1), "UTC").toString()).toBe(
-      "Fri Jan 01 -0001 00:00:00 GMT+0000"
-    );
+    expect(base.tz(Date.UTC(-1, 0, 1), "UTC").toString()).toBe("-000001-01-01T00:00:00+00:00[UTC]");
     expect(base("garbage").toString()).toBe("Invalid Date");
-  });
-
-  it("should write toString the same as Date up to the zone's name, in the system's zone", () => {
-    for (const value of [0, Date.UTC(2024, 4, 15, 10, 20, 30), Date.UTC(2026, 11, 21)]) {
-      expect(base(value).toString()).toBe(new Date(value).toString().replace(/ \(.*\)$/, ""));
-    }
   });
 });
 

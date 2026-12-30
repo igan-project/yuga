@@ -63,8 +63,6 @@ describe("ISO 8601 in core", () => {
     "2024136T10:20",
     // NOTE: `yugajs/addons/iso` reads these.
     "2024-W20-3",
-    "2024-05-15T10:20:30+02:00[Europe/Paris]",
-    "2024-05-15T10:20:30[Europe/Paris]",
     "2024-05-15T10:20:30Z[u-ca=iso8601]",
     "20240515T102030Z",
     "20240515T102030+0200",

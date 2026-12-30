@@ -871,8 +871,9 @@ describe("customChronology registrations and years", () => {
       const copy = date.chronology(<never>id);
 
       expect(copy.format("YYYY-MM-DD MMMM")).toBe("2024-08-12 August");
-      expect(copy.toPlainDate()?.toString()).toBe("2024-08-12");
-      expect(copy.toString()).toBe(date.toString());
+      expect(copy.toPlainDate()?.toString().replace("[u-ca=gregory]", "")).toBe("2024-08-12");
+      // NOTE: The Gregorian calendar is named in the text, as Temporal does.
+      expect(copy.toString().replace("[u-ca=gregory]", "")).toBe(date.toString());
       expect(copy.add(1, "month").format("YYYY-MM-DD")).toBe("2024-09-12");
     }
 

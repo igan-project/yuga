@@ -116,7 +116,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
 
     expect(one.localeName).toBe(locale);
 
-    expect(one.toLocaleString({ style })).toBe(result);
+    expect(one.toLocaleString(undefined, { style })).toBe(result);
   });
 
   it("Should carry the sub-millisecond parts", () => {
@@ -125,26 +125,28 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
       1.001, 0.29, 4.35, 59_999.999, 12.345678,
     ]) {
       for (const style of <const>["long", "short", "narrow", "digital"]) {
-        expect(yuga.duration(ms).toLocaleString({ style })).toBe(
+        expect(yuga.duration(ms).toLocaleString(undefined, { style })).toBe(
           new Intl.DurationFormat("en", { style }).format(yuga.duration(ms).toTemporal()!)
         );
       }
     }
 
-    expect(yuga.duration(8_572_678.37).toLocaleString({ style: "long" })).toBe(
+    expect(yuga.duration(8_572_678.37).toLocaleString(undefined, { style: "long" })).toBe(
       "2 hours, 22 minutes, 52 seconds, 678 milliseconds, 370 microseconds"
     );
   });
 
   it("Should write the documented examples", () => {
-    expect(yuga.duration({ hours: 1, minutes: 30 }).toLocaleString({ style: "long" })).toBe(
-      "1 hour, 30 minutes"
+    expect(
+      yuga.duration({ hours: 1, minutes: 30 }).toLocaleString(undefined, { style: "long" })
+    ).toBe("1 hour, 30 minutes");
+    expect(yuga.duration(5_400_000).toLocaleString(undefined, { style: "digital" })).toBe(
+      "1:30:00"
     );
-    expect(yuga.duration(5_400_000).toLocaleString({ style: "digital" })).toBe("1:30:00");
     expect(yuga.duration(5_400_000).toLocaleString()).toBe("1 hr, 30 min");
-    expect(yuga.duration(90, "minutes").locale("fr").toLocaleString({ style: "long" })).toBe(
-      "1 heure et 30 minutes"
-    );
+    expect(
+      yuga.duration(90, "minutes").locale("fr").toLocaleString(undefined, { style: "long" })
+    ).toBe("1 heure et 30 minutes");
   });
 
   it("Should pass the options to Intl", () => {
@@ -155,34 +157,42 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
       minutes: "numeric",
     };
 
-    expect(one.toLocaleString({ style: "digital", fractionalDigits: 2 })).toBe("1:00:01.50");
-    expect(one.toLocaleString(options)).toBe(
+    expect(one.toLocaleString(undefined, { style: "digital", fractionalDigits: 2 })).toBe(
+      "1:00:01.50"
+    );
+    expect(one.toLocaleString(undefined, options)).toBe(
       new Intl.DurationFormat("en", options).format({
         hours: 1,
         seconds: 1,
         milliseconds: 500,
       })
     );
-    expect(one.toLocaleString({ style: <never>"bogus" })).toBe(one.toLocaleString());
+    expect(one.toLocaleString(undefined, { style: <never>"bogus" })).toBe(one.toLocaleString());
   });
 
   it("Should write a negative duration with one sign", () => {
-    expect(yuga.duration(-5_400_000).toLocaleString({ style: "long" })).toBe("-1 hour, 30 minutes");
-    expect(yuga.duration(-5_400_000).toLocaleString({ style: "digital" })).toBe("-1:30:00");
+    expect(yuga.duration(-5_400_000).toLocaleString(undefined, { style: "long" })).toBe(
+      "-1 hour, 30 minutes"
+    );
+    expect(yuga.duration(-5_400_000).toLocaleString(undefined, { style: "digital" })).toBe(
+      "-1:30:00"
+    );
     expect(yuga.duration("-PT1H30M").toLocaleString()).toBe("-1 hr, 30 min");
   });
 
   it("Should write a zero duration the same as Intl", () => {
     expect(yuga.duration(0).toLocaleString()).toBe("");
-    expect(yuga.duration({}).toLocaleString({ style: "long" })).toBe("");
-    expect(yuga.duration(0).toLocaleString({ style: "digital" })).toBe("0:00:00");
-    expect(yuga.duration(0).toLocaleString({ secondsDisplay: "always" })).toBe("0 sec");
+    expect(yuga.duration({}).toLocaleString(undefined, { style: "long" })).toBe("");
+    expect(yuga.duration(0).toLocaleString(undefined, { style: "digital" })).toBe("0:00:00");
+    expect(yuga.duration(0).toLocaleString(undefined, { secondsDisplay: "always" })).toBe("0 sec");
   });
 
   it("Should write fractions of the time parts in the smaller parts", () => {
     expect(yuga.duration(1.5).toLocaleString()).toBe("1 ms, 500 μs");
     expect(yuga.duration({ hours: 1.5 }).toLocaleString()).toBe("1 hr, 30 min");
-    expect(yuga.duration("PT0.5S").toLocaleString({ style: "long" })).toBe("500 milliseconds");
+    expect(yuga.duration("PT0.5S").toLocaleString(undefined, { style: "long" })).toBe(
+      "500 milliseconds"
+    );
   });
 
   it("Should balance the parts Temporal can't hold from the milliseconds", () => {
@@ -190,12 +200,16 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
 
     // NOTE: `toTemporal` is null for these.
     expect(yuga.duration({ days: 1.5 }).toTemporal()).toBeNull();
-    expect(yuga.duration({ days: 1.5 }).toLocaleString(long)).toBe("1 day, 12 hours");
-    expect(yuga.duration("P1.5D").toLocaleString(long)).toBe("1 day, 12 hours");
-    expect(yuga.duration({ weeks: 1.5 }).toLocaleString(long)).toBe("10 days, 12 hours");
-    expect(yuga.duration({ hours: 1, minutes: -30 }).toLocaleString(long)).toBe("30 minutes");
-    expect(yuga.duration({ hours: -1, minutes: 30 }).toLocaleString(long)).toBe("-30 minutes");
-    expect(yuga.duration({ months: 1.5 }).toLocaleString(long)).toBe(
+    expect(yuga.duration({ days: 1.5 }).toLocaleString(undefined, long)).toBe("1 day, 12 hours");
+    expect(yuga.duration("P1.5D").toLocaleString(undefined, long)).toBe("1 day, 12 hours");
+    expect(yuga.duration({ weeks: 1.5 }).toLocaleString(undefined, long)).toBe("10 days, 12 hours");
+    expect(yuga.duration({ hours: 1, minutes: -30 }).toLocaleString(undefined, long)).toBe(
+      "30 minutes"
+    );
+    expect(yuga.duration({ hours: -1, minutes: 30 }).toLocaleString(undefined, long)).toBe(
+      "-30 minutes"
+    );
+    expect(yuga.duration({ months: 1.5 }).toLocaleString(undefined, long)).toBe(
       new Intl.DurationFormat("en", long).format({
         months: 1,
         days: 15,
@@ -217,14 +231,14 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
       yuga.duration({ days: Infinity }),
     ]) {
       expect(one.toLocaleString()).toBe("Invalid Date");
-      expect(one.locale("nope-range").toLocaleString({ style: "digital" })).toBe("Nope");
+      expect(one.locale("nope-range").toLocaleString(undefined, { style: "digital" })).toBe("Nope");
     }
   });
 
   it("Should read string parts as numbers", () => {
     const one = yuga.duration(<never>{ hours: "1", minutes: "30" });
 
-    expect(one.toLocaleString({ style: "long" })).toBe("1 hour, 30 minutes");
+    expect(one.toLocaleString(undefined, { style: "long" })).toBe("1 hour, 30 minutes");
     expect(one.toTemporal()!.toString()).toBe("PT1H30M");
     expect(
       yuga
@@ -241,11 +255,11 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
   });
 
   it("Should keep the weeks of an object, a number has none", () => {
-    expect(yuga.duration({ weeks: 2, days: 3 }).toLocaleString({ style: "long" })).toBe(
+    expect(yuga.duration({ weeks: 2, days: 3 }).toLocaleString(undefined, { style: "long" })).toBe(
       "2 weeks, 3 days"
     );
-    expect(yuga.duration("P2W").toLocaleString({ style: "long" })).toBe("2 weeks");
-    expect(yuga.duration(14, "days").toLocaleString({ style: "long" })).toBe("14 days");
+    expect(yuga.duration("P2W").toLocaleString(undefined, { style: "long" })).toBe("2 weeks");
+    expect(yuga.duration(14, "days").toLocaleString(undefined, { style: "long" })).toBe("14 days");
     expect(yuga.duration({ minutes: 90 }).toLocaleString()).toBe("90 min");
   });
 
@@ -269,7 +283,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     const one = yuga.duration(5_400_000).locale("x_duration");
 
     expect(one.localeName).toBe("x_duration");
-    expect(one.toLocaleString({ style: "long" })).toBe("1 hour, 30 minutes");
+    expect(one.toLocaleString(undefined, { style: "long" })).toBe("1 hour, 30 minutes");
   });
 
   it("Should fall back to English, not the host's locale, for tags Intl has no data for", () => {
@@ -289,7 +303,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
 
       expect(Intl.DurationFormat.supportedLocalesOf(name)).toEqual([]);
       expect(one.localeName).toBe(name);
-      expect(one.toLocaleString({ style: "long" })).toBe("1 hour, 30 minutes");
+      expect(one.toLocaleString(undefined, { style: "long" })).toBe("1 hour, 30 minutes");
     }
 
     // NOTE: The host's default locale is what `Intl` would use, checked through the formatter.
@@ -308,8 +322,8 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     };
 
     try {
-      yuga.duration(1000).locale("custom").toLocaleString({ style: "narrow" });
-      yuga.duration(1000).locale("fr").toLocaleString({ style: "narrow" });
+      yuga.duration(1000).locale("custom").toLocaleString(undefined, { style: "narrow" });
+      yuga.duration(1000).locale("fr").toLocaleString(undefined, { style: "narrow" });
     } finally {
       Intl.DurationFormat.prototype.format = format;
       Intl.DurationFormat.prototype.formatToParts = formatToParts;
@@ -344,13 +358,13 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     it("Should cache a formatter per locale and options", () => {
       const one = yuga.duration(5_400_000).locale("de");
 
-      one.toLocaleString({ style: "narrow", fractionalDigits: 3 });
-      one.toLocaleString({ style: "narrow", fractionalDigits: 3 });
-      one.clone().toLocaleString({ style: "narrow", fractionalDigits: 3 });
+      one.toLocaleString(undefined, { style: "narrow", fractionalDigits: 3 });
+      one.toLocaleString(undefined, { style: "narrow", fractionalDigits: 3 });
+      one.clone().toLocaleString(undefined, { style: "narrow", fractionalDigits: 3 });
       expect(built).toBe(1);
 
-      one.toLocaleString({ style: "narrow", fractionalDigits: 4 });
-      one.locale("fr").toLocaleString({ style: "narrow", fractionalDigits: 3 });
+      one.toLocaleString(undefined, { style: "narrow", fractionalDigits: 4 });
+      one.locale("fr").toLocaleString(undefined, { style: "narrow", fractionalDigits: 3 });
       expect(built).toBe(3);
     });
 
@@ -367,10 +381,10 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
 
       for (const [first, second] of pairs) {
         built = 0;
-        one.toLocaleString(first);
-        one.toLocaleString(second);
+        one.toLocaleString(undefined, first);
+        one.toLocaleString(undefined, second);
         expect(built).toBe(2);
-        expect(one.toLocaleString(second)).toBe(
+        expect(one.toLocaleString(undefined, second)).toBe(
           new original("en", <never>second).format({
             hours: 4,
             minutes: 5,
@@ -384,7 +398,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
     it("Should not key a missing option as the string undefined", () => {
       const one = yuga.duration({ hours: 4, minutes: 5, seconds: 6, milliseconds: 7 }).locale("en");
 
-      one.toLocaleString({ hours: "numeric" });
+      one.toLocaleString(undefined, { hours: "numeric" });
       expect(one.toLocaleString(<never>{ style: "undefined", hours: "numeric" })).toBe(
         one.toLocaleString()
       );
@@ -394,8 +408,8 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
       const one = yuga.duration(1000).locale("de");
       const first = <const>{ style: "long", fractionalDigits: 5 };
 
-      one.toLocaleString(first);
-      one.toLocaleString(first);
+      one.toLocaleString(undefined, first);
+      one.toLocaleString(undefined, first);
       expect(built).toBe(1);
 
       // NOTE: 300 other keys, the cache holds 256.
@@ -403,7 +417,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
         const display = (bit: number) => (Math.floor(index / 10) & bit ? "always" : "auto");
 
         // NOTE: Every index is another combination of the options (10 digits, 32 displays).
-        one.toLocaleString({
+        one.toLocaleString(undefined, {
           style: "long",
           fractionalDigits: <0>(index % 10),
           daysDisplay: display(1),
@@ -415,7 +429,7 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
       }
 
       expect(built).toBe(301);
-      one.toLocaleString(first);
+      one.toLocaleString(undefined, first);
       expect(built).toBe(302);
     });
 
@@ -430,22 +444,26 @@ describe("duration toLocaleString (against Intl.DurationFormat)", () => {
       });
 
       // NOTE: Both are `{}` to `JSON.stringify`.
-      expect(one.toLocaleString({})).toBe(new original("de-CH").format(parts));
-      expect(one.toLocaleString(inherited)).toBe(digital);
-      expect(one.toLocaleString(getter)).toBe(digital);
+      expect(one.toLocaleString(undefined, {})).toBe(new original("de-CH").format(parts));
+      expect(one.toLocaleString(undefined, inherited)).toBe(digital);
+      expect(one.toLocaleString(undefined, getter)).toBe(digital);
       expect(built).toBe(2);
 
       // NOTE: `JSON.stringify` writes `NaN` and `Infinity` as `null`, `Intl` reads `null` as 0 and
       // rejects the others (the default options instead).
-      one.toLocaleString({ fractionalDigits: <never>null });
-      expect(one.toLocaleString({ fractionalDigits: <never>NaN })).toBe(one.toLocaleString());
-      expect(one.toLocaleString({ fractionalDigits: <never>Infinity })).toBe(one.toLocaleString());
+      one.toLocaleString(undefined, { fractionalDigits: <never>null });
+      expect(one.toLocaleString(undefined, { fractionalDigits: <never>NaN })).toBe(
+        one.toLocaleString()
+      );
+      expect(one.toLocaleString(undefined, { fractionalDigits: <never>Infinity })).toBe(
+        one.toLocaleString()
+      );
       // NOTE: The default options' formatter is built once.
       expect(built).toBe(4);
 
       // NOTE: The order of the keys doesn't matter.
-      one.toLocaleString({ style: "narrow", fractionalDigits: 2 });
-      one.toLocaleString({ fractionalDigits: 2, style: "narrow" });
+      one.toLocaleString(undefined, { style: "narrow", fractionalDigits: 2 });
+      one.toLocaleString(undefined, { fractionalDigits: 2, style: "narrow" });
       expect(built).toBe(5);
     });
 
@@ -829,7 +847,7 @@ describe("duration-format mutation gaps", () => {
           })
           .replace(/[\u2068\u2069]/g, "");
       const actual = ([locale, style, numberingSystem]: (typeof keys)[number]) =>
-        one.locale(locale).toLocaleString({ style, numberingSystem });
+        one.locale(locale).toLocaleString(undefined, { style, numberingSystem });
 
       expect(keys.length).toBeGreaterThan(300);
 
@@ -991,11 +1009,14 @@ describe("durationFormat isolation between factories", () => {
 
     expect(text(formatted.duration(input))).toBe("1 hr, 30 min");
     expect(formatted.duration(input).format("h:mm")).toBe("1:30");
-    expect(text(earlier.duration(input))).toBe("PT1H30M");
-    expect(text(other.duration(input))).toBe("PT1H30M");
     expect(earlier.duration(input).format).not.toBe(formatted.duration(input).format);
     expect(other.duration(input).format).not.toBe(formatted.duration(input).format);
-    expect(text(core.with(duration).duration(input))).toBe("PT1H30M");
+    expect(earlier.duration(input).toLocaleString).not.toBe(
+      formatted.duration(input).toLocaleString
+    );
+    expect("format" in core.with(duration).duration(input)).toBe(
+      "format" in earlier.duration(input)
+    );
   });
 
   it("keeps the formatting on the durations a formatted duration makes", () => {
@@ -1031,7 +1052,7 @@ describe("toLocaleString without a pack", () => {
     "Should write %s as the engine does with no pack",
     (locale) => {
       for (const style of <const>["long", "short", "narrow", "digital"])
-        expect(yuga.duration(input).locale(locale).toLocaleString({ style })).toBe(
+        expect(yuga.duration(input).locale(locale).toLocaleString(undefined, { style })).toBe(
           raw(locale, style)
         );
     }
@@ -1044,11 +1065,11 @@ describe("toLocaleString without a pack", () => {
 
     for (const locale of ["fr", "ja", "he", "en"])
       for (const style of <const>["long", "short", "narrow", "digital"])
-        expect(one.duration(input).locale(locale).toLocaleString({ style })).toBe(
+        expect(one.duration(input).locale(locale).toLocaleString(undefined, { style })).toBe(
           raw(locale, style)
         );
 
-    expect(one.duration(input).locale("de").toLocaleString({ style: "narrow" })).toBe(
+    expect(one.duration(input).locale("de").toLocaleString(undefined, { style: "narrow" })).toBe(
       "2 J, 3 M, 4 T, 5h, 6 Min. und 7 Sek."
     );
   });
@@ -1270,22 +1291,22 @@ describe("toLocaleString in CLDR's words", () => {
 
   it("Should write a negative duration, a zero one and numeric units in CLDR's words", () => {
     const de = (ms: number, options: Intl.DurationFormatOptions) =>
-      packed.duration(ms).locale("de").toLocaleString(options);
+      packed.duration(ms).locale("de").toLocaleString(undefined, options);
 
     expect(de(-5_400_000, { style: "long" })).toBe("-1 Stunde, 30 Minuten");
     expect(de(0, { style: "long" })).toBe("");
     expect(de(5_525_000, { style: "long", minutes: "numeric", seconds: "numeric" })).toBe(
       "1 Stunde, 32:05"
     );
-    expect(packed.duration(5_400_000).locale("he").toLocaleString({ style: "long" })).toBe(
-      "1 שעה, 30 דקות"
-    );
-    expect(packed.duration({ years: 1 }).locale("he").toLocaleString({ style: "long" })).toBe(
-      "1 שנה"
-    );
-    expect(packed.duration(5_400_000).locale("ja").toLocaleString({ style: "narrow" })).toBe(
-      "1h30m"
-    );
+    expect(
+      packed.duration(5_400_000).locale("he").toLocaleString(undefined, { style: "long" })
+    ).toBe("1 שעה, 30 דקות");
+    expect(
+      packed.duration({ years: 1 }).locale("he").toLocaleString(undefined, { style: "long" })
+    ).toBe("1 שנה");
+    expect(
+      packed.duration(5_400_000).locale("ja").toLocaleString(undefined, { style: "narrow" })
+    ).toBe("1h30m");
   });
 
   it("Should read the parts of an engine that gives a sign and a fraction no unit", () => {
@@ -1305,12 +1326,12 @@ describe("toLocaleString in CLDR's words", () => {
     };
 
     try {
-      expect(packed.duration(-5_400_000).locale("de").toLocaleString({ style: "long" })).toBe(
-        "-1 Stunde, 30 Minuten"
-      );
-      expect(packed.duration(2500).locale("de").toLocaleString({ style: "digital" })).toBe(
-        "0:00:02,5"
-      );
+      expect(
+        packed.duration(-5_400_000).locale("de").toLocaleString(undefined, { style: "long" })
+      ).toBe("-1 Stunde, 30 Minuten");
+      expect(
+        packed.duration(2500).locale("de").toLocaleString(undefined, { style: "digital" })
+      ).toBe("0:00:02,5");
     } finally {
       Intl.DurationFormat.prototype.formatToParts = real;
     }
@@ -1327,34 +1348,36 @@ describe("toLocaleString in CLDR's words", () => {
     };
 
     try {
-      expect(packed.duration({ years: 1 }).locale("he").toLocaleString({ style: "long" })).toBe(
-        "1 שנה"
-      );
+      expect(
+        packed.duration({ years: 1 }).locale("he").toLocaleString(undefined, { style: "long" })
+      ).toBe("1 שנה");
     } finally {
       Intl.DurationFormat.prototype.formatToParts = real;
     }
   });
 
   it.each(cases)("%s %s %s is %s", (locale, style, which, written) => {
-    expect(packed.duration(durations[which]).locale(locale).toLocaleString({ style })).toBe(
-      written
-    );
+    expect(
+      packed.duration(durations[which]).locale(locale).toLocaleString(undefined, { style })
+    ).toBe(written);
   });
 
   it("Should keep the numbering system asked for where a pack writes Latin digits", () => {
     const time = packed.duration({ hours: 5, minutes: 6 });
 
-    expect(time.locale("ar").toLocaleString({ style: "short" })).toBe("5 س و6 د");
-    expect(time.locale("ar").toLocaleString({ style: "short", numberingSystem: "arab" })).toBe(
-      "٥ س و٦ د"
-    );
+    expect(time.locale("ar").toLocaleString(undefined, { style: "short" })).toBe("5 س و6 د");
+    expect(
+      time.locale("ar").toLocaleString(undefined, { style: "short", numberingSystem: "arab" })
+    ).toBe("٥ س و٦ د");
 
     // NOTE: A name with a numbering system of its own.
     packed.define({
       locales: { "ar-u-nu-arab": <never>packs["../../src/locale/duration/ar.ts"]!.default },
     });
 
-    expect(time.locale("ar-u-nu-arab").toLocaleString({ style: "short" })).toBe("٥ س و٦ د");
+    expect(time.locale("ar-u-nu-arab").toLocaleString(undefined, { style: "short" })).toBe(
+      "٥ س و٦ د"
+    );
   });
 
   it("Should write Latin digits and separators where the engine's data has Arabic-Indic ones", () => {
@@ -1366,7 +1389,7 @@ describe("toLocaleString in CLDR's words", () => {
     const written = own
       .duration({ hours: 5, minutes: 6, seconds: 7, milliseconds: 500 })
       .locale("ar-SA")
-      .toLocaleString({ style: "digital" });
+      .toLocaleString(undefined, { style: "digital" });
 
     expect(written).toBe("5:06:07.5");
     expect(written).not.toMatch(/[\u0660-\u0669]/);
@@ -1378,7 +1401,10 @@ describe("toLocaleString in CLDR's words", () => {
     own.define({ locales: { "ur-IN": <never>{ duration: build({}) } } });
 
     expect(
-      own.duration({ hours: 1, minutes: 30 }).locale("ur-IN").toLocaleString({ style: "digital" })
+      own
+        .duration({ hours: 1, minutes: 30 })
+        .locale("ur-IN")
+        .toLocaleString(undefined, { style: "digital" })
     ).toBe("\u06f1:\u06f3\u06f0:\u06f0\u06f0");
   });
 
@@ -1390,9 +1416,9 @@ describe("toLocaleString in CLDR's words", () => {
     });
 
     for (const days of [1, 3])
-      expect(own.duration({ days }).locale("de-ch").toLocaleString({ style: "long" })).toBe(
-        `${days} dd`
-      );
+      expect(
+        own.duration({ days }).locale("de-ch").toLocaleString(undefined, { style: "long" })
+      ).toBe(`${days} dd`);
   });
 });
 // cspell:enable
@@ -1417,7 +1443,10 @@ describe("numbers of the same text in every engine", () => {
     ["fr", "1:30:30,5"],
   ])("should write the digits and the decimal separator of %s in a clock", (name, expected) => {
     expect(
-      yuga.duration(5430500).locale(name).toLocaleString({ style: "digital", fractionalDigits: 1 })
+      yuga
+        .duration(5430500)
+        .locale(name)
+        .toLocaleString(undefined, { style: "digital", fractionalDigits: 1 })
     ).toBe(expected);
   });
 });
@@ -1432,9 +1461,9 @@ describe("yuga.locale and the duration packs", () => {
       const one = core.with(localesAddon, durationFormat).locale(tag, [pack]);
 
       expect(one.locales["de-at"]).toMatchObject({ duration: expect.any(Function) });
-      expect(read(one.duration(input)).locale("de-AT").toLocaleString({ style: "narrow" })).toBe(
-        "2 J, 3 M, 4 T, 5h, 6 Min. und 7 Sek."
-      );
+      expect(
+        read(one.duration(input)).locale("de-AT").toLocaleString(undefined, { style: "narrow" })
+      ).toBe("2 J, 3 M, 4 T, 5h, 6 Min. und 7 Sek.");
       expect(pack.duration).toBeTypeOf("function");
       expect(one.locales["de-at"]!["duration"]).toBe(pack.duration);
     }
@@ -1452,7 +1481,7 @@ describe("yuga.locale and the duration packs", () => {
       const written = own
         .duration({ days: 2, hours: 3 })
         .locale(`ar-${region}`)
-        .toLocaleString({ style: "narrow" });
+        .toLocaleString(undefined, { style: "narrow" });
 
       // NOTE: The digits are the engine's (Latin or Arabic-Indic), the words are CLDR's.
       expect(written.replace(/[\d\u0660-\u0669]+/g, "N")).toBe("N ي وN س");
@@ -1468,9 +1497,9 @@ describe("yuga.locale and the duration packs", () => {
     expect(one.locales["de"]!["duration"]).toBe(
       packs["../../src/locale/duration/de.ts"]!.default.duration
     );
-    expect(read(one.duration(input)).locale("de").toLocaleString({ style: "narrow" })).toBe(
-      "2 J, 3 M, 4 T, 5h, 6 Min. und 7 Sek."
-    );
+    expect(
+      read(one.duration(input)).locale("de").toLocaleString(undefined, { style: "narrow" })
+    ).toBe("2 J, 3 M, 4 T, 5h, 6 Min. und 7 Sek.");
   });
 
   it.each(["de-AT-1996", "de-AT-u-ca-gregory", "de-AT-x-foo"])(
@@ -1526,7 +1555,7 @@ describe("yuga.locale and the duration packs", () => {
 
     one.define({ locales: { de: <never>packs["../../src/locale/duration/de.ts"]!.default } });
 
-    expect(one.duration(input).locale("de").toLocaleString({ style: "narrow" })).toBe(
+    expect(one.duration(input).locale("de").toLocaleString(undefined, { style: "narrow" })).toBe(
       "2 J, 3 M, 4 T, 5h, 6 Min. und 7 Sek."
     );
   });
@@ -1540,9 +1569,14 @@ describe("the packs of the engine comparison (#444)", () => {
     const one = base.locale("kn", [packs["../../src/locale/duration/kn.ts"]!.default]);
 
     expect(
-      one.duration({ hours: 1, minutes: 30 }).locale("kn").toLocaleString({ style: "long" })
+      one
+        .duration({ hours: 1, minutes: 30 })
+        .locale("kn")
+        .toLocaleString(undefined, { style: "long" })
     ).toBe("1 ಗಂಟೆ, 30 ನಿಮಿಷಗಳು");
-    expect(one.duration({ years: 1 }).locale("kn").toLocaleString({ style: "long" })).toBe("1 ವರ್ಷ");
+    expect(
+      one.duration({ years: 1 }).locale("kn").toLocaleString(undefined, { style: "long" })
+    ).toBe("1 ವರ್ಷ");
   });
   // cspell:enable
 
@@ -1575,7 +1609,9 @@ describe("a pack's parent in an older ICU", () => {
         .with(olderDurationFormat)
         .locale("en-VG", [parentPack("ja-JP", "en-VG")]);
 
-      expect(factory.duration(5_400_000).toLocaleString({ style: "long" })).toContain("時間");
+      expect(factory.duration(5_400_000).toLocaleString(undefined, { style: "long" })).toContain(
+        "時間"
+      );
     });
   });
 });
