@@ -8,7 +8,6 @@ import {
   isDate,
   timeOf,
   isYuga,
-  stringObjectValue,
   isUndefined,
   shortUnit,
   systemZoneId,
@@ -208,11 +207,6 @@ const shiftBy = (
 // `node --trace-turbo-inlining` says "exceeds bytecode limit" for it.
 const initializeFrom = (instance: Writable, config: yuga.Config): void => {
   const { $, s } = classOf(instance);
-
-  // NOTE: A `String` object is read as its string, by the same path (the zone of an annotation too).
-  const text = stringObjectValue(config.parsable);
-
-  if (text !== null) config = { ...config, parsable: text };
 
   const zone = $.zone(config);
   const { parsable } = config;
@@ -973,10 +967,12 @@ const make = (
     );
 
   // NOTE: The same for addons (`yuga.$.epoch`), core calls its own.
+  let config: yuga.Config;
+
   $.epoch = (that: yuga.Parsable): number =>
     isYuga(that)
       ? that.$e
-      : (plainEpoch(that) ?? $.parse({ parsable: that }, $.zone({ parsable: that })));
+      : (plainEpoch(that) ?? $.parse((config = { parsable: that }), $.zone(config)));
 
   yuga.isYuga = isYuga;
   // NOTE: Each addon that defines something globally adds a handler for its key (`$.definers`).
