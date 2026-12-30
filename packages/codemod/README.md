@@ -193,10 +193,39 @@ whole project at once.
 ## What it flags
 
 The TODOs link to the [parity page](https://yuga.igan.dev/about/dayjs-parity/). It finds, among
-others: the field calls above that it can't rewrite, `toString()`, `toISOString(true)`, `tz()` without a zone, `format("...q...")`, parsing with a
+others: the field calls above that it can't rewrite, text and JSON of a date it can't keep,
+`toISOString(true)`, `tz()` without a zone, `format("...q...")`, parsing with a
 format, adding a duration, `duration.format()`, negative or non-ISO durations, `weeks()`,
 `longDateFormat`, `updateLocale`, plugin configs, Day.js internals (`.$d`, `.$L`) and
 `require("dayjs")` (yugajs is ESM only).
+
+## Dates as text and JSON
+
+Day.js writes a date in UTC: `toJSON()` is `2024-05-15T14:00:00.000Z`, `toString()` is
+`Wed, 15 May 2024 14:00:00 GMT`. yugajs writes both as the local time with the offset and the zone,
+`2024-05-15T10:00:00-04:00[America/New_York]`. Where a file shows that a value is a date, the codemod
+keeps Day.js's result:
+
+| Day.js                               | yugajs                                                                                   |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `d.toJSON()`                         | `d.toISOString()`, or `d.or(null)?.toISOString() ?? null` for a date that may be invalid |
+| `d.toString()`, `d.toLocaleString()` | `d.toUTCString()`                                                                        |
+| `String(d)`, `` `${d}` ``            | `d.toUTCString()`                                                                        |
+| `JSON.stringify({ d })`              | `JSON.stringify({ d: … })`, as `toJSON()`                                                |
+
+`d + ""` is the number of milliseconds in both. A date that may be `null` or `undefined` gets a TODO.
+
+`JSON.stringify` also reaches dates the codemod can't see: in an object built elsewhere, a response or
+a stored state. Those now write yugajs's text, which `new Date` doesn't read, and a server or a
+database column that takes only UTC (`Z`) refuses. To keep the old text everywhere, call
+`toISOString()` where the object is built, or give `JSON.stringify` a replacer:
+
+```ts
+JSON.stringify(data, function (this: Record<string, unknown>, key, value) {
+  const original = this[key];
+  return yuga.isYuga(original) ? (original.or(null)?.toISOString() ?? null) : value;
+});
+```
 
 ## Dates that may be invalid
 
@@ -230,7 +259,7 @@ ones need no check.
 
 - Check the code it didn't flag too. It reads patterns, not types: a method is flagged when the chain
   starts at `dayjs` or on a date your types name, so `d.toString()` or `d.tz()` on another variable
-  isn't.
+  isn't, and its text stays yugajs's.
 - With `advancedFormat`, `buddhistEra` or `localizedFormat`, Day.js's `format()` without a template
   ends a UTC date with `+00:00`; yuga prints `Z`. The module has a TODO for it.
 - `import dayjs = require("dayjs")` is flagged, not rewritten. Other re-exports from `dayjs` and a

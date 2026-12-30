@@ -27,7 +27,7 @@ import {
   type Provider,
 } from "./packages.ts";
 import { foldersUp, packageOf, resolveImport, workspaceOf } from "./resolve.ts";
-import transform, { specifiersOf, usageOf, type Usage } from "./transform.ts";
+import transform, { jsonStringify, specifiersOf, usageOf, type Usage } from "./transform.ts";
 import { exportsOf, type Wrappers } from "./wrappers.ts";
 
 const usage = `Usage: npx @yugajs/codemod <paths...> [--module <path>] [--dry]
@@ -303,8 +303,13 @@ const summarize = (log: string): string[] => {
   const counts = new Map<string, number>();
   // NOTE: The imports that may still be of Day.js are named: nothing about them was rewritten.
   const unconverted: string[] = [];
+  let stringifies = false;
   for (const line of log.split("\n").filter(Boolean)) {
     const { code, file, line: at }: { code: string; file: string; line: number } = JSON.parse(line);
+    if (code === jsonStringify) {
+      stringifies = true;
+      continue;
+    }
     counts.set(code, (counts.get(code) ?? 0) + 1);
     if (code.startsWith("wrapper-")) {
       unconverted.push(`  ${relative(process.cwd(), file)}:${at} (${code})`);
@@ -320,8 +325,12 @@ const summarize = (log: string): string[] => {
           ...unconverted.toSorted(),
         ]
       : []),
+    ...(stringifies ? [jsonNote] : []),
   ];
 };
+
+const jsonNote =
+  "JSON.stringify of a value that holds dates now writes their local time and zone, not Day.js's UTC: see the README.";
 
 const isGenerated = (file: string): boolean => {
   const [source] = sourcesOf([file]);

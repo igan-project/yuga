@@ -749,7 +749,8 @@ describe("flags", () => {
   });
 
   test("toString, toISOString(true), format with q", () => {
-    expect(flagged(`dayjs().toString();`)).toHaveLength(1);
+    expect(flagged(`dayjs().toString();`)).toEqual([]);
+    expect(flagged(`dayjs().foo().toString();`)).toHaveLength(1);
     expect(flagged(`dayjs().toISOString(true);`)).toHaveLength(1);
     expect(flagged(`dayjs().toISOString();`)).toEqual([]);
     expect(flagged(`dayjs().format("YYYY q");`)).toHaveLength(1);
@@ -790,19 +791,19 @@ describe("flags", () => {
   test("a comment is added once and the line is reported", () => {
     const { output, reports } = run(`import dayjs from "dayjs";
 
-dayjs().toString();
+dayjs().toISOString(true);
 `);
     expect(reports).toEqual([
-      "line 3: toString() is the local string in the instance's zone, Day.js's is toUTCString().",
+      "line 3: toISOString(true) keeps the instance's offset, Day.js ignores the argument.",
     ]);
     expect(output).toContain(
-      "// TODO(yuga): toString() is the local string in the instance's zone, Day.js's is toUTCString(). https://yuga.igan.dev/about/dayjs-parity/#intentional-differences\nyuga().toString();"
+      "// TODO(yuga): toISOString(true) keeps the instance's offset, Day.js ignores the argument. https://yuga.igan.dev/about/dayjs-parity/#intentional-differences\nyuga().toISOString(true);"
     );
   });
 
   test("a comment goes before the export it belongs to", () => {
     const output = migrate(`import dayjs from "dayjs";
-export const s = dayjs().toString();
+export const s = dayjs().toISOString(true);
 `);
     expect(output).toMatch(/\n\/\/ TODO\(yuga\)[^\n]*\nexport const s/);
   });
@@ -1907,7 +1908,7 @@ describe("transform, aliases of the factory", () => {
       )
     );
     expect(output).toContain("const { utc, isYuga: isDayjs, unix: at } = yuga;");
-    expect(reports).toEqual([expect.stringContaining("toString()")]);
+    expect(reports).toEqual([expect.stringContaining("call toUTCString()")]);
   });
 
   test.each([
@@ -2389,5 +2390,90 @@ describe("fields are properties: shared constants and later runs", () => {
       `import dayjs from "dayjs";\nimport objectSupport from "dayjs/plugin/objectSupport";\ndayjs.extend(objectSupport);\nexport const f = (p, zone) => dayjs.tz(p, zone);\n`
     );
     expect(output).toContain("write yuga(x).tz(zone)");
+  });
+});
+
+describe("dates as text and JSON", () => {
+  const header = `import dayjs, { Dayjs } from "dayjs";\n`;
+  const body = (source: string, path?: string): string =>
+    migrate(header + source + "\n", path)
+      .split("\n")
+      .slice(1, -1)
+      .join("\n");
+  const orNull = "d.or(null)?.toISOString() ?? null";
+  const read = `const d = dayjs("2024-05-15");\n`;
+
+  test.each([
+    ["toJSON()", "d.toJSON();", `${orNull};`],
+    ["toJSON() inside an expression", "f(x || d.toJSON());", `f(x || (${orNull}));`],
+    ["toJSON() before a member", "d.toJSON().slice(0, 4);", `(${orNull}).slice(0, 4);`],
+    ["toString()", "d.toString();", "d.toUTCString();"],
+    [
+      "toString() of a changed date",
+      'd.add(1, "day").toString();',
+      'd.add(1, "day").toUTCString();',
+    ],
+    ["toLocaleString()", 'd.toLocaleString("fr", { month: "long" });', "d.toUTCString();"],
+    ["String()", "String(d);", "d.toUTCString();"],
+    ["a template", "`at ${d} ${d.year()}`;", "`at ${d.toUTCString()} ${d.year}`;"],
+    ["+ a text, which is valueOf() in both", 'd + "";', 'd + "";'],
+    ["JSON.stringify of a date", "JSON.stringify(d);", `JSON.stringify(${orNull});`],
+    [
+      "JSON.stringify of a literal",
+      "JSON.stringify({ d, list: [d, 1], deep: { at: d } });",
+      `JSON.stringify({ d: ${orNull}, list: [${orNull}, 1], deep: { at: ${orNull} } });`,
+    ],
+    [
+      "the calls inside what JSON.stringify is given",
+      "JSON.stringify([d.toString(), `${d}`, d.toJSON()]);",
+      `JSON.stringify([d.toUTCString(), \`\${d.toUTCString()}\`, ${orNull}]);`,
+    ],
+    [
+      "a call inside a template",
+      "`${d.toString()} ${d}`;",
+      "`${d.toUTCString()} ${d.toUTCString()}`;",
+    ],
+  ])("%s", (_form, source, expected) => {
+    expect(body(read + source)).toBe(`const d = yuga("2024-05-15");\n${expected}`);
+  });
+
+  test("a date that is surely valid is written without a check", () => {
+    expect(body("dayjs().toJSON();")).toBe("yuga().toISOString();");
+    expect(body('dayjs.utc().startOf("day").toJSON();')).toBe(
+      'yuga.utc().startOf("day").toISOString();'
+    );
+    const typed = "export const f = (d: Dayjs) => d.toJSON();";
+    expect(body(typed)).toBe("export const f = (d: Yuga) => d.toISOString();");
+    expect(body(typed, "file.js")).toContain("d.or(null)?.toISOString() ?? null");
+    expect(body("dayjs().add(n, 'day').toJSON();")).toContain("?? null");
+  });
+
+  test.each([
+    ["an optional call", `${read}d?.toJSON();`],
+    ["String() of one that may be missing", "export const f = (d?: Dayjs) => String(d);"],
+    ["a template of one that may be null", "export const f = (d: Dayjs | null) => `${d}`;"],
+    [
+      "JSON.stringify of one that may be missing",
+      "export const f = (d?: Dayjs) => JSON.stringify({ d });",
+    ],
+    ["JSON.stringify with a replacer", `${read}JSON.stringify(d, (key, value) => value);`],
+    ["toLocaleString() with arguments that run code", `${read}d.toLocaleString(locale());`],
+    ["toString() of what may be a date", "dayjs().foo().toString();"],
+  ])("%s gets a TODO", (_form, source) => {
+    expect(run(header + source + "\n").reports).toHaveLength(1);
+  });
+
+  test("what the file doesn't show is a date is left alone", () => {
+    const source = `export const f = (x, y: Date) => [x.toJSON(), x.toString(), String(y), \`\${x}\`, JSON.stringify({ x, y })];
+export const g = () => [dayjs.duration(1).toJSON(), dayjs.duration(1).toString(), dayjs.duration(1).toLocaleString(), dayjs().format().toString()];
+export const h = (d: Dayjs) => tag\`\${d}\`;`;
+    const { output, reports } = run(header + source + "\n");
+    expect(reports).toEqual([]);
+    expect(output).not.toMatch(/toUTCString|toISOString/);
+  });
+
+  test("the text of yugajs's own dates is kept", () => {
+    const source = `import { yuga, type Yuga } from "yugajs";\nexport const f = (d: Yuga) => [d.toJSON(), \`\${yuga()}\`];\n`;
+    expect(migrate(source)).toBe(source);
   });
 });

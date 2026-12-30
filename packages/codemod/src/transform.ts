@@ -39,6 +39,7 @@ import { links, plugins, types } from "./mapping.ts";
 import { isAbsoluteSpecifier, specifierOf, type Install } from "./module.ts";
 import { annotatedDates } from "./dates.ts";
 import { rewriteFields } from "./fields.ts";
+import { rewriteText } from "./text.ts";
 import { importStyle, packageOf, resolveImport } from "./resolve.ts";
 import { exportsOf, isModule, suspectedWrapper, unwrap, type Wrappers } from "./wrappers.ts";
 
@@ -105,6 +106,10 @@ const importArgument = (node: TSImportType): TSImportType["argument"] | TSLitera
   node.argument;
 
 const TODO = "TODO(yuga):";
+/**
+ * The code of a log line that is no TODO: a file with dates calls `JSON.stringify`.
+ */
+export const jsonStringify = "json-stringify";
 const dayjsSource = /^dayjs(\/esm)?$/;
 const pluginSource = /^dayjs\/(?:esm\/)?plugin\/([A-Za-z]+)(?:\.js)?$/;
 const jsdocImport = /import\((['"])dayjs(?:\/esm)?\1\)\.\w+/;
@@ -2452,12 +2457,6 @@ export default function transform(
           "tz() without a zone is gone (timeZoneId is the zone's name), Day.js converts to the default zone: pass the zone."
         );
       }
-      if (method === "toString" && args.length === 0) {
-        on(
-          "to-string",
-          "toString() is the local string in the instance's zone, Day.js's is toUTCString()."
-        );
-      }
       if (method === "toISOString" && args.length > 0) {
         on(
           "iso-string",
@@ -2514,6 +2513,39 @@ export default function transform(
       objectInput: usage.objectInput,
       ofYugajs,
       flag: (path, code, message) => flag(path, code, message, diffs),
+      change: () => {
+        changed = true;
+      },
+    });
+  }
+
+  // Dates written as text or JSON. Only where Day.js is imported: yugajs's own text stays.
+  if (dayjsLocal !== undefined || typeImports.size > 0 || wrapped.size > 0) {
+    // NOTE: A date may reach `JSON.stringify` through what can't be followed, the summary says so.
+    const stringify = root
+      .find(j.CallExpression, {
+        callee: { object: { name: "JSON" }, property: { name: "stringify" } },
+      })
+      .paths()[0];
+    if (stringify !== undefined && options.log) {
+      const line = lineOf(stringify);
+      appendFileSync(
+        options.log,
+        `${JSON.stringify({ file: file.path, line, code: jsonStringify })}\n`
+      );
+    }
+    rewriteText({
+      j,
+      root,
+      annotated,
+      typescript: /\.[cm]?tsx?$/.test(file.path),
+      isFactory,
+      rooted: fromYuga,
+      returnsDate,
+      bindingOf,
+      reassigned,
+      flag: (path, code, message) => flag(path, code, message, diffs),
+      zoneNames: (line) => need("zoneNames", line),
       change: () => {
         changed = true;
       },

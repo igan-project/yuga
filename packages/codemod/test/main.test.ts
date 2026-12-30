@@ -403,7 +403,11 @@ describe("main", () => {
 
   test("main skips node_modules and other file types, and counts one TODO as a comment", async () => {
     const root = `${folder}/skips`;
-    write(root, "a.ts", `import dayjs from "dayjs";\nexport const s = dayjs().toString();\n`);
+    write(
+      root,
+      "a.ts",
+      `import dayjs from "dayjs";\nexport const s = dayjs().toISOString(true);\n`
+    );
     write(root, "data.json", `{"dayjs": 1}\n`);
     write(root, "node_modules/dep/index.js", dayjsFile(["duration"]));
     const { out, status } = await codemod(root);
@@ -419,14 +423,28 @@ describe("main", () => {
       root,
       "a.ts",
       `import dayjs from "dayjs";
-export const a = dayjs().toString();
+export const a = dayjs().format("q");
 export const b = dayjs().toISOString(true);
 export const c = dayjs().toISOString(true);
 `
     );
     const { out } = await codemod(root);
     expect(out).toContain("3 TODO(yuga) comments to review:");
-    expect(out.indexOf("2 x iso-string")).toBeLessThan(out.indexOf("1 x to-string"));
+    expect(out.indexOf("2 x iso-string")).toBeLessThan(out.indexOf("1 x format-q"));
+  });
+
+  test("main says once that JSON.stringify of a file with dates writes other text", async () => {
+    const root = `${folder}/json`;
+    const source = `import dayjs from "dayjs";\nexport const s = (x: object) => [dayjs(), JSON.stringify(x), JSON.stringify(x)];\n`;
+    write(root, "a.ts", source);
+    write(root, "b.ts", source);
+    const { out } = await codemod(root);
+    expect(out.match(/JSON\.stringify of a value/g)).toHaveLength(1);
+    expect(out).toContain("0 TODO(yuga) comments to review.");
+
+    write(root, "a.ts", `import dayjs from "dayjs";\nexport const s = dayjs();\n`);
+    write(root, "b.ts", "export const s = JSON.stringify({});\n");
+    expect((await codemod(root)).out).not.toContain("JSON.stringify");
   });
 
   test("main prints the usage, with no paths (exit 1) or for --help (exit 0)", async () => {
@@ -877,7 +895,7 @@ describe("main, Day.js through local modules", () => {
       "m/chain/top.ts": `export * from ".";\nimport d from ".";\nconst alias = d;\nexport default alias;\n`,
       "a-default.ts": uses("./m/date"),
       "z-default.ts": uses("./m/date"),
-      "named.ts": `import { named, renamed as r } from "./m/date";\nexport const s = [named.isDayjs(1), r().toString()];\n`,
+      "named.ts": `import { named, renamed as r } from "./m/date";\nexport const s = [named.isDayjs(1), r().toISOString(true)];\n`,
       "index.ts": uses("./m/chain"),
       "again.ts": `import { again, named } from "./m/chain/top";\nexport const s = [again.isDayjs(1), named.isDayjs(2)];\n`,
       "top.ts": uses("./m/chain/top"),
@@ -891,9 +909,9 @@ describe("main, Day.js through local modules", () => {
       expect(text).toContain("tz() without a zone");
     }
     expect(read(`${root}/named.ts`)).toContain("named.isYuga(1)");
-    expect(read(`${root}/named.ts`)).toContain("toString() is the local string");
+    expect(read(`${root}/named.ts`)).toContain("toISOString(true) keeps");
     expect(read(`${root}/again.ts`)).toContain("[again.isYuga(1), named.isYuga(2)]");
-    expect(read(`${root}/shadow.ts`)).not.toContain("toString() is");
+    expect(read(`${root}/shadow.ts`)).not.toContain("toUTCString");
     expect(out).not.toContain("wrapper-");
   });
 
