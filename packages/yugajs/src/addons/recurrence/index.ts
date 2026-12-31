@@ -1233,7 +1233,7 @@ declare module "yugajs" {
         readonly start: RecurrenceAnyValue;
         readonly until: RecurrenceAnyValue | null;
         readonly dates: readonly RecurrenceAnyValue[];
-        readonly exclude: readonly RecurrenceAnyValue[];
+        readonly exclude: readonly (RecurrenceAnyValue | RecurrenceSkipped[keyof RecurrenceSkipped])[];
         readonly overrides: readonly {
           readonly date: RecurrenceAnyValue;
           readonly start: RecurrenceAnyValue;
