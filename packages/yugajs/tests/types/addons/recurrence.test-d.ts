@@ -566,6 +566,7 @@ test("addons/recurrence types, yuga.recurrence may be invalid", () => {
     expectTypeOf(made.reason).toEqualTypeOf<
       | "unreadable"
       | "out-of-range"
+      | "end-before-start"
       | "unknown-zone"
       | "unknown-calendar"
       | "skipped-time"
