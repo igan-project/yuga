@@ -196,6 +196,8 @@ if (command === "probe") {
 } else if (command === "dates-probe") {
   const asked = rest[0] === "all" ? dateEngines.slice(0, 4) : [rest[0] as DateEngine];
 
+  if (rest[0] === "all") console.log("Not webkit-linux (Docker): dates-probe webkit-linux");
+
   for (const engine of asked) {
     if (!dateEngines.includes(engine))
       throw new Error(`Probe one of ${dateEngines.join(", ")} or all, not ${engine}.`);
