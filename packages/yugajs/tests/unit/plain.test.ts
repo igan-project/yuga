@@ -1129,7 +1129,13 @@ describe("relative time of plain values", () => {
         days,
         "day"
       );
-      const count = strings ? "X in 0 DAYS" : new Intl.RelativeTimeFormat(tag).format(0, "day");
+      // NOTE: Written out for `eo`: WebKit on Linux has no words for it, its `Intl` says "+0 d".
+      // Chromium doesn't know the language at all, the factory stays English.
+      const count = strings
+        ? "X in 0 DAYS"
+        : factory().localeName === "eo"
+          ? "post 0 tagoj"
+          : new Intl.RelativeTimeFormat(tag).format(0, "day");
       const today = numeric === "always" || (strings && numeric !== "never") ? count : word;
       const isNamed = Math.abs(days) === 1 && !numeric && !withoutSuffix && !strings;
       // NOTE: Without a suffix the same day is "0 days" in every setting.
