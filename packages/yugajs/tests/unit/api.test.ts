@@ -1,5 +1,6 @@
 import * as everyAddon from "@/addons/index.js";
 import { interval } from "@/addons/interval/index.js";
+import { plain } from "@/addons/plain/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
 import { weeks } from "@/addons/weeks/index.js";
 import { conversions } from "@/addons/conversions/index.js";
@@ -1767,10 +1768,10 @@ const methodsOf = (value: object) => {
 
 describe("values that may be invalid", () => {
   const built = core.with(
-    ...(<(typeof duration | typeof interval | typeof recurrence)[]>(
+    ...(<(typeof duration | typeof interval | typeof plain | typeof recurrence)[]>(
       (<object>Object.values(everyAddon))
     ))
-  ) as yugaType.Factory<"duration" | "interval" | "recurrence">;
+  ) as yugaType.Factory<"duration" | "interval" | "plain" | "recurrence">;
   const nan: number = Number.NaN;
   const date = () => built("2024-03-01T00:00:00Z").or(null)!;
   const badZone = () => date().tz("No/Zone" as string);
@@ -1796,6 +1797,8 @@ describe("values that may be invalid", () => {
     Duration: Kind<yugaType.Duration.Reason>;
     Interval: Kind<yugaType.Interval.Reason>;
     Recurrence: Kind<yugaType.Recurrence.Reason>;
+    PlainDate: Kind<yugaType.PlainDate.Reason>;
+    PlainDateTime: Kind<yugaType.PlainDateTime.Reason>;
   } = {
     Yuga: { valid: date, invalid: dates },
     Duration: {
@@ -1827,6 +1830,22 @@ describe("values that may be invalid", () => {
         "out-of-range": () => built.recurrence("FREQ=DAILY", <never>notANumber()),
         "skipped-time": () => built.recurrence("FREQ=DAILY", <never>dates["skipped-time"]()),
         "repeated-time": () => built.recurrence("FREQ=DAILY", <never>dates["repeated-time"]()),
+      },
+    },
+    PlainDate: {
+      valid: () => built.plainDate("2024-03-01"),
+      invalid: {
+        unreadable: () => built.plainDate("nope"),
+        "unknown-calendar": () => built.plainDate("2024-03-01[u-ca=nope]"),
+        "out-of-range": () => built.plainDate({ year: nan, month: 1, day: 1 }),
+      },
+    },
+    PlainDateTime: {
+      valid: () => built.plainDateTime("2024-03-01"),
+      invalid: {
+        unreadable: () => built.plainDateTime("nope"),
+        "unknown-calendar": () => built.plainDateTime("2024-03-01[u-ca=nope]"),
+        "out-of-range": () => built.plainDateTime({ year: nan, month: 1, day: 1 }),
       },
     },
   };
@@ -1880,6 +1899,7 @@ describe("values that may be invalid", () => {
     "Interval.isSame": onSpan,
     isSameOrAfter: onDate,
     isSameOrBefore: onDate,
+    in: () => ["UTC"],
     iterate: moved,
     "Recurrence.iterate": onDate,
     local: flag,
@@ -1900,6 +1920,8 @@ describe("values that may be invalid", () => {
     subtract: moved,
     to: onDate,
     toISOString: () => [],
+    toPlainDate: () => [],
+    toPlainDateTime: () => [{ hour: 1 }],
     toLocaleString: () => [],
     toNow: flag,
     tz: () => ["UTC"],
@@ -1923,9 +1945,13 @@ describe("values that may be invalid", () => {
       .filter((part) => /^ *(?:export )?class /.test(part) && /^ +isValid\(\)/m.test(part))
   );
   it("should have examples for every class with isValid, each checked by TypeScript", () => {
-    const names = classes.map((part) => /class (\w+)/.exec(part)![1]);
+    const names = classes.map((part) => /class (\w+)/.exec(part)![1]!);
+    // NOTE: One class in the source, one of its own for each of the two kinds at run time.
+    const made = names.flatMap((name) =>
+      name === "PlainValue" ? ["PlainDate", "PlainDateTime"] : [name]
+    );
 
-    expect(names.toSorted()).toEqual(Object.keys(kinds).toSorted());
+    expect(made.toSorted()).toEqual(Object.keys(kinds).toSorted());
     for (const name of names) {
       expect(Object.values(sources).join("")).toMatch(new RegExp(`ContractOr<\\s*${name},`));
     }

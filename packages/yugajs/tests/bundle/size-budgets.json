@@ -32,6 +32,7 @@
   "addons/observable": 1750,
   "addons/parse-format": 3200,
   "addons/parse-zone": 530,
+  "addons/plain": 2200,
   "addons/pre-parse-post-format": 190,
   "addons/precise-diff": 2150,
   "addons/recurrence": 23350,

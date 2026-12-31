@@ -664,6 +664,17 @@ describe("Addons that read other addons", () => {
     expect(date.withoutPeriods().hour).toBe(3);
   });
 
+  it("plain: dates and date-times without a zone", async () => {
+    await load("plain", "plain");
+
+    const date = yuga.plainDate("2024-05-10");
+
+    expect(date.add(1, "month").toString()).toBe("2024-06-10");
+    expect(yuga.plainDateTime(date).in("Asia/Tokyo").toString()).toBe(
+      "2024-05-10T00:00:00+09:00[Asia/Tokyo]"
+    );
+  });
+
   it("recurrence: RFC 5545 rules", async () => {
     await load("recurrence", "recurrence");
 
