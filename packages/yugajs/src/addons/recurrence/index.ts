@@ -2769,7 +2769,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (f < 0) f = frequencyUnits.indexOf(<string>factory.$.unit(frequency));
       // NOTE: `$day`: a date rule read in a time zone, for `conflicts` (see `$z`).
-      const bound = !!(<{ $day?: boolean }>input).$day;
+      const { $day: bound, $wall } = <{ $day?: boolean; $wall?: yugaType.Yuga<Id> }>input;
       // NOTE: RFC 5545 has no rule faster than a day for dates.
       if (f < 0 || ((input.allDay || (<Given>input.start)?.$plain === "date") && f > 3)) fail();
 
@@ -2946,6 +2946,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       options.includeStart = !!input.includeStart;
       options.allDay = days;
+      if ($wall) (<{ $wall?: yugaType.Yuga<Id> }>options).$wall = $wall;
       // NOTE: The caps of a Gregorian rule default to the guard of its long cycles (200,000 periods and
       // 2,000,000 days and times), those of a rule in a calendar to 10,000 and 1,000,000. A cap given is
       // used as it is on either, at most 200,000 and 2,000,000, so a query ends within a second (and
@@ -3512,12 +3513,17 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const changed = { start: move(start), until: until && move(until), dates: dates.map(move) };
 
         return this.$w({
-          ...(bind && this.$k === "date" && <object>{ allDay: false, $day: true }),
+          ...(bind && <object>this.$bd()),
           ...changed,
           ...(exclude.length || overrides.length
-            ? rezoned(this, changed, to, keep)
+            ? rezoned(this, changed, to, keep, bind)
             : { exclude: [], overrides: [] }),
         });
+      }
+
+      // NOTE: The options of a rule read in a time zone, for `conflicts` (see `$z`).
+      $bd(): object {
+        return { $wall: this.$i.start, ...(this.$k === "date" && { allDay: false, $day: true }) };
       }
 
       // NOTE: A rule without a time zone read in one, the same clock times (whole days for dates,
@@ -3807,12 +3813,21 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const compile = (options: yugaType.RecurrenceRule<Id>, f: number): Compiled => {
       const { start, byWeekNumber, byYearDay, byMonthDay, byDay, byHour, byMinute, bySecond } =
         options;
-      const [y, M, D] = wallFields(start);
-      const d = start.dayOfWeek % 7;
+      // NOTE: The start of a rule without a time zone read in one (see `$z`): the pattern keeps its
+      // clock, also when that zone skips the start.
+      const clock = (<{ $wall?: yugaType.Yuga<Id> }>options).$wall ?? start;
+      const [y, M, D] = wallFields(clock);
+      const d = clock.dayOfWeek % 7;
       // NOTE: An all-day rule is at midnight, even when its start moved forward (a time zone that skips
       // midnight).
-      const [h, m, s] = options.allDay ? [0, 0, 0] : [start.hour, start.minute, start.second];
+      const [h, m, s] = options.allDay ? [0, 0, 0] : [clock.hour, clock.minute, clock.second];
       const day = dayNumber(y, M, D);
+      // NOTE: A start that zone skips moves forward, past clocks of the pattern after it (a skipped
+      // day): the rule begins where the skip ends.
+      const begins =
+        start.hour === h && start.day === D && start.minute === m
+          ? start
+          : start.startOf(start.day === D ? "hour" : "day");
       const weekStart = weekdays.indexOf(options.weekStart);
       const dates = !byWeekNumber && !byYearDay && !byMonthDay && !byDay;
       // NOTE: The options as they are (`interval`, `count`, the parts…), and in numbers.
@@ -3821,7 +3836,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         f,
         zone: start.$z,
         locale: start.$l,
-        start: start.$e,
+        start: (clock === start ? start : begins).$e,
         // NOTE: RFC 5545 writes the years up to 9999, the rule ends there.
         until: mathMin(options.until?.$e ?? Infinity, 253402300799999),
         year: y,
@@ -6238,7 +6253,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         dates: yugaType.Yuga<Id>[];
       },
       to: (date: yugaType.Yuga<Id>, keepLocalTime: boolean) => yugaType.Yuga<Id>,
-      keep: boolean
+      keep: boolean,
+      bind?: boolean
     ): Pick<yugaType.RecurrenceOptions, "dates" | "exclude" | "overrides"> => {
       const { start, dates, exclude, overrides } = recurrence.$i;
       const move = (date: yugaType.Yuga<Id>) => to(date, keep);
@@ -6246,8 +6262,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const pattern = new Recurrence(
         {
           ...recurrence.$i,
-          // NOTE: A date rule given a zone (`$z`) has days there.
-          ...(recurrence.$k === "date" && <object>{ allDay: false, $day: true }),
+          // NOTE: A rule given a zone by `$z` is read there the same way.
+          ...(bind && <object>recurrence.$bd()),
           ...changed,
           exclude: [],
           overrides: [],
@@ -6260,7 +6276,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       if (!pattern.$r) return { dates: changed.dates, exclude: [], overrides: [] };
 
       const wall = (date: yugaType.Yuga<Id>) => date.utc(true).valueOf();
-      const shift = wall(<yugaType.Yuga<Id>>changed.start) - wall(start);
+      const shift = bind ? 0 : wall(<yugaType.Yuga<Id>>changed.start) - wall(start);
       // NOTE: The date of the new zone at a wall clock of the old one, moved along with the start.
       const shifted = (date: yugaType.Yuga<Id>, at: number) =>
         to(Yuga.create(at + shift, "UTC", date.$l, "iso8601"), true);
