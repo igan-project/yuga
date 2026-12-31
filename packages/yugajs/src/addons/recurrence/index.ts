@@ -1,5 +1,5 @@
 // cspell:ignore VALARM
-import { leapDay } from "../../internal.js";
+import { leapDay, zoneOf } from "../../internal.js";
 import { wallOf as wallFields } from "../../internal.js";
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
@@ -1073,15 +1073,14 @@ declare module "yugajs" {
       /**
        * The iCalendar lines (`DTSTART`, `RRULE`, `RDATE`, `EXDATE` and `DURATION`, as `PT1H30M`,
        * and `X-YUGA-INCLUDE-START:TRUE` with `includeStart`), which `yuga.recurrence` reads back. A
-       * time zone is a `TZID` (none for the system's, `Z` for UTC), a rule without one is written
-       * as `VALUE=DATE` or floating times, as it is. A fixed offset is `TZID=+03:00`, which RFC
-       * 5545 has no zone for: `yuga.recurrence` reads it back, other readers may not. A rule in the
-       * system's zone has `X-YUGA-LOCAL:TRUE`, so it isn't read back as a rule of date-times.
-       * `"Invalid Recurrence"` for an invalid rule.
+       * time zone is a `TZID` (the system's by its name, `Z` for UTC), a rule without one is
+       * written as `VALUE=DATE` or floating times, as it is. A fixed offset is `TZID=+03:00`, which
+       * RFC 5545 has no zone for: `yuga.recurrence` reads it back, other readers may not. `"Invalid
+       * Recurrence"` for an invalid rule.
        *
        * The second time of a repeated hour is written in UTC (`Z`) in `RDATE`, `EXDATE` and
-       * periods. A start there, and an `until` of a rule with floating times, read back as the
-       * first: iCalendar has no local time for the second one.
+       * periods. A start there reads back as the first: iCalendar has no local time for the second
+       * one.
        *
        * Overrides are written as the dates they amount to: a moved occurrence is an `EXDATE` and an
        * `RDATE`, and one with a length of its own an `RDATE` with `VALUE=PERIOD` (date-times in an
@@ -2696,7 +2695,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       pad(instance.day) +
       (date
         ? ""
-        : `T${pad(instance.hour)}${pad(instance.minute)}${pad(instance.second)}${instance.$z === "UTC" ? "Z" : ""}`);
+        : `T${pad(instance.hour)}${pad(instance.minute)}${pad(instance.second)}${zoneOf(instance) === "UTC" ? "Z" : ""}`);
 
     /**
      * The number of `size` digits of text at a position, `NaN` when one isn't a digit.
@@ -3685,11 +3684,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const { start, until, allDay, frequency, interval, count, weekStart, duration } = options;
         const { dates, exclude } = flat(this);
         const { lengths, targets } = this.$r;
-        const zone = start.$z;
-        // NOTE: A time zone is a `TZID`, except UTC (a `Z`) and the system's (floating times). A day has
+        const zone = zoneOf(start);
+        // NOTE: A time zone is a `TZID`, the system's by its name too, except UTC (a `Z`). A day has
         // no `TZID` (RFC 5545 3.2.19) and no `Z`: the zone of the days is `X-YUGA-TZID`, UTC too, without
         // it they are read in the system's zone.
-        const params = allDay ? ";VALUE=DATE" : zone && zone !== "UTC" ? `;TZID=${zone}` : "";
+        const params = allDay ? ";VALUE=DATE" : zone !== "UTC" ? `;TZID=${zone}` : "";
         // NOTE: The second time of a repeated hour, its wall clock reads as the first: it is written
         // in UTC (a `Z`), on a line of its own (a `TZID` is for local times, RFC 5545 3.2.19).
         const later = (date: yugaType.Yuga<Id>): boolean => {
@@ -3715,8 +3714,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         if (interval > 1) rule += `;INTERVAL=${interval}`;
         if (count) rule += `;COUNT=${count}`;
-        // NOTE: `UNTIL` is in UTC when the start has a time zone (RFC 5545), floating otherwise.
-        if (until) rule += `;UNTIL=${icsDate(zone && !allDay ? until.utc() : until, allDay)}`;
+        // NOTE: `UNTIL` is in UTC when the start has a time zone (RFC 5545), a date in an all-day rule.
+        if (until) rule += `;UNTIL=${icsDate(allDay ? until : until.utc(), allDay)}`;
 
         for (const [key, part] of lists) {
           if (options[key]) {
@@ -3754,7 +3753,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const plain = lengths ? dates.filter((date) => !lengths.has(date.$e)) : dates;
 
         // NOTE: The start keeps its `TZID`, which gives the rule its time zone.
-        const text = `DTSTART${params}:${icsDate(start, allDay)}\nRRULE:${rule}${line("RDATE", plain)}${period}${line("EXDATE", exclude)}${duration === null ? "" : `\nDURATION:${duration}`}${zone === undefined ? "\nX-YUGA-LOCAL:TRUE" : ""}${options.includeStart ? "\nX-YUGA-INCLUDE-START:TRUE" : ""}`;
+        const text = `DTSTART${params}:${icsDate(start, allDay)}\nRRULE:${rule}${line("RDATE", plain)}${period}${line("EXDATE", exclude)}${duration === null ? "" : `\nDURATION:${duration}`}${options.includeStart ? "\nX-YUGA-INCLUDE-START:TRUE" : ""}`;
 
         // NOTE: A floating time has no `Z`.
         return $k ? text.replace(/(T\d{6})Z/g, "$1") : text;
@@ -5643,8 +5642,6 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       let alarm = false;
       let starts = 0;
       let allDayZone: string | undefined;
-      // NOTE: `X-YUGA-LOCAL`, floating times are in the system's zone rather than the default one.
-      let local = false;
       const ours = new Set<string>();
       let source = unfold(text);
       let dtend: string | undefined;
@@ -5693,10 +5690,6 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             options["includeStart"] = flag === "TRUE";
           } else if (name === "X-YUGA-TZID") {
             allDayZone = value.trim();
-          } else if (name === "X-YUGA-LOCAL") {
-            local = value.trim().toUpperCase() === "TRUE";
-
-            if (strict && !local) fail();
           }
 
           continue;
@@ -5855,14 +5848,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         }
       }
 
-      // NOTE: Floating times are in the default time zone, the same as strings without an offset. The
-      // ones of a rule in the system's zone, written with a default zone set, stay in the system's.
-      const floating = local ? undefined : factory.$.zone({});
+      // NOTE: Floating times are in the default time zone, the same as strings without an offset.
+      const floating = factory.$.zone({});
       const startLine = lines.find(([name]) => name === "DTSTART");
       const utc = (startLine?.[1].trim().slice(-1) ?? "").toLowerCase() === "z";
       // NOTE: A date (whatever `TZID` it has), and a floating time, have no time zone, whatever a
       // `start` argument of a date rule is in.
-      const floatingTime = !!startLine && startLine[2] === undefined && !utc && !local;
+      const floatingTime = !!startLine && startLine[2] === undefined && !utc;
       const plain =
         !!options["allDay"] || (start === undefined ? floatingTime : !!(<Given>start)?.$plain);
       const zone = plain
