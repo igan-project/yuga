@@ -382,7 +382,7 @@ declare module "yugajs" {
                * into it isn't one, see `intervals()`.
                */
               between(range: Interval, inclusive?: boolean): yugaType.PlainDate<Ids>[];
-            } & ("plain" extends Ids ? yuga.PlainDateRuleIntervals<Ids> : unknown)
+            } & ("plain" extends Ids ? yuga.PlainDateRuleIntervals<Ids> : {}) // oxlint-disable-next-line typescript/no-empty-object-type
           : {};
         // oxlint-disable-next-line typescript/no-empty-object-type
         DateTimeRecurrence: "recurrence" extends Ids
@@ -394,7 +394,7 @@ declare module "yugajs" {
                * into it isn't one, see `intervals()`.
                */
               between(range: Interval, inclusive?: boolean): yugaType.PlainDateTime<Ids>[];
-            } & ("plain" extends Ids ? yuga.PlainDateTimeRuleIntervals<Ids> : unknown)
+            } & ("plain" extends Ids ? yuga.PlainDateTimeRuleIntervals<Ids> : {}) // oxlint-disable-next-line typescript/no-empty-object-type
           : {};
       };
     }

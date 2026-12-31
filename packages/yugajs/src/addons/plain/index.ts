@@ -236,7 +236,7 @@ declare module "yugajs" {
 
     // NOTE: The ids `chronology(id)` of a date takes, without an import of the addon's types.
     export type PlainCalendarId<Ids extends string> =
-      yuga.Yuga<Ids> extends { chronology(id: infer Id): unknown } ? Id : never;
+      yuga.Yuga<Ids> extends { chronology(id: infer Id): object } ? Id : never;
 
     /**
      * The calendar of a plain value (`yugajs/addons/chronology`).

@@ -64,7 +64,7 @@ export interface BusinessDaysConfig<W extends number = number, Ids extends strin
 // NOTE: A plain date (`yugajs/addons/plain`) by what only it has, without an import of its types.
 interface PlainHoliday {
   readonly $plain?: "date";
-  toPlainDateTime(time?: never): unknown;
+  readonly toPlainDateTime: () => { toString(): string };
 }
 
 declare module "yugajs" {

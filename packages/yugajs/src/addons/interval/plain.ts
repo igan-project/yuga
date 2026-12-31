@@ -143,24 +143,6 @@ export const installPlain = (yuga: object): void => {
     contains(value: unknown, unit?: yugaType.Unit): boolean {
       return !this.$time(unit) && this.$i.contains(this.$date(value), unit);
     }
-    isBefore(value: unknown): boolean {
-      return this.$i.isBefore(this.$date(value));
-    }
-    isAfter(value: unknown): boolean {
-      return this.$i.isAfter(this.$date(value));
-    }
-    overlaps(other: unknown, unit?: yugaType.Unit): boolean {
-      return !this.$time(unit) && this.$i.overlaps(this.$of(other), unit);
-    }
-    abuts(other: unknown): boolean {
-      return this.$i.abuts(this.$of(other));
-    }
-    engulfs(other: unknown): boolean {
-      return this.$i.engulfs(this.$of(other));
-    }
-    isSame(other: unknown, unit?: yugaType.Unit): boolean {
-      return !this.$time(unit) && this.$i.isSame(this.$of(other), unit);
-    }
     intersection(other: unknown): PlainInterval | null {
       const result = this.$i.intersection(this.$of(other));
 
@@ -252,6 +234,19 @@ export const installPlain = (yuga: object): void => {
   }
 
   const prototype = <{ $isPlainInterval: true; or: unknown }>(<object>PlainInterval.prototype);
+  const methods = <Record<string, Function>>(<object>PlainInterval.prototype);
+
+  // NOTE: The interval's own, of a value or another interval of the kind.
+  for (const name of <const>["isBefore", "isAfter"]) {
+    methods[name] = function (this: PlainInterval, value: unknown): boolean {
+      return this.$i[name](this.$date(value));
+    };
+  }
+  for (const name of <const>["overlaps", "abuts", "engulfs", "isSame"]) {
+    methods[name] = function (this: PlainInterval, other: unknown, unit?: yugaType.Unit): boolean {
+      return !this.$time(unit) && this.$i[name](this.$of(other), unit);
+    };
+  }
 
   prototype.$isPlainInterval = true;
   prototype.or = function (this: PlainInterval, fallback: PlainInterval | null) {

@@ -9,6 +9,21 @@ declare module "yugajs" {
     export type PlainDateSpanObject<N extends number = number> = {
       [K in yuga.PlainDateUnit]?: N | undefined;
     } & { [K in Exclude<yuga.Unit, yuga.PlainDateUnit>]?: never };
+    // NOTE: What is read as a value, an invalid one too.
+    export type DateIn<Ids extends string> = yugaType.PlainDateInput<Ids> | PlainDate.Invalid;
+    export type DateTimeIn<Ids extends string> =
+      | yugaType.PlainDateTimeInput<Ids>
+      | PlainDateTime.Invalid;
+    // NOTE: A plain value, valid or not: what makes `yuga.interval` one of plain values.
+    export type DateValue<Ids extends string> =
+      | yugaType.PlainDate<Ids>
+      | yugaType.PlainDate
+      | PlainDate.Invalid;
+    export type DateTimeValue<Ids extends string> =
+      | yugaType.PlainDateTime<Ids>
+      | yugaType.PlainDateTime
+      | PlainDateTime.Invalid;
+
     export type PlainDateSpan<Ids extends string = never> =
       | string
       | PlainDateSpanObject
@@ -129,7 +144,7 @@ declare module "yugajs" {
       Ids extends string = never,
     > extends PlainIntervalMembers<
       yugaType.PlainDate<Ids>,
-      yugaType.PlainDateInput<Ids>,
+      DateIn<Ids>,
       yugaType.PlainDateUnit,
       PlainDateSpan<Ids>,
       yuga.PlainDateInterval<Ids>,
@@ -148,7 +163,7 @@ declare module "yugajs" {
       Ids extends string = never,
     > extends PlainIntervalMembers<
       yugaType.PlainDateTime<Ids>,
-      yugaType.PlainDateTimeInput<Ids>,
+      DateTimeIn<Ids>,
       yuga.Unit,
       yugaType.DurationInput<Ids>,
       yuga.PlainDateTimeInterval<Ids>,
@@ -222,33 +237,23 @@ declare module "yugajs" {
          * @example
          *   yuga.interval({ start: yuga.plainDate("2024-05-01"), last: "2024-05-05" }).or(null)?.formatRange(); // "May 1 – 5, 2024"
          */
+        (start: DateValue<Ids>, end: DateIn<Ids>): yuga.PlainDateInterval.Unchecked<Ids>;
+        (start: DateIn<Ids>, end: DateValue<Ids>): yuga.PlainDateInterval.Unchecked<Ids>;
         (
-          start: yugaType.PlainDate<Ids> | yugaType.PlainDate,
-          end: yugaType.PlainDateInput<Ids>
+          object: PlainDateIntervalEnds<DateValue<Ids>, DateIn<Ids>, PlainDateSpan<Ids>>
         ): yuga.PlainDateInterval.Unchecked<Ids>;
         (
-          start: yugaType.PlainDateInput<Ids>,
-          end: yugaType.PlainDate<Ids> | yugaType.PlainDate
-        ): yuga.PlainDateInterval.Unchecked<Ids>;
-        (
-          object: PlainDateIntervalEnds<
-            yugaType.PlainDate<Ids> | yugaType.PlainDate,
-            yugaType.PlainDateInput<Ids>,
-            PlainDateSpan<Ids>
-          >
-        ): yuga.PlainDateInterval.Unchecked<Ids>;
-        (
-          start: yugaType.PlainDateTime<Ids> | yugaType.PlainDateTime,
-          end: yugaType.PlainDateTimeInput<Ids>
+          start: DateTimeValue<Ids>,
+          end: DateTimeIn<Ids>
         ): yuga.PlainDateTimeInterval.Unchecked<Ids>;
         (
-          start: yugaType.PlainDateTimeInput<Ids>,
-          end: yugaType.PlainDateTime<Ids> | yugaType.PlainDateTime
+          start: DateTimeIn<Ids>,
+          end: DateTimeValue<Ids>
         ): yuga.PlainDateTimeInterval.Unchecked<Ids>;
         (
           object: PlainIntervalEnds<
-            yugaType.PlainDateTime<Ids> | yugaType.PlainDateTime,
-            yugaType.PlainDateTimeInput<Ids>,
+            DateTimeValue<Ids>,
+            DateTimeIn<Ids>,
             yugaType.DurationInput<Ids>
           >
         ): yuga.PlainDateTimeInterval.Unchecked<Ids>;
@@ -275,18 +280,9 @@ declare module "yugajs" {
          *   yuga.plainDate.interval("2024-05-01/2024-05-06").or(null)?.count("day"); // 5
          */
         interval: {
+          (start: DateIn<Ids>, end: DateIn<Ids>): yuga.PlainDateInterval.Unchecked<Ids>;
           (
-            start: yugaType.PlainDateInput<Ids>,
-            end: yugaType.PlainDateInput<Ids>
-          ): yuga.PlainDateInterval.Unchecked<Ids>;
-          (
-            value:
-              | string
-              | PlainDateIntervalEnds<
-                  yugaType.PlainDateInput<Ids>,
-                  yugaType.PlainDateInput<Ids>,
-                  PlainDateSpan<Ids>
-                >
+            value: string | PlainDateIntervalEnds<DateIn<Ids>, DateIn<Ids>, PlainDateSpan<Ids>>
           ): yuga.PlainDateInterval.Unchecked<Ids>;
         };
       };
@@ -295,18 +291,11 @@ declare module "yugajs" {
          * As `plainDate.interval`, of date and times.
          */
         interval: {
-          (
-            start: yugaType.PlainDateTimeInput<Ids>,
-            end: yugaType.PlainDateTimeInput<Ids>
-          ): yuga.PlainDateTimeInterval.Unchecked<Ids>;
+          (start: DateTimeIn<Ids>, end: DateTimeIn<Ids>): yuga.PlainDateTimeInterval.Unchecked<Ids>;
           (
             value:
               | string
-              | PlainIntervalEnds<
-                  yugaType.PlainDateTimeInput<Ids>,
-                  yugaType.PlainDateTimeInput<Ids>,
-                  yugaType.DurationInput<Ids>
-                >
+              | PlainIntervalEnds<DateTimeIn<Ids>, DateTimeIn<Ids>, yugaType.DurationInput<Ids>>
           ): yuga.PlainDateTimeInterval.Unchecked<Ids>;
         };
       };
@@ -322,8 +311,8 @@ declare module "yugajs" {
        * `intervals()` of a rule with a time zone.
        */
       intervals(
-        from: yugaType.PlainDateInput<Ids>,
-        to: yugaType.PlainDateInput<Ids>,
+        from: DateIn<Ids>,
+        to: DateIn<Ids>,
         inclusive?: boolean
       ): yuga.PlainDateInterval<Ids>[];
       intervals(range: yuga.PlainDateInterval, inclusive?: boolean): yuga.PlainDateInterval<Ids>[];
@@ -331,8 +320,8 @@ declare module "yugajs" {
     }
     export interface PlainDateTimeRuleIntervals<Ids extends string> {
       intervals(
-        from: yugaType.PlainDateTimeInput<Ids>,
-        to: yugaType.PlainDateTimeInput<Ids>,
+        from: DateTimeIn<Ids>,
+        to: DateTimeIn<Ids>,
         inclusive?: boolean
       ): yuga.PlainDateTimeInterval<Ids>[];
       intervals(
