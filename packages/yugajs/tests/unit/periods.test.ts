@@ -920,6 +920,17 @@ describe("Addon order", () => {
       ).toBe(true);
     });
 
+    it("should read a week in text as the locale's week", () => {
+      expect(lib.periods("2022-01-02", { week: 1 }, { zone: "UTC" }).format("YYYY-MM-DD w")).toBe(
+        "2022-01-02 1"
+      );
+
+      const read = lib("2022-01-02 1", "YYYY-MM-DD w");
+
+      expect(read.isValid()).toBe(false);
+      expect(Reflect.get(read, "reason")).toBe("unreadable");
+    });
+
     it("should keep the locale's week for a date without its own periods", () => {
       expect(lib("2024-03-15", { zone: "UTC" }).format("w ww wo gggg")).toBe("11 11 11th 2024");
       expect(date().withoutPeriods().format("w")).toBe("11");

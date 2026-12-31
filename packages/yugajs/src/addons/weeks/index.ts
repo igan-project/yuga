@@ -47,12 +47,13 @@ declare module "yugajs" {
           readonly weeksInYear: 52 | 53;
 
           /**
-           * The week of the year by the locale's `weekStart` and `yearStart`.
+           * The week of the year by the locale's `weekStart` and `yearStart`, also on a date with
+           * its own periods (`yugajs/addons/periods`).
            */
           readonly localeWeek: number;
 
           /**
-           * The year `localeWeek` belongs to.
+           * The year `localeWeek` belongs to, the locale's on a date with its own periods too.
            */
           readonly localeWeekYear: number;
 
@@ -73,6 +74,9 @@ type Id = "weeks" | "format" | "locales" | "setters";
  * `localeDayOfWeek`) and the week format tokens of its `weekOfYear` and `isoWeek` plugins: `w` and
  * `ww` (the locale's week, Moment.js's `w`, also parsed with `custom-parse-format`) and `W` and
  * `WW` (the ISO week, `weekOfYear`). `yugajs/addons/weeks`.
+ *
+ * A date with its own periods (`yugajs/addons/periods`) prints its own week for `w` and `ww`;
+ * parsing them reads the locale's week, the text doesn't say whose it is.
  */
 export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, Class, factory) => {

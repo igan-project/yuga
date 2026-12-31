@@ -21,7 +21,8 @@ declare module "yugajs" {
  * - `X` Unix seconds, `x` Unix milliseconds.
  * - `k` `kk` the hour from 1 to 24.
  * - `wo` the ordinal week of the locale.
- * - `gggg` the year of the locale's week, `GGGG` the year of the ISO week.
+ * - `gggg` the year of the locale's week, `GGGG` the year of the ISO week. A date with its own
+ *   periods (`yugajs/addons/periods`) prints theirs for `wo` and `gggg`.
  * - `z` the short time zone name, `zzz` the long one (always in `en-US`, the `zone-names` addon,
  *   which this installs).
  */

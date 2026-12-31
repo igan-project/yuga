@@ -170,7 +170,9 @@ declare module "yugajs" {
            * Invalid starts (`year: "02-30"`, `month: 0`, `month: 32`, `day: "25:00"`, a `week` that
            * isn't 0 to 6, a key that isn't a period, anything but an object) and an input in a
            * non-ISO calendar (`yugajs/addons/chronology`) are an invalid instance, and so is
-           * `chronology()` or `locale()` with one on an instance with periods.
+           * `chronology()` or `locale()` with one on an instance with periods. Parsing reads `w`
+           * and `ww` as the locale's week (the text doesn't say whose it is), so a printed custom
+           * week may not read back.
            *
            * @example
            *   // NOTE: The UK tax year, from April 6th.
