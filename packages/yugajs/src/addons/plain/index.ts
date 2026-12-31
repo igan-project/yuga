@@ -541,7 +541,7 @@ const call = <Result>(on: object, name: string, ...args: (Source | object | stri
 // NOTE: The tokens a plain value has no answer to: the offset, zone and timestamp, and the time of
 // a date. The first group is what is left as it is: bracketed text, and `LL` to `LLLL`, not `LT`.
 const noZone = /(\[[^\]]{1,256}]|L{2,4})|\[|ZZ?|z|X|x/g;
-const noTime = /(\[[^\]]{1,256}]|L{2,4})|\[|ZZ?|z|X|x|HH?|hh?|kk?|mm?|ss?|S{3,9}|A|a|LTS?/g;
+const noTime = /(\[[^\]]{1,256}]|L{2,4})|\[|ZZ?|z|X|x|HH?|hh?|kk?|mm?|ss?|S+|A|a|LTS?/g;
 
 // NOTE: Each is bracketed, so is a "[" on its own, which would take the next one's "]".
 const writer =

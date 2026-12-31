@@ -849,6 +849,7 @@ describe("plain values in format and toLocaleString", () => {
     const value = printed.plainDateTime("2024-05-05T07:05:09").or(null)!;
 
     expect(value.format("HH:mm Z ZZ z zzz X x [at]")).toBe("07:05 Z ZZ z zzz X x at");
+    expect(value.toPlainDate().format("D S SS SSS SSSSSS [S]")).toBe("5 S SS SSS SSSSSS S");
     expect(value.format("LLL Z")).toBe("May 5, 2024 7:05 AM Z");
     expect(value.format("YYYY-MM-DDTHH:mm:ssZ")).toBe("2024-05-05T07:05:09Z");
     expect(value.toPlainDate().format("D H HH h hh k kk m mm s ss SSS SSSS a A Z X LT LTS")).toBe(
