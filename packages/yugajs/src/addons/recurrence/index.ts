@@ -4431,7 +4431,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       while (at < dates.length && dates[at]!.$e < from) at++;
 
-      // NOTE: perf, the pattern is read again from the end of a skipped span, not through it.
+      // NOTE: perf, a long skipped span isn't read through: past a few occurrences of it the pattern
+      // is read again from its end (a restart costs more than a short span).
+      let passed = 0;
+
       for (let next: number | undefined = from; next !== undefined;) {
         const begin: number = next;
 
@@ -4445,9 +4448,17 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             if (!excluded(rule, date.$e) && date.$e > last) yield date;
           }
 
-          next = skippedUntil(rule, instance.$e);
+          const end = skippedUntil(rule, instance.$e);
 
-          if (next !== undefined) break;
+          if (end !== undefined) {
+            if (++passed <= 32) continue;
+
+            next = end;
+            passed = 0;
+            break;
+          }
+
+          passed = 0;
 
           if (!rule.exclude.has(instance.$e)) {
             last = instance.$e;
