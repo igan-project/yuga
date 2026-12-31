@@ -4,6 +4,8 @@ import type { yuga as yugaType } from "yugajs";
 import { shortUnit } from "../../internal.js";
 import { timeOptions } from "../../shared/time-options.js";
 
+// NOTE: Anything given where a value, an interval or an amount is read.
+type Given = object | string | number | bigint | boolean | null | undefined;
 type Instance = yugaType.Yuga<"interval">;
 type Inner = yugaType.Interval<"interval">;
 type Parts = Record<string, number | undefined>;
@@ -12,16 +14,16 @@ type Parts = Record<string, number | undefined>;
 interface Value {
   readonly $plain: "date" | "date-time";
   readonly $u: Instance;
-  $other(other: unknown): Instance;
-  add(duration: unknown): Value;
-  subtract(value: unknown, unit?: string): Value;
+  $other(other: Given): Instance;
+  add(duration: Given): Value;
+  subtract(value: Given, unit?: string): Value;
   until(other: Value): yugaType.Duration;
   format(template?: string): string;
   toString(): string;
   in(zone: string): Instance;
 }
 
-type Ordinary = ((start: unknown, end?: unknown) => Inner) & {
+type Ordinary = ((start: Given, end?: Given) => Inner) & {
   merge(intervals: Inner[]): Inner[];
   xor(intervals: Inner[]): Inner[];
 };
@@ -29,7 +31,7 @@ type Ordinary = ((start: unknown, end?: unknown) => Inner) & {
 interface Factory {
   interval: Ordinary;
   utc(value: number): Instance;
-  duration(value: unknown): yugaType.Duration;
+  duration(value: Given): yugaType.Duration;
   plainDate: object;
   plainDateTime: object;
   $plain(instance: Instance, date: boolean): Value;
@@ -39,7 +41,7 @@ interface Factory {
 // NOTE: The units of a date and their days.
 const days: Record<string, number> = { y: 365, q: 90, M: 30, w: 7, d: 1 };
 
-const isTimeUnit = (unit: unknown): boolean =>
+const isTimeUnit = (unit: Given): boolean =>
   unit != null && days[shortUnit(<yugaType.Unit>unit) ?? ""] === undefined;
 
 const hasTime = (duration: yugaType.Duration): boolean => {
@@ -53,6 +55,19 @@ const hasTime = (duration: yugaType.Duration): boolean => {
 const separator = /\/(?![^[\]]{0,99}\])/;
 const durationText = /^[+-]?p/i;
 
+// NOTE: The kind of a plain value, among what `yuga.interval` is given.
+const kindOf = (first: Given, second: Given): string | undefined => {
+  const of = <Partial<Record<"$plain" | "start" | "end" | "last", Given>> | null | undefined>first;
+
+  for (const value of [of, second, of?.start, of?.end, of?.last]) {
+    const kind = (<{ $plain?: string } | null | undefined>value)?.$plain;
+
+    if (kind) return kind;
+  }
+
+  return undefined;
+};
+
 export const installPlain = (yuga: object): void => {
   const factory = <Factory>yuga;
   const ordinary = factory.interval;
@@ -61,15 +76,15 @@ export const installPlain = (yuga: object): void => {
   // the logic is the interval's. A date interval's ends are at midnight.
   class PlainInterval {
     declare $isPlainInterval: true;
-    declare or: unknown;
+    declare or: yugaType.ValueClass<yugaType.PlainDateInterval, string>["or"];
     readonly $i: Inner;
     readonly $d: boolean;
     readonly start: Value;
     readonly end: Value;
 
     constructor(inner: Inner, date: boolean) {
-      const start = factory.$plain(<Instance>inner.start, date);
-      const end = factory.$plain(<Instance>inner.end, date);
+      const start = factory.$plain(inner.start, date);
+      const end = factory.$plain(inner.end, date);
 
       // NOTE: A date is at midnight, a step of a part of a day lands inside one.
       this.$i =
@@ -87,19 +102,19 @@ export const installPlain = (yuga: object): void => {
       return inners.map((inner) => this.$wrap(inner)).filter((part) => !part.isEmpty());
     }
     // NOTE: Another interval of the same kind, invalid for anything else.
-    $of(other: unknown): Inner {
+    $of(other: Given): Inner {
       const of = <Partial<PlainInterval> | null>other;
 
       return of?.$isPlainInterval && of.$d === this.$d ? of.$i! : ordinary(null, null);
     }
-    $date(value: unknown): Instance {
+    $date(value: Given): Instance {
       return this.start.$other(value);
     }
-    $time(unit: unknown): boolean {
+    $time(unit: Given): boolean {
       return this.$d && isTimeUnit(unit);
     }
     // NOTE: Whether a step is one of the kind's: a date's is a day or longer, without a time.
-    $step(value: unknown, unit: unknown): boolean {
+    $step(value: Given, unit: Given): boolean {
       if (!this.$d) return true;
 
       if (typeof value === "number") {
@@ -140,24 +155,24 @@ export const installPlain = (yuga: object): void => {
     count(unit?: yugaType.Unit): number {
       return this.$time(unit) ? NaN : this.$i.count(unit ?? (this.$d ? "d" : undefined));
     }
-    contains(value: unknown, unit?: yugaType.Unit): boolean {
+    contains(value: Given, unit?: yugaType.Unit): boolean {
       return !this.$time(unit) && this.$i.contains(this.$date(value), unit);
     }
-    intersection(other: unknown): PlainInterval | null {
+    intersection(other: Given): PlainInterval | null {
       const result = this.$i.intersection(this.$of(other));
 
       return result && this.$wrap(result);
     }
-    union(other: unknown): PlainInterval {
+    union(other: Given): PlainInterval {
       return this.$wrap(this.$i.union(this.$of(other)));
     }
-    difference(...others: unknown[]): PlainInterval[] {
+    difference(...others: Given[]): PlainInterval[] {
       return this.$all(this.$i.difference(...others.map((other) => this.$of(other))));
     }
     splitBy(value: number | yugaType.DurationInput, unit?: yugaType.Unit): PlainInterval[] {
       return this.$step(value, unit) ? this.$all(this.$i.splitBy(<number>value, unit)) : [];
     }
-    splitAt(...values: unknown[]): PlainInterval[] {
+    splitAt(...values: Given[]): PlainInterval[] {
       return this.$all(this.$i.splitAt(...values.map((value) => this.$date(value))));
     }
     divideEqually(parts: number): PlainInterval[] {
@@ -174,7 +189,7 @@ export const installPlain = (yuga: object): void => {
       let last = NaN;
 
       for (const date of this.$i.iterate(<number>value, unit)) {
-        const next = factory.$plain(<Instance>date, this.$d);
+        const next = factory.$plain(date, this.$d);
 
         // NOTE: Steps of a day and a part can land on a day twice.
         if (next.$u.$e !== last || !this.$d) yield next;
@@ -182,14 +197,14 @@ export const installPlain = (yuga: object): void => {
       }
     }
     *[Symbol.iterator](): Generator<Value, void> {
-      for (const date of this.$i) yield factory.$plain(<Instance>date, this.$d);
+      for (const date of this.$i) yield factory.$plain(date, this.$d);
     }
-    withStart(value: unknown): PlainInterval {
+    withStart(value: Given): PlainInterval {
       const next = typeof value === "function" ? value(this.start) : value;
 
       return this.$wrap(<Inner>this.$i.withStart(this.$date(next)));
     }
-    withEnd(value: unknown): PlainInterval {
+    withEnd(value: Given): PlainInterval {
       const next = typeof value === "function" ? value(this.end) : value;
 
       return this.$wrap(<Inner>this.$i.withEnd(this.$date(next)));
@@ -215,7 +230,7 @@ export const installPlain = (yuga: object): void => {
       );
     }
     formatRange(options?: Intl.DateTimeFormatOptions): string {
-      let settings = <Record<string, unknown> | undefined>(options && { ...options });
+      let settings = <Record<string, Given> | undefined>(options && { ...options });
 
       // NOTE: A plain value has no time zone, a date no time.
       if (settings) {
@@ -233,32 +248,34 @@ export const installPlain = (yuga: object): void => {
     }
   }
 
-  const prototype = <{ $isPlainInterval: true; or: unknown }>(<object>PlainInterval.prototype);
+  const prototype = PlainInterval.prototype;
   const methods = <Record<string, Function>>(<object>PlainInterval.prototype);
 
   // NOTE: The interval's own, of a value or another interval of the kind.
   for (const name of <const>["isBefore", "isAfter"]) {
-    methods[name] = function (this: PlainInterval, value: unknown): boolean {
+    methods[name] = function (this: PlainInterval, value: Given): boolean {
       return this.$i[name](this.$date(value));
     };
   }
   for (const name of <const>["overlaps", "abuts", "engulfs", "isSame"]) {
-    methods[name] = function (this: PlainInterval, other: unknown, unit?: yugaType.Unit): boolean {
+    methods[name] = function (this: PlainInterval, other: Given, unit?: yugaType.Unit): boolean {
       return !this.$time(unit) && this.$i[name](this.$of(other), unit);
     };
   }
 
   prototype.$isPlainInterval = true;
-  prototype.or = function (this: PlainInterval, fallback: PlainInterval | null) {
-    return this.isValid() ? this : fallback;
-  };
+  prototype.or = <yugaType.ContractOr<PlainInterval, yugaType.PlainDateInterval, string>>(
+    function (this: PlainInterval, fallback: PlainInterval | null): PlainInterval | null {
+      return this.isValid() ? this : fallback;
+    }
+  );
 
   // NOTE: Two of start, end, `last` (of dates) and duration, or `"start/end"`.
-  const make = (date: boolean, first: unknown, second?: unknown): PlainInterval => {
+  const make = (date: boolean, first: Given, second?: Given): PlainInterval => {
     let start = first;
     let end = second;
-    let last: unknown;
-    let span: unknown;
+    let last: Given;
+    let span: Given;
 
     if (second === undefined && typeof first === "string") {
       const parts = first.split(separator);
@@ -268,12 +285,12 @@ export const installPlain = (yuga: object): void => {
       else if (durationText.test(String(end))) [end, span] = [undefined, end];
     } else if (second === undefined && first && typeof first === "object") {
       if ("start" in first || "end" in first || "last" in first || "duration" in first) {
-        ({ start, end, last, duration: span } = <Record<string, unknown>>first);
+        ({ start, end, last, duration: span } = <Record<string, Given>>first);
       }
     }
 
     const base = factory.$plain(factory.utc(0), date);
-    const read = (value: unknown): Value => factory.$plain(base.$other(value), date);
+    const read = (value: Given): Value => factory.$plain(base.$other(value), date);
     // NOTE: A date without a time: a duration with one is invalid.
     const duration = factory.duration(span ?? NaN);
     const amount = date && hasTime(duration) ? factory.duration(NaN) : duration;
@@ -291,22 +308,7 @@ export const installPlain = (yuga: object): void => {
     return new PlainInterval(ordinary(from.$u, until.$u), date);
   };
 
-  // NOTE: The kind of a plain value, among what `yuga.interval` is given.
-  const kindOf = (first: unknown, second: unknown): string | undefined => {
-    const of = <Partial<Record<"$plain" | "start" | "end" | "last", unknown>> | null | undefined>(
-      first
-    );
-
-    for (const value of [of, second, of?.start, of?.end, of?.last]) {
-      const kind = (<{ $plain?: string } | null | undefined>value)?.$plain;
-
-      if (kind) return kind;
-    }
-
-    return undefined;
-  };
-
-  const isList = (list: unknown): list is PlainInterval[] =>
+  const isList = (list: Given): list is PlainInterval[] =>
     Array.isArray(list) && list.some((item) => (<PlainInterval>item)?.$isPlainInterval);
 
   // NOTE: Intervals of one kind, none of a mix.
@@ -317,8 +319,8 @@ export const installPlain = (yuga: object): void => {
     return inners.every(Boolean) ? first.$all(ordinary[method](<Inner[]>inners)) : [];
   };
 
-  factory.interval = <Ordinary>(<object>Object.assign(
-    (first: unknown, second?: unknown) => {
+  factory.interval = Object.assign(
+    (first: Given, second?: Given) => {
       const kind = kindOf(first, second);
 
       return kind ? make(kind === "date", first, second) : ordinary(first, second);
@@ -328,10 +330,10 @@ export const installPlain = (yuga: object): void => {
       merge: (list: Inner[]) => (isList(list) ? joined("merge", list) : ordinary.merge(list)),
       xor: (list: Inner[]) => (isList(list) ? joined("xor", list) : ordinary.xor(list)),
     }
-  ));
+  );
 
   for (const name of <const>["plainDate", "plainDateTime"]) {
-    (<{ interval: object }>factory[name]).interval = (first: unknown, second?: unknown) =>
+    (<{ interval: object }>factory[name]).interval = (first: Given, second?: Given) =>
       make(name === "plainDate", first, second);
   }
 

@@ -1569,15 +1569,19 @@ type Bounded = (
   end: boolean
 ) => yugaType.Yuga<Id>[];
 
+// NOTE: A range given as one value: an interval, or for a rule without a time zone a plain one of
+// its kind.
+const isRange = (
+  of: object,
+  value: yugaType.Parsable<Id> | Interval | boolean | undefined
+): value is Interval => {
+  const range = <{ $isPlainInterval?: true; kind?: string } | null | undefined>value;
+
+  return range?.$isPlainInterval ? range.kind === (<{ $k?: string }>of).$k : isInterval(value);
+};
+
 const wire = (rule: object, factory: object): void => {
   const proto = <yugaType.Recurrence<Id | "recurrence", "zoned">>rule;
-  // NOTE: A range given as one value: an interval, or for a rule without a time zone a plain one of
-  // its kind.
-  const isRange = (of: object, value: unknown): value is Interval => {
-    const range = <{ $isPlainInterval?: true; kind?: string } | null | undefined>value;
-
-    return range?.$isPlainInterval ? range.kind === (<{ $k?: string }>of).$k : isInterval(value);
-  };
   proto.between = <(typeof proto)["between"]>(
     function (
       this: yugaType.Recurrence<never, "zoned">,

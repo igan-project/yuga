@@ -1387,8 +1387,8 @@ describe("A holidays function at the end of the range of dates", () => {
 describe("Reasons of business-days (#733)", () => {
   it("should say why a date is invalid", async () => {
     const { businessDays: addon } = await import("@/addons/business-days/index.js");
-    const { yuga: plain } = await import("@/index.js");
-    const factory = valid(plain.with(addon));
+    const { yuga: core } = await import("@/index.js");
+    const factory = valid(core.with(addon));
 
     for (const [made, reason] of <const>[
       [factory().businessAdd(1e12), "out-of-range"],
@@ -1398,12 +1398,12 @@ describe("Reasons of business-days (#733)", () => {
   });
 });
 
+const isWorking = (date: Oracle.PlainDate, off: string[]) =>
+  date.dayOfWeek <= 5 && !off.includes(date.toString());
+
 describe("business days of plain dates (#619)", () => {
   const factory = base.with(plain, businessDays);
   const systems = ["America/New_York", "UTC", "Pacific/Apia", "Pacific/Kiritimati"];
-  const isWorking = (date: Oracle.PlainDate, off: string[]) =>
-    date.dayOfWeek <= 5 && !off.includes(date.toString());
-
   test.prop([
     fc.integer({ min: 0, max: 3000 }),
     fc.integer({ min: -40, max: 40 }),
@@ -1414,11 +1414,11 @@ describe("business days of plain dates (#619)", () => {
 
     const start = Oracle.PlainDate.from("2008-01-01").add({ days: at });
     const off = offsets.map((offset) => start.add({ days: offset }).toString());
-    const days = factory.with([
+    const counted = factory.with([
       businessDays,
-      { holidays: off.map((day) => factory.plainDate(day)) },
+      { holidays: off.map((text) => factory.plainDate(text).or(null)!) },
     ]);
-    const date = days.plainDate(start.toString()).or(null)!;
+    const date = counted.plainDate(start.toString()).or(null)!;
     let expected = start;
 
     for (let left = Math.abs(amount); left;) {
@@ -1431,18 +1431,18 @@ describe("business days of plain dates (#619)", () => {
     expect(date.isBusinessDay()).toBe(isWorking(start, off));
     expect(date.isHoliday()).toBe(off.includes(start.toString()));
     // NOTE: As a date's, whose holidays these are too.
-    const ordinary = days.utc(start.toString()).or(null)!;
-    const other = days.plainDate(expected.toString()).or(null)!;
+    const ordinary = counted.utc(start.toString()).or(null)!;
+    const other = counted.plainDate(expected.toString()).or(null)!;
 
     expect(other.businessDiff(date)).toBe(
-      days.utc(expected.toString()).or(null)!.businessDiff(ordinary)
+      counted.utc(expected.toString()).or(null)!.businessDiff(ordinary)
     );
     expect(date.businessDaysIntoMonth).toBe(ordinary.businessDaysIntoMonth);
     expect(date.monthBusinessDays().map(String)).toEqual(
-      ordinary.monthBusinessDays().map((day) => day.toISOString().slice(0, 10))
+      ordinary.monthBusinessDays().map((of) => of.toISOString().slice(0, 10))
     );
-    expect(date.monthBusinessWeeks().map((week) => week.map(String))).toEqual(
-      ordinary.monthBusinessWeeks().map((week) => week.map((day) => day.toISOString().slice(0, 10)))
+    expect(date.monthBusinessWeeks().map((row) => row.map(String))).toEqual(
+      ordinary.monthBusinessWeeks().map((row) => row.map((of) => of.toISOString().slice(0, 10)))
     );
   });
 
@@ -1462,7 +1462,7 @@ describe("business days of plain dates (#619)", () => {
     expect(friday.businessDiff(<never>factory("2024-05-01"))).toBeNaN();
     expect(friday.businessDiff("soon")).toBeNaN();
     expect(friday.businessAdd(NaN).isValid()).toBe(false);
-    expect(factory.plainDate("soon").isBusinessDay()).toBe(false);
+    expect((<typeof friday>factory.plainDate("soon")).isBusinessDay()).toBe(false);
   });
 
   it("should read a plain date among the holidays of a locale, and give a function a date", () => {
@@ -1487,6 +1487,7 @@ describe("business days of plain dates (#619)", () => {
     expect(
       factory
         .with([businessDays, { holidays: [holiday] }])("2024-05-06")
+        .or(null)!
         .isHoliday()
     ).toBe(true);
   });

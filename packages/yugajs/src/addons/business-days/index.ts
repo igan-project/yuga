@@ -320,8 +320,7 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
                       dayOf(
                         <Instance>factory(
                           // NOTE: A plain date is its instance in UTC.
-                          (<{ $u?: Instance } | null | undefined>(<object>holiday))?.$u ??
-                            <yuga.Parsable<Id>>holiday
+                          (<{ $u?: Instance } | null | undefined>(<object>holiday))?.$u ?? holiday
                         )
                       )
                     )

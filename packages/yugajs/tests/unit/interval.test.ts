@@ -4492,7 +4492,7 @@ describe("An interval's text", () => {
   });
 
   it("should need chronology to read another calendar", () => {
-    const plain = typedFactory(core.with(interval));
+    const bare = typedFactory(core.with(interval));
     const written =
       "2024-05-15T10:00:00-04:00[America/New_York]/2024-05-16T10:00:00-04:00[America/New_York]";
 
@@ -4503,7 +4503,7 @@ describe("An interval's text", () => {
       written.replace("]/", "][u-ca=hebrew]/"),
       `${written}[u-ca=hebrew]`,
     ]) {
-      const read = plain.interval(other);
+      const read = bare.interval(other);
 
       expect([read.isValid(), (<{ reason: string }>(<object>read)).reason]).toEqual([
         false,
@@ -4530,20 +4530,37 @@ describe("An interval's text", () => {
   });
 });
 
+const textsOf = (parts: Iterable<object>) => Array.from(parts, String);
+const dayOf = (offset: number): string =>
+  Oracle.PlainDate.from("2024-02-26").add({ days: offset }).toString();
+const setOf = ([from, length]: [number, number]) => Array.from({ length }, (_, at) => from + at);
+
+const rangeText = (from: number, to: number) => `${dayOf(from)}/${dayOf(to)}`;
+
+const runs = (numbers: number[]): string[] => {
+  const sorted = [...new Set(numbers)].toSorted((a, b) => a - b);
+  const out: [number, number][] = [];
+
+  for (const n of sorted) {
+    if (out.at(-1)?.[1] === n) out.at(-1)![1] = n + 1;
+    else out.push([n, n + 1]);
+  }
+
+  return out.map(([from, to]) => rangeText(from, to));
+};
+
 describe("intervals of plain dates and date-times (#619)", () => {
   const factory = core.with(plain, interval, chronology);
   const reversed = core.with(interval, plain, chronology);
   const systems = ["America/New_York", "UTC", "Pacific/Apia", "Pacific/Kiritimati"];
 
-  const date = (text: string) => factory.plainDate(text).or(null)!;
-  const days = (start: string, end: string) => factory.plainDate.interval(start, end).or(null)!;
-  const texts = (parts: Iterable<unknown>) => Array.from(parts, String);
-  const day = (offset: number): string =>
-    Oracle.PlainDate.from("2024-02-26").add({ days: offset }).toString();
-
+  const plainOf = (written: string) => factory.plainDate(written).or(null)!;
+  const spanning = (start: string, end: string) => factory.plainDate.interval(start, end).or(null)!;
   it("should exclude its end, and name the last day it contains", () => {
-    const holiday = factory.interval({ start: date("2024-05-01"), last: "2024-05-05" }).or(null)!;
-    const stay = factory.interval(date("2024-05-01"), "2024-05-05").or(null)!;
+    const holiday = factory
+      .interval({ start: plainOf("2024-05-01"), last: "2024-05-05" })
+      .or(null)!;
+    const stay = factory.interval(plainOf("2024-05-01"), "2024-05-05").or(null)!;
 
     expect(holiday.toString()).toBe("2024-05-01/2024-05-06");
     expect([holiday.count(), holiday.count("day"), holiday.duration.toISOString()]).toEqual([
@@ -4556,7 +4573,7 @@ describe("intervals of plain dates and date-times (#619)", () => {
     expect(spaces(stay.formatRange())).toBe("May 1 – 4, 2024");
     expect(stay.format("MMM D")).toBe("May 1 – May 4");
     expect(holiday.format("MMM D", " to ")).toBe("May 1 to May 5");
-    expect(texts(holiday)).toEqual([1, 2, 3, 4, 5].map((n) => `2024-05-0${n}`));
+    expect(textsOf(holiday)).toEqual([1, 2, 3, 4, 5].map((n) => `2024-05-0${n}`));
     expect([stay.kind, holiday.kind]).toEqual(["date", "date"]);
     expect(factory.interval("2024-05-01", "2024-05-05").or(null)!.kind).toBe("zoned");
     expect(factory.isInterval(stay)).toBe(false);
@@ -4579,8 +4596,8 @@ describe("intervals of plain dates and date-times (#619)", () => {
   });
 
   it("should read text, objects and durations", () => {
-    for (const text of ["2024-05-01/2024-05-06", "2024-05-01/P5D", "P5D/2024-05-06"]) {
-      expect(String(factory.plainDate.interval(text))).toBe("2024-05-01/2024-05-06");
+    for (const source of ["2024-05-01/2024-05-06", "2024-05-01/P5D", "P5D/2024-05-06"]) {
+      expect(String(factory.plainDate.interval(source))).toBe("2024-05-01/2024-05-06");
     }
     expect(String(factory.plainDate.interval({ duration: "P5D", last: "2024-05-05" }))).toBe(
       "2024-05-01/2024-05-06"
@@ -4588,11 +4605,11 @@ describe("intervals of plain dates and date-times (#619)", () => {
     expect(String(factory.plainDateTime.interval("2024-05-01T10:00/PT2H"))).toBe(
       "2024-05-01T10:00:00/2024-05-01T12:00:00"
     );
-    expect(JSON.stringify(days("2024-05-01", "2024-05-06"))).toBe('"2024-05-01/2024-05-06"');
+    expect(JSON.stringify(spanning("2024-05-01", "2024-05-06"))).toBe('"2024-05-01/2024-05-06"');
   });
 
   it("should be empty without a day, and invalid with an end before the start", () => {
-    const empty = days("2024-05-01", "2024-05-01");
+    const empty = spanning("2024-05-01", "2024-05-01");
 
     expect([empty.isEmpty(), empty.count("day"), empty.last, empty.formatRange()]).toEqual([
       true,
@@ -4601,7 +4618,9 @@ describe("intervals of plain dates and date-times (#619)", () => {
       "May 1, 2024",
     ]);
 
-    const invalid = factory.plainDate.interval("2024-05-02", "2024-05-01");
+    const invalid = <ReturnType<typeof spanning>>(
+      factory.plainDate.interval("2024-05-02", "2024-05-01")
+    );
 
     expect([invalid.isValid(), invalid.kind, invalid.toString(), invalid.toJSON()]).toEqual([
       false,
@@ -4609,7 +4628,7 @@ describe("intervals of plain dates and date-times (#619)", () => {
       "Invalid Interval",
       null,
     ]);
-    expect(invalid.reason).toBe("end-before-start");
+    expect(Reflect.get(invalid, "reason")).toBe("end-before-start");
     expect(invalid.formatRange()).toBe("Invalid Interval");
     expect(invalid.last).toBeNull();
     expect(invalid.duration.isValid()).toBe(false);
@@ -4625,7 +4644,7 @@ describe("intervals of plain dates and date-times (#619)", () => {
   });
 
   it("should be invalid, false or NaN for a time, or another kind", () => {
-    const may = days("2024-05-01", "2024-06-01");
+    const may = spanning("2024-05-01", "2024-06-01");
     const clocks = factory.plainDateTime.interval("2024-05-01/2024-06-01").or(null)!;
     const moments = factory.interval("2024-05-01", "2024-06-01").or(null)!;
     const time = <"day">"hour";
@@ -4636,7 +4655,7 @@ describe("intervals of plain dates and date-times (#619)", () => {
     expect(may.splitBy(1, time)).toEqual([]);
     expect(may.splitBy(<never>{ hours: 48 })).toEqual([]);
     expect(may.splitBy(<never>factory.duration({ hours: 48 }))).toEqual([]);
-    expect(texts(may.iterate(1, time))).toEqual([]);
+    expect(textsOf(may.iterate(1, time))).toEqual([]);
     expect(
       factory.plainDate.interval({ start: "2024-05-01", duration: <never>{ hours: 48 } }).isValid()
     ).toBe(false);
@@ -4651,12 +4670,12 @@ describe("intervals of plain dates and date-times (#619)", () => {
       expect(factory.interval.merge([may, other])).toEqual([]);
     }
     expect(moments.overlaps(<never>may)).toBe(false);
-    expect(factory.interval(date("2024-05-01"), <never>factory()).isValid()).toBe(false);
+    expect(factory.interval(plainOf("2024-05-01"), <never>factory()).isValid()).toBe(false);
     expect(may.contains(<never>factory("2024-05-02"))).toBe(false);
   });
 
   it("should give an ordinary interval in a time zone", () => {
-    const stay = days("2011-12-29", "2012-01-01");
+    const stay = spanning("2011-12-29", "2012-01-01");
 
     expect([...stay.in("Pacific/Apia")].length).toBe(2);
     expect(stay.count("day")).toBe(3);
@@ -4664,32 +4683,32 @@ describe("intervals of plain dates and date-times (#619)", () => {
       "2011-12-29T00:00:00+09:00[Asia/Tokyo]/2012-01-01T00:00:00+09:00[Asia/Tokyo]"
     );
     expect(stay.in("Mars/Olympus").isValid()).toBe(false);
-    expect(factory.plainDate.interval("x/y").in("UTC").isValid()).toBe(false);
+    expect((<typeof stay>factory.plainDate.interval("x/y")).in("UTC").isValid()).toBe(false);
   });
 
   it("should split, divide and iterate in whole days", () => {
-    const five = days("2024-05-01", "2024-05-06");
+    const five = spanning("2024-05-01", "2024-05-06");
 
-    expect(texts(five.splitBy(2, "day"))).toEqual([
+    expect(textsOf(five.splitBy(2, "day"))).toEqual([
       "2024-05-01/2024-05-03",
       "2024-05-03/2024-05-05",
       "2024-05-05/2024-05-06",
     ]);
-    expect(texts(five.divideEqually(2))).toEqual([
+    expect(textsOf(five.divideEqually(2))).toEqual([
       "2024-05-01/2024-05-03",
       "2024-05-03/2024-05-06",
     ]);
     expect(five.divideEqually(100).length).toBe(5);
     expect(five.divideEqually(Infinity)).toEqual([]);
     expect(five.divideEqually(NaN)).toEqual([]);
-    expect(texts(five.iterate(1.5, "day"))).toEqual([
+    expect(textsOf(five.iterate(1.5, "day"))).toEqual([
       "2024-05-01",
       "2024-05-02",
       "2024-05-04",
       "2024-05-05",
     ]);
-    expect(texts(five.iterate(0.5, "day"))).toEqual([]);
-    expect(texts(five.splitAt("2024-05-03", "soon", "2025-01-01"))).toEqual([
+    expect(textsOf(five.iterate(0.5, "day"))).toEqual([]);
+    expect(textsOf(five.splitAt("2024-05-03", "soon", "2025-01-01"))).toEqual([
       "2024-05-01/2024-05-03",
       "2024-05-03/2024-05-06",
     ]);
@@ -4701,19 +4720,19 @@ describe("intervals of plain dates and date-times (#619)", () => {
     const meeting = factory.plainDateTime.interval("2024-05-01T10:00/2024-05-01T12:30").or(null)!;
     const moments = factory.tz("2024-05-01T10:00", "UTC").or(null)!;
     const ordinary = factory.interval(moments, moments.add(150, "minute")).or(null)!;
-    const options = <const>{ hour: "numeric", minute: "2-digit" };
+    const clock = <const>{ hour: "numeric", minute: "2-digit" };
 
     expect(meeting.formatRange()).toBe(ordinary.formatRange());
-    expect(meeting.formatRange(options)).toBe(ordinary.formatRange(options));
-    expect(meeting.formatRange({ ...options, timeZone: "Asia/Tokyo" })).toBe(
-      ordinary.formatRange(options)
+    expect(meeting.formatRange(clock)).toBe(ordinary.formatRange(clock));
+    expect(meeting.formatRange({ ...clock, timeZone: "Asia/Tokyo" })).toBe(
+      ordinary.formatRange(clock)
     );
     expect(meeting.count()).toBe(9e6);
     expect(meeting.duration.toISOString()).toBe("PT2H30M");
   });
 
   it("should leave the time and the zone out of a date interval's range", () => {
-    const stay = days("2024-05-01", "2024-05-05");
+    const stay = spanning("2024-05-01", "2024-05-05");
 
     expect(stay.formatRange({ timeStyle: "short", timeZone: "Asia/Tokyo" })).toBe(
       stay.formatRange()
@@ -4727,8 +4746,10 @@ describe("intervals of plain dates and date-times (#619)", () => {
     const tags = Object.keys(rangeLoaders);
     const wrong: string[] = [];
 
-    for (const tag of tags) {
-      const { default: pack } = await rangeLoaders[tag]!();
+    const packs = await Promise.all(tags.map(async (tag) => (await rangeLoaders[tag]!()).default));
+
+    for (const [index, tag] of tags.entries()) {
+      const pack = packs[index]!;
 
       for (const of of [factory, factory.locale(tag, <never>[pack])]) {
         const stay = of.plainDate.interval("2024-04-30", "2024-05-05").or(null)!.locale(tag);
@@ -4751,49 +4772,36 @@ describe("intervals of plain dates and date-times (#619)", () => {
     ["persian", "fa"],
     ["japanese", "ja"],
   ])("should write the %s calendar's dates in %s", (calendar, tag) => {
-    const start = date("2024-05-10").chronology(calendar);
+    const start = plainOf("2024-05-10").chronology(<yugaType.Chronology>calendar);
     const stay = factory.interval(start, start.add(40, "day")).or(null)!.locale(tag);
-    const format = new Intl.DateTimeFormat(tag, {
+    const intl = new Intl.DateTimeFormat(tag, {
       calendar,
       dateStyle: "medium",
       timeZone: "UTC",
     });
 
     expect(spaces(stay.formatRange())).toBe(
-      spaces(format.formatRange(Date.UTC(2024, 4, 10), Date.UTC(2024, 5, 18)))
+      spaces(intl.formatRange(Date.UTC(2024, 4, 10), Date.UTC(2024, 5, 18)))
     );
   });
 
   // NOTE: The slow way: an interval is the set of its days, numbers from a fixed one.
   const span = fc.tuple(fc.integer({ min: 0, max: 40 }), fc.integer({ min: 0, max: 20 }));
-  const setOf = ([from, length]: [number, number]) => Array.from({ length }, (_, at) => from + at);
-  const rangeText = (from: number, to: number) => `${day(from)}/${day(to)}`;
-  const runs = (numbers: number[]): string[] => {
-    const sorted = [...new Set(numbers)].toSorted((a, b) => a - b);
-    const out: [number, number][] = [];
-
-    for (const n of sorted) {
-      if (out.at(-1)?.[1] === n) out.at(-1)![1] = n + 1;
-      else out.push([n, n + 1]);
-    }
-
-    return out.map(([from, to]) => rangeText(from, to));
-  };
 
   test.prop([span, span, fc.constantFrom(...systems), fc.integer({ min: 0, max: 60 })])(
     "should agree with sets of days in every system zone",
     (a, b, system, probe) => {
       useSystemZone(system);
 
-      const [x, y] = [a, b].map(([from, length]) => days(day(from), day(from + length)));
+      const [x, y] = [a, b].map(([from, length]) => spanning(dayOf(from), dayOf(from + length)));
       const [dx, dy] = [setOf(a), setOf(b)];
       const both = dx.filter((n) => dy.includes(n));
 
       expect(x!.count("day")).toBe(dx.length);
-      expect(texts(x!)).toEqual(dx.map(day));
-      expect(x!.contains(day(probe))).toBe(dx.includes(probe));
-      expect(x!.isBefore(day(probe))).toBe(a[0] + a[1] <= probe);
-      expect(x!.isAfter(day(probe))).toBe(probe < a[0]);
+      expect(textsOf(x!)).toEqual(dx.map(dayOf));
+      expect(x!.contains(dayOf(probe))).toBe(dx.includes(probe));
+      expect(x!.isBefore(dayOf(probe))).toBe(a[0] + a[1] <= probe);
+      expect(x!.isAfter(dayOf(probe))).toBe(probe < a[0]);
       expect(x!.overlaps(y!)).toBe(both.length > 0);
       expect(x!.abuts(y!)).toBe(a[0] + a[1] === b[0] || b[0] + b[1] === a[0]);
       expect(x!.engulfs(y!)).toBe(a[0] <= b[0] && b[0] + b[1] <= a[0] + a[1]);
@@ -4802,17 +4810,17 @@ describe("intervals of plain dates and date-times (#619)", () => {
       expect(String(x!.union(y!))).toBe(
         rangeText(Math.min(a[0], b[0]), Math.max(a[0] + a[1], b[0] + b[1]))
       );
-      expect(texts(x!.difference(y!))).toEqual(runs(dx.filter((n) => !dy.includes(n))));
-      expect(texts(factory.interval.merge([x!, y!]))).toEqual(
+      expect(textsOf(x!.difference(y!))).toEqual(runs(dx.filter((n) => !dy.includes(n))));
+      expect(textsOf(factory.interval.merge([x!, y!]))).toEqual(
         // NOTE: An empty one between others is in their run, one apart is kept, as `merge` does.
-        texts(
+        textsOf(
           factory.interval.merge([x!, y!].map((of) => factory.interval(of.start, of.end).or(null)!))
         )
       );
-      expect(texts(factory.interval.xor([x!, y!]))).toEqual(
+      expect(textsOf(factory.interval.xor([x!, y!]))).toEqual(
         runs([...dx, ...dy].filter((n) => !both.includes(n)))
       );
-      expect(x!.last && String(x!.last)).toBe(dx.length ? day(dx.at(-1)!) : null);
+      expect(x!.last && String(x!.last)).toBe(dx.length ? dayOf(dx.at(-1)!) : null);
     }
   );
 
@@ -4827,23 +4835,25 @@ describe("intervals of plain dates and date-times (#619)", () => {
 
     const from = Oracle.PlainDate.from("2000-01-31").add({ days: offset });
     const to = from.add({ days: length });
-    const stay = days(from.toString(), to.toString());
-    const starts: string[] = [];
+    const stay = spanning(from.toString(), to.toString());
+    const stepped: string[] = [];
 
     for (let n = 0; ; n++) {
       const next = from.add({ [`${unit}s`]: n * step });
 
       if (Oracle.PlainDate.compare(next, to) >= 0) break;
-      starts.push(next.toString());
+      stepped.push(next.toString());
     }
 
     expect(stay.count("day")).toBe(length);
     expect(stay.duration.days).toBe(from.until(to).days);
-    expect(texts(stay.iterate(step, unit))).toEqual(starts);
-    expect(texts(stay.splitBy(step, unit))).toEqual(
-      starts.map((start, at) => `${start}/${starts[at + 1] ?? to}`)
+    expect(textsOf(stay.iterate(step, unit))).toEqual(stepped);
+    expect(textsOf(stay.splitBy(step, unit))).toEqual(
+      stepped.map((start, at) => `${start}/${stepped[at + 1] ?? to}`)
     );
-    expect(texts(stay.splitBy({ [`${unit}s`]: step }))).toEqual(texts(stay.splitBy(step, unit)));
+    expect(textsOf(stay.splitBy({ [`${unit}s`]: step }))).toEqual(
+      textsOf(stay.splitBy(step, unit))
+    );
   });
 
   test.prop([

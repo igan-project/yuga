@@ -564,6 +564,9 @@ interface Plain {
   readonly $u: Dated;
 }
 
+// NOTE: What the business days give: a count, a flag, a value or a list of them.
+type Answer = object | number | boolean;
+
 // NOTE: What is read: what `yuga()` reads, plain values, parts and `Temporal`'s plain types.
 type Source =
   | yuga.Parsable
@@ -1135,19 +1138,19 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         "monthBusinessDays",
         "monthBusinessWeeks",
       ]) {
-        methods[name] = function (this: PlainValue, ...args: Source[]): unknown {
-          const wrap = (result: unknown): unknown =>
+        methods[name] = function (this: PlainValue, ...args: Source[]): Answer {
+          const wrap = (result: Answer): Answer =>
             Array.isArray(result)
               ? result.map(wrap)
               : typeof result === "object"
                 ? new (isDate ? PlainDate : PlainDateTime)(<yuga.Yuga>result)
                 : result;
 
-          if (name === "businessDiff") args = [<Source>this.$other(args[0]!), ...args.slice(1)];
+          if (name === "businessDiff") args = [this.$other(args[0]), ...args.slice(1)];
           // NOTE: A date has no time to move by.
           else if (isDate && isTimeUnit(<yuga.Unit>args[1])) args = [NaN];
 
-          return wrap(call(this.$u, name, ...args));
+          return wrap(call<Answer>(this.$u, name, ...args));
         };
       }
 

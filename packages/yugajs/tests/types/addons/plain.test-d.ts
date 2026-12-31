@@ -306,7 +306,7 @@ test("mixing kinds and times of dates are errors", () => {
   // @ts-expect-error a last day is a date interval's
   ranges.interval({ start: at, last: at });
   // @ts-expect-error a last day is a date interval's
-  times.last;
+  expectTypeOf(times.last).toBeNullable();
   // @ts-expect-error a plain interval has no zone
   days.tz("UTC");
   // @ts-expect-error a plain interval and an ordinary one

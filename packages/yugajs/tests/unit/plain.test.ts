@@ -1247,32 +1247,29 @@ describe("in() with disambiguation", () => {
 
 describe("chronology of a plain value (#619)", () => {
   const factory = yuga.with(plain, chronology);
-  const calendars = <const>["hebrew", "islamic-umalqura", "islamic-civil", "islamic-tbla"];
+  const lunar = <const>["hebrew", "islamic-umalqura", "islamic-civil", "islamic-tbla"];
   const systems = ["America/New_York", "UTC", "Pacific/Apia", "Pacific/Kiritimati"];
 
   test.prop([
     fc.integer({ min: -20_000, max: 20_000 }),
     fc.integer({ min: -800, max: 800 }),
-    fc.constantFrom(...calendars),
+    fc.constantFrom(...lunar),
     fc.constantFrom(...systems),
-  ])(
-    "should give the calendar's fields and arithmetic, as Temporal",
-    (at, days, calendar, system) => {
-      useSystemZone(system);
+  ])("should give the calendar's fields and arithmetic, as Temporal", (at, days, id, system) => {
+    useSystemZone(system);
 
-      const iso = Temporal.PlainDate.from("2000-01-01").add({ days: at });
-      const expected = iso.withCalendar(calendar);
-      const date = factory.plainDate(iso.toString()).or(null)!.chronology(calendar);
-      const fields = <const>["year", "month", "monthCode", "day", "daysInMonth"];
+    const start = Temporal.PlainDate.from("2000-01-01").add({ days: at });
+    const expected = start.withCalendar(id);
+    const of = factory.plainDate(start.toString()).or(null)!.chronology(id);
+    const fields = <const>["year", "month", "monthCode", "day", "daysInMonth"];
 
-      for (const field of fields) expect(date[field]).toBe(expected[field]);
-      expect(date.calendarId).toBe(expected.calendarId);
-      expect(String(date)).toBe(expected.toString());
-      expect(String(date.add(1, "month"))).toBe(expected.add({ months: 1 }).toString());
-      expect(String(date.add(days, "day"))).toBe(expected.add({ days }).toString());
-      expect(String(date.chronology("iso8601"))).toBe(iso.toString());
-    }
-  );
+    for (const field of fields) expect(of[field]).toBe(expected[field]);
+    expect(of.calendarId).toBe(expected.calendarId);
+    expect(String(date)).toBe(expected.toString());
+    expect(String(of.add(1, "month"))).toBe(expected.add({ months: 1 }).toString());
+    expect(String(of.add(days, "day"))).toBe(expected.add({ days }).toString());
+    expect(String(of.chronology("iso8601"))).toBe(start.toString());
+  });
 
   it("should keep the time of a date and time, and ignore an unknown calendar", () => {
     const at = factory.plainDateTime("2024-05-10T08:30").or(null)!;
