@@ -1021,11 +1021,21 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
       const byCode = monthCode !== undefined && "monthCode" in base ? getMonthCode() : undefined;
 
       if (byCode && year !== undefined) {
-        const first = at(
-          wallEpoch(base, [Math.trunc(toNumber(year)), 0, 1, 0, 0, 0, 0], "UTC"),
-          base,
-          0
-        );
+        // NOTE: The first year of the range starts before it, the months are walked back from its
+        // last day to the first one in the range.
+        const inYear = Math.trunc(toNumber(year));
+        const dayOf = (fields: number[]): yuga.Yuga =>
+          at(wallEpoch(base, [fields[0]!, fields[1]!, fields[2]!, 0, 0, 0, 0], "UTC"), base, 0);
+        let first = dayOf([inYear, 0, 1]);
+
+        if (!first.$v) {
+          let before = dayOf([inYear + 1, 0, 0]);
+
+          while (before.$v && (!first.$v || before.year === first.year)) {
+            first = before;
+            before = call<yuga.Yuga>(first, "subtract", 1, "M");
+          }
+        }
 
         if (!first.$v) return first;
 
