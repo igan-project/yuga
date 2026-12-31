@@ -3236,15 +3236,13 @@ describe("Recurrence rules with durations (#302)", () => {
   });
 
   it("should have no intervals for an all-day rule, whose occurrences are days", () => {
-    const rule = allDays({});
+    const holidays = allDays({});
 
-    expect(rule.between("2024-03-29T00:00+01:00", "2024-04-05T00:00+02:00").map(String)).toEqual([
-      "2024-03-30",
-      "2024-03-31",
-      "2024-04-01",
-    ]);
+    expect(
+      holidays.between("2024-03-29T00:00+01:00", "2024-04-05T00:00+02:00").map(String)
+    ).toEqual(["2024-03-30", "2024-03-31", "2024-04-01"]);
     // @ts-expect-error intervals of dates don't exist
-    expect(rule.intervals("2024-03-29T00:00+01:00", "2024-04-05T00:00+02:00")).toEqual([]);
+    expect(holidays.intervals("2024-03-29T00:00+01:00", "2024-04-05T00:00+02:00")).toEqual([]);
   });
 
   it("should use an override's own length", () => {

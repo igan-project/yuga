@@ -4,7 +4,7 @@ import { wallOf as wallFields } from "../../internal.js";
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
 import { setters } from "yugajs/addons/setters";
-import { plain } from "yugajs/addons/plain";
+import { plain as plainDates } from "yugajs/addons/plain";
 import { zoneNames } from "yugajs/addons/zone-names";
 import { format } from "yugajs/addons/format";
 import { type Calendar, calendarOf } from "./calendar.js";
@@ -2505,16 +2505,14 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     // NOTE: The wall clock something shows, as an instance in UTC: of a plain value or its text, of a
     // date in its own time zone, of a moment in the default one.
-    const wall = (value: Given): yugaType.Yuga<Id> =>
+    const clockOf = (value: Given): yugaType.Yuga<Id> =>
       (<{ $u: yugaType.Yuga<Id> }>(
         (<object>(
           (<yugaType.Factory<"plain">>(<object>factory)).plainDateTime(
-            <string>(
-              (<unknown>(
-                (value === undefined || typeof value === "number" || value instanceof Date
-                  ? factory(<number>value)
-                  : value)
-              ))
+            <never>(
+              (value === undefined || typeof value === "number" || value instanceof Date
+                ? factory(<number>value)
+                : value)
             )
           )
         ))
@@ -2770,16 +2768,16 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       if (f < 0 || ((input.allDay || (<Given>input.start)?.$plain === "date") && f > 3)) fail();
 
       // NOTE: A plain start, or `allDay`, is a rule without a time zone: it is expanded in UTC.
-      const given = <Given>input.start;
+      const begin = <Given>input.start;
       const kind: Kind =
-        input.allDay || given?.$plain === "date" ? "date" : given?.$plain && "date-time";
+        input.allDay || begin?.$plain === "date" ? "date" : begin?.$plain && "date-time";
       const base = <yugaType.Yuga>(
-        (<unknown>(
+        (<object>(
           (kind
-            ? wall(given)
+            ? clockOf(begin)
             : factory.isYuga(input.start)
               ? input.start
-              : <yugaType.Yuga>factory(<yugaType.Parsable>input.start))
+              : factory(<yugaType.Parsable>input.start))
         ))
       );
 
@@ -2810,7 +2808,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const inZone = (parsable: yugaType.Parsable<Id>) => {
         const date = <yugaType.Yuga.Unchecked>(
           (kind
-            ? wall(<Given>parsable)
+            ? clockOf(<Given>parsable)
             : (<Given>parsable)?.$plain
               ? readIn(String(parsable), zone)
               : readIn(parsable, zone))
@@ -3113,7 +3111,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: perf, an instance is its own moment.
       $mt(date: yugaType.Parsable<Id> | undefined): yugaType.Yuga<Id> {
-        if (this.$k) return wall(<Given>date);
+        if (this.$k) return clockOf(<Given>date);
         if (factory.isYuga(date)) return <yugaType.Yuga<Id>>date;
 
         return <yugaType.Yuga<Id>>(
@@ -5849,14 +5847,14 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             value.split(",").map((date) => Yuga.create(readDate(date, own ?? zone), own ?? zone))
           );
 
-      const own = plain ? zone : (startLine?.[2] ?? zone);
+      const startZone = plain ? zone : (startLine?.[2] ?? zone);
 
       options["start"] =
         start ??
         (startLine
           ? plain
-            ? wrap("date-time", Yuga.create(readDate(startLine[1], own), own))
-            : Yuga.create(readDate(startLine[1], own), own)
+            ? wrap("date-time", Yuga.create(readDate(startLine[1], startZone), startZone))
+            : Yuga.create(readDate(startLine[1], startZone), startZone)
           : undefined);
       options["dates"] = read("RDATE");
       options["exclude"] = read("EXDATE");
@@ -6095,10 +6093,10 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           .filter((at) => !removed.has(at))
           .map(out),
         exclude: [...excluded, ...[...removed].filter((id) => made.has(id))].map(out),
-        overrides: [...overrides.values()].map((own) => ({
-          ...own,
-          date: out(<number>own.date),
-          start: own.start === undefined ? undefined : out(<number>own.start),
+        overrides: [...overrides.values()].map(({ date, start: moved, duration }) => ({
+          date: out(date),
+          start: moved === undefined ? undefined : out(moved),
+          duration,
         })),
       });
     };
@@ -6473,7 +6471,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       factory
     )).interval?.$w?.(Recurrence.prototype, factory);
   },
-  [zoneNames, bounds, format, setters, plain]
+  [zoneNames, bounds, format, setters, plainDates]
 );
 
 export { addon as recurrence };

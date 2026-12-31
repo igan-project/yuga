@@ -3,7 +3,7 @@ import { recurrence as olderRecurrence } from "@/addons/recurrence/index.js";
 import { inOlder, parentPack, isNode } from "./helpers.js";
 import { zoneNames } from "@/addons/zone-names/index.js";
 import { get } from "@/addons/get/index.js";
-// cspell:ignore ومايو BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS APPT BUSYSTATUS CALNAME CALSCALE PARTSTAT PRODID SUMM TZOFFSETFROM TZOFFSETTO avec déplacée
+// cspell:ignore ALLDAYEVENT ومايو BYEASTER VEVENT VTODO VALARM valarm nrrule lundi Dezember Dienstag Monate dimanche jeudi vendredi février juillet août avril décembre novembre octobre septembre mois semaine semaines chaque tous toutes fois partir jusqu totext مارس شهران ديسمبر الثلاثاء März مايو juin dans WEEKNO SETPOS APPT BUSYSTATUS CALNAME CALSCALE PARTSTAT PRODID SUMM TZOFFSETFROM TZOFFSETTO avec déplacée
 import { chronology } from "@/addons/chronology/index.js";
 import {
   customChronology,
@@ -11152,11 +11152,7 @@ describe("why a rule is invalid", () => {
   it.each<[string, () => yugaType.Recurrence | yugaType.Recurrence.Invalid, string]>([
     [
       "a time zone it moves to",
-      () =>
-        made
-          .recurrence(outlook(known))
-          .or(null)!
-          .tz(<string>"Pacific Standard Time"),
+      () => made.recurrence(outlook(known)).or(null)!.tz("Pacific Standard Time"),
       "unknown-zone",
     ],
     [
@@ -11190,48 +11186,58 @@ describe("why a rule is invalid", () => {
   });
 });
 
+// NOTE: Typed as text is, its values are read as text here.
+const readRuleOf = (given: string | Parameters<typeof yuga.recurrence>[0], start?: core.Yuga) =>
+  asValid(yuga.recurrence(<string>given, start));
+const texts = (rule: { all: () => readonly { toString(): string }[] }) => rule.all().map(String);
+const contentLines = (...own: string[]) => own.join("\r\n");
+// NOTE: One event of a calendar file that repeats, and the events that change it.
+const calendarOfEvents = (...events: string[][]) =>
+  contentLines(
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    ...events.flatMap((event) => ["BEGIN:VEVENT", "UID:sample"].concat(event, "END:VEVENT")),
+    "END:VCALENDAR"
+  );
+
+const readsBack = (rule: ReturnType<typeof readRuleOf>) => {
+  const again = readRuleOf(rule.toString());
+
+  expect(again.isValid()).toBe(true);
+  expect(again.kind).toBe(rule.kind);
+  expect(texts(again)).toEqual(texts(rule));
+  expect(again.toString()).toBe(rule.toString());
+};
+
 describe("Rules without a time zone, their kinds", () => {
   // NOTE: The rules this block makes are valid, of the kind a test says.
-  // NOTE: Typed as text is, its values are read as text here.
-  const make = (given: string | Parameters<typeof yuga.recurrence>[0], start?: unknown) =>
-    asValid(yuga.recurrence(<string>given, <core.Yuga>start));
-  const texts = (rule: { all: () => readonly unknown[] }) => rule.all().map(String);
-  const lines = (...own: string[]) => own.join("\r\n");
-  // NOTE: One event of a calendar file that repeats, and the events that change it.
-  const calendar = (...events: string[][]) =>
-    lines(
-      "BEGIN:VCALENDAR",
-      "VERSION:2.0",
-      ...events.flatMap((event) => ["BEGIN:VEVENT", "UID:sample", ...event, "END:VEVENT"]),
-      "END:VCALENDAR"
-    );
-  const readsBack = (rule: ReturnType<typeof make>) => {
-    const again = make(rule.toString());
-
-    expect(again.isValid()).toBe(true);
-    expect(again.kind).toBe(rule.kind);
-    expect(texts(again)).toEqual(texts(rule));
-    expect(again.toString()).toBe(rule.toString());
-  };
 
   it("takes the kind from the start and allDay", () => {
     const daily = { frequency: "daily", count: 2 } as const;
     const moment = yuga.tz("2024-05-10 23:30", "Pacific/Kiritimati");
 
-    expect(make(daily, moment).kind).toBe("zoned");
-    expect(make(daily, yuga.plainDate("2024-05-10")).kind).toBe("date");
-    expect(make(daily, yuga.plainDateTime("2024-05-10 23:30")).kind).toBe("date-time");
+    expect(readRuleOf(daily, moment).kind).toBe("zoned");
+    expect(readRuleOf(daily, <core.Yuga>(<object>yuga.plainDate("2024-05-10"))).kind).toBe("date");
+    expect(
+      readRuleOf(daily, <core.Yuga>(<object>yuga.plainDateTime("2024-05-10 23:30"))).kind
+    ).toBe("date-time");
     // NOTE: The date the start shows in its own zone, not the one of the moment elsewhere.
-    expect(texts(make({ ...daily, allDay: true }, moment))).toEqual(["2024-05-10", "2024-05-11"]);
-    expect(make({ ...daily, allDay: true }, yuga.plainDateTime("2024-05-10 23:30")).kind).toBe(
-      "date"
-    );
+    expect(texts(readRuleOf({ ...daily, allDay: true }, moment))).toEqual([
+      "2024-05-10",
+      "2024-05-11",
+    ]);
+    expect(
+      readRuleOf(
+        { ...daily, allDay: true },
+        <core.Yuga>(<object>yuga.plainDateTime("2024-05-10 23:30"))
+      ).kind
+    ).toBe("date");
   });
 
   it.each([
     [
       "Google Calendar, an all-day series with a moved and a cancelled day",
-      calendar(
+      calendarOfEvents(
         [
           "DTSTART;VALUE=DATE:20240510",
           "DTEND;VALUE=DATE:20240511",
@@ -11253,7 +11259,7 @@ describe("Rules without a time zone, their kinds", () => {
     ],
     [
       "Apple Calendar, a birthday",
-      calendar([
+      calendarOfEvents([
         "DTSTART;VALUE=DATE:20240229",
         "DTEND;VALUE=DATE:20240301",
         "RRULE:FREQ=YEARLY;UNTIL=20320229",
@@ -11265,7 +11271,7 @@ describe("Rules without a time zone, their kinds", () => {
     ],
     [
       "Apple Calendar, a floating reminder with a moved time",
-      calendar(
+      calendarOfEvents(
         [
           "DTSTART:20240510T073000",
           "DTEND:20240510T080000",
@@ -11279,7 +11285,7 @@ describe("Rules without a time zone, their kinds", () => {
     ],
     [
       "Outlook, an all-day series",
-      calendar([
+      calendarOfEvents([
         "DTSTART;VALUE=DATE:20240506",
         "DTEND;VALUE=DATE:20240508",
         "RRULE:FREQ=MONTHLY;UNTIL=20240806;BYDAY=MO;BYSETPOS=1;WKST=SU",
@@ -11290,37 +11296,37 @@ describe("Rules without a time zone, their kinds", () => {
       "date",
       ["2024-05-06", "2024-06-03", "2024-07-01", "2024-08-05"],
     ],
-  ])("reads and writes back %s", (_name, text, kind, expected) => {
-    const rule = make(text);
+  ])("reads and writes back %s", (_name, text, type, expected) => {
+    const rule = readRuleOf(text);
 
     expect(rule.isValid()).toBe(true);
-    expect(rule.kind).toBe(kind);
+    expect(rule.kind).toBe(type);
     expect(texts(rule)).toEqual(expected);
     expect(rule.toString()).not.toMatch(/TZID|\dZ|X-YUGA/);
     readsBack(rule);
   });
 
   it.each([
-    lines(
+    contentLines(
       "DTSTART;VALUE=DATE:20240510",
       "RRULE:FREQ=DAILY;UNTIL=20240512",
       "RDATE;VALUE=DATE:20240601",
       "EXDATE;VALUE=DATE:20240511"
     ),
-    lines(
+    contentLines(
       "DTSTART:20240510T093000",
       "RRULE:FREQ=DAILY;UNTIL=20240512T093000",
       "RDATE:20240601T100000",
       "EXDATE:20240511T093000"
     ),
   ])("writes floating text as it was read (case %#)", (text) => {
-    expect(make(text).toString()).toBe(text.replaceAll("\r\n", "\n"));
+    expect(readRuleOf(text).toString()).toBe(text.replaceAll("\r\n", "\n"));
   });
 
   it.each([yuga.plainDate("2024-05-10"), yuga.plainDateTime("2024-05-10 09:30")])(
     "keeps overrides with their own start and length in the text, from %s",
     (start) => {
-      const rule = make(
+      const rule = readRuleOf(
         {
           frequency: "daily",
           count: 5,
@@ -11330,7 +11336,7 @@ describe("Rules without a time zone, their kinds", () => {
             { date: "2024-05-12 09:30", start: "2024-05-18 09:30", duration: { days: 2 } },
           ],
         },
-        start
+        <core.Yuga>(<object>start)
       );
 
       expect(texts(rule).map((date) => date.slice(0, 10))).toEqual([
@@ -11341,7 +11347,7 @@ describe("Rules without a time zone, their kinds", () => {
         "2024-05-20",
       ]);
       readsBack(rule);
-      expect(String(make(rule.toString()).duration("2024-05-18 09:30"))).toBe("P2D");
+      expect(String(readRuleOf(rule.toString()).duration("2024-05-18 09:30"))).toBe("P2D");
       expect(rule.count).toBe(5);
     }
   );
@@ -11354,7 +11360,7 @@ describe("Rules without a time zone, their kinds", () => {
       const rule = asValid(
         own.recurrence(
           { frequency: "daily", count: 4 },
-          <core.Yuga>(<unknown>own.plainDate("2011-12-28"))
+          <core.Yuga>(<object>own.plainDate("2011-12-28"))
         )
       );
       const from = Temporal.PlainDate.from("2011-12-28");
@@ -11371,9 +11377,12 @@ describe("Rules without a time zone, their kinds", () => {
     "moves a floating rule to %s at its clock times",
     (zone) => {
       for (const start of ["2011-12-28T09:30", "2024-03-09T00:30", "2024-10-05T02:15"]) {
-        const floating = make({ frequency: "daily", count: 4 }, yuga.plainDateTime(start));
+        const floating = readRuleOf(
+          { frequency: "daily", count: 4 },
+          <core.Yuga>(<object>yuga.plainDateTime(start))
+        );
         const moved = floating.tz(zone);
-        const direct = make({ frequency: "daily", count: 4 }, yuga.tz(start, zone));
+        const direct = readRuleOf({ frequency: "daily", count: 4 }, yuga.tz(start, zone));
         const list = (rule: typeof moved) =>
           rule.isValid() && rule.kind === "zoned" ? rule.all().map(String) : null;
 
@@ -11394,7 +11403,7 @@ describe("Rules without a time zone, their kinds", () => {
         rruleString: `DTSTART;TZID=UTC:20240229T233000\nRRULE:${rrule}`,
       });
 
-      expect(texts(make(`DTSTART:20240229T233000\nRRULE:${rrule}`))).toEqual(
+      expect(texts(readRuleOf(`DTSTART:20240229T233000\nRRULE:${rrule}`))).toEqual(
         oracle.all().map((date) => date.toPlainDateTime().toString())
       );
     }

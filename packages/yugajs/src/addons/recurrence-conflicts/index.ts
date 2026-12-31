@@ -1608,7 +1608,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
           found.push({
             a: <typeof a & yugaType.Recurrence<Id, "zoned">>a,
             b: <typeof b & yugaType.Recurrence<Id, "zoned">>b,
-            ...(<yugaType.RecurrenceConflict<Id>>result),
+            ...result,
           });
       }
 
@@ -1651,7 +1651,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       const result = compare(x, y);
 
       if (result.at && x.$k && y.$k) {
-        result.at = <yugaType.Yuga<Id>>(x.$k === "date" ? y : x).$out(result.at);
+        result.at = (x.$k === "date" ? y : x).$out(result.at);
       }
 
       return result;

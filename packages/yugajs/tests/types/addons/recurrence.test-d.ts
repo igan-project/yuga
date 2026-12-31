@@ -626,11 +626,11 @@ test("addons/recurrence types, the types of a factory", () => {
 
 test("addons/recurrence types, the kind of a rule narrows it", () => {
   const f = base.with(recurrence);
-  const day = f.plainDate("2024-05-10");
+  const date = f.plainDate("2024-05-10");
   const clock = f.plainDateTime("2024-05-10T09:00");
 
   expectTypeOf(
-    f.recurrence({ frequency: "daily", start: day }).or(null)!.kind
+    f.recurrence({ frequency: "daily", start: date }).or(null)!.kind
   ).toEqualTypeOf<"date">();
   expectTypeOf(
     f.recurrence({ frequency: "daily", start: clock }).or(null)!.kind
