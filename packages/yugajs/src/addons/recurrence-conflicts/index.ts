@@ -17,7 +17,10 @@ declare module "yugajs" {
     /**
      * The result of `conflicts`, see `Recurrence#conflicts`.
      */
-    export interface RecurrenceConflict<Ids extends string = never> {
+    export interface RecurrenceConflict<
+      Ids extends string = never,
+      K extends RecurrenceKind = "zoned",
+    > {
       /**
        * Whether the two rules share an instant, or their windows overlap.
        */
@@ -28,9 +31,10 @@ declare module "yugajs" {
        */
       decided: boolean;
       /**
-       * The first shared instant, or the start of the first overlap, `null` without a conflict.
+       * The first shared instant, or the start of the first overlap, `null` without a conflict. A
+       * date or a date-time when neither rule has a time zone.
        */
-      at: yugaType.Yuga<Ids> | null;
+      at: RecurrenceValues<Ids>[K] | null;
       /**
        * How the result was found: by arithmetic on the rules, or by generating their occurrences.
        */
@@ -40,16 +44,36 @@ declare module "yugajs" {
     /**
      * A pair of rules of `yuga.recurrence.conflicts` with their result.
      */
-    export interface RecurrencePair<Ids extends string = never> extends RecurrenceConflict<Ids> {
+    export interface RecurrencePair<
+      Ids extends string = never,
+      K extends RecurrenceKind = "zoned",
+    > extends RecurrenceConflict<Ids, RecurrenceMeetKind<K, K>> {
       /**
        * The rule that comes first in the list.
        */
-      a: Recurrence<Ids>;
+      a: Recurrence<Ids, K>;
       /**
        * The rule that comes after `a` in the list.
        */
-      b: Recurrence<Ids>;
+      b: Recurrence<Ids, K>;
     }
+
+    /**
+     * The kind of `at` for rules of the kinds `A` and `B`: a rule without a time zone is read in
+     * the zone of one with.
+     */
+    export type RecurrenceMeetKind<
+      A extends RecurrenceKind,
+      B extends RecurrenceKind,
+    > = A extends "zoned"
+      ? "zoned"
+      : B extends "zoned"
+        ? "zoned"
+        : A extends "date-time"
+          ? "date-time"
+          : B extends "date-time"
+            ? "date-time"
+            : "date";
 
     /**
      * What the recurrence-conflicts addon adds to the types of a factory that has it (and the
@@ -83,7 +107,9 @@ declare module "yugajs" {
              *   .map(({ a, b, at }) => [a, b, at]);
              *   ```
              */
-            conflicts(rules: readonly AnyRecurrence[]): RecurrencePair<Ids>[];
+            conflicts<R extends readonly AnyRecurrence[]>(
+              rules: R
+            ): RecurrencePair<Ids, R[number]["kind"]>[];
           };
         };
         Recurrence: {
@@ -129,10 +155,16 @@ declare module "yugajs" {
            * (it can find a conflict later than `all()` would reach). It is also `false` for an
            * invalid rule, or an argument that isn't a rule.
            *
+           * A rule without a time zone (dates or date-times) is read in the zone of the other rule,
+           * the same clock times there; two without one compare their clock times.
+           *
            * @returns `at` is the first shared instant, or the start of the first overlap (the later
            *   start of the two windows), `null` without a conflict.
            */
-          conflicts(other: AnyRecurrence): RecurrenceConflict<Ids>;
+          conflicts<T extends { readonly kind: RecurrenceKind }, O extends AnyRecurrence>(
+            this: T,
+            other: O
+          ): RecurrenceConflict<Ids, RecurrenceMeetKind<T["kind"], O["kind"]>>;
           /**
            * Whether this rule conflicts with each of a list of rules: an array of the same length
            * as the list, `results[i]` the same as `conflicts(rules[i])` (the single form), a result
@@ -143,7 +175,13 @@ declare module "yugajs" {
            * calculated from is read once, and a rule that is on other times of the day than this
            * one is decided without a search.
            */
-          conflicts(rules: readonly AnyRecurrence[]): RecurrenceConflict<Ids>[];
+          conflicts<
+            T extends { readonly kind: RecurrenceKind },
+            R extends readonly AnyRecurrence[],
+          >(
+            this: T,
+            rules: R
+          ): RecurrenceConflict<Ids, RecurrenceMeetKind<T["kind"], R[number]["kind"]>>[];
         };
       };
     }
@@ -154,13 +192,17 @@ declare module "yugajs" {
 // `recurrence`).
 /* oxlint-disable unicorn/consistent-function-scoping */
 // NOTE: The ids of the instances the engine makes (see `types.ts`), and the ones this addon adds.
-type Base = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setters";
+type Base = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setters" | "plain";
 type Id = "recurrenceConflicts" | Base;
 
 type Conflict = yugaType.RecurrenceConflict<Id>;
 
 // NOTE: A rule with `conflicts`, the one this addon installs.
 interface Recurrence extends Rule {
+  $k: "date" | "date-time" | undefined;
+  $z(zone: string): Recurrence;
+  $out(date: yugaType.Yuga<Id>): yugaType.Yuga<Id>;
+  timeZoneId: string;
   conflicts(other: yugaType.AnyRecurrence): Conflict;
   conflicts(rules: readonly yugaType.AnyRecurrence[]): Conflict[];
 }
@@ -1519,9 +1561,14 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       // NOTE: Rules whose times of the day are known, with them; the others pair with every rule.
       const arcs: [number, number, number][] = [];
       const small: number[] = [];
+      // NOTE: A rule without a time zone is read in the other one's, its times depend on the pair.
+      const zoned = list.some((rule) => isOwn(rule) && rule.$r && !rule.$k);
 
       for (const [at, rule] of list.entries()) {
-        const known = !hooks.force && isOwn(rule) && rule.$r ? arcsOf(rule, profileOf(rule)) : null;
+        const known =
+          !hooks.force && isOwn(rule) && rule.$r && !(zoned && rule.$k)
+            ? arcsOf(rule, profileOf(rule))
+            : null;
 
         if (known) {
           for (const [start, end] of known) arcs.push([start, end, at]);
@@ -1559,8 +1606,8 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
 
         if (result.conflict || !result.decided)
           found.push({
-            a: <typeof a & yugaType.Recurrence<Id>>a,
-            b: <typeof b & yugaType.Recurrence<Id>>b,
+            a: <typeof a & yugaType.Recurrence<Id, "zoned">>a,
+            b: <typeof b & yugaType.Recurrence<Id, "zoned">>b,
             ...result,
           });
       }
@@ -1590,20 +1637,37 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
         return Array.from<yugaType.AnyRecurrence>(other).map((rule) => this.conflicts(rule));
       }
 
-      const result: Conflict = { conflict: false, decided: false, at: null, method: "generated" };
-
       const peer = ownRule(<yugaType.AnyRecurrence>other);
 
-      if (!this.$r || !isOwn(peer) || !peer.$r) return result;
+      if (!this.$r || !isOwn(peer) || !peer.$r) return conflictOf();
 
-      if (!hooks.force && sizeOf(this) + sizeOf(peer) > tiny) {
-        const calculated = calculate(this, peer);
+      // NOTE: A rule without a time zone is read in the zone of one with, two without compare their
+      // clocks, and `at` is then as theirs: a date when both repeat dates.
+      const x = this.$k && !peer.$k ? this.$z(peer.timeZoneId) : this;
+      const y = peer.$k && !this.$k ? peer.$z(this.timeZoneId) : peer;
+
+      if (!x.$r || !y.$r) return conflictOf();
+
+      const result = compare(x, y);
+
+      if (result.at && x.$k && y.$k) {
+        result.at = (x.$k === "date" ? y : x).$out(result.at);
+      }
+
+      return result;
+    }
+
+    function compare(a0: Recurrence, b0: Recurrence): Conflict {
+      const result: Conflict = { conflict: false, decided: false, at: null, method: "generated" };
+
+      if (!hooks.force && !a0.$r.skipped && !b0.$r.skipped && sizeOf(a0) + sizeOf(b0) > tiny) {
+        const calculated = calculate(a0, b0);
 
         if (calculated) return calculated;
       }
 
       // NOTE: A rule without a duration has windows of no length (instants), an all-day one a day.
-      const sides = [this, peer].map((rule) => {
+      const sides = [a0, b0].map((rule) => {
         const { maximumOccurrences } = rule.$r;
         const iterator = stream(rule, -Infinity);
         let seen = 0;

@@ -107,6 +107,20 @@ alarm.in("Asia/Jerusalem").toString(); // "2024-05-10T07:00:00+03:00[Asia/Jerusa
 
 Text with an offset or a zone is read as the clock it shows, text with a `Z` is a moment and no plain value. Comparing a plain value with a date of `yuga()` is a type error: `yuga.plainDate(date)` takes its date in its own zone. `<` and `>` compare to the microsecond (from about 1690 to 2250, further out close clocks are equal), for exact nanoseconds use `isBefore` and `isAfter` (`bounds` addon); ordinary dates compare whole milliseconds. `set` comes with `setters`, `until` and `since` with `duration`, and other calendars with `chronology`.
 
+`format` (with its `localized-format` and `advanced-format` tokens), `toLocaleString`, and `from` and `to` of `relative-time` print them in every locale, as they print a date of the same clock. A token a value has no answer for is written as it is, so the mistake shows: the offset, zone and timestamp, and the time of a `plainDate`. A `plainDate`'s `LLL` and `LLLL` are its date. `format()` without a template is `toString`'s text without the fraction of a second, in the ISO calendar. Its relative time counts in days and longer: "today", "tomorrow", "in 3 days", by the installed thresholds of a day and longer. A locale's own `relativeTime` strings, and an explicit `numeric`, are used instead of those words. `in(zone)` takes the `disambiguation` addon's option.
+
+```ts
+const printed = base.with(plain, localizedFormat, relativeTime);
+const day = printed.plainDate("2024-05-05");
+
+if (!day.isValid()) throw new Error(day.reason);
+
+day.format("LLLL"); // "Sunday, May 5, 2024"
+day.format("D MMMM HH:mm"); // "5 May HH:mm"
+day.toLocaleString("de", { dateStyle: "long" }); // "5. Mai 2024"
+day.from("2024-05-04"); // "tomorrow"
+```
+
 ## Times that happen twice, or not at all
 
 Clocks that spring forward skip a time, clocks that fall back repeat one. Reading takes `Temporal`'s `"compatible"` choice: a skipped time moves forward, a repeated one is the earlier. `yugajs/addons/disambiguation` adds the choice to the options: `"compatible"`, `"earlier"`, `"later"` or `"reject"`, which gives an invalid date whose `reason` is `"skipped-time"` or `"repeated-time"`.

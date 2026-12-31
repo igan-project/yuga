@@ -1252,7 +1252,8 @@ describe("duration never throws", () => {
   const subjects = [yuga.duration(5_400_000), yuga.duration(NaN), yuga.duration(1e21)];
   const [base] = subjects;
 
-  // NOTE: One test per argument, each in the default timeout. No call throws (`checkRatio`
+  // NOTE: One test per argument. Measuring them all takes up to 5 seconds on CI, so each has 20: what
+  // is slow fails by its ratio, not by the timeout. No call throws (`checkRatio`
   // runs each one) or takes much longer than every
   // call with an ordinary argument (`1`) on an ordinary duration (90 minutes): a loop as long as the
   // argument or the duration (1e21) takes many times as long. A long string is compared with itself
@@ -1280,7 +1281,8 @@ describe("duration never throws", () => {
         },
         5
       );
-    }
+    },
+    20_000
   );
 
   // NOTE: One test per call, each in the default timeout.

@@ -256,7 +256,7 @@ export default defineConfig({
           plain: ["duration", "diff"],
           "pre-parse-post-format": ["locales"],
           "precise-diff": ["diff", "duration", "locales", "setters"],
-          recurrence: ["zone-names", "bounds", "format", "setters"],
+          recurrence: ["zone-names", "bounds", "format", "setters", "plain"],
           "recurrence-conflicts": ["recurrence"],
           round: ["bounds", "setters"],
           periods: ["diff", "format", "setters"],

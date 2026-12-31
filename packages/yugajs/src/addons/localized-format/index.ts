@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import type { PlainMarks } from "../../shared/plain-marks.js";
 import { format as formatAddon } from "yugajs/addons/format";
 
 import { templateFor } from "../../shared/localized-format.js";
@@ -77,9 +78,15 @@ type Id = "localizedFormat" | "format" | "locales";
 export const localizedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, { $ }) => {
     ["LT", "LTS", "L", "LL", "LLL", "LLLL", "l", "ll", "lll", "llll"].forEach((token) =>
-      $.formatToken(token, (instance, locale, format) =>
-        format(instance, templateFor(locale, token), locale)
-      )
+      $.formatToken(token, (instance, locale, format) => {
+        // NOTE: A plain date's, see `PlainMarks`.
+        const { $date } = <yuga.Yuga & PlainMarks>instance;
+        const template = $date
+          ? $date.template(templateFor, locale, token)
+          : templateFor(locale, token);
+
+        return format(instance, template, locale);
+      })
     );
 
     // NOTE: Composes with the hooks of other addons (`hook`): it expands the format the one set

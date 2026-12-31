@@ -3163,7 +3163,11 @@ const nightly = (options: object) =>
     { frequency: "daily", duration: "PT2H", ...options },
     yuga.tz("2024-05-15 23:00", "Europe/Paris")
   );
-const starts = (list: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>) =>
+type ZonedRule = Extract<
+  Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>,
+  { readonly kind: "zoned" }
+>;
+const starts = (list: ZonedRule) =>
   list
     .intervals("2024-05-17T00:00+02:00", "2024-05-19T00:00+02:00")
     .map((item) => format(item.start));
@@ -3233,29 +3237,14 @@ describe("Recurrence rules with durations (#302)", () => {
     ]);
   });
 
-  it("should read an all-day rule's occurrences as days, an explicit duration wins", () => {
-    const window = ["2024-03-29T00:00+01:00", "2024-04-05T00:00+02:00"] as const;
-    const pairs = (list: Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>) =>
-      list.intervals(...window).map((item) => [format(item.start), format(item.end)]);
+  it("should have no intervals for an all-day rule, whose occurrences are days", () => {
+    const holidays = allDays({});
 
-    expect(pairs(allDays({}))).toEqual([
-      ["2024-03-30 00:00+01:00", "2024-03-31 00:00+01:00"],
-      ["2024-03-31 00:00+01:00", "2024-04-01 00:00+02:00"],
-      ["2024-04-01 00:00+02:00", "2024-04-02 00:00+02:00"],
-    ]);
-    // NOTE: The 31st is 23 hours.
-    const second = allDays({}).intervals(...window)[1]!;
-
-    expect((second.end.valueOf() - second.start.valueOf()) / 36e5).toBe(23);
-    expect(pairs(allDays({ duration: "PT2H", count: 1 }))).toEqual([
-      ["2024-03-30 00:00+01:00", "2024-03-30 02:00+01:00"],
-    ]);
-    expect(pairs(allDays({ duration: "PT0S", count: 1 }))).toEqual([
-      ["2024-03-30 00:00+01:00", "2024-03-30 00:00+01:00"],
-    ]);
-    expect(allDays({}).intervals("2024-03-31T12:00+02:00", "2024-03-31T13:00+02:00")).toHaveLength(
-      1
-    );
+    expect(
+      holidays.between("2024-03-29T00:00+01:00", "2024-04-05T00:00+02:00").map(String)
+    ).toEqual(["2024-03-30", "2024-03-31", "2024-04-01"]);
+    // @ts-expect-error intervals of dates don't exist
+    expect(holidays.intervals("2024-03-29T00:00+01:00", "2024-04-05T00:00+02:00")).toEqual([]);
   });
 
   it("should use an override's own length", () => {
@@ -3781,22 +3770,6 @@ describe("interval surviving mutants", () => {
       for (const index of [...early, 1099, 600])
         expect(spaces(write(index))).toBe(oracle("en", "UTC", undefined, options(index)));
     });
-  });
-});
-
-describe("An all-day rule on a day whose midnight is skipped", () => {
-  it("should end the window at the start of the next day, as Temporal does", () => {
-    const zone = "America/Sao_Paulo";
-    const rule = yuga.recurrence(
-      { frequency: "daily", allDay: true, count: 6, exclude: ["2018-11-05"] },
-      yuga.tz("2018-11-01", zone)
-    );
-    const midnight = Temporal.PlainDate.from("2018-11-04").toZonedDateTime(zone);
-    const [first] = rule.intervals("2018-11-04T03:00Z", "2018-11-05T00:00Z");
-
-    expect(first!.start.valueOf()).toBe(midnight.epochMilliseconds);
-    expect(first!.end.valueOf()).toBe(midnight.add({ days: 1 }).startOfDay().epochMilliseconds);
-    expect(first!.end.valueOf()).toBe(1541383200000);
   });
 });
 
