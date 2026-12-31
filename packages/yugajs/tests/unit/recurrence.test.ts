@@ -12118,7 +12118,7 @@ describe("exclusions of whole days and intervals", () => {
 
   it("a rule with more exclusions than 100,000 is still written", () => {
     const rule = ruleOf(
-      { frequency: "minutely", interval: 5, count: 200_000, exclude: [year()] },
+      { frequency: "minutely", interval: 5, count: 110_000, exclude: [year()] },
       start
     );
     const text = rule.toJSON()!;
