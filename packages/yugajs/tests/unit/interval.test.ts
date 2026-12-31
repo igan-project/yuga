@@ -4731,6 +4731,33 @@ describe("intervals of plain dates and date-times (#619)", () => {
     expect(String(five.withEnd("2024-05-09"))).toBe("2024-05-01/2024-05-09");
   });
 
+  it("should copy an interval, an empty one and one of date-times too", () => {
+    const { plainDate, plainDateTime } = factory;
+
+    for (const source of [
+      plainDate.interval("2024-05-01", "2024-05-05").or(null)!,
+      plainDate.interval("2024-05-01", "2024-05-01").or(null)!,
+    ]) {
+      expect(String(factory.interval(source))).toBe(String(source));
+      expect(String(plainDate.interval(source))).toBe(String(source));
+    }
+    const meeting = plainDateTime.interval("2024-05-01T10:00", "2024-05-01T11:00").or(null)!;
+
+    expect(String(factory.interval(meeting))).toBe(String(meeting));
+    expect(String(plainDateTime.interval(meeting))).toBe(String(meeting));
+  });
+
+  it("should name no time zone in the long styles of a range of date-times", () => {
+    const meeting = factory.plainDateTime
+      .interval("2024-05-01T10:00", "2024-05-01T11:00")
+      .or(null)!;
+    const range = (timeStyle: "medium" | "long" | "full") => meeting.formatRange({ timeStyle });
+
+    expect(range("long")).toBe(range("medium"));
+    expect(range("full")).toBe(range("medium"));
+    expect(range("full")).not.toMatch(/UTC|Universal/);
+  });
+
   it("should print date and time intervals as ordinary ones", () => {
     const meeting = factory.plainDateTime.interval("2024-05-01T10:00/2024-05-01T12:30").or(null)!;
     const moments = factory.tz("2024-05-01T10:00", "UTC").or(null)!;
