@@ -774,10 +774,16 @@ declare module "yugajs" {
                     };
                     isInterval(value: unknown): value is yuga.Interval.Unchecked<Ids>;
                 };
-                Recurrence: "recurrence" extends Ids ? {
+                ZonedRecurrence: "recurrence" extends Ids ? {
                     intervals(from: yuga$1.Parsable<Ids>, to: yuga$1.Parsable<Ids>, inclusive?: boolean): Interval<Ids>[];
                     intervals(range: Interval, inclusive?: boolean): Interval<Ids>[];
                     between(range: Interval, inclusive?: boolean): yuga$1.Yuga<Ids>[];
+                } : {};
+                DateRecurrence: "recurrence" extends Ids ? {
+                    between(range: Interval, inclusive?: boolean): yuga$1.PlainDate<Ids>[];
+                } : {};
+                DateTimeRecurrence: "recurrence" extends Ids ? {
+                    between(range: Interval, inclusive?: boolean): yuga$1.PlainDateTime<Ids>[];
                 } : {};
             };
         }
@@ -1372,6 +1378,7 @@ export { recurrenceConflicts };
 // dist/addons/recurrence/index.d.ts
 import "yugajs/addons/bounds";
 import "yugajs/addons/format";
+import "yugajs/addons/plain";
 import "yugajs/addons/setters";
 import "yugajs/addons/zone-names";
 import { Addon, yuga as yuga$1 } from "yugajs";
@@ -1380,6 +1387,13 @@ declare module "yugajs" {
         export interface Definitions<Ids extends string = never, W extends number = number, Y extends number = number> {
             zones?: Readonly<Record<string, string>> | undefined;
         }
+        export type RecurrenceKind = "zoned" | "date" | "date-time";
+        export interface RecurrenceValues<Ids extends string = never> {
+            zoned: yuga$1.Yuga<Ids>;
+            date: yuga$1.PlainDate<Ids>;
+            "date-time": yuga$1.PlainDateTime<Ids>;
+        }
+        export type RecurrenceDate<Ids extends string = never> = yuga$1.Parsable<Ids> | yuga$1.PlainDate | yuga$1.PlainDate<Ids> | yuga$1.PlainDate.Invalid | yuga$1.PlainDateTime | yuga$1.PlainDateTime<Ids> | yuga$1.PlainDateTime.Invalid | Temporal.PlainDate | Temporal.PlainDateTime;
         export interface RecurrenceHumanizeOptions {
             start?: boolean | undefined;
             zone?: boolean | undefined;
@@ -1416,21 +1430,21 @@ declare module "yugajs" {
             nth: number;
         };
         export interface RecurrenceOverride<Ids extends string = never> {
-            date: yuga$1.Parsable<Ids>;
-            start?: yuga$1.Parsable<Ids> | undefined;
+            date: RecurrenceDate<Ids>;
+            start?: RecurrenceDate<Ids> | undefined;
             duration?: RecurrenceDurationInput<Ids> | null | undefined;
         }
-        export interface RecurrenceRuleOverride<Ids extends string = never> {
-            readonly date: yuga$1.Yuga<Ids>;
-            readonly start: yuga$1.Yuga<Ids>;
+        export interface RecurrenceRuleOverride<Ids extends string = never, K extends RecurrenceKind = "zoned"> {
+            readonly date: RecurrenceValues<Ids>[K];
+            readonly start: RecurrenceValues<Ids>[K];
             readonly duration: RecurrenceIsoDuration | null;
         }
         export interface RecurrenceOptions<M extends number = number, H extends number = number, I extends number = number, S extends number = number, Ids extends string = never> {
             frequency: RecurrenceFrequencyInput;
-            start?: yuga$1.Parsable<Ids> | undefined;
+            start?: RecurrenceDate<Ids> | undefined;
             interval?: number | undefined;
             count?: number | null | undefined;
-            until?: yuga$1.Parsable<Ids> | undefined;
+            until?: RecurrenceDate<Ids> | undefined;
             byMonth?: RecurrenceRanged<M, RecurrenceMonth> | readonly RecurrenceRanged<M, RecurrenceMonth>[] | RecurrenceLeapMonth | readonly (RecurrenceMonth | 13 | RecurrenceLeapMonth)[] | null | undefined;
             calendar?: string | null | undefined;
             skip?: RecurrenceSkip | null | undefined;
@@ -1443,8 +1457,8 @@ declare module "yugajs" {
             bySecond?: RecurrenceRanged<S, RecurrenceSixty> | readonly RecurrenceRanged<S, RecurrenceSixty>[] | null | undefined;
             byPosition?: number | readonly number[] | null | undefined;
             weekStart?: RecurrenceWeekday | undefined;
-            dates?: readonly yuga$1.Parsable<Ids>[] | undefined;
-            exclude?: readonly yuga$1.Parsable<Ids>[] | undefined;
+            dates?: readonly RecurrenceDate<Ids>[] | undefined;
+            exclude?: readonly RecurrenceDate<Ids>[] | undefined;
             overrides?: readonly RecurrenceOverride<Ids>[] | undefined;
             includeStart?: boolean | undefined;
             allDay?: boolean | undefined;
@@ -1453,12 +1467,12 @@ declare module "yugajs" {
             maximumOccurrences?: number | undefined;
             duration?: RecurrenceDurationInput<Ids> | null | undefined;
         }
-        export interface RecurrenceRule<Ids extends string = never> {
+        export interface RecurrenceRule<Ids extends string = never, K extends RecurrenceKind = "zoned"> {
             readonly frequency: RecurrenceFrequency;
-            readonly start: yuga$1.Yuga<Ids>;
+            readonly start: RecurrenceValues<Ids>[K];
             readonly interval: number;
             readonly count: number | null;
-            readonly until: yuga$1.Yuga<Ids> | null;
+            readonly until: RecurrenceValues<Ids>[K] | null;
             readonly byMonth: readonly (RecurrenceMonth | 13 | RecurrenceLeapMonth)[] | null;
             readonly calendar: string | null;
             readonly skip: RecurrenceSkip;
@@ -1471,9 +1485,9 @@ declare module "yugajs" {
             readonly bySecond: readonly number[] | null;
             readonly byPosition: readonly number[] | null;
             readonly weekStart: RecurrenceWeekday;
-            readonly dates: readonly yuga$1.Yuga<Ids>[];
-            readonly exclude: readonly yuga$1.Yuga<Ids>[];
-            readonly overrides: readonly RecurrenceRuleOverride<Ids>[];
+            readonly dates: readonly RecurrenceValues<Ids>[K][];
+            readonly exclude: readonly RecurrenceValues<Ids>[K][];
+            readonly overrides: readonly RecurrenceRuleOverride<Ids, K>[];
             readonly includeStart: boolean;
             readonly allDay: boolean;
             readonly maximumIterations: number;
@@ -1485,70 +1499,90 @@ declare module "yugajs" {
         export type RuleDurationValue<Ids extends string> = "duration" extends Ids ? "duration" extends keyof yuga.AddonKinds<Ids> ? yuga.AddonKinds<Ids>["duration"] extends {
             Value: infer Value;
         } ? Value : never : never : never;
-        export interface RecurrenceFind<Ids extends string = never> {
-            date: yuga$1.Yuga<Ids> | null;
+        export interface RecurrenceFind<Ids extends string = never, K extends RecurrenceKind = "zoned"> {
+            date: RecurrenceValues<Ids>[K] | null;
             decided: boolean;
         }
-        export interface RecurrenceFindAll<Ids extends string = never> {
-            dates: yuga$1.Yuga<Ids>[];
+        export interface RecurrenceFindAll<Ids extends string = never, K extends RecurrenceKind = "zoned"> {
+            dates: RecurrenceValues<Ids>[K][];
             decided: boolean;
         }
-        export interface RecurrenceMembers<Ids extends string = never> extends Iterable<yuga$1.Yuga<Ids>>, yuga$1.Checkable<yuga.Recurrence> {
-            readonly options: RecurrenceRule<Ids>;
+        export type RecurrenceZoned<K extends RecurrenceKind> = K extends "date" ? "date" : "zoned";
+        export interface RecurrenceMembers<Ids extends string = never, K extends RecurrenceKind = "zoned"> extends Iterable<RecurrenceValues<Ids>[K]>, yuga$1.Checkable<yuga.Recurrence> {
+            readonly kind: K;
+            readonly options: RecurrenceRule<Ids, K>;
             duration(): RuleDuration<Ids> | null;
-            duration(date: yuga$1.Parsable<Ids> | undefined): RuleDuration<Ids> | null;
-            isValid(): this is Recurrence<Ids>;
-            next(after?: yuga$1.Parsable<Ids>, inclusive?: boolean, options?: {
+            duration(date: RecurrenceDate<Ids> | undefined): RuleDuration<Ids> | null;
+            isValid(): this is Recurrence<Ids, K>;
+            next(after?: RecurrenceDate<Ids>, inclusive?: boolean, options?: {
                 decided?: false | undefined;
-            }): yuga$1.Yuga<Ids> | null;
-            next(after: yuga$1.Parsable<Ids> | undefined, inclusive: boolean | undefined, options: {
+            }): RecurrenceValues<Ids>[K] | null;
+            next(after: RecurrenceDate<Ids> | undefined, inclusive: boolean | undefined, options: {
                 decided: true;
-            }): RecurrenceFind<Ids>;
-            next(after?: yuga$1.Parsable<Ids>, inclusive?: boolean, options?: {
+            }): RecurrenceFind<Ids, K>;
+            next(after?: RecurrenceDate<Ids>, inclusive?: boolean, options?: {
                 decided?: boolean | undefined;
-            }): yuga$1.Yuga<Ids> | null | RecurrenceFind<Ids>;
-            previous(before?: yuga$1.Parsable<Ids>, inclusive?: boolean, options?: {
+            }): RecurrenceValues<Ids>[K] | null | RecurrenceFind<Ids, K>;
+            previous(before?: RecurrenceDate<Ids>, inclusive?: boolean, options?: {
                 decided?: false | undefined;
-            }): yuga$1.Yuga<Ids> | null;
-            previous(before: yuga$1.Parsable<Ids> | undefined, inclusive: boolean | undefined, options: {
+            }): RecurrenceValues<Ids>[K] | null;
+            previous(before: RecurrenceDate<Ids> | undefined, inclusive: boolean | undefined, options: {
                 decided: true;
-            }): RecurrenceFind<Ids>;
-            previous(before?: yuga$1.Parsable<Ids>, inclusive?: boolean, options?: {
+            }): RecurrenceFind<Ids, K>;
+            previous(before?: RecurrenceDate<Ids>, inclusive?: boolean, options?: {
                 decided?: boolean | undefined;
-            }): yuga$1.Yuga<Ids> | null | RecurrenceFind<Ids>;
-            between(from: yuga$1.Parsable<Ids>, to: yuga$1.Parsable<Ids>, inclusive?: boolean, options?: {
+            }): RecurrenceValues<Ids>[K] | null | RecurrenceFind<Ids, K>;
+            between(from: RecurrenceDate<Ids>, to: RecurrenceDate<Ids>, inclusive?: boolean, options?: {
                 decided?: false | undefined;
-            }): yuga$1.Yuga<Ids>[];
-            between(from: yuga$1.Parsable<Ids>, to: yuga$1.Parsable<Ids>, inclusive: boolean | undefined, options: {
+            }): RecurrenceValues<Ids>[K][];
+            between(from: RecurrenceDate<Ids>, to: RecurrenceDate<Ids>, inclusive: boolean | undefined, options: {
                 decided: true;
-            }): RecurrenceFindAll<Ids>;
-            between(from: yuga$1.Parsable<Ids>, to: yuga$1.Parsable<Ids>, inclusive?: boolean, options?: {
+            }): RecurrenceFindAll<Ids, K>;
+            between(from: RecurrenceDate<Ids>, to: RecurrenceDate<Ids>, inclusive?: boolean, options?: {
                 decided?: boolean | undefined;
-            }): yuga$1.Yuga<Ids>[] | RecurrenceFindAll<Ids>;
-            all(limit?: number): yuga$1.Yuga<Ids>[];
-            iterate(from?: yuga$1.Parsable<Ids>): Generator<yuga$1.Yuga<Ids>, void, undefined>;
-            [Symbol.iterator](): Generator<yuga$1.Yuga<Ids>, void, undefined>;
-            contains(date: yuga$1.Parsable<Ids>, unit?: yuga$1.Unit | "isoWeek"): boolean;
+            }): RecurrenceValues<Ids>[K][] | RecurrenceFindAll<Ids, K>;
+            all(limit?: number): RecurrenceValues<Ids>[K][];
+            iterate(from?: RecurrenceDate<Ids>): Generator<RecurrenceValues<Ids>[K], void, undefined>;
+            [Symbol.iterator](): Generator<RecurrenceValues<Ids>[K], void, undefined>;
+            contains(date: RecurrenceDate<Ids>, unit?: yuga$1.Unit | "isoWeek"): boolean;
             readonly count: number;
+            with<M extends number = RecurrenceMonth, H extends number = RecurrenceHour, I extends number = RecurrenceSixty, S extends number = RecurrenceSixty>(options: Partial<RecurrenceOptions<M, H, I, S, Ids>> & {
+                start?: never;
+                allDay?: never;
+            }): yuga.Recurrence.Unchecked<Ids, K>;
             with<M extends number = RecurrenceMonth, H extends number = RecurrenceHour, I extends number = RecurrenceSixty, S extends number = RecurrenceSixty>(options: Partial<RecurrenceOptions<M, H, I, S, Ids>>): yuga.Recurrence.Unchecked<Ids>;
-            cancel(date: yuga$1.Parsable<Ids>): yuga.Recurrence.Unchecked<Ids>;
-            move(from: yuga$1.Parsable<Ids>, to: yuga$1.Parsable<Ids>, options?: {
+            cancel(date: RecurrenceDate<Ids>): yuga.Recurrence.Unchecked<Ids, K>;
+            move(from: RecurrenceDate<Ids>, to: RecurrenceDate<Ids>, options?: {
                 duration?: RecurrenceDurationInput<Ids> | undefined;
-            }): yuga.Recurrence.Unchecked<Ids>;
-            tz<Zone extends string>(zone: string extends Zone ? never : Zone, keepLocalTime?: boolean): Recurrence<Ids>;
-            tz(zone: string, keepLocalTime?: boolean): yuga.Recurrence.Unchecked<Ids>;
-            utc(keepLocalTime?: boolean): Recurrence<Ids>;
-            local(keepLocalTime?: boolean): Recurrence<Ids>;
-            readonly timeZoneId: string;
+            }): yuga.Recurrence.Unchecked<Ids, K>;
+            tz<Zone extends string>(zone: string extends Zone ? never : Zone, keepLocalTime?: boolean): Recurrence<Ids, RecurrenceZoned<K>>;
+            tz(zone: string, keepLocalTime?: boolean): yuga.Recurrence.Unchecked<Ids, RecurrenceZoned<K>>;
+            utc(keepLocalTime?: boolean): Recurrence<Ids, RecurrenceZoned<K>>;
+            local(keepLocalTime?: boolean): Recurrence<Ids, RecurrenceZoned<K>>;
+            readonly timeZoneId: K extends "zoned" ? string : null;
             readonly localeName: string;
-            locale(preset: string | yuga$1.Locale<Ids>): Recurrence<Ids>;
+            locale(preset: string | yuga$1.Locale<Ids>): Recurrence<Ids, K>;
             toString(): string;
             toJSON(): string;
             humanize(options?: yuga$1.RecurrenceHumanizeOptions): string;
         }
         export interface RecurrenceFactory<Ids extends string = never> {
-            (text: string, start?: yuga$1.Parsable<Ids>, strict?: boolean): yuga.Recurrence.Unchecked<Ids>;
-            <M extends number = RecurrenceMonth, H extends number = RecurrenceHour, I extends number = RecurrenceSixty, S extends number = RecurrenceSixty>(options: RecurrenceOptions<M, H, I, S, Ids>, start?: yuga$1.Parsable<Ids>, strict?: boolean): yuga.Recurrence.Unchecked<Ids>;
+            (text: string, start?: RecurrenceDate<Ids>, strict?: boolean): yuga.Recurrence.Unchecked<Ids>;
+            <M extends number = RecurrenceMonth, H extends number = RecurrenceHour, I extends number = RecurrenceSixty, S extends number = RecurrenceSixty>(options: RecurrenceOptions<M, H, I, S, Ids> & {
+                allDay: true;
+            }, start?: RecurrenceDate<Ids>, strict?: boolean): yuga.Recurrence.Unchecked<Ids, "date">;
+            <M extends number = RecurrenceMonth, H extends number = RecurrenceHour, I extends number = RecurrenceSixty, S extends number = RecurrenceSixty>(options: RecurrenceOptions<M, H, I, S, Ids> & {
+                start: yuga$1.PlainDate | yuga$1.PlainDate<Ids> | yuga$1.PlainDate.Invalid;
+            }, start?: undefined, strict?: boolean): yuga.Recurrence.Unchecked<Ids, "date">;
+            <M extends number = RecurrenceMonth, H extends number = RecurrenceHour, I extends number = RecurrenceSixty, S extends number = RecurrenceSixty>(options: RecurrenceOptions<M, H, I, S, Ids> & {
+                start: yuga$1.PlainDateTime | yuga$1.PlainDateTime<Ids> | yuga$1.PlainDateTime.Invalid;
+                allDay?: false | undefined;
+            }, start?: undefined, strict?: boolean): yuga.Recurrence.Unchecked<Ids, "date-time">;
+            <M extends number = RecurrenceMonth, H extends number = RecurrenceHour, I extends number = RecurrenceSixty, S extends number = RecurrenceSixty>(options: RecurrenceOptions<M, H, I, S, Ids> & {
+                start?: yuga$1.Parsable<Ids> | undefined;
+                allDay?: false | undefined;
+            }, start?: yuga$1.Parsable<Ids>, strict?: boolean): yuga.Recurrence.Unchecked<Ids, "zoned">;
+            <M extends number = RecurrenceMonth, H extends number = RecurrenceHour, I extends number = RecurrenceSixty, S extends number = RecurrenceSixty>(options: RecurrenceOptions<M, H, I, S, Ids>, start?: RecurrenceDate<Ids>, strict?: boolean): yuga.Recurrence.Unchecked<Ids>;
         }
         export interface AddonKinds<Ids extends string> {
             recurrence: {
@@ -1562,17 +1596,37 @@ declare module "yugajs" {
                 };
             };
         }
-        export type AnyRecurrence = Pick<RecurrenceMembers<string>, "options" | "count" | "toString" | "toJSON" | "humanize">;
-        export type Recurrence<Ids extends string = never> = RecurrenceMembers<Ids> & yuga$1.Kinds<Ids, "Recurrence">;
+        export type AnyRecurrence = Pick<RecurrenceMembers<string>, "count" | "toString" | "toJSON" | "humanize"> & {
+            readonly kind: RecurrenceKind;
+            readonly options: Omit<RecurrenceRule<string>, "start" | "until" | "dates" | "exclude" | "overrides"> & {
+                readonly start: RecurrenceAnyValue;
+                readonly until: RecurrenceAnyValue | null;
+                readonly dates: readonly RecurrenceAnyValue[];
+                readonly exclude: readonly RecurrenceAnyValue[];
+                readonly overrides: readonly {
+                    readonly date: RecurrenceAnyValue;
+                    readonly start: RecurrenceAnyValue;
+                    readonly duration: RecurrenceIsoDuration | null;
+                }[];
+            };
+        };
+        export type RecurrenceAnyValue = yuga$1.Yuga<string> | Pick<yuga$1.PlainDate, "year" | "month" | "day" | "toString">;
+        export type Recurrence<Ids extends string = never, K extends RecurrenceKind = RecurrenceKind> = K extends RecurrenceKind ? RecurrenceMembers<Ids, K> & yuga$1.Kinds<Ids, "Recurrence"> & yuga$1.Kinds<Ids, RecurrenceKindEntry[K]> : never;
+        export interface RecurrenceKindEntry {
+            zoned: "ZonedRecurrence";
+            date: "DateRecurrence";
+            "date-time": "DateTimeRecurrence";
+        }
         export namespace Recurrence {
             export type Reason = yuga$1.Yuga.Reason;
             export interface Invalid extends yuga$1.InvalidValue<yuga.Recurrence, Reason> {
+                readonly kind?: undefined;
             }
-            export type Unchecked<Ids extends string = never> = yuga$1.OrInvalid<yuga.Recurrence<Ids>, Invalid>;
+            export type Unchecked<Ids extends string = never, K extends RecurrenceKind = RecurrenceKind> = yuga$1.OrInvalid<yuga.Recurrence<Ids, K>, Invalid>;
         }
     }
 }
-type Id = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setters";
+type Id = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setters" | "plain";
 declare const addon: Addon<undefined, Id>;
 export { addon as recurrence };
 
@@ -2123,8 +2177,14 @@ declare module "yugajs" {
                     }): Source<yuga.Yuga<Ids>, yuga.Yuga<Ids>>;
                     every(unit: "second" | "minute" | "hour" | "day" | "week" | "month" | "year", options?: EveryOptions): Source<yuga.Yuga.Unchecked<Ids>, yuga.Yuga.Unchecked<Ids>>;
                 };
-                Recurrence: "recurrence" extends Ids ? {
+                ZonedRecurrence: "recurrence" extends Ids ? {
                     observe(options?: ObserveOptions): Source<yuga.Yuga<Ids>>;
+                } : {};
+                DateRecurrence: "recurrence" extends Ids ? {
+                    observe(options?: ObserveOptions): Source<yuga.PlainDate<Ids>>;
+                } : {};
+                DateTimeRecurrence: "recurrence" extends Ids ? {
+                    observe(options?: ObserveOptions): Source<yuga.PlainDateTime<Ids>>;
                 } : {};
                 Yuga: {
                     subscribe(callback: ((next: yuga.Yuga<Ids>, previous: yuga.Yuga<Ids>) => void) | {
@@ -2176,7 +2236,7 @@ type Calendar = {
         date: number
     ];
 };
-type Id$1 = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setters";
+type Id$1 = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setters" | "plain";
 type Compiled = {
     f: number;
     interval: number;
@@ -2240,6 +2300,7 @@ type Compiled = {
 };
 type Rule = yuga.RecurrenceMembers<Id$1> & {
     readonly options: yuga.RecurrenceRule<Id$1>;
+    readonly $i: yuga.RecurrenceRule<Id$1>;
     $u: [
         number,
         number
@@ -2255,36 +2316,45 @@ type Rule = yuga.RecurrenceMembers<Id$1> & {
 };
 declare module "yugajs" {
     namespace yuga {
-        export interface RecurrenceConflict<Ids extends string = never> {
+        export interface RecurrenceConflict<Ids extends string = never, K extends RecurrenceKind = "zoned"> {
             conflict: boolean;
             decided: boolean;
-            at: yuga.Yuga<Ids> | null;
+            at: RecurrenceValues<Ids>[K] | null;
             method: "calculated" | "generated";
         }
-        export interface RecurrencePair<Ids extends string = never> extends RecurrenceConflict<Ids> {
-            a: Recurrence<Ids>;
-            b: Recurrence<Ids>;
+        export interface RecurrencePair<Ids extends string = never, K extends RecurrenceKind = "zoned"> extends RecurrenceConflict<Ids, RecurrenceMeetKind<K, K>> {
+            a: Recurrence<Ids, K>;
+            b: Recurrence<Ids, K>;
         }
+        export type RecurrenceMeetKind<A extends RecurrenceKind, B extends RecurrenceKind> = A extends "zoned" ? "zoned" : B extends "zoned" ? "zoned" : A extends "date-time" ? "date-time" : B extends "date-time" ? "date-time" : "date";
         export interface AddonKinds<Ids extends string> {
             recurrenceConflicts: {
                 Requires: Id;
                 Factory: {
                     recurrence: {
-                        conflicts(rules: readonly AnyRecurrence[]): RecurrencePair<Ids>[];
+                        conflicts<R extends readonly AnyRecurrence[]>(rules: R): RecurrencePair<Ids, R[number]["kind"]>[];
                     };
                 };
                 Recurrence: {
-                    conflicts(other: AnyRecurrence): RecurrenceConflict<Ids>;
-                    conflicts(rules: readonly AnyRecurrence[]): RecurrenceConflict<Ids>[];
+                    conflicts<T extends {
+                        readonly kind: RecurrenceKind;
+                    }, O extends AnyRecurrence>(this: T, other: O): RecurrenceConflict<Ids, RecurrenceMeetKind<T["kind"], O["kind"]>>;
+                    conflicts<T extends {
+                        readonly kind: RecurrenceKind;
+                    }, R extends readonly AnyRecurrence[]>(this: T, rules: R): RecurrenceConflict<Ids, RecurrenceMeetKind<T["kind"], R[number]["kind"]>>[];
                 };
             };
         }
     }
 }
-type Base = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setters";
+type Base = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setters" | "plain";
 type Id = "recurrenceConflicts" | Base;
 type Conflict = yuga.RecurrenceConflict<Id>;
 interface Recurrence extends Rule {
+    $k: "date" | "date-time" | undefined;
+    $z(zone: string): Recurrence;
+    $out(date: yuga.Yuga<Id>): yuga.Yuga<Id>;
+    timeZoneId: string;
     conflicts(other: yuga.AnyRecurrence): Conflict;
     conflicts(rules: readonly yuga.AnyRecurrence[]): Conflict[];
 }

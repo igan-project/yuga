@@ -194,7 +194,8 @@ declare module "yugajs" {
         DateRecurrence: "recurrence" extends Ids
           ? {
               /**
-               * As a zoned rule's `observe`, with dates: each arrives at the start of the day in the default time zone.
+               * As a zoned rule's `observe`, with dates: each arrives at the start of the day in
+               * the default time zone.
                */
               observe(options?: ObserveOptions): Source<yuga.PlainDate<Ids>>;
             }
@@ -203,7 +204,8 @@ declare module "yugajs" {
         DateTimeRecurrence: "recurrence" extends Ids
           ? {
               /**
-               * As a zoned rule's `observe`, with date-times: each arrives at that clock time in the default time zone.
+               * As a zoned rule's `observe`, with date-times: each arrives at that clock time in
+               * the default time zone.
                */
               observe(options?: ObserveOptions): Source<yuga.PlainDateTime<Ids>>;
             }

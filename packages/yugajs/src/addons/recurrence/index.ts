@@ -597,8 +597,8 @@ declare module "yugajs" {
        * fixed length, also as a unit), parts of opposite signs (`{ days: 2, hours: -1 }`, no
        * borrowing between days and time), a negative or invalid duration, any other object (a date,
        * an instance) and one longer than the dates' range (8.64e15 milliseconds). With the interval
-       * addon, `intervals()` of a rule with a time zone reads the occurrences as `Interval`s of this
-       * duration.
+       * addon, `intervals()` of a rule with a time zone reads the occurrences as `Interval`s of
+       * this duration.
        */
       duration?: RecurrenceDurationInput<Ids> | null | undefined;
     }
@@ -987,8 +987,8 @@ declare module "yugajs" {
       /**
        * The same rule in another time zone: the same moments (`start.tz(zone)`), so a 09:00 rule in
        * New York is a 15:00 rule in Paris. Later occurrences and by-parts follow the new zone's
-       * clock changes. A rule of date-times gives a rule in the zone at the same clock times, a rule
-       * of dates is returned as it is.
+       * clock changes. A rule of date-times gives a rule in the zone at the same clock times, a
+       * rule of dates is returned as it is.
        *
        * An `exclude` date or the date of an override stays on its occurrence, which is then
        * cancelled, moved or resized in the new zone too. A moved start and the dates of `dates`
@@ -1068,10 +1068,11 @@ declare module "yugajs" {
       /**
        * The iCalendar lines (`DTSTART`, `RRULE`, `RDATE`, `EXDATE` and `DURATION`, as `PT1H30M`,
        * and `X-YUGA-INCLUDE-START:TRUE` with `includeStart`), which `yuga.recurrence` reads back. A
-       * time zone is a `TZID` (none for the system's, `Z` for UTC), a rule without one is written as
-       * `VALUE=DATE` or floating times, as it is. A fixed offset is `TZID=+03:00`, which RFC 5545 has no zone for:
-       * `yuga.recurrence` reads it back, other readers may not. A rule in the system's zone has
-       * `X-YUGA-LOCAL:TRUE`, so it isn't read back as a rule of date-times. `"Invalid Recurrence"` for an invalid rule.
+       * time zone is a `TZID` (none for the system's, `Z` for UTC), a rule without one is written
+       * as `VALUE=DATE` or floating times, as it is. A fixed offset is `TZID=+03:00`, which RFC
+       * 5545 has no zone for: `yuga.recurrence` reads it back, other readers may not. A rule in the
+       * system's zone has `X-YUGA-LOCAL:TRUE`, so it isn't read back as a rule of date-times.
+       * `"Invalid Recurrence"` for an invalid rule.
        *
        * The second time of a repeated hour is written in UTC (`Z`) in `RDATE`, `EXDATE` and
        * periods. A start there, and an `until` of a rule with floating times, read back as the
@@ -1103,11 +1104,7 @@ declare module "yugajs" {
      * `yuga.recurrence`: a function that makes a rule, with the functions that are about many.
      */
     export interface RecurrenceFactory<Ids extends string = never> {
-      (
-        text: string,
-        start?: RecurrenceDate<Ids>,
-        strict?: boolean
-      ): yuga.Recurrence.Unchecked<Ids>;
+      (text: string, start?: RecurrenceDate<Ids>, strict?: boolean): yuga.Recurrence.Unchecked<Ids>;
       <
         M extends number = RecurrenceMonth,
         H extends number = RecurrenceHour,
@@ -1141,7 +1138,10 @@ declare module "yugajs" {
         options: RecurrenceOptions<M, H, I, S, Ids> & {
           // NOTE: Both: the one with no ids keeps a factory's rules those of a factory with fewer
           // addons, the one with `Ids` makes this overload the strict match.
-          start: yugaType.PlainDateTime | yugaType.PlainDateTime<Ids> | yugaType.PlainDateTime.Invalid;
+          start:
+            | yugaType.PlainDateTime
+            | yugaType.PlainDateTime<Ids>
+            | yugaType.PlainDateTime.Invalid;
           allDay?: false | undefined;
         },
         start?: undefined,
@@ -2773,11 +2773,15 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const given = <Given>input.start;
       const kind: Kind =
         input.allDay || given?.$plain === "date" ? "date" : given?.$plain && "date-time";
-      const base = <yugaType.Yuga>(<unknown>(kind
-        ? wall(given)
-        : factory.isYuga(input.start)
-          ? input.start
-          : <yugaType.Yuga>factory(<yugaType.Parsable>input.start)));
+      const base = <yugaType.Yuga>(
+        (<unknown>(
+          (kind
+            ? wall(given)
+            : factory.isYuga(input.start)
+              ? input.start
+              : <yugaType.Yuga>factory(<yugaType.Parsable>input.start))
+        ))
+      );
 
       // NOTE: An invalid start passes its own reason on.
       if (!base.isValid()) fail((<yugaType.Yuga.Invalid>(<object>base)).reason);
@@ -3648,7 +3652,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       locale(preset: string): Recurrence {
-        return this.$r && preset ? this.with({ start: this.$out(this.$i.start.locale(preset)) }) : this;
+        return this.$r && preset
+          ? this.with({ start: this.$out(this.$i.start.locale(preset)) })
+          : this;
       }
 
       toString(): string {

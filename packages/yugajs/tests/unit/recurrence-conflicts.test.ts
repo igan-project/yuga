@@ -3654,11 +3654,7 @@ describe("conflicts of rules with overrides", () => {
         // NOTE: Of two date rules `at` is a date, the windows above are in UTC.
         const at = result.at?.valueOf();
         expect(
-          at === undefined
-            ? Infinity
-            : typeof at === "number"
-              ? at
-              : yuga.utc(String(at)).valueOf()
+          at === undefined ? Infinity : typeof at === "number" ? at : yuga.utc(String(at)).valueOf()
         ).toBe(first);
       }
     }
@@ -3742,17 +3738,12 @@ describe("conflicts of a date rule with overrides, read in the other rule's zone
         {
           frequency: "weekly",
           count: 3,
-          overrides: [
-            { date: "2024-05-08", start: "2024-05-10", duration: { days: 2 } },
-          ],
+          overrides: [{ date: "2024-05-08", start: "2024-05-10", duration: { days: 2 } }],
         },
         yuga.plainDate("2024-05-01")
       );
       const timed = (start: string) =>
-        yuga.recurrence(
-          { frequency: "daily", count: 1, duration: "PT1H" },
-          yuga.tz(start, zone)
-        );
+        yuga.recurrence({ frequency: "daily", count: 1, duration: "PT1H" }, yuga.tz(start, zone));
 
       for (const [start, conflict] of [
         ["2024-05-08 12:00", false],

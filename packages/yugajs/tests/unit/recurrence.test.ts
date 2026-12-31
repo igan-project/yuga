@@ -187,8 +187,7 @@ const iso = (list: readonly core.Yuga<"format">[]) =>
   list.map((date) => fmt(date, "YYYY-MM-DDTHH:mm:ssZ"));
 // NOTE: A copy with the same date parts.
 const copy = (rule: Rule) => rule.with({ interval: 2 });
-const local = (list: readonly Value[]) =>
-  list.map((date) => fmt(date, "YYYY-MM-DD HH:mm"));
+const local = (list: readonly Value[]) => list.map((date) => fmt(date, "YYYY-MM-DD HH:mm"));
 
 /**
  * The work of a query on `rule`, counted rather than timed (a timed ratio of two different
@@ -1942,9 +1941,7 @@ describe("Time zones and all-day rules", () => {
       .tz("America/New_York");
 
     expect(local(rule.all())).toEqual(["2024-01-01 00:00", "2024-01-02 00:00"]);
-    expect(rule.toString()).toBe(
-      "DTSTART;VALUE=DATE:20240101\nRRULE:FREQ=DAILY;COUNT=2"
-    );
+    expect(rule.toString()).toBe("DTSTART;VALUE=DATE:20240101\nRRULE:FREQ=DAILY;COUNT=2");
   });
 
   it("should read the days of a UTC all-day rule back in UTC in any system time zone", () => {
@@ -2182,8 +2179,7 @@ describe("utc, local and timeZoneId", () => {
 
 const mayDaily = (options: Partial<yugaType.RecurrenceOptions> = {}) =>
   yuga.recurrence({ frequency: "daily", count: 4, ...options }, "2024-05-15 09:00");
-const dayTimes = (value: { all(): Value[] }) =>
-  value.all().map((date) => fmt(date, "MM-DD HH:mm"));
+const dayTimes = (value: { all(): Value[] }) => value.all().map((date) => fmt(date, "MM-DD HH:mm"));
 const bothLists = ({ options }: ReturnType<typeof mayDaily>) => [
   iso(options.dates),
   iso(options.exclude),
@@ -9136,7 +9132,6 @@ const time = (date: core.Yuga | null) => date && Number(date);
 // The same moment, 09:00 of 3 January in Tokyo, written every way, and a second before it.
 const third = at(3);
 
-
 describe("Dates given to a query, in the rule's time zone", () => {
   // 09:00 in Tokyo, on a computer in Paris: a string read in the wrong one is 8 hours off.
   beforeEach(() => stubSystemZone("Europe/Paris"));
@@ -9348,7 +9343,10 @@ describe("the locale of a rule's dates (#723)", () => {
     expect(localesOf(<core.Yuga[]>asValid(rule).all())).toEqual(["he", "he"]);
     expect(asValid(rule).all()[0]!.format("MMMM")).toBe("מאי");
     expect(asValid(rule).localeName).toBe("he");
-    expect(localesOf(<core.Yuga[]>asValid(asValid(rule).with({ start: french })).all())).toEqual(["he", "he"]);
+    expect(localesOf(<core.Yuga[]>asValid(asValid(rule).with({ start: french })).all())).toEqual([
+      "he",
+      "he",
+    ]);
     expect(asValid(rule).humanize()).toBe(
       asValid(hebrew.recurrence({ ...asValid(rule).options })).humanize()
     );
@@ -10891,9 +10889,9 @@ describe("toString of a rule in the system's zone, with a default zone", () => {
   });
 
   it("should mark a rule in the system zone without a default zone too", () => {
-    expect(
-      yuga.recurrence({ frequency: "daily", count: 1 }, "2024-05-14").toString()
-    ).toContain("X-YUGA-LOCAL:TRUE");
+    expect(yuga.recurrence({ frequency: "daily", count: 1 }, "2024-05-14").toString()).toContain(
+      "X-YUGA-LOCAL:TRUE"
+    );
   });
 });
 
@@ -11336,7 +11334,7 @@ describe("Rules without a time zone, their kinds", () => {
         start
       );
 
-      expect(rule.all().map((date) => String(date).slice(0, 10))).toEqual([
+      expect(texts(rule).map((date) => date.slice(0, 10))).toEqual([
         "2024-05-10",
         "2024-05-13",
         "2024-05-14",
@@ -11354,10 +11352,7 @@ describe("Rules without a time zone, their kinds", () => {
     "gives the same dates with %s as the default zone",
     (zone) => {
       const own = yuga.tz.default(zone);
-      const rule = own.recurrence(
-        { frequency: "daily", count: 4 },
-        own.plainDate("2011-12-28")
-      );
+      const rule = own.recurrence({ frequency: "daily", count: 4 }, own.plainDate("2011-12-28"));
       const from = Temporal.PlainDate.from("2011-12-28");
       const expected = [0, 1, 2, 3].map((days) => from.add({ days }).toString());
 
@@ -11379,7 +11374,7 @@ describe("Rules without a time zone, their kinds", () => {
         const moved = floating.tz(zone);
         const direct = yuga.recurrence({ frequency: "daily", count: 4 }, yuga.tz(start, zone));
         const list = (rule: typeof moved) =>
-          rule.isValid() && rule.kind === "zoned" ? rule.all().map((date) => date.valueOf()) : null;
+          rule.isValid() && rule.kind === "zoned" ? rule.all().map(String) : null;
 
         expect(moved.kind).toBe("zoned");
         expect(list(moved)).toEqual(list(direct));

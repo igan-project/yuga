@@ -155,8 +155,8 @@ declare module "yugajs" {
            * (it can find a conflict later than `all()` would reach). It is also `false` for an
            * invalid rule, or an argument that isn't a rule.
            *
-           * A rule without a time zone (dates or date-times) is read in the zone of the other
-           * rule, the same clock times there; two without one compare their clock times.
+           * A rule without a time zone (dates or date-times) is read in the zone of the other rule,
+           * the same clock times there; two without one compare their clock times.
            *
            * @returns `at` is the first shared instant, or the start of the first overlap (the later
            *   start of the two windows), `null` without a conflict.
@@ -201,7 +201,7 @@ type Conflict = yugaType.RecurrenceConflict<Id>;
 interface Recurrence extends Rule {
   $k: "date" | "date-time" | undefined;
   $z(zone: string): Recurrence;
-  $out(date: unknown): unknown;
+  $out(date: yugaType.Yuga<Id>): yugaType.Yuga<Id>;
   timeZoneId: string;
   conflicts(other: yugaType.AnyRecurrence): Conflict;
   conflicts(rules: readonly yugaType.AnyRecurrence[]): Conflict[];
@@ -1608,7 +1608,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
           found.push({
             a: <typeof a & yugaType.Recurrence<Id, "zoned">>a,
             b: <typeof b & yugaType.Recurrence<Id, "zoned">>b,
-            ...<yugaType.RecurrenceConflict<Id>>result,
+            ...(<yugaType.RecurrenceConflict<Id>>result),
           });
       }
 
