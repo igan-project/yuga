@@ -93,12 +93,6 @@ declare module "yugajs" {
     export type RecurrenceExclusion<Ids extends string = never> =
       RecurrenceExclusions<Ids>[keyof RecurrenceExclusions<Ids>];
 
-    /**
-     * What a rule's `options.exclude` holds besides dates, added by other addons. Of no `Ids`, so
-     * a rule of a factory with more addons stays one of a factory with fewer.
-     */
-    export interface RecurrenceSkipped {}
-
     export interface RecurrenceHumanizeOptions {
       /**
        * Add the date of the start (`"starting from January 6, 2025"`), `false` by default.
@@ -656,7 +650,7 @@ declare module "yugajs" {
       readonly byPosition: readonly number[] | null;
       readonly weekStart: RecurrenceWeekday;
       readonly dates: readonly RecurrenceValues<Ids>[K][];
-      readonly exclude: readonly (RecurrenceValues<Ids>[K] | RecurrenceSkipped[keyof RecurrenceSkipped])[];
+      readonly exclude: readonly (RecurrenceValues<Ids>[K] | RecurrenceExclusion<Ids>)[];
       readonly overrides: readonly RecurrenceRuleOverride<Ids, K>[];
       readonly includeStart: boolean;
       readonly allDay: boolean;
@@ -1233,7 +1227,7 @@ declare module "yugajs" {
         readonly start: RecurrenceAnyValue;
         readonly until: RecurrenceAnyValue | null;
         readonly dates: readonly RecurrenceAnyValue[];
-        readonly exclude: readonly (RecurrenceAnyValue | RecurrenceSkipped[keyof RecurrenceSkipped])[];
+        readonly exclude: readonly (RecurrenceAnyValue | RecurrenceExclusion<string>)[];
         readonly overrides: readonly {
           readonly date: RecurrenceAnyValue;
           readonly start: RecurrenceAnyValue;
@@ -1484,8 +1478,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * The length of a rule's occurrences as an override writes it: a timed rule without a duration
      * has none (RFC 5545 has no period of no length), the day of an all-day one is a default.
      */
-    const lengthOf = ({ duration, allDay }: yugaType.RecurrenceRule<Id>) =>
-      duration ?? (allDay ? null : "PT0S");
+    const lengthOf = ({ duration, allDay }: Options) => duration ?? (allDay ? null : "PT0S");
 
     /**
      * An ISO 8601 duration of days (weeks when they are whole) and milliseconds (`P1DT2H`).
@@ -2787,7 +2780,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       input: yugaType.RecurrenceOptions,
       strict?: boolean,
       carried?: boolean
-    ): [options: yugaType.RecurrenceRule<Id>, f: number, kind: Kind] => {
+    ): [options: Options, f: number, kind: Kind] => {
       const { frequency } = input;
       const name = typeof frequency === "string" ? frequency.toLowerCase() : "";
       let f = frequencies.indexOf(<(typeof frequencies)[number]>name);
@@ -2849,7 +2842,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       };
 
       const start = instance(base);
-      const options = <Mutable<yugaType.RecurrenceRule<Id>>>{
+      const options = <Mutable<Options>>{
         frequency: frequencies[f],
         start,
         interval: positive(input.interval, 1),
@@ -2956,7 +2949,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const wholes: yugaType.Yuga<Id>[] = [];
       const spans: yugaType.Yuga<Id>[] = [];
 
-      for (const given of <Given[]>(<unknown>(input.exclude ?? []))) {
+      for (const given of <Given[]>(<object>(input.exclude ?? []))) {
         // NOTE: An interval, kept as it is, `skipsOf` reads it.
         if (typeof given === "object" && "end" in given) {
           const span = <{ isValid(): boolean; reason: yugaType.Recurrence.Reason }>(<object>given);
@@ -2969,7 +2962,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const marked = wholeDays.has(<object>given);
         const date = instance(
           <yugaType.Parsable<Id>>(
-            (<unknown>(marked ? (<yugaType.Yuga<Id>>(<unknown>given)).format("YYYY-MM-DD") : given))
+            (<object>(marked ? (<yugaType.Yuga<Id>>(<object>given)).format("YYYY-MM-DD") : given))
           ),
           inZone
         );
@@ -3059,9 +3052,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     class Recurrence extends RuleBase {
       declare or: yugaType.ValueClass<yugaType.Recurrence, yugaType.Recurrence.Reason>["or"];
 
-      declare $i: yugaType.RecurrenceRule<Id>;
+      declare $i: Options;
       declare $k: Kind;
-      declare $v?: yugaType.RecurrenceRule<Id>;
+      declare $v?: Options;
       // NOTE: The days and milliseconds of the duration, for the interval addon.
       declare $u: [number, number] | null;
       // NOTE: The window of an occurrence, `$u` or one calendar day for an all-day rule without a
@@ -3129,7 +3122,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           if (this.$r) this.$r = <never>undefined;
           this.$y = (<{ $y?: yugaType.Recurrence.Reason } | null>error)?.$y;
           // NOTE: The options as given (an object, so reading an option of an invalid rule doesn't throw).
-          this.$i = <yugaType.RecurrenceRule<Id>>input;
+          this.$i = <Options>input;
         }
       }
 
@@ -3153,12 +3146,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       get options(): yugaType.RecurrenceRule<Id> {
         const options = this.$i;
 
-        if (!this.$k || !this.$r) return options;
+        if (!this.$k || !this.$r) return <yugaType.RecurrenceRule<Id>>(<object>options);
 
         const out = (date: yugaType.Yuga<Id>) => wrap(this.$k!, date);
 
         return (this.$v ??= {
-          ...options,
+          ...(<yugaType.RecurrenceRule<Id>>(<object>options)),
           start: out(options.start),
           until: options.until && out(options.until),
           dates: options.dates.map(out),
@@ -3373,7 +3366,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             result = rulePrevious(rule, to);
 
             // NOTE: perf, a skipped span is passed in one step.
-            while (result && excluded(rule.$r, result.$e)) {
+            while (result && isExcluded(rule.$r, result.$e)) {
               const at: number = result.$e;
               const span = skippedUntil(rule.$r, at);
 
@@ -3387,7 +3380,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           for (let at = dates.length - 1; at >= 0; at--) {
             const date = dates[at]!;
 
-            if (date.$e < to && !excluded(this.$r, date.$e)) {
+            if (date.$e < to && !isExcluded(this.$r, date.$e)) {
               if (!result || date.$e > result.$e) result = date;
               break;
             }
@@ -3620,13 +3613,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const move = (date: yugaType.Yuga<Id>) => to(date, keep);
         const changed = { start: move(start), until: until && move(until), dates: dates.map(move) };
         const exact = exactOf(exclude);
-        const lists =
+        const carried =
           exact.length || overrides.length
             ? rezoned(this, changed, to, keep, bind)
             : { exclude: [], overrides: [] };
         const skipped = exclude.filter((date) => !isExact(date));
 
-        if (!skipped.length) return this.$w({ ...(bind && this.$bd()), ...changed, ...lists });
+        if (!skipped.length) return this.$w({ ...(bind && this.$bd()), ...changed, ...carried });
 
         // NOTE: Days and plain intervals are dates of a calendar: they move by as many days as the
         // start does, so they stay on their occurrences. An interval of moments stays, or keeps its
@@ -3637,10 +3630,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           return dayNumber(y, M, D);
         };
         const shift = dayOf(changed.start) - dayOf(start);
-        const between = (from: unknown, end: unknown) =>
-          (<{ interval(from: unknown, end: unknown): yugaType.Yuga<Id> }>(
-            (<object>factory)
-          )).interval(from, end);
+        const between = (from: object, end: object) =>
+          (<{ interval(from: object, end: object): yugaType.Yuga<Id> }>(<object>factory)).interval(
+            from,
+            end
+          );
         const rest = skipped.map((item) => {
           if (!("end" in item)) {
             if (!shift) return item;
@@ -3652,21 +3646,21 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             return day;
           }
 
-          const { start: from, end } = <{ start: yugaType.Yuga<Id>; end: yugaType.Yuga<Id> }>(
+          const { start: first, end } = <{ start: yugaType.Yuga<Id>; end: yugaType.Yuga<Id> }>(
             (<object>item)
           );
 
-          if ((<{ $plain?: string }>(<unknown>from)).$plain)
-            return shift ? between(from.add(<0>shift, "d"), end.add(<0>shift, "d")) : item;
+          if ((<{ $plain?: string }>(<object>first)).$plain)
+            return shift ? between(first.add(<0>shift, "d"), end.add(<0>shift, "d")) : item;
 
-          return keep ? between(move(from), move(end)) : item;
+          return keep ? between(move(first), move(end)) : item;
         });
 
         return this.$w({
           ...(bind && this.$bd()),
           ...changed,
-          ...lists,
-          exclude: [...(lists.exclude ?? []), ...(<yugaType.Yuga<Id>[]>rest)],
+          ...carried,
+          exclude: [...(carried.exclude ?? []), ...(<yugaType.Yuga<Id>[]>rest)],
         });
       }
 
@@ -3933,7 +3927,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const { dates, exclude } = flat(this);
         // NOTE: Only their number is said, the calendar days of skipped spans among them.
         const days = (this.$r.gaps ?? []).reduce(
-          (count, [from, end]) => count + (mathRound((end - from) / 864e5) || 1),
+          (count, [begin, end]) => count + (mathRound((end - begin) / 864e5) || 1),
           0
         );
 
@@ -3943,7 +3937,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
             dates: dates.filter((date) => !to.has(date.$e)),
             exclude: [
               ...exclude.filter((date) => !from.has(date.$e)),
-              ...new Array<yugaType.Yuga<Id>>(days),
+              ...Array.from<yugaType.Yuga<Id>>({ length: days }),
             ],
           },
           this.$k ? { ...options, zone: false } : options,
@@ -3975,7 +3969,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * leave out are the start's (the time, the day of the month of a monthly rule, the weekday of a
      * weekly one…).
      */
-    const compile = (options: yugaType.RecurrenceRule<Id>, f: number): Compiled => {
+    const compile = (options: Options, f: number): Compiled => {
       const { start, byWeekNumber, byYearDay, byMonthDay, byDay, byHour, byMinute, bySecond } =
         options;
       // NOTE: The start of a rule without a time zone read in one (see `$z`): the pattern keeps its
@@ -4196,6 +4190,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const uncappedRules = new WeakMap<Recurrence, Recurrence>();
     // NOTE: The overrides that move their occurrence. In another time zone the start of one can be
     // the moment of its date, it is moved all the same.
+    // NOTE: A compiled rule's options. `exclude` is typed as its dates, `isExact` tells the intervals
+    // apart.
+    type Options = Omit<yugaType.RecurrenceRule<Id>, "exclude"> & {
+      readonly exclude: readonly yugaType.Yuga<Id>[];
+    };
+
     // NOTE: Text of a date alone.
     const dateOnly = /^\s*\d{4}([./-])\d\d?\1\d\d?\s*$/;
     const movers = new WeakSet<object>();
@@ -4223,7 +4223,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     ): [from: number, to: number][] | undefined => {
       // NOTE: A plain value is a wall clock of the rule's zone. A moment past a whole millisecond
       // is at the next one, occurrences are whole seconds.
-      const epoch = (value: unknown): number => {
+      const epoch = (value: object): number => {
         const moment = <yugaType.Yuga<Id>>(
           ((<{ $plain?: string }>value).$plain ? readIn(String(value), zone) : value)
         );
@@ -4234,7 +4234,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       for (const item of exclude) {
         if ("end" in item) {
-          const { start, end } = <{ start: unknown; end: unknown }>(<object>item);
+          const { start, end } = <{ start: object; end: object }>(<object>item);
 
           spans.push([epoch(start), epoch(end)]);
         } else if (wholeDays.has(item)) {
@@ -4281,7 +4281,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const spanStart = (rule: Compiled, at: number): number =>
       rule.gaps!.findLast(([from]) => from <= at)![0];
 
-    const excluded = (rule: Compiled, at: number): boolean =>
+    const isExcluded = (rule: Compiled, at: number): boolean =>
       rule.exclude.has(at) || skippedUntil(rule, at) !== undefined;
 
     /**
@@ -4408,7 +4408,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
      * Whether a valid rule has an occurrence at an epoch.
      */
     const occurs = (recurrence: Recurrence, epoch: number): boolean =>
-      !excluded(recurrence.$r, epoch) &&
+      !isExcluded(recurrence.$r, epoch) &&
       (recurrence.$r.dates.some((date) => date.$e === epoch) || makes(recurrence, epoch));
 
     /**
@@ -4445,7 +4445,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           while (at < dates.length && dates[at]!.$e < instance.$e) {
             const date = dates[at++]!;
 
-            if (!excluded(rule, date.$e) && date.$e > last) yield date;
+            if (!isExcluded(rule, date.$e) && date.$e > last) yield date;
           }
 
           const end = skippedUntil(rule, instance.$e);
@@ -4469,7 +4469,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       }
 
       for (; at < dates.length; at++) {
-        if (!excluded(rule, dates[at]!.$e) && dates[at]!.$e > last) yield dates[at]!;
+        if (!isExcluded(rule, dates[at]!.$e) && dates[at]!.$e > last) yield dates[at]!;
       }
     }
 
@@ -5458,7 +5458,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           (instance = cachedAt(recurrence, at)) && instance.$e < to;
           at++
         ) {
-          if (!excluded(rule, instance.$e)) result = instance;
+          if (!isExcluded(rule, instance.$e)) result = instance;
         }
 
         return result;
@@ -6379,7 +6379,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           : from;
 
         // NOTE: One a changed event names is that event's, `EXDATE` or not.
-        if (excluded(master.$r, at) && !named.has(at)) continue;
+        if (isExcluded(master.$r, at) && !named.has(at)) continue;
 
         const end = after(at, period);
 
@@ -6484,7 +6484,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (carried) {
         overrides = overrides.filter(({ date }) => extra.has(date.$e) || made.has(date.$e));
-        (<Mutable<yugaType.RecurrenceRule<Id>>>recurrence.$i).overrides = overrides;
+        (<Mutable<Options>>recurrence.$i).overrides = overrides;
       }
 
       const moved = new Set<number>();
