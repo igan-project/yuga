@@ -4582,6 +4582,7 @@ describe("a date pack given to what it isn't made for", () => {
     ["ar", "ar", { timeStyle: "short", hourCycle: "h24" }],
     ["es", "es-NI-u-hc-h23", { dateStyle: "full", timeStyle: "medium" }],
     ["de", "de", { hour: "numeric", hourCycle: "h12", hour12: false }],
+    ["fr", "fr", { dayPeriod: "long", hour: "numeric" }],
   ] as const)(
     "should write %s's pack in %s with %o as Node.js writes it",
     async (language, tag, choice) => {
@@ -4602,6 +4603,41 @@ describe("a date pack given to what it isn't made for", () => {
       }
     }
   );
+
+  // NOTE: CLDR writes the dash between a date and its time without the thin spaces of the range's.
+  // NOTE: Chromium has no data of `is`.
+  const hasIcelandic = Intl.DateTimeFormat.supportedLocalesOf("is").length > 0;
+
+  it.skipIf(!hasIcelandic)("should keep the thin spaces to the range's dash in is", async () => {
+    const { default: pack } = await rangeLoaders["is"]!();
+    const factory = typedFactory(core.with(localesAddon, interval));
+    const written = factory
+      .locale("is", [pack])
+      .interval(Date.UTC(2011, 9, 10, 0, 30), Date.UTC(2012, 9, 10, 12))
+      .formatRange({
+        timeZone: "UTC",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZoneName: "short",
+      });
+
+    expect(written.split("\u2009–\u2009")).toHaveLength(2);
+  });
+
+  it.each([
+    ["ta", "ta-MY", { year: "2-digit", hour: "numeric", calendar: "islamic-umalqura" }],
+    ["zh-Hant", "zh-HK", { era: "short" }],
+    ["he", "he", { year: "numeric", month: "numeric", calendar: "islamic-civil" }],
+  ] as const)("should add no thin space in %s's pack for %s %o", async (language, tag, choice) => {
+    const { default: pack } = await rangeLoaders[language]!();
+    const factory = typedFactory(core.with(localesAddon, interval));
+    const written = factory
+      .locale(tag, [pack])
+      .interval(Date.UTC(2009, 5, 17), Date.UTC(2009, 5, 28, 12))
+      .formatRange(choice);
+
+    expect(written).not.toContain("\u2009");
+  });
 
   // NOTE: WebKit writes no era for a single Hebrew date in French.
   it.each(["fr", "fr-u-hc-h12"])("should keep the era of a Hebrew range in %s", async (tag) => {

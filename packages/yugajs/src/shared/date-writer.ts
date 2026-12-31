@@ -102,6 +102,24 @@ const resolvedOf = new WeakMap<
 const rangeResolved = new WeakMap<Intl.DateTimeFormat, Intl.ResolvedDateTimeFormatOptions>();
 
 /**
+ * The text of a range with thin spaces around its dash. A date may write one too (`is`, between a
+ * date and its time), which CLDR leaves as it is: the range's is the one between two whole dates.
+ * Where that doesn't tell it, none.
+ *
+ * NOTE: Not by `formatRangeToParts`, which crashes Node.js (V8) on some ranges.
+ */
+const spaced = (format: Intl.DateTimeFormat, start: number, text: string): string => {
+  const dash = " – ";
+  const pieces = text.split(dash);
+  // NOTE: The pieces of a date, the dashes of one and one more.
+  const half = format.format(start).split(dash).length;
+
+  return pieces.length === half * 2
+    ? `${pieces.slice(0, half).join(dash)}\u2009–\u2009${pieces.slice(half).join(dash)}`
+    : text;
+};
+
+/**
  * The text of a range: the one a date pack's pattern writes for the format and the dates, CLDR's in
  * every engine, else the engine's own with CLDR's thin spaces around the dash (the pack's `t`). The
  * engine's whole text where the pack isn't made for the format's locale (`holds`), no `tag` for an
@@ -146,6 +164,14 @@ const range = (
       return format.formatRange(start, end);
   }
 
+  // NOTE: One date written for the two has the day period of the width asked for, the patterns the
+  // abbreviated one of a range.
+  if (used?.dayPeriod) {
+    const one = format.format(start);
+
+    if (format.formatRange(start, end) === one) return one;
+  }
+
   let text = patternText(format, start, end, patterns, options);
 
   if (text === undefined) {
@@ -159,9 +185,10 @@ const range = (
     // its instance's locale, the same ones every time. The pack's `t` is the factory's, a factory
     // without the pack writes with the same formatter.
     if (!own || own.t !== t) {
-      const resolved = format.resolvedOptions();
+      // NOTE: `keyOf` ends with the calendar where it isn't the locale's own.
+      const foreign = keyOf(resolved, used).includes("@");
 
-      own = { resolved, t, thin: thinOf(t, resolved, used) };
+      own = { resolved, t, thin: thinOf(t, resolved, used, foreign) };
       resolvedOf.set(format, own);
     }
 
@@ -175,7 +202,7 @@ const range = (
         difference(timeZone, (!used?.calendar && patterns["c"]) || calendar, start, end)
       )
     )
-      text = text.replaceAll(" – ", "\u2009–\u2009");
+      text = spaced(format, start, text);
   }
 
   return text;

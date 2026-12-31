@@ -51,8 +51,9 @@ export const thinKey = (
         2 +
       +!!own["day"];
 
-  // NOTE: Options with no field are a medium date for none at all, the numeric date `Intl` writes else.
-  return clock ? 496 + clock : calendar * 124 + (days || (options ? 13 : 122));
+  // NOTE: Options with no field are a medium date for none at all, the numeric date `Intl` writes
+  // else, with the era where that is all that is asked for (`20`, not probed: `33`, the two).
+  return clock ? 496 + clock : calendar * 124 + (days === 20 ? 33 : days || (options ? 13 : 122));
 };
 
 /**
@@ -62,19 +63,32 @@ export const thinKey = (
  * differ by a year, a month or a day. A digit's bits are the places the dates differ the most in
  * (year 1, month 2, day 4, or for a key with a time: a day period 1, the hour 2, the minute 4), the
  * digits left out at the end are 0. The result is asked for the place the dates differ the most in
- * (a function: it is not read when no place has thin spaces).
+ * (a function: it is not read when no place has thin spaces). A time's digits are the ones of the
+ * locale's own calendar: none for another (`foreign`), CLDR writes many of them without. A date of
+ * another calendar has them only in the shapes probed with one, a style or a day and a month of
+ * `numeric`, `short` or `long`, maybe a year.
  */
 export const thinOf = (
   t: string | undefined,
   resolved: Intl.ResolvedDateTimeFormatOptions,
-  options: Intl.DateTimeFormatOptions | undefined
+  options: Intl.DateTimeFormatOptions | undefined,
+  foreign: boolean
 ): ((place: () => number) => boolean) => {
   const key = thinKey(resolved, options);
   const digit = parseInt(t?.[key + 1] ?? "0", 16);
   const fallback = t?.[0] === "1";
 
+  const untried =
+    foreign &&
+    (key > 495 ||
+      !!(options?.weekday || options?.era) ||
+      !(
+        options?.dateStyle ||
+        (options?.day && /^(?:numeric|short|long)$/.test(String(options.month)))
+      ));
+
   // NOTE: perf, the place is not read (it formats both dates) when no place has thin spaces.
-  return !digit && !fallback
+  return (!digit && !fallback) || untried
     ? () => false
     : (place) => {
         const at = place();
