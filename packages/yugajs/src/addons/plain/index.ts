@@ -275,8 +275,8 @@ declare module "yugajs" {
        * As a date's `format`, with the same text for the same clock. A token the value has no
        * answer for is written as it is: the offset, zone and timestamp (`Z ZZ z zzz X x`), and for
        * a `PlainDate` the time (`H h k m s S A a LT LTS`). A `PlainDate`'s `LLL` and `LLLL` are its
-       * date only. Without a template it is `toString`'s ISO 8601, or `yuga.$.format` when
-       * changed.
+       * date only. Without a template it is `toString`'s ISO 8601 without the fraction of a second,
+       * as a date's `format()` drops it, and in the ISO calendar, or `yuga.$.format` when changed.
        */
       format(template?: string): string;
     }
