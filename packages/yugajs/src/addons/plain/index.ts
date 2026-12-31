@@ -290,7 +290,8 @@ declare module "yugajs" {
        * As a date's `from`, with the installed `thresholds` and `rounding`. A `PlainDate` counts in
        * days and longer, the thresholds of hours and shorter don't apply: "today", "tomorrow", "in
        * 3 days". With `withoutSuffix` the same day is "0 days", with `numeric: "always"` "in 0
-       * days". A locale with its own `relativeTime` strings uses them for every distance.
+       * days", and with `numeric: "never"` "today". A locale with its own `relativeTime` strings
+       * uses them for every other distance.
        */
       from(other: Other, withoutSuffix?: boolean | RelativeTimeOptions): string;
       to(other: Other, withoutSuffix?: boolean | RelativeTimeOptions): string;
@@ -593,7 +594,11 @@ const dateMarks: PlainDateMarks = {
     // NOTE: An explicit `numeric` wins over the words, on the same day "auto" asks for them, and
     // "never" has no other. A locale with its own `relativeTime` strings has no such words, its
     // strings are used.
-    if (!withoutSuffix && !of.relativeTime && (!numeric || (!days && numeric === "auto"))) {
+    if (
+      !withoutSuffix &&
+      ((!days && numeric === "never") ||
+        (!of.relativeTime && (!numeric || (!days && numeric === "auto"))))
+    ) {
       const name = intlNameOf(intlTag(of));
 
       return (
@@ -603,7 +608,10 @@ const dateMarks: PlainDateMarks = {
     }
 
     // NOTE: The same day is a count of 0 days ("in 0 days", as `Intl` writes it), never "a day".
-    return days ? undefined : unitWords("dd", 0, true, locale, withoutSuffix, numeric);
+    // Without a suffix "never" would leave only "days".
+    return days
+      ? undefined
+      : unitWords("dd", 0, true, locale, withoutSuffix, numeric === "never" ? undefined : numeric);
   },
   // NOTE: A date counts in days and longer: the thresholds of hours and shorter are dropped, and a
   // day or longer one measured in them (`"d"`'s 35 hours) is measured in days.

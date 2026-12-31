@@ -1078,6 +1078,80 @@ describe("relative time of plain values", () => {
     }
   });
 
+  it("says a date's distance with every numeric setting, with and without a suffix", async () => {
+    const own = core.with(localesAddon, plain, relativeTime);
+
+    own.define({
+      locales: {
+        "x-own": {
+          name: "x-own",
+          months: own.en.months,
+          weekdays: own.en.weekdays,
+          ordinal: String,
+          relativeTime: { future: "X in %s", past: "X %s ago", d: "ONEDAY", dd: "%d DAYS" },
+        },
+      },
+    });
+
+    // NOTE: `eo` has its own words, `de` without its pack has `Intl`'s alone.
+    const esperanto = await packed(printed, "eo");
+    const german = core.with(localesAddon, plain, relativeTime).locale("de");
+    const factories = [
+      ["en", printed],
+      ["en-gb", await packed(printed, "en-gb")],
+      ["eo", esperanto],
+      ["de", german],
+      ["x-own", own.locale("x-own")],
+    ] as const;
+    const settings = [undefined, "auto", "always", "never"] as const;
+
+    for (const [tag, factory] of factories) {
+      const strings = tag === "x-own";
+
+      for (const days of [-2, -1, 0, 1, 2]) {
+        for (const numeric of settings) {
+          for (const withoutSuffix of [false, true]) {
+            const options = { numeric, withoutSuffix };
+            const at = new Date(Date.UTC(2024, 4, 5 + days)).toISOString().slice(0, 10);
+            const said = factory.plainDate(at).or(null)!.from("2024-05-05", options);
+            const dated = factory
+              .utc(at)
+              .or(null)!
+              .from(factory.utc("2024-05-05").or(null)!, options);
+            const key = [tag, days, numeric, withoutSuffix];
+            const word = new Intl.RelativeTimeFormat(strings ? "en" : tag, {
+              numeric: "auto",
+            }).format(days, "day");
+            let expected = dated;
+
+            if (!days) expect(said).not.toMatch(/in days|IN DAYS|in DAYS/);
+
+            if (!days && !withoutSuffix) {
+              expected =
+                numeric === "always"
+                  ? strings
+                    ? "X in 0 DAYS"
+                    : new Intl.RelativeTimeFormat(tag).format(0, "day")
+                  : strings && numeric !== "never"
+                    ? "X in 0 DAYS"
+                    : word;
+            } else if (!days) {
+              expect([key, said]).toEqual([key, expect.stringContaining("0")]);
+              continue;
+            } else if (Math.abs(days) === 1 && !numeric && !withoutSuffix && !strings) {
+              expected = word;
+            }
+
+            // NOTE: `eo`'s own words and `Intl`'s differ.
+            if (tag === "eo" && expected === word) continue;
+
+            expect([key, said]).toEqual([key, expected]);
+          }
+        }
+      }
+    }
+  });
+
   it("uses the installed thresholds, without the ones shorter than a day", () => {
     const thresholds = [
       { l: "s", r: 44, d: "second" as const },
