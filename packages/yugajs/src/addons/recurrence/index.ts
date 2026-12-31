@@ -3837,6 +3837,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         zone: start.$z,
         locale: start.$l,
         start: (clock === start ? start : begins).$e,
+        // NOTE: `conflicts` generates such a rule, its calculation reads the start as its pattern's.
+        skipped: clock !== start && begins !== start,
         // NOTE: RFC 5545 writes the years up to 9999, the rule ends there.
         until: mathMin(options.until?.$e ?? Infinity, 253402300799999),
         year: y,

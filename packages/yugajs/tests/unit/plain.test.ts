@@ -16,6 +16,7 @@ import { rfc2822 } from "@/addons/rfc2822/index.js";
 import { setters } from "@/addons/setters/index.js";
 import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { test } from "@fast-check/vitest";
+import { read as asValid } from "../shared/valid.js";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
@@ -731,9 +732,9 @@ describe("plain date-times with < and >", () => {
 
 describe("a date made from text with a time", () => {
   it("equals the same date", () => {
-    const day = yuga.plainDate("2024-01-01T00:00:00.000000001");
+    const day = asValid(yuga.plainDate("2024-01-01T00:00:00.000000001"));
 
     expect(day.equals("2024-01-01")).toBe(true);
-    expect(day.equals(yuga.plainDate("2024-01-01"))).toBe(true);
+    expect(day.equals(asValid(yuga.plainDate("2024-01-01")))).toBe(true);
   });
 });

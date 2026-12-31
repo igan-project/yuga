@@ -3774,7 +3774,7 @@ describe("a rule of date-times against a zoned rule", () => {
   const nine = () =>
     makeRule(
       { frequency: "daily", count: 3, duration: "PT1H" },
-      yuga.plainDateTime("2024-03-01T09:00")
+      <core.Parsable>(<object>yuga.plainDateTime("2024-03-01T09:00"))
     );
   const zonedAt = (time: string, zone = "Europe/Paris") =>
     makeRule(
@@ -3808,7 +3808,7 @@ describe("a rule of date-times against a zoned rule", () => {
     // NOTE: 02:30 doesn't exist in Paris on March 31, the later days are at 02:30.
     const floating = makeRule(
       { frequency: "daily", count: 3, duration: "PT15M" },
-      yuga.plainDateTime("2024-03-31T02:30")
+      <core.Parsable>(<object>yuga.plainDateTime("2024-03-31T02:30"))
     );
     const at = (time: string) =>
       makeRule(
@@ -3842,14 +3842,22 @@ describe("a rule of date-times against a zoned rule", () => {
   )("finds what comparing every pair of windows finds", (zone, given) => {
     const rules = given.map(({ day, hour, minutes, moved, zoned }) => {
       const clock = `2024-03-${day}T${String(hour).padStart(2, "0")}:00`;
-      const start = zoned ? yuga.tz(clock, zone) : yuga.plainDateTime(clock);
+      const start = <core.Parsable>(
+        (<object>(zoned ? yuga.tz(clock, zone) : yuga.plainDateTime(clock)))
+      );
       const rule = <Rule>(
         makeRule({ frequency: "daily", count: 4, duration: `PT${minutes}M` }, start)
       );
-      const date = rule.all()[1]!;
+      const date = asValid(yuga.plainDateTime(String(rule.all()[1]).slice(0, 19)));
 
       return moved === null ? rule : <Rule>rule.with({
-            overrides: [{ date, start: date.add(moved, "hour"), duration: "PT2H" }],
+            overrides: [
+              {
+                date: String(date),
+                start: String(date.add(moved, "hour")),
+                duration: "PT2H",
+              },
+            ],
           });
     });
     const windows = rules.map((rule) =>

@@ -72,6 +72,8 @@ export type Compiled = {
   maximumCandidates: number;
   maximumOccurrences: number;
   startInstance: yugaType.Yuga<Id>;
+  // NOTE: Whether a zone skips the start of a rule read in it.
+  skipped: boolean;
   dates: readonly yugaType.Yuga<Id>[];
   exclude: Set<number>;
   // NOTE: With overrides only: the one that puts an occurrence at each start (`targets`), the

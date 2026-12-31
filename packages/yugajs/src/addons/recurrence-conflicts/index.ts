@@ -1660,7 +1660,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
     function compare(a0: Recurrence, b0: Recurrence): Conflict {
       const result: Conflict = { conflict: false, decided: false, at: null, method: "generated" };
 
-      if (!hooks.force && sizeOf(a0) + sizeOf(b0) > tiny) {
+      if (!hooks.force && !a0.$r.skipped && !b0.$r.skipped && sizeOf(a0) + sizeOf(b0) > tiny) {
         const calculated = calculate(a0, b0);
 
         if (calculated) return calculated;
