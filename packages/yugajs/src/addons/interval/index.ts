@@ -1545,8 +1545,26 @@ type Bounded = (
   end: boolean
 ) => yugaType.Yuga<Id>[];
 
-const wire = (rule: object): void => {
+// NOTE: PROTOTYPE (#619): an occurrence of a rule without a time zone, and its end, as plain values.
+const plainOf = (
+  factory: object,
+  kind: string,
+  instance: yugaType.Yuga<Id>,
+  finish: number
+): Interval => {
+  const { $plain, $pi } = <
+    {
+      $plain: (of: yugaType.Yuga<Id>, date: boolean) => unknown;
+      $pi: (start: unknown, end: unknown) => Interval;
+    }
+  >factory;
+
+  return $pi($plain(instance, kind === "date"), $plain(at(instance, finish), kind === "date"));
+};
+
+const wire = (rule: object, factory: object): void => {
   const proto = <yugaType.Recurrence<Id | "recurrence", "zoned">>rule;
+  (<{ $y: object }>(<object>proto)).$y = factory;
   proto.between = <(typeof proto)["between"]>(
     function (
       this: yugaType.Recurrence<never, "zoned">,
@@ -1580,6 +1598,7 @@ const wire = (rule: object): void => {
           $q: (date: yugaType.Parsable<Id>, up?: boolean) => number;
           $rv: (from: yugaType.Parsable<Id>, to: yugaType.Parsable<Id>) => boolean;
           $k?: string;
+        $y: object;
         }
       >this;
       // NOTE: The bounds in whole milliseconds, a date with microseconds or nanoseconds is between
@@ -1604,7 +1623,7 @@ const wire = (rule: object): void => {
       // before the range, and a day more when it has days (they are nominal: a DST change or a
       // skipped day makes them longer than 24 hours). `NaN` (a date it can't read) ends it at once.
       // NOTE: A rule without a time zone has days or clock times, no moments to make intervals of.
-      if (query.$k || (!span && !own) || !(query.$q(from) <= query.$q(to)) || query.$rv(from, to)) {
+      if ((!span && !own) || !(query.$q(from) <= query.$q(to)) || query.$rv(from, to)) {
         return result;
       }
 
@@ -1626,7 +1645,10 @@ const wire = (rule: object): void => {
             })(this.iterate(back))
           : this.iterate(back);
 
-      for (const instance of instances) {
+      for (const value of instances) {
+        // NOTE: PROTOTYPE (#619): a rule without a time zone gives plain values.
+        const instance = (<{ $u?: typeof value }>(<object>value)).$u ?? value;
+
         if (instance.$e > end || (instance.$e === end && !inclusive)) break;
         // NOTE: Not past the latest date, the end of a long duration is the end of time.
         const finish = Math.min(occurrences.$f(<yugaType.Yuga<Id>>instance), 8.64e15);
@@ -1634,7 +1656,10 @@ const wire = (rule: object): void => {
         if (
           finish >= least &&
           result.push(
-            new Interval(<yugaType.Yuga<Id>>instance, at(<yugaType.Yuga<Id>>instance, finish))
+            query.$k
+              ? (<{ $plain: (of: unknown, date: boolean) => unknown }>(<object>query.$y)).$plain &&
+                  plainOf(<object>query.$y, query.$k, <yugaType.Yuga<Id>>instance, finish)
+              : new Interval(<yugaType.Yuga<Id>>instance, at(<yugaType.Yuga<Id>>instance, finish))
           ) >= this.options.maximumOccurrences
         ) {
           break;
@@ -1670,6 +1695,13 @@ export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
         start: yugaType.Readable<Id> | yugaType.IntervalObject<Id>,
         end?: yugaType.Readable<Id>
       ): Interval => {
+        const object = <{ $plain?: string; start?: { $plain?: string }; end?: { $plain?: string } }>(
+          (<unknown>start)
+        );
+
+        if (object?.$plain || object?.start?.$plain || (<{ $plain?: string }>end)?.$plain)
+          return (<{ $pi: (a: unknown, b: unknown) => Interval }>(<object>yuga)).$pi(start, end);
+
         return end !== undefined
           ? new Interval(instanceOf(<yugaType.Readable<Id>>start, yuga), instanceOf(end, yuga))
           : typeof start === "string"
@@ -1687,7 +1719,7 @@ export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
       {
         merge: (intervals: readonly Interval[]) => merge(yuga, intervals),
         xor: (intervals: readonly Interval[]) => xor(yuga, intervals),
-        $w: wire,
+        $w: (rule: object) => wire(rule, yuga),
       }
     );
     yuga.isInterval = (value): value is yugaType.Interval<Id> => isInterval(value);
@@ -1695,7 +1727,7 @@ export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // NOTE: `$p` is the recurrence addon's private hook, declared by no type.
     const rule = (<{ recurrence?: { $p?: object } }>yuga).recurrence?.$p;
 
-    if (rule) wire(rule);
+    if (rule) wire(rule, yuga);
   },
   [duration, diff, boundsAddon, formatAddon]
 );
