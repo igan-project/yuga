@@ -1,3 +1,4 @@
+// cspell:ignore Hhmsk гараг
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { format as formatAddon } from "yugajs/addons/format";
 

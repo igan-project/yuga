@@ -285,9 +285,9 @@ declare module "yugajs" {
      */
     export interface PlainRelativeTime<Other> {
       /**
-       * As a date's `from`, with the installed `thresholds` and `rounding`. A `PlainDate` counts
-       * in days and longer, the thresholds of hours and shorter don't apply: "today", "tomorrow",
-       * "in 3 days". With `withoutSuffix` the same day is "0 days", with `numeric: "always"` "in 0
+       * As a date's `from`, with the installed `thresholds` and `rounding`. A `PlainDate` counts in
+       * days and longer, the thresholds of hours and shorter don't apply: "today", "tomorrow", "in
+       * 3 days". With `withoutSuffix` the same day is "0 days", with `numeric: "always"` "in 0
        * days". A locale with its own `relativeTime` strings uses them for every distance.
        */
       from(other: Other, withoutSuffix?: boolean | RelativeTimeOptions): string;

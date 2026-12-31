@@ -1,4 +1,4 @@
-// cspell:ignore Kiritimati söndag
+// cspell:ignore Kiritimati söndag Nhật tháng ONEDAY гараг
 import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import {
@@ -909,9 +909,9 @@ describe("LLLL of a date in a format whose time comes first", () => {
       },
     });
 
-    const date = dated("2024-05-05").locale("x-time-first");
+    const shown = dated("2024-05-05").or(null)!.locale("x-time-first");
 
-    return dated.plainDate(date).or(null)!.format("LLLL");
+    return dated.plainDate(shown).or(null)!.format("LLLL");
   };
 
   it("is the date part alone, or Intl's full date", () => {
@@ -926,10 +926,10 @@ describe("LLLL of a date in a format whose time comes first", () => {
     "keeps Mongolian's word after the weekday",
     async () => {
       const mongolian = await packed(printed, "mn");
-      const date = mongolian.plainDate("2024-05-05").or(null)!;
+      const shown = mongolian.plainDate("2024-05-05").or(null)!;
 
-      expect(date.format("LLLL")).toMatch(/ Ням гараг$/);
-      expect(date.format("llll")).toMatch(/ Ня гараг$/);
+      expect(shown.format("LLLL")).toMatch(/ Ням гараг$/);
+      expect(shown.format("llll")).toMatch(/ Ня гараг$/);
     }
   );
 });
@@ -938,8 +938,13 @@ describe("toLocaleString of a long or full time", () => {
   const clock = "2024-05-05T07:05:09";
 
   it("names no zone, as Temporal.PlainDateTime prints it", async () => {
-    for (const tag of ["en", "he", "de", "ja", "ar", "fa"]) {
-      const factory = await packed(printed, tag);
+    const packs = await Promise.all(
+      ["en", "he", "de", "ja", "ar", "fa"].map(
+        async (tag) => [tag, await packed(printed, tag)] as const
+      )
+    );
+
+    for (const [tag, factory] of packs) {
       const value = factory.plainDateTime(clock).or(null)!;
 
       for (const timeStyle of ["long", "full"] as const) {
@@ -993,12 +998,12 @@ describe("relative time of plain values", () => {
       },
     });
 
-    const date = own.plainDate(own("2024-05-05").locale("x-own")).or(null)!;
+    const shown = own.plainDate(own("2024-05-05").or(null)!.locale("x-own")).or(null)!;
 
     expect(
-      ["2024-05-04", "2024-05-05", "2024-05-06", "2024-05-02"].map((other) => date.from(other))
+      ["2024-05-04", "2024-05-05", "2024-05-06", "2024-05-02"].map((other) => shown.from(other))
     ).toEqual(["X in ONEDAY", "X in 0 DAYS", "X ONEDAY ago", "X in 3 DAYS"]);
-    expect(date.from("2024-05-05", true)).toBe("0 DAYS");
+    expect(shown.from("2024-05-05", true)).toBe("0 DAYS");
   });
 
   it("never says a day for the same day", async () => {
@@ -1014,8 +1019,12 @@ describe("relative time of plain values", () => {
     expect(day.to(same, { numeric: "always" })).toBe("in 0 days");
     expect(always.plainDate(same).or(null)!.from(same)).toBe("in 0 days");
 
-    for (const tag of ["de", "he", "ja"]) {
-      const value = (await packed(printed, tag)).plainDate(same).or(null)!;
+    const packs = await Promise.all(
+      ["de", "he", "ja"].map(async (tag) => [tag, await packed(printed, tag)] as const)
+    );
+
+    for (const [tag, factory] of packs) {
+      const value = factory.plainDate(same).or(null)!;
       const count = new Intl.RelativeTimeFormat(tag).format(0, "day");
 
       expect([tag, value.from(same, { numeric: "always" })]).toEqual([tag, count]);
@@ -1032,13 +1041,13 @@ describe("relative time of plain values", () => {
       { l: "M", d: "month" as const },
     ];
     const configured = core.with(plain, [relativeTime, { thresholds }]);
-    const date = configured.plainDate("2024-05-05").or(null)!;
+    const shown = configured.plainDate("2024-05-05").or(null)!;
     const clock = configured.plainDateTime("2024-05-05T00:00").or(null)!;
 
-    expect(date.from("2024-03-26")).toBe("in 40 days");
-    expect(date.from("2024-03-26")).toBe(clock.from("2024-03-26T00:00"));
-    expect(date.from("2024-05-03")).toBe("in 2 days");
-    expect(date.from("2024-01-01")).toBe("in a month");
+    expect(shown.from("2024-03-26")).toBe("in 40 days");
+    expect(shown.from("2024-03-26")).toBe(clock.from("2024-03-26T00:00"));
+    expect(shown.from("2024-05-03")).toBe("in 2 days");
+    expect(shown.from("2024-01-01")).toBe("in a month");
   });
 
   it("names the days in the locale", async () => {
