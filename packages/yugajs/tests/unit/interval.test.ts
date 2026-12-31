@@ -4806,7 +4806,8 @@ describe("intervals of plain dates and date-times (#619)", () => {
   test.prop([span, span, fc.constantFrom(...systems), fc.integer({ min: 0, max: 60 })])(
     "should agree with sets of days in every system zone",
     (a, b, system, probe) => {
-      useSystemZone(system);
+      // NOTE: A browser stays in its own zone, a page can't set it.
+      if (isNode) useSystemZone(system);
 
       const [x, y] = [a, b].map(([from, length]) => spanning(dayOf(from), dayOf(from + length)));
       const [dx, dy] = [setOf(a), setOf(b)];
@@ -4846,7 +4847,8 @@ describe("intervals of plain dates and date-times (#619)", () => {
     fc.constantFrom(...(<const>["day", "week", "month", "year"])),
     fc.integer({ min: 1, max: 5 }),
   ])("should measure and split dates as Temporal", (offset, length, system, unit, step) => {
-    useSystemZone(system);
+    // NOTE: A browser stays in its own zone, a page can't set it.
+    if (isNode) useSystemZone(system);
 
     const from = Oracle.PlainDate.from("2000-01-31").add({ days: offset });
     const to = from.add({ days: length });
@@ -4876,7 +4878,8 @@ describe("intervals of plain dates and date-times (#619)", () => {
     fc.integer({ min: 0, max: 1e8 }),
     fc.constantFrom(...systems),
   ])("should measure dates and times as Temporal", (offset, length, system) => {
-    useSystemZone(system);
+    // NOTE: A browser stays in its own zone, a page can't set it.
+    if (isNode) useSystemZone(system);
 
     const from = Oracle.PlainDateTime.from("2011-12-30T00:00").add({ milliseconds: offset * 1000 });
     const to = from.add({ milliseconds: length });

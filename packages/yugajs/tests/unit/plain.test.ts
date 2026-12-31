@@ -28,7 +28,7 @@ import { test } from "@fast-check/vitest";
 import { read as asValid } from "../shared/valid.js";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { packed, useSystemZone } from "./helpers.js";
+import { packed, isNode, useSystemZone } from "./helpers.js";
 
 const yuga = core.with(plain, duration, diff, bounds, setters);
 
@@ -1257,7 +1257,8 @@ describe("chronology of a plain value (#619)", () => {
     fc.constantFrom(...lunar),
     fc.constantFrom(...systems),
   ])("should give the calendar's fields and arithmetic, as Temporal", (at, days, id, system) => {
-    useSystemZone(system);
+    // NOTE: A browser stays in its own zone, a page can't set it.
+    if (isNode) useSystemZone(system);
 
     const start = Temporal.PlainDate.from("2000-01-01").add({ days: at });
     const expected = start.withCalendar(id);

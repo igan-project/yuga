@@ -1410,7 +1410,8 @@ describe("business days of plain dates (#619)", () => {
     fc.array(fc.integer({ min: -60, max: 90 }), { maxLength: 8 }),
     fc.constantFrom(...systems),
   ])("should count as a day at a time does, with plain holidays", (at, amount, offsets, system) => {
-    useSystemZone(system);
+    // NOTE: A browser stays in its own zone, a page can't set it.
+    if (isNode) useSystemZone(system);
 
     const start = Oracle.PlainDate.from("2008-01-01").add({ days: at });
     const off = offsets.map((offset) => start.add({ days: offset }).toString());

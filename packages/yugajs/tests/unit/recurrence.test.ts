@@ -11595,7 +11595,8 @@ describe("plain intervals of a rule without a time zone (#619)", () => {
   ])(
     "should give the days of an all-day event of a calendar file",
     (skip, days, from, length, system) => {
-      useSystemZone(system);
+      // NOTE: A browser stays in its own zone, a page can't set it.
+      if (isNode) useSystemZone(system);
 
       const start = Temporal.PlainDate.from("2000-01-01").add({ days: skip });
       const rule = <RuleOf<"date">>event(start, days, "FREQ=WEEKLY;COUNT=8");
@@ -11631,7 +11632,8 @@ describe("plain intervals of a rule without a time zone (#619)", () => {
     );
 
     for (const system of systems) {
-      useSystemZone(system);
+      // NOTE: A browser stays in its own zone, a page can't set it.
+      if (isNode) useSystemZone(system);
       expect(textsOf(rule.intervals("2024-03-29T11:00", "2024-03-30T10:00"))).toEqual([
         "2024-03-29T10:00:00/2024-03-29T11:30:00",
       ]);
