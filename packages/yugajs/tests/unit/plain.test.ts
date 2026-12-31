@@ -28,9 +28,10 @@ import { test } from "@fast-check/vitest";
 import { read as asValid } from "../shared/valid.js";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { packed } from "./helpers.js";
+import { packed, useSystemZone } from "./helpers.js";
 
 const yuga = core.with(plain, duration, diff, bounds, setters);
+
 const calendared = yuga.with(chronology);
 
 const calendars = [
@@ -1241,5 +1242,43 @@ describe("in() with disambiguation", () => {
         }
       }
     }
+  });
+});
+
+describe("chronology of a plain value (#619)", () => {
+  const factory = yuga.with(plain, chronology);
+  const calendars = <const>["hebrew", "islamic-umalqura", "islamic-civil", "islamic-tbla"];
+  const systems = ["America/New_York", "UTC", "Pacific/Apia", "Pacific/Kiritimati"];
+
+  test.prop([
+    fc.integer({ min: -20_000, max: 20_000 }),
+    fc.integer({ min: -800, max: 800 }),
+    fc.constantFrom(...calendars),
+    fc.constantFrom(...systems),
+  ])(
+    "should give the calendar's fields and arithmetic, as Temporal",
+    (at, days, calendar, system) => {
+      useSystemZone(system);
+
+      const iso = Temporal.PlainDate.from("2000-01-01").add({ days: at });
+      const expected = iso.withCalendar(calendar);
+      const date = factory.plainDate(iso.toString()).or(null)!.chronology(calendar);
+      const fields = <const>["year", "month", "monthCode", "day", "daysInMonth"];
+
+      for (const field of fields) expect(date[field]).toBe(expected[field]);
+      expect(date.calendarId).toBe(expected.calendarId);
+      expect(String(date)).toBe(expected.toString());
+      expect(String(date.add(1, "month"))).toBe(expected.add({ months: 1 }).toString());
+      expect(String(date.add(days, "day"))).toBe(expected.add({ days }).toString());
+      expect(String(date.chronology("iso8601"))).toBe(iso.toString());
+    }
+  );
+
+  it("should keep the time of a date and time, and ignore an unknown calendar", () => {
+    const at = factory.plainDateTime("2024-05-10T08:30").or(null)!;
+
+    expect(String(at.chronology("hebrew"))).toBe("2024-05-10T08:30:00[u-ca=hebrew]");
+    expect(String(at.chronology(<"hebrew">"martian"))).toBe("2024-05-10T08:30:00");
+    expect(factory.plainDate("soon").chronology("hebrew").isValid()).toBe(false);
   });
 });
