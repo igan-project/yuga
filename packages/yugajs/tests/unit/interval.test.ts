@@ -4656,6 +4656,124 @@ describe("a date pack given to what it isn't made for", () => {
   });
 });
 
+// NOTE: A name is the engine's, a pattern is what a pack writes: the order, the literals and the
+// widths of the numbers.
+const shapeOf = (parts: Intl.DateTimeFormatPart[]) =>
+  parts
+    .map(({ type, value }) =>
+      type === "literal" ? value : /^\p{Nd}+$/u.test(value) ? `${type}${value}` : type
+    )
+    .join("\0");
+
+// NOTE: The name an app writes (`fr-CA`, not `fr-Latn-CA`, which ICU reads as `fr`).
+const nameOf = (...pieces: (string | undefined)[]) =>
+  `${new Intl.Locale(pieces.filter(Boolean).join("-")).minimize()}`;
+
+// NOTE: The lists of regions a pack is or isn't made for (`x`) are written from Node.js's text when
+// the packs are generated: a newer CLDR that writes a region another way fails here. Node.js only,
+// with the CLDR of the lists (48) or a newer one, an older one writes regions as it did then.
+describe.runIf(isNode && Number(globalThis.process?.versions?.["cldr"]) >= 48)(
+  "the regions of the generated date packs",
+  () => {
+    it("should be written as the pack's locale unless listed", { timeout: 120_000 }, async () => {
+      const letters = Array.from({ length: 26 }, (_, letter) => String.fromCodePoint(65 + letter));
+      const names = new Intl.DisplayNames("en", { type: "region", fallback: "none" });
+      const regions = letters
+        .flatMap((first) => letters.map((second) => first + second))
+        .concat("001", "150", "419")
+        .filter((region) => names.of(region) !== undefined);
+      const [morning, evening, later] = [
+        Date.UTC(2024, 0, 5, 9, 3, 7),
+        Date.UTC(2024, 0, 5, 21, 30),
+        Date.UTC(2025, 10, 22, 21, 30),
+      ];
+      const seen = new Map<string, { kind: string; text: string }>();
+      const written = (tag: string) => {
+        let known = seen.get(tag);
+
+        if (!known) {
+          const formats = (<const>[
+            { dateStyle: "full", timeStyle: "long" },
+            { dateStyle: "short", timeStyle: "short" },
+            { year: "numeric", month: "short", day: "numeric" },
+          ]).map((shown) => new Intl.DateTimeFormat(tag, { ...shown, timeZone: "UTC" }));
+          const { calendar, numberingSystem, hourCycle } = formats[0]!.resolvedOptions();
+
+          known = {
+            kind: `${calendar} ${numberingSystem} ${hourCycle}`,
+            text: formats
+              .flatMap((one) => [
+                shapeOf(one.formatToParts(morning)),
+                shapeOf(one.formatRangeToParts(morning, evening)),
+                shapeOf(one.formatRangeToParts(morning, later)),
+              ])
+              .join("\n"),
+          };
+          seen.set(tag, known);
+        }
+
+        return known;
+      };
+      const wrong: string[] = [];
+      for (const load of Object.values(rangeLoaders)) {
+        const { default: pack } = await load();
+        const { tag, range: patterns } = pack;
+        const own = new Intl.Locale(tag).maximize();
+        const x = patterns["x"] ?? "";
+        const except = x.startsWith("+");
+        const listed = new Set((except ? x.slice(1) : x).split(" "));
+        const mine = written(tag);
+
+        for (const region of regions) {
+          if (x && region !== own.region && listed.has(region) !== except) continue;
+
+          const theirs = written(nameOf(own.language, own.script, region));
+
+          // NOTE: Another calendar, digits or hour cycle is told apart without the lists, and a
+          // region without data of its own is written as the language.
+          if (
+            theirs.kind !== mine.kind ||
+            theirs.text === mine.text ||
+            theirs.text === written(nameOf(own.language, own.script)).text
+          )
+            continue;
+
+          // NOTE: The difference may be in a text the pack leaves to the engine, the pack is asked.
+          const name = nameOf(own.language, own.script, region);
+
+          for (const choice of <Intl.DateTimeFormatOptions[]>[
+            { dateStyle: "medium" },
+            { dateStyle: "full", timeStyle: "short" },
+            { dateStyle: "short", timeStyle: "short" },
+            { dateStyle: "long" },
+            { timeStyle: "short" },
+            { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" },
+            { year: "numeric", month: "long" },
+            { month: "short" },
+            { hour: "numeric" },
+          ]) {
+            const asked = new Intl.DateTimeFormat(name, { ...choice, timeZone: "UTC" });
+
+            for (const end of [evening, later]) {
+              const got = pack.write.range(asked, morning, end, patterns, choice, choice, tag);
+
+              if (got !== asked.formatRange(morning, end))
+                wrong.push(`${tag} for ${region}: ${got}`);
+            }
+          }
+        }
+      }
+
+      const howTo =
+        "The lists of regions of the date packs don't fit this Node.js's Intl: generate the packs " +
+        "again with `pnpm date-packs:probe all`, `pnpm date-packs:update`, " +
+        "`pnpm date-packs:dates-probe all` and `pnpm date-packs:dates`.";
+
+      expect(wrong.length ? [howTo, ...wrong.slice(0, 20)] : []).toEqual([]);
+    });
+  }
+);
+
 // NOTE: Node.js only, where a pack changes no text: the browsers' own text is what packs change.
 describe.runIf(isNode)("a language's date pack for its regions", () => {
   it("should write every range as without the pack", { timeout: 300_000 }, async () => {
