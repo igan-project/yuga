@@ -430,7 +430,7 @@ describe("Creating", () => {
     expect(options.start.millisecond).toBe(0);
     expect(options.until!.timeZoneId).toBe("Europe/Paris");
     expect(options.dates).toHaveLength(2);
-    expect(options.exclude[0]!.timeZoneId).toBe("Europe/Paris");
+    expect((<yugaType.Yuga[]>(<object>options.exclude))[0]!.timeZoneId).toBe("Europe/Paris");
     expect(options.includeStart).toBe(false);
     expect(options.allDay).toBe(false);
     expect(options.maximumIterations).toBe(2e5);
@@ -1479,7 +1479,7 @@ describe("Changing", () => {
 
     expect(moved.options.until!.timeZoneId).toBe("Asia/Tokyo");
     expect(moved.options.dates[0]!.timeZoneId).toBe("Asia/Tokyo");
-    expect(moved.options.exclude[0]!.timeZoneId).toBe("Asia/Tokyo");
+    expect((<yugaType.Yuga[]>(<object>moved.options.exclude))[0]!.timeZoneId).toBe("Asia/Tokyo");
   });
 
   it("should change the locale of the occurrences", () => {
@@ -2190,7 +2190,7 @@ const mayDaily = (options: Partial<yugaType.RecurrenceOptions> = {}) =>
 const dayTimes = (value: { all(): Value[] }) => value.all().map((date) => fmt(date, "MM-DD HH:mm"));
 const bothLists = ({ options }: ReturnType<typeof mayDaily>) => [
   iso(options.dates),
-  iso(options.exclude),
+  iso(<yugaType.Yuga<"format">[]>(<object>options.exclude)),
 ];
 
 describe("cancel and move", () => {
@@ -2393,7 +2393,9 @@ describe("cancel and move", () => {
 
     const byMoment = rule.cancel(yuga.utc("2024-03-11 06:30"));
 
-    expect(iso(asValid(byMoment).options.exclude)).toEqual(["2024-03-11T02:30:00-04:00"]);
+    expect(iso(<yugaType.Yuga<"format">[]>(<object>asValid(byMoment).options.exclude))).toEqual([
+      "2024-03-11T02:30:00-04:00",
+    ]);
   });
 
   it("should write moved rules and read them back", () => {
@@ -5850,7 +5852,13 @@ describe("strict", () => {
   const floating = "DTSTART:20240101T090000";
   const day = "DTSTART;VALUE=DATE:20240101";
   const rows: [name: string, text: string, strict: boolean, lenient: boolean, rfc?: true][] = [
-    ["date UNTIL, date-time DTSTART", `${start}\nRRULE:FREQ=DAILY;UNTIL=20240110`, true, true, true],
+    [
+      "date UNTIL, date-time DTSTART",
+      `${start}\nRRULE:FREQ=DAILY;UNTIL=20240110`,
+      true,
+      true,
+      true,
+    ],
     ["date UNTIL, date DTSTART", `${day}\nRRULE:FREQ=DAILY;UNTIL=20240110`, true, true],
     [
       "date-time UNTIL, date DTSTART",
@@ -9735,9 +9743,11 @@ describe("reading an iCalendar event", () => {
         )
       );
 
-      expect(rule.options.exclude.map((date) => date.diff(rule.options.start, "minute"))).toEqual([
-        3, 500_000,
-      ]);
+      expect(
+        (<yugaType.Yuga<"diff">[]>(<object>rule.options.exclude)).map((date) =>
+          date.diff(rule.options.start, "minute")
+        )
+      ).toEqual([3, 500_000]);
     }
 
     const many = [vevent(`DTSTART:${minuteStamp(0)}`, "RRULE:FREQ=MINUTELY;COUNT=20000")];
@@ -10789,7 +10799,7 @@ const changedRules = (cases: number) => {
       // NOTE: A length alone whose occurrence the pattern lost falls when its moment is another's.
       const claimed = new Set(
         [
-          ...rule.options.exclude,
+          ...(<yugaType.Yuga[]>(<object>rule.options.exclude)),
           ...rule.options.dates,
           ...rule.options.overrides.flatMap(({ date, start: to }) => [date, to]),
         ].map(epoch)
@@ -10803,7 +10813,7 @@ const changedRules = (cases: number) => {
         fail(`lost ${duration} of ${date.toISOString()}`);
       }
 
-      const out = new Set(rule.options.exclude.map(epoch));
+      const out = new Set((<yugaType.Yuga[]>(<object>rule.options.exclude)).map(epoch));
 
       for (const { date, start: to } of rule.options.overrides) {
         if (epoch(date) === epoch(to) && out.has(epoch(date))) {
@@ -12089,10 +12099,7 @@ describe("exclusions of whole days and intervals", () => {
   it("options give days back as days, and read back the same through JSON", () => {
     const holiday = ranged.interval("2027-03-12", "2027-03-14");
     const plainly = ranged.plainDate.interval("2027-03-15", "2027-03-16");
-    const rule = ruleOf(
-      { ...daily, count: 10, exclude: ["2027-03-10", holiday, plainly] },
-      start
-    );
+    const rule = ruleOf({ ...daily, count: 10, exclude: ["2027-03-10", holiday, plainly] }, start);
     const stored = <object>JSON.parse(JSON.stringify(rule.options));
 
     expect(rule.options.exclude[0]).toBe("2027-03-10");

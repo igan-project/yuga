@@ -835,9 +835,6 @@ declare module "yugajs" {
 type PlainIntervals = true;
 declare module "yugajs" {
     namespace yuga {
-        export interface RecurrenceSkipped {
-            interval: yuga$1.Interval | yuga$1.PlainDateInterval | yuga$1.PlainDateTimeInterval;
-        }
         export interface RecurrenceExclusions<Ids extends string = never> {
             interval: "interval" extends Ids ? yuga$1.Interval<Ids> | yuga$1.Interval | yuga$1.Interval.Invalid | ("plain" extends Ids ? yuga$1.PlainDateInterval<Ids> | yuga$1.PlainDateTimeInterval<Ids> | yuga$1.PlainDateInterval | yuga$1.PlainDateTimeInterval | yuga$1.PlainDateInterval.Invalid | yuga$1.PlainDateTimeInterval.Invalid : never) : never;
         }
@@ -1580,8 +1577,6 @@ declare module "yugajs" {
         export interface RecurrenceExclusions<Ids extends string = never> {
         }
         export type RecurrenceExclusion<Ids extends string = never> = RecurrenceExclusions<Ids>[keyof RecurrenceExclusions<Ids>];
-        export interface RecurrenceSkipped {
-        }
         export interface RecurrenceHumanizeOptions {
             start?: boolean | undefined;
             zone?: boolean | undefined;
@@ -1674,7 +1669,7 @@ declare module "yugajs" {
             readonly byPosition: readonly number[] | null;
             readonly weekStart: RecurrenceWeekday;
             readonly dates: readonly RecurrenceValues<Ids>[K][];
-            readonly exclude: readonly (RecurrenceValues<Ids>[K] | RecurrenceSkipped[keyof RecurrenceSkipped])[];
+            readonly exclude: readonly (RecurrenceValues<Ids>[K] | RecurrenceExclusion<Ids> | string)[];
             readonly overrides: readonly RecurrenceRuleOverride<Ids, K>[];
             readonly includeStart: boolean;
             readonly allDay: boolean;
@@ -1790,7 +1785,7 @@ declare module "yugajs" {
                 readonly start: RecurrenceAnyValue;
                 readonly until: RecurrenceAnyValue | null;
                 readonly dates: readonly RecurrenceAnyValue[];
-                readonly exclude: readonly (RecurrenceAnyValue | RecurrenceSkipped[keyof RecurrenceSkipped])[];
+                readonly exclude: readonly (RecurrenceAnyValue | RecurrenceExclusion<string> | string)[];
                 readonly overrides: readonly {
                     readonly date: RecurrenceAnyValue;
                     readonly start: RecurrenceAnyValue;
@@ -2493,7 +2488,7 @@ type Compiled = {
 };
 type Rule = yuga.RecurrenceMembers<Id$1> & {
     readonly options: yuga.RecurrenceRule<Id$1>;
-    readonly $i: yuga.RecurrenceRule<Id$1>;
+    readonly $i: Omit<yuga.RecurrenceRule<Id$1>, "exclude">;
     $u: [
         number,
         number
@@ -2546,7 +2541,9 @@ type Conflict = yuga.RecurrenceConflict<Id>;
 interface Recurrence extends Rule {
     $k: "date" | "date-time" | undefined;
     $z(zone: string): Recurrence;
-    $flat(): Recurrence | null;
+    $sk(): {
+        $e: number;
+    }[];
     $out(date: yuga.Yuga<Id>): yuga.Yuga<Id>;
     timeZoneId: string;
     conflicts(other: yuga.AnyRecurrence): Conflict;
