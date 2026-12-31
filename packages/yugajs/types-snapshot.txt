@@ -2244,6 +2244,10 @@ type Compiled = {
     locale: string;
     start: number;
     until: number;
+    clocks: [
+        first: number,
+        last: number
+    ] | undefined;
     count: number | null;
     year: number;
     month: number;
