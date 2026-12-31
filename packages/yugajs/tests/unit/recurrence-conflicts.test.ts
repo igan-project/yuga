@@ -3733,3 +3733,42 @@ describe("conflicts of rules with overrides", () => {
     checkRatio(pair(10_000), pair(1000), 30);
   });
 });
+
+describe("conflicts of a date rule with overrides, read in the other rule's zone", () => {
+  it.each(["Pacific/Kiritimati", "Etc/GMT+12", "Pacific/Apia"])(
+    "should reach the moved day and its own length in %s",
+    (zone) => {
+      const days = yuga.recurrence(
+        {
+          frequency: "weekly",
+          count: 3,
+          overrides: [
+            { date: "2024-05-08", start: "2024-05-10", duration: { days: 2 } },
+          ],
+        },
+        yuga.plainDate("2024-05-01")
+      );
+      const timed = (start: string) =>
+        yuga.recurrence(
+          { frequency: "daily", count: 1, duration: "PT1H" },
+          yuga.tz(start, zone)
+        );
+
+      for (const [start, conflict] of [
+        ["2024-05-08 12:00", false],
+        ["2024-05-10 00:00", true],
+        ["2024-05-11 23:00", true],
+        ["2024-05-12 00:00", false],
+        ["2024-05-15 12:00", true],
+      ] as const) {
+        const other = timed(start);
+
+        expect([start, days.conflicts(other).conflict]).toEqual([start, conflict]);
+        expect([start, other.conflicts(days).conflict]).toEqual([start, conflict]);
+        expect([start, days.conflicts([other])[0]!.conflict]).toEqual([start, conflict]);
+      }
+
+      expect(yuga.recurrence.conflicts([days, timed("2024-05-11 23:00")])).toHaveLength(1);
+    }
+  );
+});

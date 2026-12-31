@@ -1534,7 +1534,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
      */
     const ownRule = (rule: yugaType.AnyRecurrence): Recurrence | yugaType.AnyRecurrence => {
       return typeof rule === "object" && rule && !isOwn(rule) && "$s" in rule
-        ? new Recurrence((<Recurrence>rule).$i, undefined, (<Recurrence>rule).$s)
+        ? new Recurrence((<Recurrence>rule).options, undefined, (<Recurrence>rule).$s)
         : rule;
     };
 

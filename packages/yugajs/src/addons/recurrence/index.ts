@@ -3025,7 +3025,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           this.$a = this.$u ?? (options.allDay ? [1, 0] : null);
           if (changes.length || periods.length) {
             // NOTE: A rule of its own, what this one reads is cached on the object.
-            const edited = changedBy(new Recurrence(options), changes, periods);
+            // NOTE: A plain start again, so the rule keeps its kind.
+            const own = kind ? { ...options, start: wrap(kind, options.start) } : options;
+            const edited = changedBy(new Recurrence(own), changes, periods);
 
             this.$i = edited.$i;
             this.$k = edited.$k;
@@ -6223,7 +6225,14 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const move = (date: yugaType.Yuga<Id>) => to(date, keep);
       // NOTE: The pattern in the new zone.
       const pattern = new Recurrence(
-        { ...recurrence.$i, ...changed, exclude: [], overrides: [] },
+        {
+          ...recurrence.$i,
+          // NOTE: A date rule given a zone (`$z`) has days there.
+          ...(recurrence.$k === "date" && <object>{ allDay: false, $day: true }),
+          ...changed,
+          exclude: [],
+          overrides: [],
+        },
         undefined,
         recurrence.$s
       );

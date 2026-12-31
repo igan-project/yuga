@@ -11193,3 +11193,214 @@ describe("why a rule is invalid", () => {
     expect(why(build())).toBe(reason);
   });
 });
+
+describe("Rules without a time zone, their kinds", () => {
+  const texts = (rule: { all: () => readonly unknown[] }) => rule.all().map(String);
+  const lines = (...own: string[]) => own.join("\r\n");
+  // NOTE: One event of a calendar file that repeats, and the events that change it.
+  const calendar = (...events: string[][]) =>
+    lines(
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      ...events.flatMap((event) => ["BEGIN:VEVENT", "UID:sample", ...event, "END:VEVENT"]),
+      "END:VCALENDAR"
+    );
+  const readsBack = (rule: ReturnType<typeof yuga.recurrence>) => {
+    const again = yuga.recurrence(rule.toString());
+
+    expect(again.reason).toBe(null);
+    expect(again.kind).toBe(rule.kind);
+    expect(texts(again)).toEqual(texts(rule));
+    expect(again.toString()).toBe(rule.toString());
+  };
+
+  it("takes the kind from the start and allDay", () => {
+    const daily = { frequency: "daily", count: 2 } as const;
+    const moment = yuga.tz("2024-05-10 23:30", "Pacific/Kiritimati");
+
+    expect(yuga.recurrence(daily, moment).kind).toBe("zoned");
+    expect(yuga.recurrence(daily, yuga.plainDate("2024-05-10")).kind).toBe("date");
+    expect(yuga.recurrence(daily, yuga.plainDateTime("2024-05-10 23:30")).kind).toBe("date-time");
+    // NOTE: The date the start shows in its own zone, not the one of the moment elsewhere.
+    expect(texts(yuga.recurrence({ ...daily, allDay: true }, moment))).toEqual([
+      "2024-05-10",
+      "2024-05-11",
+    ]);
+    expect(
+      yuga.recurrence({ ...daily, allDay: true }, yuga.plainDateTime("2024-05-10 23:30")).kind
+    ).toBe("date");
+  });
+
+  it.each([
+    [
+      "Google Calendar, an all-day series with a moved and a cancelled day",
+      calendar(
+        [
+          "DTSTART;VALUE=DATE:20240510",
+          "DTEND;VALUE=DATE:20240511",
+          "RRULE:FREQ=WEEKLY;COUNT=4;BYDAY=FR",
+          "EXDATE;VALUE=DATE:20240517",
+          "DTSTAMP:20240501T000000Z",
+          "STATUS:CONFIRMED",
+          "TRANSP:TRANSPARENT",
+        ],
+        [
+          "DTSTART;VALUE=DATE:20240525",
+          "DTEND;VALUE=DATE:20240526",
+          "RECURRENCE-ID;VALUE=DATE:20240524",
+          "STATUS:CONFIRMED",
+        ]
+      ),
+      "date",
+      ["2024-05-10", "2024-05-25", "2024-05-31"],
+    ],
+    [
+      "Apple Calendar, a birthday",
+      calendar([
+        "DTSTART;VALUE=DATE:20240229",
+        "DTEND;VALUE=DATE:20240301",
+        "RRULE:FREQ=YEARLY;UNTIL=20320229",
+        "SUMMARY:Birthday",
+        "SEQUENCE:0",
+      ]),
+      "date",
+      ["2024-02-29", "2028-02-29", "2032-02-29"],
+    ],
+    [
+      "Apple Calendar, a floating reminder with a moved time",
+      calendar(
+        [
+          "DTSTART:20240510T073000",
+          "DTEND:20240510T080000",
+          "RRULE:FREQ=DAILY;COUNT=3",
+          "SEQUENCE:0",
+        ],
+        ["DTSTART:20240511T090000", "DTEND:20240511T093000", "RECURRENCE-ID:20240511T073000"]
+      ),
+      "date-time",
+      ["2024-05-10T07:30:00", "2024-05-11T09:00:00", "2024-05-12T07:30:00"],
+    ],
+    [
+      "Outlook, an all-day series",
+      calendar([
+        "DTSTART;VALUE=DATE:20240506",
+        "DTEND;VALUE=DATE:20240508",
+        "RRULE:FREQ=MONTHLY;UNTIL=20240806;BYDAY=MO;BYSETPOS=1;WKST=SU",
+        "X-MICROSOFT-CDO-ALLDAYEVENT:TRUE",
+        "X-MICROSOFT-CDO-BUSYSTATUS:FREE",
+        "PRIORITY:5",
+      ]),
+      "date",
+      ["2024-05-06", "2024-06-03", "2024-07-01", "2024-08-05"],
+    ],
+  ])("reads and writes back %s", (_name, text, kind, expected) => {
+    const rule = yuga.recurrence(text);
+
+    expect(rule.reason).toBe(null);
+    expect(rule.kind).toBe(kind);
+    expect(texts(rule)).toEqual(expected);
+    expect(rule.toString()).not.toMatch(/TZID|\dZ|X-YUGA/);
+    readsBack(rule);
+  });
+
+  it.each([
+    lines(
+      "DTSTART;VALUE=DATE:20240510",
+      "RRULE:FREQ=DAILY;UNTIL=20240512",
+      "RDATE;VALUE=DATE:20240601",
+      "EXDATE;VALUE=DATE:20240511"
+    ),
+    lines(
+      "DTSTART:20240510T093000",
+      "RRULE:FREQ=DAILY;UNTIL=20240512T093000",
+      "RDATE:20240601T100000",
+      "EXDATE:20240511T093000"
+    ),
+  ])("writes floating text as it was read", (text) => {
+    expect(yuga.recurrence(text).toString()).toBe(text.replaceAll("\r\n", "\n"));
+  });
+
+  it.each([yuga.plainDate("2024-05-10"), yuga.plainDateTime("2024-05-10 09:30")])(
+    "keeps overrides with their own start and length in the text, from %s",
+    (start) => {
+      const rule = yuga.recurrence(
+        {
+          frequency: "daily",
+          count: 5,
+          dates: ["2024-05-20 09:30"],
+          exclude: ["2024-05-11 09:30"],
+          overrides: [
+            { date: "2024-05-12 09:30", start: "2024-05-18 09:30", duration: { days: 2 } },
+          ],
+        },
+        start
+      );
+
+      expect(rule.all().map((date) => String(date).slice(0, 10))).toEqual([
+        "2024-05-10",
+        "2024-05-13",
+        "2024-05-14",
+        "2024-05-18",
+        "2024-05-20",
+      ]);
+      readsBack(rule);
+      expect(String(yuga.recurrence(rule.toString()).duration("2024-05-18 09:30"))).toBe("P2D");
+      expect(rule.count).toBe(5);
+    }
+  );
+
+  // NOTE: Zones at both ends of the offsets, and a day Samoa skipped (2011-12-30).
+  it.each(["Pacific/Kiritimati", "Etc/GMT+12", "Pacific/Apia", "Asia/Kathmandu"])(
+    "gives the same dates with %s as the default zone",
+    (zone) => {
+      const own = yuga.tz.default(zone);
+      const rule = own.recurrence(
+        { frequency: "daily", count: 4 },
+        own.plainDate("2011-12-28")
+      );
+      const from = Temporal.PlainDate.from("2011-12-28");
+      const expected = [0, 1, 2, 3].map((days) => from.add({ days }).toString());
+
+      expect(texts(rule)).toEqual(expected);
+      expect(rule.toString()).toBe("DTSTART;VALUE=DATE:20111228\nRRULE:FREQ=DAILY;COUNT=4");
+      expect(String(rule.next("2011-12-29"))).toBe("2011-12-30");
+      expect(rule.contains(Temporal.PlainDate.from("2011-12-30"))).toBe(true);
+    }
+  );
+
+  it.each(["Pacific/Apia", "Pacific/Kiritimati", "America/Havana", "Australia/Lord_Howe"])(
+    "moves a floating rule to %s at its clock times",
+    (zone) => {
+      for (const start of ["2011-12-28T09:30", "2024-03-09T00:30", "2024-10-05T02:15"]) {
+        const floating = yuga.recurrence(
+          { frequency: "daily", count: 4 },
+          yuga.plainDateTime(start)
+        );
+        const moved = floating.tz(zone);
+        const direct = yuga.recurrence({ frequency: "daily", count: 4 }, yuga.tz(start, zone));
+        const list = (rule: typeof moved) =>
+          rule.isValid() && rule.kind === "zoned" ? rule.all().map((date) => date.valueOf()) : null;
+
+        expect(moved.kind).toBe("zoned");
+        expect(list(moved)).toEqual(list(direct));
+      }
+    }
+  );
+
+  it("agrees with rrule-temporal on the clock times of floating text", () => {
+    for (const rrule of [
+      "FREQ=DAILY;COUNT=40",
+      "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,SU;COUNT=20",
+      "FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=14",
+      "FREQ=HOURLY;INTERVAL=7;COUNT=30",
+    ]) {
+      const oracle = new RRuleTemporal({
+        rruleString: `DTSTART;TZID=UTC:20240229T233000\nRRULE:${rrule}`,
+      });
+
+      expect(texts(yuga.recurrence(`DTSTART:20240229T233000\nRRULE:${rrule}`))).toEqual(
+        oracle.all().map((date) => date.toPlainDateTime().toString())
+      );
+    }
+  });
+});
