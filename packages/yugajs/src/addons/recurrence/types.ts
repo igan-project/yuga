@@ -16,6 +16,7 @@ export type Compiled = {
   locale: string;
   start: number;
   until: number;
+  clocks: [first: number, last: number] | undefined;
   count: number | null;
   // NOTE: The start's year, month, day (since the Unix Epoch), the first day of its week and its
   // period in a frequency faster than daily (hours, minutes or seconds since the Unix Epoch).

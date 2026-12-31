@@ -3877,3 +3877,56 @@ describe("a rule of date-times against a zoned rule", () => {
     }
   });
 });
+
+describe("until of a rule without a zone, at a clock the other rule's zone skips", () => {
+  const rule = (options: object) =>
+    yuga.recurrence({
+      byMinute: [5, 20],
+      until: "2024-03-10T02:30",
+      duration: "PT5M",
+      start: yuga.plainDateTime("2024-03-10T02:20"),
+      ...(<{ frequency: "hourly" }>options),
+    });
+  const at = (wall: string) =>
+    yuga.recurrence(
+      { frequency: "daily", count: 1, duration: "PT5M" },
+      yuga.tz(wall, "America/New_York")
+    );
+
+  it("should compare until with the rule's own clock", () => {
+    for (const options of [{ frequency: "hourly" }, { frequency: "daily", byHour: [2, 3] }]) {
+      const own = rule(options);
+
+      expect(at("2024-03-10 03:05").conflicts(own).conflict).toBe(false);
+      expect(own.conflicts(at("2024-03-10 03:05")).conflict).toBe(false);
+      // NOTE: 02:20 is skipped there, it is at 03:20.
+      expect(at("2024-03-10 03:20").conflicts(own).conflict).toBe(true);
+      expect(own.conflicts(at("2024-03-10 03:20")).conflict).toBe(true);
+    }
+  });
+
+  it("should keep until in a repeated hour and outside a gap", () => {
+    for (const [day, hour] of [
+      ["2024-11-03", "01"],
+      ["2024-05-14", "09"],
+    ]) {
+      const own = yuga.recurrence({
+        frequency: "hourly",
+        byMinute: [5, 20, 35],
+        until: `${day}T${hour}:20`,
+        duration: "PT5M",
+        start: yuga.plainDateTime(`${day}T${hour}:05`),
+      });
+
+      for (const [minute, hit] of [
+        ["20", true],
+        ["35", false],
+      ] as const) {
+        const other = at(`${day} ${hour}:${minute}`);
+
+        expect(other.conflicts(own).conflict).toBe(hit);
+        expect(own.conflicts(other).conflict).toBe(hit);
+      }
+    }
+  });
+});
