@@ -1,6 +1,8 @@
 // cspell:ignore Hhmsk гараг
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { offsetMinutes, shortUnit, toNumber, wallEpoch } from "../../internal.js";
+import { timeOptions } from "../../shared/time-options.js";
+import { getPlainInterval } from "../../shared/plain-interval.js";
 import type { Disambiguation } from "../disambiguation/index.js";
 import type { RelativeTimeOptions } from "../../shared/relative-words.js";
 import type { PlainDateMarks, PlainMarks } from "../../shared/plain-marks.js";
@@ -208,6 +210,44 @@ declare module "yugajs" {
     }
 
     /**
+     * The business days of a plain value (`yugajs/addons/business-days`), as a date's. A holiday
+     * may be a plain date. A function of `holidays` is given a date in UTC with the value's
+     * fields.
+     */
+    export interface PlainBusinessDays<Self, Other, Unit, Invalid> {
+      isBusinessDay(): boolean;
+      isHoliday(): boolean;
+      /**
+       * As a date's `businessAdd`, a date and time keeps its time.
+       */
+      businessAdd<N extends number>(n: yuga.Literal<N>, unit?: Unit): Self;
+      businessAdd(n: number, unit?: Unit): OrInvalid<Self, Invalid>;
+      businessSubtract<N extends number>(n: yuga.Literal<N>, unit?: Unit): Self;
+      businessSubtract(n: number, unit?: Unit): OrInvalid<Self, Invalid>;
+      nextBusinessDay(): Self;
+      previousBusinessDay(): Self;
+      /**
+       * As a date's `businessDiff`, from `other` to this value.
+       */
+      businessDiff(other: Other, float?: boolean): number;
+      readonly businessDaysIntoMonth: number;
+      monthBusinessDays(): Self[];
+      monthBusinessWeeks(): Self[][];
+    }
+
+    /**
+     * The calendar of a plain value (`yugajs/addons/chronology`).
+     */
+    export interface PlainCalendar<Self> {
+      readonly monthCode: string;
+      /**
+       * The same date in another calendar, Temporal's `withCalendar`. As a date's, an unknown one
+       * is ignored.
+       */
+      chronology(id: yuga.Chronology): Self;
+    }
+
+    /**
      * What a `PlainDate` compares with: another one, or input that is read as one.
      */
     export type PlainDateInput<Ids extends string = never> =
@@ -319,7 +359,10 @@ declare module "yugajs" {
             Ids
           >
         : object) &
-      ("chronology" extends Ids ? { readonly monthCode: string } : object);
+      ("businessDays" extends Ids
+        ? PlainBusinessDays<PlainDate<Ids>, PlainDateInput<Ids>, PlainDateUnit, PlainDate.Invalid>
+        : object) &
+      ("chronology" extends Ids ? PlainCalendar<PlainDate<Ids>> : object);
 
     export namespace PlainDate {
       export type Reason = "unreadable" | "out-of-range" | "unknown-calendar";
@@ -380,7 +423,15 @@ declare module "yugajs" {
             Ids
           >
         : object) &
-      ("chronology" extends Ids ? { readonly monthCode: string } : object);
+      ("businessDays" extends Ids
+        ? PlainBusinessDays<
+            PlainDateTime<Ids>,
+            PlainDateTimeInput<Ids>,
+            yuga.Unit,
+            PlainDateTime.Invalid
+          >
+        : object) &
+      ("chronology" extends Ids ? PlainCalendar<PlainDateTime<Ids>> : object);
 
     export namespace PlainDateTime {
       export type Reason = "unreadable" | "out-of-range" | "unknown-calendar";
@@ -466,6 +517,7 @@ const dateUnits: Record<string, number> = { y: 365, q: 90, M: 30, w: 7, d: 1 };
 
 // NOTE: What a value forwards to its instance, by the addon that adds it.
 const getters = [
+  "businessDaysIntoMonth",
   "year",
   "month",
   "day",
@@ -498,15 +550,6 @@ const fieldOptions = [
   "dateStyle",
   "timeStyle",
 ];
-const timeOptions = [
-  "dayPeriod",
-  "hour",
-  "minute",
-  "second",
-  "fractionalSecondDigits",
-  "hour12",
-  "hourCycle",
-];
 
 type Kind = "date" | "date-time";
 
@@ -517,6 +560,9 @@ interface Plain {
   readonly $plain: Kind;
   readonly $u: Dated;
 }
+
+// NOTE: What the business days give: a count, a flag, a value or a list of them.
+type Answer = object | number | boolean;
 
 // NOTE: What is read: what `yuga()` reads, plain values, parts and `Temporal`'s plain types.
 type Source =
@@ -1077,6 +1123,41 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
       methods["from"] = relative((of) => of.from);
       methods["to"] = relative((of) => of.to);
 
+      // NOTE: The business days of `businessDays`, its own methods on the instance.
+      for (const name of [
+        "isBusinessDay",
+        "isHoliday",
+        "businessAdd",
+        "businessSubtract",
+        "nextBusinessDay",
+        "previousBusinessDay",
+        "businessDiff",
+        "monthBusinessDays",
+        "monthBusinessWeeks",
+      ]) {
+        methods[name] = function (this: PlainValue, ...args: Source[]): Answer {
+          const wrap = (result: Answer): Answer =>
+            Array.isArray(result)
+              ? result.map(wrap)
+              : typeof result === "object"
+                ? new (isDate ? PlainDate : PlainDateTime)(<yuga.Yuga>result)
+                : result;
+
+          if (name === "businessDiff") args = [this.$other(args[0]), ...args.slice(1)];
+          // NOTE: A date has no time to move by.
+          else if (isDate && isTimeUnit(<yuga.Unit>args[1])) args = [NaN];
+
+          return wrap(call<Answer>(this.$u, name, ...args));
+        };
+      }
+
+      // NOTE: As a date's, an unknown calendar is ignored.
+      methods["chronology"] = function (this: PlainValue, id: string): PlainValue {
+        const u = inCalendar(this.$u, id);
+
+        return u.$v ? new (isDate ? PlainDate : PlainDateTime)(u) : this;
+      };
+
       for (const [name, method] of Object.entries(methods)) {
         Object.defineProperty(prototype, name, {
           configurable: true,
@@ -1108,5 +1189,13 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
 
     members["plainDate"] = (value) => new PlainDate(read(value));
     members["plainDateTime"] = (value) => new PlainDateTime(read(value));
+
+    // NOTE: Plain intervals, when the factory has `interval` too: now, or when `interval` is
+    // installed after this (it calls `$pi`). See `shared/plain-interval.ts`.
+    const intervals = <{ interval?: object; $pi?: () => void }>(<object>factory);
+    const plainIntervals = (): void => getPlainInterval()?.(factory);
+
+    if (intervals.interval) plainIntervals();
+    else intervals.$pi = plainIntervals;
   }
 );

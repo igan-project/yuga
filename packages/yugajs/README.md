@@ -121,6 +121,24 @@ day.toLocaleString("de", { dateStyle: "long" }); // "5. Mai 2024"
 day.from("2024-05-04"); // "tomorrow"
 ```
 
+With `interval` too, a range of days or of date and times is an interval. It excludes its end, as every interval does, and `{ start, last }` makes one from its last day. `format` and `formatRange` name the first and the last day in it:
+
+```ts
+const ranged = base.with(plain, interval);
+const holiday = ranged.interval({ start: ranged.plainDate("2024-05-01"), last: "2024-05-05" });
+const stay = ranged.plainDate.interval("2024-05-01", "2024-05-05");
+
+if (!holiday.isValid() || !stay.isValid()) throw new Error("not a range");
+
+holiday.count("day"); // 5
+holiday.toString(); // "2024-05-01/2024-05-06"
+stay.count("day"); // 4
+stay.formatRange(); // "May 1 – 4, 2024"
+stay.in("Asia/Tokyo").toString(); // an ordinary interval, from midnight to midnight
+```
+
+`yuga.plainDate.interval(…)` and `yuga.plainDateTime.interval(…)` read all they are given as plain, their own `toString` too. Mixing a plain value and a date of `yuga()`, a date and a date and time, or counting a date interval in hours is a type error. A recurrence rule without a time zone has `intervals()` of them, `merge` and `xor` take lists of them. With `business-days` a plain value has `businessAdd` and the rest (holidays may be plain dates), and with `chronology` it has `chronology("hebrew")` and other calendars.
+
 ## Times that happen twice, or not at all
 
 Clocks that spring forward skip a time, clocks that fall back repeat one. Reading takes `Temporal`'s `"compatible"` choice: a skipped time moves forward, a repeated one is the earlier. `yugajs/addons/disambiguation` adds the choice to the options: `"compatible"`, `"earlier"`, `"later"` or `"reject"`, which gives an invalid date whose `reason` is `"skipped-time"` or `"repeated-time"`.
