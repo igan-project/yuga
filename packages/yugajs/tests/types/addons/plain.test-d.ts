@@ -1,6 +1,8 @@
 import { expectTypeOf, test } from "vitest";
 import { yuga, type yuga as yugaType } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
+import { calendar } from "yugajs/addons/calendar";
+import { customParseFormat } from "yugajs/addons/custom-parse-format";
 import { chronology } from "yugajs/addons/chronology";
 import { diff } from "yugajs/addons/diff";
 import { disambiguation } from "yugajs/addons/disambiguation";
@@ -416,4 +418,33 @@ test("the methods of the other addons are there with their addon", () => {
   bare.plainDate("2024-01-01").isToday();
   expectTypeOf(date).toExtend<yugaType.PlainDate>();
   expectTypeOf(date).toExtend<yugaType.PlainDate<"plain">>();
+});
+
+test("types reading with a format, calendar, floor, median and preciseDiff", () => {
+  const make = yuga.with(plain, calendar, customParseFormat, round, minMax, preciseDiff);
+  const date = make.plainDate("2024-05-10").or(null)!;
+  const time = make.plainDateTime("2024-05-10T10:00").or(null)!;
+
+  expectTypeOf(make.plainDate("10/05/2024", "DD/MM/YYYY")).toEqualTypeOf(make.plainDate(""));
+  make.plainDate("10/05/2024", ["DD/MM/YYYY"], "fr", true);
+  make.plainDateTime("10/05/2024", "DD/MM/YYYY", true);
+  expectTypeOf(date.calendar()).toEqualTypeOf<string>();
+  date.calendar(date, { sameDay: "[Today]", nextDay: (today) => today.toString() });
+  date.calendar("2024-05-10", {
+    sameDay() {
+      return String(this.day);
+    },
+  });
+  // @ts-expect-error a date's reference is no number
+  date.calendar(1);
+  time.calendar(time);
+  expectTypeOf(time.floor("hour")).toEqualTypeOf(time);
+  time.ceil(15, "minute");
+  // @ts-expect-error a date has no floor
+  date.floor("day");
+  expectTypeOf(make.median(date, date)).toEqualTypeOf<typeof date | null>();
+  expectTypeOf(make.preciseDiff(date, date)).toEqualTypeOf<string>();
+
+  // @ts-expect-error without the addon there is no format
+  yuga.with(plain).plainDate("10/05/2024", "DD/MM/YYYY");
 });

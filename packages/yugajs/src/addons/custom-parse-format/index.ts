@@ -559,6 +559,12 @@ const fromMatch = (
     }
   }
 
+  // NOTE: The wall clock now of a plain value being read (`yugajs/addons/plain`): a timestamp or a
+  // `Z` is a moment, no wall clock, and an offset is ignored.
+  const { $wall } = <{ $wall?: number | undefined }>(<object>$);
+  const isPlain = $wall !== undefined;
+
+  if (isPlain && (stamp !== undefined || written === "Z")) return NaN;
   if (stamp !== undefined) return stamp;
 
   const [year, month, date] = wall;
@@ -568,7 +574,7 @@ const fromMatch = (
   const now =
     year === undefined
       ? ((today) => [today.year, today.month - 1, today.day])(
-          create(Date.now(), timeZone, undefined, $.calendar.chronology?.(config))
+          create($wall ?? Date.now(), timeZone, undefined, $.calendar.chronology?.(config))
         )
       : [];
   const values = [
@@ -593,7 +599,7 @@ const fromMatch = (
   const toEpoch = (zone: string | undefined) =>
     $.calendar.fromWall?.(config, values, zone) ?? $.fromWall(values, zone);
 
-  return offset === undefined ? toEpoch(timeZone) : toEpoch("UTC") - offset * 6e4;
+  return offset === undefined || isPlain ? toEpoch(timeZone) : toEpoch("UTC") - offset * 6e4;
 };
 
 /**

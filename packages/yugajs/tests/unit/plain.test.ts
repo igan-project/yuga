@@ -1,5 +1,8 @@
 // cspell:ignore Kiritimati söndag Nhật tháng ONEDAY гараг tagoj
 import { bounds } from "@/addons/bounds/index.js";
+import { calendar as calendarAddon } from "@/addons/calendar/index.js";
+import { customParseFormat } from "@/addons/custom-parse-format/index.js";
+import { parseFormat } from "@/addons/parse-format/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import {
   customChronology,
@@ -1504,5 +1507,279 @@ describe("the methods of the other addons", () => {
         false
       );
     }
+  });
+});
+
+describe("calendar() of plain values", () => {
+  const factories = [core.with(plain, calendarAddon), core.with(calendarAddon, plain)];
+  const ordinary = core.with(calendarAddon, localizedFormat);
+  const today = "2024-05-15";
+  const offsets = [-20, -7, -6, -2, -1, 0, 1, 2, 6, 7, 20];
+  const dayAt = (days: number) => Temporal.PlainDate.from(today).add({ days }).toString();
+
+  it("says a date without a time", () => {
+    for (const make of factories) {
+      const texts = offsets.map((days) => make.plainDate(dayAt(days)).or(null)!.calendar(today));
+
+      expect(texts).toStrictEqual([
+        "04/25/2024",
+        "05/08/2024",
+        "Last Thursday",
+        "Last Monday",
+        "Yesterday",
+        "Today",
+        "Tomorrow",
+        "Friday",
+        "Tuesday",
+        "05/22/2024",
+        "06/04/2024",
+      ]);
+    }
+  });
+
+  it.each(["he", "ar", "ja", "zh", "de", "fr", "pt", "en-GB", "ru", "ko"])(
+    "says an ordinary date's text without its time in %s",
+    (tag) => {
+      for (const make of factories) {
+        for (const days of offsets) {
+          const value = make.plainDate(dayAt(days)).or(null)!.locale(tag);
+          const same = ordinary
+            .utc(dayAt(days) + "T10:00")
+            .or(null)!
+            .locale(tag);
+          const full = same.calendar(today);
+
+          expect(value.calendar(today)).toBe(
+            Math.abs(days + 0.5) > 6.5 ? full : full.replace(` ${same.format("LT")}`, "")
+          );
+        }
+      }
+    }
+  );
+
+  it("says a date-time as an ordinary date, in any system time zone", () => {
+    for (const zone of ["America/New_York", "Pacific/Apia"]) {
+      if (isNode) useSystemZone(zone);
+
+      for (const make of factories) {
+        for (const days of offsets) {
+          const text = dayAt(days) + "T02:30";
+          const value = make.plainDateTime(text).or(null)!;
+
+          expect(value.calendar(today + "T23:00")).toBe(
+            ordinary
+              .utc(text)
+              .or(null)!
+              .calendar(ordinary.utc(today + "T23:00").or(null)!)
+          );
+          expect(value.locale("de").calendar(today + "T00:00")).toBe(
+            ordinary.utc(text).or(null)!.locale("de").calendar(ordinary.utc(today).or(null)!)
+          );
+        }
+      }
+    }
+  });
+
+  it("compares with today in the system's time zone without a reference", () => {
+    vi.useFakeTimers({ now: Date.UTC(2024, 4, 15, 23) });
+
+    for (const [zone, day] of <const>[
+      ["America/New_York", "2024-05-15"],
+      ["Pacific/Apia", "2024-05-16"],
+    ]) {
+      if (!isNode) break;
+      useSystemZone(zone);
+
+      for (const make of factories) {
+        expect(make.plainDate(day).or(null)!.calendar()).toBe("Today");
+        expect(
+          make
+            .plainDateTime(day + "T09:00")
+            .or(null)!
+            .calendar()
+        ).toBe("Today at 9:00 AM");
+      }
+    }
+
+    vi.useRealTimers();
+  });
+
+  it("uses given formats, with plain values in functions", () => {
+    const make = factories[0]!;
+    const value = make.plainDate("2024-05-16").or(null)!;
+    const seen: string[] = [];
+
+    expect(value.calendar(today, { nextDay: "[Due] dddd h:mm" })).toBe("Due Thursday h:mm");
+    expect(
+      value.calendar(today, {
+        nextDay(now) {
+          seen.push(this.toString(), now.$plain!);
+          return "soon";
+        },
+      })
+    ).toBe("soon");
+    expect(seen).toStrictEqual(["2024-05-16", "date"]);
+    expect(value.calendar(today, {})).toBe("Tomorrow");
+  });
+
+  it("leaves out a locale's formats with a time for a date", () => {
+    for (const make of factories) {
+      // NOTE: Not a literal in the call: `calendar` is the type of an addon `define` doesn't name.
+      const own = {
+        months: make.en.months,
+        weekdays: make.en.weekdays,
+        calendar: { nextDay: "[Demain à] H:mm", sameDay: "[Ce jour]" },
+      };
+
+      make.define({ locales: { "x-plaincal": own } });
+
+      const at = (text: string) => make.plainDate(text).or(null)!.locale("x-plaincal");
+
+      expect(at("2024-05-16").calendar(today)).toBe("Tomorrow");
+      expect(at(today).calendar(today)).toBe("Ce jour");
+      expect(
+        make
+          .plainDateTime("2024-05-16T08:00")
+          .or(null)!
+          .locale("x-plaincal")
+          .calendar(today + "T00:00")
+      ).toBe("Demain à 8:00");
+    }
+  });
+
+  it("answers invalid values and wrong kinds as an ordinary date", () => {
+    for (const make of factories) {
+      expect((make.plainDate("x") as never as { calendar(): string }).calendar()).toBe(
+        "Invalid Date"
+      );
+      expect(make.plainDate(today).or(null)!.calendar("x")).toBe("05/15/2024");
+      expect(
+        make
+          .plainDate(today)
+          .or(null)!
+          .calendar(make(today) as never)
+      ).toBe("05/15/2024");
+    }
+  });
+});
+
+describe("reading a plain value with a format", () => {
+  const factories = [
+    core.with(plain, customParseFormat, parseFormat, localizedFormat),
+    core.with(localizedFormat, parseFormat, customParseFormat, plain),
+  ];
+
+  it("reads the clock the text shows, in any system time zone", () => {
+    for (const zone of ["America/New_York", "Pacific/Apia"]) {
+      if (isNode) useSystemZone(zone);
+
+      for (const make of factories) {
+        expect(make.plainDate("15/03/2024", "DD/MM/YYYY").toString()).toBe("2024-03-15");
+        expect(make.plainDate("30/12/2011", "DD/MM/YYYY", true).toString()).toBe("2011-12-30");
+        expect(make.plainDate("30/12/2011 23:00", "DD/MM/YYYY HH:mm").toString()).toBe(
+          "2011-12-30"
+        );
+        expect(make.plainDateTime("10/03/2024 02:30", "DD/MM/YYYY HH:mm").toString()).toBe(
+          "2024-03-10T02:30:00"
+        );
+        expect(
+          make
+            .plainDateTime("2011-12-30 10:00:00.123456789", "YYYY-MM-DD HH:mm:ss.SSSSSSSSS")
+            .toString()
+        ).toBe("2011-12-30T10:00:00.123456789");
+        expect(make.plainDate("15 mars 2024", "D MMMM YYYY", "fr").toString()).toBe("2024-03-15");
+        expect(make.plainDate("15 mars 2024", "LL", "fr", true).toString()).toBe("2024-03-15");
+        expect(make.plainDate("2024-03-15", ["DD/MM/YYYY", "YYYY-MM-DD"], true).toString()).toBe(
+          "2024-03-15"
+        );
+        expect(make.plainDate("2024-3-15", "YYYY-MM-DD", true).isValid()).toBe(false);
+        expect(make.plainDate("31/31/x", "DD/MM/YYYY").isValid()).toBe(false);
+        expect(make.plainDate("2024-03-15", []).isValid()).toBe(false);
+
+        const format = make.parseFormat("04/03/2024", { preferredOrder: "DMY" })!;
+
+        expect(make.plainDate("04/03/2024", format).toString()).toBe("2024-03-04");
+      }
+    }
+  });
+
+  it("treats a zone in the text as ISO 8601 text does", () => {
+    if (isNode) useSystemZone("Pacific/Apia");
+
+    for (const make of factories) {
+      const template = "YYYY-MM-DD HH:mmZ";
+
+      expect(make.plainDateTime("2024-03-15 23:30+02:00", template).toString()).toBe(
+        "2024-03-15T23:30:00"
+      );
+      expect(make.plainDate("2024-03-15 23:30-0500", template).toString()).toBe("2024-03-15");
+      expect(make.plainDate("2024-03-15 10:00Z", template).isValid()).toBe(false);
+      expect(make.plainDate("2024-03-15 10:00Z", template, true).isValid()).toBe(false);
+      expect(make.plainDate("1710500000", "X").isValid()).toBe(false);
+      expect(make.plainDate("1710500000000", "x").isValid()).toBe(false);
+      expect(make.utc("1710500000", "X").isValid()).toBe(true);
+    }
+  });
+
+  it("fills a missing year from today in the system's time zone", () => {
+    vi.useFakeTimers({ now: Date.UTC(2024, 11, 31, 23) });
+
+    for (const [zone, year] of <const>[
+      ["America/New_York", "2024"],
+      ["Pacific/Apia", "2025"],
+    ]) {
+      if (!isNode) break;
+      useSystemZone(zone);
+
+      for (const make of factories) {
+        expect(make.plainDate("03-15", "MM-DD").toString()).toBe(year + "-03-15");
+        expect(make.utc("03-15", "MM-DD").or(null)!.year).toBe(2024);
+      }
+    }
+
+    vi.useRealTimers();
+  });
+
+  it("is unreadable without the customParseFormat addon, and takes map's index as no format", () => {
+    const bare = core.with(plain);
+
+    expect(
+      (bare.plainDate as (...args: string[]) => object)("15/03/2024", "DD/MM/YYYY")
+    ).toMatchObject({ reason: "unreadable" });
+
+    for (const make of factories) {
+      expect(["2024-03-15", "2024-03-16"].map(make.plainDate).map(String)).toStrictEqual([
+        "2024-03-15",
+        "2024-03-16",
+      ]);
+    }
+  });
+});
+
+describe("floor, ceil, median and preciseDiff of plain values", () => {
+  const make = core.with(plain, round, minMax, preciseDiff);
+
+  it("rounds a date-time as an ordinary date", () => {
+    const value = make.plainDateTime("2024-03-10T02:44:31").or(null)!;
+
+    expect(value.floor("hour").toString()).toBe("2024-03-10T02:00:00");
+    expect(value.ceil(15, "minute").toString()).toBe("2024-03-10T02:45:00");
+    expect((make.plainDate("2024-03-10") as never as { floor?: object }).floor).toBeUndefined();
+  });
+
+  it("takes the median of plain values", () => {
+    const dates = ["2024-03-03", "2024-01-01", "2024-02-02"].map(make.plainDate);
+
+    expect(String(make.median(dates as never))).toBe("2024-02-02");
+    expect(make.median([dates[0], make("2024-01-01")] as never)!.isValid()).toBe(false);
+    expect(make.median(dates[0] as never, make.plainDate("x") as never)!.isValid()).toBe(false);
+  });
+
+  it("writes the difference of two plain values", () => {
+    const a = make.plainDate("2024-01-01").or(null)!;
+    const b = make.plainDate("2025-03-04").or(null)!;
+
+    expect(make.preciseDiff(a, b)).toBe("1 year 2 months 3 days");
+    expect(make.preciseDiff(a, "2025-03-04" as never)).toBe("1 year 2 months 3 days");
   });
 });

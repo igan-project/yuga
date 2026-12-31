@@ -4,6 +4,7 @@ import { offsetMinutes, shortUnit, toNumber, wallEpoch } from "../../internal.js
 import { timeOptions } from "../../shared/time-options.js";
 import { getPlainInterval } from "../../shared/plain-interval.js";
 import { getMonthCode } from "../../shared/plain-month-code.js";
+import { getPlainCalendar } from "../../shared/plain-calendar.js";
 import type { Disambiguation } from "../disambiguation/index.js";
 import type { RelativeTimeOptions } from "../../shared/relative-words.js";
 import type { PlainDateMarks, PlainMarks } from "../../shared/plain-marks.js";
@@ -409,6 +410,18 @@ declare module "yugajs" {
         direction?: "round" | "ceil" | "floor"
       ): OrInvalid<Self, PlainInvalid<Self>>;
 
+      floor(unit: yuga.Unit | "isoWeek"): Self;
+      floor(increment: number, unit: yuga.Unit | "isoWeek"): OrInvalid<Self, PlainInvalid<Self>>;
+
+      ceil(unit: yuga.Unit | "isoWeek"): Self;
+      ceil(increment: number, unit: yuga.Unit | "isoWeek"): OrInvalid<Self, PlainInvalid<Self>>;
+
+      /**
+       * The value in calendar words relative to another plain value, today in the system's time
+       * zone by default. A date has no time: "Today", "Last Monday".
+       */
+      calendar(reference?: Other, formats?: PlainCalendarFormats<Self>): string;
+
       /**
        * `year`, `month` and `day`, and the time for a `PlainDateTime` (`yugajs/addons/to-object`).
        */
@@ -439,10 +452,22 @@ declare module "yugajs" {
       preciseDiff: "preciseDiff";
       locales: "locale";
       isToday: "isToday" | "isTomorrow" | "isYesterday";
-      round: "round";
+      round: "round" | "floor" | "ceil";
+      calendar: "calendar";
       toObject: "toObject";
       toArray: "toArray";
     }
+
+    /**
+     * The formats of a plain value's `calendar()`, see `yugajs/addons/calendar`. A function gets
+     * today and has the value as `this`. A date prints the time tokens of a format as they are.
+     */
+    export type PlainCalendarFormats<Self> = Partial<
+      Record<
+        "lastDay" | "sameDay" | "nextDay" | "nextWeek" | "lastWeek" | "sameElse",
+        string | ((this: Self, today: Self) => string) | undefined
+      >
+    >;
 
     export type PlainDateObject = { year: number; month: number; day: number };
     export type PlainDateTimeObject = PlainDateObject & {
@@ -473,7 +498,7 @@ declare module "yugajs" {
           PlainDateObject,
           [number, number, number]
         >,
-        Exclude<PlainMoreKeys[keyof PlainMoreKeys & Ids], "round">
+        Exclude<PlainMoreKeys[keyof PlainMoreKeys & Ids], "round" | "floor" | "ceil">
       > &
       ("setters" extends Ids
         ? PlainSet<PlainDate<Ids>, PlainDateUnit, PlainDate.Invalid>
@@ -594,6 +619,45 @@ declare module "yugajs" {
       max(...values: PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
       max(values: readonly PlainDate<Ids>[]): PlainDate<Ids> | null;
       max(values: readonly PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+      median(...values: PlainDate<Ids>[]): PlainDate<Ids> | null;
+      median(...values: PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+      median(values: readonly PlainDate<Ids>[]): PlainDate<Ids> | null;
+      median(values: readonly PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+    }
+
+    export interface PlainPreciseDiff<Ids extends string> {
+      preciseDiff(a: PlainDate<Ids>, b: PlainDateInput<Ids>): string;
+      preciseDiff(a: PlainDateTime<Ids>, b: PlainDateTimeInput<Ids>): string;
+    }
+
+    /**
+     * `plainDate` and `plainDateTime` reading text with a format, as `yuga(text, format)` does
+     * (`yugajs/addons/custom-parse-format`): the clock the text shows, whatever the system's time
+     * zone. An offset in the text is ignored, a `Z` or a timestamp gives an invalid value.
+     */
+    export interface PlainFormats<Ids extends string> {
+      plainDate(
+        text: string,
+        format: string | readonly string[],
+        locale?: string,
+        strict?: boolean
+      ): PlainDate.Unchecked<Ids>;
+      plainDate(
+        text: string,
+        format: string | readonly string[],
+        strict: boolean
+      ): PlainDate.Unchecked<Ids>;
+      plainDateTime(
+        text: string,
+        format: string | readonly string[],
+        locale?: string,
+        strict?: boolean
+      ): PlainDateTime.Unchecked<Ids>;
+      plainDateTime(
+        text: string,
+        format: string | readonly string[],
+        strict: boolean
+      ): PlainDateTime.Unchecked<Ids>;
     }
 
     export interface AddonKinds<Ids extends string> {
@@ -662,7 +726,9 @@ declare module "yugajs" {
               | PlainDate.Unchecked<Ids>
               | PlainDateTime.Unchecked<Ids>
           ): PlainDateTime.Unchecked<Ids>;
-        } & ("minMax" extends Ids ? PlainMinMax<Ids> : object);
+        } & ("minMax" extends Ids ? PlainMinMax<Ids> : object) &
+          ("preciseDiff" extends Ids ? PlainPreciseDiff<Ids> : object) &
+          ("customParseFormat" extends Ids ? PlainFormats<Ids> : object);
       };
     }
   }
@@ -877,6 +943,20 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         : invalid(-3);
     };
 
+    // NOTE: As `yuga.utc(text, format, locale, strict)`, so the system's time zone has no say.
+    // `$wall` tells the format's reader that it reads a plain value.
+    const readFormat = (...args: Parameters<yuga.Factory["utc"]>): yuga.Yuga => {
+      const utils = <{ $wall?: number | undefined }>(<object>$);
+
+      utils.$wall = now();
+
+      try {
+        return <yuga.Yuga>factory.utc(...args);
+      } finally {
+        utils.$wall = undefined;
+      }
+    };
+
     const readText = (text: string): yuga.Yuga => {
       const calendar = /\[!?u-ca=([^\]]*)\]/i.exec(text)?.[1];
       // NOTE: A zone annotation is ignored.
@@ -966,7 +1046,12 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
       return on(y, last - 1, Math.min(D, on(y, last, 0).day || D), us * 1e3 + ns);
     };
 
-    const read = (value: Source): yuga.Yuga => {
+    const read = (
+      value: Source,
+      template?: string | readonly string[],
+      locale?: string,
+      strict?: boolean
+    ): yuga.Yuga => {
       // NOTE: As `yuga()` reads the date of another factory: without the chronology addon, ISO's.
       if (isPlain(value)) {
         const date = <yuga.Yuga>factory(value.$u);
@@ -976,7 +1061,14 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
 
       // NOTE: A `String` object is read as its string, as `yuga()` reads it.
       if (typeof (<string | null | undefined>value)?.charAt === "function") {
-        return readText(String(value));
+        // NOTE: A number is no format: `Array#map` passes the index.
+        return template === undefined || typeof template === "number"
+          ? readText(String(value))
+          : readFormat(
+              ...(<Parameters<yuga.Factory["utc"]>>(
+                (<unknown>[String(value), template, locale, strict])
+              ))
+            );
       }
 
       const tag = tagOf(value);
@@ -1352,7 +1444,7 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         "toObject",
         "toArray",
         // NOTE: `Temporal`'s dates have no `round`.
-        ...(isDate ? [] : ["round"]),
+        ...(isDate ? [] : ["round", "floor", "ceil"]),
       ]) {
         methods[name] = function (this: PlainValue, ...args: Source[]): Answer {
           const u = this.$u;
@@ -1409,6 +1501,18 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         };
       }
 
+      // NOTE: The `calendar` addon's, see `shared/plain-calendar.ts`.
+      methods["calendar"] = function (
+        this: PlainValue,
+        other?: Source,
+        formats?: Parameters<NonNullable<ReturnType<typeof getPlainCalendar>>>[4]
+      ): string {
+        const today = new (isDate ? PlainDate : PlainDateTime)(at(now(), this.$u, 0));
+        const reference = other ? this.$other(other) : today.$u;
+
+        return getPlainCalendar()!(factory, this, today, reference, formats);
+      };
+
       // NOTE: As a date's, an unknown calendar is ignored.
       methods["chronology"] = function (this: PlainValue, id: string): PlainValue {
         const u = inCalendar(this.$u, id);
@@ -1439,14 +1543,15 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
     const PlainDate = make("date");
     const PlainDateTime = make("date-time");
 
-    const members = <Record<string, (value: Source) => object>>(<object>factory);
+    const members = <Record<string, (...args: Parameters<typeof read>) => object>>(<object>factory);
 
     // NOTE: For `recurrence`: a value of an instance in UTC, taken as it is.
     (<{ $plain: (of: yuga.Yuga, date: boolean) => object }>(<object>factory)).$plain = (of, date) =>
       date ? new PlainDate(of) : new PlainDateTime(of);
 
-    members["plainDate"] = (value) => new PlainDate(read(value));
-    members["plainDateTime"] = (value) => new PlainDateTime(read(value));
+    members["plainDate"] = (...args: Parameters<typeof read>) => new PlainDate(read(...args));
+    members["plainDateTime"] = (...args: Parameters<typeof read>) =>
+      new PlainDateTime(read(...args));
 
     // NOTE: Plain intervals, when the factory has `interval` too: now, or when `interval` is
     // installed after this (it calls `$pi`). See `shared/plain-interval.ts`.

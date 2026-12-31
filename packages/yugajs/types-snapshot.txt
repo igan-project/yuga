@@ -1468,6 +1468,11 @@ declare module "yugajs" {
             isYesterday(): boolean;
             round(unit: yuga.Unit | "isoWeek"): Self;
             round(increment: number, unit: yuga.Unit | "isoWeek", direction?: "round" | "ceil" | "floor"): OrInvalid<Self, PlainInvalid<Self>>;
+            floor(unit: yuga.Unit | "isoWeek"): Self;
+            floor(increment: number, unit: yuga.Unit | "isoWeek"): OrInvalid<Self, PlainInvalid<Self>>;
+            ceil(unit: yuga.Unit | "isoWeek"): Self;
+            ceil(increment: number, unit: yuga.Unit | "isoWeek"): OrInvalid<Self, PlainInvalid<Self>>;
+            calendar(reference?: Other, formats?: PlainCalendarFormats<Self>): string;
             toObject(): Fields;
             toArray(): List;
         }
@@ -1481,10 +1486,12 @@ declare module "yugajs" {
             preciseDiff: "preciseDiff";
             locales: "locale";
             isToday: "isToday" | "isTomorrow" | "isYesterday";
-            round: "round";
+            round: "round" | "floor" | "ceil";
+            calendar: "calendar";
             toObject: "toObject";
             toArray: "toArray";
         }
+        export type PlainCalendarFormats<Self> = Partial<Record<"lastDay" | "sameDay" | "nextDay" | "nextWeek" | "lastWeek" | "sameElse", string | ((this: Self, today: Self) => string) | undefined>>;
         export type PlainDateObject = {
             year: number;
             month: number;
@@ -1502,7 +1509,7 @@ declare module "yugajs" {
             number,
             number,
             number
-        ]>, Exclude<PlainMoreKeys[keyof PlainMoreKeys & Ids], "round">> & ("setters" extends Ids ? PlainSet<PlainDate<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDate<Ids>, PlainDateInput<Ids>, PlainDate.Invalid, PlainDateDifferenceOptions, Ids> : object) & ("businessDays" extends Ids ? PlainBusinessDays<PlainDate<Ids>, PlainDateInput<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("chronology" extends Ids ? PlainCalendar<PlainDate<Ids>> : object);
+        ]>, Exclude<PlainMoreKeys[keyof PlainMoreKeys & Ids], "round" | "floor" | "ceil">> & ("setters" extends Ids ? PlainSet<PlainDate<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDate<Ids>, PlainDateInput<Ids>, PlainDate.Invalid, PlainDateDifferenceOptions, Ids> : object) & ("businessDays" extends Ids ? PlainBusinessDays<PlainDate<Ids>, PlainDateInput<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("chronology" extends Ids ? PlainCalendar<PlainDate<Ids>> : object);
         export namespace PlainDate {
             export type Reason = "unreadable" | "out-of-range" | "unknown-calendar";
             export interface Invalid extends InvalidValue<PlainDate, Reason> {
@@ -1545,6 +1552,20 @@ declare module "yugajs" {
             max(...values: PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
             max(values: readonly PlainDate<Ids>[]): PlainDate<Ids> | null;
             max(values: readonly PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+            median(...values: PlainDate<Ids>[]): PlainDate<Ids> | null;
+            median(...values: PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+            median(values: readonly PlainDate<Ids>[]): PlainDate<Ids> | null;
+            median(values: readonly PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+        }
+        export interface PlainPreciseDiff<Ids extends string> {
+            preciseDiff(a: PlainDate<Ids>, b: PlainDateInput<Ids>): string;
+            preciseDiff(a: PlainDateTime<Ids>, b: PlainDateTimeInput<Ids>): string;
+        }
+        export interface PlainFormats<Ids extends string> {
+            plainDate(text: string, format: string | readonly string[], locale?: string, strict?: boolean): PlainDate.Unchecked<Ids>;
+            plainDate(text: string, format: string | readonly string[], strict: boolean): PlainDate.Unchecked<Ids>;
+            plainDateTime(text: string, format: string | readonly string[], locale?: string, strict?: boolean): PlainDateTime.Unchecked<Ids>;
+            plainDateTime(text: string, format: string | readonly string[], strict: boolean): PlainDateTime.Unchecked<Ids>;
         }
         export interface AddonKinds<Ids extends string> {
             plain: {
@@ -1553,7 +1574,7 @@ declare module "yugajs" {
                     plainDate(value: string | PlainDateParts | PlainMonthCodeParts | null | Yuga.Unchecked<Ids> | PlainDate.Unchecked<Ids> | PlainDateTime.Unchecked<Ids>): PlainDate.Unchecked<Ids>;
                     plainDateTime(value: yuga.Yuga<Ids> | yuga.Yuga | PlainDate | PlainDateTime | PlainDate<Ids> | PlainDateTime<Ids> | Temporal.PlainDate | Temporal.PlainDateTime | Temporal.ZonedDateTime): PlainDateTime<Ids>;
                     plainDateTime(value: string | PlainDateTimeParts | (PlainMonthCodeParts & PlainTimeParts) | null | Yuga.Unchecked<Ids> | PlainDate.Unchecked<Ids> | PlainDateTime.Unchecked<Ids>): PlainDateTime.Unchecked<Ids>;
-                } & ("minMax" extends Ids ? PlainMinMax<Ids> : object);
+                } & ("minMax" extends Ids ? PlainMinMax<Ids> : object) & ("preciseDiff" extends Ids ? PlainPreciseDiff<Ids> : object) & ("customParseFormat" extends Ids ? PlainFormats<Ids> : object);
             };
         }
     }

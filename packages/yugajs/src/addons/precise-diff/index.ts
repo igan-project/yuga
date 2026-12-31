@@ -690,7 +690,12 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
       };
 
       factory.preciseDiff = (a, b) =>
-        Object.entries((<yuga.Yuga<"preciseDiff">>factory(a)).preciseDiff(b, true))
+        Object.entries(
+          // NOTE: A plain value (`yugajs/addons/plain`) answers itself.
+          (<yuga.Yuga<"preciseDiff">>(
+            ((<{ $plain?: string } | null | undefined>(<object>a))?.$plain ? a : factory(a))
+          )).preciseDiff(b, true)
+        )
           // NOTE: The parts in order, the last entry is `firstDateWasLater`.
           .slice(0, 6)
           .filter(([, count]) => count)

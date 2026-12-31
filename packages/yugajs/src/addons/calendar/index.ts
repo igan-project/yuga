@@ -2,6 +2,7 @@ import { intlTag } from "../locales/intl-name.js";
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { format } from "yugajs/addons/format";
 import { templateFor } from "../../shared/localized-format.js";
+import { setPlainCalendar } from "../../shared/plain-calendar.js";
 import { dayWord, intlNameOf, rtfOf } from "../../shared/rtf.js";
 
 declare module "yugajs" {
@@ -71,6 +72,104 @@ const english: Record<Bucket, string> = {
   sameElse: "MM/DD/YYYY",
 };
 
+const bucketOf = (diff: number): Bucket =>
+  diff < -6
+    ? "sameElse"
+    : diff < -1
+      ? "lastWeek"
+      : diff < 0
+        ? "lastDay"
+        : diff < 1
+          ? "sameDay"
+          : diff < 2
+            ? "nextDay"
+            : diff < 7
+              ? "nextWeek"
+              : "sameElse";
+
+/**
+ * "Yesterday", "Today" or "Tomorrow" from `Intl`, `name` is its name of the locale. The day
+ * buckets' offsets are their floors, -1, 0 and 1.
+ */
+const dayName = (locale: yuga.Locale, name: string, diff: number): string => {
+  const word =
+    (<yuga.Locale & { relativeWords?: yuga.RelativeWords }>locale).relativeWords?.day?.auto?.[
+      Math.floor(diff) + 1
+    ] ?? dayWord(rtfOf(name, true).format(Math.floor(diff), "day"), name, diff < 0);
+
+  return `${word.charAt(0).toLocaleUpperCase(name)}${word.slice(1)}`;
+};
+
+/**
+ * `english` without the times, a plain date's.
+ */
+const englishDates: Record<Bucket, string> = {
+  lastDay: "[Yesterday]",
+  sameDay: "[Today]",
+  nextDay: "[Tomorrow]",
+  nextWeek: "dddd",
+  lastWeek: "[Last] dddd",
+  sameElse: "MM/DD/YYYY",
+};
+
+/**
+ * `calendar()` of a plain date: `date` and `reference` are midnights in UTC. A locale's format with
+ * a time is left out, the words are built as for a locale without one.
+ */
+const ofDate = (
+  factory: yuga.Factory,
+  date: yuga.Yuga,
+  reference: yuga.Yuga,
+  formats: CalendarFormats | undefined
+): string => {
+  const diff = (date.$e - reference.$e) / 864e5;
+  const bucket = bucketOf(diff);
+  const locale = <yuga.Locale<Id>>(<yuga.Factory<Id>>(<object>factory)).$.localeOf(date);
+  const set = formats ?? locale.calendar;
+  let own = set ? set[bucket] || englishDates[bucket] : undefined;
+
+  if (!formats && typeof own === "string" && /LTS?|[Hhmsk]/.test(own.replace(/\[[^\]]*]/g, ""))) {
+    own = undefined;
+  }
+
+  if (typeof own === "function") return own.call(date, factory());
+
+  const format = (template: string): string =>
+    (<yuga.Yuga<"format">>(<object>date)).format(template);
+
+  if (own !== undefined) return format(own);
+
+  const name = intlNameOf(intlTag(locale));
+
+  if (name === "en") return format(englishDates[bucket]);
+  if (bucket === "sameElse") return format(templateFor(locale, "L"));
+
+  return bucket === "nextWeek" || bucket === "lastWeek"
+    ? format("dddd")
+    : dayName(locale, name, diff);
+};
+
+// NOTE: A function of the formats has the plain value as `this` and gets today's. A date-time is
+// written as an ordinary date.
+setPlainCalendar((factory, value, today, reference, formats) => {
+  const given =
+    formats &&
+    <CalendarFormats>(
+      Object.fromEntries(
+        Object.entries(formats).map(([key, of]) => [
+          key,
+          typeof of === "function"
+            ? () => (<(this: object, now: object) => string>(<object>of)).call(value, today)
+            : of,
+        ])
+      )
+    );
+
+  return value.$plain === "date"
+    ? ofDate(factory, value.$u, reference, given)
+    : (<yuga.Yuga<Id>>(<object>value.$u)).calendar(reference, given);
+});
+
 type Id = "calendar" | "format" | "locales";
 
 /**
@@ -110,20 +209,7 @@ export const calendar: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const diff =
         (fromWall(isoWallOf(this), "UTC") - fromWall(isoWallOf(reference).fill(0, 3), "UTC")) /
         864e5;
-      const bucket: Bucket =
-        diff < -6
-          ? "sameElse"
-          : diff < -1
-            ? "lastWeek"
-            : diff < 0
-              ? "lastDay"
-              : diff < 1
-                ? "sameDay"
-                : diff < 2
-                  ? "nextDay"
-                  : diff < 7
-                    ? "nextWeek"
-                    : "sameElse";
+      const bucket = bucketOf(diff);
       const locale = <yuga.Locale<Id>>$.localeOf(this);
       const set = formats ?? locale.calendar;
       // NOTE: Like Day.js, an empty format (`""`) is English's.
@@ -143,13 +229,7 @@ export const calendar: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (bucket === "nextWeek" || bucket === "lastWeek") return this.format(`dddd ${time}`);
 
-      // NOTE: The day buckets' offsets are their floors, -1, 0 and 1.
-      const word =
-        (<yuga.Locale & { relativeWords?: yuga.RelativeWords }>locale).relativeWords?.day?.auto?.[
-          Math.floor(diff) + 1
-        ] ?? dayWord(rtfOf(name, true).format(Math.floor(diff), "day"), name, diff < 0);
-
-      return `${word.charAt(0).toLocaleUpperCase(name)}${word.slice(1)} ${this.format(time)}`;
+      return `${dayName(locale, name, diff)} ${this.format(time)}`;
     };
   },
   [format]
