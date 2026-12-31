@@ -10,6 +10,8 @@ import { isLeapYear } from "@/addons/is-leap-year/index.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
 import { weeks } from "@/addons/weeks/index.js";
+import { advancedFormat } from "@/addons/advanced-format/index.js";
+import { format } from "@/addons/format/index.js";
 import { yuga as base } from "@/index.js";
 import { preciseDiff } from "@/addons/precise-diff/index.js";
 import { periods } from "@/addons/periods/index.js";
@@ -891,6 +893,78 @@ describe("Installing", () => {
     expect(lib.periods("2024-08-12", { year: "08-01" }, { zone: "UTC" }).year).toBe(2025);
     expect(plainFactory("2024-08-12", { zone: "UTC" }).chronology("persian").year).toBe(1403);
     expect(lib("2024-08-12", { zone: "UTC" }).chronology("persian").year).toBe(1403);
+  });
+});
+
+describe("Addon order", () => {
+  const options = { year: "08-01" } as const;
+  const orders = [
+    ["periods", "chronology", "weeks", "advancedFormat"],
+    ["chronology", "weeks", "advancedFormat", "periods"],
+  ] as const;
+  const byName = { periods, chronology, weeks, advancedFormat };
+
+  describe.each(orders)("%s, %s, %s, %s", (...order) => {
+    const lib = valid(base.with(format, customParseFormat, ...order.map((name) => byName[name])));
+    const date = () => lib.periods("2024-03-15", options, { zone: "UTC" });
+
+    it("should print the week of the date's own periods", () => {
+      expect(date().weekOfYear).toBe(33);
+      expect(date().format("w ww wo gggg")).toBe("33 33 33rd 2024");
+      expect(date().format("W GGGG")).toBe("11 2024");
+      expect(date().tz("Asia/Tokyo").format("w gggg")).toBe("33 2024");
+      expect(date().add(1, "week").format("w ww")).toBe("34 34");
+      expect(date().locale("en").format("w wo")).toBe("33 33rd");
+      expect(
+        lib.periods("2024-11 2024", options, { format: "YYYY-w YYYY", zone: "UTC" }).isValid()
+      ).toBe(true);
+    });
+
+    it("should keep the locale's week for a date without its own periods", () => {
+      expect(lib("2024-03-15", { zone: "UTC" }).format("w ww wo gggg")).toBe("11 11 11th 2024");
+      expect(date().withoutPeriods().format("w")).toBe("11");
+      expect(lib(null).format("w")).toBe("Invalid Date");
+    });
+
+    it.each([
+      ["chronology(hebrew)", (d: ReturnType<typeof date>) => d.chronology("hebrew")],
+      ["locale(he-u-ca-hebrew)", (d: ReturnType<typeof date>) => d.locale("he-u-ca-hebrew")],
+    ])("should be invalid after %s", (_, change) => {
+      const changed = change(date());
+
+      expect(changed.isValid()).toBe(false);
+      expect(Reflect.get(changed, "reason")).toBe("unknown-calendar");
+    });
+
+    it("should keep the periods in the ISO and Gregorian calendars, and for an unknown one", () => {
+      for (const id of ["iso8601", "gregory", "nope"] as const) {
+        const changed = date().chronology(<"gregory">id);
+
+        expect(changed.year).toBe(2024);
+        expect(changed.weekOfYear).toBe(33);
+      }
+
+      const changed = date().locale("en-u-ca-gregory");
+
+      expect(changed.weekOfYear).toBe(33);
+    });
+
+    it("should change the calendar of a date without its own periods", () => {
+      expect(lib("2024-03-15", { zone: "UTC" }).chronology("hebrew").year).toBe(5784);
+      expect(lib("2024-03-15", { zone: "UTC" }).locale("he-u-ca-hebrew").year).toBe(5784);
+    });
+  });
+
+  it("should not depend on the order with `with` in two steps", () => {
+    for (const lib of [
+      valid(base.with(format, periods).with(weeks, chronology)),
+      valid(base.with(format, weeks, chronology).with(periods)),
+    ]) {
+      const date = lib.periods("2024-03-15", options, { zone: "UTC" });
+
+      expect(date.format("w")).toBe("33");
+      expect(Reflect.get(date.chronology("hebrew"), "reason")).toBe("unknown-calendar");
+    }
   });
 });
 

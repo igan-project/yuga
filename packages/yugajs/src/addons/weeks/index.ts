@@ -135,8 +135,12 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // NOTE: Any order, tokens are read longest first (`ww` before `w`).
     const parseTokens = ($.parseTokens ??= {});
 
-    $.formatToken("w", (instance, locale) => localeWeek($, instance, locale));
-    $.formatToken("ww", (instance, locale) => pad(localeWeek($, instance, locale)));
+    // NOTE: A date with its own weeks (`yugajs/addons/periods`, installed in any order) has them.
+    const tokenWeek = (instance: Instance, locale: yuga.Locale): number =>
+      $.calendar.week?.(instance) ?? localeWeek($, instance, locale);
+
+    $.formatToken("w", tokenWeek);
+    $.formatToken("ww", (instance, locale) => pad(tokenWeek(instance, locale)));
     // NOTE: Not `weekOfYear`: periods' is the week of the custom year, `W` stays the ISO week.
     $.formatToken("W", (instance) => weekOfYear(instance, 1, 4));
     $.formatToken("WW", (instance) => pad(weekOfYear(instance, 1, 4)));

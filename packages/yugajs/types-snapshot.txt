@@ -2121,6 +2121,8 @@ declare module "yugajs" {
                 months?: (a: Yuga, b: Yuga) => number | undefined;
                 dayOfYear?: (instance: Yuga) => number | undefined;
                 inLeapYear?: (instance: Yuga) => boolean | undefined;
+                week?: (instance: Yuga) => number | undefined;
+                switchCalendar?: (instance: Yuga, id: string, localized: Yuga) => Yuga | undefined;
             };
             zone(config: Config): string | undefined;
             parse(config: Config, timeZone: string | undefined): number;

@@ -162,13 +162,15 @@ declare module "yugajs" {
            *   while setters and `add` take the values of those periods (`set({ month: 1, day: 1 })`
            *   goes to the first day of the custom year).
            * - The ISO week (`W`, `WW`, `yearOfWeek`) is the ISO week of the periods' day, the starts
-           *   of the year, month and week don't change it. `weekOfYear` and the `w` tokens are the
-           *   custom weeks.
+           *   of the year, month and week don't change it. `weekOfYear` and the week tokens (`w`,
+           *   `ww`, and `wo` and `gggg` of `yugajs/addons/advanced-format`) are the custom weeks,
+           *   `localeWeek` of `yugajs/addons/weeks` stays the locale's.
            * - `.tz()`, `.utc()` and `.locale()` keep the periods, `withoutPeriods()` drops it.
            *
            * Invalid starts (`year: "02-30"`, `month: 0`, `month: 32`, `day: "25:00"`, a `week` that
            * isn't 0 to 6, a key that isn't a period, anything but an object) and an input in a
-           * non-ISO calendar (`yugajs/addons/chronology`) are an invalid instance.
+           * non-ISO calendar (`yugajs/addons/chronology`) are an invalid instance, and so is
+           * `chronology()` or `locale()` with one on an instance with periods.
            *
            * @example
            *   // NOTE: The UK tax year, from April 6th.
@@ -429,10 +431,7 @@ type Id = "periods" | "diff" | "format" | "locales" | "setters";
  * NOTE: An instance carries its period starts in its chronology (`$k`,
  * `"periods:08-01|11|06:00|1"`), so every method that creates an instance keeps them, and its
  * fields are the values of its periods (with the real ISO date of the custom day at indexes 10 to
- * 12, see `yuga.$.calendar`). The hooks wrap the ones `yugajs/addons/chronology` has, which can be
- * installed in any order, though the chronology's `chronology(id)` method (and `locale`) is only
- * wrapped when it is installed first. Install `weeks` before it too, for the custom `w` and `ww`
- * tokens.
+ * 12, see `yuga.$.calendar`).
  */
 export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, yugaClass, factory) => {
@@ -440,11 +439,7 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const { calendar: hooks, formatToken, localeOf, previous: inherited } = factory.$;
     const fromWall: (wall: number[], zone?: string, prefer?: Instance) => number =
       factory.$.fromWall;
-    const proto = <
-      Record<"add" | "subtract" | "locale" | "toString" | "format", Function> & {
-        chronology?: Function;
-      }
-    >prototype;
+    const proto = <Record<"add" | "subtract" | "toString" | "format", Function>>prototype;
 
     daysIn = factory.$.daysInMonth;
 
@@ -806,6 +801,26 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       },
     });
 
+    // NOTE: Asked when called, `yugajs/addons/weeks`, `advanced-format` and `chronology` can be
+    // installed before or after.
+    hooks.week = (instance) => {
+      const p = valid(instance);
+
+      return p && weekOf(instance, p);
+    };
+
+    // NOTE: The calendars are for the ISO calendar: an instance with periods in another one is
+    // invalid. In the ISO and Gregorian calendars it stays as it is.
+    hooks.switchCalendar = (instance, id, localized) => {
+      if (!paramsOf(instance.$k)) return undefined;
+      if (id !== instance.$k && id !== "iso8601" && id !== "gregory") return invalid(instance, -3);
+
+      return localized === instance
+        ? instance
+        : yugaClass.create(instance.$e, instance.$z, localized.$l, instance.$k, instance.$n);
+    };
+
+    // NOTE: Without `weeks`, whose `w` and `ww` read the hook too.
     for (const name of ["w", "ww"]) {
       const other = formatToken(name, (instance, locale, format) => {
         const p = valid(instance);
@@ -899,32 +914,6 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return valid(this) && !(typeof template === "string" && template)
         ? (<WithPeriods>this).withoutPeriods().format()
         : originalFormat.f!.call(this, template);
-    };
-
-    // NOTE: The calendars are for the ISO calendar: an instance with periods in another one is invalid.
-    // NOTE: `chronology` isn't an id of this addon, whether it has the method is checked below.
-    const chronology = (<yugaType.Utils<Id | "chronology">>factory.$).previous("chronology");
-
-    if ("chronology" in proto)
-      proto.chronology = function (this: Instance, id?: string) {
-        if (!paramsOf(this.$k)) return Reflect.apply(chronology.f!, this, [id]);
-        const result: Instance = Reflect.apply(
-          chronology.f!,
-          (<WithPeriods>this).withoutPeriods(),
-          [id]
-        );
-
-        return result.$k === "iso8601" || result.$k === "gregory" ? this : invalid(this, -3);
-      };
-
-    const locale = inherited("locale");
-
-    proto.locale = function (this: Instance, preset?: string | yugaType.Locale) {
-      const result = locale.f!.call(this, <string>preset);
-
-      return paramsOf(this.$k) && typeof result === "object" && result.$k !== this.$k
-        ? invalid(this, -3)
-        : result;
     };
 
     prototype.withoutPeriods = <typeof prototype.withoutPeriods>function (this: Instance) {

@@ -35,10 +35,18 @@ export const advancedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
     $.formatToken("kk", ({ hour }) => pad(hour || 24));
     // NOTE: Day.js-style locales wrap ordinals in brackets (`[20th]`), the same as `Do`.
     $.formatToken("wo", (instance, locale) =>
-      String(locale.ordinal(localeWeek(factory.$, instance, locale), "W")).replace(/^\[|]$/g, "")
+      String(
+        locale.ordinal(
+          factory.$.calendar.week?.(instance) ?? localeWeek(factory.$, instance, locale),
+          "W"
+        )
+      ).replace(/^\[|]$/g, "")
     );
+    // NOTE: The weeks of a date with its own are those of its year.
     $.formatToken("gggg", (instance, locale) =>
-      weekYear(instance, $.weekStart(locale), yearStartOf(locale))
+      $.calendar.week?.(instance) === undefined
+        ? weekYear(instance, $.weekStart(locale), yearStartOf(locale))
+        : instance.year
     );
     $.formatToken("GGGG", (instance) => weekYear(instance, 1, 4));
     // NOTE: The time zone's name in `en-US`, the same as Day.js (see `offsetName`).
