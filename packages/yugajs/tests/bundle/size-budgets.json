@@ -1,12 +1,12 @@
 {
   "index": 7000,
-  "addons/advanced-format": 610,
+  "addons/advanced-format": 650,
   "addons/augment": 640,
   "addons/bounds": 1400,
   "addons/buddhist-era": 220,
   "addons/business-days": 2600,
   "addons/calendar": 2150,
-  "addons/chronology": 6000,
+  "addons/chronology": 6050,
   "addons/conversions": 300,
   "addons/custom-chronology": 2350,
   "addons/custom-parse-format": 2400,
@@ -44,6 +44,6 @@
   "addons/periods": 3750,
   "addons/to-array": 130,
   "addons/to-object": 150,
-  "addons/weeks": 1400,
+  "addons/weeks": 1450,
   "addons/zone-names": 450
 }
