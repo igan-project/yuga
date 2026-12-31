@@ -140,14 +140,13 @@ const range = (
 
   const { locale } = resolved;
 
-  // NOTE: A pack's ranges with an hour aren't made for an hour cycle of the tag (`-u-hc-`), nor for `h11` and
-  // `h24` asked for: the engine's whole text, as for dates. The cycle an engine picks for `hour12`
-  // (`ja`'s `h11`) is the pack's to put right, and `Intl` leaves `hourCycle` out there.
-  if (
-    resolved.hourCycle &&
-    (/-hc-/.test(locale) || (used?.hour12 === undefined && /h11|h24/.test(String(used?.hourCycle))))
-  )
-    return format.formatRange(start, end);
+  // NOTE: A pack's patterns with an hour aren't made for an hour cycle of the tag (`-u-hc-`), nor for `h11`
+  // and `h24` asked for: the engine's text, with CLDR's thin spaces. The cycle an engine picks for
+  // `hour12` (`ja`'s `h11`) is the pack's to put right, and `Intl` leaves `hourCycle` out there.
+  const cycled =
+    !!resolved.hourCycle &&
+    (/-hc-/.test(locale) ||
+      (used?.hour12 === undefined && /h11|h24/.test(String(used?.hourCycle))));
 
   if (tag) {
     // NOTE: The pack's own locale with its own calendar and digits, the extension asked for.
@@ -172,7 +171,7 @@ const range = (
     if (format.formatRange(start, end) === one) return one;
   }
 
-  let text = patternText(format, start, end, patterns, options);
+  let text = cycled ? undefined : patternText(format, start, end, patterns, options);
 
   if (text === undefined) {
     text = format.formatRange(start, end);

@@ -1295,8 +1295,9 @@ class Interval {
               locale.range,
               options,
               used,
-              // NOTE: None for the pack's own locale, an engine without its data takes a parent.
-              locale.tag && locale.tag.toLowerCase() !== this.start.$l
+              // NOTE: None for the pack's own locale, under an extension or a private use name too: an
+              // engine without its data takes a parent (Linux's WebKit writes `kk-Arab` as `kk`).
+              locale.tag && locale.tag.toLowerCase() !== this.start.$l.replace(/-[ux]-.*/, "")
                 ? intlName(locale.tag)
                 : undefined
             )
