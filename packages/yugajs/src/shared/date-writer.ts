@@ -99,7 +99,7 @@ const resolvedOf = new WeakMap<
   }
 >();
 
-const localeOf = new WeakMap<Intl.DateTimeFormat, string>();
+const rangeResolved = new WeakMap<Intl.DateTimeFormat, Intl.ResolvedDateTimeFormatOptions>();
 
 /**
  * The text of a range: the one a date pack's pattern writes for the format and the dates, CLDR's in
@@ -116,15 +116,22 @@ const range = (
   used: Intl.DateTimeFormatOptions | undefined,
   tag: string | undefined
 ): string => {
+  // NOTE: perf, read once, `resolvedOptions` makes an object.
+  const resolved = rangeResolved.get(format) ?? format.resolvedOptions();
+  rangeResolved.set(format, resolved);
+
+  const { locale } = resolved;
+
+  // NOTE: A pack's ranges with an hour aren't made for an hour cycle of the tag (`-u-hc-`), nor for `h11` and
+  // `h24` asked for: the engine's whole text, as for dates. The cycle an engine picks for `hour12`
+  // (`ja`'s `h11`) is the pack's to put right, and `Intl` leaves `hourCycle` out there.
+  if (
+    resolved.hourCycle &&
+    (/-hc-/.test(locale) || (used?.hour12 === undefined && /h11|h24/.test(String(used?.hourCycle))))
+  )
+    return format.formatRange(start, end);
+
   if (tag) {
-    // NOTE: perf, read once, `resolvedOptions` makes an object.
-    let locale = localeOf.get(format);
-
-    if (locale === undefined) {
-      ({ locale } = format.resolvedOptions());
-      localeOf.set(format, locale);
-    }
-
     // NOTE: The pack's own locale with its own calendar and digits, the extension asked for.
     if (
       plain(locale) !== plain(tag) &&

@@ -4576,6 +4576,33 @@ describe("a date pack given to what it isn't made for", () => {
     expect(write([pack])).toBe(write([]));
   });
 
+  // NOTE: Node.js only, a browser writes other text than Node.js, which a pack may change.
+  it.skipIf(!isNode).each([
+    ["de", "de", { hour: "numeric", hourCycle: "h11" }],
+    ["ar", "ar", { timeStyle: "short", hourCycle: "h24" }],
+    ["es", "es-NI-u-hc-h23", { dateStyle: "full", timeStyle: "medium" }],
+    ["de", "de", { hour: "numeric", hourCycle: "h12", hour12: false }],
+  ] as const)(
+    "should write %s's pack in %s with %o as Node.js writes it",
+    async (language, tag, choice) => {
+      const { default: pack } = await rangeLoaders[language]!();
+      const factory = typedFactory(core.with(localesAddon, interval));
+      // NOTE: Midnight to one, and one date twice (equal to the hour).
+      for (const [start, end] of [
+        [Date.UTC(2024, 0, 5, 0, 5), Date.UTC(2024, 0, 5, 1, 5)],
+        [Date.UTC(2024, 0, 5, 6, 5), Date.UTC(2024, 0, 5, 6, 6)],
+      ] as const) {
+        const write = (packs: (typeof pack)[]) =>
+          factory
+            .locale(tag, packs)
+            .interval(start, end)
+            .formatRange({ ...choice, timeZone: "UTC" });
+
+        expect(write([pack])).toBe(write([]));
+      }
+    }
+  );
+
   // NOTE: WebKit writes no era for a single Hebrew date in French.
   it.each(["fr", "fr-u-hc-h12"])("should keep the era of a Hebrew range in %s", async (tag) => {
     const { default: pack } = await rangeLoaders["fr"]!();

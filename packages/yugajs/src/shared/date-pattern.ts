@@ -238,8 +238,9 @@ export const keyOf = (
   const own: { [option: string]: string | number | boolean | undefined } = {
     ...options,
   };
+  // NOTE: `Intl` leaves `hourCycle` out where `hour12` is given.
   const cycle =
-    own["hourCycle"] ?? (own["hour12"] === undefined ? "" : own["hour12"] ? "h12" : "h23");
+    own["hour12"] === undefined ? (own["hourCycle"] ?? "") : own["hour12"] ? "h12" : "h23";
   const letter = cycle ? (String(cycle)[1]! < "2" ? "h" : "H") : "j";
   const table: [string, string][] = [
     ["weekday", "E"],
