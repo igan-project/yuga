@@ -243,3 +243,30 @@ describe("One entry of every addon", () => {
     expect(used, "an unused import").toBe(alone);
   });
 });
+
+// NOTE: The bundle of an app that imports these addons.
+const codeOf = async (name: string, addons: string[]) => {
+  const imports = addons.map(
+    (addon) =>
+      `import { ${addon} } from ${JSON.stringify(join(output, `addons/${addon}/index.js`))};\n`
+  );
+
+  await bundled(name, `${imports.join("")}console.log(${addons.join(", ")});\n`);
+
+  return readFileSync(join(output, "app", "out", `${name}.js`), "utf8");
+};
+
+// NOTE: Plain intervals are the interval addon's code, dropped from an app without `plain` (see
+// `src/shared/plain-interval.ts`): a reference to them from what `interval` runs would make every
+// app with intervals pay about 1.3 kB for them. `$step` and `$wrap` are methods only they have.
+describe("Plain intervals", () => {
+  it("should be in an app with `interval` and `plain` only", async () => {
+    const without = await codeOf("intervals", ["interval"]);
+    const both = await codeOf("plain-intervals", ["interval", "plain"]);
+
+    for (const name of ["$step(", "$wrap("]) {
+      expect(both).toContain(name);
+      expect(without).not.toContain(name);
+    }
+  });
+});

@@ -82,7 +82,13 @@ import { Addon, yuga } from "yugajs";
 type Id = "businessDays" | "bounds" | "locales";
 export interface BusinessDaysConfig<W extends number = number, Ids extends string = never> {
     workingDays?: readonly (number extends yuga.Unbranded<W> ? number : W extends yuga.DayOfWeek ? W : yuga.DayOfWeek)[] | undefined;
-    holidays?: readonly yuga.Parsable<Ids>[] | ((instance: yuga.Yuga<Ids>) => boolean) | undefined;
+    holidays?: readonly (yuga.Parsable<Ids> | PlainHoliday)[] | ((instance: yuga.Yuga<Ids>) => boolean) | undefined;
+}
+interface PlainHoliday {
+    readonly $plain?: "date";
+    readonly toPlainDateTime: () => {
+        toString(): string;
+    };
 }
 declare module "yugajs" {
     namespace yuga {
@@ -693,6 +699,142 @@ import "yugajs/addons/setters";
 import { Addon, yuga as yuga$1 } from "yugajs";
 declare module "yugajs" {
     namespace yuga {
+        export type PlainDateSpanObject<N extends number = number> = {
+            [K in yuga.PlainDateUnit]?: N | undefined;
+        } & {
+            [K in Exclude<yuga.Unit, yuga.PlainDateUnit>]?: never;
+        };
+        export type DateIn<Ids extends string> = yuga$1.PlainDateInput<Ids> | PlainDate.Invalid;
+        export type DateTimeIn<Ids extends string> = yuga$1.PlainDateTimeInput<Ids> | PlainDateTime.Invalid;
+        export type DateValue<Ids extends string> = yuga$1.PlainDate<Ids> | yuga$1.PlainDate | PlainDate.Invalid;
+        export type DateTimeValue<Ids extends string> = yuga$1.PlainDateTime<Ids> | yuga$1.PlainDateTime | PlainDateTime.Invalid;
+        export type PlainDateSpan<Ids extends string = never> = string | PlainDateSpanObject | yuga$1.Duration | yuga$1.Duration<Ids> | Temporal.Duration;
+        export interface PlainIntervalMembers<V, In, U, Span, Self, Other, Unchecked, Ids extends string> {
+            readonly start: V;
+            readonly end: V;
+            readonly duration: yuga$1.Duration<Ids>;
+            isValid(): this is Self;
+            isEmpty(): boolean;
+            count(unit?: U): number;
+            contains(value: In, unit?: U): boolean;
+            isBefore(value: In): boolean;
+            isAfter(value: In): boolean;
+            overlaps(other: Other, unit?: U): boolean;
+            abuts(other: Other): boolean;
+            engulfs(other: Other): boolean;
+            isSame(other: Other, unit?: U): boolean;
+            intersection(other: Other): Self | null;
+            union(other: Other): Self;
+            difference(...others: Other[]): Self[];
+            splitBy(value: number, unit: U): Self[];
+            splitBy(duration: Span): Self[];
+            splitAt(...values: In[]): Self[];
+            divideEqually(parts: number): Self[];
+            iterate(value: number, unit: U): Generator<V, void>;
+            iterate(duration: Span): Generator<V, void>;
+            [Symbol.iterator](): Generator<V, void, undefined>;
+            withStart(value: In | ((start: V) => In)): Unchecked;
+            withEnd(value: In | ((end: V) => In)): Unchecked;
+            in<Zone extends string>(zone: Zone): string extends Zone ? yuga$1.Interval.Unchecked<Ids> : yuga$1.Interval<Ids>;
+            readonly localeName: string;
+            locale(preset: string | yuga$1.Locale<Ids>): Self;
+            toString(): string;
+            toISOString(): string;
+            toJSON(): string;
+            format(template?: string, separator?: string): string;
+            formatRange(options?: Intl.DateTimeFormatOptions): string;
+        }
+        export interface PlainDateIntervalMembers<Ids extends string = never> extends PlainIntervalMembers<yuga$1.PlainDate<Ids>, DateIn<Ids>, yuga$1.PlainDateUnit, PlainDateSpan<Ids>, yuga.PlainDateInterval<Ids>, yuga.PlainDateInterval, yuga.PlainDateInterval.Unchecked<Ids>, Ids> {
+            readonly kind: "date";
+            readonly last: yuga$1.PlainDate<Ids> | null;
+        }
+        export interface PlainDateTimeIntervalMembers<Ids extends string = never> extends PlainIntervalMembers<yuga$1.PlainDateTime<Ids>, DateTimeIn<Ids>, yuga.Unit, yuga$1.DurationInput<Ids>, yuga.PlainDateTimeInterval<Ids>, yuga.PlainDateTimeInterval, yuga.PlainDateTimeInterval.Unchecked<Ids>, Ids> {
+            readonly kind: "date-time";
+        }
+        export type PlainDateInterval<Ids extends string = never> = PlainDateIntervalMembers<Ids> & yuga$1.Checkable<yuga.PlainDateInterval>;
+        export namespace PlainDateInterval {
+            export type Reason = yuga$1.PlainDate.Reason | "end-before-start";
+            export interface Invalid extends yuga$1.InvalidValue<yuga.PlainDateInterval, Reason> {
+                readonly kind?: undefined;
+            }
+            export type Unchecked<Ids extends string = never> = yuga$1.OrInvalid<yuga.PlainDateInterval<Ids>, Invalid>;
+        }
+        export type PlainDateTimeInterval<Ids extends string = never> = PlainDateTimeIntervalMembers<Ids> & yuga$1.Checkable<yuga.PlainDateTimeInterval>;
+        export namespace PlainDateTimeInterval {
+            export type Reason = yuga$1.PlainDateTime.Reason | "end-before-start";
+            export interface Invalid extends yuga$1.InvalidValue<yuga.PlainDateTimeInterval, Reason> {
+                readonly kind?: undefined;
+            }
+            export type Unchecked<Ids extends string = never> = yuga$1.OrInvalid<yuga.PlainDateTimeInterval<Ids>, Invalid>;
+        }
+        export type PlainIntervalEnds<V, In, Span> = {
+            start: V;
+            end: In;
+        } | {
+            start: In;
+            end: V;
+        } | {
+            start: V;
+            duration: Span;
+        } | {
+            duration: Span;
+            end: V;
+        };
+        export type PlainDateIntervalEnds<V, In, Span> = PlainIntervalEnds<V, In, Span> | {
+            start: V;
+            last: In;
+        } | {
+            start: In;
+            last: V;
+        } | {
+            duration: Span;
+            last: V;
+        };
+        export interface PlainIntervalCalls<Ids extends string> {
+            interval: {
+                (start: DateValue<Ids>, end: DateIn<Ids>): yuga.PlainDateInterval.Unchecked<Ids>;
+                (start: DateIn<Ids>, end: DateValue<Ids>): yuga.PlainDateInterval.Unchecked<Ids>;
+                (object: PlainDateIntervalEnds<DateValue<Ids>, DateIn<Ids>, PlainDateSpan<Ids>>): yuga.PlainDateInterval.Unchecked<Ids>;
+                (start: DateTimeValue<Ids>, end: DateTimeIn<Ids>): yuga.PlainDateTimeInterval.Unchecked<Ids>;
+                (start: DateTimeIn<Ids>, end: DateTimeValue<Ids>): yuga.PlainDateTimeInterval.Unchecked<Ids>;
+                (object: PlainIntervalEnds<DateTimeValue<Ids>, DateTimeIn<Ids>, yuga$1.DurationInput<Ids>>): yuga.PlainDateTimeInterval.Unchecked<Ids>;
+            };
+        }
+        export interface PlainIntervalFactory<Ids extends string> {
+            interval: {
+                merge(intervals: readonly yuga.PlainDateInterval[]): yuga.PlainDateInterval<Ids>[];
+                merge(intervals: readonly yuga.PlainDateTimeInterval[]): yuga.PlainDateTimeInterval<Ids>[];
+                xor(intervals: readonly yuga.PlainDateInterval[]): yuga.PlainDateInterval<Ids>[];
+                xor(intervals: readonly yuga.PlainDateTimeInterval[]): yuga.PlainDateTimeInterval<Ids>[];
+            };
+            plainDate: {
+                interval: {
+                    (start: DateIn<Ids>, end: DateIn<Ids>): yuga.PlainDateInterval.Unchecked<Ids>;
+                    (value: string | PlainDateIntervalEnds<DateIn<Ids>, DateIn<Ids>, PlainDateSpan<Ids>>): yuga.PlainDateInterval.Unchecked<Ids>;
+                };
+            };
+            plainDateTime: {
+                interval: {
+                    (start: DateTimeIn<Ids>, end: DateTimeIn<Ids>): yuga.PlainDateTimeInterval.Unchecked<Ids>;
+                    (value: string | PlainIntervalEnds<DateTimeIn<Ids>, DateTimeIn<Ids>, yuga$1.DurationInput<Ids>>): yuga.PlainDateTimeInterval.Unchecked<Ids>;
+                };
+            };
+        }
+        export interface PlainDateRuleIntervals<Ids extends string> {
+            intervals(from: DateIn<Ids>, to: DateIn<Ids>, inclusive?: boolean): yuga.PlainDateInterval<Ids>[];
+            intervals(range: yuga.PlainDateInterval, inclusive?: boolean): yuga.PlainDateInterval<Ids>[];
+            between(range: yuga.PlainDateInterval, inclusive?: boolean): yuga$1.PlainDate<Ids>[];
+        }
+        export interface PlainDateTimeRuleIntervals<Ids extends string> {
+            intervals(from: DateTimeIn<Ids>, to: DateTimeIn<Ids>, inclusive?: boolean): yuga.PlainDateTimeInterval<Ids>[];
+            intervals(range: yuga.PlainDateTimeInterval, inclusive?: boolean): yuga.PlainDateTimeInterval<Ids>[];
+            between(range: yuga.PlainDateTimeInterval, inclusive?: boolean): yuga$1.PlainDateTime<Ids>[];
+        }
+    }
+}
+type PlainIntervals = true;
+declare module "yugajs" {
+    namespace yuga {
         export type IntervalObject<Ids extends string = never> = {
             start: yuga$1.Readable<Ids>;
             end: yuga$1.Readable<Ids>;
@@ -704,6 +846,7 @@ declare module "yugajs" {
             end: yuga$1.Readable<Ids>;
         };
         export interface IntervalMembers<Ids extends string = never> extends yuga$1.Checkable<yuga.Interval> {
+            readonly kind: "zoned";
             readonly start: yuga$1.Yuga<Ids>;
             readonly end: yuga$1.Yuga<Ids>;
             readonly length: number;
@@ -753,7 +896,7 @@ declare module "yugajs" {
                     write?: yuga$1.DateWriter;
                     tag?: string;
                 };
-                Factory: {
+                Factory: ("plain" extends Ids ? yuga.PlainIntervalCalls<Ids> : {}) & {
                     interval: {
                         (start: yuga$1.Readable<Ids>, end: yuga$1.Readable<Ids>): yuga.Interval.Unchecked<Ids>;
                         <const N extends number = never>(object: {
@@ -775,7 +918,7 @@ declare module "yugajs" {
                         xor(intervals: readonly Interval[]): Interval<Ids>[];
                     };
                     isInterval(value: unknown): value is yuga.Interval.Unchecked<Ids>;
-                };
+                } & ("plain" extends Ids ? yuga.PlainIntervalFactory<Ids> : {});
                 ZonedRecurrence: "recurrence" extends Ids ? {
                     intervals(from: yuga$1.Parsable<Ids>, to: yuga$1.Parsable<Ids>, inclusive?: boolean): Interval<Ids>[];
                     intervals(range: Interval, inclusive?: boolean): Interval<Ids>[];
@@ -783,16 +926,17 @@ declare module "yugajs" {
                 } : {};
                 DateRecurrence: "recurrence" extends Ids ? {
                     between(range: Interval, inclusive?: boolean): yuga$1.PlainDate<Ids>[];
-                } : {};
+                } & yuga.PlainDateRuleIntervals<Ids> : {};
                 DateTimeRecurrence: "recurrence" extends Ids ? {
                     between(range: Interval, inclusive?: boolean): yuga$1.PlainDateTime<Ids>[];
-                } : {};
+                } & yuga.PlainDateTimeRuleIntervals<Ids> : {};
             };
         }
         export type Interval<Ids extends string = never> = IntervalMembers<Ids> & yuga$1.Kinds<Ids, "Interval">;
         export namespace Interval {
             export type Reason = yuga$1.Yuga.Reason | "end-before-start";
             export interface Invalid extends yuga$1.InvalidValue<yuga.Interval, Reason> {
+                readonly kind?: undefined;
             }
             export type Unchecked<Ids extends string = never> = yuga$1.OrInvalid<yuga.Interval<Ids>, Invalid>;
         }
@@ -807,6 +951,7 @@ declare class Interval {
     readonly start: yuga$1.Yuga<Id>;
     readonly end: yuga$1.Yuga<Id>;
     constructor(start: yuga$1.Yuga<Id>, end: yuga$1.Yuga<Id>);
+    get kind(): "zoned";
     get length(): number;
     get duration(): yuga$1.Duration<Id>;
     isValid(): this is yuga$1.Interval<Id>;
@@ -842,7 +987,7 @@ declare class Interval {
     formatRange(options?: Intl.DateTimeFormatOptions): string;
 }
 export declare const interval: Addon<undefined, Id>;
-export {};
+export type { PlainIntervals };
 
 // dist/addons/is-between/index.d.ts
 import "yugajs/addons/bounds";
@@ -1255,6 +1400,24 @@ declare module "yugajs" {
             since(other: Self | Temporal.PlainDate): Duration<Ids>;
             since(other: Other, options?: Options): Duration.Unchecked<Ids>;
         }
+        export interface PlainBusinessDays<Self, Other, Unit, Invalid> {
+            isBusinessDay(): boolean;
+            isHoliday(): boolean;
+            businessAdd<N extends number>(n: yuga.Literal<N>, unit?: Unit): Self;
+            businessAdd(n: number, unit?: Unit): OrInvalid<Self, Invalid>;
+            businessSubtract<N extends number>(n: yuga.Literal<N>, unit?: Unit): Self;
+            businessSubtract(n: number, unit?: Unit): OrInvalid<Self, Invalid>;
+            nextBusinessDay(): Self;
+            previousBusinessDay(): Self;
+            businessDiff(other: Other, float?: boolean): number;
+            readonly businessDaysIntoMonth: number;
+            monthBusinessDays(): Self[];
+            monthBusinessWeeks(): Self[][];
+        }
+        export interface PlainCalendar<Self> {
+            readonly monthCode: string;
+            chronology(id: yuga.Chronology): Self;
+        }
         export type PlainDateInput<Ids extends string = never> = PlainDate | PlainDate<Ids> | string | PlainDateParts | Temporal.PlainDate;
         export type PlainDateTimeInput<Ids extends string = never> = PlainDateTime | PlainDateTime<Ids> | string | PlainDateTimeParts | Temporal.PlainDateTime;
         export interface PlainDateMembers<Ids extends string = never> extends PlainValue<PlainDate<Ids>, yuga.PlainDate, PlainDateInput<Ids>, PlainDateUnit, Ids> {
@@ -1279,9 +1442,7 @@ declare module "yugajs" {
             from(other: Other, withoutSuffix?: boolean | RelativeTimeOptions): string;
             to(other: Other, withoutSuffix?: boolean | RelativeTimeOptions): string;
         }
-        export type PlainDate<Ids extends string = never> = PlainDateMembers<Ids> & Kinds<Ids, "PlainDate"> & ("bounds" extends Ids ? PlainCompare<PlainDateInput<Ids>, PlainDateUnit> : object) & ("diff" extends Ids ? PlainDiff<PlainDateInput<Ids>, PlainDateUnit> : object) & ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) & ("format" extends Ids ? PlainFormat : object) & ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateInput<Ids>> : object) & ("setters" extends Ids ? PlainSet<PlainDate<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDate<Ids>, PlainDateInput<Ids>, PlainDate.Invalid, PlainDateDifferenceOptions, Ids> : object) & ("chronology" extends Ids ? {
-            readonly monthCode: string;
-        } : object);
+        export type PlainDate<Ids extends string = never> = PlainDateMembers<Ids> & Kinds<Ids, "PlainDate"> & ("bounds" extends Ids ? PlainCompare<PlainDateInput<Ids>, PlainDateUnit> : object) & ("diff" extends Ids ? PlainDiff<PlainDateInput<Ids>, PlainDateUnit> : object) & ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) & ("format" extends Ids ? PlainFormat : object) & ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateInput<Ids>> : object) & ("setters" extends Ids ? PlainSet<PlainDate<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDate<Ids>, PlainDateInput<Ids>, PlainDate.Invalid, PlainDateDifferenceOptions, Ids> : object) & ("businessDays" extends Ids ? PlainBusinessDays<PlainDate<Ids>, PlainDateInput<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("chronology" extends Ids ? PlainCalendar<PlainDate<Ids>> : object);
         export namespace PlainDate {
             export type Reason = "unreadable" | "out-of-range" | "unknown-calendar";
             export interface Invalid extends InvalidValue<PlainDate, Reason> {
@@ -1300,9 +1461,7 @@ declare module "yugajs" {
             in<Zone extends string>(zone: Zone): string extends Zone ? Yuga.Unchecked<Ids> : yuga.Yuga<Ids>;
             toTemporal(): Temporal.PlainDateTime;
         }
-        export type PlainDateTime<Ids extends string = never> = PlainDateTimeMembers<Ids> & Kinds<Ids, "PlainDateTime"> & ("bounds" extends Ids ? PlainCompare<PlainDateTimeInput<Ids>, yuga.Unit> : object) & ("diff" extends Ids ? PlainDiff<PlainDateTimeInput<Ids>, yuga.Unit> : object) & ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) & ("format" extends Ids ? PlainFormat : object) & ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateTimeInput<Ids>> : object) & ("setters" extends Ids ? PlainSet<PlainDateTime<Ids>, yuga.Unit, PlainDateTime.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDateTime<Ids>, PlainDateTimeInput<Ids>, PlainDateTime.Invalid, DifferenceOptions, Ids> : object) & ("chronology" extends Ids ? {
-            readonly monthCode: string;
-        } : object);
+        export type PlainDateTime<Ids extends string = never> = PlainDateTimeMembers<Ids> & Kinds<Ids, "PlainDateTime"> & ("bounds" extends Ids ? PlainCompare<PlainDateTimeInput<Ids>, yuga.Unit> : object) & ("diff" extends Ids ? PlainDiff<PlainDateTimeInput<Ids>, yuga.Unit> : object) & ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) & ("format" extends Ids ? PlainFormat : object) & ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateTimeInput<Ids>> : object) & ("setters" extends Ids ? PlainSet<PlainDateTime<Ids>, yuga.Unit, PlainDateTime.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDateTime<Ids>, PlainDateTimeInput<Ids>, PlainDateTime.Invalid, DifferenceOptions, Ids> : object) & ("businessDays" extends Ids ? PlainBusinessDays<PlainDateTime<Ids>, PlainDateTimeInput<Ids>, yuga.Unit, PlainDateTime.Invalid> : object) & ("chronology" extends Ids ? PlainCalendar<PlainDateTime<Ids>> : object);
         export namespace PlainDateTime {
             export type Reason = "unreadable" | "out-of-range" | "unknown-calendar";
             export interface Invalid extends InvalidValue<PlainDateTime, Reason> {
@@ -2514,6 +2673,16 @@ declare namespace yuga {
         } ? Exclude<R, InvalidBrand> : never;
         PlainDateTime: F extends {
             plainDateTime: (...args: never[]) => infer R;
+        } ? Exclude<R, InvalidBrand> : never;
+        PlainDateInterval: F extends {
+            plainDate: {
+                interval: (...args: never[]) => infer R;
+            };
+        } ? Exclude<R, InvalidBrand> : never;
+        PlainDateTimeInterval: F extends {
+            plainDateTime: {
+                interval: (...args: never[]) => infer R;
+            };
         } ? Exclude<R, InvalidBrand> : never;
     };
     export interface YugaClass<Ids extends string = never> {

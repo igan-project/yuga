@@ -1775,6 +1775,12 @@ declare namespace yuga {
     PlainDateTime: F extends { plainDateTime: (...args: never[]) => infer R }
       ? Exclude<R, InvalidBrand>
       : never;
+    PlainDateInterval: F extends { plainDate: { interval: (...args: never[]) => infer R } }
+      ? Exclude<R, InvalidBrand>
+      : never;
+    PlainDateTimeInterval: F extends { plainDateTime: { interval: (...args: never[]) => infer R } }
+      ? Exclude<R, InvalidBrand>
+      : never;
   };
 
   /**

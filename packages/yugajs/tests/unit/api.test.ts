@@ -1804,6 +1804,7 @@ describe("values that may be invalid", () => {
     Recurrence: Kind<yugaType.Recurrence.Reason>;
     PlainDate: Kind<yugaType.PlainDate.Reason>;
     PlainDateTime: Kind<yugaType.PlainDateTime.Reason>;
+    PlainInterval: Kind<yugaType.PlainDate.Reason | "end-before-start">;
   } = {
     Yuga: { valid: date, invalid: dates },
     Duration: {
@@ -1851,6 +1852,16 @@ describe("values that may be invalid", () => {
         unreadable: () => built.plainDateTime("nope"),
         "unknown-calendar": () => built.plainDateTime("2024-03-01[u-ca=nope]"),
         "out-of-range": () => built.plainDateTime({ year: nan, month: 1, day: 1 }),
+      },
+    },
+    PlainInterval: {
+      valid: () => built.plainDate.interval("2024-03-01/2024-03-05"),
+      invalid: {
+        unreadable: () => built.plainDate.interval("nope"),
+        "unknown-calendar": () => built.plainDate.interval("2024-03-01[u-ca=nope]", "2024-03-05"),
+        "out-of-range": () =>
+          built.plainDate.interval({ year: nan, month: 1, day: 1 }, "2024-03-05"),
+        "end-before-start": () => built.plainDate.interval("2024-03-05", "2024-03-01"),
       },
     },
   };
@@ -1902,6 +1913,8 @@ describe("values that may be invalid", () => {
     isBetween: () => [date(), day()],
     isSame: onDate,
     "Interval.isSame": onSpan,
+    "PlainInterval.withStart": () => ["2024-03-02"],
+    "PlainInterval.withEnd": () => ["2024-03-02"],
     isSameOrAfter: onDate,
     isSameOrBefore: onDate,
     in: () => ["UTC"],
