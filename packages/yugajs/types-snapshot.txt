@@ -924,10 +924,10 @@ declare module "yugajs" {
                 } : {};
                 DateRecurrence: "recurrence" extends Ids ? {
                     between(range: Interval, inclusive?: boolean): yuga$1.PlainDate<Ids>[];
-                } & ("plain" extends Ids ? yuga.PlainDateRuleIntervals<Ids> : {}) : {};
+                } & yuga.PlainDateRuleIntervals<Ids> : {};
                 DateTimeRecurrence: "recurrence" extends Ids ? {
                     between(range: Interval, inclusive?: boolean): yuga$1.PlainDateTime<Ids>[];
-                } & ("plain" extends Ids ? yuga.PlainDateTimeRuleIntervals<Ids> : {}) : {};
+                } & yuga.PlainDateTimeRuleIntervals<Ids> : {};
             };
         }
         export type Interval<Ids extends string = never> = IntervalMembers<Ids> & yuga$1.Kinds<Ids, "Interval">;
@@ -1412,12 +1412,9 @@ declare module "yugajs" {
             monthBusinessDays(): Self[];
             monthBusinessWeeks(): Self[][];
         }
-        export type PlainCalendarId<Ids extends string> = yuga.Yuga<Ids> extends {
-            chronology(id: infer Id): object;
-        } ? Id : never;
-        export interface PlainCalendar<Self, Ids extends string> {
+        export interface PlainCalendar<Self> {
             readonly monthCode: string;
-            chronology(id: PlainCalendarId<Ids>): Self;
+            chronology(id: yuga.Chronology): Self;
         }
         export type PlainDateInput<Ids extends string = never> = PlainDate | PlainDate<Ids> | string | PlainDateParts | Temporal.PlainDate;
         export type PlainDateTimeInput<Ids extends string = never> = PlainDateTime | PlainDateTime<Ids> | string | PlainDateTimeParts | Temporal.PlainDateTime;
@@ -1443,7 +1440,7 @@ declare module "yugajs" {
             from(other: Other, withoutSuffix?: boolean | RelativeTimeOptions): string;
             to(other: Other, withoutSuffix?: boolean | RelativeTimeOptions): string;
         }
-        export type PlainDate<Ids extends string = never> = PlainDateMembers<Ids> & Kinds<Ids, "PlainDate"> & ("bounds" extends Ids ? PlainCompare<PlainDateInput<Ids>, PlainDateUnit> : object) & ("diff" extends Ids ? PlainDiff<PlainDateInput<Ids>, PlainDateUnit> : object) & ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) & ("format" extends Ids ? PlainFormat : object) & ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateInput<Ids>> : object) & ("setters" extends Ids ? PlainSet<PlainDate<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDate<Ids>, PlainDateInput<Ids>, PlainDate.Invalid, PlainDateDifferenceOptions, Ids> : object) & ("businessDays" extends Ids ? PlainBusinessDays<PlainDate<Ids>, PlainDateInput<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("chronology" extends Ids ? PlainCalendar<PlainDate<Ids>, Ids> : object);
+        export type PlainDate<Ids extends string = never> = PlainDateMembers<Ids> & Kinds<Ids, "PlainDate"> & ("bounds" extends Ids ? PlainCompare<PlainDateInput<Ids>, PlainDateUnit> : object) & ("diff" extends Ids ? PlainDiff<PlainDateInput<Ids>, PlainDateUnit> : object) & ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) & ("format" extends Ids ? PlainFormat : object) & ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateInput<Ids>> : object) & ("setters" extends Ids ? PlainSet<PlainDate<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDate<Ids>, PlainDateInput<Ids>, PlainDate.Invalid, PlainDateDifferenceOptions, Ids> : object) & ("businessDays" extends Ids ? PlainBusinessDays<PlainDate<Ids>, PlainDateInput<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("chronology" extends Ids ? PlainCalendar<PlainDate<Ids>> : object);
         export namespace PlainDate {
             export type Reason = "unreadable" | "out-of-range" | "unknown-calendar";
             export interface Invalid extends InvalidValue<PlainDate, Reason> {
@@ -1462,7 +1459,7 @@ declare module "yugajs" {
             in<Zone extends string>(zone: Zone): string extends Zone ? Yuga.Unchecked<Ids> : yuga.Yuga<Ids>;
             toTemporal(): Temporal.PlainDateTime;
         }
-        export type PlainDateTime<Ids extends string = never> = PlainDateTimeMembers<Ids> & Kinds<Ids, "PlainDateTime"> & ("bounds" extends Ids ? PlainCompare<PlainDateTimeInput<Ids>, yuga.Unit> : object) & ("diff" extends Ids ? PlainDiff<PlainDateTimeInput<Ids>, yuga.Unit> : object) & ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) & ("format" extends Ids ? PlainFormat : object) & ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateTimeInput<Ids>> : object) & ("setters" extends Ids ? PlainSet<PlainDateTime<Ids>, yuga.Unit, PlainDateTime.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDateTime<Ids>, PlainDateTimeInput<Ids>, PlainDateTime.Invalid, DifferenceOptions, Ids> : object) & ("businessDays" extends Ids ? PlainBusinessDays<PlainDateTime<Ids>, PlainDateTimeInput<Ids>, yuga.Unit, PlainDateTime.Invalid> : object) & ("chronology" extends Ids ? PlainCalendar<PlainDateTime<Ids>, Ids> : object);
+        export type PlainDateTime<Ids extends string = never> = PlainDateTimeMembers<Ids> & Kinds<Ids, "PlainDateTime"> & ("bounds" extends Ids ? PlainCompare<PlainDateTimeInput<Ids>, yuga.Unit> : object) & ("diff" extends Ids ? PlainDiff<PlainDateTimeInput<Ids>, yuga.Unit> : object) & ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) & ("format" extends Ids ? PlainFormat : object) & ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateTimeInput<Ids>> : object) & ("setters" extends Ids ? PlainSet<PlainDateTime<Ids>, yuga.Unit, PlainDateTime.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDateTime<Ids>, PlainDateTimeInput<Ids>, PlainDateTime.Invalid, DifferenceOptions, Ids> : object) & ("businessDays" extends Ids ? PlainBusinessDays<PlainDateTime<Ids>, PlainDateTimeInput<Ids>, yuga.Unit, PlainDateTime.Invalid> : object) & ("chronology" extends Ids ? PlainCalendar<PlainDateTime<Ids>> : object);
         export namespace PlainDateTime {
             export type Reason = "unreadable" | "out-of-range" | "unknown-calendar";
             export interface Invalid extends InvalidValue<PlainDateTime, Reason> {

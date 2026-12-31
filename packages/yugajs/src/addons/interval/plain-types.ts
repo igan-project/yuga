@@ -27,6 +27,7 @@ declare module "yugajs" {
     export type PlainDateSpan<Ids extends string = never> =
       | string
       | PlainDateSpanObject
+      | yugaType.Duration
       | yugaType.Duration<Ids>
       | Temporal.Duration;
 

@@ -234,20 +234,16 @@ declare module "yugajs" {
       monthBusinessWeeks(): Self[][];
     }
 
-    // NOTE: The ids `chronology(id)` of a date takes, without an import of the addon's types.
-    export type PlainCalendarId<Ids extends string> =
-      yuga.Yuga<Ids> extends { chronology(id: infer Id): object } ? Id : never;
-
     /**
      * The calendar of a plain value (`yugajs/addons/chronology`).
      */
-    export interface PlainCalendar<Self, Ids extends string> {
+    export interface PlainCalendar<Self> {
       readonly monthCode: string;
       /**
        * The same date in another calendar, Temporal's `withCalendar`. As a date's, an unknown one
        * is ignored.
        */
-      chronology(id: PlainCalendarId<Ids>): Self;
+      chronology(id: yuga.Chronology): Self;
     }
 
     /**
@@ -365,7 +361,7 @@ declare module "yugajs" {
       ("businessDays" extends Ids
         ? PlainBusinessDays<PlainDate<Ids>, PlainDateInput<Ids>, PlainDateUnit, PlainDate.Invalid>
         : object) &
-      ("chronology" extends Ids ? PlainCalendar<PlainDate<Ids>, Ids> : object);
+      ("chronology" extends Ids ? PlainCalendar<PlainDate<Ids>> : object);
 
     export namespace PlainDate {
       export type Reason = "unreadable" | "out-of-range" | "unknown-calendar";
@@ -434,7 +430,7 @@ declare module "yugajs" {
             PlainDateTime.Invalid
           >
         : object) &
-      ("chronology" extends Ids ? PlainCalendar<PlainDateTime<Ids>, Ids> : object);
+      ("chronology" extends Ids ? PlainCalendar<PlainDateTime<Ids>> : object);
 
     export namespace PlainDateTime {
       export type Reason = "unreadable" | "out-of-range" | "unknown-calendar";

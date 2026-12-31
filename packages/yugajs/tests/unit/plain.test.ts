@@ -1276,6 +1276,8 @@ describe("chronology of a plain value (#619)", () => {
 
     expect(String(at.chronology("hebrew"))).toBe("2024-05-10T08:30:00[u-ca=hebrew]");
     expect(String(at.chronology(<"hebrew">"martian"))).toBe("2024-05-10T08:30:00");
-    expect(factory.plainDate("soon").chronology("hebrew").isValid()).toBe(false);
+    expect((<typeof at>(<object>factory.plainDate("soon"))).chronology("hebrew").isValid()).toBe(
+      false
+    );
   });
 });

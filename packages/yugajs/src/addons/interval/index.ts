@@ -262,10 +262,7 @@ declare module "yugajs" {
            */
           range?: RangeRules;
         };
-        Factory: ("plain" extends Ids
-          ? yuga.PlainIntervalCalls<Ids>
-          : // oxlint-disable-next-line typescript/no-empty-object-type
-            {}) & {
+        Factory: ("plain" extends Ids ? yuga.PlainIntervalCalls<Ids> : {}) & {
           /**
            * An interval, the time from a start up to an end (half-open: it contains its start but
            * not its end), the `interval` addon. Two parsables, an object with two of `start`, `end`
@@ -331,11 +328,8 @@ declare module "yugajs" {
            */
           // oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
           isInterval(value: unknown): value is yuga.Interval.Unchecked<Ids>;
-        } & ("plain" extends Ids
-            ? yuga.PlainIntervalFactory<Ids>
-            : // oxlint-disable-next-line typescript/no-empty-object-type
-              {});
-        // oxlint-disable-next-line typescript/no-empty-object-type
+        } & ("plain" extends Ids ? yuga.PlainIntervalFactory<Ids> : {});
+
         ZonedRecurrence: "recurrence" extends Ids
           ? {
               /**
@@ -372,7 +366,7 @@ declare module "yugajs" {
               between(range: Interval, inclusive?: boolean): yugaType.Yuga<Ids>[];
             }
           : {};
-        // oxlint-disable-next-line typescript/no-empty-object-type
+
         DateRecurrence: "recurrence" extends Ids
           ? {
               /**
@@ -382,9 +376,9 @@ declare module "yugajs" {
                * into it isn't one, see `intervals()`.
                */
               between(range: Interval, inclusive?: boolean): yugaType.PlainDate<Ids>[];
-            } & ("plain" extends Ids ? yuga.PlainDateRuleIntervals<Ids> : {}) // oxlint-disable-next-line typescript/no-empty-object-type
+            } & yuga.PlainDateRuleIntervals<Ids>
           : {};
-        // oxlint-disable-next-line typescript/no-empty-object-type
+
         DateTimeRecurrence: "recurrence" extends Ids
           ? {
               /**
@@ -394,7 +388,7 @@ declare module "yugajs" {
                * into it isn't one, see `intervals()`.
                */
               between(range: Interval, inclusive?: boolean): yugaType.PlainDateTime<Ids>[];
-            } & ("plain" extends Ids ? yuga.PlainDateTimeRuleIntervals<Ids> : {}) // oxlint-disable-next-line typescript/no-empty-object-type
+            } & yuga.PlainDateTimeRuleIntervals<Ids>
           : {};
       };
     }
