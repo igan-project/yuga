@@ -90,7 +90,7 @@ declare module "yugajs" {
      */
     export interface Pack {
       /**
-       * The addon that reads the pack: `words` (the locales addon), `duration`, `range` or
+       * The addon that reads the pack: `words` (the locales addon), `duration`, `date` or
        * `recurrence`.
        */
       readonly kind: string;
@@ -160,14 +160,16 @@ declare module "yugajs" {
         end: number,
         patterns: RangeRules,
         options: Intl.DateTimeFormatOptions | undefined,
-        used: Intl.DateTimeFormatOptions | undefined
+        used: Intl.DateTimeFormatOptions | undefined,
+        tag: string | undefined
       ): string;
       date(
         date: Yuga,
         locales: Intl.LocalesArgument,
         options: Intl.DateTimeFormatOptions | undefined,
         patterns: RangeRules | undefined,
-        tags: string[]
+        tags: string[],
+        tag: string | undefined
       ): string | undefined;
     }
 

@@ -4553,3 +4553,73 @@ describe("An interval's text", () => {
       );
   });
 });
+
+/* oxlint-disable no-await-in-loop -- a language at a time, in a registry of its own */
+// NOTE: Node.js only, where a pack changes no text: the browsers' own text is what packs change.
+describe.runIf(isNode)("a language's date pack for its regions", () => {
+  it("should write every range as without the pack", { timeout: 300_000 }, async () => {
+    const letters = Array.from({ length: 26 }, (_, letter) => String.fromCodePoint(65 + letter));
+    const regions = [
+      "001",
+      "150",
+      "419",
+      ...letters.flatMap((first) => letters.map((second) => first + second)),
+    ];
+    const ranges = [
+      [Date.UTC(2024, 0, 5, 10, 3), Date.UTC(2024, 0, 5, 22)],
+      [Date.UTC(2024, 8, 15, 22), Date.UTC(2024, 8, 18, 1)],
+      [Date.UTC(2023, 11, 30, 9), Date.UTC(2024, 1, 2, 23)],
+    ] as const;
+    const formats: (Intl.DateTimeFormatOptions | undefined)[] = [
+      undefined,
+      { dateStyle: "full", timeStyle: "short" },
+      { dateStyle: "long" },
+      { dateStyle: "short", timeStyle: "short" },
+      { timeStyle: "short" },
+      { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" },
+      { year: "numeric", month: "long" },
+    ];
+    const wrong: string[] = [];
+    let pairs = 0;
+
+    for (const [language, load] of Object.entries(rangeLoaders)) {
+      if (language.includes("-")) continue;
+
+      const { default: pack } = await load();
+      // NOTE: A registry of its own for each language: at most 512 tags are built in one, and the
+      // other tests keep theirs.
+      vi.resetModules();
+
+      const { yuga: fresh } = await import("@/index.js");
+      const { locales: freshLocales } = await import("@/addons/locales/index.js");
+      const { interval: freshInterval } = await import("@/addons/interval/index.js");
+      const factory = typedFactory(fresh.with(freshLocales, freshInterval));
+      const loadedFactory = typedFactory(fresh.with(freshLocales, freshInterval));
+
+      for (const region of regions) {
+        const tag = `${language}-${region}`;
+
+        if (new Intl.DateTimeFormat(tag).resolvedOptions().locale !== tag) continue;
+
+        const without = factory.locale(tag);
+        const loadedOne = loadedFactory.locale(tag, [pack]);
+
+        pairs++;
+
+        for (const [start, end] of ranges) {
+          for (const choice of formats) {
+            const expected = without.interval(start, end).formatRange(choice);
+            const written = loadedOne.interval(start, end).formatRange(choice);
+
+            if (written !== expected)
+              wrong.push(`${tag} ${JSON.stringify(choice)} ${written} | ${expected}`);
+          }
+        }
+      }
+    }
+
+    expect(pairs).toBeGreaterThan(300);
+    expect(wrong.slice(0, 20)).toEqual([]);
+  });
+});
+/* oxlint-enable no-await-in-loop */

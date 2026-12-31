@@ -137,7 +137,7 @@ declare module "yugajs" {
             (pack: LocalePack | { readonly default: LocalePack }): Factory<Ids>;
             /**
              * The same, with some packs of a locale, the ones of `yugajs/locale/<kind>/<tag>`
-             * (`words`, `duration`, `range`, `recurrence`) the app imports.
+             * (`words`, `duration`, `date`, `recurrence`) the app imports.
              *
              * @example
              *   import frRange from "yugajs/locale/date/fr";
@@ -696,6 +696,10 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
         )
       );
 
+      // NOTE: Whose patterns they are, a date pack's are right for its own locale (see `write`).
+      const dated = list.findLast(([, pack]) => pack.kind === "date");
+
+      if (dated) missing["tag"] = dated[1].tag;
       if (parent) missing["intl"] = parent + name.slice(tag.length);
       if (formats)
         missing["formats"] = { ...(<Record<string, string>>pieces["formats"]), ...formats };
@@ -752,10 +756,19 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       // NOTE: `intlOf` first, it shares the locale with the factory that chose it.
       const name = $.intlOf!($l);
 
-      const pack = <{ date?: yuga.RangeRules; write?: yuga.DateWriter } | undefined>own[$l];
+      const pack = <{ date?: yuga.RangeRules; write?: yuga.DateWriter; tag?: string } | undefined>(
+        own[$l]
+      );
 
       return cldrText(
-        pack?.write?.date(this, tag, options, pack.date, [$l, name]) ??
+        pack?.write?.date(
+          this,
+          tag,
+          options,
+          pack.date,
+          [$l, name],
+          pack.tag && String(intlLocales(pack.tag))
+        ) ??
           dateText(this, tag, options) ??
           toLocaleString.call(this, tag, options),
         String(tag)

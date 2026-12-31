@@ -257,6 +257,10 @@ declare module "yugajs" {
            * What writes the patterns, the pack's own.
            */
           write?: yugaType.DateWriter;
+          /**
+           * The pack's tag, the locale its patterns are of.
+           */
+          tag?: string;
         };
         Factory: {
           /**
@@ -1260,7 +1264,15 @@ class Interval {
       // Apple's marks and spaces are CLDR's either way.
       return cldrText(
         locale?.write && locale.range
-          ? locale.write.range(format, start, end, locale.range, options, used)
+          ? locale.write.range(
+              format,
+              start,
+              end,
+              locale.range,
+              options,
+              used,
+              locale.tag && intlName(locale.tag)
+            )
           : format.formatRange(start, end),
         this.start.$l
       );
