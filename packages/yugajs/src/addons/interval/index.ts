@@ -9,9 +9,13 @@ import { cached } from "../../shared/formatters.js";
 import { takePacks } from "../../shared/packs.js";
 import { difference, patternText, thinOf } from "./range.js";
 import { utcOffsetOf } from "../../shared/utc-offset.js";
+import { setPlainInterval } from "../../shared/plain-interval.js";
 import { installPlain } from "./plain.js";
 
 export type * from "./plain-types.js";
+
+// NOTE: Only `plain` runs it (see `shared/plain-interval.ts`).
+setPlainInterval(installPlain);
 
 declare module "yugajs" {
   export namespace yuga {
@@ -1634,20 +1638,7 @@ const wire = (rule: object, factory: object): void => {
       // `inclusive`) and starts before its end, so the first occurrence that can is one duration
       // before the range, and a day more when it has days (they are nominal: a DST change or a
       // skipped day makes them longer than 24 hours). `NaN` (a date it can't read) ends it at once.
-      // NOTE: The occurrences of a rule without a time zone are plain intervals, none without the
-      // factory's (`installPlain`).
-      const { $pw } = <
-        {
-          $pw?: (start: yugaType.Yuga<Id>, end: yugaType.Yuga<Id>, date: boolean) => Interval;
-        }
-      >factory;
-
-      if (
-        (!span && !own) ||
-        (query.$k && !$pw) ||
-        !(query.$q(from) <= query.$q(to)) ||
-        query.$rv(from, to)
-      ) {
+      if ((!span && !own) || !(query.$q(from) <= query.$q(to)) || query.$rv(from, to)) {
         return result;
       }
 
@@ -1682,13 +1673,17 @@ const wire = (rule: object, factory: object): void => {
         if (
           finish >= least &&
           result.push(
-            query.$k
-              ? $pw!(
-                  <yugaType.Yuga<Id>>instance,
-                  at(<yugaType.Yuga<Id>>instance, finish),
-                  query.$k === "date"
-                )
-              : new Interval(<yugaType.Yuga<Id>>instance, at(<yugaType.Yuga<Id>>instance, finish))
+            // NOTE: The occurrences of a rule without a time zone are plain intervals (`$pw` of
+            // `installPlain`: recurrence installs `plain`).
+            query.$k ? (<
+                  {
+                    $pw: (
+                      start: yugaType.Yuga<Id>,
+                      end: yugaType.Yuga<Id>,
+                      date: boolean
+                    ) => Interval;
+                  }
+                >factory).$pw(<yugaType.Yuga<Id>>instance, at(<yugaType.Yuga<Id>>instance, finish), query.$k === "date") : new Interval(<yugaType.Yuga<Id>>instance, at(<yugaType.Yuga<Id>>instance, finish))
           ) >= this.options.maximumOccurrences
         ) {
           break;
@@ -1751,11 +1746,8 @@ export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     if (rule) wire(rule, yuga);
 
-    // NOTE: Plain intervals, with the `plain` addon too, whichever is installed second.
-    const plain = (): void => installPlain(yuga);
-
-    if ((<{ plainDate?: object }>yuga).plainDate) plain();
-    else (<{ $pl?: () => void }>(<object>yuga.interval)).$pl = plain;
+    // NOTE: `plain`'s, when it was installed first: it adds plain intervals now there are intervals.
+    (<{ $pi?: () => void }>(<object>yuga)).$pi?.();
   },
   [duration, diff, boundsAddon, formatAddon]
 );

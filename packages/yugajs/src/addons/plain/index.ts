@@ -2,6 +2,7 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { offsetMinutes, shortUnit, toNumber, wallEpoch } from "../../internal.js";
 import { timeOptions } from "../../shared/time-options.js";
+import { getPlainInterval } from "../../shared/plain-interval.js";
 import type { Disambiguation } from "../disambiguation/index.js";
 import type { RelativeTimeOptions } from "../../shared/relative-words.js";
 import type { PlainDateMarks, PlainMarks } from "../../shared/plain-marks.js";
@@ -1189,7 +1190,12 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
     members["plainDate"] = (value) => new PlainDate(read(value));
     members["plainDateTime"] = (value) => new PlainDateTime(read(value));
 
-    // NOTE: For the interval addon installed first, which adds to plain values when this is.
-    (<{ interval?: { $pl?: () => void } }>(<object>factory)).interval?.$pl?.();
+    // NOTE: Plain intervals, when the factory has `interval` too: now, or when `interval` is
+    // installed after this (it calls `$pi`). See `shared/plain-interval.ts`.
+    const intervals = <{ interval?: object; $pi?: () => void }>(<object>factory);
+    const plainIntervals = (): void => getPlainInterval()?.(factory);
+
+    if (intervals.interval) plainIntervals();
+    else intervals.$pi = plainIntervals;
   }
 );

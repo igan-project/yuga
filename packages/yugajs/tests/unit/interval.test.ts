@@ -4595,6 +4595,21 @@ describe("intervals of plain dates and date-times (#619)", () => {
     }
   });
 
+  it("should be there in a factory extended with the other addon, and only with both", () => {
+    const dates = core.with(plain);
+    const intervals = core.with(interval);
+
+    for (const of of [dates.with(interval), intervals.with(plain)]) {
+      expect(of.plainDate.interval("2024-05-01/P1D").toString()).toBe("2024-05-01/2024-05-02");
+      expect(of.interval(of.plainDate("2024-05-01"), "2024-05-05").toString()).toBe(
+        "2024-05-01/2024-05-05"
+      );
+    }
+
+    expect("interval" in dates.plainDate).toBe(false);
+    expect("plainDate" in intervals).toBe(false);
+  });
+
   it("should read text, objects and durations", () => {
     for (const source of ["2024-05-01/2024-05-06", "2024-05-01/P5D", "P5D/2024-05-06"]) {
       expect(String(factory.plainDate.interval(source))).toBe("2024-05-01/2024-05-06");

@@ -1,5 +1,5 @@
 // Intervals of plain dates and date-times, for a factory with the `plain` addon too. Everything is
-// here and `installPlain` is the one way in, the interval addon calls it.
+// here and `installPlain` is the one way in: only `plain` runs it (see `shared/plain-interval.ts`).
 import type { yuga as yugaType } from "yugajs";
 import { shortUnit } from "../../internal.js";
 import { timeOptions } from "../../shared/time-options.js";
