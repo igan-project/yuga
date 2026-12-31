@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "en-AU",
   write,
   range: {
+    x: "+AU",
     "5": "Jun>June|Jul>July|Sep>Sept",
     "9": "Sep>Sept|June>Jun|July>Jul",
     ".F": "|||X, D 6 1|~|~|~",

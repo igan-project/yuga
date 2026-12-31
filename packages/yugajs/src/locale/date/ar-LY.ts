@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "ar-LY",
   write,
   range: {
+    x: "+LY",
     ".F": "X، D 5 1 – X، D 5 1|||X، D 5 1|~|~|~",
     ".Fm": "X، D 5 1 في H:N:S P – X، D 5 1 في H:N:S P|~|~|X، D 5 1، H:N:S P – H:N:S P|~|~",
     ".Fs":

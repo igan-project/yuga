@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "en-PK",
   write,
   range: {
+    x: "+PK",
     "5": "Sep>Sept",
     ".Fm": "X, D 6 1 at H:N:S P – X, D 6 1 at H:N:S P|~|~|X, D 6 1, H:N:S P – H:N:S P|~|~",
     ".Fs":

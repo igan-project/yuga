@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "hr",
   write,
   range: {
+    x: "BA",
     ".M": "E. 5 1. – E. 5 1.|E. 5 – E. 5 1.|E. – E. 5 1.|D. 5 1.|~|~|~",
     ".M@hebrew": "D. 5 1. – D. 5 1. G|D. 5 – D. 5 1. G|D. – D. 5 1. G|D. 5 1. G|~",
     ".Mm": "D. 5 1. K:N:S – D. 5 1. K:N:S|~|~|D. 5 1. K:N:S – K:N:S|~|~",

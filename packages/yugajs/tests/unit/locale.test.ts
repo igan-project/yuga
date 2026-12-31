@@ -3570,6 +3570,33 @@ describe("a language's date pack for its regions", () => {
     }
   );
 
+  it.each([
+    ["de-u-hc-h12", undefined],
+    ["de", { timeZone: "UTC" }],
+  ] as const)("should leave a date in %s with %o to the engine", (tag, options) => {
+    const pack: Types.DatePack = {
+      kind: "date",
+      tag: "de",
+      write: frRange.write,
+      range: {},
+      date: { ".d": "\\X" },
+    };
+    const loaded = factoryOfDates().locale("de", [pack]);
+
+    expect(checked(loaded(lastEvening)).locale("de").toLocaleString(tag, options)).not.toBe("X");
+  });
+
+  it("should write options Intl refuses together as without the pack", async () => {
+    const { default: pack } = await loaders["../../src/locale/date/fr.ts"]!();
+    const write = (factory: ReturnType<typeof factoryOfDates>) =>
+      checked(factory(lastEvening)).locale("fr").toLocaleString("fr", {
+        dateStyle: "short",
+        year: "numeric",
+      });
+
+    expect(write(factoryOfDates().locale("fr", [pack]))).toBe(write(factoryOfDates()));
+  });
+
   it("should apply a pattern for a tag whose extension keeps the calendar and the digits", () => {
     const pack: Types.DatePack = {
       kind: "date",

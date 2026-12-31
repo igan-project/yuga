@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "tr-CY",
   write,
   range: {
+    x: "TR",
     ".Fm": "D 6 1 X H:N:S P – D 6 1 X H:N:S P|~|~|D 6 1 X H:N:S P – H:N:S P|~|~",
     ".Fs": "D 6 1 X H:N P – D 6 1 X H:N P|~|~",
     ".Lm": "D 6 1 H:N:S P – D 6 1 H:N:S P|~|~|D 6 1 H:N:S P – H:N:S P|~|~",

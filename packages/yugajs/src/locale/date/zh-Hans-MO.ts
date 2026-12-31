@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "zh-Hans-MO",
   write,
   range: {
+    x: "CN HK MY SG",
     ".F": "|||1年3月D日X|~|~|~",
     ".Fm": "1年3月D日X PH:N:S–1年3月D日X PH:N:S|~|~|1年3月D日X PH:N:S–PH:N:S|~|~",
     ".Fs":

@@ -8,6 +8,7 @@ export default <yuga.DatePack>{
   serves,
   write,
   range: {
+    x: "+AS GU MH MP PH PR UM US VI",
     ".Mm": "5 D, 1, H:N:S P – 5 D, 1, H:N:S P|~|~",
     ".Ms": "5 D, 1, H:N P – 5 D, 1, H:N P|~|~||||5 D, 1, H:N P",
     Bj1: "||3/D/1, H P – 3/D/1, H P||H – H P",

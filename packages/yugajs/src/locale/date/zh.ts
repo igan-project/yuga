@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "zh",
   write,
   range: {
+    x: "HK MO MY SG",
     ".F": "1/3/DX – 1/3/DX|||1年3月D日X|~|~|~",
     ".Fs": "|||1年3月D日X K:N–K:N|~|~|1年3月D日X K:N",
     ".Ls": "|||1/3/D K:N–K:N|~|~",

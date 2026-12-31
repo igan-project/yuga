@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "yo-BJ",
   write,
   range: {
+    x: "NG",
     "5": "Shɛ́r>Oshù Shɛ́rɛ́|Èrèl>Oshù Èrèlè|Ɛrɛ̀n>Oshù Ɛrɛ̀nà|Ìgb>Oshù Ìgbé|Ɛ̀bi>Oshù Ɛ̀bibi|Òkú>Oshù Òkúdu|Agɛ>Oshù Agɛmɔ|Ògú>Oshù Ògún|Owe>Oshù Owewe|Ɔ̀wà>Oshù Ɔ̀wàrà|Bél>Oshù Bélú|Ɔ̀pɛ>Oshù Ɔ̀pɛ̀",
     ".F": "|5 D, X – 5 D, X 1|~|X, D 5 1|~|~|~",
     ".Fm": "X, D 5 1, K:N:S – X, D 5 1, K:N:S|~|~|X, D 5 1 K:N:S – K:N:S|~|~",

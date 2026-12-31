@@ -8,6 +8,7 @@ export default <yuga.DatePack>{
   serves,
   write,
   range: {
+    x: "+IN",
     "5": "Sep>Sept",
     ".F": "|||X, D 6 1|~|~|~",
     ".Fm": "X, D 6 1 at H:N:S P – X, D 6 1 at H:N:S P|~|~|X, D 6 1, H:N:S P – H:N:S P|~|~",

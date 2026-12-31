@@ -11,6 +11,7 @@ import { diff } from "@/addons/diff/index.js";
 import { iso as isoExtension } from "@/addons/iso/index.js";
 import { Yuga, yuga as core, type yuga as yugaType } from "@/index.js";
 import { interval } from "@/addons/interval/index.js";
+import { locales as localesAddon } from "@/addons/locales/index.js";
 import dateWriter from "@/shared/date-writer.js";
 import { rfc2822 } from "@/addons/rfc2822/index.js";
 import { lenientParse } from "@/addons/lenient-parse/index.js";
@@ -1894,7 +1895,7 @@ describe("Date packs", () => {
           ([key, value]) =>
             typeof value !== "string" ||
             // cspell:disable-next-line
-            !/^(\.[FLMS]?[slmf]?[hH]?(@\w+)?|([EGyMBdhHjmsfz][1-5]?)+(@\w+)?|[0-9A-Z][.\w]*|[nct])$/.test(
+            !/^(\.[FLMS]?[slmf]?[hH]?(@\w+)?|([EGyMBdhHjmsfz][1-5]?)+(@\w+)?|[0-9A-Z][.\w]*|[nctx])$/.test(
               key
             ) ||
             // NOTE: A format's patterns are up to seven between `|`, `~` is the one before it.
@@ -4555,6 +4556,43 @@ describe("An interval's text", () => {
 });
 
 /* oxlint-disable no-await-in-loop -- a language at a time, in a registry of its own */
+// NOTE: In every engine: a pack's pattern and thin spaces aren't made for these, the engine's text.
+describe("a date pack given to what it isn't made for", () => {
+  it.each([
+    ["zh", "zh-SG", { month: "long" }],
+    ["fr", "fr-CA", { hour: "numeric" }],
+    ["fr", "fr-CA", { dateStyle: "medium", timeStyle: "short" }],
+    ["en", "en-CA", { dateStyle: "medium", timeStyle: "short" }],
+    ["ar", "ar-MA", { minute: "2-digit" }],
+    ["ar", "ar-u-nu-arab", { year: "2-digit", month: "narrow" }],
+    ["zh", "zh-Latn", { month: "long" }],
+  ] as const)("should write %s's pack for %s %o as without it", async (language, tag, choice) => {
+    const { default: pack } = await rangeLoaders[language]!();
+    const factory = typedFactory(core.with(localesAddon, interval));
+    const [start, end] = [Date.UTC(2011, 9, 10, 9, 1), Date.UTC(2012, 9, 10, 11, 5)];
+    const write = (packs: (typeof pack)[]) =>
+      factory.locale(tag, packs).interval(start, end).formatRange(choice);
+
+    expect(write([pack])).toBe(write([]));
+  });
+
+  // NOTE: WebKit writes no era for a single Hebrew date in French.
+  it.each(["fr", "fr-u-hc-h12"])("should keep the era of a Hebrew range in %s", async (tag) => {
+    const { default: pack } = await rangeLoaders["fr"]!();
+    const factory = typedFactory(core.with(localesAddon, interval, chronology));
+    const write = (packs: (typeof pack)[]) => {
+      const loaded = factory.locale(tag, packs);
+      const [start, end] = [Date.UTC(2015, 2, 19), Date.UTC(2015, 3, 28)].map((time) =>
+        loaded(time).chronology("hebrew")
+      );
+
+      return loaded.interval(start, end).formatRange();
+    };
+
+    expect(write([pack])).toContain("A. M.");
+  });
+});
+
 // NOTE: Node.js only, where a pack changes no text: the browsers' own text is what packs change.
 describe.runIf(isNode)("a language's date pack for its regions", () => {
   it("should write every range as without the pack", { timeout: 300_000 }, async () => {
@@ -4578,7 +4616,14 @@ describe.runIf(isNode)("a language's date pack for its regions", () => {
       { timeStyle: "short" },
       { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" },
       { year: "numeric", month: "long" },
+      { month: "long" },
+      { month: "short" },
+      { hour: "numeric" },
+      { minute: "2-digit" },
+      { year: "2-digit", month: "narrow" },
     ];
+    // NOTE: A language's own locale with other digits or another hour cycle too.
+    const extensions = ["u-nu-latn", "u-nu-arab", "u-hc-h12", "u-hc-h23"];
     const wrong: string[] = [];
     let pairs = 0;
 
@@ -4596,11 +4641,11 @@ describe.runIf(isNode)("a language's date pack for its regions", () => {
       const factory = typedFactory(fresh.with(freshLocales, freshInterval));
       const loadedFactory = typedFactory(fresh.with(freshLocales, freshInterval));
 
-      for (const region of regions) {
-        const tag = `${language}-${region}`;
+      const tags = regions
+        .map((region) => `${language}-${region}`)
+        .filter((tag) => new Intl.DateTimeFormat(tag).resolvedOptions().locale === tag);
 
-        if (new Intl.DateTimeFormat(tag).resolvedOptions().locale !== tag) continue;
-
+      for (const tag of [...tags, ...extensions.map((extension) => `${language}-${extension}`)]) {
         const without = factory.locale(tag);
         const loadedOne = loadedFactory.locale(tag, [pack]);
 

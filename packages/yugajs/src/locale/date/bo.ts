@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "bo",
   write,
   range: {
+    x: "IN",
     ".sh": "||||||I:N P",
     E4M4d1: "|||6ཚེས་D, X|~|~|~",
     G3y1M3: "G 1 0 – G 1 0|~",

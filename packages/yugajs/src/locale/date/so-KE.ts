@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "so-KE",
   write,
   range: {
+    x: "DJ ET SO",
     "0": "May>Maayo|Luuliyo>Luulyo",
     "6": "Bisha Koobaad>Janaayo|Bisha Labaad>Febraayo|Bisha Saddexaad>Maarso|Bisha Afraad>Abriil|Bisha Shanaad>Maayo|Bisha Lixaad>Juun|Bisha Todobaad>Luulyo|Bisha Sideedaad>Agosto|Bisha Sagaalaad>Sebtembar|Bisha Tobnaad>Oktoobar|Bisha Kow iyo Tobnaad>Noofeembar|Bisha Laba iyo Tobnaad>Diseembar",
     ".F": "X, 6 E, 1 – X, 6 E, 1|X, 6 E – X, 6 E, 1|~|X, 6 D, 1|~|~|~",

@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "es-CO",
   write,
   range: {
+    x: "+CO",
     "5": "ene.>ene|feb.>feb|mar.>mar|abr.>abr|may.>may|jun.>jun|jul.>jul|ago.>ago|sep.>sept|oct.>oct|nov.>nov|dic.>dic",
     ".Fm":
       "X, D de 6 de 1, H:N:S P al X, D de 6 de 1, H:N:S P|~|~|X, D de 6 de 1, H:N:S P al H:N:S P|~|~",

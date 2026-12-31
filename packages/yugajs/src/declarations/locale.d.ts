@@ -169,7 +169,8 @@ declare module "yugajs" {
         options: Intl.DateTimeFormatOptions | undefined,
         patterns: RangeRules | undefined,
         tags: string[],
-        tag: string | undefined
+        tag: string | undefined,
+        x: string | undefined
       ): string | undefined;
     }
 

@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "pt",
   write,
   range: {
+    x: "AO CH CV GQ GW LU MO MZ PT ST TL",
     ".F": "||X, D de 6 – X, D de 6 de 1",
     ".sh": "||||||I:N P",
     Bj1: "|||Kh - Kh|~",

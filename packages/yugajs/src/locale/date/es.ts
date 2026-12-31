@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "es",
   write,
   range: {
+    x: "+EA ES GQ IC",
     ".Fs": "|||X, D de 6 de 1, J:N–J:N|~|~",
     ".L": "||D–D de 6 de 1",
     ".Lm": "D de 6 de 1 a las J:N:S – D de 6 de 1 a las J:N:S|~|~",

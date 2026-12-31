@@ -298,7 +298,7 @@ export const writePattern = (
   end: number,
   patterns: { [key: string]: string },
   options: Intl.DateTimeFormatOptions | undefined
-): string => {
+): string | undefined => {
   const seen = new Set<string>();
   let written = "";
   let late: boolean | undefined;
@@ -314,6 +314,10 @@ export const writePattern = (
       late ||= seen.has(field);
 
       const own = text(format, resolved, patterns, options, char, late ? end : start);
+
+      // NOTE: An era the formatter of the request doesn't write for one date (WebKit's Hebrew one in
+      // French): the engine's whole text, not one without it.
+      if (!own && char === "G") return undefined;
 
       // NOTE: A field's second place is the end's. The pack's names are the engine's text and
       // CLDR's (`AM>a. m.|PM>p. m.`), a format's own (`P.s`) first.

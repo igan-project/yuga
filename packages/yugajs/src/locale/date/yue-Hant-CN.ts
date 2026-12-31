@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "yue-Hant-CN",
   write,
   range: {
+    x: "HK MO",
     ".Fm": "1年3月D日 X K:N:S至1年3月D日 X K:N:S|~|~|1年3月D日 X K:N:S至K:N:S|~|~",
     ".Fs":
       "1年3月D日 X K:N至1年3月D日 X K:N|~|~|1年3月D日 X K:N–K:N|~|1年3月D日 X K:N至K:N|1年3月D日 X K:N",

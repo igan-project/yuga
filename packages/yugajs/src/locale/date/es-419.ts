@@ -8,6 +8,7 @@ export default <yuga.DatePack>{
   serves,
   write,
   range: {
+    x: "+419 CU",
     ".L": "||D–D de 6 de 1",
     ".Lm": "D de 6 de 1 a las H:N:S P – D de 6 de 1 a las H:N:S P|~|~",
     ".Ls": "D de 6 de 1 a las H:N P – D de 6 de 1 a las H:N P|~|~||||D de 6 de 1 a las H:N P",

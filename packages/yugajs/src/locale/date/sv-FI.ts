@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "sv-FI",
   write,
   range: {
+    x: "AX SE",
     ".Fm": "X D 6 1 kl. J.N.S–X D 6 1 kl. J.N.S|~|~|X D 6 1 J.N.S–J.N.S|~|~",
     ".Fs": "X D 6 1 kl. J.N–X D 6 1 kl. J.N|~|~|X D 6 1 J.N–J.N|~|X D 6 1 K.N–K.N|X D 6 1 kl. J.N",
     ".Lm": "D 6 1 kl. J.N.S–D 6 1 kl. J.N.S|~|~|D 6 1 J.N.S–J.N.S|~|~",

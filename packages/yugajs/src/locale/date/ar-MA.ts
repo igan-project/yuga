@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "ar-MA",
   write,
   range: {
+    x: "+MA",
     ".F": "X، D 5 1 – X، D 5 1",
     ".Fm": "X، D 5 1 في K:N:S – X، D 5 1 في K:N:S|~|~|X، D 5 1، K:N:S – K:N:S|~|~",
     ".Fs": "X، D 5 1 في K:N – X، D 5 1 في K:N|~|~|X، D 5 1، K:N–K:N|~|~|X، D 5 1 في K:N",

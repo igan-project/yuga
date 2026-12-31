@@ -4,10 +4,6 @@ import { difference, keyOf, patternText, writePattern } from "./date-pattern.js"
 import { cached } from "./formatters.js";
 import { thinOf } from "./thin-space.js";
 
-/**
- * What a range formatter resolves to, and where the dash is between thin spaces (by the place the
- * dates differ the most in) with the pack's `t` it was read with.
- */
 const extension = /-u-.*/i;
 
 /**
@@ -15,6 +11,85 @@ const extension = /-u-.*/i;
  */
 const plain = (tag: string): string => tag.replace(extension, "").toLowerCase();
 
+/**
+ * A tag with the likely script and region it doesn't write.
+ */
+const likely = (tag: string): Intl.Locale => new Intl.Locale(tag).maximize();
+
+/**
+ * Whether a pack of `tag` is made for a locale of its language: one of its script, whose region the
+ * pack's `x` doesn't list. CLDR writes the listed ones otherwise; after a `+` they are the only
+ * ones it writes the same.
+ */
+const madeFor = (locale: string, tag: string, x: string | undefined): boolean => {
+  const asked = likely(locale);
+  const own = likely(tag);
+
+  if (asked.script !== own.script) return false;
+  if (!x || asked.region === own.region) return true;
+
+  const only = x[0] === "+";
+
+  return ` ${only ? x.slice(1) : x} `.includes(` ${asked.region} `) === only;
+};
+
+const morning = Date.UTC(2024, 0, 5, 9, 3, 7);
+
+// NOTE: perf, decided once for a formatter (one of a locale and options) and a pack.
+const decided = new WeakMap<
+  Intl.DateTimeFormat,
+  { tag: string; x: string | undefined; holds: boolean }
+>();
+
+/**
+ * Whether the patterns of a pack of `tag` are right for the formatter's locale: the pack is made
+ * for it (CLDR writes it as the pack's own locale, `own`), and the calendar, digits and hour cycle
+ * are the ones `own` has with the same settings. A pack given to another region (`fr`'s for
+ * `fr-CA`) never changes what's right there.
+ */
+const holds = (
+  format: Intl.DateTimeFormat,
+  own: string,
+  settings: Intl.DateTimeFormatOptions,
+  tag: string,
+  x: string | undefined
+): boolean => {
+  let known = decided.get(format);
+
+  if (!known || known.tag !== tag || known.x !== x) {
+    const resolved = format.resolvedOptions();
+    const { timeZone } = resolved;
+    const locale = plain(resolved.locale);
+    let right = madeFor(locale, tag, x);
+
+    if (right) {
+      const reference = cached(
+        `own ${own} ${timeZone} ${JSON.stringify(settings)}`,
+        () => new Intl.DateTimeFormat(own, { ...settings, timeZone })
+      );
+      const other = reference.resolvedOptions();
+
+      right =
+        other.calendar === resolved.calendar &&
+        other.numberingSystem === resolved.numberingSystem &&
+        other.hourCycle === resolved.hourCycle &&
+        // NOTE: Another name of the pack's locale (`kok-IN` of `kok`) has no list in `x`, and
+        // CLDR writes a few of them otherwise: the text of a morning with its names tells.
+        (likely(locale).region !== likely(tag).region ||
+          reference.format(morning) === format.format(morning));
+    }
+
+    known = { tag, x, holds: right };
+    decided.set(format, known);
+  }
+
+  return known.holds;
+};
+
+/**
+ * What a range formatter resolves to, and where the dash is between thin spaces (by the place the
+ * dates differ the most in) with the pack's `t` it was read with.
+ */
 const resolvedOf = new WeakMap<
   Intl.DateTimeFormat,
   {
@@ -24,39 +99,13 @@ const resolvedOf = new WeakMap<
   }
 >();
 
-/**
- * Whether the pack's range patterns are right for the formatter's locale: the pack's own, or a
- * region of it where the engine writes the same range as for the pack's (no `tag` for an instance
- * of the pack's own locale, under whichever name the engine takes it). A pack given to another
- * region (`en`'s for `en-GB`) then never changes what's right there.
- */
-const holds = (
-  format: Intl.DateTimeFormat,
-  start: number,
-  end: number,
-  used: Intl.DateTimeFormatOptions | undefined,
-  tag: string | undefined
-): boolean => {
-  if (!tag) return true;
-
-  const { locale, timeZone } = format.resolvedOptions();
-
-  if (plain(locale) === plain(tag)) return true;
-
-  // NOTE: The pack's own locale with its own calendar and digits, the options and extension asked for.
-  const own = tag.replace(extension, "") + (extension.exec(locale)?.[0] ?? "");
-  const settings = <Intl.DateTimeFormatOptions>{ timeZone, ...(used ?? { dateStyle: "medium" }) };
-  const reference = cached(
-    `own range ${own} ${JSON.stringify(settings)}`,
-    () => new Intl.DateTimeFormat(own, settings)
-  );
-
-  return reference.formatRange(start, end) === format.formatRange(start, end);
-};
+const localeOf = new WeakMap<Intl.DateTimeFormat, string>();
 
 /**
  * The text of a range: the one a date pack's pattern writes for the format and the dates, CLDR's in
- * every engine, else the engine's own with CLDR's thin spaces around the dash (the pack's `t`).
+ * every engine, else the engine's own with CLDR's thin spaces around the dash (the pack's `t`). The
+ * engine's whole text where the pack isn't made for the format's locale (`holds`), no `tag` for an
+ * instance of the pack's own locale.
  */
 const range = (
   format: Intl.DateTimeFormat,
@@ -67,9 +116,30 @@ const range = (
   used: Intl.DateTimeFormatOptions | undefined,
   tag: string | undefined
 ): string => {
-  let text = holds(format, start, end, used, tag)
-    ? patternText(format, start, end, patterns, options)
-    : undefined;
+  if (tag) {
+    // NOTE: perf, read once, `resolvedOptions` makes an object.
+    let locale = localeOf.get(format);
+
+    if (locale === undefined) {
+      ({ locale } = format.resolvedOptions());
+      localeOf.set(format, locale);
+    }
+
+    // NOTE: The pack's own locale with its own calendar and digits, the extension asked for.
+    if (
+      plain(locale) !== plain(tag) &&
+      !holds(
+        format,
+        tag.replace(extension, "") + (extension.exec(locale)?.[0] ?? ""),
+        used ?? { dateStyle: "medium" },
+        tag,
+        patterns["x"]
+      )
+    )
+      return format.formatRange(start, end);
+  }
+
+  let text = patternText(format, start, end, patterns, options);
 
   if (text === undefined) {
     text = format.formatRange(start, end);
@@ -90,7 +160,10 @@ const range = (
 
     const { timeZone, calendar } = own.resolved;
 
+    // NOTE: `t` has no digit of its own for a narrow month, which CLDR spaces otherwise than a
+    // short one in many locales: the engine's spaces.
     if (
+      used?.month !== "narrow" &&
       own.thin(() =>
         difference(timeZone, (!used?.calendar && patterns["c"]) || calendar, start, end)
       )
@@ -102,6 +175,15 @@ const range = (
 };
 
 const resolvedDates = new WeakMap<Intl.DateTimeFormat, Intl.ResolvedDateTimeFormatOptions>();
+
+/**
+ * Settings without a calendar or numbering system: the pack's locale writes its own.
+ */
+const rest = (settings: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOptions => {
+  const { calendar: _, numberingSystem: __, ...others } = settings;
+
+  return others;
+};
 
 /**
  * A date's `toLocaleString` written by a date pack's pattern for the options, in the pack's locale:
@@ -116,7 +198,8 @@ const dateText = (
   options: Intl.DateTimeFormatOptions | undefined,
   patterns: yuga.RangeRules | undefined,
   tags: string[],
-  tag: string | undefined
+  tag: string | undefined,
+  x: string | undefined
 ): string | undefined => {
   try {
     if (!patterns || !date.isValid() || typeof locales !== "string") return undefined;
@@ -169,19 +252,13 @@ const dateText = (
     // NOTE: perf, the pack's own locale with the date's and the options' defaults is what the
     // patterns were made from, nothing to compare.
     if (
-      locales.toLowerCase() !== own.toLowerCase() ||
-      calendar !== "iso8601" ||
-      options?.calendar !== undefined ||
-      options?.numberingSystem !== undefined
-    ) {
-      const { calendar: _, numberingSystem: __, ...rest } = settings;
-      const reference = cached(
-        `own date ${own} ${timeZone}${parts}`,
-        () => new Intl.DateTimeFormat(own, rest)
-      );
-
-      if (reference.format(time) !== format.format(time)) return undefined;
-    }
+      (locales.toLowerCase() !== own.toLowerCase() ||
+        calendar !== "iso8601" ||
+        options?.calendar !== undefined ||
+        options?.numberingSystem !== undefined) &&
+      !holds(format, own, rest(settings), own, x)
+    )
+      return undefined;
 
     // NOTE: perf, what a formatter resolves to is read once, as for a range.
     const resolved = resolvedDates.get(format) ?? format.resolvedOptions();
@@ -204,7 +281,7 @@ const dateText = (
       time,
       patterns,
       settings
-    ).replaceAll("\u202f", " ");
+    )?.replaceAll("\u202f", " ");
   } catch {
     return undefined;
   }

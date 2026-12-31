@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "en-SI",
   write,
   range: {
+    x: "+SI",
     "5": "Sep>Sept",
     ".Fs": "|||X, D 6 1, K:N–K:N|~|~",
     ".L": "||D–D 6 1",

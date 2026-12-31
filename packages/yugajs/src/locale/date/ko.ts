@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "ko",
   write,
   range: {
+    x: "CN",
     ".L": "1년 5 D일~1년 5 D일|1년 5 D일~5 D일|1년 3월 D일~D일",
     ".S": "2. 3. D. ~ 2. 3. D.|~|~|2. 3. D.|~|~|~",
     ".Sm": "2. 3. D. P H:N:S ~ 2. 3. D. P H:N:S|~|~|2. 3. D. P H:N:S ~ P H:N:S|~|~",

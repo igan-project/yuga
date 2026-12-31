@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "fr-CA",
   write,
   range: {
+    x: "+CA",
     ".F": "||X D 6 – X D 6 1",
     ".Fm":
       "X D 6 1 à K h N min S s – X D 6 1 à K h N min S s|~|~|X D 6 1, K h N min S s – K h N min S s|~|~",

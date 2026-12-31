@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "ar-AE",
   write,
   range: {
+    x: "IL IQ JO KM LB LY MA SA",
     ".F": "X، D 5 1 – X، D 5 1|||X، D 5 1|~|~|~",
     ".Fm": "X، D 5 1 في H:N:S P – X، D 5 1 في H:N:S P|~|~|X، D 5 1، H:N:S P – H:N:S P|~|~",
     ".Fs":

@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "sq",
   write,
   range: {
+    x: "MK XK",
     ".Fm": "X, D 6 1 në H:N:S P – X, D 6 1 në H:N:S P|~|~|X, D 6 1, H:N:S P – H:N:S P|~|~",
     ".Fs":
       "X, D 6 1 në H:N P – X, D 6 1 në H:N P|~|~|X, D 6 1, H:N P – H:N P|X, D 6 1, H:N – H:N P|~|X, D 6 1 në H:N P",

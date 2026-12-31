@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "en-BI",
   write,
   range: {
+    x: "+BI",
     ".Mm": "5 D, 1, K:N:S – 5 D, 1, K:N:S|~|~",
     ".Ms": "5 D, 1, K:N – 5 D, 1, K:N|~|~||||5 D, 1, K:N",
     ".sh": "||||||I:N P",

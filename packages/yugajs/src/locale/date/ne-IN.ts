@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "ne-IN",
   write,
   range: {
+    x: "NP",
     M3: "5 – 5|~",
     M4: "5 – 5|~",
     m2: "||||||O",

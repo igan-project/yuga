@@ -8,6 +8,7 @@ export default <yuga.DatePack>{
   serves,
   write,
   range: {
+    x: "MO MY TW",
     ".F": "|||1年3月D日X|~|~|~",
     ".Fm": "1年3月D日 X PH:N:S – 1年3月D日 X PH:N:S|~|~|1年3月D日 X PH:N:S – PH:N:S|~|~",
     ".Fs": "1年3月D日 X PH:N – 1年3月D日 X PH:N|~|~||||1年3月D日X PH:N",

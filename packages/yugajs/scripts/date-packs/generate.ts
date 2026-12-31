@@ -824,6 +824,40 @@ const thinsOf = ({ thinKey }: Patterns): { [locale: string]: string } => {
 export type Records = { [tag: string]: { [key: string]: string } };
 
 /**
+ * The `x` of a pack: the regions of its language and script it isn't made for, CLDR writes them
+ * otherwise (`bodies`, the records their own pack has). After a `+`, where that list is shorter,
+ * the ones it is made for. Empty when it is made for all of them (`date-writer.ts` reads it so).
+ */
+const others = (
+  tag: string,
+  locales: string[],
+  body: (locale: string) => string | undefined
+): string => {
+  const own = new Intl.Locale(tag).maximize();
+  const made = new Set([own.region!]);
+  const not = new Set<string>();
+
+  for (const locale of locales) {
+    const { language, script, region } = new Intl.Locale(locale).maximize();
+
+    if (language === own.language && script === own.script)
+      (body(locale) === body(tag) ? made : not).add(region!);
+  }
+
+  const kept = [...made].toSorted().join(" ");
+  const excluded = [...not]
+    .filter((name) => !made.has(name))
+    .toSorted()
+    .join(" ");
+
+  if (!excluded) return "";
+
+  // NOTE: An unlisted region has no data in CLDR, it is written as the pack's locale: the excluded
+  // ones are listed unless that list is much the longer one.
+  return excluded.length <= kept.length + 40 ? excluded : `+${kept}`;
+};
+
+/**
  * The files of the packs, of their `range` and `date` records.
  */
 export const render = (
@@ -839,7 +873,8 @@ export const render = (
   for (const tag of [...new Set([...Object.keys(ranges), ...Object.keys(dates)])].toSorted(
     (a, b) => a.split("-").length - b.split("-").length || (a < b ? -1 : 1)
   )) {
-    const lines = Object.entries(ranges[tag] ?? {});
+    // NOTE: `x` is written below, the one of the packs as they are is left out.
+    const lines = Object.entries(ranges[tag] ?? {}).filter(([key]) => key !== "x");
     const date = Object.entries(dates[tag] ?? {}).toSorted(([a], [b]) => (a < b ? -1 : 1));
 
     // NOTE: A pack with no style (every engine writes CLDR's text) is no file, unless it is there to have the locale
@@ -877,6 +912,23 @@ export const render = (
               .join("\n")}\n  },`
           : ""
       }\n};\n`;
+  }
+
+  const locales = [...new Set([...Object.keys(ranges), ...Object.keys(dates)])];
+
+  for (const name of Object.keys(files)) {
+    const tag = name.replace(/\.ts$/, "");
+    const list = others(tag, locales, (locale) => {
+      const file = [locale, ...chainOf(locale)].find((tagged) => tagged in made);
+
+      return bodies[file ?? ""];
+    });
+
+    if (list)
+      files[name] = files[name]!.replace(
+        "  range: {\n",
+        `  range: {\n    x: ${JSON.stringify(list)},\n`
+      );
   }
 
   // NOTE: A pack the same as an earlier one (the least specific tag's) spreads it: the path of every

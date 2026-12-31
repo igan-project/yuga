@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "tr",
   write,
   range: {
+    x: "CY",
     ".Sm": "|||E.4.1 K:N:S – K:N:S|~|~",
     ".m": "E.4.1 K:N:S – E.4.1 K:N:S|~|~",
     ".s": "E.4.1 K:N – E.4.1 K:N|~|~",

@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "fr-MA",
   write,
   range: {
+    x: "+MA",
     ".M@hebrew": "D 5 1 à D 5 1 G|D 5 à D 5 1 G|D–D 5 1 G|D 5 1 G|~",
     ".Mm": "D 5 1, K:N:S – D 5 1, K:N:S|~|~",
     ".Ms": "D 5 1, K:N – D 5 1, K:N|~|~||||D 5 1, K:N",

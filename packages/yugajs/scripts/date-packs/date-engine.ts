@@ -128,7 +128,16 @@ const write = (
   patterns: { [key: string]: string }
 ): string =>
   clean(
-    writePattern(own.format, own.resolved, pattern, own.style, date, date, patterns, own.settings),
+    writePattern(
+      own.format,
+      own.resolved,
+      pattern,
+      own.style,
+      date,
+      date,
+      patterns,
+      own.settings
+    ) ?? "",
     locale
   );
 

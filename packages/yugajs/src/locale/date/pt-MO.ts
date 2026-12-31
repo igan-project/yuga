@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "pt-MO",
   write,
   range: {
+    x: "AO BR CH CV GQ GW LU MZ PT ST TL",
     ".Fm":
       "X, D de 6 de 1 às H:N:S P – X, D de 6 de 1 às H:N:S P|~|~|X, D de 6 de 1, H:N:S P – H:N:S P|~|~",
     ".Fs":

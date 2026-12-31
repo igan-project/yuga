@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "ms-ID",
   write,
   range: {
+    x: "BN MY SG",
     ".sh": "||||||I.N P",
     M3: "5 – 5|~",
     M3d1j1m2: "||||||D 5, J.N",

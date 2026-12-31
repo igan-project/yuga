@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "ru",
   write,
   range: {
+    x: "UA",
     "5": "марта>мар.|июня>июн.|июля>июл.",
     ".F": "W, D 6 1 г. – W, D 6 1 г.|W, D 6 – W, D 6 1 г.|W, D – W, D 6 1 г.",
     ".Fm": "X, D 6 1 г. в K:N:S – X, D 6 1 г. в K:N:S|~|~|X, D 6 1 г., K:N:S – K:N:S|~|~",

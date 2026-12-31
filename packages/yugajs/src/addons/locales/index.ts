@@ -756,9 +756,15 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
       // NOTE: `intlOf` first, it shares the locale with the factory that chose it.
       const name = $.intlOf!($l);
 
-      const pack = <{ date?: yuga.RangeRules; write?: yuga.DateWriter; tag?: string } | undefined>(
-        own[$l]
-      );
+      const pack = <
+        | {
+            range?: yuga.RangeRules;
+            date?: yuga.RangeRules;
+            write?: yuga.DateWriter;
+            tag?: string;
+          }
+        | undefined
+      >own[$l];
 
       return cldrText(
         pack?.write?.date(
@@ -774,7 +780,8 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
               intlLocales(
                 pack.tag.toLowerCase() !== $l ? pack.tag : String(tag).replace(/-u-.*/i, "")
               )
-            )
+            ),
+          pack.range?.["x"]
         ) ??
           dateText(this, tag, options) ??
           toLocaleString.call(this, tag, options),

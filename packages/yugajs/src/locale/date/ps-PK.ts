@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "ps-PK",
   write,
   range: {
+    x: "AF",
     ".Fm": "X د 1 د 5 D په H:N:S P – X د 1 د 5 D په H:N:S P|~|~|X د 1 د 5 D H:N:S P – H:N:S P|~|~",
     ".Fs":
       "X د 1 د 5 D په H:N P – X د 1 د 5 D په H:N P|~|~|X د 1 د 5 D H:N P – H:N P|X د 1 د 5 D H:N–H:N P|~|X د 1 د 5 D په H:N P",

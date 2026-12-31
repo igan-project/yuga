@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "ha-GH",
   write,
   range: {
+    x: "NE NG",
     ".Fm": "X D 6, 1 da H:N:S P – X D 6, 1 da H:N:S P|~|~|X D 6, 1, H:N:S P – H:N:S P|~|~",
     ".Fs":
       "X D 6, 1 da H:N P – X D 6, 1 da H:N P|~|~|X D 6, 1, H:N P – H:N P|X D 6, 1, H:N–H:N P|~|X D 6, 1 da H:N P",

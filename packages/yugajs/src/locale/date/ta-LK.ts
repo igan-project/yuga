@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "ta-LK",
   write,
   range: {
+    x: "IN MY SG",
     ".Fm": "X, D 6, 1 அன்று K:N:S – X, D 6, 1 அன்று K:N:S|~|~",
     ".Fs": "X, D 6, 1 அன்று K:N – X, D 6, 1 அன்று K:N|~|~||||X, D 6, 1 அன்று K:N",
     ".Lm": "D 6, 1 அன்று K:N:S – D 6, 1 அன்று K:N:S|~|~",

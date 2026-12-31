@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "ur-IN",
   write,
   range: {
+    x: "PK",
     ".Fm": "X، D 5، 1 کو H:N:S Q – X، D 5، 1 کو H:N:S Q|~|~|X، D 5، 1 H:N:S Q – H:N:S Q|~|~",
     ".Fs":
       "X، D 5، 1 کو H:N Q – X، D 5، 1 کو H:N Q|~|~|X، D 5، 1 H:N Q – H:N Q|X، D 5، 1 H:N–H:N Q|~|X، D 5، 1 کو H:N Q",

@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "ar-JO",
   write,
   range: {
+    x: "+JO LB",
     "5": "كانون ٢>كانون الثاني|تشرين ١>تشرين الأول|تشرين ٢>تشرين الثاني|كانون ١>كانون الأول",
     ".F": "X، D 5 1 – X، D 5 1|||X، D 5 1|~|~|~",
     ".Fm": "X، D 5 1 في H:N:S P – X، D 5 1 في H:N:S P|~|~|X، D 5 1، H:N:S P – H:N:S P|~|~",

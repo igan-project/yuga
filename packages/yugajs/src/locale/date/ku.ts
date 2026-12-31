@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "ku",
   write,
   range: {
+    x: "IQ",
     ".F": "D 6 1, X – D 6 1, X|D 6, X – D 6 1, X|~",
     ".Fs": "|||X, Dê 6a 1an K:N – K:N|~|~",
     ".L": "D 6, 1 – D 6, 1|D 6 – D 6, 1|D – D 6, 1",

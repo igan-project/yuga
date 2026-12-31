@@ -6,6 +6,7 @@ export default <yuga.DatePack>{
   tag: "en-EE",
   write,
   range: {
+    x: "+EE ES FR GE IT LT LV NO PL PT RO SK UA",
     "5": "Sep>Sept",
     ".F": "X, D 6 1 – X, D 6 1|X, D 6 – X, D 6 1|X, D – X, D 6 1|X, D 6 1|~|~|~",
     ".Fm": "X, D 6 1 at K:N:S – X, D 6 1 at K:N:S|~|~|X, D 6 1, K:N:S – K:N:S|~|~",
