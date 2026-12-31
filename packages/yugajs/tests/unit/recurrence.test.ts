@@ -5801,12 +5801,14 @@ describe("contains reads a date without an offset in the rule's zone", () => {
     expect(hourly.contains("2024-01-01T09:59:59Z")).toBe(false);
     expect(hourly.contains(yuga.utc("2024-01-01T10:00:00"))).toBe(true);
     // NOTE: A day has no time zone: a date is the day its own clock shows, a `Date` or a number
-    // that of the default zone, and text with a `Z` isn't a clock time.
+    // that of the default zone, as text with a `Z` is.
     expect(mondays.contains(yuga.utc("2024-01-08T23:00:00"))).toBe(true);
     expect(mondays.contains(yuga.utc("2024-01-07T11:00:00"), "day")).toBe(false);
     expect(mondays.contains(new Date(2024, 0, 7, 12), "day")).toBe(false);
     expect(mondays.contains(new Date(2024, 0, 8, 12))).toBe(true);
-    expect(mondays.contains("2024-01-08T11:00:00Z")).toBe(false);
+    expect(mondays.contains("2024-01-08T11:00:00Z")).toBe(
+      mondays.contains(Date.UTC(2024, 0, 8, 11))
+    );
   });
 });
 
@@ -11407,5 +11409,84 @@ describe("Rules without a time zone, their kinds", () => {
         oracle.all().map((date) => date.toPlainDateTime().toString())
       );
     }
+  });
+});
+
+describe("a new start of a rule without a zone", () => {
+  const rule = () =>
+    readRuleOf(
+      { frequency: "daily", count: 5, exclude: ["2024-01-03 09:00"] },
+      <core.Yuga>(<object>yuga.plainDateTime("2024-01-01T09:00"))
+    );
+
+  it.each([
+    ["text", () => "2024-01-01 09:00"],
+    ["a plain value", () => yuga.plainDateTime("2024-01-01T09:00")],
+    ["an ordinary date of a zone", () => yuga.tz("2024-01-01 09:00", "Asia/Tokyo")],
+  ])("given as %s keeps the kind and what is excluded", (_name, start) => {
+    const moved = asValid(rule().with({ start: <string>start() }));
+
+    expect(moved.kind).toBe("date-time");
+    expect(texts(moved)).toEqual(texts(rule()));
+    expect(texts(moved)).toHaveLength(4);
+  });
+});
+
+describe("a moment given to a rule without a zone", () => {
+  const days = () =>
+    readRuleOf(
+      { frequency: "daily", count: 10, allDay: true },
+      <core.Yuga>(<object>yuga.plainDate("2024-03-01"))
+    );
+
+  it.each([
+    ["an Instant", () => Temporal.Instant.from("2024-03-05T12:00:00Z")],
+    ["text with a Z", () => "2024-03-05T12:00:00Z"],
+    ["a number", () => Date.UTC(2024, 2, 5, 12)],
+  ])("reads %s by the clock yuga() shows", (_name, moment) => {
+    const day = yuga(<string>moment());
+
+    expect(String(days().next(<string>moment(), true))).toBe(
+      String(days().next(day.format("YYYY-MM-DDTHH:mm"), true))
+    );
+    expect(days().contains(<string>moment(), "day")).toBe(true);
+    expect(days().previous(<string>moment())).not.toBeNull();
+  });
+});
+
+describe("iCalendar text of a rule without a zone", () => {
+  it.each(["Asia/Tokyo", "America/Los_Angeles"])(
+    "reads the changed events of an all-day one with a start in %s",
+    (zone) => {
+      const text = calendarOfEvents(
+        ["UID:a", "DTSTART;VALUE=DATE:20240101", "RRULE:FREQ=DAILY;UNTIL=20240104"],
+        ["UID:a", "RECURRENCE-ID;VALUE=DATE:20240102", "DTSTART;VALUE=DATE:20240110"]
+      );
+
+      expect(texts(readRuleOf(text, yuga.tz("2024-01-01", zone)))).toEqual(texts(readRuleOf(text)));
+    }
+  );
+
+  it("counts a floating DTEND by the clock", () => {
+    const rule = readRuleOf(
+      "DTSTART:20240309T120000\nDTEND:20240310T120000\nRRULE:FREQ=YEARLY;COUNT=2"
+    );
+    const event = readRuleOf(
+      calendarOfEvents([
+        "UID:a",
+        "DTSTART:20240309T120000",
+        "DTEND:20240310T120000",
+        "RRULE:FREQ=YEARLY;COUNT=2",
+      ])
+    );
+
+    expect(String(event.duration())).toBe("PT24H");
+    expect(String(rule.duration())).toBe("PT24H");
+  });
+});
+
+describe("kind", () => {
+  it("is undefined for an invalid rule", () => {
+    expect(yuga.recurrence("bad").kind).toBeUndefined();
   });
 });

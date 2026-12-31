@@ -3769,3 +3769,107 @@ describe("conflicts of a date rule with overrides, read in the other rule's zone
     }
   );
 });
+
+describe("a rule of date-times against a zoned rule", () => {
+  const nine = () =>
+    makeRule(
+      { frequency: "daily", count: 3, duration: "PT1H" },
+      yuga.plainDateTime("2024-03-01T09:00")
+    );
+  const zonedAt = (time: string, zone = "Europe/Paris") =>
+    makeRule(
+      { frequency: "daily", count: 3, duration: "PT1H" },
+      yuga.tz(`2024-03-01 ${time}`, zone)
+    );
+
+  it.each(["Europe/Paris", "Pacific/Kiritimati", "Pacific/Pago_Pago"])(
+    "keeps its hours in %s, in every overload and both orders",
+    (zone) => {
+      for (const [time, expected] of [
+        ["09:00", true],
+        ["00:30", false],
+      ] as const) {
+        const [a, b] = [<Rule>nine(), <Rule>zonedAt(time, zone)];
+        const results = [
+          ...bothPaths(a, b),
+          ...bothPaths(b, a),
+          a.conflicts([b])[0]!,
+          b.conflicts([a])[0]!,
+        ];
+
+        expect(results.map((result) => result.conflict)).toEqual(results.map(() => expected));
+        expect(yuga.recurrence.conflicts([a, b]).length).toBe(+expected);
+        expect(yuga.recurrence.conflicts([b, a]).length).toBe(+expected);
+      }
+    }
+  );
+
+  it("keeps its clock when the zone skips its start", () => {
+    // NOTE: 02:30 doesn't exist in Paris on March 31, the later days are at 02:30.
+    const floating = makeRule(
+      { frequency: "daily", count: 3, duration: "PT15M" },
+      yuga.plainDateTime("2024-03-31T02:30")
+    );
+    const at = (time: string) =>
+      makeRule(
+        { frequency: "daily", count: 1, duration: "PT15M" },
+        yuga.tz(`2024-04-01 ${time}`, "Europe/Paris")
+      );
+
+    expect(bothPaths(floating, at("02:30")).map((result) => result.conflict)).toEqual([true, true]);
+    expect(bothPaths(floating, at("03:30")).map((result) => result.conflict)).toEqual([
+      false,
+      false,
+    ]);
+  });
+
+  test.prop(
+    [
+      fc.constantFrom("Europe/Paris", "America/New_York", "Pacific/Kiritimati"),
+      // NOTE: Days around the clock changes, hours no zone here skips.
+      fc.array(
+        fc.record({
+          day: fc.integer({ min: 27, max: 31 }),
+          hour: fc.integer({ min: 4, max: 23 }),
+          minutes: fc.constantFrom(30, 60, 1500),
+          moved: fc.option(fc.integer({ min: -30, max: 30 })),
+          zoned: fc.boolean(),
+        }),
+        { minLength: 2, maxLength: 2 }
+      ),
+    ],
+    { numRuns: 60 }
+  )("finds what comparing every pair of windows finds", (zone, given) => {
+    const rules = given.map(({ day, hour, minutes, moved, zoned }) => {
+      const clock = `2024-03-${day}T${String(hour).padStart(2, "0")}:00`;
+      const start = zoned ? yuga.tz(clock, zone) : yuga.plainDateTime(clock);
+      const rule = <Rule>(
+        makeRule({ frequency: "daily", count: 4, duration: `PT${minutes}M` }, start)
+      );
+      const date = rule.all()[1]!;
+
+      return moved === null ? rule : <Rule>rule.with({
+            overrides: [{ date, start: date.add(moved, "hour"), duration: "PT2H" }],
+          });
+    });
+    const windows = rules.map((rule) =>
+      rule.all().map((date) => {
+        const start = Temporal.PlainDateTime.from(String(date).slice(0, 19)).toZonedDateTime(zone);
+        const end = start.add(Temporal.Duration.from(String(rule.duration(date))));
+
+        return [start.epochMilliseconds, end.epochMilliseconds] as const;
+      })
+    );
+    const expected = windows[0]!.some(([from, to]) =>
+      windows[1]!.some(([start, end]) => from < end && start < to)
+    );
+    const [a, b] = <[Rule, Rule]>rules;
+
+    // NOTE: Two rules without a zone compare their clocks, not those of a zone.
+    if (given.some(({ zoned }) => zoned)) {
+      expect([...bothPaths(a, b), ...bothPaths(b, a)].map((result) => result.conflict)).toEqual(
+        Array.from({ length: 4 }, () => expected)
+      );
+    }
+  });
+});

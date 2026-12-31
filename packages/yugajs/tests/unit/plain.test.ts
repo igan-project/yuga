@@ -728,3 +728,12 @@ describe("plain date-times with < and >", () => {
     expect(Number.isNaN(+yuga.plainDateTime("nope"))).toBe(true);
   });
 });
+
+describe("a date made from text with a time", () => {
+  it("equals the same date", () => {
+    const day = yuga.plainDate("2024-01-01T00:00:00.000000001");
+
+    expect(day.equals("2024-01-01")).toBe(true);
+    expect(day.equals(yuga.plainDate("2024-01-01"))).toBe(true);
+  });
+});
