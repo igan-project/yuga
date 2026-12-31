@@ -236,7 +236,8 @@ export const installPlain = (yuga: object): void => {
         }
         if (this.$d) delete settings["timeStyle"];
         // NOTE: The longer ones name the time zone.
-        else if (/^(long|full)$/.test(<string>settings["timeStyle"])) settings["timeStyle"] = "medium";
+        else if (/^(long|full)$/.test(<string>settings["timeStyle"]))
+          settings["timeStyle"] = "medium";
         // NOTE: Without any left it is the default, not `Intl`'s numbers.
         if (!Object.keys(settings).length) settings = undefined;
       }
