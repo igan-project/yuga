@@ -1,6 +1,6 @@
 import { type yuga } from "yugajs";
 import words from "./words/hsb.js";
-import range from "./range/hsb.js";
+import date from "./date/hsb.js";
 import recurrence from "./recurrence/hsb.js";
 
-export default <yuga.LocalePack>{ tag: "hsb", packs: [words, range, recurrence] };
+export default <yuga.LocalePack>{ tag: "hsb", packs: [words, date, recurrence] };

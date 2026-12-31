@@ -1,5 +1,5 @@
 import { type yuga } from "yugajs";
-import range from "./range/mn.js";
+import date from "./date/mn.js";
 import recurrence from "./recurrence/mn.js";
 
-export default <yuga.LocalePack>{ tag: "mn", packs: [range, recurrence] };
+export default <yuga.LocalePack>{ tag: "mn", packs: [date, recurrence] };

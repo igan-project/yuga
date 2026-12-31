@@ -1,5 +1,6 @@
 // NOTE: CLDR's text, written by Node.js (`update.test.ts`): the labels of a locale's samples are
 // `samples.ts`'s, in the grid's order.
+import datePatternsFixture from "./fixtures/date-patterns.json" with { type: "json" };
 import calendarFixture from "./fixtures/calendar.json" with { type: "json" };
 import durationFixture from "./fixtures/duration.json" with { type: "json" };
 import durationFormatFixture from "./fixtures/duration-format.json" with { type: "json" };
@@ -21,4 +22,5 @@ export const fixtures: Record<Api, Record<string, string[]>> = {
   interval: intervalFixture,
   "engine-ranges": engineRangesFixture,
   recurrence: recurrenceFixture,
+  "date-patterns": datePatternsFixture,
 };

@@ -11,6 +11,8 @@ import { diff } from "@/addons/diff/index.js";
 import { iso as isoExtension } from "@/addons/iso/index.js";
 import { Yuga, yuga as core, type yuga as yugaType } from "@/index.js";
 import { interval } from "@/addons/interval/index.js";
+import { locales as localesAddon } from "@/addons/locales/index.js";
+import dateWriter from "@/shared/date-writer.js";
 import { plain } from "@/addons/plain/index.js";
 import { rfc2822 } from "@/addons/rfc2822/index.js";
 import { lenientParse } from "@/addons/lenient-parse/index.js";
@@ -24,12 +26,12 @@ import { zones } from "./arbitraries.js";
 import { checkRatio, inspect, packed, useSystemZone } from "./helpers.js";
 import { read as asValid, valid as typedFactory } from "../shared/valid.js";
 
-// NOTE: The range packs by tag, what `yugajs/locale/range/<tag>` exports.
+// NOTE: The date packs by tag, what `yugajs/locale/date/<tag>` exports.
 const rangeLoaders = Object.fromEntries(
-  Object.entries(import.meta.glob<{ default: object }>("../../src/locale/range/*.ts")).map(
+  Object.entries(import.meta.glob<{ default: object }>("../../src/locale/date/*.ts")).map(
     ([path, load]) => [/([^/]+)\.ts$/.exec(path)![1]!, load]
   )
-) as Record<string, () => Promise<{ default: yugaType.RangePack }>>;
+) as Record<string, () => Promise<{ default: yugaType.DatePack }>>;
 
 const yuga = typedFactory(
   core.with(
@@ -1172,19 +1174,19 @@ type Pack = NonNullable<NonNullable<Parameters<typeof yuga.define>[0]["locales"]
  * tests use stay the engine's own), and returns its name.
  */
 const registerPack = (pack: Pack, tag = "en") => {
-  yuga.define({ locales: { [`${tag}-x-range`]: pack } });
+  yuga.define({ locales: { [`${tag}-x-range`]: { write: dateWriter, ...pack } } });
 
   return `${tag}-x-range`;
 };
 /**
- * Registers the range pack, the ranges of the same two instants in the same options, the text of
+ * Registers the date pack, the ranges of the same two instants in the same options, the text of
  * CLDR in every engine with the pack of the language: the patterns of a pack write the fields in
  * the engine's own names and digits (Safari's data differs from CLDR's in 85 of the 193 locales
  * measured, older WebKit's in more).
  */
 const withPack = (range: Record<string, string>, tag = "en") => registerPack({ range }, tag);
 
-describe("Range packs", () => {
+describe("Date packs", () => {
   // NOTE: Every engine writes the same range here (Node.js, Chromium, Firefox and WebKit), from CLDR
   // 48 with the thin spaces plain. The locales are only loaded with a pack in this describe, so the
   // others are the engine's own: `load` merges the pack over the locale of the tag and its language.
@@ -1879,7 +1881,7 @@ describe("Range packs", () => {
     const loaders = rangeLoaders;
     const tags = Object.keys(loaders);
 
-    expect(tags).toHaveLength(288);
+    expect(tags).toHaveLength(289);
 
     const packs = await Promise.all(
       tags.map(async (tag) => [tag, (await loaders[tag]!()).default.range])
@@ -1894,7 +1896,7 @@ describe("Range packs", () => {
           ([key, value]) =>
             typeof value !== "string" ||
             // cspell:disable-next-line
-            !/^(\.[FLMS]?[slmf]?[hH]?(@\w+)?|([EGyMBdhHjmsfz][1-5]?)+(@\w+)?|[0-9A-Z][.\w]*|[nct])$/.test(
+            !/^(\.[FLMS]?[slmf]?[hH]?(@\w+)?|([EGyMBdhHjmsfz][1-5]?)+(@\w+)?|[0-9A-Z][.\w]*|[nctx])$/.test(
               key
             ) ||
             // NOTE: A format's patterns are up to seven between `|`, `~` is the one before it.
@@ -1934,7 +1936,7 @@ describe("Range packs", () => {
 
     return yuga
       .interval(yuga.utc(start), yuga.utc(end))
-      .locale(uniquely({ range: t === undefined ? {} : { t } }, tag))
+      .locale(uniquely({ write: dateWriter, range: t === undefined ? {} : { t } }, tag))
       .formatRange(options);
   };
   const rawRange = (tag: string, options: Intl.DateTimeFormatOptions, pair: keyof typeof pairs) => {
@@ -2051,7 +2053,7 @@ describe("Range packs", () => {
       spaces(
         yuga
           .interval(yuga.utc(start), yuga.utc(end))
-          .locale(uniquely({ range }, "en"))
+          .locale(uniquely({ write: dateWriter, range }, "en"))
           .formatRange(options)
       );
 
@@ -2318,8 +2320,8 @@ describe("Range packs", () => {
   });
 
   it("should load the pack of the tag itself, its language's when it has none", async () => {
-    const loaded = yuga.locale("en-GB", [(await import("@/locale/range/en-GB.js")).default]);
-    const taiwan = yuga.locale("zh-TW", [(await import("@/locale/range/zh-Hant.js")).default]);
+    const loaded = yuga.locale("en-GB", [(await import("@/locale/date/en-GB.js")).default]);
+    const taiwan = yuga.locale("zh-TW", [(await import("@/locale/date/zh-Hant.js")).default]);
 
     const gb = loaded.interval(
       loaded.utc("2024-05-15T10:00:00Z"),
@@ -2327,10 +2329,10 @@ describe("Range packs", () => {
     );
 
     expect(loaded.locales["en-gb"]?.range).toEqual(
-      (await import("@/locale/range/en-GB.js")).default.range
+      (await import("@/locale/date/en-GB.js")).default.range
     );
     expect(taiwan.locales["zh-tw"]?.range).toEqual(
-      (await import("@/locale/range/zh-Hant.js")).default.range
+      (await import("@/locale/date/zh-Hant.js")).default.range
     );
     expect(
       spaces(gb.locale("en-GB").formatRange({ dateStyle: "medium", timeStyle: "short" }))
@@ -2338,13 +2340,13 @@ describe("Range packs", () => {
   });
 
   it("should load Arabic's own pack for `ar`, not Egyptian Arabic's", async () => {
-    const loaded = yuga.locale("ar", [(await import("@/locale/range/ar.js")).default]);
+    const loaded = yuga.locale("ar", [(await import("@/locale/date/ar.js")).default]);
 
     expect(loaded.locales["ar"]?.range).toEqual(
-      (await import("@/locale/range/ar.js")).default.range
+      (await import("@/locale/date/ar.js")).default.range
     );
     expect(loaded.locales["ar"]?.range).not.toEqual(
-      (await import("@/locale/range/ar-EG.js")).default.range
+      (await import("@/locale/date/ar-EG.js")).default.range
     );
   });
 
@@ -4530,6 +4532,300 @@ describe("An interval's text", () => {
   });
 });
 
+/* oxlint-disable no-await-in-loop -- a language at a time, in a registry of its own */
+// NOTE: In every engine: a pack's pattern and thin spaces aren't made for these, the engine's text.
+describe("a date pack given to what it isn't made for", () => {
+  it.each([
+    ["zh", "zh-SG", { month: "long" }],
+    ["fr", "fr-CA", { hour: "numeric" }],
+    ["fr", "fr-CA", { dateStyle: "medium", timeStyle: "short" }],
+    ["en", "en-CA", { dateStyle: "medium", timeStyle: "short" }],
+    ["ar", "ar-MA", { minute: "2-digit" }],
+    ["ar", "ar-u-nu-arab", { year: "2-digit", month: "narrow" }],
+    ["zh", "zh-Latn", { month: "long" }],
+  ] as const)("should write %s's pack for %s %o as without it", async (language, tag, choice) => {
+    const { default: pack } = await rangeLoaders[language]!();
+    const factory = typedFactory(core.with(localesAddon, interval));
+    const [start, end] = [Date.UTC(2011, 9, 10, 9, 1), Date.UTC(2012, 9, 10, 11, 5)];
+    const write = (packs: (typeof pack)[]) =>
+      factory.locale(tag, packs).interval(start, end).formatRange(choice);
+
+    expect(write([pack])).toBe(write([]));
+  });
+
+  // NOTE: Node.js only, a browser writes other text than Node.js, which a pack may change.
+  it.skipIf(!isNode).each([
+    ["de", "de", { hour: "numeric", hourCycle: "h11" }],
+    ["ar", "ar", { timeStyle: "short", hourCycle: "h24" }],
+    ["es", "es-NI-u-hc-h23", { dateStyle: "full", timeStyle: "medium" }],
+    ["de", "de", { hour: "numeric", hourCycle: "h12", hour12: false }],
+    ["fr", "fr", { dayPeriod: "long", hour: "numeric" }],
+  ] as const)(
+    "should write %s's pack in %s with %o as Node.js writes it",
+    async (language, tag, choice) => {
+      const { default: pack } = await rangeLoaders[language]!();
+      const factory = typedFactory(core.with(localesAddon, interval));
+      // NOTE: Midnight to one, and one date twice (equal to the hour).
+      for (const [start, end] of [
+        [Date.UTC(2024, 0, 5, 0, 5), Date.UTC(2024, 0, 5, 1, 5)],
+        [Date.UTC(2024, 0, 5, 6, 5), Date.UTC(2024, 0, 5, 6, 6)],
+      ] as const) {
+        const write = (packs: (typeof pack)[]) =>
+          factory
+            .locale(tag, packs)
+            .interval(start, end)
+            .formatRange({ ...choice, timeZone: "UTC" });
+
+        expect(write([pack])).toBe(write([]));
+      }
+    }
+  );
+
+  // NOTE: CLDR writes the dash between a date and its time without the thin spaces of the range's.
+  // NOTE: Chromium has no data of `is`.
+  const hasIcelandic = Intl.DateTimeFormat.supportedLocalesOf("is").length > 0;
+
+  it.skipIf(!hasIcelandic)("should keep the thin spaces to the range's dash in is", async () => {
+    const { default: pack } = await rangeLoaders["is"]!();
+    const factory = typedFactory(core.with(localesAddon, interval));
+    const written = factory
+      .locale("is", [pack])
+      .interval(Date.UTC(2011, 9, 10, 0, 30), Date.UTC(2012, 9, 10, 12))
+      .formatRange({
+        timeZone: "UTC",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZoneName: "short",
+      });
+
+    expect(written.split("\u2009–\u2009")).toHaveLength(2);
+  });
+
+  it.each([
+    ["ta", "ta-MY", { year: "2-digit", hour: "numeric", calendar: "islamic-umalqura" }],
+    ["zh-Hant", "zh-HK", { era: "short" }],
+    ["he", "he", { year: "numeric", month: "numeric", calendar: "islamic-civil" }],
+  ] as const)("should add no thin space in %s's pack for %s %o", async (language, tag, choice) => {
+    const { default: pack } = await rangeLoaders[language]!();
+    const factory = typedFactory(core.with(localesAddon, interval));
+    const written = factory
+      .locale(tag, [pack])
+      .interval(Date.UTC(2009, 5, 17), Date.UTC(2009, 5, 28, 12))
+      .formatRange(choice);
+
+    expect(written).not.toContain("\u2009");
+  });
+
+  // NOTE: WebKit writes no era for a single Hebrew date in French.
+  it.each(["fr", "fr-u-hc-h12"])("should keep the era of a Hebrew range in %s", async (tag) => {
+    const { default: pack } = await rangeLoaders["fr"]!();
+    const factory = typedFactory(core.with(localesAddon, interval, chronology));
+    const write = (packs: (typeof pack)[]) => {
+      const loaded = factory.locale(tag, packs);
+      const [start, end] = [Date.UTC(2015, 2, 19), Date.UTC(2015, 3, 28)].map((time) =>
+        loaded(time).chronology("hebrew")
+      );
+
+      return loaded.interval(start, end).formatRange();
+    };
+
+    expect(write([pack])).toContain("A. M.");
+  });
+});
+
+// NOTE: A name is the engine's, a pattern is what a pack writes: the order, the literals and the
+// widths of the numbers.
+const shapeOf = (parts: Intl.DateTimeFormatPart[]) =>
+  parts
+    .map(({ type, value }) =>
+      type === "literal" ? value : /^\p{Nd}+$/u.test(value) ? `${type}${value}` : type
+    )
+    .join("\0");
+
+// NOTE: The name an app writes (`fr-CA`, not `fr-Latn-CA`, which ICU reads as `fr`).
+const nameOf = (...pieces: (string | undefined)[]) =>
+  `${new Intl.Locale(pieces.filter(Boolean).join("-")).minimize()}`;
+
+// NOTE: The lists of regions a pack is or isn't made for (`x`) are written from Node.js's text when
+// the packs are generated: a newer CLDR that writes a region another way fails here. Node.js only,
+// with the CLDR of the lists (48) or a newer one, an older one writes regions as it did then.
+describe.runIf(isNode && Number(globalThis.process?.versions?.["cldr"]) >= 48)(
+  "the regions of the generated date packs",
+  () => {
+    it("should be written as the pack's locale unless listed", { timeout: 120_000 }, async () => {
+      const letters = Array.from({ length: 26 }, (_, letter) => String.fromCodePoint(65 + letter));
+      const names = new Intl.DisplayNames("en", { type: "region", fallback: "none" });
+      const regions = letters
+        .flatMap((first) => letters.map((second) => first + second))
+        .concat("001", "150", "419")
+        .filter((region) => names.of(region) !== undefined);
+      const [morning, evening, later] = [
+        Date.UTC(2024, 0, 5, 9, 3, 7),
+        Date.UTC(2024, 0, 5, 21, 30),
+        Date.UTC(2025, 10, 22, 21, 30),
+      ];
+      const seen = new Map<string, { kind: string; text: string }>();
+      const written = (tag: string) => {
+        let known = seen.get(tag);
+
+        if (!known) {
+          const formats = (<const>[
+            { dateStyle: "full", timeStyle: "long" },
+            { dateStyle: "short", timeStyle: "short" },
+            { year: "numeric", month: "short", day: "numeric" },
+          ]).map((shown) => new Intl.DateTimeFormat(tag, { ...shown, timeZone: "UTC" }));
+          const { calendar, numberingSystem, hourCycle } = formats[0]!.resolvedOptions();
+
+          known = {
+            kind: `${calendar} ${numberingSystem} ${hourCycle}`,
+            text: formats
+              .flatMap((one) => [
+                shapeOf(one.formatToParts(morning)),
+                shapeOf(one.formatRangeToParts(morning, evening)),
+                shapeOf(one.formatRangeToParts(morning, later)),
+              ])
+              .join("\n"),
+          };
+          seen.set(tag, known);
+        }
+
+        return known;
+      };
+      const wrong: string[] = [];
+      for (const load of Object.values(rangeLoaders)) {
+        const { default: pack } = await load();
+        const { tag, range: patterns } = pack;
+        const own = new Intl.Locale(tag).maximize();
+        const x = patterns["x"] ?? "";
+        const except = x.startsWith("+");
+        const listed = new Set((except ? x.slice(1) : x).split(" "));
+        const mine = written(tag);
+
+        for (const region of regions) {
+          if (x && region !== own.region && listed.has(region) !== except) continue;
+
+          const theirs = written(nameOf(own.language, own.script, region));
+
+          // NOTE: Another calendar, digits or hour cycle is told apart without the lists, and a
+          // region without data of its own is written as the language.
+          if (
+            theirs.kind !== mine.kind ||
+            theirs.text === mine.text ||
+            theirs.text === written(nameOf(own.language, own.script)).text
+          )
+            continue;
+
+          // NOTE: The difference may be in a text the pack leaves to the engine, the pack is asked.
+          const name = nameOf(own.language, own.script, region);
+
+          for (const choice of <Intl.DateTimeFormatOptions[]>[
+            { dateStyle: "medium" },
+            { dateStyle: "full", timeStyle: "short" },
+            { dateStyle: "short", timeStyle: "short" },
+            { dateStyle: "long" },
+            { timeStyle: "short" },
+            { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" },
+            { year: "numeric", month: "long" },
+            { month: "short" },
+            { hour: "numeric" },
+          ]) {
+            const asked = new Intl.DateTimeFormat(name, { ...choice, timeZone: "UTC" });
+
+            for (const end of [evening, later]) {
+              const got = pack.write.range(asked, morning, end, patterns, choice, choice, tag);
+
+              if (got !== asked.formatRange(morning, end))
+                wrong.push(`${tag} for ${region}: ${got}`);
+            }
+          }
+        }
+      }
+
+      const howTo =
+        "The lists of regions of the date packs don't fit this Node.js's Intl: generate the packs " +
+        "again with `pnpm date-packs:probe all`, `pnpm date-packs:update`, " +
+        "`pnpm date-packs:dates-probe all` and `pnpm date-packs:dates`.";
+
+      expect(wrong.length ? [howTo, ...wrong.slice(0, 20)] : []).toEqual([]);
+    });
+  }
+);
+
+// NOTE: Node.js only, where a pack changes no text: the browsers' own text is what packs change.
+describe.runIf(isNode)("a language's date pack for its regions", () => {
+  it("should write every range as without the pack", { timeout: 300_000 }, async () => {
+    const letters = Array.from({ length: 26 }, (_, letter) => String.fromCodePoint(65 + letter));
+    const regions = [
+      "001",
+      "150",
+      "419",
+      ...letters.flatMap((first) => letters.map((second) => first + second)),
+    ];
+    const ranges = [
+      [Date.UTC(2024, 0, 5, 10, 3), Date.UTC(2024, 0, 5, 22)],
+      [Date.UTC(2024, 8, 15, 22), Date.UTC(2024, 8, 18, 1)],
+      [Date.UTC(2023, 11, 30, 9), Date.UTC(2024, 1, 2, 23)],
+    ] as const;
+    const formats: (Intl.DateTimeFormatOptions | undefined)[] = [
+      undefined,
+      { dateStyle: "full", timeStyle: "short" },
+      { dateStyle: "long" },
+      { dateStyle: "short", timeStyle: "short" },
+      { timeStyle: "short" },
+      { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" },
+      { year: "numeric", month: "long" },
+      { month: "long" },
+      { month: "short" },
+      { hour: "numeric" },
+      { minute: "2-digit" },
+      { year: "2-digit", month: "narrow" },
+    ];
+    // NOTE: A language's own locale with other digits or another hour cycle too.
+    const extensions = ["u-nu-latn", "u-nu-arab", "u-hc-h12", "u-hc-h23"];
+    const wrong: string[] = [];
+    let pairs = 0;
+
+    for (const [language, load] of Object.entries(rangeLoaders)) {
+      if (language.includes("-")) continue;
+
+      const { default: pack } = await load();
+      // NOTE: A registry of its own for each language: at most 512 tags are built in one, and the
+      // other tests keep theirs.
+      vi.resetModules();
+
+      const { yuga: fresh } = await import("@/index.js");
+      const { locales: freshLocales } = await import("@/addons/locales/index.js");
+      const { interval: freshInterval } = await import("@/addons/interval/index.js");
+      const factory = typedFactory(fresh.with(freshLocales, freshInterval));
+      const loadedFactory = typedFactory(fresh.with(freshLocales, freshInterval));
+
+      const tags = regions
+        .map((region) => `${language}-${region}`)
+        .filter((tag) => new Intl.DateTimeFormat(tag).resolvedOptions().locale === tag);
+
+      for (const tag of [...tags, ...extensions.map((extension) => `${language}-${extension}`)]) {
+        const without = factory.locale(tag);
+        const loadedOne = loadedFactory.locale(tag, [pack]);
+
+        pairs++;
+
+        for (const [start, end] of ranges) {
+          for (const choice of formats) {
+            const expected = without.interval(start, end).formatRange(choice);
+            const written = loadedOne.interval(start, end).formatRange(choice);
+
+            if (written !== expected)
+              wrong.push(`${tag} ${JSON.stringify(choice)} ${written} | ${expected}`);
+          }
+        }
+      }
+    }
+
+    expect(pairs).toBeGreaterThan(300);
+    expect(wrong.slice(0, 20)).toEqual([]);
+  });
+});
+/* oxlint-enable no-await-in-loop */
 const textsOf = (parts: Iterable<object>) => Array.from(parts, String);
 const dayOf = (offset: number): string =>
   Oracle.PlainDate.from("2024-02-26").add({ days: offset }).toString();

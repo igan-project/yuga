@@ -22,7 +22,7 @@
     "**/reports",
     "**/.stryker-tmp",
     "**/test-results",
-    "packages/yugajs/src/locale/range",
+    "packages/yugajs/src/locale/date",
     "packages/yugajs/src/locale/recurrence",
     "packages/yugajs/src/locale/duration",
     "packages/yugajs/src/locale/words",

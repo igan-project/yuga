@@ -1,5 +1,5 @@
 import { expectTypeOf, test } from "vitest";
-import { yuga } from "yugajs";
+import { yuga, type yuga as yugaType } from "yugajs";
 import {
   relativeTime,
   type RelativeTimeConfig,
@@ -9,6 +9,7 @@ import {
   type RelativeTimeWrapper,
 } from "yugajs/addons/relative-time";
 import { locales } from "yugajs/addons/locales";
+import { chronology } from "yugajs/addons/chronology";
 
 const formatter: RelativeTimeFormatter = (number, withoutSuffix, key, isFuture) =>
   `${number} ${key}${withoutSuffix ? "" : isFuture ? " ahead" : " back"}`;
@@ -38,6 +39,7 @@ const locale: yuga.Locale<"relativeTime" | "locales"> = {
 };
 
 const factory = withLocales.with(relativeTime);
+const withChronology = factory.with(chronology);
 yuga.with([relativeTime, config]);
 yuga.with([relativeTime, { numeric: "always" }]);
 
@@ -90,4 +92,14 @@ test("addons/relative-time types, a factory without it doesn't have its members"
 
 test("addons/relative-time types, the instance has the diff addon's method it installs", () => {
   expectTypeOf(factory().diff).returns.toEqualTypeOf<number>();
+});
+
+// NOTE: A union is called with a signature both members have, so each has to be a subtype of a
+// factory without the other's addons. The addon adds a key to a locale, which `$.definers` takes.
+test("addons/relative-time types, a union of two factories with the addon is called", () => {
+  // NOTE: Cast, `?:` would take the one type the other is a subtype of.
+  const either = {} as typeof factory | typeof withChronology;
+
+  expectTypeOf(either("2024-05-05")).toExtend<yugaType.Yuga.Unchecked>();
+  expectTypeOf(either()).toExtend<yugaType.Yuga>();
 });

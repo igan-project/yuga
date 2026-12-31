@@ -1,7 +1,7 @@
 import { type yuga } from "yugajs";
 import words from "./words/ca.js";
 import duration from "./duration/ca.js";
-import range from "./range/ca.js";
+import date from "./date/ca.js";
 import recurrence from "./recurrence/ca.js";
 
-export default <yuga.LocalePack>{ tag: "ca", packs: [words, duration, range, recurrence] };
+export default <yuga.LocalePack>{ tag: "ca", packs: [words, duration, date, recurrence] };

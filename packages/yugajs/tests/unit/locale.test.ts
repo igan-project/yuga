@@ -26,7 +26,7 @@ import frDuration from "@/locale/duration/fr.js";
 import elPack from "@/locale/el.js";
 import frPack from "@/locale/fr.js";
 import huPack from "@/locale/hu.js";
-import frRange from "@/locale/range/fr.js";
+import frRange from "@/locale/date/fr.js";
 import frRecurrence from "@/locale/recurrence/fr.js";
 import mrPack from "@/locale/mr.js";
 import ptAoPack from "@/locale/pt-AO.js";
@@ -62,6 +62,7 @@ import "moment/locale/ru.js";
 import "moment/locale/uk.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkRatio, isNode, packed } from "./helpers.js";
+import { dateOptions } from "../../scripts/date-packs/date-option-sets.js";
 import { read as checked, valid } from "../shared/valid.js";
 
 const yuga = valid(base.with(localesAddon, formatAddon, customParseFormat, bounds));
@@ -1632,7 +1633,7 @@ describe("yuga.locale, a tag, a pack or packs", () => {
     const app = intl.locale("fr", [frRange, frDuration, frRecurrence]);
 
     expect(app.locale()).toBe("fr");
-    expect(app.locales["fr"]).not.toHaveProperty("range");
+    expect(app.locales["fr"]).not.toHaveProperty("duration");
     expect(app.locales["fr"]).not.toHaveProperty("recurrence");
     expect(intl.locale(frPack).locale()).toBe("fr");
   });
@@ -1875,22 +1876,6 @@ describe("date.locale, the warning of a factory without packs", () => {
     }
   });
 
-  it.skipIf(!has("zu"))(
-    "should not warn when the entry holds only kinds of packs the factory does not take",
-    () => {
-      const intl = make();
-      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-
-      try {
-        intl("2024-05-15").locale("zu");
-
-        expect(about(warn, "zu")).toEqual([]);
-      } finally {
-        warn.mockRestore();
-      }
-    }
-  );
-
   it("should not name the pack of a language for a region that has none of its own", () => {
     const intl = make();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -2056,7 +2041,7 @@ describe("packs of another tag of the same locale (#598)", () => {
 
   for (const [kind, key, pack] of <const>[
     ["duration", "duration", frDuration],
-    ["range", "range", frRange],
+    ["date", "range", frRange],
     ["recurrence", "recurrence", frRecurrence],
   ])
     it.skipIf(!has("he") || !has("iw"))(`should give a ${kind} pack of a tag to its alias`, () => {
@@ -2822,7 +2807,7 @@ describe("a partial locale of define and a pack (#612)", () => {
   });
 });
 
-describe("a range pack for a tag with a Unicode extension (#601)", () => {
+describe("a date pack for a tag with a Unicode extension (#601)", () => {
   // NOTE: CLDR's text in every engine, the pack's thin spaces around the dash with it.
   it.each([
     ["fr-u-nu-latn", "15 mai 2024, 09:00\u2009–\u200911:00"],
@@ -2861,9 +2846,10 @@ describe("what a pack leaves to the engine (#601, #612)", () => {
   );
 
   // NOTE: Range patterns of one word, what no engine writes.
-  const rangePack = <const>{
-    kind: "range",
+  const datePack = <const>{
+    kind: "date",
     tag: "fr",
+    write: frRange.write,
     range: { ".L": "\\X|~|~|~|~", ".Ls": "\\X H|~|~|~|~" },
   };
 
@@ -2873,7 +2859,7 @@ describe("what a pack leaves to the engine (#601, #612)", () => {
         .interval("2024-05-15T09:00:00", "2024-05-18T11:00:00")
         .locale("fr-u-hc-h12")
         .formatRange({ dateStyle: "long", timeStyle });
-    const loaded = makeRanges().locale("fr", [rangePack]);
+    const loaded = makeRanges().locale("fr", [datePack]);
 
     expect(rangeUnder(loaded)).toBe("X");
     expect(rangeUnder(loaded, "short")).toBe(rangeUnder(makeRanges(), "short"));
@@ -2914,12 +2900,12 @@ describe("what a pack leaves to the engine (#601, #612)", () => {
   });
 });
 
-describe("a range pack for a region named NU (#601)", () => {
+describe("a date pack for a region named NU (#601)", () => {
   it.each(["en-NU-u-nu-latn", "en-NU-u-hc-h12", "en-NU-u-fw-mon"])(
     "should keep the range patterns without an hour for %s",
     (tag) => {
       const loaded = makeRanges().locale("en-NU", [
-        <never>{ kind: "range", tag: "en-NU", range: { ".L": "\\X|~|~|~|~" } },
+        <never>{ kind: "date", tag: "en-NU", write: frRange.write, range: { ".L": "\\X|~|~|~|~" } },
       ]);
 
       expect(
@@ -3451,3 +3437,180 @@ describe("toLocaleString with the native digits of every engine", () => {
     expect(date.toLocaleString("en_US")).toBe(date.toString());
   });
 });
+
+// cspell:ignore Janu
+describe("toLocaleString with a date pack's patterns", () => {
+  // NOTE: Its own locale name, no other test reads it.
+  const pack = <Types.DatePack>{
+    kind: "date",
+    tag: "en-NR",
+    write: frRange.write,
+    range: {},
+    date: { y1M3d1: "E\\/5\\/1", ".d": "D\\/3\\/1", "5y1M3d1": "Jan>Janu" },
+  };
+  const own = base.with(localesAddon).locale("en-NR", [pack]);
+  const date = checked(own("2024-01-05T12:00:00Z")).tz("UTC");
+  const short = <const>{ year: "numeric", month: "short", day: "numeric" };
+  const engine = (options: Intl.DateTimeFormatOptions, tag = "en-NR") =>
+    new Intl.DateTimeFormat(tag, { timeZone: "UTC", ...options }).format(date.valueOf());
+
+  it("writes the pattern of the options, with the pack's names", () => {
+    expect(date.toLocaleString("en-NR", short)).toBe("05/Janu/2024");
+    expect(date.toLocaleString(undefined, short)).toBe("05/Janu/2024");
+  });
+
+  it("writes the pattern of a date without options", () => {
+    expect(date.toLocaleString("en-NR")).toBe("5/1/2024");
+  });
+
+  it("keeps the engine's text for what the pack does not cover", () => {
+    for (const options of <Intl.DateTimeFormatOptions[]>[
+      { year: "numeric", month: "long", day: "numeric" },
+      { ...short, era: "short" },
+      { ...short, hour12: false },
+      { ...short, hourCycle: "h23" },
+      { ...short, timeZoneName: "long" },
+      { ...short, calendar: "hebrew" },
+      { dateStyle: "medium" },
+    ])
+      expect(date.toLocaleString("en-NR", options)).toBe(engine(options));
+    expect(date.toLocaleString("en-NR-u-ca-buddhist", short)).toBe(
+      engine(short, "en-NR-u-ca-buddhist")
+    );
+    // NOTE: Another locale than the pack's.
+    expect(date.toLocaleString("en-US", short)).toBe(engine(short, "en-US"));
+  });
+});
+
+const factoryOfDates = () => base.with(localesAddon, chronology);
+
+/* oxlint-disable no-await-in-loop -- a language at a time, in a registry of its own */
+// NOTE: A language's pack is given to regions too: it never changes what the engine writes right.
+describe("a language's date pack for its regions", () => {
+  const loaders = import.meta.glob<{ default: Types.DatePack }>("../../src/locale/date/*.ts");
+  const letters = Array.from({ length: 26 }, (_, letter) => String.fromCodePoint(65 + letter));
+  const regions = [
+    "001",
+    "150",
+    "419",
+    ...letters.flatMap((first) => letters.map((second) => first + second)),
+  ];
+  // NOTE: A morning and an evening, 12 and 24 hour clocks differ in the second.
+  const instants = [Date.UTC(2024, 0, 5, 10, 3, 7), Date.UTC(2024, 8, 15, 22)];
+
+  // NOTE: Node.js only, where a pack changes no text: the browsers' own text is what packs change.
+  it.runIf(isNode)(
+    "should write every region as without the pack",
+    { timeout: 300_000 },
+    async () => {
+      const wrong: string[] = [];
+      let pairs = 0;
+
+      for (const [path, load] of Object.entries(loaders)) {
+        const language = /([^/]+)\.ts$/.exec(path)![1]!;
+
+        if (language.includes("-")) continue;
+
+        const { default: pack } = await load();
+        // NOTE: A registry of its own for each language: at most 512 tags are built in one, and the
+        // other tests keep theirs.
+        vi.resetModules();
+
+        const { yuga: fresh } = await import("@/index.js");
+        const { locales: freshLocales } = await import("@/addons/locales/index.js");
+        const factory = fresh.with(freshLocales);
+        const loadedFactory = fresh.with(freshLocales);
+
+        for (const region of regions) {
+          const tag = `${language}-${region}`;
+
+          if (new Intl.DateTimeFormat(tag).resolvedOptions().locale !== tag) continue;
+
+          const without = factory.locale(tag);
+          const loadedOne = loadedFactory.locale(tag, [pack]);
+
+          pairs++;
+
+          for (const time of instants) {
+            for (const choice of [null, ...dateOptions]) {
+              const expected = without(time).toLocaleString(undefined, choice ?? undefined);
+              const written = loadedOne(time).toLocaleString(undefined, choice ?? undefined);
+
+              if (written !== expected)
+                wrong.push(`${tag} ${JSON.stringify(choice)} ${written} | ${expected}`);
+            }
+          }
+        }
+      }
+
+      expect(pairs).toBeGreaterThan(300);
+      expect(wrong.slice(0, 20)).toEqual([]);
+    }
+  );
+
+  it.each([
+    ["hebrew", "fr", {}],
+    ["chinese", "fr", {}],
+    ["iso8601", "fr-u-ca-buddhist", {}],
+    ["iso8601", "fr", { calendar: "japanese" }],
+    ["iso8601", "fr", { calendar: "iso8601" }],
+    ["iso8601", "fr-u-nu-arab", {}],
+    ["iso8601", "fr", { numberingSystem: "arab" }],
+  ] as const)(
+    "should write a date of the %s chronology in %s %o as without the pack",
+    async (calendar, tag, options) => {
+      const { default: pack } = await loaders["../../src/locale/date/fr.ts"]!();
+      const write = (factory: ReturnType<typeof factoryOfDates>) =>
+        checked(factory(Date.UTC(2024, 2, 5, 14, 7, 9)))
+          .chronology(calendar)
+          .locale("fr")
+          .toLocaleString(tag, options);
+
+      expect(write(factoryOfDates().locale("fr", [pack]))).toBe(write(factoryOfDates()));
+    }
+  );
+
+  it.each([
+    ["de-u-hc-h12", undefined],
+    ["de", { timeZone: "UTC" }],
+  ] as const)("should leave a date in %s with %o to the engine", (tag, options) => {
+    const pack: Types.DatePack = {
+      kind: "date",
+      tag: "de",
+      write: frRange.write,
+      range: {},
+      date: { ".d": "\\X" },
+    };
+    const loaded = factoryOfDates().locale("de", [pack]);
+
+    expect(checked(loaded(lastEvening)).locale("de").toLocaleString(tag, options)).not.toBe("X");
+  });
+
+  it("should write options Intl refuses together as without the pack", async () => {
+    const { default: pack } = await loaders["../../src/locale/date/fr.ts"]!();
+    const write = (factory: ReturnType<typeof factoryOfDates>) =>
+      checked(factory(lastEvening)).locale("fr").toLocaleString("fr", {
+        dateStyle: "short",
+        year: "numeric",
+      });
+
+    expect(write(factoryOfDates().locale("fr", [pack]))).toBe(write(factoryOfDates()));
+  });
+
+  it("should apply a pattern for a tag whose extension keeps the calendar and the digits", () => {
+    const pack: Types.DatePack = {
+      kind: "date",
+      tag: "de",
+      write: frRange.write,
+      range: {},
+      date: { ".d": "\\X" },
+    };
+    const loaded = factoryOfDates().locale("de", [pack]);
+
+    for (const tag of ["de", "de-u-nu-latn"]) {
+      expect(checked(loaded(lastEvening)).locale(tag).toLocaleString()).toBe("X");
+      expect(checked(loaded(lastEvening)).locale("de").toLocaleString(tag)).toBe("X");
+    }
+  });
+});
+/* oxlint-enable no-await-in-loop */

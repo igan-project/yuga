@@ -1,4 +1,4 @@
 import { type yuga } from "yugajs";
-import range from "./range/br.js";
+import date from "./date/br.js";
 
-export default <yuga.LocalePack>{ tag: "br", packs: [range] };
+export default <yuga.LocalePack>{ tag: "br", packs: [date] };
