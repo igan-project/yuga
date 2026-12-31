@@ -93,7 +93,7 @@ export type Compiled = {
 export type Rule = yugaType.RecurrenceMembers<Id> & {
   readonly options: yugaType.RecurrenceRule<Id>;
   // NOTE: `options` as the engine reads them, in instances (UTC ones in a plain rule).
-  readonly $i: yugaType.RecurrenceRule<Id>;
+  readonly $i: Omit<yugaType.RecurrenceRule<Id>, "exclude">;
   $u: [number, number] | null;
   $a: [number, number] | null;
   $r: Compiled;

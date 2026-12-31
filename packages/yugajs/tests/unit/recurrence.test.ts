@@ -5850,7 +5850,7 @@ describe("strict", () => {
   const floating = "DTSTART:20240101T090000";
   const day = "DTSTART;VALUE=DATE:20240101";
   const rows: [name: string, text: string, strict: boolean, lenient: boolean, rfc?: true][] = [
-    ["date UNTIL, date-time DTSTART", `${start}\nRRULE:FREQ=DAILY;UNTIL=20240110`, false, true],
+    ["date UNTIL, date-time DTSTART", `${start}\nRRULE:FREQ=DAILY;UNTIL=20240110`, true, true, true],
     ["date UNTIL, date DTSTART", `${day}\nRRULE:FREQ=DAILY;UNTIL=20240110`, true, true],
     [
       "date-time UNTIL, date DTSTART",
@@ -6147,7 +6147,7 @@ describe("strict", () => {
   });
 
   it("makes a rule that deviates invalid, never throws", () => {
-    const rule = yuga.recurrence(`${start}\nRRULE:FREQ=DAILY;UNTIL=20240110`, undefined, true);
+    const rule = yuga.recurrence(`${start}\nRRULE:FREQ=DAILY;UNTIL=2024011`, undefined, true);
 
     expect(rule.isValid()).toBe(false);
     expect(rule.all()).toEqual([]);
@@ -6162,11 +6162,11 @@ describe("strict", () => {
     expect(yuga.recurrence("FREQ=DAILY;COUNT=2", undefined, true).isValid()).toBe(false);
   });
 
-  it("reads a date UNTIL with a date-time start argument as the end of the day only leniently", () => {
+  it("reads a date UNTIL with a date-time start argument as the end of the day, strictly too", () => {
     const text = "FREQ=DAILY;UNTIL=20240103";
 
     expect(yuga.recurrence(text, "2024-01-01 09:00").all()).toHaveLength(3);
-    expect(yuga.recurrence(text, "2024-01-01 09:00", true).isValid()).toBe(false);
+    expect(yuga.recurrence(text, "2024-01-01 09:00", true).all()).toHaveLength(3);
     expect(
       yuga.recurrence("FREQ=DAILY;UNTIL=20240103T235959Z", "2024-01-01 09:00", true).isValid()
     ).toBe(true);
@@ -11930,7 +11930,7 @@ describe("exclusions of whole days and intervals", () => {
     expect(rule.next("2027-03-09 10:00:01")?.format("YYYY")).toBe("9000");
     expect(rule.previous("9000-01-01")?.valueOf()).toBe(start.valueOf());
     expect(rule.toString()).toBe("Invalid Recurrence");
-    expect(rule.toJSON()).toBeNull();
+    expect(rule.toJSON()).toBe("Invalid Recurrence");
   }, 60_000);
 
   it("conflicts follow skipped days", () => {
@@ -12018,5 +12018,133 @@ describe("exclusions of whole days and intervals", () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  const daily = { frequency: "daily" } as const;
+  const days = (rule: Skips) => rule.all().map((date) => date.format("MM-DD"));
+
+  it("until as text without a time includes its day, strict too", () => {
+    for (const until of ["2027-03-11", <never>ranged.plainDate("2027-03-11")]) {
+      for (const strict of [false, true]) {
+        const rule = ruleOf({ ...daily, until }, start, strict);
+
+        expect(days(rule)).toStrictEqual(["03-09", "03-10", "03-11"]);
+        expect(days(ruleOf(rule.toString(), undefined, strict))).toStrictEqual(days(rule));
+      }
+    }
+
+    expect(days(ruleOf({ ...daily, until: "2027-03-11 09:00" }, start))).toStrictEqual([
+      "03-09",
+      "03-10",
+    ]);
+
+    const text = "DTSTART;TZID=America/New_York:20270309T100000\nRRULE:FREQ=DAILY;UNTIL=20270311";
+
+    for (const strict of [false, true]) {
+      expect(days(ruleOf(text, undefined, strict))).toStrictEqual(["03-09", "03-10", "03-11"]);
+    }
+  });
+
+  // NOTE: Samoa went from December 29 to December 31, 2011.
+  it("a day the zone skipped is no day to exclude or to end with", () => {
+    const from = zoned("2011-12-28 10:00", "Pacific/Apia");
+
+    for (const day of ["2011-12-30", <never>ranged.plainDate("2011-12-30")]) {
+      expect(days(ruleOf({ ...daily, count: 3, exclude: [day] }, from))).toStrictEqual([
+        "12-28",
+        "12-29",
+        "12-31",
+      ]);
+      expect(days(ruleOf({ ...daily, until: day }, from))).toStrictEqual(["12-28", "12-29"]);
+    }
+  });
+
+  const year = () => ranged.interval(zoned("2027-01-01"), zoned("2028-01-01"));
+
+  it("humanize never throws, and counts the occurrences skipped", () => {
+    const all = ranged.interval(ranged.tz(-8.64e15, "UTC"), ranged.tz(8.64e15, "UTC"));
+    const ever = ruleOf({ ...daily, exclude: [all] }, start);
+
+    expect(ever.humanize()).toContain("excluding 1000+ dates");
+    expect(ever.tz("Asia/Tokyo").humanize()).toContain("excluding");
+
+    const monday = zoned("2027-03-08 10:00");
+    const holiday = ranged.interval("2027-05-01", "2027-05-06");
+
+    expect(ruleOf({ frequency: "weekly", exclude: [holiday] }, monday).humanize()).toContain(
+      "excluding 1 date"
+    );
+    expect(
+      ruleOf({ ...daily, exclude: ["2027-03-16 10:00", "2027-03-16"] }, start).humanize()
+    ).toContain("excluding 1 date");
+    // NOTE: Past the end of the rule, nothing is skipped.
+    expect(ruleOf({ ...daily, count: 3, exclude: ["2027-05-01"] }, start).humanize()).not.toContain(
+      "excluding"
+    );
+    expect(ruleOf({ ...daily, exclude: [year()] }, start).humanize()).toContain(
+      "excluding 298 dates"
+    );
+  });
+
+  it("options give days back as days, and read back the same through JSON", () => {
+    const holiday = ranged.interval("2027-03-12", "2027-03-14");
+    const plainly = ranged.plainDate.interval("2027-03-15", "2027-03-16");
+    const rule = ruleOf(
+      { ...daily, count: 10, exclude: ["2027-03-10", holiday, plainly] },
+      start
+    );
+    const stored = <object>JSON.parse(JSON.stringify(rule.options));
+
+    expect(rule.options.exclude[0]).toBe("2027-03-10");
+    expect(days(ruleOf(stored))).toStrictEqual(days(rule));
+    expect(days(ruleOf(rule.options, start))).toStrictEqual(days(rule));
+
+    const moved = rule.tz("Asia/Tokyo");
+
+    expect(days(ruleOf(<object>JSON.parse(JSON.stringify(moved.options))))).toStrictEqual(
+      days(moved)
+    );
+    expect(ruleOf({ ...daily, exclude: ["2027-02-30/2027-03-01"] }, start).toString()).toBe(
+      "Invalid Recurrence"
+    );
+  });
+
+  it("a rule with more exclusions than 100,000 is still written", () => {
+    const rule = ruleOf(
+      { frequency: "minutely", interval: 5, count: 200_000, exclude: [year()] },
+      start
+    );
+    const text = rule.toJSON()!;
+
+    expect(text).not.toBe("Invalid Recurrence");
+    expect(ruleOf(text).next("2027-03-09 10:00")?.format("YYYY")).toBe(
+      rule.next("2027-03-09 10:00")?.format("YYYY")
+    );
+  }, 60_000);
+
+  it("tz() keeps the skipped occurrences the same moments", () => {
+    const hourly = { frequency: "hourly", count: 72 } as const;
+    const moments = (rule: Skips) => rule.all().map((date) => date.valueOf());
+
+    for (const skipped of [
+      "2027-03-10",
+      <never>ranged.plainDate.interval("2027-03-10", "2027-03-11"),
+    ]) {
+      const rule = ruleOf({ ...hourly, exclude: [skipped] }, start);
+      const moved = rule.tz("Asia/Tokyo");
+
+      expect(moments(moved)).toStrictEqual(moments(rule));
+      expect(moments(moved.tz(zone))).toStrictEqual(moments(rule));
+      expect(moments(ruleOf(moved.toString()))).toStrictEqual(moments(rule));
+    }
+  });
+
+  it("no warning for a time whose day is excluded too", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    ruleOf({ ...daily, count: 5, exclude: ["2027-03-10 09:00", "2027-03-10"] }, start);
+
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

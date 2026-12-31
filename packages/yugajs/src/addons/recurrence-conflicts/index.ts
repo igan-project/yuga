@@ -201,7 +201,7 @@ type Conflict = yugaType.RecurrenceConflict<Id>;
 interface Recurrence extends Rule {
   $k: "date" | "date-time" | undefined;
   $z(zone: string): Recurrence;
-  $flat(): Recurrence | null;
+  $sk(): { $e: number }[];
   $out(date: yugaType.Yuga<Id>): yugaType.Yuga<Id>;
   timeZoneId: string;
   conflicts(other: yugaType.AnyRecurrence): Conflict;
@@ -1649,7 +1649,7 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
 
       if (!x.$r || !y.$r) return conflictOf();
 
-      const [a, b] = [x.$flat(), y.$flat()];
+      const [a, b] = [flat(x), flat(y)];
 
       // NOTE: Too many skipped occurrences to list, undecided.
       if (!a || !b) return { conflict: false, decided: false, at: null, method: "generated" };
@@ -1661,6 +1661,22 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
       }
 
       return result;
+    }
+
+    // NOTE: The rule with the occurrences its days and intervals skip excluded one by one, which the
+    // comparisons read; nothing for more than can be listed.
+    function flat(rule: Recurrence): Recurrence | undefined {
+      if (!rule.$r.gaps) return rule;
+
+      const skipped = rule.$sk();
+
+      if (skipped.length > 1e6) return;
+
+      const exclude = new Set([...rule.$r.exclude, ...skipped.map((date) => date.$e)]);
+
+      return Object.assign(<Recurrence>Object.create(Object.getPrototypeOf(rule)), rule, {
+        $r: { ...rule.$r, exclude, gaps: undefined },
+      });
     }
 
     function compare(a0: Recurrence, b0: Recurrence): Conflict {
