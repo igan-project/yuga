@@ -23,7 +23,10 @@
 //   takes the language's, whose patterns don't have this region's day period and time zone name; where
 //   it has a pack (`zh-Hant-MY`, `yue-Hant-CN`), the engine's data differs where the pack was not
 //   checked (the generator asks a set of options under one tag).
-// - `th`, `ps`: an era name no pattern has a token for, and names the engine writes for two of CLDR's.
+// - `th` (Firefox, `00:05` for `0:05`): no entry for a time after a day and a month. Before 1582
+//   Node.js writes the Buddhist calendar's dates by the Julian calendar, Firefox by the Gregorian, so
+//   the generator's check of those entries failed and dropped them.
+// - `ps`: an era name no pattern has a token for, and names the engine writes for two of CLDR's.
 // - `sd`, `ps-PK` (and Chromium has no data of them), `hi-Latn` (Linux): numbers and literals of the
 //   GTK build's and Apple's data that no pattern writes.
 import chromium from "./known/chromium.json" with { type: "json" };
