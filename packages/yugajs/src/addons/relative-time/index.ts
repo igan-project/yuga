@@ -1,13 +1,19 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { diff } from "yugajs/addons/diff";
+import type { PlainMarks } from "../../shared/plain-marks.js";
 import {
   configureWords,
+  defaultThresholds,
   relativeWords,
+  unitWords,
   wordsOptions,
   type RelativeTimeConfig,
   type RelativeTimeOptions,
   type RelativeTimeStrings,
 } from "../../shared/relative-words.js";
+import { intlTag } from "../locales/intl-name.js";
+import { en } from "../locales/registry.js";
+import { dayWord, intlNameOf, rtfOf } from "../../shared/rtf.js";
 
 export type {
   RelativeTimeConfig,
@@ -85,6 +91,27 @@ const wordsOf = (
   const settings = typeof withoutSuffix === "object" && withoutSuffix ? withoutSuffix : undefined;
   let months: number | undefined;
 
+  let config: (RelativeTimeOptions & RelativeTimeConfig) | undefined = settings;
+
+  // NOTE: Between plain dates (two midnights in UTC), see `PlainMarks`.
+  const date = (<PlainMarks>(<object>from)).$date ?? (<PlainMarks>(<object>to)).$date;
+
+  if (date) {
+    const words = date.words(
+      ms / 864e5,
+      locale ?? en,
+      settings ? settings.withoutSuffix : <boolean | undefined>withoutSuffix,
+      settings?.numeric ?? options.numeric,
+      [unitWords, rtfOf, intlNameOf, intlTag, dayWord]
+    );
+
+    if (words !== undefined) return words;
+
+    config = { ...settings, thresholds: date.steps(options.thresholds ?? defaultThresholds) };
+    // NOTE: For thresholds the locale can't write.
+    options = { ...options, thresholds: date.steps(defaultThresholds) };
+  }
+
   return relativeWords(
     (unit) =>
       unit === "second"
@@ -100,7 +127,7 @@ const wordsOf = (
                 : between(unit),
     locale,
     settings ? settings.withoutSuffix : <boolean | undefined>withoutSuffix,
-    settings,
+    config,
     options
   );
 };

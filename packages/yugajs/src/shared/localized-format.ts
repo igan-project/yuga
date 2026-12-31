@@ -14,6 +14,7 @@ const english: Formats = {
   LL: "MMMM D, YYYY",
   LLL: "MMMM D, YYYY h:mm A",
   LLLL: "dddd, MMMM D, YYYY h:mm A",
+  FULL: "dddd, MMMM D, YYYY",
 };
 
 /**
@@ -29,6 +30,8 @@ const styles: Record<
   LL: ["long", undefined],
   LLL: ["long", "short"],
   LLLL: ["full", "short"],
+  // NOTE: Not a token: `LLLL` without the time, a plain date's.
+  FULL: ["full", undefined],
 };
 
 /**
