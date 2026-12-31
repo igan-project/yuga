@@ -1,3 +1,4 @@
+import type { PlainMarks } from "../../shared/plain-marks.js";
 import type { yuga } from "yugajs";
 import { fieldsOf } from "../../internal.js";
 import { isoYear, offsetString, pad } from "../../text.js";
@@ -124,9 +125,6 @@ const tokenRegex = (names: string[]): RegExp =>
  * A formatter with its own tokens and compiled templates: every factory has one, so a token added
  * in one (see `yuga.$.formatToken`) is no other's.
  */
-const noZone = /^(ZZ?|z|zzz|X|x)$/;
-const noTime = /^(ZZ?|z|zzz|X|x|HH?|hh?|kk?|mm?|ss?|S{3,9}|A|a|LTS?)$/;
-
 export const createFormat = (): {
   format: (instance: yuga.Yuga, template: string, locale: yuga.Locale) => string;
   formatToken: (token: string, formatter: Token, isInDate?: boolean) => Token | null;
@@ -213,32 +211,23 @@ export const createFormat = (): {
   const format = (instance: yuga.Yuga, template: string, locale: yuga.Locale): string => {
     if (!instance.$v) return locale.invalidDate || "Invalid Date";
 
-    // NOTE: perf, the default templates (see `Yuga#format`) skip the token loop.
-    // NOTE: A plain value's (`$kind`, see the plain addon) tokens without an answer are written as
-    // they are: the offset, zone and timestamp, and the time of a date.
-    const { $kind } = <yuga.Yuga & { $kind?: string }>instance;
-    const $no = $kind && ($kind === "date" ? noTime : noZone);
+    // NOTE: A plain value's, see `PlainMarks`.
+    const { $write } = <yuga.Yuga & PlainMarks>instance;
 
-    if (!$no && (template === "YYYY-MM-DDTHH:mm:ssZ" || template === "YYYY-MM-DDTHH:mm:ss[Z]")) {
+    if ($write) template = $write(template);
+
+    // NOTE: perf, the default templates (see `Yuga#format`) skip the token loop.
+    if (template === "YYYY-MM-DDTHH:mm:ssZ" || template === "YYYY-MM-DDTHH:mm:ss[Z]") {
       const [y, M, D, h, m, s] = fieldsOf(instance);
 
       return `${isoYear(y!)}-${pad(M! + 1)}-${pad(D!)}T${pad(h!)}:${pad(m!)}:${pad(s!)}${template[19] === "Z" ? offset(instance, ":") : "Z"}`;
     }
 
     const parts = templates[template] ?? compile(template);
-    const names = $no && template.split(REGEX_FORMAT);
     let result = "";
-    let index = 0;
 
-    for (const part of parts) {
-      result +=
-        typeof part === "string"
-          ? part
-          : names && $no.test(names[index]!)
-            ? names[index]!
-            : part(instance, locale, format);
-      index++;
-    }
+    for (const part of parts)
+      result += typeof part === "string" ? part : part(instance, locale, format);
 
     return result;
   };

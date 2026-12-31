@@ -1,6 +1,6 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { diff } from "yugajs/addons/diff";
-import { shortUnit } from "../../internal.js";
+import type { PlainMarks } from "../../shared/plain-marks.js";
 import {
   configureWords,
   defaultThresholds,
@@ -10,7 +10,6 @@ import {
   type RelativeTimeConfig,
   type RelativeTimeOptions,
   type RelativeTimeStrings,
-  type RelativeTimeThreshold,
 } from "../../shared/relative-words.js";
 import { intlTag } from "../locales/intl-name.js";
 import { en } from "../locales/registry.js";
@@ -71,28 +70,6 @@ declare module "yugajs" {
   }
 }
 
-// NOTE: The units of a step shorter than a day, by their short names: how many are in a day.
-const perDay: Record<string, number> = { h: 24, m: 1440, s: 86400, ms: 864e5, us: 864e8 };
-
-// NOTE: The thresholds of a date, which counts in days and longer: the ones of hours and shorter
-// are dropped, and a day or longer one measured in them (`"d"`'s 35 hours) is measured in days.
-const dateSteps = (
-  thresholds: readonly RelativeTimeThreshold[]
-): readonly RelativeTimeThreshold[] => {
-  let unit: yuga.Unit | undefined;
-
-  return thresholds.flatMap((step) => {
-    unit = step.d ?? unit;
-
-    // NOTE: The labels of seconds, minutes and hours, an upper case "M" is the month.
-    if (/^[smh]/.test(step.l)) return [];
-
-    const per = unit && perDay[shortUnit(unit) ?? ""];
-
-    return per ? [{ l: step.l, r: step.r && step.r / per, d: "day" }] : [step];
-  });
-};
-
 /**
  * The words from `from` to `to`, the difference is `from - to`. It is measured once and shared by
  * the steps: seconds, minutes and hours come off the milliseconds, years off the months.
@@ -114,38 +91,26 @@ const wordsOf = (
   const settings = typeof withoutSuffix === "object" && withoutSuffix ? withoutSuffix : undefined;
   let months: number | undefined;
 
-  // NOTE: Between plain dates (`$kind`, two midnights in UTC) the days next to each other have names.
-  const isDate =
-    (<{ $kind?: string }>(<object>from)).$kind === "date" ||
-    (<{ $kind?: string }>(<object>to)).$kind === "date";
-  const days = ms / 864e5;
+  let config: (RelativeTimeOptions & RelativeTimeConfig) | undefined = settings;
 
-  if (isDate && Math.abs(days) <= 1) {
-    const plain = settings ? settings.withoutSuffix : <boolean | undefined>withoutSuffix;
-    const numeric = settings?.numeric ?? options.numeric;
-    const of = <yuga.Locale & { relativeTime?: object; relativeWords?: yuga.RelativeWords }>(
-      (locale ?? en)
+  // NOTE: Between plain dates (two midnights in UTC), see `PlainMarks`.
+  const date = (<PlainMarks>(<object>from)).$date ?? (<PlainMarks>(<object>to)).$date;
+
+  if (date) {
+    const words = date.words(
+      ms / 864e5,
+      locale ?? en,
+      settings ? settings.withoutSuffix : <boolean | undefined>withoutSuffix,
+      settings?.numeric ?? options.numeric,
+      [unitWords, rtfOf, intlNameOf, intlTag, dayWord]
     );
 
-    // NOTE: An explicit `numeric` wins over the words, on the same day "auto" asks for them. A
-    // locale with its own `relativeTime` strings has no such words, its strings are used.
-    if (!plain && !of.relativeTime && (!numeric || (!days && numeric === "auto"))) {
-      const name = intlNameOf(intlTag(of));
+    if (words !== undefined) return words;
 
-      return (
-        of.relativeWords?.day?.named?.[<"0">`${days}`] ??
-        dayWord(rtfOf(name, true).format(days, "day"), name, days < 0)
-      );
-    }
-
-    // NOTE: The same day is a count of 0 days ("in 0 days", as `Intl` writes it), never "a day".
-    if (!days) return unitWords("dd", 0, true, locale, plain, numeric);
+    config = { ...settings, thresholds: date.steps(options.thresholds ?? defaultThresholds) };
+    // NOTE: For thresholds the locale can't write.
+    options = { ...options, thresholds: date.steps(defaultThresholds) };
   }
-
-  // NOTE: A date counts in days and longer, by the thresholds installed too.
-  const config = isDate
-    ? { ...settings, thresholds: dateSteps(options.thresholds ?? defaultThresholds) }
-    : settings;
 
   return relativeWords(
     (unit) =>
@@ -163,8 +128,7 @@ const wordsOf = (
     locale,
     settings ? settings.withoutSuffix : <boolean | undefined>withoutSuffix,
     config,
-    // NOTE: For thresholds the locale can't write.
-    isDate ? { ...options, thresholds: dateSteps(defaultThresholds) } : options
+    options
   );
 };
 

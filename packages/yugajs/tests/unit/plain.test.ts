@@ -12,6 +12,9 @@ import { inputs } from "@/addons/inputs/index.js";
 import { iso } from "@/addons/iso/index.js";
 import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { plain } from "@/addons/plain/index.js";
+import { buddhistEra } from "@/addons/buddhist-era/index.js";
+import { preParsePostFormat } from "@/addons/pre-parse-post-format/index.js";
+import { weeks } from "@/addons/weeks/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
@@ -863,6 +866,49 @@ describe("plain values in format and toLocaleString", () => {
     own.$.format = "DD/MM/YYYY";
     expect(own.plainDate("2024-05-05").or(null)!.format()).toBe("05/05/2024");
     expect(invalid(own.plainDate("nope")).format()).toBe("Invalid Date");
+  });
+
+  it("prints ISO 8601 without a template in every calendar, with the addons in any order", () => {
+    const orders = [
+      core.with(plain, format, chronology),
+      core.with(chronology, plain, format),
+      core.with(format, chronology).with(plain),
+      core.with(plain).with(chronology, format),
+      core.with(plain, format, chronology, buddhistEra, preParsePostFormat, weeks, advancedFormat),
+      core.with(weeks, buddhistEra, preParsePostFormat, chronology, advancedFormat, plain),
+    ];
+
+    for (const own of [...orders, orders[0]!.chronology("hebrew")]) {
+      for (const calendar of ["hebrew", "japanese", "buddhist", "chinese", "gregory", "iso8601"]) {
+        const day = own.plainDate(`2024-05-05[u-ca=${calendar}]`).or(null)!;
+        const clock = own.plainDateTime(`2024-05-05T07:05:09.5[u-ca=${calendar}]`).or(null)!;
+
+        expect([day.format(), day.format("")]).toEqual(["2024-05-05", "2024-05-05"]);
+        expect(clock.format()).toBe("2024-05-05T07:05:09");
+        expect(day.format("YYYY Z HH")).toBe(`${day.year} Z HH`);
+      }
+    }
+  });
+
+  it("writes a zone or a date's time of a custom locale's own format as it is", () => {
+    const own = core.with(localesAddon, plain, localizedFormat);
+
+    own.define({
+      locales: {
+        "x-zone": {
+          name: "x-zone",
+          months: own.en.months,
+          weekdays: own.en.weekdays,
+          ordinal: String,
+          formats: { LT: "HH:mm Z", L: "DD z [a] [ LL" },
+        },
+      },
+    });
+
+    const custom = own("2024-05-05").or(null)!.locale("x-zone").or(null)!;
+
+    expect(own.plainDateTime(custom).or(null)!.format("LT|L")).toBe("00:00 Z|05 z a [ May 5, 2024");
+    expect(own.plainDate(custom).or(null)!.format("LT|[x")).toBe("LT|[x");
   });
 
   it("cuts the time out of a locale's own LLLL, or writes Intl's full date", async () => {
