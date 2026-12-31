@@ -1,3 +1,4 @@
+import type { PlainMarks } from "../../shared/plain-marks.js";
 import type { yuga } from "yugajs";
 import { fieldsOf } from "../../internal.js";
 import { isoYear, offsetString, pad } from "../../text.js";
@@ -209,6 +210,11 @@ export const createFormat = (): {
    */
   const format = (instance: yuga.Yuga, template: string, locale: yuga.Locale): string => {
     if (!instance.$v) return locale.invalidDate || "Invalid Date";
+
+    // NOTE: A plain value's, see `PlainMarks`.
+    const { $write } = <yuga.Yuga & PlainMarks>instance;
+
+    if ($write) template = $write(template);
 
     // NOTE: perf, the default templates (see `Yuga#format`) skip the token loop.
     if (template === "YYYY-MM-DDTHH:mm:ssZ" || template === "YYYY-MM-DDTHH:mm:ss[Z]") {

@@ -3,11 +3,14 @@ import { yuga } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
 import { chronology } from "yugajs/addons/chronology";
 import { diff } from "yugajs/addons/diff";
+import { disambiguation } from "yugajs/addons/disambiguation";
 import { duration } from "yugajs/addons/duration";
+import { format } from "yugajs/addons/format";
 import { inputs } from "yugajs/addons/inputs";
 import { interval } from "yugajs/addons/interval";
 import { isBetween } from "yugajs/addons/is-between";
 import { plain } from "yugajs/addons/plain";
+import { relativeTime } from "yugajs/addons/relative-time";
 import { setters } from "yugajs/addons/setters";
 
 const factory = yuga.with(plain, bounds, diff, duration, setters, inputs, interval, isBetween);
@@ -180,4 +183,44 @@ test("a value of more addons is one of fewer, not the other way", () => {
 
   expectTypeOf(few).not.toBeAny();
   expectTypeOf(more).not.toBeAny();
+});
+
+test("format, relative time and disambiguation are there with their addons", () => {
+  const printed = yuga.with(plain, format, relativeTime, disambiguation);
+  const value = printed.plainDate("2024-05-05").or(null)!;
+  const moment = value.toPlainDateTime();
+  const choice = text as "compatible" | "reject";
+
+  expectTypeOf(value.format("LL")).toBeString();
+  expectTypeOf(value.toLocaleString("de", { dateStyle: "long" })).toBeString();
+  expectTypeOf(value.from(value)).toBeString();
+  expectTypeOf(moment.to("2024-05-05T07:00", { numeric: "always" })).toBeString();
+  expectTypeOf(moment.in("Asia/Tokyo", { disambiguation: "later" })).toExtend<yuga.Yuga>();
+  expectTypeOf(value.in("Asia/Tokyo", { disambiguation: "earlier" })).toExtend<yuga.Yuga>();
+  // @ts-expect-error -- "reject" makes one to check
+  moment.in("Asia/Tokyo", { disambiguation: "reject" }).format();
+  // @ts-expect-error -- it may be "reject"
+  value.in("Asia/Tokyo", { disambiguation: choice }).format();
+  // @ts-expect-error -- no such choice
+  moment.in("Asia/Tokyo", { disambiguation: "first" });
+  // @ts-expect-error -- the other kind
+  value.from(moment);
+  // @ts-expect-error -- a date of yuga
+  value.to(yuga());
+  // @ts-expect-error -- "now" needs a zone
+  value.fromNow();
+  // @ts-expect-error -- a plain value
+  printed().from(value);
+
+  const without = bare.plainDate(yuga());
+
+  expectTypeOf(without.toLocaleString("de")).toBeString();
+  // @ts-expect-error -- no format
+  without.format("LL");
+  // @ts-expect-error -- no relativeTime
+  without.from(without);
+  // @ts-expect-error -- no relativeTime
+  without.to(without);
+  // @ts-expect-error -- no disambiguation
+  without.in("Asia/Tokyo", { disambiguation: "later" });
 });

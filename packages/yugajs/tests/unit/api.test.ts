@@ -1758,8 +1758,13 @@ const methodsOf = (value: object) => {
   const names = new Set<string>();
 
   for (let at = value; at !== Object.prototype; at = <object>Object.getPrototypeOf(at)) {
-    for (const [name, { value: member }] of Object.entries(Object.getOwnPropertyDescriptors(at))) {
-      if (typeof member === "function" && name !== "constructor") names.add(name);
+    for (const [name, { value: member, get }] of Object.entries(
+      Object.getOwnPropertyDescriptors(at)
+    )) {
+      // NOTE: A plain value's methods of other addons are getters, there when a date has them.
+      const method = member ?? get?.call(value);
+
+      if (typeof method === "function" && name !== "constructor") names.add(name);
     }
   }
 

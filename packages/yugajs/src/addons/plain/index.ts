@@ -1,5 +1,9 @@
+// cspell:ignore Hhmsk гараг
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { offsetMinutes, shortUnit, toNumber, wallEpoch } from "../../internal.js";
+import type { Disambiguation } from "../disambiguation/index.js";
+import type { RelativeTimeOptions } from "../../shared/relative-words.js";
+import type { PlainDateMarks, PlainMarks } from "../../shared/plain-marks.js";
 
 // NOTE: Every spelling of a unit shorter than a day. An upper case "M" is the month.
 type TimeName = "nanosecond" | "microsecond" | "millisecond" | "second" | "minute" | "hour";
@@ -119,6 +123,12 @@ declare module "yugajs" {
        * Whether both are the same date (and time) in the same calendar.
        */
       equals(other: Other): boolean;
+
+      /**
+       * `Temporal.PlainDate#toLocaleString` and `Temporal.PlainDateTime#toLocaleString`, in the
+       * value's locale by default. "Invalid Date" when invalid.
+       */
+      toLocaleString(locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions): string;
 
       /**
        * ISO 8601 without an offset or a zone, with the calendar when it isn't ISO's: `2024-05-10`,
@@ -242,12 +252,61 @@ declare module "yugajs" {
     }
 
     /**
+     * `in` of a factory with `yugajs/addons/disambiguation`, for a time the zone skips or has
+     * twice, as `yuga(text, { zone, disambiguation })`. With `"reject"` the result is one to
+     * check.
+     */
+    export interface PlainDisambiguation<Ids extends string> {
+      in<Zone extends string>(
+        zone: Zone,
+        options: { disambiguation?: Exclude<Disambiguation, "reject"> | undefined }
+      ): string extends Zone ? Yuga.Unchecked<Ids> : yuga.Yuga<Ids>;
+      in(
+        zone: string,
+        options: { disambiguation?: Disambiguation | undefined }
+      ): Yuga.Unchecked<Ids>;
+    }
+
+    /**
+     * `format` of a plain value (`yugajs/addons/format`).
+     */
+    export interface PlainFormat {
+      /**
+       * As a date's `format`, with the same text for the same clock. A token the value has no
+       * answer for is written as it is: the offset, zone and timestamp (`Z ZZ z zzz X x`), and for
+       * a `PlainDate` the time (`H h k m s S A a LT LTS`). A `PlainDate`'s `LLL` and `LLLL` are its
+       * date only. Without a template it is `toString`'s ISO 8601 without the fraction of a second,
+       * as a date's `format()` drops it, and in the ISO calendar, or `yuga.$.format` when changed.
+       */
+      format(template?: string): string;
+    }
+
+    /**
+     * Relative time between plain values (`yugajs/addons/relative-time`). There is no `fromNow`,
+     * "now" depends on a zone: `date.from(yuga.plainDate(yuga.tz("Asia/Tokyo")).toString())`.
+     */
+    export interface PlainRelativeTime<Other> {
+      /**
+       * As a date's `from`, with the installed `thresholds` and `rounding`. A `PlainDate` counts in
+       * days and longer, the thresholds of hours and shorter don't apply: "today", "tomorrow", "in
+       * 3 days". With `withoutSuffix` the same day is "0 days", with `numeric: "always"` "in 0
+       * days", and with `numeric: "never"` "today". A locale with its own `relativeTime` strings
+       * uses them for every other distance.
+       */
+      from(other: Other, withoutSuffix?: boolean | RelativeTimeOptions): string;
+      to(other: Other, withoutSuffix?: boolean | RelativeTimeOptions): string;
+    }
+
+    /**
      * A date without a time or a zone (`yugajs/addons/plain`).
      */
     export type PlainDate<Ids extends string = never> = PlainDateMembers<Ids> &
       Kinds<Ids, "PlainDate"> &
       ("bounds" extends Ids ? PlainCompare<PlainDateInput<Ids>, PlainDateUnit> : object) &
       ("diff" extends Ids ? PlainDiff<PlainDateInput<Ids>, PlainDateUnit> : object) &
+      ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) &
+      ("format" extends Ids ? PlainFormat : object) &
+      ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateInput<Ids>> : object) &
       ("setters" extends Ids
         ? PlainSet<PlainDate<Ids>, PlainDateUnit, PlainDate.Invalid>
         : object) &
@@ -306,6 +365,9 @@ declare module "yugajs" {
       Kinds<Ids, "PlainDateTime"> &
       ("bounds" extends Ids ? PlainCompare<PlainDateTimeInput<Ids>, yuga.Unit> : object) &
       ("diff" extends Ids ? PlainDiff<PlainDateTimeInput<Ids>, yuga.Unit> : object) &
+      ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) &
+      ("format" extends Ids ? PlainFormat : object) &
+      ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateTimeInput<Ids>> : object) &
       ("setters" extends Ids
         ? PlainSet<PlainDateTime<Ids>, yuga.Unit, PlainDateTime.Invalid>
         : object) &
@@ -420,6 +482,32 @@ const isTimeUnit = (unit: yuga.Unit | undefined): boolean =>
 
 const comparisons = ["isBefore", "isAfter", "isSame", "isSameOrBefore", "isSameOrAfter"];
 
+type Setting = Intl.DateTimeFormatOptions[keyof Intl.DateTimeFormatOptions];
+
+// NOTE: The options that pick the fields of `toLocaleString`, and those a date has none of.
+const fieldOptions = [
+  "weekday",
+  "year",
+  "month",
+  "day",
+  "dayPeriod",
+  "hour",
+  "minute",
+  "second",
+  "fractionalSecondDigits",
+  "dateStyle",
+  "timeStyle",
+];
+const timeOptions = [
+  "dayPeriod",
+  "hour",
+  "minute",
+  "second",
+  "fractionalSecondDigits",
+  "hour12",
+  "hourCycle",
+];
+
 type Kind = "date" | "date-time";
 
 // NOTE: An instance with the methods of the addons a plain value forwards to, when installed.
@@ -449,6 +537,99 @@ const tagOf = (value: Source): string | undefined =>
 // NOTE: Calls a method of an instance with arguments as they were given, typed for no overload.
 const call = <Result>(on: object, name: string, ...args: (Source | object | string | number)[]) =>
   <Result>Reflect.apply((<Record<string, () => Result>>on)[name]!, on, args);
+
+// NOTE: The tokens a plain value has no answer to: the offset, zone and timestamp, and the time of
+// a date. The first group is what is left as it is: bracketed text, and `LL` to `LLLL`, not `LT`.
+const noZone = /(\[[^\]]{1,256}]|L{2,4})|\[|ZZ?|z|X|x/g;
+const noTime = /(\[[^\]]{1,256}]|L{2,4})|\[|ZZ?|z|X|x|HH?|hh?|kk?|mm?|ss?|S+|A|a|LTS?/g;
+
+// NOTE: Each is bracketed, so is a "[" on its own, which would take the next one's "]".
+const writer =
+  (tokens: RegExp) =>
+  (template: string): string =>
+    template.replace(tokens, (token: string, kept?: string) => kept ?? `[${token}]`);
+
+// NOTE: The units of a step shorter than a day, by their short names: how many are in a day.
+const perDay: Record<string, number> = { h: 24, m: 1440, s: 86400, ms: 864e5, us: 864e8 };
+
+// NOTE: The time tokens, bracketed text is taken out first.
+const REGEX_TIME = /LTS?|[Hhmsk]/;
+
+const dateMarks: PlainDateMarks = {
+  // NOTE: The localized formats with a time are the date: `LLL` is `LL`, `LLLL` is the date part of
+  // the locale's, its `LL` and weekday, or `Intl`'s full date when it can't be taken out (no `LL` in
+  // it, or a time between them).
+  template(templateFor, locale, token) {
+    if (!/^(lll|LLL)/.test(token)) return templateFor(locale, token);
+    if (token.length === 3) return templateFor(locale, token.slice(1));
+
+    const full = templateFor(locale, token);
+    const date = templateFor(locale, token.slice(2));
+    const fallback = templateFor(locale, token === "LLLL" ? "FULL" : "full");
+    const at = full.indexOf(date);
+    // NOTE: Bracketed text blanked, so the positions stay.
+    const bare = full.replace(/\[[^\]]*]/g, (text) => " ".repeat(text.length));
+    const weekday = bare.indexOf("ddd");
+    // NOTE: Many locales have the weekday after the date.
+    let end = Math.max(
+      at + date.length,
+      ...Array.from(bare.matchAll(/ddd+/g), (m) => m.index + m[0].length)
+    );
+    // NOTE: A word of the weekday after it (Mongolian's "гараг"), as `Intl`'s full date has it.
+    const after = fallback.split(/ddd+/)[1];
+
+    if (after && full.startsWith(after, end)) end += after.length;
+
+    // NOTE: A time before the date is left out, with what separates them.
+    const start = REGEX_TIME.test(bare.slice(0, at)) ? Math.min(at, weekday < 0 ? at : weekday) : 0;
+
+    return at < 0 || REGEX_TIME.test(bare.slice(start, end)) ? fallback : full.slice(start, end);
+  },
+  // NOTE: The days next to each other have names.
+  words(days, locale, withoutSuffix, numeric, [unitWords, rtfOf, intlNameOf, intlTag, dayWord]) {
+    if (!(Math.abs(days) <= 1)) return undefined;
+
+    const of = <yuga.Locale & { relativeTime?: object; relativeWords?: yuga.RelativeWords }>locale;
+
+    // NOTE: An explicit `numeric` wins over the words, on the same day "auto" asks for them, and
+    // "never" has no other. A locale with its own `relativeTime` strings has no such words, its
+    // strings are used.
+    if (
+      !withoutSuffix &&
+      ((!days && numeric === "never") ||
+        (!of.relativeTime && (!numeric || (!days && numeric === "auto"))))
+    ) {
+      const name = intlNameOf(intlTag(of));
+
+      return (
+        of.relativeWords?.day?.named?.[<"0">`${days}`] ??
+        dayWord(rtfOf(name, true).format(days, "day"), name, days < 0)
+      );
+    }
+
+    // NOTE: The same day is a count of 0 days ("in 0 days", as `Intl` writes it), never "a day".
+    // Without a suffix "never" would leave only "days".
+    return days
+      ? undefined
+      : unitWords("dd", 0, true, locale, withoutSuffix, numeric === "never" ? undefined : numeric);
+  },
+  // NOTE: A date counts in days and longer: the thresholds of hours and shorter are dropped, and a
+  // day or longer one measured in them (`"d"`'s 35 hours) is measured in days.
+  steps(thresholds) {
+    let unit: yuga.Unit | undefined;
+
+    return thresholds.flatMap((step) => {
+      unit = step.d ?? unit;
+
+      // NOTE: The labels of seconds, minutes and hours, an upper case "M" is the month.
+      if (/^[smh]/.test(step.l)) return [];
+
+      const per = unit && perDay[shortUnit(unit) ?? ""];
+
+      return per ? [{ l: step.l, r: step.r && step.r / per, d: "day" }] : [step];
+    });
+  },
+};
 
 /**
  * - `yugajs/addons/plain`.
@@ -586,6 +767,14 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
 
     const make = (kind: "date" | "date-time") => {
       const isDate = kind === "date";
+      const write = writer(isDate ? noTime : noZone);
+      const marks = isDate ? dateMarks : undefined;
+      const mark = (instance: yuga.Yuga): void => {
+        const marked = <PlainMarks>(<object>instance);
+
+        marked.$write = write;
+        marked.$date = marks;
+      };
 
       class PlainValue implements Plain {
         declare or: yuga.ValueClass<yuga.PlainDate, yuga.PlainDate.Reason>["or"];
@@ -599,6 +788,9 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
               ? at(Math.floor(instance.$e / 864e5) * 864e5, instance, 0)
               : instance)
           );
+
+          // NOTE: What the format, localizedFormat and relativeTime addons read of a plain value.
+          mark(this.$u);
         }
 
         get reason(): yuga.PlainDate.Reason | null {
@@ -724,14 +916,19 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         since(other: Source, options?: yuga.DifferenceOptions): yuga.Duration.Unchecked {
           return this.$between("since", other, options);
         }
-        in(zone: string): yuga.Yuga {
+        in(zone: string, options?: { disambiguation?: Disambiguation }): yuga.Yuga {
           const u = this.$u;
 
           if (!u.$v) return u;
 
-          // NOTE: The wall clock without the `Z`. An option for skipped and repeated times (#725)
-          // goes to `tz` here.
-          const date = <yuga.Yuga>factory.tz(u.toISOString().slice(0, -1), zone ?? "");
+          // NOTE: The wall clock without the `Z`. The option is the disambiguation addon's, read
+          // as `yuga(text, { zone, disambiguation })` reads it.
+          const text = u.toISOString().slice(0, -1);
+          const date = <yuga.Yuga>(
+            (options
+              ? factory(text, <object>{ disambiguation: options.disambiguation, zone: zone ?? "" })
+              : factory.tz(text, zone ?? ""))
+          );
 
           return date.$v ? Class.create(date.$e, date.$z, u.$l, u.$k, date.$n) : date;
         }
@@ -739,6 +936,64 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
           const zoned = this.$u.$v ? this.$u.toTemporal() : null;
 
           return zoned && (isDate ? zoned.toPlainDate() : zoned.toPlainDateTime());
+        }
+        // NOTE: `Temporal`'s text of the plain value, through the same path as a date's (the
+        // locales addon's too): a date in UTC whose `toTemporal` is the plain one.
+        toLocaleString(locales?: Intl.LocalesArgument, options?: object): string {
+          const u = this.$u;
+          const temporal = this.toTemporal();
+
+          if (!temporal) return call(u, "toLocaleString");
+
+          const { calendarId } = temporal;
+          let settings = <Record<string, Setting> | undefined>options;
+          // NOTE: `Temporal`'s plain types write no zone in a long or full time, its medium one. The
+          // `locales` addon formats the stand-in date below with `Intl`, which would name UTC.
+          const zoneless = !isDate && /^(long|full)$/.test(<string>settings?.["timeStyle"]);
+          // NOTE: Before 1582 Node.js's `Temporal` writes the Julian date.
+          const isOld = u.$e < Date.UTC(1582, 9, 16);
+
+          if (zoneless) settings = { ...settings, timeStyle: "medium" };
+
+          if (settings || isOld) {
+            try {
+              // NOTE: What it refuses (a date's `timeStyle`, or only times) is `toString`'s text.
+              temporal.toLocaleString(
+                locales,
+                calendarId === "iso8601" ? settings : { calendar: calendarId, ...settings }
+              );
+            } catch {
+              return this.toString();
+            }
+
+            settings = { ...settings };
+
+            for (const name of ["timeZone", "timeZoneName", ...(isDate ? timeOptions : [])]) {
+              delete settings[name];
+            }
+
+            // NOTE: Named, a date in a zone would add the zone's name to the defaults.
+            if (
+              (isOld || ["hour12", "hourCycle", "era"].some((name) => name in settings!)) &&
+              !fieldOptions.some((name) => settings![name] !== undefined)
+            ) {
+              for (const name of ["year", "month", "day", "hour", "minute", "second"]) {
+                if (!isDate || !timeOptions.includes(name)) settings[name] = "numeric";
+              }
+            }
+          }
+
+          const on = <Record<string, Function>>Object.create(u);
+
+          on["toString"] = () => this.toString();
+          on["toTemporal"] = () => ({
+            timeZoneId: "UTC",
+            calendarId,
+            toLocaleString: (of: Intl.LocalesArgument, as?: Intl.DateTimeFormatOptions) =>
+              temporal.toLocaleString(of, as),
+          });
+
+          return Reflect.apply(u.toLocaleString, on, [locales, settings]);
         }
         toString(): string {
           return this.$u.toString().replace(isDate ? /T.*\[UTC\]/ : "+00:00[UTC]", "");
@@ -783,6 +1038,52 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
           configurable: true,
           get(this: PlainValue): number | string {
             return (<Record<string, number | string>>(<object>this.$u))[name]!;
+          },
+        });
+      }
+
+      // NOTE: There with the addon that gives the method to a date, installed before or after.
+      const methods: Record<string, Function> = {
+        format(this: PlainValue, template?: string): string {
+          let u: yuga.Yuga = this.$u;
+
+          // NOTE: The default is the ISO 8601 of `toString`, without a fraction as a date's: in the
+          // ISO calendar, and no offset.
+          if (!template && u.$v) {
+            const { format } = <{ format: string }>(<object>factory.$);
+
+            u = Class.create(u.$e, "UTC", u.$l, "iso8601", u.$n);
+            mark(u);
+            template =
+              format === "YYYY-MM-DDTHH:mm:ssZ"
+                ? isDate
+                  ? "YYYY-MM-DD"
+                  : "YYYY-MM-DDTHH:mm:ss"
+                : format;
+          }
+
+          return call(u, "format", template ?? "");
+        },
+      };
+
+      // NOTE: No `"from"` as text: the bundle's imports are found by it.
+      const relative = (words: (of: yuga.Yuga<"relativeTime">) => Function) =>
+        function (this: PlainValue, other: Source, options?: boolean | object): string {
+          const u = <yuga.Yuga<"relativeTime">>(<object>this.$u);
+
+          return Reflect.apply(words(u), u, [this.$other(other), options]);
+        };
+
+      methods["from"] = relative((of) => of.from);
+      methods["to"] = relative((of) => of.to);
+
+      for (const [name, method] of Object.entries(methods)) {
+        Object.defineProperty(prototype, name, {
+          configurable: true,
+          get(this: PlainValue): Function | undefined {
+            return (<Record<string, Function> | undefined>(<object | undefined>this.$u))?.[name]
+              ? method
+              : undefined;
           },
         });
       }
