@@ -123,10 +123,13 @@ const wordsOf = (
   if (isDate && Math.abs(days) <= 1) {
     const plain = settings ? settings.withoutSuffix : <boolean | undefined>withoutSuffix;
     const numeric = settings?.numeric ?? options.numeric;
+    const of = <yuga.Locale & { relativeTime?: object; relativeWords?: yuga.RelativeWords }>(
+      (locale ?? en)
+    );
 
-    // NOTE: An explicit `numeric` wins over the words, on the same day "auto" asks for them.
-    if (!plain && (!numeric || (!days && numeric === "auto"))) {
-      const of = <yuga.Locale & { relativeWords?: yuga.RelativeWords }>(locale ?? en);
+    // NOTE: An explicit `numeric` wins over the words, on the same day "auto" asks for them. A
+    // locale with its own `relativeTime` strings has no such words, its strings are used.
+    if (!plain && !of.relativeTime && (!numeric || (!days && numeric === "auto"))) {
       const name = intlNameOf(intlTag(of));
 
       return (

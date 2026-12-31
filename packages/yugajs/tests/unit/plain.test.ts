@@ -12,6 +12,7 @@ import { inputs } from "@/addons/inputs/index.js";
 import { iso } from "@/addons/iso/index.js";
 import { lenientParse } from "@/addons/lenient-parse/index.js";
 import { plain } from "@/addons/plain/index.js";
+import { locales as localesAddon } from "@/addons/locales/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
 import { localizedFormat } from "@/addons/localized-format/index.js";
 import { format } from "@/addons/format/index.js";
@@ -931,7 +932,32 @@ describe("relative time of plain values", () => {
     expect(day.to("2024-05-06")).toBe("tomorrow");
     expect(day.from("2024-05-04", true)).toBe("a day");
     expect(day.from("2024-05-04", { numeric: "always" })).toBe("in 1 day");
+    // NOTE: An explicit `numeric` wins over the words, `"auto"` is what a date says.
+    expect(day.from("2024-05-04", { numeric: "auto" })).toBe("in a day");
     expect(day.from("nope")).toBe("Invalid Date");
+  });
+
+  it("uses a custom locale's own relativeTime strings, not English words", () => {
+    const own = core.with(localesAddon, plain, relativeTime);
+
+    own.define({
+      locales: {
+        "x-own": {
+          name: "x-own",
+          months: own.en.months,
+          weekdays: own.en.weekdays,
+          ordinal: String,
+          relativeTime: { future: "X in %s", past: "X %s ago", d: "ONEDAY", dd: "%d DAYS" },
+        },
+      },
+    });
+
+    const date = own.plainDate(own("2024-05-05").locale("x-own")).or(null)!;
+
+    expect(
+      ["2024-05-04", "2024-05-05", "2024-05-06", "2024-05-02"].map((other) => date.from(other))
+    ).toEqual(["X in ONEDAY", "X in 0 DAYS", "X ONEDAY ago", "X in 3 DAYS"]);
+    expect(date.from("2024-05-05", true)).toBe("0 DAYS");
   });
 
   it("never says a day for the same day", async () => {
