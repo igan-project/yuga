@@ -2505,18 +2505,23 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     // NOTE: The wall clock something shows, as an instance in UTC: of a plain value or its text, of a
     // date in its own time zone, of a moment in the default one.
-    const clockOf = (value: Given): yugaType.Yuga<Id> =>
-      (<{ $u: yugaType.Yuga<Id> }>(
+    const clockOf = (value: Given): yugaType.Yuga<Id> => {
+      // NOTE: A moment (a number, a `Date`, a `Temporal.Instant`, text with a `Z` or a zone's name)
+      // has no clock of its own: the one `yuga()` shows.
+      const moment =
+        typeof value === "string"
+          ? /(\d\s*z|\b(gmt|utc|[ecmp][sd]t))(\[.*\])?\s*$/i.test(value)
+          : typeof value !== "object" ||
+            (!!value && ("getTime" in value || "epochNanoseconds" in value || Array.isArray(value)));
+
+      return (<{ $u: yugaType.Yuga<Id> }>(
         (<object>(
           (<yugaType.Factory<"plain">>(<object>factory)).plainDateTime(
-            <never>(
-              (value === undefined || typeof value === "number" || value instanceof Date
-                ? factory(<number>value)
-                : value)
-            )
+            <never>(moment ? factory(<yugaType.Parsable>value) : value)
           )
         ))
       )).$u;
+    };
     const wrap = (kind: "date" | "date-time", of: yugaType.Yuga<Id>): yugaType.Yuga<Id> =>
       (<{ $plain: (of: yugaType.Yuga<Id>, date: boolean) => yugaType.Yuga<Id> }>(
         (<object>factory)
@@ -3067,7 +3072,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: The class is typed as the zoned rule, what it gives in the others is cast.
       get kind(): "zoned" {
-        return <"zoned">(this.$k ?? "zoned");
+        // NOTE: `undefined` for an invalid rule, as its type says.
+        return <"zoned">(this.$r ? (this.$k ?? "zoned") : undefined);
       }
 
       get options(): yugaType.RecurrenceRule<Id> {
