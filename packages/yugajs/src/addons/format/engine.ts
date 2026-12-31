@@ -124,6 +124,9 @@ const tokenRegex = (names: string[]): RegExp =>
  * A formatter with its own tokens and compiled templates: every factory has one, so a token added
  * in one (see `yuga.$.formatToken`) is no other's.
  */
+const noZone = /^(ZZ?|z|zzz|X|x)$/;
+const noTime = /^(ZZ?|z|zzz|X|x|HH?|hh?|kk?|mm?|ss?|S{3,9}|A|a|LTS?)$/;
+
 export const createFormat = (): {
   format: (instance: yuga.Yuga, template: string, locale: yuga.Locale) => string;
   formatToken: (token: string, formatter: Token, isInDate?: boolean) => Token | null;
@@ -211,8 +214,10 @@ export const createFormat = (): {
     if (!instance.$v) return locale.invalidDate || "Invalid Date";
 
     // NOTE: perf, the default templates (see `Yuga#format`) skip the token loop.
-    // NOTE: `$no`, the tokens an instance has no answer for (a plain value's), written as they are.
-    const { $no } = <yuga.Yuga & { $no?: RegExp }>instance;
+    // NOTE: A plain value's (`$kind`, see the plain addon) tokens without an answer are written as
+    // they are: the offset, zone and timestamp, and the time of a date.
+    const { $kind } = <yuga.Yuga & { $kind?: string }>instance;
+    const $no = $kind && ($kind === "date" ? noTime : noZone);
 
     if (!$no && (template === "YYYY-MM-DDTHH:mm:ssZ" || template === "YYYY-MM-DDTHH:mm:ss[Z]")) {
       const [y, M, D, h, m, s] = fieldsOf(instance);

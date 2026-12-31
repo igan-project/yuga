@@ -67,6 +67,16 @@ declare module "yugajs" {
   }
 }
 
+// NOTE: The steps of a date's relative time, Day.js's from a day on.
+const dateSteps = [
+  { l: "d", r: 1, d: "day" },
+  { l: "dd", r: 25 },
+  { l: "M", r: 45 },
+  { l: "MM", r: 10, d: "month" },
+  { l: "y", r: 17 },
+  { l: "yy", d: "year" },
+] as const;
+
 /**
  * The words from `from` to `to`, the difference is `from - to`. It is measured once and shared by
  * the steps: seconds, minutes and hours come off the milliseconds, years off the months.
@@ -88,11 +98,14 @@ const wordsOf = (
   const settings = typeof withoutSuffix === "object" && withoutSuffix ? withoutSuffix : undefined;
   let months: number | undefined;
 
-  // NOTE: Between plain dates (`$tpl`, two midnights in UTC) the days next to each other have names.
+  // NOTE: Between plain dates (`$kind`, two midnights in UTC) the days next to each other have names.
+  const isDate =
+    (<{ $kind?: string }>(<object>from)).$kind === "date" ||
+    (<{ $kind?: string }>(<object>to)).$kind === "date";
   const days = ms / 864e5;
 
   if (
-    ((<{ $tpl?: object }>(<object>from)).$tpl || (<{ $tpl?: object }>(<object>to)).$tpl) &&
+    isDate &&
     Math.abs(days) <= 1 &&
     !(settings ? settings.withoutSuffix : withoutSuffix) &&
     (settings?.numeric ?? options.numeric) !== "always"
@@ -105,6 +118,9 @@ const wordsOf = (
       dayWord(rtfOf(name, true).format(days, "day"), name, days < 0)
     );
   }
+
+  // NOTE: A date counts in days and longer.
+  const config = isDate ? { ...settings, thresholds: dateSteps } : settings;
 
   return relativeWords(
     (unit) =>
@@ -121,7 +137,7 @@ const wordsOf = (
                 : between(unit),
     locale,
     settings ? settings.withoutSuffix : <boolean | undefined>withoutSuffix,
-    settings,
+    config,
     options
   );
 };

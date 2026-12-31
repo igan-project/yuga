@@ -477,51 +477,7 @@ const isTimeUnit = (unit: yuga.Unit | undefined): boolean =>
 
 const comparisons = ["isBefore", "isAfter", "isSame", "isSameOrBefore", "isSameOrAfter"];
 
-// NOTE: The format tokens a value can't answer, `format` writes them as they are (see `$no` of the
-// format addon): the offset, zone and timestamp, and the time of a date.
-const noZone = /^(ZZ?|z|zzz|X|x)$/;
-const noTime = /^(ZZ?|z|zzz|X|x|HH?|hh?|kk?|mm?|ss?|S{3,9}|A|a|LTS?)$/;
-
 type Setting = Intl.DateTimeFormatOptions[keyof Intl.DateTimeFormatOptions];
-
-type TemplateOf = (
-  locale: yuga.Locale,
-  token: string,
-  templateFor: (locale: yuga.Locale, token: string) => string
-) => string;
-
-// NOTE: A date's localized formats with a time are their date (`$tpl` of the localizedFormat
-// addon): `LLL` is `LL`, `LLLL` is the locale's up to its `LL` and weekday, or `Intl`'s full date
-// when a time comes before them or it doesn't have the `LL` in it.
-const dateTemplate: TemplateOf = (locale, token, templateFor) => {
-  if (!/^(lll|LLL)/.test(token)) return templateFor(locale, token);
-  if (token.length === 3) return templateFor(locale, token.slice(1));
-
-  const full = templateFor(locale, token);
-  const date = templateFor(locale, token.slice(2));
-  const at = full.indexOf(date);
-  // NOTE: Many locales have the weekday after the date.
-  const end = [...full.matchAll(/\[[^\]]*]|ddd+/g)].reduce(
-    (last, { 0: text, index }) =>
-      text.startsWith("[") ? last : Math.max(last, index + text.length),
-    at + date.length
-  );
-  const cut = full.slice(0, end);
-
-  return at < 0 || /[Hhms]/.test(cut.replace(/\[[^\]]*]/g, ""))
-    ? templateFor(locale, token === "LLLL" ? "FULL" : "full")
-    : cut;
-};
-
-// NOTE: The steps of a date's relative time, Day.js's from a day on.
-const dateSteps = [
-  { l: "d", r: 1, d: "day" },
-  { l: "dd", r: 25 },
-  { l: "M", r: 45 },
-  { l: "MM", r: 10, d: "month" },
-  { l: "y", r: 17 },
-  { l: "yy", d: "year" },
-];
 
 // NOTE: The options that pick the fields of `toLocaleString`, and those a date has none of.
 const fieldOptions = [
@@ -727,10 +683,8 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
               : instance)
           );
 
-          const formatted = <{ $no?: RegExp; $tpl?: TemplateOf }>(<object>this.$u);
-
-          formatted.$no = isDate ? noTime : noZone;
-          if (isDate) formatted.$tpl = dateTemplate;
+          // NOTE: What the format, localizedFormat and relativeTime addons read of a plain value.
+          (<{ $kind: Kind }>(<object>this.$u)).$kind = kind;
         }
 
         get reason(): yuga.PlainDate.Reason | null {
@@ -985,11 +939,7 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
       // NOTE: There with the addon that gives the method to a date, installed before or after.
       const methods: Record<string, Function> = {
         format(this: PlainValue, template?: string): string {
-          const own = <string>(<{ format?: string }>factory.$).format;
-          // NOTE: The default has an offset, a plain value's is its ISO 8601 (`toString`'s).
-          const iso = isDate ? "YYYY-MM-DD" : "YYYY-MM-DDTHH:mm:ss";
-
-          return call(this.$u, "format", template || (own === "YYYY-MM-DDTHH:mm:ssZ" ? iso : own));
+          return call(this.$u, "format", template ?? "");
         },
       };
 
@@ -997,14 +947,8 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
       const relative = (words: (of: yuga.Yuga<"relativeTime">) => Function) =>
         function (this: PlainValue, other: Source, options?: boolean | object): string {
           const u = <yuga.Yuga<"relativeTime">>(<object>this.$u);
-          const settings = !isDate
-            ? options
-            : {
-                ...(typeof options === "object" ? options : { withoutSuffix: !!options }),
-                thresholds: dateSteps,
-              };
 
-          return Reflect.apply(words(u), u, [this.$other(other), settings]);
+          return Reflect.apply(words(u), u, [this.$other(other), options]);
         };
 
       methods["from"] = relative((of) => of.from);

@@ -56,7 +56,28 @@ const REGEX_TOKEN = /(\[[^\]]{1,256}])|(LTS?|l{1,4}|L{1,4})/g;
 
 type Id = "localizedFormat" | "format" | "locales";
 
-type TemplateOf = (locale: yuga.Locale, token: string, of: typeof templateFor) => string;
+// NOTE: A plain date's (`$kind`, see the plain addon) localized formats with a time are its date:
+// `LLL` is `LL`, `LLLL` is the locale's up to its `LL` and weekday, or `Intl`'s full date when a
+// time comes before them or it doesn't have the `LL` in it.
+const dateTemplate = (locale: yuga.Locale, token: string): string => {
+  if (!/^(lll|LLL)/.test(token)) return templateFor(locale, token);
+  if (token.length === 3) return templateFor(locale, token.slice(1));
+
+  const full = templateFor(locale, token);
+  const date = templateFor(locale, token.slice(2));
+  const at = full.indexOf(date);
+  // NOTE: Many locales have the weekday after the date.
+  const end = [...full.matchAll(/\[[^\]]*]|ddd+/g)].reduce(
+    (last, { 0: text, index }) =>
+      text.startsWith("[") ? last : Math.max(last, index + text.length),
+    at + date.length
+  );
+  const cut = full.slice(0, end);
+
+  return at < 0 || /[Hhms]/.test(cut.replace(/\[[^\]]*]/g, ""))
+    ? templateFor(locale, token === "LLLL" ? "FULL" : "full")
+    : cut;
+};
 
 /**
  * Day.js's `localizedFormat`: the `LT`, `LTS`, `L`, `LL`, `LLL` and `LLLL` tokens, and their short
@@ -80,9 +101,8 @@ export const localizedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, { $ }) => {
     ["LT", "LTS", "L", "LL", "LLL", "LLLL", "l", "ll", "lll", "llll"].forEach((token) =>
       $.formatToken(token, (instance, locale, format) => {
-        // NOTE: `$tpl`, a plain date's: its templates have no time.
-        const { $tpl } = <yuga.Yuga & { $tpl?: TemplateOf }>instance;
-        const template = $tpl ? $tpl(locale, token, templateFor) : templateFor(locale, token);
+        const { $kind } = <{ $kind?: string }>(<object>instance);
+        const template = ($kind === "date" ? dateTemplate : templateFor)(locale, token);
 
         return format(instance, template, locale);
       })

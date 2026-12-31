@@ -962,7 +962,10 @@ describe("in() with disambiguation", () => {
   const choices = ["compatible", "earlier", "later", "reject"] as const;
 
   it("reads the clock as yuga(text, { zone, disambiguation })", () => {
-    for (const factory of [printed, core.with(disambiguation, plain)]) {
+    // NOTE: Typed as one, calls on a union of two factories aren't what this is about.
+    const small = <typeof printed>(<object>core.with(disambiguation, plain));
+
+    for (const factory of [printed, small]) {
       for (const [wall, zone] of clocksOf) {
         for (const choice of choices) {
           const expected = factory(wall, { zone, disambiguation: choice });

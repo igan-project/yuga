@@ -100,6 +100,8 @@ declare module "yugajs" {
 // NOTE: The ids of a factory with the addon: its own, and `locales` that it installs.
 type Id = "format" | "locales";
 
+const iso = "YYYY-MM-DDTHH:mm:ssZ";
+
 /**
  * Day.js's `format` (with the `Do` and `Q` tokens of its `advancedFormat`), the tokens addons add
  * to (`yuga.$.formatToken`) and the default display format. `yugajs/addons/format`.
@@ -111,14 +113,25 @@ export const format: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // NOTE: A formatter with its own tokens and compiled templates for each factory.
     const { format: formatter, formatToken } = createFormat();
 
-    $.format = "YYYY-MM-DDTHH:mm:ssZ";
+    $.format = iso;
     $.formatToken = formatToken;
 
     prototype.format = function (this: yuga.Yuga<Id>, template?: string): string {
       // NOTE: The same as Day.js's `utc` plugin and Moment.js, UTC is "Z" rather than "+00:00".
+      // NOTE: A plain value's default has no offset: its ISO 8601, the text of its `toString`.
+      const { $kind } = <yuga.Yuga & { $kind?: string }>(<object>this);
       const result = formatter(
         this,
-        template || (this.$z === "UTC" ? "YYYY-MM-DDTHH:mm:ss[Z]" : $.format),
+        template ||
+          ($kind
+            ? $.format === iso
+              ? $kind === "date"
+                ? "YYYY-MM-DD"
+                : "YYYY-MM-DDTHH:mm:ss"
+              : $.format
+            : this.$z === "UTC"
+              ? "YYYY-MM-DDTHH:mm:ss[Z]"
+              : $.format),
         $.localeOf(this)
       );
 
