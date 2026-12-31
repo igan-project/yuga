@@ -6,5 +6,21 @@
     "th-TH": {
       "date old default": "15/5/2043 15 นาฬิกา 06 นาที 07 วินาที UTC"
     }
+  },
+  "date-patterns": {
+    "gd": {
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "00:05",
+      "2024-03-05T00:05:07Z {\"hour\":\"numeric\",\"minute\":\"2-digit\",\"second\":\"2-digit\"}": "00:05:07",
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "5 Màrt 2024, 00:05",
+      "2024-03-05T00:05:07Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "5 Màrt, 00:05"
+    },
+    "th": {
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "5 มี.ค. 2567 00:05",
+      "2024-03-05T00:05:07Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "5 มี.ค. 00:05"
+    },
+    "th-TH": {
+      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "5 มี.ค. 2567 00:05",
+      "2024-03-05T00:05:07Z {\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"}": "5 มี.ค. 00:05"
+    }
   }
 }

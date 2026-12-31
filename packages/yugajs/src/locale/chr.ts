@@ -1,6 +1,6 @@
 import { type yuga } from "yugajs";
 import words from "./words/chr.js";
-import range from "./range/chr.js";
+import date from "./date/chr.js";
 import recurrence from "./recurrence/chr.js";
 
-export default <yuga.LocalePack>{ tag: "chr", packs: [words, range, recurrence] };
+export default <yuga.LocalePack>{ tag: "chr", packs: [words, date, recurrence] };

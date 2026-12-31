@@ -1,4 +1,4 @@
 import { type yuga } from "yugajs";
-import range from "./range/bo.js";
+import date from "./date/bo.js";
 
-export default <yuga.LocalePack>{ tag: "bo", packs: [range] };
+export default <yuga.LocalePack>{ tag: "bo", packs: [date] };

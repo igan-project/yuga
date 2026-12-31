@@ -1,5 +1,5 @@
 import { type yuga } from "yugajs";
 import duration from "./duration/en.js";
-import range from "./range/en.js";
+import date from "./date/en.js";
 
-export default <yuga.LocalePack>{ tag: "en", packs: [duration, range] };
+export default <yuga.LocalePack>{ tag: "en", packs: [duration, date] };

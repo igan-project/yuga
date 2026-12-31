@@ -1,6 +1,6 @@
 import { type yuga } from "yugajs";
 import words from "./words/en-001.js";
 import duration from "./duration/en-001.js";
-import range from "./range/en-NU.js";
+import date from "./date/en-NU.js";
 
-export default <yuga.LocalePack>{ tag: "en-NU", packs: [words, duration, range] };
+export default <yuga.LocalePack>{ tag: "en-NU", packs: [words, duration, date] };

@@ -90,7 +90,7 @@ declare module "yugajs" {
      */
     export interface Pack {
       /**
-       * The addon that reads the pack: `words` (the locales addon), `duration`, `range` or
+       * The addon that reads the pack: `words` (the locales addon), `duration`, `date` or
        * `recurrence`.
        */
       readonly kind: string;
@@ -135,14 +135,43 @@ declare module "yugajs" {
     export type RangeRules = { [key: string]: string };
 
     /**
-     * What a range pack (`yugajs/locale/range/en`) holds: CLDR's patterns of the ranges
-     * `formatRange` writes, where the engine's own data differs. A partial locale to register under
-     * the language's name (`yuga.define({ locales: { en } })`), or given to a factory with
-     * `yuga.locale("en", [en])`.
+     * What a date pack (`yugajs/locale/date/en`) holds: CLDR's patterns of the ranges `formatRange`
+     * writes (`range`) and of `toLocaleString`'s dates (`date`, read by the `locales` addon), where
+     * an engine's own data differs. A partial locale to register under the language's name
+     * (`yuga.define({ locales: { en } })`), or given to a factory with `yuga.locale("en", [en])`.
      */
-    export interface RangePack extends Pack {
-      readonly kind: "range";
+    export interface DatePack extends Pack {
+      readonly kind: "date";
       range: RangeRules;
+      date?: RangeRules;
+      /**
+       * The code that writes the patterns, so only apps with a date pack have it.
+       */
+      write: DateWriter;
+    }
+
+    /**
+     * What writes a date pack's patterns (`range` for `formatRange`, `date` for `toLocaleString`).
+     */
+    export interface DateWriter {
+      range(
+        format: Intl.DateTimeFormat,
+        start: number,
+        end: number,
+        patterns: RangeRules,
+        options: Intl.DateTimeFormatOptions | undefined,
+        used: Intl.DateTimeFormatOptions | undefined,
+        tag: string | undefined
+      ): string;
+      date(
+        date: Yuga,
+        locales: Intl.LocalesArgument,
+        options: Intl.DateTimeFormatOptions | undefined,
+        patterns: RangeRules | undefined,
+        tags: string[],
+        tag: string | undefined,
+        x: string | undefined
+      ): string | undefined;
     }
 
     /**
