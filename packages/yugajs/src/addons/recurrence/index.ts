@@ -2976,7 +2976,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           continue;
         }
 
-        const date = instance(<yugaType.Parsable<Id>>given, inZone);
+        const date = instance(given, inZone);
         const day = dayIn(given);
 
         if (day) wholes.push(day);
@@ -4197,7 +4197,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // apart.
     // NOTE: Options to change, with a list of `exclude` as the rule has it.
     type Changes = Omit<Partial<yugaType.RecurrenceOptions>, "exclude"> & {
-      exclude?: readonly unknown[];
+      exclude?: readonly (yugaType.RecurrenceDate<Id> | Skipped)[];
     };
     // NOTE: A skipped day (`YYYY-MM-DD`) or an interval: its text, or the object given.
     type Skipped = string | { start: yugaType.Yuga<Id>; end: yugaType.Yuga<Id> };
@@ -4221,7 +4221,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     // NOTE: The moments a skipped day or interval starts and ends at, in a zone.
     const boundsOf = (item: Skipped, zone: string | undefined): number[] => {
-      let ends: unknown[];
+      let ends: (string | yugaType.Yuga<Id> | undefined)[];
 
       if (typeof item === "string") {
         const parts = intervalText.exec(item);

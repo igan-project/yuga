@@ -662,19 +662,19 @@ test("addons/recurrence types, the kind of a rule narrows it", () => {
 
 test("exclude takes intervals only with the interval addon", () => {
   const without = base.with(recurrence);
-  const ranged = base.with(recurrence, interval);
-  const holiday = ranged.interval("2027-05-01", "2027-05-06");
+  const intervals = base.with(recurrence, interval);
+  const holiday = intervals.interval("2027-05-01", "2027-05-06");
 
-  ranged.recurrence({ frequency: "daily", exclude: ["2027-05-10", holiday] });
+  intervals.recurrence({ frequency: "daily", exclude: ["2027-05-10", holiday] });
   // @ts-expect-error: no interval without its addon.
   without.recurrence({ frequency: "daily", exclude: [holiday] });
-  expectTypeOf(ranged.recurrence("FREQ=DAILY")).toExtend<object | null>();
+  expectTypeOf(intervals.recurrence("FREQ=DAILY")).toExtend<object | null>();
 
-  const rule = without.recurrence({ frequency: "daily" });
+  const daily = without.recurrence({ frequency: "daily" });
 
   // NOTE: A skipped day is given back as its date, in text.
-  if (rule.isValid()) {
-    expectTypeOf<string>().toExtend<(typeof rule.options.exclude)[number]>();
-    without.recurrence(rule.options);
+  if (daily.isValid()) {
+    expectTypeOf<string>().toExtend<(typeof daily.options.exclude)[number]>();
+    without.recurrence(daily.options);
   }
 });

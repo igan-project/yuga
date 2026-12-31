@@ -11739,7 +11739,7 @@ describe("exclusions of whole days and intervals", () => {
     options: { exclude: object[] };
   };
   const ruleOf = (input: string | object, from?: string | object, strict?: boolean) =>
-    <Skips>(<object>ranged.recurrence(<never>input, <never>from, <never>strict));
+    <Skips>(<object>ranged.recurrence(<never>input, <never>from, strict));
   const show = (rule: Skips) => rule.all().map((date) => date.format("MM-DD HH:mm"));
   const zoned = (text: string, tz = zone) => ranged.tz(text, tz);
   const thrice = { frequency: "weekly", count: 3 } as const;
@@ -11755,8 +11755,8 @@ describe("exclusions of whole days and intervals", () => {
       expect(rule.next("2027-03-10")?.format("MM-DD")).toBe("03-23");
       expect(rule.previous("2027-03-20")?.format("MM-DD")).toBe("03-09");
       expect(rule.toString()).toBe(`${lines}EXDATE;TZID=America/New_York:20270316T100000`);
-      expect(show(ruleOf(rule.toString())!)).toStrictEqual(show(rule));
-      expect(show(ruleOf(rule.toJSON()!)!)).toStrictEqual(show(rule));
+      expect(show(ruleOf(rule.toString()))).toStrictEqual(show(rule));
+      expect(show(ruleOf(rule.toJSON()!))).toStrictEqual(show(rule));
       expect(show(rule.with({}))).toStrictEqual(show(rule));
       expect(show(ruleOf(rule.options))).toStrictEqual(show(rule));
       expect(rule.humanize()).toContain("excluding 1 date");
@@ -11765,7 +11765,7 @@ describe("exclusions of whole days and intervals", () => {
 
   it("EXDATE;VALUE=DATE skips the day, strict too", () => {
     for (const strict of [false, true]) {
-      const rule = ruleOf(`${lines}EXDATE;VALUE=DATE:20270316`, undefined, strict)!;
+      const rule = ruleOf(`${lines}EXDATE;VALUE=DATE:20270316`, undefined, strict);
 
       expect(show(rule)).toStrictEqual(["03-09 10:00", "03-23 10:00"]);
     }
@@ -11818,7 +11818,7 @@ describe("exclusions of whole days and intervals", () => {
     );
 
     expect(hourly.all()).toHaveLength(48 - 23);
-    expect(show(ruleOf(hourly.toString())!)).toStrictEqual(show(hourly));
+    expect(show(ruleOf(hourly.toString()))).toStrictEqual(show(hourly));
 
     const back = ruleOf(
       { frequency: "hourly", count: 48, exclude: ["2027-11-07"] },
@@ -11827,7 +11827,7 @@ describe("exclusions of whole days and intervals", () => {
 
     // NOTE: The repeated hour is one occurrence.
     expect(back.all()).toHaveLength(48 - 24);
-    expect(show(ruleOf(back.toString())!)).toStrictEqual(show(back));
+    expect(show(ruleOf(back.toString()))).toStrictEqual(show(back));
 
     // NOTE: Santiago skips midnight of September 6, 2026.
     const santiago = ruleOf(
@@ -11879,7 +11879,7 @@ describe("exclusions of whole days and intervals", () => {
     // NOTE: As an exact exclusion: the override wins, in and out of the day.
     expect(show(moved("2027-03-10"))).toStrictEqual(show(moved("2027-03-10 10:00")));
     expect(show(moved("2027-03-20"))).toStrictEqual(show(moved("2027-03-20 10:00")));
-    expect(show(ruleOf(moved("2027-03-10").toString())!)).toStrictEqual(show(moved("2027-03-10")));
+    expect(show(ruleOf(moved("2027-03-10").toString()))).toStrictEqual(show(moved("2027-03-10")));
 
     const skipped = ruleOf({ ...daily, exclude: ["2027-03-10"] }, start);
 
@@ -11901,7 +11901,7 @@ describe("exclusions of whole days and intervals", () => {
     expect(rule.previous("2027-03-15")?.format("MM-DD")).toBe("03-12");
     expect(rule.options.exclude).toHaveLength(2);
     expect(show(rule.with({}))).toStrictEqual(show(rule));
-    expect(show(ruleOf(rule.toString())!)).toStrictEqual(show(rule));
+    expect(show(ruleOf(rule.toString()))).toStrictEqual(show(rule));
     expect(
       rule
         .tz("Europe/Paris")
@@ -11998,7 +11998,7 @@ describe("exclusions of whole days and intervals", () => {
 
     expect(show(rule)).toStrictEqual(["03-09 10:00", "03-10 10:00", "03-11 10:00"]);
     expect(rule.toString()).toContain("UNTIL=20270312T045959Z");
-    expect(show(ruleOf(rule.toString())!)).toStrictEqual(show(rule));
+    expect(show(ruleOf(rule.toString()))).toStrictEqual(show(rule));
     expect(show(rule.with({}))).toStrictEqual(show(rule));
 
     const floating = ruleOf(
@@ -12014,7 +12014,7 @@ describe("exclusions of whole days and intervals", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     try {
-      const rule = ruleOf(`${lines}EXDATE:20270316T100000Z`)!;
+      const rule = ruleOf(`${lines}EXDATE:20270316T100000Z`);
 
       expect(rule.all()).toHaveLength(3);
       expect(warn).toHaveBeenCalledTimes(1);
@@ -12034,9 +12034,9 @@ describe("exclusions of whole days and intervals", () => {
   const days = (rule: Skips) => rule.all().map((date) => date.format("MM-DD"));
 
   it("until as text without a time includes its day, strict too", () => {
-    for (const until of ["2027-03-11", <never>ranged.plainDate("2027-03-11")]) {
+    for (const end of ["2027-03-11", <never>ranged.plainDate("2027-03-11")]) {
       for (const strict of [false, true]) {
-        const rule = ruleOf({ ...daily, until }, start, strict);
+        const rule = ruleOf({ ...daily, until: end }, start, strict);
 
         expect(days(rule)).toStrictEqual(["03-09", "03-10", "03-11"]);
         expect(days(ruleOf(rule.toString(), undefined, strict))).toStrictEqual(days(rule));
@@ -12129,9 +12129,10 @@ describe("exclusions of whole days and intervals", () => {
     );
   }, 60_000);
 
+  const moments = (rule: Skips) => rule.all().map((date) => date.valueOf());
+
   it("tz() keeps the skipped occurrences the same moments", () => {
     const hourly = { frequency: "hourly", count: 72 } as const;
-    const moments = (rule: Skips) => rule.all().map((date) => date.valueOf());
 
     for (const skipped of [
       "2027-03-10",
