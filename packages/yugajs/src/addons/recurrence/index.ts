@@ -3470,18 +3470,28 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       with(options: Partial<yugaType.RecurrenceOptions>): Recurrence {
         // NOTE: An invalid rule stays invalid, the same as an invalid date.
-        return this.$r
-          ? new Recurrence(
-              {
-                ...this.$i,
-                ...(this.$k && { start: wrap("date-time", this.$i.start) }),
-                ...options,
-              },
-              undefined,
-              this.$s,
-              !options?.overrides
-            )
-          : this;
+        if (!this.$r) return this;
+
+        // NOTE: A rule without a time zone keeps being one (`tz` gives it a zone), a new start is
+        // read by the clock it shows, as every date given to it.
+        const start =
+          this.$k &&
+          wrap(
+            "date-time",
+            clockOf(<Given>(options && "start" in options ? options.start : this.$i.start))
+          );
+
+        return this.$w({ ...options, ...(start && { start }) });
+      }
+
+      // NOTE: `with`, a start taken as it is.
+      $w(options: Partial<yugaType.RecurrenceOptions>): Recurrence {
+        return new Recurrence(
+          { ...this.$i, ...options },
+          undefined,
+          this.$s,
+          !options?.overrides
+        );
       }
 
       // NOTE: The rule with every date of its options moved by `to`, an all-day one keeps its dates.
@@ -3499,7 +3509,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const move = (date: yugaType.Yuga<Id>) => to(date, keep);
         const changed = { start: move(start), until: until && move(until), dates: dates.map(move) };
 
-        return this.with({
+        return this.$w({
           ...(bind && this.$k === "date" && <object>{ allDay: false, $day: true }),
           ...changed,
           ...(exclude.length || overrides.length
@@ -5870,11 +5880,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
         if ("duration" in options) fail();
 
-        // NOTE: In the time zone of the text's start, a `start` argument keeps this length.
+        // NOTE: In the time zone of the text's start, a `start` argument keeps this length. Floating
+        // times are counted by the clock (in UTC), the same length whatever the system's zone.
         const length = span(
           first,
           dtend,
-          startLine![2] ?? (startLine![1].trim().slice(-1).toLowerCase() === "z" ? "UTC" : floating)
+          floatingTime ? "UTC" : (startLine![2] ?? (utc ? "UTC" : floating))
         );
 
         if (length !== null)
