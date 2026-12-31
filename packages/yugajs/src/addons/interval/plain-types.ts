@@ -183,7 +183,7 @@ declare module "yugajs" {
       yugaType.Checkable<yuga.PlainDateInterval>;
 
     export namespace PlainDateInterval {
-      export type Reason = yugaType.Yuga.Reason | "end-before-start";
+      export type Reason = yugaType.PlainDate.Reason | "end-before-start";
       export interface Invalid extends yugaType.InvalidValue<yuga.PlainDateInterval, Reason> {
         // NOTE: In types only, so that `kind` narrows an interval that may be invalid.
         readonly kind?: undefined;
@@ -201,7 +201,7 @@ declare module "yugajs" {
       PlainDateTimeIntervalMembers<Ids> & yugaType.Checkable<yuga.PlainDateTimeInterval>;
 
     export namespace PlainDateTimeInterval {
-      export type Reason = yugaType.Yuga.Reason | "end-before-start";
+      export type Reason = yugaType.PlainDateTime.Reason | "end-before-start";
       export interface Invalid extends yugaType.InvalidValue<yuga.PlainDateTimeInterval, Reason> {
         // NOTE: In types only, so that `kind` narrows an interval that may be invalid.
         readonly kind?: undefined;

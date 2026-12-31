@@ -881,7 +881,8 @@ describe("plain values in format and toLocaleString", () => {
   });
 
   it("prints ISO 8601 without a template in every calendar, with the addons in any order", () => {
-    const orders = [
+    // NOTE: Named, TypeScript may not reduce factories of different addons to one.
+    const orders: yugaType.Factory<"plain" | "format" | "chronology">[] = [
       core.with(plain, format, chronology),
       core.with(chronology, plain, format),
       core.with(format, chronology).with(plain),
@@ -1108,13 +1109,13 @@ describe("relative time of plain values", () => {
     // NOTE: `eo` has its own words, `de` without its pack has `Intl`'s alone.
     const esperanto = await packed(printed, "eo");
     const german = core.with(localesAddon, plain, relativeTime).locale("de");
-    const factories = [
+    const factories: (readonly [string, yugaType.Factory<"plain" | "relativeTime">])[] = [
       ["en", printed],
       ["en-gb", await packed(printed, "en-gb")],
       ["eo", esperanto],
       ["de", german],
       ["x-own", custom.locale("x-own")],
-    ] as const;
+    ];
     const settings = [undefined, "auto", "always", "never"] as const;
 
     const cases = factories.flatMap(([tag, factory]) =>
@@ -1265,7 +1266,7 @@ describe("chronology of a plain value (#619)", () => {
 
     for (const field of fields) expect(of[field]).toBe(expected[field]);
     expect(of.calendarId).toBe(expected.calendarId);
-    expect(String(date)).toBe(expected.toString());
+    expect(String(of)).toBe(expected.toString());
     expect(String(of.add(1, "month"))).toBe(expected.add({ months: 1 }).toString());
     expect(String(of.add(days, "day"))).toBe(expected.add({ days }).toString());
     expect(String(of.chronology("iso8601"))).toBe(start.toString());

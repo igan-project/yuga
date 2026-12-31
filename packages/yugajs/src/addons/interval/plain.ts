@@ -210,10 +210,7 @@ export const installPlain = (yuga: object): void => {
       return this.$wrap(<Inner>this.$i.withEnd(this.$date(next)));
     }
     in(zone: string): Inner {
-      // NOTE: An end before the start has dates that are both valid.
-      return this.$i.isValid()
-        ? ordinary(this.start.in(zone), this.end.in(zone))
-        : ordinary(null, null);
+      return ordinary(this.start.in(zone), this.end.in(zone));
     }
     toString(): string {
       return this.$i.isValid() ? `${this.start}/${this.end}` : "Invalid Interval";
