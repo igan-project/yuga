@@ -1492,6 +1492,18 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
 
           const result = call<Answer>(u, name, ...args);
 
+          // NOTE: The last date's day, or a week ending on it, ends past the range's last moment. A
+          // week before says whether the unit ends on the date.
+          if (isDate && name === "endOf" && u.$v && !(<yuga.Yuga>result).$v) {
+            const unit = <yuga.Unit>args[0];
+
+            if (unit === "isoWeek" || /^[dDw]$/.test(shortUnit(unit) ?? "")) {
+              const before = call<yuga.Yuga>(u, "subtract", 7, "d");
+
+              if (call<yuga.Yuga>(before, name, unit).day === before.day) return this;
+            }
+          }
+
           if (isDate && name === "toArray") return (<number[]>result).slice(0, 3);
 
           if (isDate && name === "toObject") {

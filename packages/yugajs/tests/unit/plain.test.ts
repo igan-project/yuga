@@ -1783,3 +1783,60 @@ describe("floor, ceil, median and preciseDiff of plain values", () => {
     expect(make.preciseDiff(a, "2025-03-04" as never)).toBe("1 year 2 months 3 days");
   });
 });
+
+describe("the first and last day of the range", () => {
+  const make = core.with(plain, bounds, chronology, weeks);
+  const units = ["year", "quarter", "month", "week", "isoWeek", "day", "d"] as const;
+
+  it.each(["+275760-09-13", "-271821-04-20"])(
+    "gives %s's starts and ends where they are dates, as for any other date",
+    (text) => {
+      const day = Temporal.PlainDate.from(text);
+      // NOTE: 400 years nearer, the same weekdays, months and years.
+      const shift = day.year > 0 ? -400 : 400;
+      const near = make.plainDate(day.add({ years: shift }).toString()).or(null)!;
+
+      for (const unit of units) {
+        for (const method of ["startOf", "endOf"] as const) {
+          const found = Temporal.PlainDate.from(near[method](unit).toString());
+          // NOTE: `Temporal`'s range of dates is a day longer at the start, core's starts here.
+          let expected = "-";
+
+          try {
+            const date = found.add({ years: -shift });
+
+            if (Temporal.PlainDate.compare(date, "-271821-04-20") >= 0) {
+              expected = date.toString();
+            }
+          } catch {
+            // NOTE: Past `Temporal`'s range.
+          }
+
+          if (expected.startsWith("+275760-") && expected > "+275760-09-13") {
+            expected = "-";
+          }
+
+          const got = make.plainDate(text).or(null)![method](unit);
+
+          expect(`${unit} ${method} ${got.isValid() ? got.toString() : "-"}`).toBe(
+            `${unit} ${method} ${expected}`
+          );
+        }
+      }
+    }
+  );
+
+  it("reads a monthCode in the first and last year", () => {
+    for (const [year, monthCode, month] of [
+      [-271821, "M09", 9],
+      [-271821, "M12", 12],
+      [275760, "M01", 1],
+      [275760, "M09", 9],
+    ] as const) {
+      const read = make.plainDate({ year, monthCode, day: 1 } as never);
+
+      expect(read.toString()).toBe(make.plainDate({ year, month, day: 1 }).toString());
+      expect(read.isValid()).toBe(true);
+    }
+  });
+});
