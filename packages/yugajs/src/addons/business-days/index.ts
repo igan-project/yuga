@@ -55,7 +55,16 @@ export interface BusinessDaysConfig<W extends number = number, Ids extends strin
    *   It is called for every day counted, so a span of more than 100,000 days (about 270 years) is
    *   `NaN` (an invalid instance for `businessAdd`).
    */
-  holidays?: readonly yuga.Parsable<Ids>[] | ((instance: yuga.Yuga<Ids>) => boolean) | undefined;
+  holidays?:
+    | readonly (yuga.Parsable<Ids> | PlainHoliday)[]
+    | ((instance: yuga.Yuga<Ids>) => boolean)
+    | undefined;
+}
+
+// NOTE: A plain date (`yugajs/addons/plain`) by what only it has, without an import of its types.
+interface PlainHoliday {
+  readonly $plain?: "date";
+  readonly toPlainDateTime: () => { toString(): string };
 }
 
 declare module "yugajs" {
@@ -308,7 +317,12 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
               : [
                   ...new Set(
                     (<readonly yuga.Parsable<Id>[] | undefined>holidays ?? []).map((holiday) =>
-                      dayOf(<Instance>factory(holiday))
+                      dayOf(
+                        <Instance>factory(
+                          // NOTE: A plain date is its instance in UTC.
+                          (<{ $u?: Instance } | null | undefined>(<object>holiday))?.$u ?? holiday
+                        )
+                      )
                     )
                   ),
                 ]
