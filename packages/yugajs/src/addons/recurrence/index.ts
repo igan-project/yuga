@@ -93,6 +93,12 @@ declare module "yugajs" {
     export type RecurrenceExclusion<Ids extends string = never> =
       RecurrenceExclusions<Ids>[keyof RecurrenceExclusions<Ids>];
 
+    /**
+     * What a rule's `options.exclude` holds besides dates, added by other addons. Of no `Ids`, so
+     * a rule of a factory with more addons stays one of a factory with fewer.
+     */
+    export interface RecurrenceSkipped {}
+
     export interface RecurrenceHumanizeOptions {
       /**
        * Add the date of the start (`"starting from January 6, 2025"`), `false` by default.
@@ -650,7 +656,7 @@ declare module "yugajs" {
       readonly byPosition: readonly number[] | null;
       readonly weekStart: RecurrenceWeekday;
       readonly dates: readonly RecurrenceValues<Ids>[K][];
-      readonly exclude: readonly (RecurrenceValues<Ids>[K] | RecurrenceExclusion<Ids>)[];
+      readonly exclude: readonly (RecurrenceValues<Ids>[K] | RecurrenceSkipped[keyof RecurrenceSkipped])[];
       readonly overrides: readonly RecurrenceRuleOverride<Ids, K>[];
       readonly includeStart: boolean;
       readonly allDay: boolean;
