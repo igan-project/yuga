@@ -147,8 +147,13 @@ declare module "yugajs" {
        * What `yuga.define` does for each key of `Definitions` (`locales`, `calendars`), set by the
        * addon that adds the key when it's installed.
        */
+      // NOTE: A method's parameter is compared either way, a function's only one way, which would
+      // make a factory with more locale keys no subtype of one with fewer. Then whether a union of
+      // factories can be called depends on the order the compiler checks files in.
       definers: {
-        [K in keyof Definitions<Ids>]?: (data: NonNullable<Definitions<Ids>[K]>) => void;
+        [K in keyof Definitions<Ids>]?: {
+          define(data: NonNullable<Definitions<Ids>[K]>): void;
+        }["define"];
       };
 
       /**

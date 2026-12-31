@@ -1866,7 +1866,8 @@ declare namespace yuga {
     Config,
     "parsable" | "chronology" | "locale" | "format" | "strict"
   > &
-    Kinds<Ids, "Options">;
+    Kinds<Ids, "Options"> &
+    ("disambiguation" extends Ids ? object : { disambiguation?: undefined });
 
   /**
    * What `yuga.define` takes, by kind. Empty in core: each addon that has global data adds its key

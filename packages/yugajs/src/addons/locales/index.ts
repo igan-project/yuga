@@ -194,10 +194,11 @@ declare module "yugajs" {
            * object to merge over it, returns the name to register it under (without its calendar)
            * and the locale, or `undefined` when unknown. Never throws.
            */
-          resolveLocale: (
+          // NOTE: A method, as `definers` (core) is, so a factory with more locale keys is a subtype.
+          resolveLocale(
             name: string,
             partial?: Partial<Locale<Ids>>
-          ) => [name: string, locale: Locale] | undefined;
+          ): [name: string, locale: Locale] | undefined;
         };
       };
     }
