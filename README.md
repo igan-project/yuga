@@ -139,6 +139,8 @@ stay.in("Asia/Tokyo").toString(); // an ordinary interval, from midnight to midn
 
 `yuga.plainDate.interval(…)` and `yuga.plainDateTime.interval(…)` read all they are given as plain, their own `toString` too. Mixing a plain value and a date of `yuga()`, a date and a date and time, or counting a date interval in hours is a type error. A recurrence rule without a time zone has `intervals()` of them, `merge` and `xor` take lists of them. With `business-days` a plain value has `businessAdd` and the rest (holidays may be plain dates), and with `chronology` it has `chronology("hebrew")` and other calendars.
 
+The other methods of a date work on plain values too, each with its addon and in any order: `startOf` and `endOf` (`bounds`; the last day of a date, the last nanosecond of a date and time), `dayOfYear`, `isLeapYear`, the week numbers of `weeks`, `preciseDiff`, `locale("fr")` (`locales`), `isBetween`, `yuga.min` and `yuga.max` of one kind (`min-max`), `toObject` and `toArray` (no time for a date), `round` on a date and time, and `isToday`, `isTomorrow`, `isYesterday`, `fromNow` and `toNow`. Only those last five compare with today, in the system's time zone. With `chronology`, parts may name the month by `monthCode`.
+
 ## Times that happen twice, or not at all
 
 Clocks that spring forward skip a time, clocks that fall back repeat one. Reading takes `Temporal`'s `"compatible"` choice: a skipped time moves forward, a repeated one is the earlier. `yugajs/addons/disambiguation` adds the choice to the options: `"compatible"`, `"earlier"`, `"later"` or `"reject"`, which gives an invalid date whose `reason` is `"skipped-time"` or `"repeated-time"`.

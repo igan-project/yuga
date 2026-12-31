@@ -76,9 +76,30 @@ export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax
     const extreme = (args: Args, sign: 1 | -1) => {
       let result: yugaType.Yuga<"minMax"> | null = null;
       let invalid: yugaType.Yuga<"minMax"> | undefined;
+      // NOTE: The kind of the first: a plain value (`yugajs/addons/plain`) is compared by the
+      // instance it keeps, and given back as it is (`items` maps that instance to it).
+      let kind: string | undefined | null = null;
+      const items = new Map<yugaType.Yuga<"minMax">, yugaType.Parsable<"minMax">>();
 
       for (const item of listOf(args)) {
-        const instance = instanceOf(item);
+        const plain = <{ $plain?: string; $u?: yugaType.Yuga<"minMax"> } | null>(<object>item);
+
+        // NOTE: Different kinds don't compare: invalid, of the first one's.
+        if (kind !== null && kind !== plain?.$plain) {
+          if (!kind) return <yugaType.Yuga<"minMax">>yuga(NaN);
+
+          const read = kind === "date" ? "plainDate" : "plainDateTime";
+
+          return (<Record<string, (value: null) => yugaType.Yuga<"minMax">>>(<object>yuga))[read]!(
+            null
+          );
+        }
+
+        kind = plain?.$plain;
+
+        const instance = plain?.$u ?? instanceOf(item);
+
+        if (kind) items.set(instance, item);
 
         // NOTE: `NaN` is the only value not equal to itself.
         if (instance.$e !== instance.$e) {
@@ -91,7 +112,9 @@ export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax
         }
       }
 
-      return invalid ?? result;
+      const found = invalid ?? result;
+
+      return <yugaType.Yuga<"minMax"> | null>((found && items.get(found)) ?? found);
     };
 
     yuga.min = (...args: Args) => extreme(args, -1);

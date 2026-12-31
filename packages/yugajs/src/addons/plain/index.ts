@@ -3,6 +3,7 @@ import { defineAddon, type yuga, type Addon } from "yugajs";
 import { offsetMinutes, shortUnit, toNumber, wallEpoch } from "../../internal.js";
 import { timeOptions } from "../../shared/time-options.js";
 import { getPlainInterval } from "../../shared/plain-interval.js";
+import { getMonthCode } from "../../shared/plain-month-code.js";
 import type { Disambiguation } from "../disambiguation/index.js";
 import type { RelativeTimeOptions } from "../../shared/relative-words.js";
 import type { PlainDateMarks, PlainMarks } from "../../shared/plain-marks.js";
@@ -54,6 +55,14 @@ declare module "yugajs" {
     }
 
     export interface PlainDateTimeParts extends PlainDateParts, PlainTimeParts {}
+
+    /**
+     * Parts that name the month by its code (`yugajs/addons/chronology`), such as `"M05L"`.
+     */
+    export interface PlainMonthCodeParts extends Omit<PlainDateParts, "month"> {
+      monthCode: string;
+      month?: number;
+    }
 
     /**
      * The options of `until` and `since` of a `PlainDate`, `Temporal.PlainDate`'s.
@@ -322,8 +331,7 @@ declare module "yugajs" {
     }
 
     /**
-     * Relative time between plain values (`yugajs/addons/relative-time`). There is no `fromNow`,
-     * "now" depends on a zone: `date.from(yuga.plainDate(yuga.tz("Asia/Tokyo")).toString())`.
+     * Relative time of plain values (`yugajs/addons/relative-time`).
      */
     export interface PlainRelativeTime<Other> {
       /**
@@ -335,7 +343,116 @@ declare module "yugajs" {
        */
       from(other: Other, withoutSuffix?: boolean | RelativeTimeOptions): string;
       to(other: Other, withoutSuffix?: boolean | RelativeTimeOptions): string;
+      /**
+       * `from` and `to` of today in the system's time zone, a `PlainDateTime` of the clock now.
+       */
+      fromNow(withoutSuffix?: boolean | RelativeTimeOptions): string;
+      toNow(withoutSuffix?: boolean | RelativeTimeOptions): string;
     }
+
+    /**
+     * The other methods and numbers of plain values, as a date's. Each is there with the addon that
+     * gives it to a date: `PlainMoreKeys` says which.
+     */
+    export interface PlainMore<Self, Other, Unit extends string, Ids extends string, Fields, List> {
+      readonly dayOfYear: number;
+      isLeapYear(): boolean;
+      readonly weekOfYear: number;
+      readonly yearOfWeek: number;
+      readonly weeksInYear: number;
+      readonly localeWeek: number;
+      readonly localeWeekYear: number;
+      readonly localeDayOfWeek: number;
+
+      /**
+       * `startOf` and `endOf` (`yugajs/addons/bounds`), weeks by the value's locale. A `PlainDate`
+       * ends on its last day, a `PlainDateTime` at its last nanosecond.
+       */
+      startOf(unit: Unit | "isoWeek"): Self;
+      endOf(unit: Unit | "isoWeek"): Self;
+
+      /**
+       * `yugajs/addons/is-between`.
+       */
+      isBetween(
+        a: Other,
+        b: Other,
+        unit?: Unit | "isoWeek",
+        inclusivity?: "()" | "[]" | "[)" | "(]"
+      ): boolean;
+
+      /**
+       * `yugajs/addons/precise-diff`.
+       */
+      preciseDiff(other: Other, object: true): PreciseDiffObject;
+      preciseDiff(other: Other, options?: PreciseDiffOptions): Duration.Unchecked<Ids>;
+
+      /**
+       * The same value in another language (`yugajs/addons/locales`).
+       */
+      locale(preset: string): Self;
+
+      /**
+       * Whether it is on today's date in the system's time zone (`yugajs/addons/is-today`).
+       */
+      isToday(): boolean;
+      isTomorrow(): boolean;
+      isYesterday(): boolean;
+
+      /**
+       * `yugajs/addons/round`, as `Temporal.PlainDateTime#round`. A `PlainDate` has none.
+       */
+      round(unit: yuga.Unit | "isoWeek"): Self;
+      round(
+        increment: number,
+        unit: yuga.Unit | "isoWeek",
+        direction?: "round" | "ceil" | "floor"
+      ): OrInvalid<Self, PlainInvalid<Self>>;
+
+      /**
+       * `year`, `month` and `day`, and the time for a `PlainDateTime` (`yugajs/addons/to-object`).
+       */
+      toObject(): Fields;
+
+      /**
+       * `yugajs/addons/to-array`.
+       */
+      toArray(): List;
+    }
+
+    /**
+     * The members of `PlainMore` each addon gives.
+     */
+    export interface PlainMoreKeys {
+      dayOfYear: "dayOfYear";
+      isLeapYear: "isLeapYear";
+      periods: "weekOfYear";
+      weeks:
+        | "weekOfYear"
+        | "yearOfWeek"
+        | "weeksInYear"
+        | "localeWeek"
+        | "localeWeekYear"
+        | "localeDayOfWeek";
+      bounds: "startOf" | "endOf";
+      isBetween: "isBetween";
+      preciseDiff: "preciseDiff";
+      locales: "locale";
+      isToday: "isToday" | "isTomorrow" | "isYesterday";
+      round: "round";
+      toObject: "toObject";
+      toArray: "toArray";
+    }
+
+    export type PlainDateObject = { year: number; month: number; day: number };
+    export type PlainDateTimeObject = PlainDateObject & {
+      hour: number;
+      minute: number;
+      second: number;
+      millisecond: number;
+      microsecond: number;
+      nanosecond: number;
+    };
 
     /**
      * A date without a time or a zone (`yugajs/addons/plain`).
@@ -347,6 +464,17 @@ declare module "yugajs" {
       ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) &
       ("format" extends Ids ? PlainFormat : object) &
       ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateInput<Ids>> : object) &
+      Pick<
+        PlainMore<
+          PlainDate<Ids>,
+          PlainDateInput<Ids>,
+          PlainDateUnit,
+          Ids,
+          PlainDateObject,
+          [number, number, number]
+        >,
+        Exclude<PlainMoreKeys[keyof PlainMoreKeys & Ids], "round">
+      > &
       ("setters" extends Ids
         ? PlainSet<PlainDate<Ids>, PlainDateUnit, PlainDate.Invalid>
         : object) &
@@ -411,6 +539,17 @@ declare module "yugajs" {
       ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) &
       ("format" extends Ids ? PlainFormat : object) &
       ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateTimeInput<Ids>> : object) &
+      Pick<
+        PlainMore<
+          PlainDateTime<Ids>,
+          PlainDateTimeInput<Ids>,
+          yuga.Unit,
+          Ids,
+          PlainDateTimeObject,
+          [number, number, number, number, number, number, number]
+        >,
+        PlainMoreKeys[keyof PlainMoreKeys & Ids]
+      > &
       ("setters" extends Ids
         ? PlainSet<PlainDateTime<Ids>, yuga.Unit, PlainDateTime.Invalid>
         : object) &
@@ -440,6 +579,21 @@ declare module "yugajs" {
         yuga.PlainDateTime<Ids>,
         Invalid
       >;
+    }
+
+    /**
+     * `yuga.min` and `yuga.max` of plain values of one kind (`yugajs/addons/min-max`): the earliest
+     * or latest of them, or the first that is invalid, `null` of none.
+     */
+    export interface PlainMinMax<Ids extends string> {
+      min(...values: PlainDate<Ids>[]): PlainDate<Ids> | null;
+      min(...values: PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+      min(values: readonly PlainDate<Ids>[]): PlainDate<Ids> | null;
+      min(values: readonly PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+      max(...values: PlainDate<Ids>[]): PlainDate<Ids> | null;
+      max(...values: PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+      max(values: readonly PlainDate<Ids>[]): PlainDate<Ids> | null;
+      max(values: readonly PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
     }
 
     export interface AddonKinds<Ids extends string> {
@@ -472,6 +626,7 @@ declare module "yugajs" {
             value:
               | string
               | PlainDateParts
+              | PlainMonthCodeParts
               | null
               | Yuga.Unchecked<Ids>
               | PlainDate.Unchecked<Ids>
@@ -501,12 +656,13 @@ declare module "yugajs" {
             value:
               | string
               | PlainDateTimeParts
+              | (PlainMonthCodeParts & PlainTimeParts)
               | null
               | Yuga.Unchecked<Ids>
               | PlainDate.Unchecked<Ids>
               | PlainDateTime.Unchecked<Ids>
           ): PlainDateTime.Unchecked<Ids>;
-        };
+        } & ("minMax" extends Ids ? PlainMinMax<Ids> : object);
       };
     }
   }
@@ -526,6 +682,13 @@ const getters = [
   "daysInMonth",
   "calendarId",
   "monthCode",
+  "dayOfYear",
+  "weekOfYear",
+  "yearOfWeek",
+  "weeksInYear",
+  "localeWeek",
+  "localeWeekYear",
+  "localeDayOfWeek",
 ];
 const timeGetters = ["hour", "minute", "second", "millisecond", "microsecond", "nanosecond"];
 // NOTE: A unit a date has none of, an unknown one too. None is the default.
@@ -744,15 +907,38 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
     };
 
     const readParts = (parts: yuga.PlainDateTimeParts, time: object = parts): yuga.Yuga => {
-      const { year, month, day, calendar } = parts;
-
-      if (year === undefined || month === undefined || day === undefined) return invalid(-1);
+      const { year, day, calendar, monthCode } = <{ monthCode?: string } & yuga.PlainDateParts>(
+        parts
+      );
+      let { month } = <Partial<yuga.PlainDateParts>>parts;
 
       // NOTE: In the factory's chronology, without a calendar in the parts.
       let base: yuga.Yuga = Class.create(0, "UTC");
 
       if (calendar !== undefined && calendar !== base.$k) base = inCalendar(base, calendar);
       if (!base.$v) return base;
+
+      // NOTE: The chronology addon's reading of a `monthCode`, as `yuga()` reads parts: from the
+      // year's first month, a leap month the year lacks is constrained as `Temporal` does.
+      const byCode = monthCode !== undefined && "monthCode" in base ? getMonthCode() : undefined;
+
+      if (byCode && year !== undefined) {
+        const first = at(
+          wallEpoch(base, [Math.trunc(toNumber(year)), 0, 1, 0, 0, 0, 0], "UTC"),
+          base,
+          0
+        );
+
+        if (!first.$v) return first;
+
+        const found = byCode(first, <never>monthCode, { month }, false);
+
+        if (!found) return invalid(0);
+
+        month = found.month;
+      }
+
+      if (year === undefined || month === undefined || day === undefined) return invalid(-1);
 
       const fields = [
         year,
@@ -810,6 +996,10 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         ? readParts(<yuga.PlainDateTimeParts>value)
         : invalid(-1);
     };
+
+    // NOTE: The wall clock now in the system's time zone, the only thing about a plain value that
+    // depends on it.
+    const now = (): number => Class.create(Date.now(), undefined).local().utc(true).$e;
 
     const make = (kind: "date" | "date-time") => {
       const isDate = kind === "date";
@@ -1148,6 +1338,74 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
           else if (isDate && isTimeUnit(<yuga.Unit>args[1])) args = [NaN];
 
           return wrap(call<Answer>(this.$u, name, ...args));
+        };
+      }
+
+      // NOTE: A date's methods that answer about it or give another one, as the date gives them.
+      for (const name of [
+        "startOf",
+        "endOf",
+        "isBetween",
+        "isLeapYear",
+        "preciseDiff",
+        "locale",
+        "toObject",
+        "toArray",
+        // NOTE: `Temporal`'s dates have no `round`.
+        ...(isDate ? [] : ["round"]),
+      ]) {
+        methods[name] = function (this: PlainValue, ...args: Source[]): Answer {
+          const u = this.$u;
+
+          // NOTE: A date has no start of an hour: invalid, as `add` of hours leaves it.
+          if (isDate && name.endsWith("Of") && isTimeUnit(<yuga.Unit>args[0])) {
+            return this.add(NaN, "day");
+          }
+
+          if (name === "preciseDiff") args = [this.$other(args[0]), ...args.slice(1)];
+
+          if (name === "isBetween") {
+            if (isDate && isTimeUnit(<yuga.Unit>args[2])) return false;
+
+            args = [this.$other(args[0]), this.$other(args[1]), ...args.slice(2)];
+          }
+
+          const result = call<Answer>(u, name, ...args);
+
+          if (isDate && name === "toArray") return (<number[]>result).slice(0, 3);
+
+          if (isDate && name === "toObject") {
+            const { year, month, day } = <yuga.PlainDateParts>result;
+
+            return { year, month, day };
+          }
+
+          if (result === u) return this;
+
+          return factory.isYuga(result)
+            ? new (isDate ? PlainDate : PlainDateTime)(<yuga.Yuga>result)
+            : result;
+        };
+      }
+
+      for (const [name, offset] of <const>[
+        ["isToday", 0],
+        ["isTomorrow", 1],
+        ["isYesterday", -1],
+      ]) {
+        methods[name] = function (this: PlainValue): boolean {
+          return Math.floor(this.$u.$e / 864e5) - Math.floor(now() / 864e5) === offset;
+        };
+      }
+
+      for (const [name, other] of <const>[
+        ["fromNow", methods["from"]],
+        ["toNow", methods["to"]],
+      ]) {
+        methods[name] = function (this: PlainValue, options?: boolean | object): string {
+          const today = new (isDate ? PlainDate : PlainDateTime)(at(now(), this.$u, 0));
+
+          return Reflect.apply(other, this, [today, options]);
         };
       }
 

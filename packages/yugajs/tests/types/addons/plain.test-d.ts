@@ -14,6 +14,16 @@ import { businessDays } from "yugajs/addons/business-days";
 import { recurrence } from "yugajs/addons/recurrence";
 import { relativeTime } from "yugajs/addons/relative-time";
 import { setters } from "yugajs/addons/setters";
+import { dayOfYear } from "yugajs/addons/day-of-year";
+import { isLeapYear } from "yugajs/addons/is-leap-year";
+import { isToday } from "yugajs/addons/is-today";
+import { locales } from "yugajs/addons/locales";
+import { minMax } from "yugajs/addons/min-max";
+import { preciseDiff } from "yugajs/addons/precise-diff";
+import { round } from "yugajs/addons/round";
+import { toArray } from "yugajs/addons/to-array";
+import { toObject } from "yugajs/addons/to-object";
+import { weeks } from "yugajs/addons/weeks";
 
 const factory = yuga.with(plain, bounds, diff, duration, setters, inputs, interval, isBetween);
 const bare = yuga.with(plain);
@@ -209,8 +219,7 @@ test("format, relative time and disambiguation are there with their addons", () 
   value.from(moment);
   // @ts-expect-error -- a date of yuga
   value.to(yuga());
-  // @ts-expect-error -- "now" needs a zone
-  value.fromNow();
+  expectTypeOf(value.fromNow()).toBeString();
   // @ts-expect-error -- a plain value
   printed().from(value);
 
@@ -348,4 +357,63 @@ test("business days and calendars of plain dates", () => {
   from.businessAdd(1, "hour");
   // @ts-expect-error not a calendar
   from.chronology("martian");
+});
+
+const all = yuga.with(
+  plain,
+  format,
+  relativeTime,
+  chronology,
+  isBetween,
+  dayOfYear,
+  isLeapYear,
+  isToday,
+  locales,
+  minMax,
+  preciseDiff,
+  round,
+  toArray,
+  toObject,
+  weeks
+);
+
+test("the methods of the other addons are there with their addon", () => {
+  const date = all.plainDate("2024-01-01").or(all.plainDate(yuga()));
+  const time = date.toPlainDateTime();
+
+  expectTypeOf(date.startOf("month")).toEqualTypeOf(date);
+  expectTypeOf(date.endOf("isoWeek")).toEqualTypeOf(date);
+  expectTypeOf(time.endOf("minute")).toEqualTypeOf(time);
+  expectTypeOf(date.locale("fr")).toEqualTypeOf(date);
+  expectTypeOf(date.dayOfYear).toBeNumber();
+  expectTypeOf(date.weekOfYear).toBeNumber();
+  expectTypeOf(date.localeWeek).toBeNumber();
+  expectTypeOf(date.isLeapYear()).toBeBoolean();
+  expectTypeOf(date.isToday()).toBeBoolean();
+  expectTypeOf(date.isBetween("2024-01-01", date)).toBeBoolean();
+  expectTypeOf(date.fromNow()).toBeString();
+  expectTypeOf(date.toArray()).toEqualTypeOf<[number, number, number]>();
+  expectTypeOf(time.round("hour")).toEqualTypeOf(time);
+  expectTypeOf(time.toObject().hour).toBeNumber();
+  expectTypeOf(all.min(date, date)).toEqualTypeOf<typeof date | null>();
+  expectTypeOf(all.max([time, time])).toEqualTypeOf<typeof time | null>();
+  date.preciseDiff("2023-01-01", true);
+  all.plainDate({ year: 2024, monthCode: "M03", day: 1 });
+
+  // @ts-expect-error -- no hours
+  date.startOf("hour");
+  // @ts-expect-error -- a date has no `round`
+  date.round("day");
+  // @ts-expect-error -- no time of a date
+  void date.toObject().hour;
+  // @ts-expect-error -- kinds don't mix
+  all.min(date, time);
+  // @ts-expect-error -- needs bounds
+  bare.plainDate("2024-01-01").startOf("day");
+  // @ts-expect-error -- needs `weeks`
+  void bare.plainDate("2024-01-01").weekOfYear;
+  // @ts-expect-error -- needs `isToday`
+  bare.plainDate("2024-01-01").isToday();
+  expectTypeOf(date).toExtend<yugaType.PlainDate>();
+  expectTypeOf(date).toExtend<yugaType.PlainDate<"plain">>();
 });

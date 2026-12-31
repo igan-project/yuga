@@ -7,7 +7,8 @@ import { dayOf, isoOf } from "../../shared/days.js";
 import { intlName, intlTag } from "../locales/intl-name.js";
 import { extension } from "../../shared/locale-extension.js";
 import { propertyOf } from "../../shared/property-of.js";
-import { settingsOf } from "../../shared/set-field.js";
+import { type Setting, settingsOf } from "../../shared/set-field.js";
+import { setMonthCode } from "../../shared/plain-month-code.js";
 
 const { abs: mathAbs, min: mathMin, trunc: mathTrunc } = Math;
 
@@ -132,6 +133,40 @@ declare module "yugajs" {
     }
   }
 }
+
+/**
+ * The month of `first`'s year with a `monthCode`, `null` when there is none.
+ */
+const byMonthCode: Setting = (first, value, values, reject) => {
+  const code = String(value);
+  const id = first.calendarId;
+  const common = reject
+    ? ""
+    : id === "hebrew"
+      ? code === "M05L" && "M06"
+      : (id === "chinese" || id === "dangi") &&
+        /^M(0[1-9]|1[0-2])L$/.test(code) &&
+        code.slice(0, 3);
+  let found: Instance | null = null;
+
+  for (let date = first; date.year === first.year; date = date.add(1, "month")) {
+    const { monthCode } = <Instance & { monthCode: string }>date;
+
+    if (monthCode === common) found = date;
+    if (monthCode === code) {
+      found = date;
+      break;
+    }
+  }
+
+  const { month, quarter } = values;
+
+  // NOTE: A month given with the code has to be the same one.
+  return quarter === undefined && (month === undefined || month === found?.month) ? found : null;
+};
+
+// NOTE: For the parts of a plain value, see `shared/plain-month-code.ts`.
+setMonthCode(byMonthCode);
 
 /**
  * The calendar of the keys of a `-u` extension (`-ca-persian`), the first one (`Intl`'s).
@@ -1366,35 +1401,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
     // NOTE: `set`'s month code, from the first day of the year: the first day of its month. A leap
     // month the year lacks is the one Temporal's `"constrain"` takes, Adar (`M06`) for Adar I.
-    settingsOf(factory.$)["monthCode"] = (first, value, values, reject) => {
-      const code = String(value);
-      const id = first.calendarId;
-      const common = reject
-        ? ""
-        : id === "hebrew"
-          ? code === "M05L" && "M06"
-          : (id === "chinese" || id === "dangi") &&
-            /^M(0[1-9]|1[0-2])L$/.test(code) &&
-            code.slice(0, 3);
-      let found: Instance | null = null;
-
-      for (let date = first; date.year === first.year; date = date.add(1, "month")) {
-        const { monthCode } = <Instance & { monthCode: string }>date;
-
-        if (monthCode === common) found = date;
-        if (monthCode === code) {
-          found = date;
-          break;
-        }
-      }
-
-      const { month, quarter } = values;
-
-      // NOTE: A month given with the code has to be the same one.
-      return quarter === undefined && (month === undefined || month === found?.month)
-        ? found
-        : null;
-    };
+    settingsOf(factory.$)["monthCode"] = byMonthCode;
 
     // NOTE: The one the class had: ISO's, or another addon's.
     const daysInMonth = propertyOf(prototype, "daysInMonth");

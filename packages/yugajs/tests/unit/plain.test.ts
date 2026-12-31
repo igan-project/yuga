@@ -23,11 +23,20 @@ import { disambiguation } from "@/addons/disambiguation/index.js";
 import { advancedFormat } from "@/addons/advanced-format/index.js";
 import { rfc2822 } from "@/addons/rfc2822/index.js";
 import { setters } from "@/addons/setters/index.js";
+import { dayOfYear } from "@/addons/day-of-year/index.js";
+import { isBetween } from "@/addons/is-between/index.js";
+import { isLeapYear } from "@/addons/is-leap-year/index.js";
+import { isToday } from "@/addons/is-today/index.js";
+import { minMax } from "@/addons/min-max/index.js";
+import { preciseDiff } from "@/addons/precise-diff/index.js";
+import { round } from "@/addons/round/index.js";
+import { toArray } from "@/addons/to-array/index.js";
+import { toObject } from "@/addons/to-object/index.js";
 import { yuga as core, type yuga as yugaType } from "@/index.js";
 import { test } from "@fast-check/vitest";
 import { read as asValid } from "../shared/valid.js";
 import * as fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { packed, isNode, useSystemZone } from "./helpers.js";
 
 const yuga = core.with(plain, duration, diff, bounds, setters);
@@ -1280,5 +1289,220 @@ describe("chronology of a plain value (#619)", () => {
     expect((<typeof at>(<object>factory.plainDate("soon"))).chronology("hebrew").isValid()).toBe(
       false
     );
+  });
+});
+
+// NOTE: The date of a date or date-time as text.
+const dateOf = (value: { toString(): string }): string => value.toString().split("T")[0]!;
+
+describe("the methods of the other addons", () => {
+  const addons = [
+    format,
+    weeks,
+    dayOfYear,
+    isLeapYear,
+    preciseDiff,
+    localesAddon,
+    isBetween,
+    minMax,
+    isToday,
+    relativeTime,
+    toObject,
+    toArray,
+    round,
+  ] as const;
+  const first = core.with(plain, duration, bounds, chronology, ...addons);
+  const last = core.with(...addons, chronology, bounds, duration, plain);
+  const extended = first.with(setters);
+  const factories = [first, last, extended];
+  // NOTE: Typed as valid, to call what only a valid value has.
+  const unread = (make: typeof first) => make.plainDate("x" as never);
+  type Read = { reason: string | null };
+  const samples = [
+    "2024-02-29T13:45:30.123456789",
+    "2023-12-31T23:59:59.999999999",
+    "2021-01-01T00:00:00",
+    "1999-01-31T12:00:00",
+    "-000050-03-15T06:00:00",
+    "+010000-12-31T06:00:00",
+  ];
+  const units = ["year", "quarter", "month", "week", "isoWeek", "day"] as const;
+
+  afterEach(() => void vi.useRealTimers());
+
+  it.each(samples)("startOf, endOf and the numbers of %s are a UTC date's", (sample) => {
+    for (const make of factories) {
+      const value = make.plainDate(sample as never);
+      const time = make.plainDateTime(sample as never);
+      const utc = asValid(make.utc(sample + "Z"));
+
+      for (const unit of units) {
+        expect(value.startOf(unit).toString()).toBe(dateOf(utc.startOf(unit)));
+        expect(value.endOf(unit).toString()).toBe(dateOf(utc.endOf(unit)));
+        expect(time.startOf(unit).toTemporal()).toStrictEqual(
+          utc.startOf(unit).toTemporal().toPlainDateTime()
+        );
+        expect(time.endOf(unit).toTemporal()).toStrictEqual(
+          utc.endOf(unit).toTemporal().toPlainDateTime()
+        );
+      }
+
+      const temporal = Temporal.PlainDate.from(sample);
+
+      expect(value.dayOfYear).toBe(temporal.dayOfYear);
+      expect(time.weekOfYear).toBe(temporal.weekOfYear);
+      expect(value.yearOfWeek).toBe(temporal.yearOfWeek);
+      expect(value.isLeapYear()).toBe(temporal.inLeapYear);
+      expect([value.localeWeek, value.localeWeekYear, value.localeDayOfWeek]).toStrictEqual([
+        utc.localeWeek,
+        utc.localeWeekYear,
+        utc.localeDayOfWeek,
+      ]);
+    }
+  });
+
+  it("ends a date-time at the last nanosecond, and has no hour of a date", () => {
+    for (const make of factories) {
+      expect(
+        make
+          .plainDateTime("2024-02-10T08:00" as never)
+          .endOf("month")
+          .toString()
+      ).toBe("2024-02-29T23:59:59.999999999");
+
+      const value = make.plainDate("2024-02-10" as never);
+
+      expect(value.startOf("hour" as "day").isValid()).toBe(false);
+      expect(value.endOf("minute" as "day").isValid()).toBe(false);
+      expect((unread(make).startOf("month") as object as Read).reason).toBe("unreadable");
+    }
+  });
+
+  it("differs precisely, rounds, and lists its parts", () => {
+    for (const make of factories) {
+      const value = make.plainDate("2024-05-15" as never);
+      const time = make.plainDateTime("2024-05-15T13:45:30.5" as never);
+
+      expect(value.preciseDiff("2023-03-12", true)).toStrictEqual(
+        asValid(make.utc("2024-05-15")).preciseDiff(asValid(make.utc("2023-03-12")), true)
+      );
+      expect(value.preciseDiff(time as never)).toStrictEqual(value.preciseDiff("x"));
+      expect(time.round("hour").toString()).toBe(
+        Temporal.PlainDateTime.from("2024-05-15T13:45:30.5")
+          .round({ smallestUnit: "hour" })
+          .toString()
+      );
+      expect((date as { round?: object }).round).toBeUndefined();
+      expect(value.toObject()).toStrictEqual({ year: 2024, month: 5, day: 15 });
+      expect(value.toArray()).toStrictEqual(asValid(make.utc("2024-05-15")).toArray().slice(0, 3));
+      expect(time.toObject()).toStrictEqual(asValid(make.utc("2024-05-15T13:45:30.5Z")).toObject());
+      expect(time.toArray()).toStrictEqual(asValid(make.utc("2024-05-15T13:45:30.5Z")).toArray());
+    }
+  });
+
+  it("prints one value in another language, keeping its kind", () => {
+    for (const make of factories) {
+      const value = make.plainDate("2024-05-15" as never);
+      const french = value.locale("fr");
+
+      expect(french.format("D MMMM")).toBe("15 mai");
+      expect(french.toString()).toBe("2024-05-15");
+      expect(value.format("D MMMM")).toBe("15 May");
+    }
+  });
+
+  it("is between two values of its kind", () => {
+    for (const make of factories) {
+      const value = make.plainDate("2024-05-15" as never);
+
+      expect(value.isBetween("2024-05-01", make.plainDate("2024-05-31" as never))).toBe(true);
+      expect(value.isBetween("2024-05-15", "2024-05-31")).toBe(false);
+      expect(value.isBetween("2024-05-15", "2024-05-31", "day", "[]")).toBe(true);
+      expect(
+        value.isBetween("2024-05-01", make.plainDateTime("2024-05-31" as never) as never)
+      ).toBe(false);
+      expect(value.isBetween("2024-05-01", "2024-05-31", "hour" as "day")).toBe(false);
+    }
+  });
+
+  it("has a min and a max of one kind", () => {
+    for (const make of factories) {
+      const [a, b] = [make.plainDate("2024-05-15" as never), make.plainDate("2023-01-01" as never)];
+      const [c, d] = [
+        make.plainDateTime("2024-05-15T00:00:00.000000001" as never),
+        make.plainDateTime("2024-05-15T00:00" as never),
+      ];
+
+      expect(make.min(a, b)).toBe(b);
+      expect(make.max([a, b])).toBe(a);
+      expect(make.min(c, d)).toBe(d);
+      expect(make.max(c, d)).toBe(c);
+      expect((make.max(a, unread(make)) as object as Read).reason).toBe("unreadable");
+      expect(make.min(a, c as never)!.isValid()).toBe(false);
+      expect(make.min(a, make.utc() as never)!.isValid()).toBe(false);
+      expect(make.min(make.utc(), a as never)!.isValid()).toBe(false);
+    }
+  });
+
+  it.each(["America/New_York", "Pacific/Apia", "Pacific/Kiritimati", "UTC"])(
+    "compares with today in the system's zone, %s",
+    (zone) => {
+      // NOTE: A browser stays in its own zone, a page can't set it.
+      if (isNode) useSystemZone(zone);
+
+      vi.useFakeTimers({ toFake: ["Date"] });
+      // NOTE: 2024-05-15 in New York, the 16th in Apia and Kiritimati.
+      vi.setSystemTime(new Date("2024-05-15T12:30:00Z"));
+
+      const today = new Intl.DateTimeFormat("sv-SE", isNode ? { timeZone: zone } : {}).format(
+        new Date()
+      );
+
+      for (const make of factories) {
+        const value = make.plainDate(today as never);
+        const next = value.add(1, "day");
+
+        expect([value.isToday(), next.isToday()]).toStrictEqual([true, false]);
+        expect([next.isTomorrow(), value.subtract(1, "day").isYesterday()]).toStrictEqual([
+          true,
+          true,
+        ]);
+        expect(unread(make).isToday()).toBe(false);
+        expect(next.fromNow()).toBe("tomorrow");
+        expect(value.add(3, "day").fromNow()).toBe("in 3 days");
+        expect(value.add(3, "day").toNow(true)).toBe("3 days");
+        expect(make.plainDateTime((today + "T00:00") as never).isToday()).toBe(true);
+        expect(unread(make).fromNow()).toBe(unread(make).from(value));
+      }
+    }
+  );
+
+  it("reads a monthCode in another calendar, as Temporal", () => {
+    for (const make of factories) {
+      for (const [id, year, monthCode] of [
+        ["iso8601", 2024, "M03"],
+        ["hebrew", 5784, "M05L"],
+        ["hebrew", 5785, "M05L"],
+        ["hebrew", 5785, "M07"],
+        ["chinese", 2023, "M02L"],
+        ["chinese", 2024, "M02L"],
+      ] as const) {
+        const parts = { year, monthCode, day: 10, calendar: id };
+
+        expect(make.plainDate(parts as never).toString()).toBe(
+          Temporal.PlainDate.from(parts).toString()
+        );
+      }
+
+      expect(
+        (make.plainDate({ year: 2024, monthCode: "M13", day: 1 } as never) as object as Read).reason
+      ).toBe("out-of-range");
+      expect(
+        make.plainDate({ year: 2024, monthCode: "M03", month: 4, day: 1 } as never).isValid()
+      ).toBe(false);
+      expect(make.plainDate({ year: NaN, monthCode: "M03", day: 1 } as never).isValid()).toBe(
+        false
+      );
+    }
   });
 });
