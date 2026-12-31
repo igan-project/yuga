@@ -69,7 +69,9 @@ declare module "yugajs" {
 
     /**
      * What every method of a rule takes for a date, whatever its kind: a rule without a time zone
-     * reads the clock it shows, one with a zone reads a plain value in that zone.
+     * reads the clock it shows, one with a zone reads a plain value in that zone. A moment (a
+     * `Temporal.Instant`, a `Date`, a number, text with a `Z`) has no clock of its own: a rule
+     * without a time zone reads the one `yuga()` shows, in the default time zone or the system's.
      */
     export type RecurrenceDate<Ids extends string = never> =
       | yugaType.Parsable<Ids>
@@ -912,7 +914,10 @@ declare module "yugajs" {
       /**
        * A new rule with some options changed (`undefined` or `null` removes one). An override whose
        * occurrence the change leaves out (a smaller `count`, an earlier `until`, other parts) is
-       * dropped. `overrides` given in the call are checked as `yuga.recurrence` checks them.
+       * dropped. `overrides` given in the call are checked as `yuga.recurrence` checks them. A rule
+       * without a time zone stays one, whatever `start` is given as: an ordinary date is read as
+       * the clock it shows (`tz` gives the rule a zone). `allDay` changes between dates and
+       * date-times.
        */
       with<
         M extends number = RecurrenceMonth,
@@ -3513,7 +3518,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const changed = { start: move(start), until: until && move(until), dates: dates.map(move) };
 
         return this.$w({
-          ...(bind && <object>this.$bd()),
+          ...(bind && this.$bd()),
           ...changed,
           ...(exclude.length || overrides.length
             ? rezoned(this, changed, to, keep, bind)
@@ -6265,7 +6270,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         {
           ...recurrence.$i,
           // NOTE: A rule given a zone by `$z` is read there the same way.
-          ...(bind && <object>recurrence.$bd()),
+          ...(bind && recurrence.$bd()),
           ...changed,
           exclude: [],
           overrides: [],

@@ -23,8 +23,9 @@ What changes in code:
 - The occurrences and dates of `options` of a date or date-time rule have no `format`, `toDate` or time zone. `yuga.tz(String(day), zone)` gives an instance.
 - `timeZoneId` is `null` for these rules, `utc`, `local` and `tz` return a date rule as it is, and `tz` gives a date-time rule a zone at the same clock times.
 - They have no `intervals`.
-- An ordinary date given to such a rule is read as the clock it shows. `conflicts` reads them in the other rule's time zone.
+- An ordinary date given to such a rule is read as the clock it shows, a `with({ start })` included. A moment (a `Temporal.Instant`, text with a `Z`, a number) is read by the clock `yuga()` shows for it. `conflicts` reads these rules in the other rule's time zone.
 - Text whose `DTSTART` has no `TZID` or `Z` is a floating rule, not one in the default time zone. Add a `TZID`, or call `rule.tz(zone)`. Text that an earlier version wrote for a rule in the system's zone without a default zone reads this way too.
+- A rule in the system's zone is always written with `X-YUGA-LOCAL:TRUE`, so it isn't read back as a floating rule. Other calendar apps ignore the line.
 - All-day rules are written without `X-YUGA-TZID`, and it is ignored when read.
 - The annotation `yuga.Recurrence<Ids>` means a rule of any kind, `yuga.Recurrence<Ids, "zoned">` one with a time zone.
 - The recurrence addon installs the `plain` addon. An addon that lists recurrence in its `dependencies` names `"plain"` among its ids too.

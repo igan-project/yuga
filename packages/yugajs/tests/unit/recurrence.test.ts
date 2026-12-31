@@ -11412,33 +11412,33 @@ describe("Rules without a time zone, their kinds", () => {
   });
 });
 
-describe("a new start of a rule without a zone", () => {
-  const rule = () =>
-    readRuleOf(
-      { frequency: "daily", count: 5, exclude: ["2024-01-03 09:00"] },
-      <core.Yuga>(<object>yuga.plainDateTime("2024-01-01T09:00"))
-    );
+const excludedNine = () =>
+  readRuleOf(
+    { frequency: "daily", count: 5, exclude: ["2024-01-03 09:00"] },
+    <core.Yuga>(<object>yuga.plainDateTime("2024-01-01T09:00"))
+  );
 
+describe("a new start of a rule without a zone", () => {
   it.each([
     ["text", () => "2024-01-01 09:00"],
     ["a plain value", () => yuga.plainDateTime("2024-01-01T09:00")],
     ["an ordinary date of a zone", () => yuga.tz("2024-01-01 09:00", "Asia/Tokyo")],
   ])("given as %s keeps the kind and what is excluded", (_name, start) => {
-    const moved = asValid(rule().with({ start: <string>start() }));
+    const moved = asValid(excludedNine().with({ start: <string>start() }));
 
     expect(moved.kind).toBe("date-time");
-    expect(texts(moved)).toEqual(texts(rule()));
+    expect(texts(moved)).toEqual(texts(excludedNine()));
     expect(texts(moved)).toHaveLength(4);
   });
 });
 
-describe("a moment given to a rule without a zone", () => {
-  const days = () =>
-    readRuleOf(
-      { frequency: "daily", count: 10, allDay: true },
-      <core.Yuga>(<object>yuga.plainDate("2024-03-01"))
-    );
+const marchDays = () =>
+  readRuleOf(
+    { frequency: "daily", count: 10, allDay: true },
+    <core.Yuga>(<object>yuga.plainDate("2024-03-01"))
+  );
 
+describe("a moment given to a rule without a zone", () => {
   it.each([
     ["an Instant", () => Temporal.Instant.from("2024-03-05T12:00:00Z")],
     ["text with a Z", () => "2024-03-05T12:00:00Z"],
@@ -11446,11 +11446,11 @@ describe("a moment given to a rule without a zone", () => {
   ])("reads %s by the clock yuga() shows", (_name, moment) => {
     const day = yuga(<string>moment());
 
-    expect(String(days().next(<string>moment(), true))).toBe(
-      String(days().next(day.format("YYYY-MM-DDTHH:mm"), true))
+    expect(String(marchDays().next(<string>moment(), true))).toBe(
+      String(marchDays().next(day.format("YYYY-MM-DDTHH:mm"), true))
     );
-    expect(days().contains(<string>moment(), "day")).toBe(true);
-    expect(days().previous(<string>moment())).not.toBeNull();
+    expect(marchDays().contains(<string>moment(), "day")).toBe(true);
+    expect(marchDays().previous(<string>moment())).not.toBeNull();
   });
 });
 

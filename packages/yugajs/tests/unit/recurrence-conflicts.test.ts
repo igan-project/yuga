@@ -3770,26 +3770,24 @@ describe("conflicts of a date rule with overrides, read in the other rule's zone
   );
 });
 
-describe("a rule of date-times against a zoned rule", () => {
-  const nine = () =>
-    makeRule(
-      { frequency: "daily", count: 3, duration: "PT1H" },
-      <core.Parsable>(<object>yuga.plainDateTime("2024-03-01T09:00"))
-    );
-  const zonedAt = (time: string, zone = "Europe/Paris") =>
-    makeRule(
-      { frequency: "daily", count: 3, duration: "PT1H" },
-      yuga.tz(`2024-03-01 ${time}`, zone)
-    );
+const nine = () =>
+  makeRule(
+    { frequency: "daily", count: 3, duration: "PT1H" },
+    <core.Parsable>(<object>yuga.plainDateTime("2024-03-01T09:00"))
+  );
 
+const zonedAt = (time: string, zone = "Europe/Paris") =>
+  makeRule({ frequency: "daily", count: 3, duration: "PT1H" }, yuga.tz(`2024-03-01 ${time}`, zone));
+
+describe("a rule of date-times against a zoned rule", () => {
   it.each(["Europe/Paris", "Pacific/Kiritimati", "Pacific/Pago_Pago"])(
     "keeps its hours in %s, in every overload and both orders",
     (zone) => {
-      for (const [time, expected] of [
+      for (const [time, meets] of [
         ["09:00", true],
         ["00:30", false],
       ] as const) {
-        const [a, b] = [<Rule>nine(), <Rule>zonedAt(time, zone)];
+        const [a, b] = [nine(), zonedAt(time, zone)];
         const results = [
           ...bothPaths(a, b),
           ...bothPaths(b, a),
@@ -3797,9 +3795,9 @@ describe("a rule of date-times against a zoned rule", () => {
           b.conflicts([a])[0]!,
         ];
 
-        expect(results.map((result) => result.conflict)).toEqual(results.map(() => expected));
-        expect(yuga.recurrence.conflicts([a, b]).length).toBe(+expected);
-        expect(yuga.recurrence.conflicts([b, a]).length).toBe(+expected);
+        expect(results.map((result) => result.conflict)).toEqual(results.map(() => meets));
+        expect(yuga.recurrence.conflicts([a, b]).length).toBe(+meets);
+        expect(yuga.recurrence.conflicts([b, a]).length).toBe(+meets);
       }
     }
   );
@@ -3845,9 +3843,7 @@ describe("a rule of date-times against a zoned rule", () => {
       const start = <core.Parsable>(
         (<object>(zoned ? yuga.tz(clock, zone) : yuga.plainDateTime(clock)))
       );
-      const rule = <Rule>(
-        makeRule({ frequency: "daily", count: 4, duration: `PT${minutes}M` }, start)
-      );
+      const rule = makeRule({ frequency: "daily", count: 4, duration: `PT${minutes}M` }, start);
       const date = asValid(yuga.plainDateTime(String(rule.all()[1]).slice(0, 19)));
 
       return moved === null ? rule : <Rule>rule.with({
@@ -3868,7 +3864,7 @@ describe("a rule of date-times against a zoned rule", () => {
         return [start.epochMilliseconds, end.epochMilliseconds] as const;
       })
     );
-    const expected = windows[0]!.some(([from, to]) =>
+    const overlap = windows[0]!.some(([from, to]) =>
       windows[1]!.some(([start, end]) => from < end && start < to)
     );
     const [a, b] = <[Rule, Rule]>rules;
@@ -3876,7 +3872,7 @@ describe("a rule of date-times against a zoned rule", () => {
     // NOTE: Two rules without a zone compare their clocks, not those of a zone.
     if (given.some(({ zoned }) => zoned)) {
       expect([...bothPaths(a, b), ...bothPaths(b, a)].map((result) => result.conflict)).toEqual(
-        Array.from({ length: 4 }, () => expected)
+        Array.from({ length: 4 }, () => overlap)
       );
     }
   });
