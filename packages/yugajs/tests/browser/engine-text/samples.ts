@@ -13,6 +13,7 @@ import { recurrence } from "@/addons/recurrence/index.js";
 import { relativeTime } from "@/addons/relative-time/index.js";
 import { type yuga as Types, yuga as core } from "@/index.js";
 import { chainOf } from "@/shared/locale-chain.js";
+import { dateOptions } from "../../../scripts/date-packs/date-option-sets.js";
 import { valid, read } from "../../shared/valid.js";
 
 const base = valid(
@@ -42,6 +43,7 @@ export const apis = [
   "interval",
   "engine-ranges",
   "recurrence",
+  "date-patterns",
 ] as const;
 
 export type Api = (typeof apis)[number];
@@ -50,7 +52,7 @@ export type Entry = readonly [label: string, text: string];
 
 /**
  * Every tag yuga has a pack for, in any addon (the files of `src/locale/recurrence`,
- * `src/locale/duration` and `src/locale/range`), plus a few tags without one: those are written out
+ * `src/locale/duration` and `src/locale/date`), plus a few tags without one: those are written out
  * of `Intl` alone. Every API is held to CLDR's text for every one of them.
  */
 export const locales: string[] = [
@@ -58,7 +60,7 @@ export const locales: string[] = [
     [
       ...Object.keys(import.meta.glob("../../../src/locale/recurrence/*.ts")),
       ...Object.keys(import.meta.glob("../../../src/locale/duration/*.ts")),
-      ...Object.keys(import.meta.glob("../../../src/locale/range/*.ts")),
+      ...Object.keys(import.meta.glob("../../../src/locale/date/*.ts")),
     ]
       .map((path) => /([^/]+)\.ts$/.exec(path)![1]!)
       // NOTE: Chromium has no data of `yo-BJ` (it writes the date as English's, with Yoruba's names), its
@@ -105,39 +107,58 @@ export const locales: string[] = [
 ].toSorted();
 
 const packFiles = import.meta.glob<{ default: Types.Pack }>(
-  "../../../src/locale/{words,duration,range,recurrence}/*.ts"
+  "../../../src/locale/{words,duration,date,recurrence}/*.ts"
 );
+
+/**
+ * A date pack without its patterns of `toLocaleString` (`date`): every API but `date-patterns` is
+ * compared as an engine writes a date, the ranges' patterns kept.
+ */
+const withOrWithout = (pack: Types.Pack, patterns: boolean): Types.Pack => {
+  if (patterns || !("date" in pack)) return pack;
+
+  const { date: _, ...rest } = pack as Types.DatePack;
+
+  return rest;
+};
 
 /**
  * The packs of a tag, of every kind: the first of the tag's chain (`en-KE` is `en-001`, then `en`)
  * that has a file of the kind.
  */
-const packsOf = (tag: string): Promise<Types.Pack[]> =>
+const packsOf = (tag: string, patterns: boolean): Promise<Types.Pack[]> =>
   Promise.all(
-    ["words", "duration", "range", "recurrence"].flatMap((kind) => {
+    ["words", "duration", "date", "recurrence"].flatMap((kind) => {
       const load = chainOf(tag)
         .map((name) => packFiles[`../../../src/locale/${kind}/${name}.ts`])
         .find((found) => found !== undefined);
 
-      return load ? [load().then((module) => module.default)] : [];
+      return load ? [load().then((module) => withOrWithout(module.default, patterns))] : [];
     })
   );
 
-/**
- * Gives the factory the grid samples the packs of the tags, so their texts are CLDR's in every
- * engine.
- */
-export const load = async (...tags: string[]): Promise<void> => {
+const loadWith = async (patterns: boolean, tags: string[]): Promise<void> => {
   const [first = "en"] = tags;
   let loaded = base;
 
   for (const tag of tags) {
     // oxlint-disable-next-line no-await-in-loop -- each factory is made from the one before.
-    loaded = loaded.locale(tag, await packsOf(tag));
+    loaded = loaded.locale(tag, await packsOf(tag, patterns));
   }
 
   yuga = loaded.locale(first);
 };
+
+/**
+ * Gives the factory the grid samples the packs of the tags, so their texts are CLDR's in every
+ * engine, without the date packs' `toLocaleString` patterns.
+ */
+export const load = (...tags: string[]): Promise<void> => loadWith(false, tags);
+
+/**
+ * The same with the date packs whole, for `date-patterns`.
+ */
+export const loadPatterns = (tag: string): Promise<void> => loadWith(true, [tag]);
 
 type Sample = string | number | boolean | null;
 
@@ -320,7 +341,7 @@ const localeStrings = (tag: string): Entry[] =>
     ...Object.entries(instants).flatMap(([name, instant]) =>
       dateStyles.map(([label, options]): [string, () => Sample] => [
         `date ${name} ${label}`,
-        () => yuga.utc(instant).toLocaleString(tag, options),
+        () => yuga.utc(instant).toLocaleString(tag, options ?? undefined),
       ])
     ),
     // NOTE: Before the Gregorian calendar (Node.js's `Temporal` writes the Julian day), and a day and
@@ -365,7 +386,7 @@ const packOptions: Record<string, Intl.DateTimeFormatOptions> = {
   numeric: { year: "numeric", month: "numeric", day: "numeric" },
 };
 
-// NOTE: The options with a key of their own in the range packs (the engine's words, in CLDR's order
+// NOTE: The options with a key of their own in the date packs (the engine's words, in CLDR's order
 // and with CLDR's spaces around the dash): a time zone name, an era, a day period, fractional seconds,
 // an hour cycle with a style, a numbering system and a calendar other than the Gregorian.
 const engineOptions: Record<string, Intl.DateTimeFormatOptions> = {
@@ -416,6 +437,18 @@ const recurrences = (tag: string): Entry[] =>
     })
   );
 
+// NOTE: Every set of options the date packs have patterns for, on a date of one-digit fields after
+// midnight and one of two-digit fields at night.
+const datePatterns = (tag: string): Entry[] =>
+  entries(
+    [instants.night, "2024-03-05T00:05:07Z"].flatMap((instant) =>
+      dateOptions.map((options): [string, () => Sample] => [
+        `${instant} ${JSON.stringify(options)}`,
+        () => yuga.utc(instant).toLocaleString(tag, options ?? undefined),
+      ])
+    )
+  );
+
 const grids: Record<Api, (tag: string) => Entry[]> = {
   format: formats,
   "relative-time": relatives,
@@ -426,6 +459,7 @@ const grids: Record<Api, (tag: string) => Entry[]> = {
   interval: intervalsOf(packOptions),
   "engine-ranges": intervalsOf(engineOptions),
   recurrence: recurrences,
+  "date-patterns": datePatterns,
 };
 
 /**

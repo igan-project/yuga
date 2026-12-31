@@ -881,8 +881,7 @@ describe("plain values in format and toLocaleString", () => {
   });
 
   it("prints ISO 8601 without a template in every calendar, with the addons in any order", () => {
-    // NOTE: Named, TypeScript may not reduce factories of different addons to one.
-    const orders: yugaType.Factory<"plain" | "format" | "chronology">[] = [
+    const orders = [
       core.with(plain, format, chronology),
       core.with(chronology, plain, format),
       core.with(format, chronology).with(plain),
@@ -1109,7 +1108,7 @@ describe("relative time of plain values", () => {
     // NOTE: `eo` has its own words, `de` without its pack has `Intl`'s alone.
     const esperanto = await packed(printed, "eo");
     const german = core.with(localesAddon, plain, relativeTime).locale("de");
-    const factories: (readonly [string, yugaType.Factory<"plain" | "relativeTime">])[] = [
+    const factories = <const>[
       ["en", printed],
       ["en-gb", await packed(printed, "en-gb")],
       ["eo", esperanto],

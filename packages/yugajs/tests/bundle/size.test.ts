@@ -162,24 +162,24 @@ describe("Zone names of calendar files", () => {
   });
 });
 
-describe("Range packs of interval", () => {
+describe("Date packs of interval", () => {
   // NOTE: Each pack is a file of its own with the patterns of the formats the engines write
-  // differently and where the dash is between thin spaces (`t`), the largest is under 1050 B. A pack
+  // differently and where the dash is between thin spaces (`t`), the largest is under 1350 B. A pack
   // over this is a regression or a raise on purpose.
-  const packBudget = 1050;
+  const packBudget = 1350;
 
   it("should have a pack for each language that needs one, none over its budget", () => {
-    const packs = readdirSync(join(output, "locale", "range")).filter((file) =>
+    const packs = readdirSync(join(output, "locale", "date")).filter((file) =>
       file.endsWith(".js")
     );
 
-    expect(packs).toHaveLength(288);
+    expect(packs).toHaveLength(289);
 
-    const sizes = packs.map((file) => [file, sizeOf(`locale/range/${file}`)]);
+    const sizes = packs.map((file) => [file, sizeOf(`locale/date/${file}`)]);
 
     expect(sizes.filter(([, size]) => size! > packBudget)).toEqual([]);
-    // NOTE: All of them, 103 kB: an app pays for the ones it imports.
-    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(103100);
+    // NOTE: All of them, 127 kB: an app pays for the ones it imports.
+    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(126900);
   });
 });
 

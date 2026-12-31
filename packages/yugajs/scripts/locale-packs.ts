@@ -1,5 +1,5 @@
 // NOTE: Makes the per-locale entries, `src/locale/<tag>.ts` (`yugajs/locale/<tag>`): for each tag that
-// has a pack of any kind (`src/locale/<kind>/<tag>.ts`: words, duration, range, recurrence) a module whose
+// has a pack of any kind (`src/locale/<kind>/<tag>.ts`: words, duration, date, recurrence) a module whose
 // default export holds every pack of the tag, `yuga.locale(fr)`. For each kind it holds the first pack of
 // the tag's chain (`fr-CA` has the French packs, `en-KE` the ones of `en-001`), the same lookup the
 // loaders made before packs were imported by the app, and imports only the kinds that have one.
@@ -13,9 +13,9 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { Chain } from "./range-packs/generate.ts";
+import type { Chain } from "./date-packs/generate.ts";
 
-const kinds = ["words", "duration", "range", "recurrence"];
+const kinds = ["words", "duration", "date", "recurrence"];
 const root = new URL("../src/locale/", import.meta.url);
 const cache = new URL("../.cache/locale-packs/", import.meta.url);
 
@@ -60,7 +60,7 @@ const tags = [...new Set(Object.values(packs).flatMap((set) => Array.from(set)))
 );
 // NOTE: `serves` isn't written by hand: each list is one module (`serves/<tag>.ts`, not an entry),
 // the packs of the tag import it, so an app with several of them has it once. Here for the words,
-// duration and recurrence packs, `range-packs.ts` writes the range packs with it. A pack that
+// duration and recurrence packs, `date-packs.ts` writes the date packs with it. A pack that
 // spreads another and serves none has `undefined`, not the other's list.
 const lists = new Map(
   tags.flatMap((tag) => {
@@ -103,7 +103,7 @@ export default serves;
 `
   );
 
-for (const kind of kinds.filter((name) => name !== "range"))
+for (const kind of kinds.filter((name) => name !== "date"))
   for (const tag of packs[kind]!) {
     const file = new URL(`${kind}/${tag}.ts`, root);
     const before = readFileSync(file, "utf8")
@@ -126,7 +126,7 @@ for (const kind of kinds.filter((name) => name !== "range"))
   }
 
 const files: Record<string, string> = {};
-// NOTE: The kinds each entry holds, as bits of `kinds` (`words` 1, `duration` 2, `range` 4, `recurrence` 8).
+// NOTE: The kinds each entry holds, as bits of `kinds` (`words` 1, `duration` 2, `date` 4, `recurrence` 8).
 const masks: Record<string, number> = {};
 
 for (const tag of tags) {
@@ -156,7 +156,7 @@ writeFileSync(
   list,
   `// NOTE: Made by \`scripts/locale-packs.ts\`, do not edit it.
 /**
- * The tags that have a \`yugajs/locale/<tag>\` entry with the kinds of packs each holds (\`tag:mask\`, a hex digit of bits: words 1, duration 2, range 4, recurrence 8), separated by spaces. Read in development only.
+ * The tags that have a \`yugajs/locale/<tag>\` entry with the kinds of packs each holds (\`tag:mask\`, a hex digit of bits: words 1, duration 2, date 4, recurrence 8), separated by spaces. Read in development only.
  */
 export default ${JSON.stringify(tags.map((tag) => `${tag}:${masks[tag]!.toString(16)}`).join(" "))};
 `

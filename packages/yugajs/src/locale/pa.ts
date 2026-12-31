@@ -1,6 +1,6 @@
 import { type yuga } from "yugajs";
 import words from "./words/pa.js";
-import range from "./range/pa.js";
+import date from "./date/pa.js";
 import recurrence from "./recurrence/pa.js";
 
-export default <yuga.LocalePack>{ tag: "pa", packs: [words, range, recurrence] };
+export default <yuga.LocalePack>{ tag: "pa", packs: [words, date, recurrence] };

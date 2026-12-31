@@ -7,7 +7,6 @@ import { format as formatAddon } from "yugajs/addons/format";
 import { cldrText, intlName } from "../locales/intl-name.js";
 import { cached } from "../../shared/formatters.js";
 import { takePacks } from "../../shared/packs.js";
-import { difference, patternText, thinOf } from "./range.js";
 import { utcOffsetOf } from "../../shared/utc-offset.js";
 import { setPlainInterval } from "../../shared/plain-interval.js";
 import { installPlain } from "./plain.js";
@@ -236,7 +235,7 @@ declare module "yugajs" {
        * The engine's own data is CLDR's in Chromium, Firefox and Node.js, and differs in Safari
        * (`"May 15, 2024 at 10:00 AM"` for `"May 15, 2024, 10:00 AM"`, German's missing `Uhr`,
        * Russian's em dash, Czech's and Korean's years, Catalan's `de`) and in older WebKit. A pack
-       * of the language (`import de from "yugajs/locale/range/de"; yuga.define({ locales: { de }
+       * of the language (`import de from "yugajs/locale/date/de"; yuga.define({ locales: { de }
        * })`, or `yuga.locale("de", [de])`) holds CLDR's interval patterns where they differ and
        * writes the range from them, the fields in the engine's own digits and names: the same text
        * in every engine; without one the text is the engine's own, in every locale. Arabic's
@@ -262,9 +261,17 @@ declare module "yugajs" {
         Locale: {
           /**
            * The patterns of `interval.formatRange()` in CLDR's words, from a pack
-           * (`yugajs/locale/range/en`); without it, the engine's own text.
+           * (`yugajs/locale/date/en`); without it, the engine's own text.
            */
           range?: RangeRules;
+          /**
+           * What writes the patterns, the pack's own.
+           */
+          write?: yugaType.DateWriter;
+          /**
+           * The pack's tag, the locale its patterns are of.
+           */
+          tag?: string;
         };
         Factory: ("plain" extends Ids ? yuga.PlainIntervalCalls<Ids> : {}) & {
           /**
@@ -1292,14 +1299,29 @@ class Interval {
     }
 
     try {
-      return write(
-        format,
-        this.start.$e,
-        this.end.$e,
-        factory.locales[this.start.$l]?.range,
-        this.start.$l,
-        options,
-        used
+      const locale = factory.locales[this.start.$l];
+      const { $e: start } = this.start;
+      const { $e: end } = this.end;
+
+      // NOTE: A date pack's text, its patterns and what writes them; without one the engine's own.
+      // Apple's marks and spaces are CLDR's either way.
+      return cldrText(
+        locale?.write && locale.range
+          ? locale.write.range(
+              format,
+              start,
+              end,
+              locale.range,
+              options,
+              used,
+              // NOTE: None for the pack's own locale, under an extension or a private use name too: an
+              // engine without its data takes a parent (Linux's WebKit writes `kk-Arab` as `kk`).
+              locale.tag && locale.tag.toLowerCase() !== this.start.$l.replace(/-[ux]-.*/, "")
+                ? intlName(locale.tag)
+                : undefined
+            )
+          : format.formatRange(start, end),
+        this.start.$l
       );
     } catch {
       // NOTE: ICU can't write the dates of some calendars far from now (Chinese ones past the year
@@ -1328,66 +1350,6 @@ Interval.prototype.or = <
 };
 
 const invalid = "Invalid Interval";
-
-/**
- * What a range formatter resolves to, and where the dash is between thin spaces (by the place the
- * dates differ the most in) with the pack's `t` it was read with.
- */
-const resolvedOf = new WeakMap<
-  Intl.DateTimeFormat,
-  {
-    resolved: Intl.ResolvedDateTimeFormatOptions;
-    t: Parameters<typeof thinOf>[0];
-    thin: ReturnType<typeof thinOf>;
-  }
->();
-
-/**
- * The text of a range: the one a range pack's pattern writes for the format and the dates, CLDR's
- * in every engine, else the engine's own with CLDR's thin spaces around the dash (the pack's `t`,
- * so without a pack there are none). Apple's marks and spaces are CLDR's with or without a pack
- * (`cldrText`).
- */
-const write = (
-  format: Intl.DateTimeFormat,
-  start: number,
-  end: number,
-  patterns: yugaType.RangeRules | undefined,
-  locale: string,
-  options: Intl.DateTimeFormatOptions | undefined,
-  used: Intl.DateTimeFormatOptions | undefined
-): string => {
-  let text = patterns && patternText(format, start, end, patterns, options);
-
-  if (text === undefined) {
-    text = format.formatRange(start, end);
-
-    let own = resolvedOf.get(format);
-    const t = patterns?.["t"];
-
-    // NOTE: perf, what a formatter resolves to is read once (`resolvedOptions` makes an object, the
-    // key and the thin spaces are looked up in a few strings). A formatter has its own options and
-    // its instance's locale, the same ones every time. The pack's `t` is the factory's, a factory
-    // without the pack writes with the same formatter.
-    if (!own || own.t !== t) {
-      const resolved = format.resolvedOptions();
-
-      own = { resolved, t, thin: thinOf(t, resolved, used) };
-      resolvedOf.set(format, own);
-    }
-
-    const { timeZone, calendar } = own.resolved;
-
-    if (
-      own.thin(() =>
-        difference(timeZone, (!used?.calendar && patterns?.["c"]) || calendar, start, end)
-      )
-    )
-      text = text.replaceAll(" – ", "\u2009–\u2009");
-  }
-
-  return cldrText(text, locale);
-};
 
 /**
  * An end in ISO 8601 with its offset (`2024-05-15T10:20:00.000-04:00`), in the ISO calendar
@@ -1712,8 +1674,8 @@ const wire = (rule: object, factory: object): void => {
  */
 export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, __, yuga) => {
-    // NOTE: The factory keeps the range packs it is given (`yuga.locale(tag, packs)`).
-    takePacks(yuga, "range");
+    // NOTE: The factory keeps the date packs it is given (`yuga.locale(tag, packs)`).
+    takePacks(yuga, "date");
     yuga.interval = Object.assign(
       (
         start: yugaType.Readable<Id> | yugaType.IntervalObject<Id>,

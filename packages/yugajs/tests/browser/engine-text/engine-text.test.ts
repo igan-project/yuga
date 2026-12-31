@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { engine, skipped } from "./exceptions.js";
 import { fixtures } from "./fixtures.js";
 import { listed, listedTags } from "./known-differences.js";
-import { apis, load, locales, sample } from "./samples.js";
+import { apis, load, loadPatterns, locales, sample } from "./samples.js";
 
 describe("engine text", () => {
   it("lists only locales it compares", () => {
@@ -25,7 +25,8 @@ describe("engine text", () => {
     describe(`${api}`, () => {
       for (const tag of locales) {
         it.skipIf(skipped(api, tag))(`${tag} is CLDR's text`, async () => {
-          await load(tag);
+          // NOTE: With the date packs' patterns, every other API without them (see `load`).
+          await (api === "date-patterns" ? loadPatterns(tag) : load(tag));
 
           const expected = fixtures[api][tag]!;
           const entries = sample(api, tag);

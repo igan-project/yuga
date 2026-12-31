@@ -1,6 +1,8 @@
 import { yuga as core, type yuga } from "yugajs";
 import { disambiguation, type Disambiguation } from "yugajs/addons/disambiguation";
+import { dayOfYear } from "yugajs/addons/day-of-year";
 import { inputs } from "yugajs/addons/inputs";
+import { isToday } from "yugajs/addons/is-today";
 import { periods } from "yugajs/addons/periods";
 import { expectTypeOf, test } from "vitest";
 
@@ -57,4 +59,16 @@ test("periods refuses too", () => {
   ).toEqualTypeOf<number>();
   // @ts-expect-error may be invalid
   String(all.periods(plain, {}, { zone, disambiguation: "reject" }).year);
+});
+
+// NOTE: A union is called with a signature both members have, so each has to be a subtype of a
+// factory without the other's addons, in what its options take too.
+const withDayOfYear = core.with(disambiguation, dayOfYear);
+const withIsToday = core.with(disambiguation, isToday);
+
+test("a union of two factories with the addon is called", () => {
+  // NOTE: Cast, `?:` would take the one type the other is a subtype of.
+  const either = {} as typeof withDayOfYear | typeof withIsToday;
+
+  expectTypeOf(either()).toExtend<yuga.Yuga>();
 });

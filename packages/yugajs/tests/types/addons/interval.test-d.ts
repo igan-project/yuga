@@ -4,7 +4,7 @@ import { inputs } from "yugajs/addons/inputs";
 import { interval } from "yugajs/addons/interval";
 import { locales } from "yugajs/addons/locales";
 import { recurrence } from "yugajs/addons/recurrence";
-import en from "yugajs/locale/range/en";
+import en from "yugajs/locale/date/en";
 
 const yuga = base.with(interval);
 
@@ -223,12 +223,12 @@ test("addons/interval types, the quarter is a core unit", () => {
   value.length("fortnight");
 });
 
-// A range pack (`yugajs/locale/range/en`) is a partial locale with the text CLDR has for a range, registered
+// A date pack (`yugajs/locale/date/en`) is a partial locale with the text CLDR has for a range, registered
 // under the language's name or loaded by `yuga.locale(tag)`.
-test("addons/interval types, range packs", () => {
+test("addons/interval types, date packs", () => {
   const withLocales = base.with(interval, locales);
 
-  expectTypeOf(en).toEqualTypeOf<yugaType.RangePack>();
+  expectTypeOf(en).toEqualTypeOf<yugaType.DatePack>();
   expectTypeOf(en.range).toEqualTypeOf<yugaType.RangeRules>();
   expectTypeOf(withLocales.define).toBeCallableWith({ locales: { en } });
   expectTypeOf(withLocales.locale("en-GB")).toEqualTypeOf<typeof withLocales>();
