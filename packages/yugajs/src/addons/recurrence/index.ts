@@ -5826,11 +5826,12 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       const floating = local ? undefined : factory.$.zone({});
       const startLine = lines.find(([name]) => name === "DTSTART");
       const utc = (startLine?.[1].trim().slice(-1) ?? "").toLowerCase() === "z";
-      // NOTE: A date (whatever `TZID` it has), and a floating time, have no time zone.
+      // NOTE: A date (whatever `TZID` it has), and a floating time, have no time zone, whatever a
+      // `start` argument of a date rule is in.
+      const floatingTime = !!startLine && startLine[2] === undefined && !utc && !local;
       const plain =
-        start !== undefined
-          ? !!(<Given>start)?.$plain
-          : !!options["allDay"] || (!!startLine && startLine[2] === undefined && !utc && !local);
+        !!options["allDay"] ||
+        (start === undefined ? floatingTime : !!(<Given>start)?.$plain);
       const zone = plain
         ? "UTC"
         : start !== undefined
