@@ -3314,7 +3314,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         inclusive?: boolean,
         options?: { decided?: boolean | undefined }
       ): yugaType.Yuga<Id>[] | yugaType.RecurrenceFindAll<Id> {
-        const dates = this.$map(this.$b(from, to, !!inclusive, !!inclusive));
+        const dates = this.$b(from, to, !!inclusive, !!inclusive);
 
         return options?.decided ? { dates, decided: decided() } : dates;
       }
@@ -3357,7 +3357,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
           return cut && result.length < this.$r.maximumOccurrences;
         });
 
-        return result;
+        return this.$map(result);
       }
 
       all(limit?: number): yugaType.Yuga<Id>[] {

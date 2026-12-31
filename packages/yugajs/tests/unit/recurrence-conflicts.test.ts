@@ -3558,7 +3558,8 @@ describe("conflicts of rules without an end near clock changes", () => {
 const windowsOfRule = (rule: Rule, zone: string | null) =>
   rule.all().map((given) => {
     const text = rule.duration(given);
-    const date = rule.options.allDay && zone ? yuga.tz(String(given), zone) : given;
+    // NOTE: Two date rules compare their dates, as UTC ones do.
+    const date = rule.options.allDay ? yuga.tz(String(given), zone ?? "UTC") : given;
     const own = text === null ? null : yuga.duration(String(text));
     const allDay = rule.options.allDay;
     const end = own
@@ -3650,7 +3651,15 @@ describe("conflicts of rules with overrides", () => {
       for (const result of bothPaths(x, y)) {
         expect(result.decided).toBe(true);
         expect(result.conflict).toBe(first < Infinity);
-        expect(result.at?.valueOf() ?? Infinity).toBe(first);
+        // NOTE: Of two date rules `at` is a date, the windows above are in UTC.
+        const at = result.at?.valueOf();
+        expect(
+          at === undefined
+            ? Infinity
+            : typeof at === "number"
+              ? at
+              : yuga.utc(String(at)).valueOf()
+        ).toBe(first);
       }
     }
   );
