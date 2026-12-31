@@ -84,6 +84,15 @@ declare module "yugajs" {
       | Temporal.PlainDate
       | Temporal.PlainDateTime;
 
+    /**
+     * What `exclude` takes besides a date, added by other addons: the `interval` addon's intervals.
+     */
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the addons' members use it.
+    export interface RecurrenceExclusions<Ids extends string = never> {}
+
+    export type RecurrenceExclusion<Ids extends string = never> =
+      RecurrenceExclusions<Ids>[keyof RecurrenceExclusions<Ids>];
+
     export interface RecurrenceHumanizeOptions {
       /**
        * Add the date of the start (`"starting from January 6, 2025"`), `false` by default.
@@ -438,6 +447,8 @@ declare module "yugajs" {
        * the same as unset). A string without an offset (or any wall-clock value) is read in the
        * start's time zone, not the system's; an instance, `Date`, number or string with an offset
        * keeps its moment.
+       *
+       * A `plainDate` on a rule with a time includes that whole day.
        */
       until?: RecurrenceDate<Ids> | undefined;
       /**
@@ -526,10 +537,14 @@ declare module "yugajs" {
        */
       dates?: readonly RecurrenceDate<Ids>[] | undefined;
       /**
-       * Dates removed from the rule's (at the same moment), RFC 5545's `EXDATE`. Read like `dates`:
-       * a string without an offset is in the start's time zone.
+       * Dates removed from the rule's, RFC 5545's `EXDATE`. Read like `dates`: a string without an
+       * offset is in the start's time zone. A date with a time removes the occurrence at that
+       * moment. A date without one (`"2027-03-16"`, a `plainDate`) removes every occurrence that
+       * starts on that day. With the `interval` addon an interval removes every occurrence that
+       * starts in it, its end excluded; an invalid one makes the rule invalid. In development a
+       * time that is no occurrence, on a day that has one, logs a warning.
        */
-      exclude?: readonly RecurrenceDate<Ids>[] | undefined;
+      exclude?: readonly (RecurrenceDate<Ids> | RecurrenceExclusion<Ids>)[] | undefined;
       /**
        * The occurrences that happen differently: at another time, or with another length (see
        * `RecurrenceOverride`). All of them apply at once to the rule as written, so their order
@@ -635,7 +650,7 @@ declare module "yugajs" {
       readonly byPosition: readonly number[] | null;
       readonly weekStart: RecurrenceWeekday;
       readonly dates: readonly RecurrenceValues<Ids>[K][];
-      readonly exclude: readonly RecurrenceValues<Ids>[K][];
+      readonly exclude: readonly (RecurrenceValues<Ids>[K] | RecurrenceExclusion<Ids>)[];
       readonly overrides: readonly RecurrenceRuleOverride<Ids, K>[];
       readonly includeStart: boolean;
       readonly allDay: boolean;
@@ -2947,17 +2962,16 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: A day of a rule keeps its date in any time zone.
         const marked = wholeDays.has(<object>given);
         const date = instance(
-          <yugaType.Parsable<Id>>(<unknown>(
-            (marked ? (<yugaType.Yuga<Id>>(<unknown>given)).format("YYYY-MM-DD") : given)
-          )),
+          <yugaType.Parsable<Id>>(
+            (<unknown>(marked ? (<yugaType.Yuga<Id>>(<unknown>given)).format("YYYY-MM-DD") : given))
+          ),
           inZone
         );
 
         // NOTE: A date rule's days are its moments, no need to tell them apart.
         if (
           !days &&
-          (marked ||
-            (typeof given === "string" ? dateOnly.test(given) : isPlainDate(<Given>given)))
+          (marked || (typeof given === "string" ? dateOnly.test(given) : isPlainDate(<Given>given)))
         ) {
           const day = date.startOf("day");
 
@@ -3618,10 +3632,9 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         };
         const shift = dayOf(changed.start) - dayOf(start);
         const between = (from: unknown, end: unknown) =>
-          (<{ interval(from: unknown, end: unknown): yugaType.Yuga<Id> }>(<object>factory)).interval(
-            from,
-            end
-          );
+          (<{ interval(from: unknown, end: unknown): yugaType.Yuga<Id> }>(
+            (<object>factory)
+          )).interval(from, end);
         const rest = skipped.map((item) => {
           if (!("end" in item)) {
             if (!shift) return item;
@@ -4193,7 +4206,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       (<{ $plain?: string }>given).$plain === "date" ||
       Object.prototype.toString.call(given) === "[object Temporal.PlainDate]";
 
-    const nextDay = (date: yugaType.Yuga<Id>): yugaType.Yuga<Id> => date.add(<0>1, "d").startOf("day");
+    const nextDay = (date: yugaType.Yuga<Id>): yugaType.Yuga<Id> =>
+      date.add(<0>1, "d").startOf("day");
 
     // NOTE: The moments `[from, to)` whose occurrences the days and intervals of `exclude` skip,
     // sorted and apart, `undefined` for none.
@@ -4364,13 +4378,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         let named = rule.dates.some((own) => own.$e === at);
 
         for (const instance of rule.count === null
-          ? expand(
-              rule,
-              indexAt(rule, from, true),
-              indexAt(rule, to, false) + 1,
-              undefined,
-              from
-            )
+          ? expand(rule, indexAt(rule, from, true), indexAt(rule, to, false) + 1, undefined, from)
           : ruleFrom(recurrence, from)) {
           if (instance.$e >= to || named) break;
           if (instance.$e === at) named = true;
@@ -4418,7 +4426,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       while (at < dates.length && dates[at]!.$e < from) at++;
 
       // NOTE: perf, the pattern is read again from the end of a skipped span, not through it.
-      for (let next: number | undefined = from; next !== undefined; ) {
+      for (let next: number | undefined = from; next !== undefined;) {
         const begin: number = next;
 
         next = undefined;

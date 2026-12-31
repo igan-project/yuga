@@ -201,6 +201,7 @@ type Conflict = yugaType.RecurrenceConflict<Id>;
 interface Recurrence extends Rule {
   $k: "date" | "date-time" | undefined;
   $z(zone: string): Recurrence;
+  $flat(): Recurrence | null;
   $out(date: yugaType.Yuga<Id>): yugaType.Yuga<Id>;
   timeZoneId: string;
   conflicts(other: yugaType.AnyRecurrence): Conflict;
