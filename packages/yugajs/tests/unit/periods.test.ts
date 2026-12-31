@@ -925,10 +925,10 @@ describe("Addon order", () => {
         "2022-01-02 1"
       );
 
-      const read = lib("2022-01-02 1", "YYYY-MM-DD w");
+      const parsed = lib("2022-01-02 1", "YYYY-MM-DD w");
 
-      expect(read.isValid()).toBe(false);
-      expect(Reflect.get(read, "reason")).toBe("unreadable");
+      expect(parsed.isValid()).toBe(false);
+      expect(Reflect.get(parsed, "reason")).toBe("unreadable");
     });
 
     it("should keep the locale's week for a date without its own periods", () => {
