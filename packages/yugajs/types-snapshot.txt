@@ -997,7 +997,7 @@ declare module "yugajs" {
                 Utils: {
                     localeOf: (that: Yuga | Config) => Locale;
                     intlOf?: (name: string) => string;
-                    resolveLocale: (name: string, partial?: Partial<Locale<Ids>>) => [
+                    resolveLocale(name: string, partial?: Partial<Locale<Ids>>): [
                         name: string,
                         locale: Locale
                     ] | undefined;
@@ -2098,7 +2098,9 @@ declare module "yugajs" {
                 i?: string;
             }) => Factory<Ids>;
             definers: {
-                [K in keyof Definitions<Ids>]?: (data: NonNullable<Definitions<Ids>[K]>) => void;
+                [K in keyof Definitions<Ids>]?: {
+                    define(data: NonNullable<Definitions<Ids>[K]>): void;
+                }["define"];
             };
             readonly weekStart: (locale: Locale) => Weekday;
             readonly fromWall: (wall: number[], timeZone: string | undefined) => number;
@@ -2532,7 +2534,9 @@ declare namespace yuga {
     export type Sure<Ids extends string> = "disambiguation" extends keyof Options<Ids> ? {
         disambiguation?: "compatible" | "earlier" | "later" | undefined;
     } : object;
-    export type Options<Ids extends string = never> = Omit<Config, "parsable" | "chronology" | "locale" | "format" | "strict"> & Kinds<Ids, "Options">;
+    export type Options<Ids extends string = never> = Omit<Config, "parsable" | "chronology" | "locale" | "format" | "strict"> & Kinds<Ids, "Options"> & ("disambiguation" extends Ids ? object : {
+        disambiguation?: undefined;
+    });
     export interface Definitions<Ids extends string = never, W extends number = number, Y extends number = number> {
     }
     export interface FactoryMembers<Ids extends string = never> {
