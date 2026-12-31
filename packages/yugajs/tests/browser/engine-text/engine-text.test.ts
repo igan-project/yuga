@@ -24,7 +24,7 @@ describe("engine text", () => {
   for (const api of apis) {
     describe(`${api}`, () => {
       for (const tag of locales) {
-        it.skipIf(skipped(api, tag))(`${tag} is CLDR's text`, async () => {
+        it.skipIf(skipped(api, tag))(`${tag} is CLDR's text`, async ({ task }) => {
           // NOTE: With the date packs' patterns, every other API without them (see `load`).
           await (api === "date-patterns" ? loadPatterns(tag) : load(tag));
 
@@ -40,6 +40,16 @@ describe("engine text", () => {
           const differing = listed(engine, api, tag);
           const fixed = Object.keys(differing).filter((label) => actual[label] === cldr[label]);
           const gone = Object.keys(differing).filter((label) => !(label in cldr));
+
+          // NOTE: Temporary, for `dump-reporter.ts`: every text that isn't CLDR's, listed or not.
+          Object.assign(task.meta, {
+            engineText: {
+              api,
+              tag,
+              listed: differing,
+              differs: Object.fromEntries(entries.filter(([label, text]) => text !== cldr[label])),
+            },
+          });
 
           expect(fixed, "fixed, remove this entry").toEqual([]);
           expect(gone, "not a sample of the grid, remove this entry").toEqual([]);

@@ -368,6 +368,19 @@ jobs:
                   - packages/yugajs/.vitest-reports/browser-webkit-macos.json
       - passed:
           job: test-browser-webkit-macos
+      # NOTE: Temporary, the engine texts of the CI's macOS.
+      - run:
+          name: Print Engine Texts (temporary) 🔤
+          when: always
+          working_directory: packages/yugajs
+          command: |
+            mkdir -p engine-text-dump
+            sw_vers | tee engine-text-dump/sw_vers.txt
+            pnpm vitest run --config vitest.engines.config.ts --project="engines (webkit)" \
+              --reporter=dot --reporter=./tests/browser/engine-text/dump-reporter.ts || true
+      - store_artifacts:
+          path: packages/yugajs/engine-text-dump
+          destination: engine-text-dump
 
   # NOTE: The tests' report and the size map, published by `deploy-reports` as soon as they're ready.
   # The benchmarks join the page later (`benchmarks`, `benchmarks-report`, `deploy-benchmarks`), the
