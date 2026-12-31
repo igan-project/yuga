@@ -545,16 +545,14 @@ declare module "yugajs" {
        */
       includeStart?: boolean | undefined;
       /**
-       * The dates are all-day ones (RFC 5545's `VALUE=DATE`): each one is its start of day (later
-       * where the time zone skips midnight), and `toString` writes them without a time. Set when
-       * the text has `VALUE=DATE`. An all-day rule has no times: `byHour`, `byMinute` and
-       * `bySecond` are ignored (RFC 5545 3.3.10), and with `hourly`, `minutely` or `secondly` the
-       * rule is invalid.
+       * The rule is of dates (RFC 5545's `VALUE=DATE`): its occurrences are `plainDate` values, the
+       * date each given date shows in its own time zone, which is then dropped. A `plainDate` start
+       * makes such a rule without it, and set when the text has `VALUE=DATE`. A date rule has no
+       * times: `byHour`, `byMinute` and `bySecond` are ignored (RFC 5545 3.3.10), and with
+       * `hourly`, `minutely` or `secondly` the rule is invalid.
        *
-       * NOTE: RFC 5545 (3.2.19) has no `TZID` on a date: `toString` writes the time zone of the
-       * days as the experimental line `X-YUGA-TZID:…` (UTC too, a date has no `Z`, so they aren't
-       * read in the system's zone), and reads it back. `DTSTART;VALUE=DATE;TZID=…` is read
-       * leniently, strictly it is invalid.
+       * NOTE: `DTSTART;VALUE=DATE;TZID=…` (and the `X-YUGA-TZID` line older text of yuga has) is
+       * read leniently and the zone left out, strictly a `TZID` there is invalid.
        */
       allDay?: boolean | undefined;
       /**
@@ -599,8 +597,8 @@ declare module "yugajs" {
        * fixed length, also as a unit), parts of opposite signs (`{ days: 2, hours: -1 }`, no
        * borrowing between days and time), a negative or invalid duration, any other object (a date,
        * an instance) and one longer than the dates' range (8.64e15 milliseconds). With the interval
-       * addon, `intervals()` reads the occurrences as `Interval`s of this duration (an all-day rule
-       * without one has days).
+       * addon, `intervals()` of a rule with a time zone reads the occurrences as `Interval`s of this
+       * duration.
        */
       duration?: RecurrenceDurationInput<Ids> | null | undefined;
     }
@@ -988,8 +986,9 @@ declare module "yugajs" {
       ): yuga.Recurrence.Unchecked<Ids, K>;
       /**
        * The same rule in another time zone: the same moments (`start.tz(zone)`), so a 09:00 rule in
-       * New York is a 15:00 rule in Paris. An all-day rule keeps its dates. Later occurrences and
-       * by-parts follow the new zone's clock changes.
+       * New York is a 15:00 rule in Paris. Later occurrences and by-parts follow the new zone's
+       * clock changes. A rule of date-times gives a rule in the zone at the same clock times, a rule
+       * of dates is returned as it is.
        *
        * An `exclude` date or the date of an override stays on its occurrence, which is then
        * cancelled, moved or resized in the new zone too. A moved start and the dates of `dates`
@@ -1069,11 +1068,10 @@ declare module "yugajs" {
       /**
        * The iCalendar lines (`DTSTART`, `RRULE`, `RDATE`, `EXDATE` and `DURATION`, as `PT1H30M`,
        * and `X-YUGA-INCLUDE-START:TRUE` with `includeStart`), which `yuga.recurrence` reads back. A
-       * time zone is a `TZID` (none for the system's, `Z` for UTC, but `TZID=UTC` for all-day
-       * dates, which have no `Z`). A fixed offset is `TZID=+03:00`, which RFC 5545 has no zone for:
-       * `yuga.recurrence` reads it back, other readers may not. With a default zone set, a rule in
-       * the system's zone has `X-YUGA-LOCAL:TRUE`, so its floating times aren't read in the default
-       * zone. `"Invalid Recurrence"` for an invalid rule.
+       * time zone is a `TZID` (none for the system's, `Z` for UTC), a rule without one is written as
+       * `VALUE=DATE` or floating times, as it is. A fixed offset is `TZID=+03:00`, which RFC 5545 has no zone for:
+       * `yuga.recurrence` reads it back, other readers may not. A rule in the system's zone has
+       * `X-YUGA-LOCAL:TRUE`, so it isn't read back as a rule of date-times. `"Invalid Recurrence"` for an invalid rule.
        *
        * The second time of a repeated hour is written in UTC (`Z`) in `RDATE`, `EXDATE` and
        * periods. A start there, and an `until` of a rule with floating times, read back as the

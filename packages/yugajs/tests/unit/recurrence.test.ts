@@ -11316,7 +11316,7 @@ describe("Rules without a time zone, their kinds", () => {
       "RDATE:20240601T100000",
       "EXDATE:20240511T093000"
     ),
-  ])("writes floating text as it was read", (text) => {
+  ])("writes floating text as it was read (case %#)", (text) => {
     expect(yuga.recurrence(text).toString()).toBe(text.replaceAll("\r\n", "\n"));
   });
 
