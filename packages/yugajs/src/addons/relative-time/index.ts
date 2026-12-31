@@ -5,6 +5,7 @@ import {
   configureWords,
   defaultThresholds,
   relativeWords,
+  unitWords,
   wordsOptions,
   type RelativeTimeConfig,
   type RelativeTimeOptions,
@@ -119,19 +120,23 @@ const wordsOf = (
     (<{ $kind?: string }>(<object>to)).$kind === "date";
   const days = ms / 864e5;
 
-  if (
-    isDate &&
-    Math.abs(days) <= 1 &&
-    !(settings ? settings.withoutSuffix : withoutSuffix) &&
-    (settings?.numeric ?? options.numeric) !== "always"
-  ) {
-    const of = <yuga.Locale & { relativeWords?: yuga.RelativeWords }>(locale ?? en);
-    const name = intlNameOf(intlTag(of));
+  if (isDate && Math.abs(days) <= 1) {
+    const plain = settings ? settings.withoutSuffix : <boolean | undefined>withoutSuffix;
+    const numeric = settings?.numeric ?? options.numeric;
 
-    return (
-      of.relativeWords?.day?.named?.[<"0">`${days}`] ??
-      dayWord(rtfOf(name, true).format(days, "day"), name, days < 0)
-    );
+    // NOTE: An explicit `numeric` wins over the words, on the same day "auto" asks for them.
+    if (!plain && (!numeric || (!days && numeric === "auto"))) {
+      const of = <yuga.Locale & { relativeWords?: yuga.RelativeWords }>(locale ?? en);
+      const name = intlNameOf(intlTag(of));
+
+      return (
+        of.relativeWords?.day?.named?.[<"0">`${days}`] ??
+        dayWord(rtfOf(name, true).format(days, "day"), name, days < 0)
+      );
+    }
+
+    // NOTE: The same day is a count of 0 days ("in 0 days", as `Intl` writes it), never "a day".
+    if (!days) return unitWords("dd", 0, true, locale, plain, numeric);
   }
 
   // NOTE: A date counts in days and longer, by the thresholds installed too.

@@ -930,9 +930,30 @@ describe("relative time of plain values", () => {
     ).toEqual(["tomorrow", "today", "yesterday", "in 3 days", "in a year"]);
     expect(day.to("2024-05-06")).toBe("tomorrow");
     expect(day.from("2024-05-04", true)).toBe("a day");
-    expect(day.from("2024-05-05", { withoutSuffix: true })).toBe("a day");
     expect(day.from("2024-05-04", { numeric: "always" })).toBe("in 1 day");
     expect(day.from("nope")).toBe("Invalid Date");
+  });
+
+  it("never says a day for the same day", async () => {
+    const same = "2024-05-05";
+    const always = core.with(plain, [relativeTime, { numeric: "always" }]);
+
+    expect(day.from(same)).toBe("today");
+    expect(day.to(same)).toBe("today");
+    expect(day.from(same, { numeric: "auto" })).toBe("today");
+    expect(day.from(same, true)).toBe("0 days");
+    expect(day.from(same, { withoutSuffix: true })).toBe("0 days");
+    expect(day.from(same, { numeric: "always" })).toBe("in 0 days");
+    expect(day.to(same, { numeric: "always" })).toBe("in 0 days");
+    expect(always.plainDate(same).or(null)!.from(same)).toBe("in 0 days");
+
+    for (const tag of ["de", "he", "ja"]) {
+      const value = (await packed(printed, tag)).plainDate(same).or(null)!;
+      const count = new Intl.RelativeTimeFormat(tag).format(0, "day");
+
+      expect([tag, value.from(same, { numeric: "always" })]).toEqual([tag, count]);
+      expect([tag, value.from(same, true)]).toEqual([tag, expect.stringContaining("0")]);
+    }
   });
 
   it("uses the installed thresholds, without the ones shorter than a day", () => {
