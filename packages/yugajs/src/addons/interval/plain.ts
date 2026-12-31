@@ -235,6 +235,9 @@ export const installPlain = (yuga: object): void => {
           delete settings[name];
         }
         if (this.$d) delete settings["timeStyle"];
+        // NOTE: The longer ones name the time zone.
+        else if (/^(long|full)$/.test(<string>settings["timeStyle"]))
+          settings["timeStyle"] = "medium";
         // NOTE: Without any left it is the default, not `Intl`'s numbers.
         if (!Object.keys(settings).length) settings = undefined;
       }
@@ -291,8 +294,9 @@ export const installPlain = (yuga: object): void => {
     // NOTE: A date without a time: a duration with one is invalid.
     const duration = factory.duration(span ?? NaN);
     const amount = date && hasTime(duration) ? factory.duration(NaN) : duration;
+    // NOTE: The `last` of an interval of date-times, or of an empty one, is null.
     const to =
-      last !== undefined
+      (last ?? null) !== null
         ? date
           ? read(last).add(factory.duration({ d: 1 }))
           : read(null)
