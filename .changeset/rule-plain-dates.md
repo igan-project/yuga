@@ -5,7 +5,11 @@
 **Breaking:** an all-day recurrence rule gives dates (`plainDate`), and a rule can repeat at a floating time (`plainDateTime`). Before, both were instances in a time zone, so converting an all-day occurrence to another zone could move it to the day before.
 
 ```ts
-const birthday = yuga.recurrence({ frequency: "yearly", start: yuga.tz("2024-05-10", "Asia/Jerusalem"), allDay: true });
+const birthday = yuga.recurrence({
+  frequency: "yearly",
+  start: yuga.tz("2024-05-10", "Asia/Jerusalem"),
+  allDay: true,
+});
 
 // Before: an instance, 2025-05-09 17:00 in New York
 // After: the date 2025-05-10, the same everywhere
