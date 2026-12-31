@@ -2289,6 +2289,7 @@ type Compiled = {
     maximumCandidates: number;
     maximumOccurrences: number;
     startInstance: yuga.Yuga<Id$1>;
+    skipped: boolean;
     dates: readonly yuga.Yuga<Id$1>[];
     exclude: Set<number>;
     targets?: Map<number, yuga.RecurrenceRuleOverride<Id$1>> | undefined;
