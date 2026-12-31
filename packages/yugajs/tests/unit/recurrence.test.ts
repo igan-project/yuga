@@ -177,10 +177,10 @@ type Rule = Extract<
   { readonly kind: "zoned" }
 >;
 
-// NOTE: A rule without a zone gives plain values, which have no `format`: their clock in UTC.
+// NOTE: A rule without a zone gives plain values, which are no moments: their clock in UTC.
 type Value = { toString(): string };
 const inUtc = (date: Value) =>
-  <core.Yuga<"format">>("format" in date ? date : yuga.utc(String(date)));
+  <core.Yuga<"format">>("toISOString" in date ? date : yuga.utc(String(date)));
 const fmt = (date: Value, pattern: string) => inUtc(date).format(pattern);
 const paris = (input: string) => yuga.tz(input, "Europe/Paris");
 const iso = (list: readonly core.Yuga<"format">[]) =>
@@ -640,7 +640,7 @@ describe("Parsing", () => {
     expect(yuga.recurrence(untilRule("20240103")).all()).toHaveLength(3);
   });
 
-  it("should read VALUE=DATE as the start of the day", () => {
+  it("should read VALUE=DATE as a date", () => {
     const rule = yuga.recurrence(
       "DTSTART;VALUE=DATE:20240101\nRRULE:FREQ=DAILY;UNTIL=20240104\nRDATE;VALUE=DATE:20240110\nEXDATE;VALUE=DATE:20240102"
     );
@@ -1914,7 +1914,7 @@ describe("Time zones and all-day rules", () => {
     ).toEqual(["2024-09-08 00:00", "2025-09-08 00:00", "2026-09-08 00:00"]);
   });
 
-  it("should put the dates of an all-day rule at their start of day", () => {
+  it("should give the dates of an all-day rule as written", () => {
     const rule = yuga.recurrence(
       {
         frequency: "daily",
