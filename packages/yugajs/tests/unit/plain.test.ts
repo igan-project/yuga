@@ -1,4 +1,4 @@
-// cspell:ignore Kiritimati söndag Nhật tháng ONEDAY гараг
+// cspell:ignore Kiritimati söndag Nhật tháng ONEDAY гараг tagoj
 import { bounds } from "@/addons/bounds/index.js";
 import { chronology } from "@/addons/chronology/index.js";
 import {
