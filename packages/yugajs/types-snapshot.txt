@@ -1546,20 +1546,32 @@ declare module "yugajs" {
         export interface PlainMinMax<Ids extends string> {
             min(...values: PlainDate<Ids>[]): PlainDate<Ids> | null;
             min(...values: PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+            min(...values: PlainDate.Unchecked<Ids>[]): PlainDate.Unchecked<Ids> | null;
+            min(...values: PlainDateTime.Unchecked<Ids>[]): PlainDateTime.Unchecked<Ids> | null;
             min(values: readonly PlainDate<Ids>[]): PlainDate<Ids> | null;
             min(values: readonly PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+            min(values: readonly PlainDate.Unchecked<Ids>[]): PlainDate.Unchecked<Ids> | null;
+            min(values: readonly PlainDateTime.Unchecked<Ids>[]): PlainDateTime.Unchecked<Ids> | null;
             max(...values: PlainDate<Ids>[]): PlainDate<Ids> | null;
             max(...values: PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+            max(...values: PlainDate.Unchecked<Ids>[]): PlainDate.Unchecked<Ids> | null;
+            max(...values: PlainDateTime.Unchecked<Ids>[]): PlainDateTime.Unchecked<Ids> | null;
             max(values: readonly PlainDate<Ids>[]): PlainDate<Ids> | null;
             max(values: readonly PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+            max(values: readonly PlainDate.Unchecked<Ids>[]): PlainDate.Unchecked<Ids> | null;
+            max(values: readonly PlainDateTime.Unchecked<Ids>[]): PlainDateTime.Unchecked<Ids> | null;
             median(...values: PlainDate<Ids>[]): PlainDate<Ids> | null;
             median(...values: PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+            median(...values: PlainDate.Unchecked<Ids>[]): PlainDate.Unchecked<Ids> | null;
+            median(...values: PlainDateTime.Unchecked<Ids>[]): PlainDateTime.Unchecked<Ids> | null;
             median(values: readonly PlainDate<Ids>[]): PlainDate<Ids> | null;
             median(values: readonly PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+            median(values: readonly PlainDate.Unchecked<Ids>[]): PlainDate.Unchecked<Ids> | null;
+            median(values: readonly PlainDateTime.Unchecked<Ids>[]): PlainDateTime.Unchecked<Ids> | null;
         }
         export interface PlainPreciseDiff<Ids extends string> {
-            preciseDiff(a: PlainDate<Ids>, b: PlainDateInput<Ids>): string;
-            preciseDiff(a: PlainDateTime<Ids>, b: PlainDateTimeInput<Ids>): string;
+            preciseDiff(a: PlainDate<Ids> | PlainDate.Unchecked<Ids>, b: PlainDateInput<Ids> | PlainDate.Unchecked<Ids>): string;
+            preciseDiff(a: PlainDateTime<Ids> | PlainDateTime.Unchecked<Ids>, b: PlainDateTimeInput<Ids> | PlainDateTime.Unchecked<Ids>): string;
         }
         export interface PlainFormats<Ids extends string> {
             plainDate(text: string, format: string | readonly string[], locale?: string, strict?: boolean): PlainDate.Unchecked<Ids>;
