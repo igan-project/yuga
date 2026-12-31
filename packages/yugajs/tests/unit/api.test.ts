@@ -1834,6 +1834,11 @@ describe("values that may be invalid", () => {
           built.recurrence("DTSTART;TZID=No/Zone:20240101T000000\nRRULE:FREQ=DAILY"),
         "unknown-calendar": () => built.recurrence("FREQ=DAILY", <never>badCalendar()),
         "out-of-range": () => built.recurrence("FREQ=DAILY", <never>notANumber()),
+        "end-before-start": () =>
+          built.recurrence(
+            { frequency: "daily", exclude: ["2024-03-05/2024-03-01"] },
+            <never>date()
+          ),
         "skipped-time": () => built.recurrence("FREQ=DAILY", <never>dates["skipped-time"]()),
         "repeated-time": () => built.recurrence("FREQ=DAILY", <never>dates["repeated-time"]()),
       },

@@ -11746,6 +11746,18 @@ describe("exclusions of whole days and intervals", () => {
   const start = zoned("2027-03-09 10:00");
   const lines = "DTSTART;TZID=America/New_York:20270309T100000\nRRULE:FREQ=WEEKLY;COUNT=3\n";
 
+  it("should refuse a range that ends before it starts, as text and as an interval", () => {
+    const first = ranged.utc("2027-03-14T10:00").or(null)!;
+    const reversed = ranged.interval("2027-03-18", "2027-03-16");
+
+    for (const exclude of [["2027-03-18/2027-03-16"], [<never>(<object>reversed)]]) {
+      const rule = ranged.recurrence({ frequency: "daily", count: 5, exclude }, first);
+
+      expect(rule.isValid()).toBe(false);
+      expect((<yugaType.Recurrence.Invalid>rule).reason).toBe("end-before-start");
+    }
+  });
+
   it("a date without a time skips the day", () => {
     for (const day of ["2027-03-16", <never>ranged.plainDate("2027-03-16")]) {
       const rule = ruleOf({ ...thrice, exclude: [day] }, start);

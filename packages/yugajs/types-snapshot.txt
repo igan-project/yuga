@@ -1803,7 +1803,7 @@ declare module "yugajs" {
             "date-time": "DateTimeRecurrence";
         }
         export namespace Recurrence {
-            export type Reason = yuga$1.Yuga.Reason;
+            export type Reason = yuga$1.Yuga.Reason | "end-before-start";
             export interface Invalid extends yuga$1.InvalidValue<yuga.Recurrence, Reason> {
                 readonly kind?: undefined;
             }

@@ -1280,10 +1280,10 @@ declare module "yugajs" {
       /**
        * Why a rule is invalid: a time zone `Temporal` doesn't know (a `TZID` such as Outlook's
        * `"Pacific Standard Time"` without `yugajs/zones/windows`, the start's time zone), a start
-       * or `until` outside the years 0 to 9999, an invalid start's or `until`'s own reason, or text
-       * or an option that can't be read.
+       * or `until` outside the years 0 to 9999, an invalid start's or `until`'s own reason, a range
+       * in `exclude` that ends before it starts, or text or an option that can't be read.
        */
-      export type Reason = yugaType.Yuga.Reason;
+      export type Reason = yugaType.Yuga.Reason | "end-before-start";
 
       /**
        * A rule that can't be used until it's checked: `yuga.recurrence(text)` gives a `Recurrence |
@@ -2969,8 +2969,11 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         if (text ? intervalText.test(given) : typeof given === "object" && "end" in given) {
           const span = <{ isValid?(): boolean; reason: yugaType.Recurrence.Reason }>(<object>given);
 
-          if (text) boundsOf(given, zone).forEach(readable);
-          else if (!span.isValid!()) fail(span.reason);
+          if (text) {
+            const [from, to] = boundsOf(given, zone).map(readable);
+
+            if (to! < from!) fail("end-before-start");
+          } else if (!span.isValid!()) fail(span.reason);
 
           spans.push(<Skipped>(<object>given));
           continue;
