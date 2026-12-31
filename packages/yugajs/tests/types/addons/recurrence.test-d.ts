@@ -659,3 +659,14 @@ test("addons/recurrence types, the kind of a rule narrows it", () => {
     expectTypeOf(read.next()!.offsetName).toBeFunction();
   }
 });
+
+test("exclude takes intervals only with the interval addon", () => {
+  const without = base.with(recurrence);
+  const ranged = base.with(recurrence, interval);
+  const holiday = ranged.interval("2027-05-01", "2027-05-06");
+
+  ranged.recurrence({ frequency: "daily", exclude: ["2027-05-10", holiday] });
+  // @ts-expect-error: no interval without its addon.
+  without.recurrence({ frequency: "daily", exclude: [holiday] });
+  expectTypeOf(ranged.recurrence("FREQ=DAILY")).toExtend<yugaType.AnyRecurrence | null>();
+});
