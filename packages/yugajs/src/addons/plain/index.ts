@@ -595,7 +595,7 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         constructor(instance: yuga.Yuga) {
           // NOTE: A date is kept at midnight.
           this.$u = <Dated>(
-            (isDate && instance.$v && instance.$e % 864e5
+            (isDate && instance.$v && (instance.$e % 864e5 || instance.$n)
               ? at(Math.floor(instance.$e / 864e5) * 864e5, instance, 0)
               : instance)
           );
