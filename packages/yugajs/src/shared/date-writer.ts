@@ -8,8 +8,6 @@ import { thinOf } from "./thin-space.js";
  * What a range formatter resolves to, and where the dash is between thin spaces (by the place the
  * dates differ the most in) with the pack's `t` it was read with.
  */
-const supported = (tag: string): boolean => Intl.DateTimeFormat.supportedLocalesOf(tag).length > 0;
-
 const extension = /-u-.*/i;
 
 /**
@@ -28,7 +26,8 @@ const resolvedOf = new WeakMap<
 
 /**
  * Whether the pack's range patterns are right for the formatter's locale: the pack's own, or a
- * region of it where the engine writes the same range as for the pack's. A pack given to another
+ * region of it where the engine writes the same range as for the pack's (no `tag` for an instance
+ * of the pack's own locale, under whichever name the engine takes it). A pack given to another
  * region (`en`'s for `en-GB`) then never changes what's right there.
  */
 const holds = (
@@ -42,7 +41,7 @@ const holds = (
 
   const { locale, timeZone } = format.resolvedOptions();
 
-  if (plain(locale) === plain(tag) || !supported(tag)) return true;
+  if (plain(locale) === plain(tag)) return true;
 
   // NOTE: The pack's own locale with its own calendar and digits, the options and extension asked for.
   const own = tag.replace(extension, "") + (extension.exec(locale)?.[0] ?? "");
@@ -165,17 +164,15 @@ const dateText = (
       () => new Intl.DateTimeFormat(locales, settings)
     );
     const time = date.valueOf();
-    const own = tag ?? locales;
+    const own = tag ?? locales.replace(extension, "");
 
-    // NOTE: perf, the pack's own locale with the date's and the options' defaults is the formatter
-    // the patterns were made from, nothing to compare. An engine without data of the pack's locale
-    // was asked for its parent.
+    // NOTE: perf, the pack's own locale with the date's and the options' defaults is what the
+    // patterns were made from, nothing to compare.
     if (
-      (locales.toLowerCase() !== own.toLowerCase() ||
-        calendar !== "iso8601" ||
-        options?.calendar !== undefined ||
-        options?.numberingSystem !== undefined) &&
-      supported(own)
+      locales.toLowerCase() !== own.toLowerCase() ||
+      calendar !== "iso8601" ||
+      options?.calendar !== undefined ||
+      options?.numberingSystem !== undefined
     ) {
       const { calendar: _, numberingSystem: __, ...rest } = settings;
       const reference = cached(

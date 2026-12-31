@@ -19,10 +19,10 @@
 //   CLDR's, and Apple's numbers, which no pattern writes.
 // - `hi`, `ur` and their regions (macOS): Apple writes one day period (`रात`) for CLDR's am and pm.
 // - `gd`: no date patterns, Node.js 26.13 aborts in its `formatToParts`, so none could be checked.
-// - `zh-Hant-*`, `zh-TW-u-nu-latn`, `yue-*`: a region or a numbering system without a pack of its own
-//   takes the language's, whose patterns don't have this region's day period and time zone name; where
-//   it has a pack (`zh-Hant-MY`, `yue-Hant-CN`), the engine's data differs where the pack was not
-//   checked (the generator asks a set of options under one tag).
+// - `zh-Hant-*`, `yue-*`: a region without a pack of its own takes the language's only where the
+//   engine writes it as that language's, its own text otherwise; where it has a pack (`zh-Hant-MY`,
+//   `yue-Hant-CN`), the engine's data differs where the pack was not checked (the generator asks a
+//   set of options under one tag).
 // - `th` (Firefox, `00:05` for `0:05`): no entry for a time after a day and a month. Before 1582
 //   Node.js writes the Buddhist calendar's dates by the Julian calendar, Firefox by the Gregorian, so
 //   the generator's check of those entries failed and dropped them.

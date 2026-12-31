@@ -2544,16 +2544,6 @@
       "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"weekday\":\"short\"}": "2024年3月5日 週二",
       "2024-03-05T00:05:07Z {\"weekday\":\"short\",\"month\":\"short\",\"day\":\"numeric\"}": "3月5日 週二",
       "2024-03-05T00:05:07Z {\"weekday\":\"long\",\"month\":\"long\",\"day\":\"numeric\"}": "3月5日 星期二"
-    },
-    "zh-TW-u-nu-latn": {
-      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"long\",\"weekday\":\"long\"}": "2027年12月31日 星期五",
-      "2027-12-31T23:05:09Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"weekday\":\"short\"}": "2027年12月31日 週五",
-      "2027-12-31T23:05:09Z {\"weekday\":\"short\",\"month\":\"short\",\"day\":\"numeric\"}": "12月31日 週五",
-      "2027-12-31T23:05:09Z {\"weekday\":\"long\",\"month\":\"long\",\"day\":\"numeric\"}": "12月31日 星期五",
-      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"long\",\"weekday\":\"long\"}": "2024年3月5日 星期二",
-      "2024-03-05T00:05:07Z {\"year\":\"numeric\",\"day\":\"numeric\",\"month\":\"short\",\"weekday\":\"short\"}": "2024年3月5日 週二",
-      "2024-03-05T00:05:07Z {\"weekday\":\"short\",\"month\":\"short\",\"day\":\"numeric\"}": "3月5日 週二",
-      "2024-03-05T00:05:07Z {\"weekday\":\"long\",\"month\":\"long\",\"day\":\"numeric\"}": "3月5日 星期二"
     }
   }
 }

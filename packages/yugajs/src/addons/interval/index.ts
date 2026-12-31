@@ -1271,7 +1271,10 @@ class Interval {
               locale.range,
               options,
               used,
-              locale.tag && intlName(locale.tag)
+              // NOTE: None for the pack's own locale, an engine without its data takes a parent.
+              locale.tag && locale.tag.toLowerCase() !== this.start.$l
+                ? intlName(locale.tag)
+                : undefined
             )
           : format.formatRange(start, end),
         this.start.$l
