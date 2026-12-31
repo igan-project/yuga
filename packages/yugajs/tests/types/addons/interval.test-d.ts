@@ -182,6 +182,7 @@ test("addons/interval types, rules read their occurrences as intervals with recu
       | "format"
       | "locales"
       | "setters"
+      | "plain"
     >[]
   >();
   // @ts-expect-error -- the recurrence addon alone has no `intervals`.

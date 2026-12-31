@@ -31,9 +31,20 @@ interface IntervalReader<Ids extends string> {
   };
 }
 
+// NOTE: Text reads as a zoned rule, a test of a rule without a zone says so.
 interface RecurrenceReader<Ids extends string> {
   recurrence: {
-    (text: string, start?: yuga.Parsable<Ids>, strict?: boolean): yuga.Recurrence<Ids>;
+    (text: string, start?: yuga.Parsable<Ids>, strict?: boolean): yuga.Recurrence<Ids, "zoned">;
+    <
+      M extends number = yuga.RecurrenceMonth,
+      H extends number = yuga.RecurrenceHour,
+      I extends number = yuga.RecurrenceSixty,
+      S extends number = yuga.RecurrenceSixty,
+    >(
+      options: yuga.RecurrenceOptions<M, H, I, S, Ids> & { allDay: true },
+      start?: yuga.RecurrenceDate<Ids>,
+      strict?: boolean
+    ): yuga.Recurrence<Ids, "date">;
     <
       M extends number = yuga.RecurrenceMonth,
       H extends number = yuga.RecurrenceHour,
@@ -43,7 +54,7 @@ interface RecurrenceReader<Ids extends string> {
       options: yuga.RecurrenceOptions<M, H, I, S, Ids>,
       start?: yuga.Parsable<Ids>,
       strict?: boolean
-    ): yuga.Recurrence<Ids>;
+    ): yuga.Recurrence<Ids, "zoned">;
   };
 }
 

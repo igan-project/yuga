@@ -175,7 +175,7 @@ declare module "yugajs" {
           ): Source<yuga.Yuga.Unchecked<Ids>, yuga.Yuga.Unchecked<Ids>>;
         };
         // oxlint-disable-next-line typescript/no-empty-object-type
-        Recurrence: "recurrence" extends Ids
+        ZonedRecurrence: "recurrence" extends Ids
           ? {
               /**
                * A source that emits each future occurrence of the rule when it arrives, like a cron
@@ -188,6 +188,26 @@ declare module "yugajs" {
                * `null`. Its `current` is `null` until the first occurrence.
                */
               observe(options?: ObserveOptions): Source<yuga.Yuga<Ids>>;
+            }
+          : {};
+        // oxlint-disable-next-line typescript/no-empty-object-type
+        DateRecurrence: "recurrence" extends Ids
+          ? {
+              /**
+               * As a zoned rule's `observe`, with dates: each arrives at the start of the day in
+               * the default time zone.
+               */
+              observe(options?: ObserveOptions): Source<yuga.PlainDate<Ids>>;
+            }
+          : {};
+        // oxlint-disable-next-line typescript/no-empty-object-type
+        DateTimeRecurrence: "recurrence" extends Ids
+          ? {
+              /**
+               * As a zoned rule's `observe`, with date-times: each arrives at that clock time in
+               * the default time zone.
+               */
+              observe(options?: ObserveOptions): Source<yuga.PlainDateTime<Ids>>;
             }
           : {};
         Yuga: {
@@ -481,18 +501,29 @@ const makeSource = <T>(
 /**
  * `rule.observe()`, added to the `Recurrence` prototype.
  */
-const observe = function (this: yugaType.Recurrence, options?: yugaType.ObserveOptions) {
+const observe = function (
+  this: yugaType.Recurrence<never, "zoned"> & {
+    $k?: string;
+    $ms: (occurrence: yugaType.Yuga) => number;
+  },
+  options?: yugaType.ObserveOptions
+) {
   const signal = options?.signal;
 
   const source = makeSource<yugaType.Yuga>(
     () => {
-      const occurrence = this.next(Date.now());
+      let occurrence = this.next(Date.now());
+
+      // NOTE: A clock time without a zone that a time change repeats has happened already.
+      while (occurrence && this.$k && this.$ms(occurrence) <= Date.now()) {
+        occurrence = this.next(occurrence);
+      }
 
       // NOTE: `make` gives the latest occurrence at or before the time it is asked: after several
       // passed with nobody listening, that is the one `current` should hold, not the first missed.
       return (
         occurrence && {
-          at: occurrence.valueOf(),
+          at: this.$ms(occurrence),
           make: () => this.previous(Date.now(), true) as yugaType.Yuga,
         }
       );

@@ -14,11 +14,19 @@ const yuga = base.with(duration, recurrence);
 const checked = <Read>(read: Read) => <Exclude<Read, yugaType.InvalidBrand>>read;
 
 // The rule of a factory, checked.
-const valid = <Read>(factory: { recurrence: (text: string) => Read }) =>
-  <Exclude<Read, yugaType.InvalidBrand>>factory.recurrence("FREQ=DAILY");
+const valid = <Read>(read: Read) => <Exclude<Read, yugaType.InvalidBrand>>read;
 
-type Ids = "duration" | "recurrence" | "bounds" | "zoneNames" | "format" | "locales" | "setters";
-type Rule = yugaType.Recurrence<Ids>;
+type Ids =
+  | "duration"
+  | "recurrence"
+  | "bounds"
+  | "zoneNames"
+  | "format"
+  | "locales"
+  | "setters"
+  | "plain";
+// NOTE: A rule with a time zone, one without is of dates or date-times.
+type Rule = yugaType.Recurrence<Ids, "zoned">;
 type Instance = yugaType.Yuga<Ids>;
 
 const start = <Instance>yuga.tz("2024-01-01 09:00", "Europe/Paris");
@@ -100,11 +108,14 @@ export const rules: (Rule | yugaType.Recurrence.Invalid)[] = [
   rule.with({ overrides: rule.options.overrides }),
   rule.locale("fr"),
   yuga.recurrence({ frequency: "day" }),
-  yuga.recurrence("FREQ=DAILY", start),
   // strict: RFC 5545 only, for text and for options
+  yuga.recurrence({ frequency: "day" }, start, true),
+];
+// NOTE: Text is a rule of any kind.
+export const readText: yugaType.Recurrence.Unchecked<Ids>[] = [
+  yuga.recurrence("FREQ=DAILY", start),
   yuga.recurrence("FREQ=DAILY", start, true),
   yuga.recurrence("DTSTART:20240101T090000Z\nRRULE:FREQ=DAILY", undefined, false),
-  yuga.recurrence({ frequency: "day" }, start, true),
 ];
 // @ts-expect-error -- `strict` is a boolean.
 yuga.recurrence("FREQ=DAILY", start, "strict");
@@ -256,21 +267,21 @@ test("addons/recurrence factory types", () => {
   // `set` and `add` by object are the inputs addon's.
   const plain = base.with(recurrence);
   const f = plain.with(inputs);
-  const read = f.recurrence("FREQ=DAILY;COUNT=3");
+  const read = f.recurrence({ frequency: "daily", count: 3 });
   const dailyRule = <Exclude<typeof read, yugaType.InvalidBrand>>read;
   const date = dailyRule.all()[0]!;
 
   expectTypeOf(date).toEqualTypeOf<
     yugaType.Yuga<
-      "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales" | "setters"
+      "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales" | "setters" | "plain"
     >
   >();
   expectTypeOf(dailyRule.next()).toEqualTypeOf<yugaType.Yuga<
-    "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales" | "setters"
+    "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales" | "setters" | "plain"
   > | null>();
   expectTypeOf(dailyRule.between("2024-01-01", [2024, 1, 7])).toEqualTypeOf<
     yugaType.Yuga<
-      "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales" | "setters"
+      "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales" | "setters" | "plain"
     >[]
   >();
   expectTypeOf(date.add({ days: 1 }).startOf("day").quarter).toEqualTypeOf<number>();
@@ -283,8 +294,11 @@ test("addons/recurrence factory types", () => {
   expectTypeOf(f.isRecurrence).toBeFunction();
 
   const plainRule = <
-    yugaType.Recurrence<"recurrence" | "bounds" | "zoneNames" | "format" | "locales" | "setters">
-  >plain.recurrence("FREQ=DAILY");
+    yugaType.Recurrence<
+      "recurrence" | "bounds" | "zoneNames" | "format" | "locales" | "setters" | "plain",
+      "zoned"
+    >
+  >plain.recurrence({ frequency: "daily" });
   // @ts-expect-error a factory without the inputs addon doesn't read an array
   plain.recurrence("FREQ=DAILY", [2024, 1, 1]);
   // @ts-expect-error its dates have no `add` by object
@@ -315,17 +329,26 @@ test("addons/recurrence with interval types", () => {
       | "format"
       | "locales"
       | "setters"
+      | "plain"
     >[]
   >();
   // Each addon alone, in either order.
-  valid(base.with(interval, recurrence)).intervals("2024-01-01", "2024-01-08");
-  valid(base.with(interval).with(recurrence)).intervals(single[0]!);
+  valid(base.with(interval, recurrence).recurrence({ frequency: "daily" })).intervals(
+    "2024-01-01",
+    "2024-01-08"
+  );
+  valid(base.with(interval).with(recurrence).recurrence({ frequency: "daily" })).intervals(
+    single[0]!
+  );
   // @ts-expect-error the interval addon alone has no rules
   void base.with(interval).recurrence;
   // @ts-expect-error a dailyRule without the interval addon has no `intervals`
-  valid(base.with(recurrence)).intervals("2024-01-01", "2024-01-08");
+  valid(base.with(recurrence).recurrence({ frequency: "daily" })).intervals(
+    "2024-01-01",
+    "2024-01-08"
+  );
   // @ts-expect-error nor an interval for `between`
-  valid(base.with(recurrence)).between(single[0]!);
+  valid(base.with(recurrence).recurrence({ frequency: "daily" })).between(single[0]!);
 });
 
 test("addons/recurrence types, `define` takes names of zones", () => {
@@ -367,12 +390,20 @@ test("addons/recurrence types, a locale takes `recurrence` only with the addon",
 
 test("addons/recurrence types, the rule's `duration` follows the factory", () => {
   // Text without the duration addon, a duration with it, whatever the order.
-  expectTypeOf(valid(base.with(recurrence)).duration()).toEqualTypeOf<string | null>();
+  expectTypeOf(
+    valid(base.with(recurrence).recurrence({ frequency: "daily" })).duration()
+  ).toEqualTypeOf<string | null>();
   // NOTE: The types of the two orders are the same duration, and it goes where one of a factory
   // with fewer addons is expected (not the other way).
-  type Length = yugaType.Duration<"recurrence" | "duration" | "locales" | "setters"> | null;
-  const first = valid(base.with(recurrence, duration)).duration();
-  const second = valid(base.with(duration, recurrence)).duration();
+  type Length = yugaType.Duration<
+    "recurrence" | "duration" | "locales" | "setters" | "plain"
+  > | null;
+  const first = valid(
+    base.with(recurrence, duration).recurrence({ frequency: "daily" })
+  ).duration();
+  const second = valid(
+    base.with(duration, recurrence).recurrence({ frequency: "daily" })
+  ).duration();
 
   expectTypeOf(first).toExtend<Length>();
   expectTypeOf<Length>().not.toExtend<typeof first>();
@@ -381,21 +412,21 @@ test("addons/recurrence types, the rule's `duration` follows the factory", () =>
 
 test("addons/recurrence types, a rule keeps its factory through every method", () => {
   const f = base.with(recurrence, inputs);
-  const read = f.recurrence("FREQ=DAILY;COUNT=3");
+  const read = f.recurrence({ frequency: "daily", count: 3 });
   const daily = <Exclude<typeof read, yugaType.InvalidBrand>>read;
 
   expectTypeOf(daily.options.start).toEqualTypeOf<
     yugaType.Yuga<
-      "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales" | "setters"
+      "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales" | "setters" | "plain"
     >
   >();
   expectTypeOf(daily.options.dates[0]).toEqualTypeOf<
     yugaType.Yuga<
-      "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales" | "setters"
+      "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales" | "setters" | "plain"
     >
   >();
   expectTypeOf(daily.iterate().next().value).toEqualTypeOf<yugaType.Yuga<
-    "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales" | "setters"
+    "recurrence" | "inputs" | "bounds" | "zoneNames" | "format" | "locales" | "setters" | "plain"
   > | void>();
   expectTypeOf(read.isValid() ? read : null).toEqualTypeOf<typeof daily | null>();
 });
@@ -466,10 +497,13 @@ test("addons/recurrence types, the options take the factory's inputs", () => {
     dates: [[2024, 5, 2]],
     exclude: [[2024, 5, 3]],
   });
-  valid(withInputs).with({ until: [2024, 5, 1], exclude: [[2024, 5, 3]] });
+  valid(withInputs.recurrence({ frequency: "daily" })).with({
+    until: [2024, 5, 1],
+    exclude: [[2024, 5, 3]],
+  });
   expectTypeOf<
     yugaType.RecurrenceOptions<number, number, number, number, "inputs">["until"]
-  >().toEqualTypeOf<yugaType.Parsable<"inputs"> | undefined>();
+  >().toEqualTypeOf<yugaType.RecurrenceDate<"inputs"> | undefined>();
 
   // @ts-expect-error -- arrays are the inputs addon's.
   yuga.recurrence({ frequency: "daily", until: [2024, 5, 1] });
@@ -513,7 +547,7 @@ export const eitherRange: Instance[] | yugaType.RecurrenceFindAll<Ids> = rule.be
 );
 
 test("addons/recurrence types, yuga.recurrence may be invalid", () => {
-  const made = yuga.recurrence("FREQ=DAILY");
+  const made = yuga.recurrence({ frequency: "daily" });
 
   expectTypeOf(made).toEqualTypeOf<Rule | yugaType.Recurrence.Invalid>();
   // @ts-expect-error -- it may be invalid.
@@ -585,6 +619,43 @@ test("addons/recurrence types, methods take valid values", () => {
 test("addons/recurrence types, the types of a factory", () => {
   type Kinds = yugaType.Of<typeof yuga>;
 
-  expectTypeOf<Kinds["Recurrence"]>().toEqualTypeOf<Rule>();
+  // NOTE: Without a kind it is a rule of any.
+  expectTypeOf<Kinds["Recurrence"]>().toEqualTypeOf<yugaType.Recurrence<Ids>>();
   expectTypeOf<yugaType.Of<typeof base>["Recurrence"]>().toBeNever();
+});
+
+test("addons/recurrence types, the kind of a rule narrows it", () => {
+  const f = base.with(recurrence);
+  const date = f.plainDate("2024-05-10");
+  const clock = f.plainDateTime("2024-05-10T09:00");
+
+  expectTypeOf(
+    f.recurrence({ frequency: "daily", start: date }).or(null)!.kind
+  ).toEqualTypeOf<"date">();
+  expectTypeOf(
+    f.recurrence({ frequency: "daily", start: clock }).or(null)!.kind
+  ).toEqualTypeOf<"date-time">();
+  expectTypeOf(
+    f.recurrence({ frequency: "daily", allDay: true }).or(null)!.kind
+  ).toEqualTypeOf<"date">();
+  expectTypeOf(f.recurrence({ frequency: "daily" }).or(null)!.kind).toEqualTypeOf<"zoned">();
+
+  // NOTE: Text may be any of the three.
+  const read = f.recurrence("FREQ=DAILY").or(null)!;
+
+  expectTypeOf(read.kind).toEqualTypeOf<yugaType.RecurrenceKind>();
+
+  if (read.kind === "date") {
+    expectTypeOf(read.next()!.day).toBeNumber();
+    // @ts-expect-error -- a date has no time.
+    void read.next()!.hour;
+    // @ts-expect-error -- and no intervals.
+    void read.intervals;
+  } else if (read.kind === "date-time") {
+    expectTypeOf(read.next()!.hour).toBeNumber();
+    // @ts-expect-error -- nor a zone.
+    void read.next()!.offsetName;
+  } else {
+    expectTypeOf(read.next()!.offsetName).toBeFunction();
+  }
 });

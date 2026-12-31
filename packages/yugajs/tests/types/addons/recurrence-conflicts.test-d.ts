@@ -15,8 +15,10 @@ type Ids =
   | "format"
   | "locales"
   | "setters"
+  | "plain"
   | "recurrenceConflicts";
-type Rule = yugaType.Recurrence<Ids>;
+// NOTE: A rule with a time zone, one without is of dates or date-times.
+type Rule = yugaType.Recurrence<Ids, "zoned">;
 type Instance = yugaType.Yuga<Ids>;
 
 // A rule read from text, checked.
@@ -68,18 +70,21 @@ test("addons/recurrence-conflicts types, a rule keeps its factory", () => {
     | "format"
     | "locales"
     | "setters"
+    | "plain"
     | "recurrenceConflicts"
   > | null>();
 });
 
 test("addons/recurrence-conflicts types, a method taking a rule accepts one of any factory", () => {
   const smaller = checked(
-    base.with(recurrence, recurrenceConflicts).recurrence("FREQ=DAILY;COUNT=2")
+    base.with(recurrence, recurrenceConflicts).recurrence({ frequency: "daily", count: 2 })
   );
   const bigger = checked(
-    base.with(recurrence, recurrenceConflicts, inputs, duration).recurrence("FREQ=WEEKLY;COUNT=2")
+    base
+      .with(recurrence, recurrenceConflicts, inputs, duration)
+      .recurrence({ frequency: "weekly", count: 2 })
   );
-  const own = checked(yuga.recurrence("FREQ=WEEKLY;COUNT=2"));
+  const own = checked(yuga.recurrence({ frequency: "weekly", count: 2 }));
 
   expectTypeOf(own.conflicts(smaller).conflict).toBeBoolean();
   expectTypeOf(own.conflicts(bigger).conflict).toBeBoolean();
@@ -87,7 +92,14 @@ test("addons/recurrence-conflicts types, a method taking a rule accepts one of a
   expectTypeOf(yuga.recurrence.conflicts([smaller, bigger, own])).toBeArray();
   // The result stays the calling factory's.
   expectTypeOf(smaller.conflicts(bigger).at).toEqualTypeOf<yugaType.Yuga<
-    "recurrence" | "bounds" | "zoneNames" | "format" | "locales" | "setters" | "recurrenceConflicts"
+    | "recurrence"
+    | "bounds"
+    | "zoneNames"
+    | "format"
+    | "locales"
+    | "setters"
+    | "plain"
+    | "recurrenceConflicts"
   > | null>();
   // @ts-expect-error -- a string is not a rule.
   own.conflicts("FREQ=DAILY");

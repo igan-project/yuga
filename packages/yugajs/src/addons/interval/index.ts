@@ -323,7 +323,7 @@ declare module "yugajs" {
           isInterval(value: unknown): value is yuga.Interval.Unchecked<Ids>;
         };
         // oxlint-disable-next-line typescript/no-empty-object-type
-        Recurrence: "recurrence" extends Ids
+        ZonedRecurrence: "recurrence" extends Ids
           ? {
               /**
                * The occurrences in a range as intervals: each starts at the occurrence and lasts
@@ -357,6 +357,30 @@ declare module "yugajs" {
                * into it isn't one, see `intervals()`.
                */
               between(range: Interval, inclusive?: boolean): yugaType.Yuga<Ids>[];
+            }
+          : {};
+        // oxlint-disable-next-line typescript/no-empty-object-type
+        DateRecurrence: "recurrence" extends Ids
+          ? {
+              /**
+               * The occurrences that start in an interval (its start and end), `inclusive` as for
+               * two dates. Without it the interval is half-open, as `contains`: one at its start is
+               * in, one at its end is out. An occurrence that starts before the range and lasts
+               * into it isn't one, see `intervals()`.
+               */
+              between(range: Interval, inclusive?: boolean): yugaType.PlainDate<Ids>[];
+            }
+          : {};
+        // oxlint-disable-next-line typescript/no-empty-object-type
+        DateTimeRecurrence: "recurrence" extends Ids
+          ? {
+              /**
+               * The occurrences that start in an interval (its start and end), `inclusive` as for
+               * two dates. Without it the interval is half-open, as `contains`: one at its start is
+               * in, one at its end is out. An occurrence that starts before the range and lasts
+               * into it isn't one, see `intervals()`.
+               */
+              between(range: Interval, inclusive?: boolean): yugaType.PlainDateTime<Ids>[];
             }
           : {};
       };
@@ -1522,10 +1546,10 @@ type Bounded = (
 ) => yugaType.Yuga<Id>[];
 
 const wire = (rule: object): void => {
-  const proto = <yugaType.Recurrence<Id | "recurrence">>rule;
+  const proto = <yugaType.Recurrence<Id | "recurrence", "zoned">>rule;
   proto.between = <(typeof proto)["between"]>(
     function (
-      this: yugaType.Recurrence,
+      this: yugaType.Recurrence<never, "zoned">,
       a: yugaType.Parsable<Id> | Interval,
       b?: yugaType.Parsable<Id> | boolean,
       c?: boolean
@@ -1535,7 +1559,7 @@ const wire = (rule: object): void => {
       // end is out.
       const half = isInterval(a) && inclusive === undefined;
 
-      return (<yugaType.Recurrence & { $b: Bounded }>this).$b(
+      return (<yugaType.Recurrence<never, "zoned"> & { $b: Bounded }>this).$b(
         from,
         to,
         half || !!inclusive,
@@ -1545,16 +1569,17 @@ const wire = (rule: object): void => {
   );
   proto.intervals = <(typeof proto)["intervals"]>(
     function (
-      this: yugaType.Recurrence,
+      this: yugaType.Recurrence<never, "zoned">,
       a: yugaType.Parsable<Id> | Interval,
       b?: yugaType.Parsable<Id> | boolean,
       c?: boolean
     ) {
       const [from, to, inclusive] = rangeOf(a, b, c);
       const query = <
-        yugaType.Recurrence & {
+        yugaType.Recurrence<never, "zoned"> & {
           $q: (date: yugaType.Parsable<Id>, up?: boolean) => number;
           $rv: (from: yugaType.Parsable<Id>, to: yugaType.Parsable<Id>) => boolean;
+          $k?: string;
         }
       >this;
       // NOTE: The bounds in whole milliseconds, a date with microseconds or nanoseconds is between
@@ -1562,7 +1587,7 @@ const wire = (rule: object): void => {
       const start = query.$q(from, inclusive);
       const end = query.$q(to, !inclusive);
       const occurrences = <
-        yugaType.Recurrence & {
+        yugaType.Recurrence<never, "zoned"> & {
           $a: [number, number] | null;
           $r: { lengths?: Map<number, [number, number]> } | undefined;
           $f: (instance: yugaType.Yuga<Id>) => number;
@@ -1578,7 +1603,8 @@ const wire = (rule: object): void => {
       // `inclusive`) and starts before its end, so the first occurrence that can is one duration
       // before the range, and a day more when it has days (they are nominal: a DST change or a
       // skipped day makes them longer than 24 hours). `NaN` (a date it can't read) ends it at once.
-      if ((!span && !own) || !(query.$q(from) <= query.$q(to)) || query.$rv(from, to)) {
+      // NOTE: A rule without a time zone has days or clock times, no moments to make intervals of.
+      if (query.$k || (!span && !own) || !(query.$q(from) <= query.$q(to)) || query.$rv(from, to)) {
         return result;
       }
 
