@@ -2512,7 +2512,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         typeof value === "string"
           ? /(\d\s*z|\b(gmt|utc|[ecmp][sd]t))(\[.*\])?\s*$/i.test(value)
           : typeof value !== "object" ||
-            (!!value && ("getTime" in value || "epochNanoseconds" in value || Array.isArray(value)));
+            (!!value &&
+              ("getTime" in value || "epochNanoseconds" in value || Array.isArray(value)));
 
       return (<{ $u: yugaType.Yuga<Id> }>(
         (<object>(
@@ -3492,12 +3493,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       // NOTE: `with`, a start taken as it is.
       $w(options: Partial<yugaType.RecurrenceOptions>): Recurrence {
-        return new Recurrence(
-          { ...this.$i, ...options },
-          undefined,
-          this.$s,
-          !options?.overrides
-        );
+        return new Recurrence({ ...this.$i, ...options }, undefined, this.$s, !options?.overrides);
       }
 
       // NOTE: The rule with every date of its options moved by `to`, an all-day one keeps its dates.
@@ -5846,8 +5842,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       // `start` argument of a date rule is in.
       const floatingTime = !!startLine && startLine[2] === undefined && !utc && !local;
       const plain =
-        !!options["allDay"] ||
-        (start === undefined ? floatingTime : !!(<Given>start)?.$plain);
+        !!options["allDay"] || (start === undefined ? floatingTime : !!(<Given>start)?.$plain);
       const zone = plain
         ? "UTC"
         : start !== undefined
