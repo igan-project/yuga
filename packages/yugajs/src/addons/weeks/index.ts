@@ -47,12 +47,13 @@ declare module "yugajs" {
           readonly weeksInYear: 52 | 53;
 
           /**
-           * The week of the year by the locale's `weekStart` and `yearStart`.
+           * The week of the year by the locale's `weekStart` and `yearStart`, also on a date with
+           * its own periods (`yugajs/addons/periods`).
            */
           readonly localeWeek: number;
 
           /**
-           * The year `localeWeek` belongs to.
+           * The year `localeWeek` belongs to, the locale's on a date with its own periods too.
            */
           readonly localeWeekYear: number;
 
@@ -73,6 +74,9 @@ type Id = "weeks" | "format" | "locales" | "setters";
  * `localeDayOfWeek`) and the week format tokens of its `weekOfYear` and `isoWeek` plugins: `w` and
  * `ww` (the locale's week, Moment.js's `w`, also parsed with `custom-parse-format`) and `W` and
  * `WW` (the ISO week, `weekOfYear`). `yugajs/addons/weeks`.
+ *
+ * A date with its own periods (`yugajs/addons/periods`) prints its own week for `w` and `ww`;
+ * parsing them reads the locale's week, the text doesn't say whose it is.
  */
 export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
   (_, Class, factory) => {
@@ -135,8 +139,12 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
     // NOTE: Any order, tokens are read longest first (`ww` before `w`).
     const parseTokens = ($.parseTokens ??= {});
 
-    $.formatToken("w", (instance, locale) => localeWeek($, instance, locale));
-    $.formatToken("ww", (instance, locale) => pad(localeWeek($, instance, locale)));
+    // NOTE: A date with its own weeks (`yugajs/addons/periods`, installed in any order) has them.
+    const tokenWeek = (instance: Instance, locale: yuga.Locale): number =>
+      $.calendar.week?.(instance) ?? localeWeek($, instance, locale);
+
+    $.formatToken("w", tokenWeek);
+    $.formatToken("ww", (instance, locale) => pad(tokenWeek(instance, locale)));
     // NOTE: Not `weekOfYear`: periods' is the week of the custom year, `W` stays the ISO week.
     $.formatToken("W", (instance) => weekOfYear(instance, 1, 4));
     $.formatToken("WW", (instance) => pad(weekOfYear(instance, 1, 4)));

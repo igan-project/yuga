@@ -355,6 +355,18 @@ declare module "yugajs" {
          * `undefined` for the ISO calendar.
          */
         inLeapYear?: (instance: Yuga) => boolean | undefined;
+
+        /**
+         * The week of the year of an instance with its own weeks (`yugajs/addons/periods`), for the
+         * week tokens (its week's year is `instance.year`). `undefined` for every other one.
+         */
+        week?: (instance: Yuga) => number | undefined;
+
+        /**
+         * `instance` in the calendar `id` (in the locale of `localized`), for an instance that
+         * can't change its calendar (`yugajs/addons/periods`). `undefined` for every other one.
+         */
+        switchCalendar?: (instance: Yuga, id: string, localized: Yuga) => Yuga | undefined;
       };
 
       /**
