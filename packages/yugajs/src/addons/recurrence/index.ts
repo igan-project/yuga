@@ -1127,7 +1127,9 @@ declare module "yugajs" {
         S extends number = RecurrenceSixty,
       >(
         options: RecurrenceOptions<M, H, I, S, Ids> & {
-          start: yugaType.PlainDate<Ids> | yugaType.PlainDate.Invalid;
+          // NOTE: Both: the one with no ids keeps a factory's rules those of a factory with fewer
+          // addons, the one with `Ids` makes this overload the strict match.
+          start: yugaType.PlainDate | yugaType.PlainDate<Ids> | yugaType.PlainDate.Invalid;
         },
         start?: undefined,
         strict?: boolean
@@ -1139,7 +1141,9 @@ declare module "yugajs" {
         S extends number = RecurrenceSixty,
       >(
         options: RecurrenceOptions<M, H, I, S, Ids> & {
-          start: yugaType.PlainDateTime<Ids> | yugaType.PlainDateTime.Invalid;
+          // NOTE: Both: the one with no ids keeps a factory's rules those of a factory with fewer
+          // addons, the one with `Ids` makes this overload the strict match.
+          start: yugaType.PlainDateTime | yugaType.PlainDateTime<Ids> | yugaType.PlainDateTime.Invalid;
           allDay?: false | undefined;
         },
         start?: undefined,
