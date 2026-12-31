@@ -4379,7 +4379,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
 
       if (!rule) return;
 
-      for (const date of exactOf(recurrence.$i.exclude)) {
+      // NOTE: perf, a list of thousands (a rule read from its own text) is checked in part.
+      for (const date of exactOf(recurrence.$i.exclude).slice(0, 500)) {
         const at = date.$e;
 
         // NOTE: Its day or interval is skipped anyway.
