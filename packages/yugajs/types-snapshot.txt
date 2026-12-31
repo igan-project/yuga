@@ -751,6 +751,7 @@ declare module "yugajs" {
                 Locale: {
                     range?: RangeRules;
                     write?: yuga$1.DateWriter;
+                    tag?: string;
                 };
                 Factory: {
                     interval: {
@@ -1892,8 +1893,8 @@ declare module "yugajs" {
             write: DateWriter;
         }
         export interface DateWriter {
-            range(format: Intl.DateTimeFormat, start: number, end: number, patterns: RangeRules, options: Intl.DateTimeFormatOptions | undefined, used: Intl.DateTimeFormatOptions | undefined): string;
-            date(date: Yuga, locales: Intl.LocalesArgument, options: Intl.DateTimeFormatOptions | undefined, patterns: RangeRules | undefined, tags: string[]): string | undefined;
+            range(format: Intl.DateTimeFormat, start: number, end: number, patterns: RangeRules, options: Intl.DateTimeFormatOptions | undefined, used: Intl.DateTimeFormatOptions | undefined, tag: string | undefined): string;
+            date(date: Yuga, locales: Intl.LocalesArgument, options: Intl.DateTimeFormatOptions | undefined, patterns: RangeRules | undefined, tags: string[], tag: string | undefined): string | undefined;
         }
         export interface DurationFormatPack extends Pack {
             readonly kind: "duration";
