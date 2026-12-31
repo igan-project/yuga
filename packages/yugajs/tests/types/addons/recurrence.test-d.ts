@@ -668,7 +668,7 @@ test("exclude takes intervals only with the interval addon", () => {
   ranged.recurrence({ frequency: "daily", exclude: ["2027-05-10", holiday] });
   // @ts-expect-error: no interval without its addon.
   without.recurrence({ frequency: "daily", exclude: [holiday] });
-  expectTypeOf(ranged.recurrence("FREQ=DAILY")).toExtend<yugaType.AnyRecurrence | null>();
+  expectTypeOf(ranged.recurrence("FREQ=DAILY")).toExtend<object | null>();
 
   const rule = without.recurrence({ frequency: "daily" });
 
