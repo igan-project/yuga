@@ -136,7 +136,7 @@ type Rule = Extract<
 >;
 type AnyRule = Exclude<ReturnType<typeof yuga.recurrence>, yugaType.InvalidBrand>;
 type Pair = yugaType.RecurrencePair<
-  Exclude<keyof yugaType.AddonKinds<never>, never> & "recurrence",
+  "recurrence" | "recurrenceConflicts" | "duration" | "chronology" | "customChronology" | "inputs",
   "zoned"
 >;
 type Conflict = Omit<Pair, "a" | "b">;
@@ -588,7 +588,11 @@ describe("conflicts", () => {
           { frequency: "daily", allDay: true, count: 34 },
           yuga.tz(text, zone)
         );
-        const other = yuga.recurrence({ frequency: "daily", count: 38 }, new Date(instant));
+        // NOTE: The date rule is read in the other one's zone.
+        const other = yuga.recurrence(
+          { frequency: "daily", count: 38 },
+          yuga.tz(new Date(instant), zone)
+        );
 
         for (const [x, y] of [
           [day, other],
@@ -3734,13 +3738,15 @@ describe("conflicts of a date rule with overrides, read in the other rule's zone
   it.each(["Pacific/Kiritimati", "Etc/GMT+12", "Pacific/Apia"])(
     "should reach the moved day and its own length in %s",
     (zone) => {
-      const days = yuga.recurrence(
-        {
-          frequency: "weekly",
-          count: 3,
-          overrides: [{ date: "2024-05-08", start: "2024-05-10", duration: { days: 2 } }],
-        },
-        yuga.plainDate("2024-05-01")
+      const days = asValid(
+        yuga.recurrence(
+          {
+            frequency: "weekly",
+            count: 3,
+            overrides: [{ date: "2024-05-08", start: "2024-05-10", duration: { days: 2 } }],
+          },
+          yuga.plainDate("2024-05-01")
+        )
       );
       const timed = (start: string) =>
         yuga.recurrence({ frequency: "daily", count: 1, duration: "PT1H" }, yuga.tz(start, zone));
