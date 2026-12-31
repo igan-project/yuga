@@ -119,7 +119,7 @@ export interface RelativeTimeConfig {
   numeric?: RelativeTimeNumeric | undefined;
 }
 
-const defaultThresholds: readonly RelativeTimeThreshold[] = [
+export const defaultThresholds: readonly RelativeTimeThreshold[] = [
   { l: "s", r: 44, d: "second" },
   { l: "m", r: 89 },
   { l: "mm", r: 44, d: "minute" },

@@ -935,6 +935,24 @@ describe("relative time of plain values", () => {
     expect(day.from("nope")).toBe("Invalid Date");
   });
 
+  it("uses the installed thresholds, without the ones shorter than a day", () => {
+    const thresholds = [
+      { l: "s", r: 44, d: "second" as const },
+      { l: "hh", r: 21, d: "hour" as const },
+      { l: "d", r: 35 },
+      { l: "dd", r: 100, d: "day" as const },
+      { l: "M", d: "month" as const },
+    ];
+    const configured = core.with(plain, [relativeTime, { thresholds }]);
+    const date = configured.plainDate("2024-05-05").or(null)!;
+    const clock = configured.plainDateTime("2024-05-05T00:00").or(null)!;
+
+    expect(date.from("2024-03-26")).toBe("in 40 days");
+    expect(date.from("2024-03-26")).toBe(clock.from("2024-03-26T00:00"));
+    expect(date.from("2024-05-03")).toBe("in 2 days");
+    expect(date.from("2024-01-01")).toBe("in a month");
+  });
+
   it("names the days in the locale", async () => {
     const french = await packed(printed, "fr");
     const tomorrow = french.plainDate("2024-05-06").or(null)!;

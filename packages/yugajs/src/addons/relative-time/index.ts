@@ -1,12 +1,15 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { diff } from "yugajs/addons/diff";
+import { shortUnit } from "../../internal.js";
 import {
   configureWords,
+  defaultThresholds,
   relativeWords,
   wordsOptions,
   type RelativeTimeConfig,
   type RelativeTimeOptions,
   type RelativeTimeStrings,
+  type RelativeTimeThreshold,
 } from "../../shared/relative-words.js";
 import { intlTag } from "../locales/intl-name.js";
 import { en } from "../locales/registry.js";
@@ -67,15 +70,27 @@ declare module "yugajs" {
   }
 }
 
-// NOTE: The steps of a date's relative time, Day.js's from a day on.
-const dateSteps = [
-  { l: "d", r: 1, d: "day" },
-  { l: "dd", r: 25 },
-  { l: "M", r: 45 },
-  { l: "MM", r: 10, d: "month" },
-  { l: "y", r: 17 },
-  { l: "yy", d: "year" },
-] as const;
+// NOTE: The units of a step shorter than a day, by their short names: how many are in a day.
+const perDay: Record<string, number> = { h: 24, m: 1440, s: 86400, ms: 864e5, us: 864e8 };
+
+// NOTE: The thresholds of a date, which counts in days and longer: the ones of hours and shorter
+// are dropped, and a day or longer one measured in them (`"d"`'s 35 hours) is measured in days.
+const dateSteps = (
+  thresholds: readonly RelativeTimeThreshold[]
+): readonly RelativeTimeThreshold[] => {
+  let unit: yuga.Unit | undefined;
+
+  return thresholds.flatMap((step) => {
+    unit = step.d ?? unit;
+
+    // NOTE: The labels of seconds, minutes and hours, an upper case "M" is the month.
+    if (/^[smh]/.test(step.l)) return [];
+
+    const per = unit && perDay[shortUnit(unit) ?? ""];
+
+    return per ? [{ l: step.l, r: step.r && step.r / per, d: "day" }] : [step];
+  });
+};
 
 /**
  * The words from `from` to `to`, the difference is `from - to`. It is measured once and shared by
@@ -119,8 +134,10 @@ const wordsOf = (
     );
   }
 
-  // NOTE: A date counts in days and longer.
-  const config = isDate ? { ...settings, thresholds: dateSteps } : settings;
+  // NOTE: A date counts in days and longer, by the thresholds installed too.
+  const config = isDate
+    ? { ...settings, thresholds: dateSteps(options.thresholds ?? defaultThresholds) }
+    : settings;
 
   return relativeWords(
     (unit) =>
@@ -138,7 +155,8 @@ const wordsOf = (
     locale,
     settings ? settings.withoutSuffix : <boolean | undefined>withoutSuffix,
     config,
-    options
+    // NOTE: For thresholds the locale can't write.
+    isDate ? { ...options, thresholds: dateSteps(defaultThresholds) } : options
   );
 };
 
