@@ -448,3 +448,68 @@ test("types reading with a format, calendar, floor, median and preciseDiff", () 
   // @ts-expect-error without the addon there is no format
   yuga.with(plain).plainDate("10/05/2024", "DD/MM/YYYY");
 });
+
+test("takes plain values as read, without narrowing, where a plain value goes", () => {
+  const make = yuga.with(
+    plain,
+    calendar,
+    minMax,
+    preciseDiff,
+    bounds,
+    diff,
+    duration,
+    isBetween,
+    relativeTime,
+    interval,
+    businessDays
+  );
+  const date = make.plainDate("2024-05-10");
+  const time = make.plainDateTime("2024-05-10T10:00");
+  const list = ["2024-05-10"].map((text) => make.plainDate(text));
+  const valid = date.or(null)!;
+
+  expectTypeOf(make.min(date, date)).toEqualTypeOf<typeof date | null>();
+  expectTypeOf(make.max([date, valid])).toEqualTypeOf<typeof date | null>();
+  expectTypeOf(make.median(...list)).toEqualTypeOf<typeof date | null>();
+  expectTypeOf(make.min(time, time)).toEqualTypeOf<typeof time | null>();
+  expectTypeOf(make.min(valid, valid)).toEqualTypeOf<typeof valid | null>();
+  expectTypeOf(make.median([valid])).toEqualTypeOf<typeof valid | null>();
+  // @ts-expect-error dates and date-times don't mix
+  make.min(date, time);
+  // @ts-expect-error dates and date-times don't mix
+  make.max([date, time]);
+  make.preciseDiff(date, date);
+  make.preciseDiff(time, time);
+  make.preciseDiff(valid, date);
+  // @ts-expect-error dates and date-times don't mix
+  make.preciseDiff(date, time);
+
+  // NOTE: As a date's methods, a value's take what was checked, not what was read.
+  const ordinary = yuga.with(minMax, bounds, isBetween);
+  const read = ordinary(text);
+
+  // @ts-expect-error -- not checked yet
+  ordinary().isBefore(read);
+  // @ts-expect-error -- not checked yet
+  ordinary().isBetween(read, read);
+  // @ts-expect-error -- not checked yet
+  valid.isBefore(date);
+  // @ts-expect-error -- not checked yet
+  valid.isBetween(date, date);
+  // @ts-expect-error -- not checked yet
+  valid.calendar(date);
+  const checked = date.or(null)!;
+
+  valid.isBetween(checked, "2024-05-10");
+  valid.from(checked);
+  valid.to(checked);
+  valid.preciseDiff(checked);
+  valid.calendar(checked);
+  valid.isBefore(checked);
+  valid.equals(checked);
+  valid.diff(checked);
+  valid.until(checked);
+  valid.since(checked);
+  valid.businessDiff(checked);
+  make.interval(checked, checked);
+});
