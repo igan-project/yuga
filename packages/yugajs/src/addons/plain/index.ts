@@ -209,6 +209,48 @@ declare module "yugajs" {
     }
 
     /**
+     * The business days of a plain value (`yugajs/addons/business-days`), as a date's. A holiday
+     * may be a plain date. A function of `holidays` is given a date in UTC with the value's
+     * fields.
+     */
+    export interface PlainBusinessDays<Self, Other, Unit, Invalid> {
+      isBusinessDay(): boolean;
+      isHoliday(): boolean;
+      /**
+       * As a date's `businessAdd`, a date and time keeps its time.
+       */
+      businessAdd<N extends number>(n: yuga.Literal<N>, unit?: Unit): Self;
+      businessAdd(n: number, unit?: Unit): OrInvalid<Self, Invalid>;
+      businessSubtract<N extends number>(n: yuga.Literal<N>, unit?: Unit): Self;
+      businessSubtract(n: number, unit?: Unit): OrInvalid<Self, Invalid>;
+      nextBusinessDay(): Self;
+      previousBusinessDay(): Self;
+      /**
+       * As a date's `businessDiff`, from `other` to this value.
+       */
+      businessDiff(other: Other, float?: boolean): number;
+      readonly businessDaysIntoMonth: number;
+      monthBusinessDays(): Self[];
+      monthBusinessWeeks(): Self[][];
+    }
+
+    // NOTE: The ids `chronology(id)` of a date takes, without an import of the addon's types.
+    export type PlainCalendarId<Ids extends string> =
+      yuga.Yuga<Ids> extends { chronology(id: infer Id): unknown } ? Id : never;
+
+    /**
+     * The calendar of a plain value (`yugajs/addons/chronology`).
+     */
+    export interface PlainCalendar<Self, Ids extends string> {
+      readonly monthCode: string;
+      /**
+       * The same date in another calendar, Temporal's `withCalendar`. As a date's, an unknown one
+       * is ignored.
+       */
+      chronology(id: PlainCalendarId<Ids>): Self;
+    }
+
+    /**
      * What a `PlainDate` compares with: another one, or input that is read as one.
      */
     export type PlainDateInput<Ids extends string = never> =
@@ -320,7 +362,10 @@ declare module "yugajs" {
             Ids
           >
         : object) &
-      ("chronology" extends Ids ? { readonly monthCode: string } : object);
+      ("businessDays" extends Ids
+        ? PlainBusinessDays<PlainDate<Ids>, PlainDateInput<Ids>, PlainDateUnit, PlainDate.Invalid>
+        : object) &
+      ("chronology" extends Ids ? PlainCalendar<PlainDate<Ids>, Ids> : object);
 
     export namespace PlainDate {
       export type Reason = "unreadable" | "out-of-range" | "unknown-calendar";
@@ -381,7 +426,15 @@ declare module "yugajs" {
             Ids
           >
         : object) &
-      ("chronology" extends Ids ? { readonly monthCode: string } : object);
+      ("businessDays" extends Ids
+        ? PlainBusinessDays<
+            PlainDateTime<Ids>,
+            PlainDateTimeInput<Ids>,
+            yuga.Unit,
+            PlainDateTime.Invalid
+          >
+        : object) &
+      ("chronology" extends Ids ? PlainCalendar<PlainDateTime<Ids>, Ids> : object);
 
     export namespace PlainDateTime {
       export type Reason = "unreadable" | "out-of-range" | "unknown-calendar";
@@ -1070,7 +1123,7 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
       methods["from"] = relative((of) => of.from);
       methods["to"] = relative((of) => of.to);
 
-      // NOTE: PROTOTYPE (#619): business days, the addon's own on the UTC instance.
+      // NOTE: The business days of `businessDays`, its own methods on the instance.
       for (const name of [
         "isBusinessDay",
         "isHoliday",
@@ -1098,9 +1151,11 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         };
       }
 
-      // NOTE: PROTOTYPE (#619): Temporal's `withCalendar`, under the name a date has.
+      // NOTE: As a date's, an unknown calendar is ignored.
       methods["chronology"] = function (this: PlainValue, id: string): PlainValue {
-        return new (isDate ? PlainDate : PlainDateTime)(inCalendar(this.$u, id));
+        const u = inCalendar(this.$u, id);
+
+        return u.$v ? new (isDate ? PlainDate : PlainDateTime)(u) : this;
       };
 
       for (const [name, method] of Object.entries(methods)) {

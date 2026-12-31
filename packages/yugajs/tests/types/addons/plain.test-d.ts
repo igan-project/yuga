@@ -1,5 +1,5 @@
 import { expectTypeOf, test } from "vitest";
-import { yuga } from "yugajs";
+import { yuga, type yuga as yugaType } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
 import { chronology } from "yugajs/addons/chronology";
 import { diff } from "yugajs/addons/diff";
@@ -10,6 +10,8 @@ import { inputs } from "yugajs/addons/inputs";
 import { interval } from "yugajs/addons/interval";
 import { isBetween } from "yugajs/addons/is-between";
 import { plain } from "yugajs/addons/plain";
+import { businessDays } from "yugajs/addons/business-days";
+import { recurrence } from "yugajs/addons/recurrence";
 import { relativeTime } from "yugajs/addons/relative-time";
 import { setters } from "yugajs/addons/setters";
 
@@ -145,8 +147,8 @@ test("comparing with a date of yuga or the other kind is an error", () => {
   date.isBetween(day, day);
   // @ts-expect-error -- a plain value
   factory(day);
-  // @ts-expect-error -- a plain value
-  factory.interval(day, day);
+  // @ts-expect-error -- a plain value and a date of yuga
+  factory.interval(day, yuga());
   // @ts-expect-error -- a date of yuga is no date and time
   const not: Dates["PlainDate"] = date;
   // @ts-expect-error -- a date is no date and time
@@ -223,4 +225,127 @@ test("format, relative time and disambiguation are there with their addons", () 
   without.to(without);
   // @ts-expect-error -- no disambiguation
   without.in("Asia/Tokyo", { disambiguation: "later" });
+});
+
+const ranges = yuga.with(interval, plain, businessDays, chronology, recurrence, format);
+type Ranged = yuga.Of<typeof ranges>;
+
+declare const from: Ranged["PlainDate"];
+declare const at: Ranged["PlainDateTime"];
+declare const days: Ranged["PlainDateInterval"];
+declare const times: Ranged["PlainDateTimeInterval"];
+declare const moments: Ranged["Interval"];
+declare const moment: Ranged["Yuga"];
+
+test("an interval of plain values, from the factory in either order", () => {
+  const reversed = yuga.with(plain, interval);
+
+  expectTypeOf(ranges.interval(from, "2024-05-05")).toEqualTypeOf<
+    Ranged["PlainDateInterval"] | yugaType.PlainDateInterval.Invalid
+  >();
+  expectTypeOf(ranges.interval("2024-05-01", from)).toEqualTypeOf<
+    Ranged["PlainDateInterval"] | yugaType.PlainDateInterval.Invalid
+  >();
+  expectTypeOf(
+    ranges.interval({ start: from, last: "2024-05-05" }).or(days).kind
+  ).toEqualTypeOf<"date">();
+  expectTypeOf(ranges.interval({ start: from, duration: { days: 2 } }).or(days)).toEqualTypeOf(
+    days
+  );
+  expectTypeOf(ranges.interval(at, "2024-05-05").or(times).kind).toEqualTypeOf<"date-time">();
+  expectTypeOf(ranges.interval({ duration: { hours: 2 }, end: at }).or(times)).toEqualTypeOf(times);
+  expectTypeOf(ranges.plainDate.interval("2024-05-01/P1D").or(days)).toEqualTypeOf(days);
+  expectTypeOf(ranges.plainDate.interval("2024-05-01", "2024-05-02").or(days)).toEqualTypeOf(days);
+  expectTypeOf(ranges.plainDateTime.interval({ start: at, end: at }).or(times)).toEqualTypeOf(
+    times
+  );
+  expectTypeOf(reversed.plainDate.interval("2024-05-01/P1D").or(null)?.kind).toEqualTypeOf<
+    "date" | undefined
+  >();
+  // NOTE: Ordinary input stays an ordinary interval.
+  expectTypeOf(ranges.interval("2024-05-01", "2024-05-02").or(moments)).toEqualTypeOf(moments);
+  expectTypeOf(moments.kind).toEqualTypeOf<"zoned">();
+});
+
+test("what an interval of plain values gives", () => {
+  expectTypeOf(days.start).toEqualTypeOf(from);
+  expectTypeOf(days.last).toEqualTypeOf<Ranged["PlainDate"] | null>();
+  expectTypeOf(days.count("month")).toEqualTypeOf<number>();
+  expectTypeOf(days.intersection(days)).toEqualTypeOf<Ranged["PlainDateInterval"] | null>();
+  expectTypeOf(days.splitBy(1, "week")).toEqualTypeOf<Ranged["PlainDateInterval"][]>();
+  expectTypeOf([...days]).toEqualTypeOf<Ranged["PlainDate"][]>();
+  expectTypeOf([...times.iterate({ hours: 1 })]).toEqualTypeOf<Ranged["PlainDateTime"][]>();
+  expectTypeOf(days.in("Asia/Tokyo").start).toEqualTypeOf<typeof moment>();
+  expectTypeOf(ranges.interval.merge([days, days])).toEqualTypeOf<Ranged["PlainDateInterval"][]>();
+  expectTypeOf(ranges.interval.xor([times])).toEqualTypeOf<Ranged["PlainDateTimeInterval"][]>();
+  expectTypeOf(ranges.interval.merge([moments])).toEqualTypeOf<Ranged["Interval"][]>();
+
+  // NOTE: A factory with more addons is assignable to the plain types.
+  const wider: yugaType.PlainDateInterval = days;
+
+  expectTypeOf(wider.formatRange()).toEqualTypeOf<string>();
+});
+
+test("mixing kinds and times of dates are errors", () => {
+  // @ts-expect-error a plain value and a date
+  ranges.interval(from, moment);
+  // @ts-expect-error a date and a date and time
+  ranges.interval(from, at);
+  // @ts-expect-error a date and a date and time
+  ranges.plainDate.interval(from, at);
+  // @ts-expect-error a time on a date interval
+  days.count("hour");
+  // @ts-expect-error a time on a date interval
+  days.splitBy(1, "minute");
+  // @ts-expect-error a time on a date interval
+  days.splitBy({ hours: 1 });
+  // @ts-expect-error milliseconds are a time
+  days.splitBy(1);
+  // @ts-expect-error a time on a date interval
+  ranges.interval({ start: from, duration: { hours: 1 } });
+  // @ts-expect-error a last day is a date interval's
+  ranges.interval({ start: at, last: at });
+  // @ts-expect-error a last day is a date interval's
+  times.last;
+  // @ts-expect-error a plain interval has no zone
+  days.tz("UTC");
+  // @ts-expect-error a plain interval and an ordinary one
+  days.overlaps(moments);
+  // @ts-expect-error an ordinary interval and a plain one
+  moments.overlaps(days);
+  // @ts-expect-error a date interval and one of date and times
+  days.union(times);
+  // @ts-expect-error a date of yuga
+  days.contains(moment);
+  // @ts-expect-error a date and time in a date interval
+  days.contains(at);
+});
+
+test("rules without a zone give plain intervals", () => {
+  const holidays = ranges.recurrence({ frequency: "yearly", start: from });
+  const meetings = ranges.recurrence({ frequency: "weekly", start: at });
+
+  if (holidays.kind === "date") {
+    expectTypeOf(holidays.intervals(from, "2025-01-01")).toEqualTypeOf<
+      Ranged["PlainDateInterval"][]
+    >();
+    expectTypeOf(holidays.intervals(days)).toEqualTypeOf<Ranged["PlainDateInterval"][]>();
+    expectTypeOf(holidays.between(days)).toEqualTypeOf<Ranged["PlainDate"][]>();
+  }
+  if (meetings.kind === "date-time") {
+    expectTypeOf(meetings.intervals(times)).toEqualTypeOf<Ranged["PlainDateTimeInterval"][]>();
+  }
+});
+
+test("business days and calendars of plain dates", () => {
+  expectTypeOf(from.businessAdd(1)).toEqualTypeOf(from);
+  expectTypeOf(at.nextBusinessDay()).toEqualTypeOf(at);
+  expectTypeOf(from.monthBusinessWeeks()).toEqualTypeOf<Ranged["PlainDate"][][]>();
+  expectTypeOf(from.businessDiff("2024-05-05")).toEqualTypeOf<number>();
+  expectTypeOf(from.chronology("hebrew")).toEqualTypeOf(from);
+  ranges.with([businessDays, { holidays: [from, "2024-05-05"] }]);
+  // @ts-expect-error a time on a date
+  from.businessAdd(1, "hour");
+  // @ts-expect-error not a calendar
+  from.chronology("martian");
 });

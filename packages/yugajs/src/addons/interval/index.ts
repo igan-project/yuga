@@ -11,6 +11,8 @@ import { difference, patternText, thinOf } from "./range.js";
 import { utcOffsetOf } from "../../shared/utc-offset.js";
 import { installPlain } from "./plain.js";
 
+export type * from "./plain-types.js";
+
 declare module "yugajs" {
   export namespace yuga {
     /**
@@ -260,7 +262,10 @@ declare module "yugajs" {
            */
           range?: RangeRules;
         };
-        Factory: {
+        Factory: ("plain" extends Ids
+          ? yuga.PlainIntervalCalls<Ids>
+          : // oxlint-disable-next-line typescript/no-empty-object-type
+            {}) & {
           /**
            * An interval, the time from a start up to an end (half-open: it contains its start but
            * not its end), the `interval` addon. Two parsables, an object with two of `start`, `end`
@@ -327,9 +332,9 @@ declare module "yugajs" {
           // oxlint-disable-next-line typescript/no-restricted-types -- a type guard takes any value
           isInterval(value: unknown): value is yuga.Interval.Unchecked<Ids>;
         } & ("plain" extends Ids
-          ? yuga.PlainIntervalFactory<Ids>
-          : // oxlint-disable-next-line typescript/no-empty-object-type
-            {});
+            ? yuga.PlainIntervalFactory<Ids>
+            : // oxlint-disable-next-line typescript/no-empty-object-type
+              {});
         // oxlint-disable-next-line typescript/no-empty-object-type
         ZonedRecurrence: "recurrence" extends Ids
           ? {
