@@ -33,7 +33,13 @@ import {
   onTestFinished,
   vi,
 } from "vitest";
-import { checkRatio, inspect, stubSystemZone, useDateBackedZone } from "./helpers.js";
+import {
+  checkRatio,
+  inspect,
+  stubSystemZone,
+  useDateBackedZone,
+  useSystemZone,
+} from "./helpers.js";
 import { read as asValid, valid as typedFactory } from "../shared/valid.js";
 
 declare global {
@@ -11561,5 +11567,134 @@ describe("iCalendar text of a rule without a zone", () => {
 describe("kind", () => {
   it("is undefined for an invalid rule", () => {
     expect(yuga.recurrence("bad").kind).toBeUndefined();
+  });
+});
+
+describe("plain intervals of a rule without a time zone (#619)", () => {
+  const factory = core.with(recurrence, intervalAddon);
+  const systems = ["America/New_York", "UTC", "Pacific/Apia", "Pacific/Kiritimati"];
+  const compact = (date: Temporal.PlainDate) => date.toString().replaceAll("-", "");
+  const event = (start: Temporal.PlainDate, days: number, rule: string) =>
+    factory.recurrence(
+      `BEGIN:VEVENT\nDTSTART;VALUE=DATE:${compact(start)}\nDTEND;VALUE=DATE:${compact(
+        start.add({ days })
+      )}\nRRULE:${rule}\nEND:VEVENT`
+    );
+  const texts = (parts: unknown[]) => parts.map(String);
+
+  test.prop([
+    fc.integer({ min: 0, max: 20_000 }),
+    fc.integer({ min: 1, max: 12 }),
+    fc.integer({ min: 0, max: 60 }),
+    fc.integer({ min: 0, max: 60 }),
+    fc.constantFrom(...systems),
+  ])(
+    "should give the days of an all-day event of a calendar file",
+    (at, days, from, length, system) => {
+      useSystemZone(system);
+
+      const start = Temporal.PlainDate.from("2000-01-01").add({ days: at });
+      const rule = event(start, days, "FREQ=WEEKLY;COUNT=8");
+      const first = start.add({ days: from - 10 });
+      const last = first.add({ days: length });
+      const expected = Array.from({ length: 8 }, (_, week) => start.add({ days: week * 7 }))
+        .filter(
+          (of) =>
+            Temporal.PlainDate.compare(of.add({ days }), first) > 0 &&
+            Temporal.PlainDate.compare(of, last) < 0
+        )
+        .map((of) => `${of}/${of.add({ days })}`);
+
+      if (rule.kind !== "date") throw new Error("not a date rule");
+      expect(texts(rule.intervals(first.toString(), last.toString()))).toEqual(expected);
+
+      const range = factory.plainDate.interval(first.toString(), last.toString()).or(null)!;
+
+      expect(texts(rule.intervals(range))).toEqual(expected);
+      expect(texts(rule.between(range))).toEqual(
+        Array.from({ length: 8 }, (_, week) => start.add({ days: week * 7 }))
+          .filter(
+            (of) =>
+              Temporal.PlainDate.compare(of, first) >= 0 && Temporal.PlainDate.compare(of, last) < 0
+          )
+          .map(String)
+      );
+    }
+  );
+
+  it("should give date and time intervals of a floating rule", () => {
+    const rule = factory.recurrence(
+      "DTSTART:20240329T100000\nDURATION:PT90M\nRRULE:FREQ=DAILY;COUNT=3"
+    );
+
+    if (rule.kind !== "date-time") throw new Error("not a date-time rule");
+
+    for (const system of systems) {
+      useSystemZone(system);
+      expect(texts(rule.intervals("2024-03-29T11:00", "2024-03-30T10:00"))).toEqual([
+        "2024-03-29T10:00:00/2024-03-29T11:30:00",
+      ]);
+      expect(texts(rule.intervals("2024-03-29T11:00", "2024-03-30T10:00", true))).toHaveLength(2);
+    }
+    expect(rule.intervals(factory.plainDate.interval("2024-03-29/2024-03-30") as never)).toEqual(
+      []
+    );
+  });
+
+  it("should take moved, excluded and longer occurrences, up to maximumOccurrences", () => {
+    const options = factory.recurrence({
+      frequency: "daily",
+      count: 4,
+      start: factory.plainDate("2024-05-01"),
+      exclude: ["2024-05-02"],
+      overrides: [
+        { date: "2024-05-03", start: "2024-05-10" },
+        { date: "2024-05-04", duration: "P20D" },
+      ],
+    });
+
+    if (options.kind !== "date") throw new Error("not a date rule");
+
+    expect(texts(options.intervals("2024-05-01", "2024-05-31"))).toEqual([
+      "2024-05-01/2024-05-02",
+      "2024-05-04/2024-05-24",
+      "2024-05-10/2024-05-11",
+    ]);
+    // NOTE: A longer one from before the range is in it.
+    expect(texts(options.intervals("2024-05-20", "2024-05-21"))).toEqual(["2024-05-04/2024-05-24"]);
+
+    const capped = factory.recurrence({
+      frequency: "daily",
+      maximumOccurrences: 2,
+      start: factory.plainDate("2024-05-01"),
+    });
+
+    if (capped.kind !== "date") throw new Error("not a date rule");
+    expect(capped.intervals("2024-05-01", "2024-06-01")).toHaveLength(2);
+  });
+
+  it("should have none for a floating rule without a duration, or for another kind of range", () => {
+    const floating = factory.recurrence("DTSTART:20240329T100000\nRRULE:FREQ=DAILY;COUNT=3");
+    const dates = factory.recurrence("DTSTART;VALUE=DATE:20240329\nRRULE:FREQ=DAILY;COUNT=3");
+    const zoned = factory.recurrence(
+      "DTSTART;TZID=Europe/Paris:20240329T100000\nDURATION:PT1H\nRRULE:FREQ=DAILY;COUNT=3"
+    );
+    const days = factory.plainDate.interval("2024-03-29/2024-04-05").or(null)!;
+    const clocks = factory.plainDateTime.interval("2024-03-29/2024-04-05").or(null)!;
+
+    if (floating.kind === "date-time") {
+      expect(floating.intervals("2024-03-01", "2024-05-01")).toEqual([]);
+      expect(floating.between(days as never)).toEqual([]);
+    }
+    if (dates.kind === "date") expect(dates.between(clocks as never)).toEqual([]);
+    if (zoned.kind === "zoned") {
+      expect(zoned.intervals(days as never)).toEqual([]);
+      expect(zoned.between(days as never)).toEqual([]);
+      expect(zoned.intervals("2024-03-29", "2024-04-05").map((of) => of.kind)).toEqual([
+        "zoned",
+        "zoned",
+        "zoned",
+      ]);
+    }
   });
 });
