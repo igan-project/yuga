@@ -1648,7 +1648,12 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
 
       if (!x.$r || !y.$r) return conflictOf();
 
-      const result = compare(x, y);
+      const [a, b] = [x.$flat(), y.$flat()];
+
+      // NOTE: Too many skipped occurrences to list, undecided.
+      if (!a || !b) return { conflict: false, decided: false, at: null, method: "generated" };
+
+      const result = compare(a, b);
 
       if (result.at && x.$k && y.$k) {
         result.at = (x.$k === "date" ? y : x).$out(result.at);

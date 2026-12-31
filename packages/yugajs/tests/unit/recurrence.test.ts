@@ -15,6 +15,8 @@ import { chainOf } from "@/shared/locale-chain.js";
 import { inputs } from "@/addons/inputs/index.js";
 import { duration as durations } from "@/addons/duration/index.js";
 import { recurrence } from "@/addons/recurrence/index.js";
+import { plain as plainAddon } from "@/addons/plain/index.js";
+import { recurrenceConflicts } from "@/addons/recurrence-conflicts/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
 import { format as formatAddon } from "@/addons/format/index.js";
 import { locales as registry } from "@/addons/locales/registry.js";
@@ -11700,5 +11702,264 @@ describe("plain intervals of a rule without a time zone (#619)", () => {
         .intervals("2024-03-29" as never, "2024-04-05" as never)
         .map((of) => (<{ kind: string }>(<object>of)).kind)
     ).toEqual(["zoned", "zoned", "zoned"]);
+  });
+});
+
+describe("exclusions of whole days and intervals", () => {
+  const yuga = core.with(intervalAddon, plainAddon, recurrence);
+  const zone = "America/New_York";
+  const at = (text: string, tz = zone) => yuga.tz(text, tz);
+  const show = (rule: object) =>
+    (<{ all(): { format(form: string): string }[] }>rule).all().map((date) => date.format("MM-DD HH:mm"));
+  const weekly = { frequency: "weekly", count: 3 } as const;
+  const start = at("2027-03-09 10:00");
+  const lines = "DTSTART;TZID=America/New_York:20270309T100000\nRRULE:FREQ=WEEKLY;COUNT=3\n";
+
+  test("a date without a time skips the day", () => {
+    for (const day of ["2027-03-16", <never>yuga.plainDate("2027-03-16")]) {
+      const rule = yuga.recurrence({ ...weekly, exclude: [day] }, start);
+
+      expect(show(rule)).toStrictEqual(["03-09 10:00", "03-23 10:00"]);
+      expect(rule.contains("2027-03-16 10:00")).toBe(false);
+      expect(rule.next("2027-03-10")?.format("MM-DD")).toBe("03-23");
+      expect(rule.previous("2027-03-20")?.format("MM-DD")).toBe("03-09");
+      expect(rule.toString()).toBe(`${lines}EXDATE;TZID=America/New_York:20270316T100000`);
+      expect(show(yuga.recurrence(rule.toString())!)).toStrictEqual(show(rule));
+      expect(show(yuga.recurrence(rule.toJSON())!)).toStrictEqual(show(rule));
+      expect(show(rule.with({}))).toStrictEqual(show(rule));
+      expect(show(yuga.recurrence(rule.options))).toStrictEqual(show(rule));
+      expect(rule.humanize()).toContain("excluding 1 date");
+    }
+  });
+
+  test("EXDATE;VALUE=DATE skips the day, strict too", () => {
+    for (const strict of [false, true]) {
+      const rule = yuga.recurrence(`${lines}EXDATE;VALUE=DATE:20270316`, undefined, strict)!;
+
+      expect(show(rule)).toStrictEqual(["03-09 10:00", "03-23 10:00"]);
+    }
+  });
+
+  test("a time removes only its moment", () => {
+    const daily = { frequency: "daily", count: 3 } as const;
+
+    for (const exclude of ["2027-03-10 00:00", at("2027-03-10"), yuga.plainDateTime("2027-03-10T00:00")]) {
+      const rule = yuga.recurrence({ ...daily, exclude: [exclude] }, start);
+
+      expect(rule.all()).toHaveLength(3);
+      expect(rule.toString()).toContain("EXDATE;TZID=America/New_York:20270310T000000");
+    }
+  });
+
+  test("two occurrences on one day, days without one, and count", () => {
+    const rule = yuga.recurrence(
+      { frequency: "daily", byHour: [9, 17], count: 6, exclude: ["2027-03-10", "2027-04-01"] },
+      at("2027-03-09 09:00")
+    );
+
+    expect(show(rule)).toStrictEqual(["03-09 09:00", "03-09 17:00", "03-11 09:00", "03-11 17:00"]);
+    expect(rule.toString()).toContain(
+      "EXDATE;TZID=America/New_York:20270310T090000,20270310T170000"
+    );
+    expect(rule.toString()).not.toContain("202704");
+  });
+
+  test("an interval over one, and a day outside an endless rule's", () => {
+    const rule = yuga.recurrence(
+      { frequency: "daily", interval: 2, exclude: ["2027-03-12", "2027-03-13"] },
+      start
+    );
+
+    expect(rule
+      .between("2027-03-09", "2027-03-16")
+      .map((date) => date.format("MM-DD"))).toStrictEqual([
+      "03-09",
+      "03-11",
+      "03-15",
+    ]);
+    expect(rule.toString()).toContain("EXDATE;TZID=America/New_York:20270313T100000");
+  });
+
+  test("days with a DST change and a skipped midnight", () => {
+    const hourly = yuga.recurrence(
+      { frequency: "hourly", count: 48, exclude: ["2027-03-14"] },
+      at("2027-03-13 12:00")
+    );
+
+    expect(hourly.all()).toHaveLength(48 - 23);
+    expect(show(yuga.recurrence(hourly.toString())!)).toStrictEqual(show(hourly));
+
+    const back = yuga.recurrence(
+      { frequency: "hourly", count: 48, exclude: ["2027-11-07"] },
+      at("2027-11-06 12:00")
+    );
+
+    // NOTE: The repeated hour is one occurrence.
+    expect(back.all()).toHaveLength(48 - 24);
+    expect(show(yuga.recurrence(back.toString())!)).toStrictEqual(show(back));
+
+    // NOTE: Santiago skips midnight of September 6, 2026.
+    const santiago = yuga.recurrence(
+      { frequency: "hourly", count: 48, exclude: ["2026-09-06"] },
+      at("2026-09-05 12:00", "America/Santiago")
+    );
+
+    expect(santiago.all().filter((date) => date.date() === 6)).toHaveLength(0);
+    expect(santiago.all().filter((date) => date.date() === 5)).toHaveLength(12);
+    expect(santiago.all().filter((date) => date.date() === 7)).toHaveLength(13);
+  });
+
+  test("all-day and floating rules", () => {
+    const days = yuga.recurrence(
+      { frequency: "daily", count: 4, exclude: [yuga.interval(yuga.plainDate("2027-03-10"), yuga.plainDate("2027-03-12"))] },
+      yuga.plainDate("2027-03-09")
+    );
+
+    expect(days.all().map(String)).toStrictEqual(["2027-03-09", "2027-03-12"]);
+
+    const floating = yuga.recurrence(
+      { frequency: "daily", count: 4, exclude: ["2027-03-10"] },
+      yuga.plainDateTime("2027-03-09T10:00")
+    );
+
+    expect(floating.all().map((date) => date.format("DD"))).toStrictEqual(["09", "11", "12"]);
+    expect(floating.toString()).toContain("EXDATE");
+    expect(floating.toString()).toContain(":20270310T100000");
+    expect(yuga.recurrence(floating.options).all()).toHaveLength(3);
+    expect(floating.with({ count: 5 }).all()).toHaveLength(4);
+  });
+
+  test("an override stays with its original date", () => {
+    const daily = { frequency: "daily", count: 4 } as const;
+    const moved = (exclude: string) =>
+      yuga.recurrence(
+        {
+          ...daily,
+          exclude: [exclude],
+          overrides: [{ date: "2027-03-10 10:00", start: "2027-03-20 10:00" }],
+        },
+        start
+      );
+
+    // NOTE: As an exact exclusion: the override wins, in and out of the day.
+    expect(show(moved("2027-03-10"))).toStrictEqual(show(moved("2027-03-10 10:00")));
+    expect(show(moved("2027-03-20"))).toStrictEqual(show(moved("2027-03-20 10:00")));
+    expect(show(yuga.recurrence(moved("2027-03-10").toString())!)).toStrictEqual(
+      show(moved("2027-03-10"))
+    );
+
+    const skipped = yuga.recurrence({ ...daily, exclude: ["2027-03-10"] }, start);
+
+    expect(show(skipped.cancel("2027-03-11 10:00"))).toStrictEqual(["03-09 10:00", "03-12 10:00"]);
+    expect(show(skipped.move("2027-03-11 10:00", "2027-03-11 12:00"))).toStrictEqual([
+      "03-09 10:00",
+      "03-11 12:00",
+      "03-12 10:00",
+    ]);
+  });
+
+  test("intervals are skipped by their starts, the end excluded", () => {
+    const daily = { frequency: "daily", count: 7 } as const;
+    const holiday = yuga.interval(at("2027-03-10 10:00"), at("2027-03-12 10:00"));
+    const plain = yuga.interval(yuga.plainDate("2027-03-13"), yuga.plainDate("2027-03-15"));
+    const rule = yuga.recurrence({ ...daily, exclude: [holiday, plain] }, start);
+
+    expect(show(rule)).toStrictEqual(["03-09 10:00", "03-12 10:00", "03-15 10:00"]);
+    expect(rule.previous("2027-03-15")?.format("MM-DD")).toBe("03-12");
+    expect(rule.options.exclude).toHaveLength(2);
+    expect(show(rule.with({}))).toStrictEqual(show(rule));
+    expect(show(yuga.recurrence(rule.toString())!)).toStrictEqual(show(rule));
+    expect(rule.tz("Europe/Paris").all().map((date) => date.format("DD"))).toStrictEqual([
+      "09",
+      "12",
+      "15",
+    ]);
+    expect(rule.humanize()).toContain("excluding 4 dates");
+
+    const empty = yuga.interval(at("2027-03-10"), at("2027-03-10"));
+
+    expect(yuga.recurrence({ ...daily, exclude: [empty] }, start).all()).toHaveLength(7);
+  });
+
+  test("an invalid interval makes an invalid rule with a reason", () => {
+    for (const bad of [
+      yuga.interval("2027-03-12", "2027-03-10"),
+      yuga.interval("nope", "2027-03-10"),
+      yuga.interval(yuga.plainDate("nope"), yuga.plainDate("2027-03-10")),
+    ]) {
+      const rule = yuga.recurrence({ frequency: "daily", exclude: [bad] }, start);
+
+      expect(rule).toHaveProperty("reason", bad.reason);
+      expect(rule.toString()).toBe("Invalid Recurrence");
+    }
+  });
+
+  test("a long interval of a fast rule is passed over", () => {
+    const rule = yuga.recurrence(
+      {
+        frequency: "secondly",
+        exclude: [yuga.interval(at("2027-03-09 10:00:01"), at("9000-01-01"))],
+      },
+      start
+    );
+
+    expect(rule.next(start.add(1, "s"))?.format("YYYY")).toBe("9000");
+    expect(rule.previous("9000-01-01")?.valueOf()).toBe(start.valueOf());
+    expect(rule.toString()).toBe("Invalid Recurrence");
+    expect(rule.toJSON()).toBeNull();
+  }, 60_000);
+
+  test("conflicts follow skipped days", () => {
+    const withConflicts = core.with(recurrence, recurrenceConflicts);
+    const rule = (exclude: string[]) =>
+      withConflicts.recurrence(
+        { frequency: "weekly", exclude, duration: "PT1H" },
+        withConflicts.tz("2027-03-09 10:00", zone)
+      );
+
+    expect(rule(["2027-03-09"]).conflicts(rule([]))).toMatchObject({ conflict: true });
+    expect(rule(["2027-03-09"]).conflicts(rule([]).with({ count: 1 }))).toMatchObject({ conflict: false });
+  });
+
+  test("until as a plain date includes its day", () => {
+    const rule = yuga.recurrence(
+      { frequency: "daily", until: yuga.plainDate("2027-03-11") },
+      start
+    );
+
+    expect(show(rule)).toStrictEqual(["03-09 10:00", "03-10 10:00", "03-11 10:00"]);
+    expect(rule.toString()).toContain("UNTIL=20270312T045959Z");
+    expect(show(yuga.recurrence(rule.toString())!)).toStrictEqual(show(rule));
+    expect(show(rule.with({}))).toStrictEqual(show(rule));
+
+    const floating = yuga.recurrence(
+      { frequency: "daily", until: yuga.plainDate("2027-03-11") },
+      yuga.plainDateTime("2027-03-09T10:00")
+    );
+
+    expect(floating.all()).toHaveLength(3);
+    expect(
+      yuga.recurrence({ frequency: "daily", until: at("2027-03-11") }, start).all()
+    ).toHaveLength(2);
+  });
+
+  test("development warns about a time that misses its day's occurrence", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      const rule = yuga.recurrence(`${lines}EXDATE:20270316T100000Z`)!;
+
+      expect(rule.all()).toHaveLength(3);
+      expect(warn).toHaveBeenCalledTimes(1);
+      yuga.recurrence({ frequency: "daily", exclude: ["2027-03-10 11:00"] }, start);
+      expect(warn).toHaveBeenCalledTimes(2);
+      yuga.recurrence({ frequency: "daily", exclude: ["2027-03-10 10:00", "2027-03-01 11:00"] }, start);
+      yuga.recurrence({ frequency: "daily", exclude: ["2027-03-10"] }, start);
+      rule.move("2027-03-09 10:00", "2027-03-09 12:00");
+      rule.cancel("2027-03-09 10:00");
+      expect(warn).toHaveBeenCalledTimes(2);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

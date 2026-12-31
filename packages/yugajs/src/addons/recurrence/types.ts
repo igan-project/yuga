@@ -76,6 +76,8 @@ export type Compiled = {
   skipped: boolean;
   dates: readonly yugaType.Yuga<Id>[];
   exclude: Set<number>;
+  // NOTE: The spans of moments the days and intervals of `exclude` skip.
+  gaps: [from: number, to: number][] | undefined;
   // NOTE: With overrides only: the one that puts an occurrence at each start (`targets`), the
   // moments of their dates and starts the pattern makes (`made`), and the lengths (days and
   // milliseconds) of the occurrences with their own. `dates` and `exclude` above are then those of
