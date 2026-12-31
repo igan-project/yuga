@@ -896,6 +896,46 @@ describe("plain values in format and toLocaleString", () => {
   });
 });
 
+describe("LLLL of a date in a format whose time comes first", () => {
+  const dated = core.with(plain, localizedFormat);
+  const full = (LLLL: string) => {
+    dated.define({
+      locales: {
+        "x-time-first": {
+          name: "x-time-first",
+          months: dated.en.months,
+          weekdays: dated.en.weekdays,
+          ordinal: String,
+          formats: { LL: "D MMMM YYYY", LLLL },
+        },
+      },
+    });
+
+    const date = dated("2024-05-05").locale("x-time-first");
+
+    return dated.plainDate(date).or(null)!.format("LLLL");
+  };
+
+  it("is the date part alone, or Intl's full date", () => {
+    expect(full("LT, dddd D MMMM YYYY")).toBe("Sunday 5 May 2024");
+    expect(full("LTS [on] dddd, D MMMM YYYY")).toBe("Sunday, 5 May 2024");
+    expect(full("k:mm - D MMMM YYYY, dddd")).toBe("5 May 2024, Sunday");
+    expect(full("dddd HH:mm D MMMM YYYY")).toBe("Sunday, May 5, 2024");
+    expect(full("D MMMM YYYY LT dddd")).toBe("Sunday, May 5, 2024");
+  });
+
+  it.skipIf(!Intl.DateTimeFormat.supportedLocalesOf("mn").length)(
+    "keeps Mongolian's word after the weekday",
+    async () => {
+      const mongolian = await packed(printed, "mn");
+      const date = mongolian.plainDate("2024-05-05").or(null)!;
+
+      expect(date.format("LLLL")).toMatch(/ Ням гараг$/);
+      expect(date.format("llll")).toMatch(/ Ня гараг$/);
+    }
+  );
+});
+
 describe("toLocaleString of a long or full time", () => {
   const clock = "2024-05-05T07:05:09";
 

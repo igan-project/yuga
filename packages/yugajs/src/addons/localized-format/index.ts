@@ -56,27 +56,37 @@ const REGEX_TOKEN = /(\[[^\]]{1,256}])|(LTS?|l{1,4}|L{1,4})/g;
 
 type Id = "localizedFormat" | "format" | "locales";
 
+// NOTE: The time tokens, bracketed text is taken out first.
+const REGEX_TIME = /LTS?|[Hhmsk]/;
+
 // NOTE: A plain date's (`$kind`, see the plain addon) localized formats with a time are its date:
-// `LLL` is `LL`, `LLLL` is the locale's up to its `LL` and weekday, or `Intl`'s full date when a
-// time comes before them or it doesn't have the `LL` in it.
+// `LLL` is `LL`, `LLLL` is the date part of the locale's, its `LL` and weekday, or `Intl`'s full
+// date when it can't be taken out (no `LL` in it, or a time between them).
 const dateTemplate = (locale: yuga.Locale, token: string): string => {
   if (!/^(lll|LLL)/.test(token)) return templateFor(locale, token);
   if (token.length === 3) return templateFor(locale, token.slice(1));
 
   const full = templateFor(locale, token);
   const date = templateFor(locale, token.slice(2));
+  const fallback = templateFor(locale, token === "LLLL" ? "FULL" : "full");
   const at = full.indexOf(date);
+  // NOTE: Bracketed text blanked, so the positions stay.
+  const bare = full.replace(/\[[^\]]*]/g, (text) => " ".repeat(text.length));
+  const weekday = bare.indexOf("ddd");
   // NOTE: Many locales have the weekday after the date.
-  const end = [...full.matchAll(/\[[^\]]*]|ddd+/g)].reduce(
-    (last, { 0: text, index }) =>
-      text.startsWith("[") ? last : Math.max(last, index + text.length),
-    at + date.length
+  let end = Math.max(
+    at + date.length,
+    ...Array.from(bare.matchAll(/ddd+/g), (m) => m.index + m[0].length)
   );
-  const cut = full.slice(0, end);
+  // NOTE: A word of the weekday after it (Mongolian's "гараг"), as `Intl`'s full date has it.
+  const after = fallback.split(/ddd+/)[1];
 
-  return at < 0 || /[Hhms]/.test(cut.replace(/\[[^\]]*]/g, ""))
-    ? templateFor(locale, token === "LLLL" ? "FULL" : "full")
-    : cut;
+  if (after && full.startsWith(after, end)) end += after.length;
+
+  // NOTE: A time before the date is left out, with what separates them.
+  const start = REGEX_TIME.test(bare.slice(0, at)) ? Math.min(at, weekday < 0 ? at : weekday) : 0;
+
+  return at < 0 || REGEX_TIME.test(bare.slice(start, end)) ? fallback : full.slice(start, end);
 };
 
 /**
