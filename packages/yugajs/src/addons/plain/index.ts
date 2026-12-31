@@ -768,12 +768,12 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
     const make = (kind: "date" | "date-time") => {
       const isDate = kind === "date";
       const write = writer(isDate ? noTime : noZone);
-      const date = isDate ? dateMarks : undefined;
+      const marks = isDate ? dateMarks : undefined;
       const mark = (instance: yuga.Yuga): void => {
         const marked = <PlainMarks>(<object>instance);
 
         marked.$write = write;
-        marked.$date = date;
+        marked.$date = marks;
       };
 
       class PlainValue implements Plain {

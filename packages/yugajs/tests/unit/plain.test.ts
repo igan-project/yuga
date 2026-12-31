@@ -879,9 +879,9 @@ describe("plain values in format and toLocaleString", () => {
     ];
 
     for (const own of [...orders, orders[0]!.chronology("hebrew")]) {
-      for (const calendar of ["hebrew", "japanese", "buddhist", "chinese", "gregory", "iso8601"]) {
-        const day = own.plainDate(`2024-05-05[u-ca=${calendar}]`).or(null)!;
-        const clock = own.plainDateTime(`2024-05-05T07:05:09.5[u-ca=${calendar}]`).or(null)!;
+      for (const id of ["hebrew", "japanese", "buddhist", "chinese", "gregory", "iso8601"]) {
+        const day = own.plainDate(`2024-05-05[u-ca=${id}]`).or(null)!;
+        const clock = own.plainDateTime(`2024-05-05T07:05:09.5[u-ca=${id}]`).or(null)!;
 
         expect([day.format(), day.format("")]).toEqual(["2024-05-05", "2024-05-05"]);
         expect(clock.format()).toBe("2024-05-05T07:05:09");
@@ -1079,14 +1079,14 @@ describe("relative time of plain values", () => {
   });
 
   it("says a date's distance with every numeric setting, with and without a suffix", async () => {
-    const own = core.with(localesAddon, plain, relativeTime);
+    const custom = core.with(localesAddon, plain, relativeTime);
 
-    own.define({
+    custom.define({
       locales: {
         "x-own": {
           name: "x-own",
-          months: own.en.months,
-          weekdays: own.en.weekdays,
+          months: custom.en.months,
+          weekdays: custom.en.weekdays,
           ordinal: String,
           relativeTime: { future: "X in %s", past: "X %s ago", d: "ONEDAY", dd: "%d DAYS" },
         },
@@ -1101,55 +1101,60 @@ describe("relative time of plain values", () => {
       ["en-gb", await packed(printed, "en-gb")],
       ["eo", esperanto],
       ["de", german],
-      ["x-own", own.locale("x-own")],
+      ["x-own", custom.locale("x-own")],
     ] as const;
     const settings = [undefined, "auto", "always", "never"] as const;
 
-    for (const [tag, factory] of factories) {
+    const cases = factories.flatMap(([tag, factory]) =>
+      [-2, -1, 0, 1, 2].flatMap((days) =>
+        settings.flatMap((numeric) =>
+          [false, true].map((withoutSuffix) => ({ tag, factory, days, numeric, withoutSuffix }))
+        )
+      )
+    );
+    const said: [string, number, string | undefined, boolean, string][] = [];
+    const expected: typeof said = [];
+
+    for (const { tag, factory, days, numeric, withoutSuffix } of cases) {
       const strings = tag === "x-own";
+      const options = { numeric, withoutSuffix };
+      const at = new Date(Date.UTC(2024, 4, 5 + days)).toISOString().slice(0, 10);
+      const value = factory.plainDate(at).or(null)!.from("2024-05-05", options);
+      const dated = factory
+        .utc(at)
+        .or(null)!
+        .from(new Date(Date.UTC(2024, 4, 5)), options);
+      const word = new Intl.RelativeTimeFormat(strings ? "en" : tag, { numeric: "auto" }).format(
+        days,
+        "day"
+      );
+      const count = strings ? "X in 0 DAYS" : new Intl.RelativeTimeFormat(tag).format(0, "day");
+      const today = numeric === "always" || (strings && numeric !== "never") ? count : word;
+      const isNamed = Math.abs(days) === 1 && !numeric && !withoutSuffix && !strings;
+      // NOTE: Without a suffix the same day is "0 days" in every setting.
+      const wanted =
+        !days && withoutSuffix
+          ? factory.plainDate(at).or(null)!.from("2024-05-05", true)
+          : !days
+            ? today
+            : isNamed
+              ? word
+              : dated;
+      // NOTE: `eo`'s own words and `Intl`'s differ, its named ones are tested above.
+      const isOwn = tag === "eo" && wanted === word;
 
-      for (const days of [-2, -1, 0, 1, 2]) {
-        for (const numeric of settings) {
-          for (const withoutSuffix of [false, true]) {
-            const options = { numeric, withoutSuffix };
-            const at = new Date(Date.UTC(2024, 4, 5 + days)).toISOString().slice(0, 10);
-            const said = factory.plainDate(at).or(null)!.from("2024-05-05", options);
-            const dated = factory
-              .utc(at)
-              .or(null)!
-              .from(factory.utc("2024-05-05").or(null)!, options);
-            const key = [tag, days, numeric, withoutSuffix];
-            const word = new Intl.RelativeTimeFormat(strings ? "en" : tag, {
-              numeric: "auto",
-            }).format(days, "day");
-            let expected = dated;
-
-            if (!days) expect(said).not.toMatch(/in days|IN DAYS|in DAYS/);
-
-            if (!days && !withoutSuffix) {
-              expected =
-                numeric === "always"
-                  ? strings
-                    ? "X in 0 DAYS"
-                    : new Intl.RelativeTimeFormat(tag).format(0, "day")
-                  : strings && numeric !== "never"
-                    ? "X in 0 DAYS"
-                    : word;
-            } else if (!days) {
-              expect([key, said]).toEqual([key, expect.stringContaining("0")]);
-              continue;
-            } else if (Math.abs(days) === 1 && !numeric && !withoutSuffix && !strings) {
-              expected = word;
-            }
-
-            // NOTE: `eo`'s own words and `Intl`'s differ.
-            if (tag === "eo" && expected === word) continue;
-
-            expect([key, said]).toEqual([key, expected]);
-          }
-        }
-      }
+      said.push([tag, days, numeric, withoutSuffix, isOwn ? "" : value]);
+      expected.push([tag, days, numeric, withoutSuffix, isOwn ? "" : wanted]);
     }
+
+    expect(said).toEqual(expected);
+    expect(printed.plainDate("2024-05-05").or(null)!.from("2024-05-05", true)).toBe("0 days");
+    expect(
+      printed
+        .plainDate("2024-05-05")
+        .or(null)!
+        .from("2024-05-05", { numeric: "never", withoutSuffix: true })
+    ).toBe("0 days");
   });
 
   it("uses the installed thresholds, without the ones shorter than a day", () => {
