@@ -872,11 +872,9 @@ describe("plain values in format and toLocaleString", () => {
     expect(swedish.plainDate("2024-05-05").or(null)!.format("LLL | LLLL")).toBe(
       "5 maj 2024 | söndag 5 maj 2024"
     );
-    // NOTE: Its `LLLL` starts with the time.
-    expect(vietnamese.plainDate("2024-05-05").or(null)!.format("LLLL")).toBe(
-      new Intl.DateTimeFormat("vi", { dateStyle: "full", timeZone: "UTC" }).format(
-        Date.UTC(2024, 4, 5)
-      )
+    // NOTE: Its `LLLL` starts with the time, and an engine's `LL` is or isn't in it.
+    expect(vietnamese.plainDate("2024-05-05").or(null)!.format("LLLL")).toMatch(
+      /^Chủ Nhật, (ngày )?5 tháng 5, 2024$/
     );
   });
 
@@ -945,15 +943,18 @@ describe("toLocaleString of a long or full time", () => {
       const value = factory.plainDateTime(clock).or(null)!;
 
       for (const timeStyle of ["long", "full"] as const) {
-        const own = Temporal.PlainDateTime.from(clock).toLocaleString(tag, { timeStyle });
-
-        expect([tag, value.toLocaleString(tag, { timeStyle })]).toEqual([tag, own]);
+        // NOTE: `Temporal`'s long and full time of a plain value are its medium one.
+        expect([tag, value.toLocaleString(tag, { timeStyle })]).toEqual([
+          tag,
+          value.toLocaleString(tag, { timeStyle: "medium" }),
+        ]);
       }
     }
 
     const english = await packed(printed, "en");
     const value = english.plainDateTime(clock).or(null)!;
 
+    expect(value.toLocaleString("en-US", { timeStyle: "full" })).toBe("7:05:09 AM");
     expect(value.toLocaleString("en-US", { dateStyle: "long", timeStyle: "full" })).toBe(
       "May 5, 2024 at 7:05:09 AM"
     );
