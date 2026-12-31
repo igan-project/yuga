@@ -708,7 +708,7 @@ declare module "yugajs" {
         export type DateTimeIn<Ids extends string> = yuga$1.PlainDateTimeInput<Ids> | PlainDateTime.Invalid;
         export type DateValue<Ids extends string> = yuga$1.PlainDate<Ids> | yuga$1.PlainDate | PlainDate.Invalid;
         export type DateTimeValue<Ids extends string> = yuga$1.PlainDateTime<Ids> | yuga$1.PlainDateTime | PlainDateTime.Invalid;
-        export type PlainDateSpan<Ids extends string = never> = string | PlainDateSpanObject | yuga$1.Duration<Ids> | Temporal.Duration;
+        export type PlainDateSpan<Ids extends string = never> = string | PlainDateSpanObject | yuga$1.Duration | yuga$1.Duration<Ids> | Temporal.Duration;
         export interface PlainIntervalMembers<V, In, U, Span, Self, Other, Unchecked, Ids extends string> {
             readonly start: V;
             readonly end: V;
