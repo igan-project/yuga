@@ -4751,11 +4751,11 @@ describe("intervals of plain dates and date-times (#619)", () => {
     const meeting = factory.plainDateTime
       .interval("2024-05-01T10:00", "2024-05-01T11:00")
       .or(null)!;
-    const range = (timeStyle: "medium" | "long" | "full") => meeting.formatRange({ timeStyle });
+    const print = (timeStyle: "medium" | "long" | "full") => meeting.formatRange({ timeStyle });
 
-    expect(range("long")).toBe(range("medium"));
-    expect(range("full")).toBe(range("medium"));
-    expect(range("full")).not.toMatch(/UTC|Universal/);
+    expect(print("long")).toBe(print("medium"));
+    expect(print("full")).toBe(print("medium"));
+    expect(print("full")).not.toMatch(/UTC|Universal/);
   });
 
   it("should print date and time intervals as ordinary ones", () => {
