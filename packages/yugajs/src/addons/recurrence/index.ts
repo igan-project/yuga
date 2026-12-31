@@ -3500,7 +3500,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         const changed = { start: move(start), until: until && move(until), dates: dates.map(move) };
 
         return this.with({
-          ...(bind && <object>{ allDay: false, $day: true }),
+          ...(bind && this.$k === "date" && <object>{ allDay: false, $day: true }),
           ...changed,
           ...(exclude.length || overrides.length
             ? rezoned(this, changed, to, keep)
@@ -3508,8 +3508,8 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
         });
       }
 
-      // NOTE: A rule without a time zone read in one, the same clock times (whole days for dates),
-      // for `conflicts`.
+      // NOTE: A rule without a time zone read in one, the same clock times (whole days for dates,
+      // the rule's own length for date-times), for `conflicts`.
       $z(zone: string): Recurrence {
         return this.$m((date) => <yugaType.Yuga<Id>>date.tz(zone, true), true, true);
       }
