@@ -11949,6 +11949,40 @@ describe("exclusions of whole days and intervals", () => {
     });
   });
 
+  test("a skipped day stays on its occurrence in another zone", () => {
+    const late = yuga.recurrence(
+      { frequency: "daily", count: 3, exclude: ["2027-03-10"] },
+      <never>at("2027-03-09 22:00")
+    );
+    const tokyo = (<Rule>(<unknown>late)).tz("Asia/Tokyo");
+
+    expect(show(tokyo)).toStrictEqual(["03-10 12:00", "03-12 12:00"]);
+  });
+
+  test("a calendar event on a skipped day takes place", () => {
+    const rule = make(
+      [
+        "BEGIN:VCALENDAR",
+        "BEGIN:VEVENT",
+        "UID:a",
+        "DTSTART;TZID=America/New_York:20270309T100000",
+        "RRULE:FREQ=DAILY;COUNT=4",
+        "EXDATE;VALUE=DATE:20270310",
+        "EXDATE;VALUE=DATE:20270311",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:a",
+        "RECURRENCE-ID;TZID=America/New_York:20270311T100000",
+        "DTSTART;TZID=America/New_York:20270311T100000",
+        "END:VEVENT",
+        "END:VCALENDAR",
+      ].join("\n")
+    );
+
+    expect(show(rule)).toStrictEqual(["03-09 10:00", "03-11 10:00", "03-12 10:00"]);
+    expect(show(make(rule.toString()))).toStrictEqual(show(rule));
+  });
+
   test("until as a plain date includes its day", () => {
     const rule = make({ frequency: "daily", until: yuga.plainDate("2027-03-11") }, start);
 
