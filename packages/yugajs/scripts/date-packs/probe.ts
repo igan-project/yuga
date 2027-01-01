@@ -48,7 +48,11 @@ type Months = { [key: string]: number };
  * fields of every locale.
  */
 export type Probe = { ranges: Ranges; months: Months; fields: { [locale: string]: Fields } };
-export type RawProbe = { ranges: { [key: string]: string }; months: Months };
+export type RawProbe = {
+  ranges: { [key: string]: string };
+  months: Months;
+  fields: { [locale: string]: Fields };
+};
 
 /**
  * The engines, by the name of their cache file: Node.js, WebKit on macOS and in Linux (a Docker
@@ -143,8 +147,6 @@ const ask = (question: Question): Probe | RawProbe => {
       }
     }
 
-  if (!question.parts) return { ranges, months: hashes } as RawProbe;
-
   const fields: { [locale: string]: Fields } = {};
   const months = Array.from({ length: 12 }, (_, month) => Date.UTC(2024, month, 15, 12));
   const days = Array.from({ length: 7 }, (_, day) => Date.UTC(2024, 4, 12 + day, 12));
@@ -220,7 +222,7 @@ const ask = (question: Question): Probe | RawProbe => {
     };
   }
 
-  return { ranges, months: hashes, fields } as Probe;
+  return { ranges, months: hashes, fields } as Probe | RawProbe;
 };
 
 /**

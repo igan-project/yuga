@@ -483,6 +483,15 @@ const packsOf = (
   const conflicts: [string, string, string, string, string][] = [];
 
   /**
+   * The style of the pattern a pack has for a locale's options, none without one.
+   */
+  const keyStyle = (locale: string, name: string): string | undefined =>
+    Object.keys(pairs)
+      .map((pair) => packKeyOf[`${locale}|${name}|${pair}`])
+      .find(Boolean)
+      ?.split(":")[0];
+
+  /**
    * The maps of a locale: the field texts where an engine writes another (`3` to `7`, `W`, `X` as
    * the engine's text > CLDR's), the numbering system and calendar when they differ, and the day
    * periods (`P` is the one of most formats, `P<style>` those that differ).
@@ -506,6 +515,23 @@ const packsOf = (
 
     if (!reference) return res;
 
+    // NOTE: By style, the day periods of an engine that are two of Node.js's within the hours of one
+    // set of options (kok-Latn's night and morning in WebKit of Linux): no text is right for both.
+    const two = new Set<string>();
+
+    for (const engine of ["mac", "linux"] as const)
+      for (const name in reference.P) {
+        const style = keyStyle(locale, name);
+        const seen = new Map<string, string>();
+
+        FP[engine][locale]!.P[name]!.forEach((text, at) => {
+          const want = reference.P[name]![at]!;
+
+          if ((seen.get(text) ?? want) !== want) two.add(`${style} ${text}`);
+          seen.set(text, want);
+        });
+      }
+
     for (const engine of ["mac", "linux"] as const) {
       const own = FP[engine][locale]!;
 
@@ -519,16 +545,18 @@ const packsOf = (
       }
 
       for (const name in reference.P) {
-        const style = Object.keys(pairs)
-          .map((pair) => packKeyOf[`${locale}|${name}|${pair}`])
-          .find(Boolean)
-          ?.split(":")[0];
+        const style = keyStyle(locale, name);
 
         // NOTE: No pattern was made for the options (no key), nothing reads the names of its style.
         if (!style) continue;
 
         reference.P[name]!.forEach((text, at) => {
           const engineText = own.P[name]![at]!;
+
+          // NOTE: No day period says nothing about the hour: one text for it would be written for
+          // every hour of the day.
+          if (!engineText || two.has(`${style} ${engineText}`)) return;
+
           const count = ((styled[style] ??= {})[engineText] ??= {});
 
           count[text] = (count[text] ?? 0) + 1;
@@ -544,7 +572,11 @@ const packsOf = (
       }
 
       if (own.nu !== reference.nu) res["n"] = reference.nu;
-      if (own.cal !== reference.cal) res["c"] = reference.cal;
+      if (own.cal !== reference.cal) {
+        res["c"] = reference.cal;
+        // NOTE: The one locale the calendar is CLDR's of (see `cldrTag` in `date-writer.ts`).
+        res["cl"] = locale;
+      }
     }
 
     // NOTE: The text of CLDR for the day period an engine writes is the one most formats have, the
@@ -571,6 +603,11 @@ const packsOf = (
     for (const style of styles) {
       const own: { [engine: string]: string } = {};
 
+      // NOTE: The common names without the ones this style can't tell.
+      const kept = Object.fromEntries(
+        Object.entries(global).filter(([engine]) => !two.has(`${style} ${engine}`))
+      );
+
       for (const engine in styled[style]!) {
         const texts = Object.entries(styled[style][engine]!).toSorted((a, b) => b[1] - a[1]);
 
@@ -578,7 +615,8 @@ const packsOf = (
       }
 
       // NOTE: A style's map is looked up instead of the common one, it has the common names too.
-      if (Object.keys(own).length) res[`P${style}`] = { ...global, ...own };
+      if (Object.keys(own).length || Object.keys(kept).length < Object.keys(global).length)
+        res[`P${style}`] = { ...kept, ...own };
     }
 
     return res;
@@ -606,7 +644,7 @@ const packsOf = (
     if (thins[locale]) own["t"] = thins[locale];
 
     for (const token in maps) {
-      if (token !== "n" && token !== "c" && !used.has(token[0]!)) continue;
+      if (token !== "n" && token !== "c" && token !== "cl" && !used.has(token[0]!)) continue;
 
       const map = maps[token]!;
 
@@ -673,6 +711,46 @@ const packsOf = (
   }
 
   console.log("conflicts between the day periods of engines:", conflicts.length);
+
+  // NOTE: Where a pack changes an engine's day period, at every hour of a day, it is to the one
+  // Node.js writes: the packs aren't written otherwise.
+  const hours = {
+    mac: FP.mac,
+    linux: FP.linux,
+    firefox: probes.firefox.fields,
+    chromium: probes.chromium.fields,
+  };
+  const wrongHours = new Set<string>();
+
+  for (const locale of tags) {
+    const parent = chainOf(locale).find((name) => packs[name] !== undefined);
+    const served = parent === undefined ? undefined : packs[parent]!;
+    const reference = FP.node[locale];
+
+    if (!served || !reference) continue;
+
+    for (const name in reference.P) {
+      const style = keyStyle(locale, name);
+      const map = style && (served[`P${style}`] ?? served["P"])?.split("|");
+
+      if (!map) continue;
+
+      for (const [engine, fields] of Object.entries(hours)) {
+        if (engine === "chromium" && chromiumBad.has(locale)) continue;
+
+        fields[locale]!.P[name]!.forEach((own, at) => {
+          const text = map.find((pair) => pair.startsWith(`${own}>`))?.slice(own.length + 1);
+          const want = reference.P[name]![at]!;
+
+          if (text !== undefined && text !== own && text !== want)
+            wrongHours.add(`${locale} ${engine} ${name} ${at % 24}h: "${own}" > "${text}", "${want}"`);
+        });
+      }
+    }
+  }
+
+  if (wrongHours.size)
+    throw new Error(`Wrong day periods (${wrongHours.size}):\n${[...wrongHours].join("\n")}`);
 
   return packs;
 };
