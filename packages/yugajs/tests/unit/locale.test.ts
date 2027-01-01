@@ -3528,22 +3528,42 @@ describe("a language's date pack for its regions", () => {
 
     expect(
       yuga
-        .with(locales)
-        .utc("2027-12-31T23:05:09Z")
+        .with(localesAddon)
         .locale(tag, [pack])
+        .utc("2027-12-31T23:05:09Z")
         .toLocaleString(undefined, { dateStyle, timeStyle })
     ).toBe(text);
+  });
+
+  // NOTE: Safari's default calendar for Saudi Arabia is the Islamic one, CLDR's is the Gregorian.
+  it("should write CLDR's calendar with a pack, unless the app names one", async () => {
+    const { default: pack } = await loaders["../../src/locale/date/ar-SA.ts"]!();
+    const factory = yuga.with(localesAddon).with(interval).locale("ar-SA", [pack]);
+    const date = factory.utc("2027-12-31T23:05:09Z");
+    const options = { dateStyle: "medium" } as const;
+    const islamic = "ar-SA-u-ca-islamic-umalqura";
+
+    expect(date.toLocaleString()).toContain("٢٠٢٧");
+    expect(date.toLocaleString(undefined, options)).toContain("٢٠٢٧");
+    expect(factory.interval(date, date.add(1, "day")).formatRange(options)).toContain("٢٠٢٨");
+    expect(date.toLocaleString(islamic)).toContain("١٤٤٩");
+    expect(date.toLocaleString(islamic, options)).toContain("١٤٤٩");
+    expect(date.toLocaleString(undefined, { calendar: "islamic-umalqura" })).toContain("١٤٤٩");
+    expect(
+      factory.interval(date, date.add(1, "day")).formatRange({ calendar: "islamic-umalqura" })
+    ).toContain("١٤٤٩");
   });
 
   // NOTE: An engine without the script (Linux's WebKit) takes the language's own for `kk-Arab`, so
   // the pack's locale is what is asked, under a private use name too.
   it("should write a date under a private use name as under the pack's own", async () => {
     const { default: pack } = await loaders["../../src/locale/date/kk-Arab.ts"]!();
-    const date = yuga.with(locales).utc("2024-05-05T10:00:00Z");
+    const date = (tag: string) =>
+      yuga.with(localesAddon).locale(tag, [pack]).utc("2024-05-05T10:00:00Z");
     const options = { dateStyle: "medium" } as const;
 
-    expect(date.locale("kk-Arab-x-app", [pack]).toLocaleString(undefined, options)).toBe(
-      date.locale("kk-Arab", [pack]).toLocaleString(undefined, options)
+    expect(date("kk-Arab-x-app").toLocaleString(undefined, options)).toBe(
+      date("kk-Arab").toLocaleString(undefined, options)
     );
   });
 
