@@ -119,6 +119,9 @@ const spaced = (format: Intl.DateTimeFormat, start: number, text: string): strin
     : text;
 };
 
+/** A calendar named by a locale tag. */
+const named = /-u(-\w+)*-ca-/i;
+
 /**
  * The text of a range: the one a date pack's pattern writes for the format and the dates, CLDR's in
  * every engine, else the engine's own with CLDR's thin spaces around the dash (the pack's `t`). The
@@ -139,6 +142,21 @@ const range = (
   rangeResolved.set(format, resolved);
 
   const { locale } = resolved;
+
+  // NOTE: CLDR's calendar where the engine's default is another one (Safari's `ar-SA`, Islamic),
+  // one the app names stays.
+  const own = patterns["c"];
+
+  if (own && own !== resolved.calendar && !used?.calendar && !named.test(locale))
+    return range(
+      new Intl.DateTimeFormat(locale, { ...used, calendar: own, timeZone: resolved.timeZone }),
+      start,
+      end,
+      patterns,
+      options,
+      { ...used, calendar: own },
+      tag
+    );
 
   // NOTE: A pack's patterns with an hour aren't made for an hour cycle of the tag (`-u-hc-`), nor for `h11`
   // and `h24` asked for: the engine's text, with CLDR's thin spaces. The cycle an engine picks for
@@ -198,7 +216,7 @@ const range = (
     if (
       used?.month !== "narrow" &&
       own.thin(() =>
-        difference(timeZone, (!used?.calendar && patterns["c"]) || calendar, start, end)
+        difference(timeZone, calendar, start, end)
       )
     )
       text = spaced(format, start, text);
@@ -321,9 +339,51 @@ const dateText = (
 };
 
 /**
+ * `dateText` in CLDR's calendar (the pack's `c`) where the engine's default is another one and
+ * neither the locale, the options nor the date names one: the engine's text of it where the pack
+ * has no pattern.
+ */
+const calendared = (
+  date: yuga.Yuga,
+  locales: Intl.LocalesArgument,
+  options: Intl.DateTimeFormatOptions | undefined,
+  patterns: yuga.RangeRules | undefined,
+  tags: string[],
+  tag: string | undefined,
+  rules: yuga.RangeRules | undefined
+): string | undefined => {
+  const calendar = rules?.["c"];
+  const x = rules?.["x"];
+
+  try {
+    if (
+      calendar &&
+      !options?.calendar &&
+      typeof locales === "string" &&
+      !named.test(locales) &&
+      date.isValid() &&
+      date.toTemporal().calendarId === "iso8601" &&
+      new Intl.DateTimeFormat(locales).resolvedOptions().calendar !== calendar
+    ) {
+      const own = (name: string): string => String(new Intl.Locale(name, { calendar }));
+      const asked = own(locales);
+
+      return (
+        dateText(date, asked, options, patterns, tags, own(tag ?? locales), x) ??
+        date.toTemporal().toLocaleString(asked, options)
+      );
+    }
+  } catch {
+    return undefined;
+  }
+
+  return dateText(date, locales, options, patterns, tags, tag, x);
+};
+
+/**
  * What writes a date pack's patterns. Every pack of `yugajs/locale/date/*` brings it (`write`), an
  * app without a pack has none of it.
  */
-const dateWriter: yuga.DateWriter = { range, date: dateText };
+const dateWriter: yuga.DateWriter = { range, date: calendared };
 
 export default dateWriter;

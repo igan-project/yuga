@@ -170,7 +170,7 @@ declare module "yugajs" {
         patterns: RangeRules | undefined,
         tags: string[],
         tag: string | undefined,
-        x: string | undefined
+        rules: RangeRules | undefined
       ): string | undefined;
     }
 
