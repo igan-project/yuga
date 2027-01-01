@@ -2131,7 +2131,7 @@ declare module "yugajs" {
         }
         export interface DateWriter {
             range(format: Intl.DateTimeFormat, start: number, end: number, patterns: RangeRules, options: Intl.DateTimeFormatOptions | undefined, used: Intl.DateTimeFormatOptions | undefined, tag: string | undefined): string;
-            date(date: Yuga, locales: Intl.LocalesArgument, options: Intl.DateTimeFormatOptions | undefined, patterns: RangeRules | undefined, tags: string[], tag: string | undefined, x: string | undefined): string | undefined;
+            date(date: Yuga, locales: Intl.LocalesArgument, options: Intl.DateTimeFormatOptions | undefined, patterns: RangeRules | undefined, tags: string[], tag: string | undefined, rules: RangeRules | undefined): string | undefined;
         }
         export interface DurationFormatPack extends Pack {
             readonly kind: "duration";
@@ -3150,6 +3150,7 @@ dist/locale/date/hy.d.ts
 dist/locale/date/id.d.ts
 dist/locale/date/ig.d.ts
 dist/locale/date/is.d.ts
+dist/locale/date/it-CH.d.ts
 dist/locale/date/it.d.ts
 dist/locale/date/ja.d.ts
 dist/locale/date/jv.d.ts
