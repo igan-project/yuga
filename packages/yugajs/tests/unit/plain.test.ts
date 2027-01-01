@@ -1,4 +1,4 @@
-// cspell:ignore Kiritimati söndag Nhật tháng ONEDAY гараг tagoj
+// cspell:ignore Kiritimati söndag Nhật tháng ONEDAY гараг tagoj plaincal
 import { bounds } from "@/addons/bounds/index.js";
 import { calendar as calendarAddon } from "@/addons/calendar/index.js";
 import { customParseFormat } from "@/addons/custom-parse-format/index.js";
@@ -1563,17 +1563,17 @@ describe("calendar() of plain values", () => {
 
       for (const make of factories) {
         for (const days of offsets) {
-          const written = dayAt(days) + "T02:30";
-          const value = make.plainDateTime(written).or(null)!;
+          const clockText = dayAt(days) + "T02:30";
+          const value = make.plainDateTime(clockText).or(null)!;
 
           expect(value.calendar(today + "T23:00")).toBe(
             ordinary
-              .utc(written)
+              .utc(clockText)
               .or(null)!
-              .calendar(ordinary.utc(today + "T23:00").or(null)!)
+              .calendar(ordinary.utc(today + "T23:00"))
           );
           expect(value.locale("de").calendar(today + "T00:00")).toBe(
-            ordinary.utc(written).or(null)!.locale("de").calendar(ordinary.utc(today).or(null)!)
+            ordinary.utc(clockText).or(null)!.locale("de").calendar(ordinary.utc(today))
           );
         }
       }
@@ -1780,7 +1780,7 @@ describe("floor, ceil, median and preciseDiff of plain values", () => {
     const b = make.plainDate("2025-03-04").or(null)!;
 
     expect(make.preciseDiff(a, b)).toBe("1 year 2 months 3 days");
-    expect(make.preciseDiff(a, "2025-03-04" as never)).toBe("1 year 2 months 3 days");
+    expect(make.preciseDiff(a, "2025-03-04")).toBe("1 year 2 months 3 days");
   });
 });
 

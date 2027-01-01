@@ -1,3 +1,4 @@
+// cspell:ignore Hhmsk
 import { intlTag } from "../locales/intl-name.js";
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { format } from "yugajs/addons/format";

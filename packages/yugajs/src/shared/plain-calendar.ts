@@ -7,7 +7,7 @@ import type { CalendarFormat } from "../addons/calendar/index.js";
 /**
  * A plain value, as `calendar` needs it: its kind and the instance behind it.
  */
-export interface PlainCalendarValue {
+interface PlainCalendarValue {
   readonly $plain: "date" | "date-time";
   readonly $u: yuga.Yuga;
 }
