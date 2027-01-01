@@ -66,7 +66,7 @@ const candidates: { [type: string]: string[] } = {
   second: ["S"],
   era: ["G"],
   dayPeriod: ["P", "B"],
-  timeZoneName: ["Z"],
+  timeZoneName: ["Z", "V"],
   fractionalSecond: ["F"],
 };
 
@@ -586,10 +586,21 @@ const packsOf = (
 
   const packs: { [locale: string]: { [key: string]: string } } = {};
 
+  // NOTE: No pair of dates differs by the seconds alone: CLDR writes a range that shows them as it
+  // writes one whose minutes differ, and an engine's own text is another one.
+  const withSeconds = (pat: string): string => {
+    const choices = pat.split("|");
+
+    return choices.length === places.length - 1 &&
+      choices.findLast((choice) => choice !== "~")?.includes("S")
+      ? `${pat}|~`
+      : pat;
+  };
+
   const ownOf = (locale: string): { [key: string]: string } => {
     const own: { [key: string]: string } = {};
 
-    for (const key of needKeys[locale] ?? []) own[key] = out[locale]![key]!.pat;
+    for (const key of needKeys[locale] ?? []) own[key] = withSeconds(out[locale]![key]!.pat);
 
     const maps = mapsOf(locale);
     const used = new Set<string>();
