@@ -1141,7 +1141,7 @@ const make = (
       try {
         // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
         if (process.env.NODE_ENV !== "production")
-          misplaced = !(<{ install?: unknown }>(<unknown>addon))?.install;
+          misplaced = !(<Partial<Addon<never>> | undefined>(<object>addon))?.install;
       } catch {}
 
       if (misplaced)
@@ -1213,21 +1213,24 @@ const make = (
 
     // NOTE: perf, a repeated call is one lookup.
     if (args.length === 1) {
-      const cached = made?.get(<object>(<unknown>only));
+      const cached = made?.get(<object>only);
 
       if (cached) return cached;
     }
 
-    if (args.length === 1 && (<{ install?: unknown }>only)?.install) {
+    if (args.length === 1 && (<Partial<Addon<never>> | undefined>only)?.install) {
       const factory = slow(args);
 
-      (made ??= new WeakMap()).set(<object>(<unknown>only), factory);
+      (made ??= new WeakMap()).set(<object>only, factory);
 
       return factory;
     }
 
     // NOTE: `a.with(b, c)` is `a.with(b).with(c)`, through the cache.
-    if (args.length > 1 && args.every((entry) => (<{ install?: unknown }>entry)?.install))
+    if (
+      args.length > 1 &&
+      args.every((entry) => (<Partial<Addon<never>> | undefined>entry)?.install)
+    )
       return args.reduce<yuga.Factory>((factory, entry) => factory.with(<never>entry), yuga);
 
     return slow(args);
@@ -2537,7 +2540,8 @@ interface DefineAddon {
  * });
  * ```
  */
-export const defineAddon: DefineAddon = <DefineAddon>((definition: unknown) => definition);
+export const defineAddon: DefineAddon = <Definition>(definition: Definition): Definition =>
+  definition;
 
 export type Addon<TConfig, Ids extends string = never> = yuga.Addon<TConfig, Ids>;
 

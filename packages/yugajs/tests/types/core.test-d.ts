@@ -1152,15 +1152,15 @@ defineAddon<undefined, "own" | "diff">({ id: "other", requires: [diff], install(
 // A part of `when` has the types of a factory with both addons, and the addon's own config.
 defineAddon<{ n: number }, "pair">({
   id: "pair",
-  install({ yuga }) {
+  install({ yuga: installed }) {
     // @ts-expect-error `interval` may not be there
-    void yuga.interval;
+    void installed.interval;
   },
   when: {
-    interval({ config, Class, yuga }) {
-      expectTypeOf(config).toEqualTypeOf<{ n: number }>();
+    interval({ config: own, Class, yuga: both }) {
+      expectTypeOf(own).toEqualTypeOf<{ n: number }>();
       void Class.prototype;
-      void yuga.interval("2024-01-01", "2024-01-05").or(null)?.count("day");
+      void both.interval("2024-01-01", "2024-01-05").or(null)?.count("day");
     },
   },
 });

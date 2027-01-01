@@ -440,7 +440,7 @@ describe("augment", () => {
   it.runIf(isNode)("does nothing for an addon, or for what isn't a function", async () => {
     const { yuga: root, defineAddon: define } = await freshAugment();
     const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
-    const ran: unknown[] = [];
+    const ran: yugaType.Context<undefined>[] = [];
     const own = define<undefined>({
       id: "own",
       install(context) {
@@ -2249,19 +2249,22 @@ describe("equals", () => {
   });
 });
 
+const days = (factory: object): string | undefined =>
+  (<Partial<ShiftsFactory>>factory).testShiftDays?.("2024-01-01", "2024-01-05");
+
 describe("defineAddon", () => {
   const ran: string[] = [];
   const shifts = defineAddon<string | undefined, "testShifts" | "diff">({
     id: "testShifts",
     requires: [diff],
-    install({ config, yuga }) {
-      yuga.testShiftName = () => config ?? "day";
+    install({ config, yuga: factory }) {
+      factory.testShiftName = () => config ?? "day";
     },
     when: {
-      interval({ config, yuga }) {
+      interval({ config, yuga: factory }) {
         ran.push("interval");
-        yuga.testShiftDays = (from, to) =>
-          `${config ?? "day"} ${yuga.interval(from, to).or(null)?.count("day")}`;
+        factory.testShiftDays = (start, end) =>
+          `${config ?? "day"} ${factory.interval(start, end).or(null)?.count("day")}`;
       },
     },
   });
@@ -2269,15 +2272,12 @@ describe("defineAddon", () => {
     id: "testRoster",
     install() {},
     when: {
-      testShifts({ yuga }) {
+      testShifts({ yuga: factory }) {
         ran.push("testShifts");
-        (<ShiftsFactory>(<object>yuga)).testRoster = () => yuga.testShiftName();
+        (<ShiftsFactory>(<object>factory)).testRoster = () => factory.testShiftName();
       },
     },
   });
-  const days = (factory: object): string | undefined =>
-    (<Partial<ShiftsFactory>>factory).testShiftDays?.("2024-01-01", "2024-01-05");
-
   beforeEach(() => {
     ran.length = 0;
   });

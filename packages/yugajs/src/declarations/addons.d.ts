@@ -41,7 +41,7 @@ declare module "yugajs" {
        * Adds the addon to a factory, once for each factory that has it, on that factory's own class
        * and hooks.
        */
-      // NOTE: A property, not a method: a method would take any config (bivariance).
+      // NOTE: A property, not a method: a method would take any config.
       readonly install: (context: Context<TConfig>) => void;
       /**
        * A part for each other addon, by its id, that runs once for a factory that has both.
