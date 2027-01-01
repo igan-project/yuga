@@ -3,6 +3,7 @@
 // writes with it.
 import { cldrText } from "../../src/addons/locales/intl-name.ts";
 import { keyOf, writePattern } from "../../src/shared/date-pattern.ts";
+import { hourPeriodLocales, periodNames } from "./options.ts";
 
 export type Options = Intl.DateTimeFormatOptions | null;
 
@@ -159,6 +160,12 @@ export const derive = (
     return { ...result, reason: "parts differ by date" };
 
   let pattern = "";
+  // NOTE: Hindi and Urdu: Apple's data writes a flexible period (`night`) for am and for pm, no map of
+  // its text knows which, so the period is the one of the hour (`Q`), with the pack's names for it.
+  const tag = Intl.getCanonicalLocales(locale)[0]!.replace(/-[ux]-.*/, "");
+  const byHour = hourPeriodLocales.has(tag);
+  const names: { [token: string]: string } =
+    byHour && periodNames[tag] ? { Q: periodNames[tag] } : {};
 
   for (let at = 0; at < parts[0]!.length; at++) {
     const { type, value } = parts[0]![at]!;
@@ -169,10 +176,11 @@ export const derive = (
       continue;
     }
 
-    const token = (tokens[type] ?? []).find((one) =>
+    const choices = tokens[type] ?? [];
+    const token = (type === "dayPeriod" && byHour ? ["Q", ...choices] : choices).find((one) =>
       dates.every(
         (date, index) =>
-          write(locale, own, one, date, {}) === clean(parts[index]![at]!.value, locale)
+          write(locale, own, one, date, names) === clean(parts[index]![at]!.value, locale)
       )
     );
 
@@ -181,7 +189,7 @@ export const derive = (
     pattern += token;
   }
 
-  if (dates.some((date, index) => write(locale, own, pattern, date, {}) !== texts[index]))
+  if (dates.some((date, index) => write(locale, own, pattern, date, names) !== texts[index]))
     return { ...result, reason: "pattern is not Node's text" };
 
   return { ...result, pattern };

@@ -679,8 +679,8 @@ const packsOf = (
 
 /**
  * The dates a range's thin spaces are asked for, by the place they differ the most in (the digit's
- * bits, see `thinOf`): the year, month and day for a key with a date, the day period, hour and
- * minute for a key with a time.
+ * bits, see `thinOf`): the year, month and day for a key with a date, the day period, hour, minute
+ * and second for a key with a time.
  */
 const thinDates: [number, number][][] = [
   [
@@ -692,6 +692,8 @@ const thinDates: [number, number][][] = [
     ["2024-05-15T09:05:00Z", "2024-05-15T16:30:00Z"],
     ["2024-05-15T09:05:00Z", "2024-05-15T11:30:00Z"],
     ["2024-05-15T14:05:00Z", "2024-05-15T14:30:00Z"],
+    // NOTE: Only a shape with seconds writes two times of one minute.
+    ["2024-05-15T10:00:05Z", "2024-05-15T10:00:40Z"],
   ],
 ].map((group) =>
   group.map(([first, last]): [number, number] => [Date.parse(first!), Date.parse(last!)])

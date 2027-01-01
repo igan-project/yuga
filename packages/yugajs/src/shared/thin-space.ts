@@ -61,12 +61,12 @@ export const thinKey = (
  * Firefox and Safari writes plain ones): `t` is a pack's, `F` and then a digit for each `thinKey`
  * (the digit at its place). `F` is 1 when a range with a time of day has them where the dates
  * differ by a year, a month or a day. A digit's bits are the places the dates differ the most in
- * (year 1, month 2, day 4, or for a key with a time: a day period 1, the hour 2, the minute 4), the
- * digits left out at the end are 0. The result is asked for the place the dates differ the most in
- * (a function: it is not read when no place has thin spaces). A time's digits are the ones of the
- * locale's own calendar: none for another (`foreign`), CLDR writes many of them without. A date of
- * another calendar has them only in the shapes probed with one, a style or a day and a month of
- * `numeric`, `short` or `long`, maybe a year.
+ * (year 1, month 2, day 4, or for a key with a time: a day period 1, the hour 2, the minute 4, the
+ * second 8), the digits left out at the end are 0. The result is asked for the place the dates
+ * differ the most in (a function: it is not read when no place has thin spaces). A time's digits
+ * are the ones of the locale's own calendar: none for another (`foreign`), CLDR writes many of them
+ * without. A date of another calendar has them only in the shapes probed with one, a style or a day
+ * and a month of `numeric`, `short` or `long`, maybe a year.
  */
 export const thinOf = (
   t: string | undefined,
