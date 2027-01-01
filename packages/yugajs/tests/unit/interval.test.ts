@@ -2278,15 +2278,17 @@ describe("Date packs", () => {
       expect(own("en", "sameDayAm", options, range)).toBe(own("en", "sameDayAm", options));
   });
 
-  it("should write nothing for a day period of a format without one, and keep at most a thousand formatters", () => {
+  it("should leave a format without a day period to the engine, and keep at most a thousand formatters", () => {
     expect(
-      own(
-        "en",
-        "sameDayAm",
-        { hour: "numeric", minute: "2-digit", hourCycle: "h23" },
-        { H1m2: "||||J P" }
+      spaces(
+        own(
+          "en",
+          "sameDayAm",
+          { hour: "numeric", minute: "2-digit", hourCycle: "h23" },
+          { H1m2: "||||J P" }
+        )
       )
-    ).toBe("9 ");
+    ).toBe("09:05 – 11:30");
 
     const named = Intl.supportedValuesOf("timeZone");
     const texts = named.map((timeZone) =>
@@ -5247,4 +5249,30 @@ describe("intervals of plain dates and date-times (#619)", () => {
       from.toZonedDateTime("Europe/Paris").toString()
     );
   });
+});
+
+// NOTE: WebKit and Firefox have no day period for a Kurdish time, nor WebKit of Linux for a Chinese
+// one of Malaysia: a 12-hour text without one is the same in the morning and the evening.
+describe("date pack day periods of a range", () => {
+  for (const [tag, before, after] of [
+    ["ku-Latn-IQ", "BN", "PN"],
+    ["zh-Hans-MY", "上午", "下午"],
+  ] as [string, string, string][])
+    it.runIf(Intl.DateTimeFormat.supportedLocalesOf(tag).length)(
+      `should write whether every hour is before noon with the ${tag} pack`,
+      async () => {
+        const { default: pack } = await rangeLoaders[tag]!();
+        const factory = yuga.locale(tag, [pack]);
+
+        for (const timeStyle of ["short", "medium", "long", "full"] as const)
+          for (let at = 0; at < 24; at++) {
+            const start = factory.utc(Date.UTC(2024, 4, 5, at, 10));
+            const ranged = factory
+              .interval(start, start.add(1, "minute"))
+              .formatRange({ timeStyle });
+
+            expect(ranged, `${timeStyle} ${at}h`).toContain(at < 12 ? before : after);
+          }
+      }
+    );
 });

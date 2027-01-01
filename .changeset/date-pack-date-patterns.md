@@ -13,3 +13,5 @@ Some texts still differ from Node.js with a pack: in languages Chromium has no d
 engine's names or digits can't be turned into CLDR's (`ku-Latn-IQ`, `ps`, `sd` and `gd` among
 them, and a few Chinese regions in Safari). Safari also writes a comma of its own before the year
 of an `ar-SA` full date.
+Among them are single times (not ranges) of `ku-Latn-IQ` in Safari and Firefox, and of `zh-Hans-MY`
+in the WebKit of Linux: they stay the engine's own, on the 24-hour clock.

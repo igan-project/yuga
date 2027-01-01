@@ -482,6 +482,48 @@ const packsOf = (
   const FP = { node: probes.node.fields, mac: probes.mac.fields, linux: probes.linux.fields };
   const conflicts: [string, string, string, string, string][] = [];
 
+  // NOTE: The fields of every engine's day, hour by hour.
+  const hours = {
+    mac: FP.mac,
+    linux: FP.linux,
+    firefox: probes.firefox.fields,
+    chromium: probes.chromium.fields,
+  };
+
+  /**
+   * The names of AM and PM (`Q`) of a locale an engine writes no day period in where Node.js does
+   * (`ku-Latn-IQ`, which WebKit and Firefox count 24 hours in), none without such an engine.
+   */
+  const noPeriod = (locale: string): string | undefined => {
+    const reference = FP.node[locale];
+
+    if (!reference) return undefined;
+
+    const missing = Object.entries(hours).some(
+      ([engine, fields]) =>
+        !(engine === "chromium" && chromiumBad.has(locale)) &&
+        Object.entries(fields[locale]!.P).some(([name, texts]) =>
+          texts.some((text, at) => !text && reference.P[name]![at])
+        )
+    );
+
+    if (!missing) return undefined;
+
+    // NOTE: The names of a format whose day period says no more than AM or PM.
+    for (const texts of Object.values(reference.P)) {
+      const [am, pm] = [0, 12].map(
+        (from) => new Set(texts.filter((_, at) => at % 24 >= from && at % 24 < from + 12))
+      );
+      const [before] = am!;
+      const [after] = pm!;
+
+      if (am!.size === 1 && pm!.size === 1 && before && after && before !== after)
+        return `AM>${before}|PM>${after}`;
+    }
+
+    return undefined;
+  };
+
   /**
    * The style of the pattern a pack has for a locale's options, none without one.
    */
@@ -640,7 +682,9 @@ const packsOf = (
         else used.add(pattern[at]!);
     }
 
-    if (used.has("Q") && periodNames[locale] !== undefined) own["Q"] = periodNames[locale];
+    const names = (used.has("Q") ? periodNames[locale] : undefined) ?? noPeriod(locale);
+
+    if (names !== undefined) own["Q"] = names;
     if (thins[locale]) own["t"] = thins[locale];
 
     for (const token in maps) {
@@ -712,16 +756,10 @@ const packsOf = (
 
   console.log("conflicts between the day periods of engines:", conflicts.length);
 
-  // NOTE: Where a pack changes an engine's day period, at every hour of a day, it is to the one
-  // Node.js writes: the packs aren't written otherwise.
-  const hours = {
-    mac: FP.mac,
-    linux: FP.linux,
-    firefox: probes.firefox.fields,
-    chromium: probes.chromium.fields,
-  };
   const wrongHours = new Set<string>();
 
+  // NOTE: Nor may two hours 12 apart, which Node.js writes apart, be written alike by a pattern that
+  // counts to 12.
   for (const locale of tags) {
     const parent = chainOf(locale).find((name) => packs[name] !== undefined);
     const served = parent === undefined ? undefined : packs[parent]!;
@@ -731,21 +769,43 @@ const packsOf = (
 
     for (const name in reference.P) {
       const style = keyStyle(locale, name);
-      const map = style && (served[`P${style}`] ?? served["P"])?.split("|");
-
-      if (!map) continue;
+      const map = style ? (served[`P${style}`] ?? served["P"])?.split("|") : undefined;
+      const pattern = style ? served[style] : undefined;
 
       for (const [engine, fields] of Object.entries(hours)) {
         if (engine === "chromium" && chromiumBad.has(locale)) continue;
 
-        fields[locale]!.P[name]!.forEach((own, at) => {
-          const text = map.find((pair) => pair.startsWith(`${own}>`))?.slice(own.length + 1);
+        const own = fields[locale]!.P[name]!;
+        const texts = own.map((text, at) => {
+          const mapped = map?.find((pair) => pair.startsWith(`${text}>`))?.slice(text.length + 1);
           const want = reference.P[name]![at]!;
 
-          if (text !== undefined && text !== own && text !== want)
+          if (mapped !== undefined && mapped !== text && mapped !== want)
             wrongHours.add(
-              `${locale} ${engine} ${name} ${at % 24}h: "${own}" > "${text}", "${want}"`
+              `${locale} ${engine} ${name} ${at % 24}h: "${text}" > "${mapped}", "${want}"`
             );
+
+          return mapped ?? text;
+        });
+
+        // NOTE: The pack's `Q` is AM or PM by the hour, no two hours alike.
+        if (!pattern || !/[HI]/.test(pattern) || !/[PB]/.test(pattern) || served["Q"]) continue;
+
+        texts.forEach((text, at) => {
+          const other = at + 12;
+
+          // NOTE: No day period in the engine and no `Q`: the writer would leave the pack's
+          // pattern for the engine's own text.
+          if (!text && reference.P[name]![at])
+            wrongHours.add(`${locale} ${engine} ${name} ${at % 24}h: no day period`);
+
+          if (
+            at % 24 < 12 &&
+            text &&
+            text === texts[other] &&
+            reference.P[name]![at] !== reference.P[name]![other]
+          )
+            wrongHours.add(`${locale} ${engine} ${name} ${at % 24}h and 12h later: "${text}"`);
         });
       }
     }
@@ -985,7 +1045,14 @@ export const render = (
   )) {
     // NOTE: `x` is written below, the one of the packs as they are is left out.
     const lines = Object.entries(ranges[tag] ?? {}).filter(([key]) => key !== "x");
-    const date = Object.entries(dates[tag] ?? {}).toSorted(([a], [b]) => (a < b ? -1 : 1));
+    const own = { ...dates[tag] };
+    const names = ranges[tag]?.["Q"];
+
+    // NOTE: A date's pattern with a day period takes the names of AM and PM the ranges have.
+    if (names && Object.entries(own).some(([key, value]) => !/^[PQ]/.test(key) && /P/.test(value)))
+      own["Q"] ??= names;
+
+    const date = Object.entries(own).toSorted(([a], [b]) => (a < b ? -1 : 1));
 
     // NOTE: A pack with no style (every engine writes CLDR's text) is no file, unless it is there to have the locale
     // not take the pack of a locale before it in its chain.

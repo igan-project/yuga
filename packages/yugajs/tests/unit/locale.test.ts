@@ -3621,6 +3621,28 @@ describe("a language's date pack for its regions", () => {
       ).not.toContain("BN");
   });
 
+  it.for(["ku-Latn-IQ", "zh-Hans-MY"])(
+    "should write no two hours of a day alike with the %s pack",
+    async (tag) => {
+      const { default: pack } = await loaders[`../../src/locale/date/${tag}.ts`]!();
+      const factory = yuga.with(localesAddon).with(interval).locale(tag, [pack]);
+      const hourly = Array.from({ length: 24 }, (_, hour) =>
+        factory.utc(Date.UTC(2024, 4, 5, hour, 10))
+      );
+
+      for (const style of ["short", "medium", "long", "full"] as const)
+        for (const options of [{ timeStyle: style }, { dateStyle: style, timeStyle: style }]) {
+          const single = hourly.map((date) => date.toLocaleString(undefined, options));
+          const ranges = hourly.map((date) =>
+            factory.interval(date, date.add(1, "minute")).formatRange(options)
+          );
+
+          expect(new Set(single).size, `${JSON.stringify(options)} ${single}`).toBe(24);
+          expect(new Set(ranges).size, `${JSON.stringify(options)} ${ranges}`).toBe(24);
+        }
+    }
+  );
+
   // NOTE: An engine without the script (Linux's WebKit) takes the language's own for `kk-Arab`, so
   // the pack's locale is what is asked, under a private use name too.
   it("should write a date under a private use name as under the pack's own", async () => {

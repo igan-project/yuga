@@ -59,6 +59,7 @@ export default <yuga.DatePack>{
     y1M4d1: "1/3/D – 1/3/D|~|~",
     P: "凌晨>上午|早上>上午|中午>下午|晚上>下午",
     PBj1: "凌晨>凌晨|早上>早上|中午>中午|晚上>晚上",
+    Q: "AM>上午|PM>下午",
     t: "00010100000003030303",
   },
   date: {
@@ -90,6 +91,7 @@ export default <yuga.DatePack>{
     E4y1M4d1: "1年3月D日X",
     M3d1j1m2: "3月D日 PH:N",
     P: "中午>下午|凌晨>上午|早上>上午|晚上>下午",
+    Q: "AM>上午|PM>下午",
     j1m2: "PH:N",
     j1m2s2: "PH:N:S",
     j2m2: "PI:N",
