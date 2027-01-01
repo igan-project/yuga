@@ -946,4 +946,28 @@ describe("a Temporal.Duration added or subtracted (#830)", () => {
     expect(factory.utc("2024-05-15").add(far).isValid()).toBe(false);
     expect(factory.utc("2024-05-15").subtract(far).isValid()).toBe(false);
   });
+
+  it("should move by more nanoseconds than a number counts one by one", () => {
+    const date = base.with(inputs).utc("2024-05-15");
+
+    for (const nanoseconds of [1322875372273000000, 9007199254740993000, 1e18 - 128]) {
+      const span = Temporal.Duration.from({ nanoseconds });
+      const moved = read(read(date).toTemporal().add(span)).epochNanoseconds;
+
+      expect(read(read(date).add(span)).toTemporal().epochNanoseconds).toBe(moved);
+      expect(read(read(date).add({ nanoseconds })).toTemporal().epochNanoseconds).toBe(moved);
+    }
+  });
+
+  // NOTE: `node:vm` makes another realm, a browser has no such module.
+  it.skipIf(typeof window !== "undefined")("should take one of another realm", async () => {
+    const { runInNewContext } = await import("node:vm");
+    const span = <Temporal.Duration>(
+      runInNewContext("Temporal.Duration.from({ days: 1, hours: 2 })")
+    );
+    const date = read(base.with(inputs).utc("2024-05-15"));
+
+    expect(read(date.add(span)).toISOString()).toBe("2024-05-16T02:00:00.000Z");
+    expect(read(date.subtract(span)).toISOString()).toBe("2024-05-13T22:00:00.000Z");
+  });
 });

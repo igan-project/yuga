@@ -114,8 +114,9 @@ export const moveParts = (
 ): yuga.Yuga => {
   const us = d["us"] || 0;
   const ns = d["ns"] || 0;
-  // NOTE: Whole milliseconds, and apart from them what is below one: one number would lose it.
-  let time = Math.trunc(us / 1e3) + Math.trunc(ns / 1e6);
+  // NOTE: Whole milliseconds, and apart from them what is below one: one number would lose it. The
+  // rest goes first, a quotient past 2 ** 53 parts of a millisecond rounds up to the next one.
+  let time = (us - (us % 1e3)) / 1e3 + (ns - (ns % 1e6)) / 1e6;
   // NOTE: In nanoseconds.
   let below = (us % 1e3) * 1e3 + (ns % 1e6);
 
