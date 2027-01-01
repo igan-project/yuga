@@ -113,7 +113,9 @@ export const humanize = (
   options: yugaType.RecurrenceHumanizeOptions | undefined,
   cal?: Calendar,
   // NOTE: The occurrences at another time, none of them in `dates` or `exclude`.
-  moved = 0
+  moved = 0,
+  // NOTE: More dates are excluded than were counted.
+  more = false
 ): string => {
   const { frequency, interval, count, until, byMonth, byWeekNumber, byYearDay, byMonthDay, byDay } =
     rule;
@@ -350,7 +352,7 @@ export const humanize = (
     });
   if (exclude.length)
     parts["exclude"] = fill(pick(w.excludeDates, plural.select(exclude.length)), {
-      n: digits(exclude.length),
+      n: digits(exclude.length) + (more ? "+" : ""),
     });
 
   if (moved) parts["moved"] = fill(pick(w.movedDates, plural.select(moved)), { n: digits(moved) });
