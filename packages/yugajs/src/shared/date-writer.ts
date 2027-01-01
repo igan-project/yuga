@@ -134,7 +134,7 @@ const cldrTags = new Map<string, string | null>();
  */
 const cldrTag = (
   locale: string,
-  chosen: unknown,
+  chosen: boolean | string | undefined,
   patterns: yuga.RangeRules | undefined
 ): string | undefined => {
   const calendar = patterns?.["c"];
@@ -227,8 +227,7 @@ const range = (
 
   // NOTE: The numbers of a pattern are in the pack's `c`: none for another calendar that was chosen,
   // an option's the patterns take themselves.
-  const other =
-    chosen && !used?.calendar && !!patterns["c"] && resolved.calendar !== patterns["c"];
+  const other = chosen && !used?.calendar && !!patterns["c"] && resolved.calendar !== patterns["c"];
   let text = cycled || other ? undefined : patternText(format, start, end, patterns, options);
 
   if (text === undefined) {
@@ -407,11 +406,7 @@ const calendared = (
   try {
     const asked =
       rules?.["c"] && typeof locales === "string" && date.isValid()
-        ? cldrTag(
-            locales,
-            options?.calendar || date.toTemporal().calendarId !== "iso8601",
-            rules
-          )
+        ? cldrTag(locales, options?.calendar || date.toTemporal().calendarId !== "iso8601", rules)
         : undefined;
 
     if (asked) {

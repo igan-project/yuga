@@ -4754,7 +4754,16 @@ describe.runIf(isNode && Number(globalThis.process?.versions?.["cldr"]) >= 48)(
             const asked = new Intl.DateTimeFormat(name, { ...choice, timeZone: "UTC" });
 
             for (const end of [evening, later]) {
-              const got = pack.write.range(asked, morning, end, patterns, choice, choice, tag, false);
+              const got = pack.write.range(
+                asked,
+                morning,
+                end,
+                patterns,
+                choice,
+                choice,
+                tag,
+                false
+              );
 
               if (got !== asked.formatRange(morning, end))
                 wrong.push(`${tag} for ${region}: ${got}`);

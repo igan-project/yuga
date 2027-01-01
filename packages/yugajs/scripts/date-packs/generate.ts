@@ -743,7 +743,9 @@ const packsOf = (
           const want = reference.P[name]![at]!;
 
           if (text !== undefined && text !== own && text !== want)
-            wrongHours.add(`${locale} ${engine} ${name} ${at % 24}h: "${own}" > "${text}", "${want}"`);
+            wrongHours.add(
+              `${locale} ${engine} ${name} ${at % 24}h: "${own}" > "${text}", "${want}"`
+            );
         });
       }
     }

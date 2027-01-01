@@ -3559,9 +3559,9 @@ describe("a language's date pack for its regions", () => {
 
   it("should change no other locale's calendar with the ar-SA pack", async () => {
     const { default: pack } = await loaders["../../src/locale/date/ar-SA.ts"]!();
-    const at = "2027-12-31T23:05:09Z";
-    const date = yuga.with(localesAddon).locale("ar-SA", [pack]).utc(at);
-    const plain = yuga.with(localesAddon).utc(at);
+    const instant = "2027-12-31T23:05:09Z";
+    const date = yuga.with(localesAddon).locale("ar-SA", [pack]).utc(instant);
+    const plain = yuga.with(localesAddon).utc(instant);
     const options = { dateStyle: "medium" } as const;
 
     for (const tag of ["th-TH", "fa-IR"])
@@ -3571,10 +3571,10 @@ describe("a language's date pack for its regions", () => {
   it("should write a range in the calendar that was chosen with the ar-SA pack", async () => {
     const { default: pack } = await loaders["../../src/locale/date/ar-SA.ts"]!();
     const factory = yuga.with(localesAddon).with(interval).with(chronology).locale("ar-SA", [pack]);
-    const at = "2027-12-31T23:05:09Z";
+    const instant = "2027-12-31T23:05:09Z";
     const options = { dateStyle: "medium" } as const;
     const range = (from: typeof factory, settings?: Intl.DateTimeFormatOptions) => {
-      const date = from.utc(at);
+      const date = from.utc(instant);
 
       return from.interval(date, date.add(1, "day")).formatRange(settings);
     };
@@ -3584,11 +3584,11 @@ describe("a language's date pack for its regions", () => {
     expect(range(factory.chronology("islamic-umalqura"), options)).toContain("١٤٤٩");
     expect(range(factory.locale(islamic), options)).toContain("١٤٤٩");
 
-    const date = factory.utc(at);
+    const date = factory.utc(instant);
 
-    expect(factory.interval(date, date.add(1, "day")).locale(islamic).formatRange(options)).toContain(
-      "١٤٤٩"
-    );
+    expect(
+      factory.interval(date, date.add(1, "day")).locale(islamic).formatRange(options)
+    ).toContain("١٤٤٩");
     expect(range(factory)).toBe(range(factory, options));
   });
 
@@ -3616,9 +3616,9 @@ describe("a language's date pack for its regions", () => {
     const date = factory.utc("2024-05-05T14:10:00Z");
 
     for (const timeStyle of ["full", "medium", "short"] as const)
-      expect(factory.interval(date, date.add(1, "minute")).formatRange({ timeStyle })).not.toContain(
-        "BN"
-      );
+      expect(
+        factory.interval(date, date.add(1, "minute")).formatRange({ timeStyle })
+      ).not.toContain("BN");
   });
 
   // NOTE: An engine without the script (Linux's WebKit) takes the language's own for `kk-Arab`, so
