@@ -1725,6 +1725,29 @@ describe("reading a plain value with a format", () => {
     }
   });
 
+  it("ignores an offset in strict reading too", () => {
+    if (isNode) useSystemZone("Pacific/Apia");
+
+    for (const make of factories) {
+      for (const [text, template] of [
+        ["2024-03-15 23:30+02:00", "YYYY-MM-DD HH:mmZ"],
+        ["2024-03-15 23:30-05:30", "YYYY-MM-DD HH:mmZ"],
+        ["2024-03-15 23:30+0200", "YYYY-MM-DD HH:mmZZ"],
+        ["+02:00 2024-03-15 23:30", "Z YYYY-MM-DD HH:mm"],
+      ] as const) {
+        expect(make.plainDateTime(text, template, true).toString()).toBe("2024-03-15T23:30:00");
+        expect(make.plainDate(text, template, true).toString()).toBe("2024-03-15");
+      }
+
+      const template = "YYYY-MM-DD HH:mmZ";
+
+      // NOTE: The rest of the text is still checked, and the offset's form.
+      expect(make.plainDate("2024-02-30 10:00+02:00", template, true).isValid()).toBe(false);
+      expect(make.plainDate("2024-03-15 10:00+0200", template, true).isValid()).toBe(false);
+      expect(make.plainDate("2024-03-15 10:00Z", template, true).isValid()).toBe(false);
+    }
+  });
+
   it("fills a missing year from today in the system's time zone", () => {
     vi.useFakeTimers({ now: Date.UTC(2024, 11, 31, 23) });
 
