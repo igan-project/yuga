@@ -3563,6 +3563,36 @@ describe("a language's date pack for its regions", () => {
     ).toContain("١٤٤٩");
   });
 
+  it("should write a date and a range in the pack's calendar where the engine's is another", async () => {
+    const { default: pack } = await loaders["../../src/locale/date/ar-SA.ts"]!();
+    const instant = "2027-12-31T23:05:09Z";
+    // NOTE: Safari's default for `ar-SA` isn't CLDR's calendar. Every engine is in its place with a
+    // pack of the calendar that isn't the engine's.
+    const engines = new Intl.DateTimeFormat("ar-SA").resolvedOptions().calendar;
+    const c = engines === "gregory" ? "islamic-umalqura" : "gregory";
+    const other: Types.DatePack = { ...pack, range: { ...pack.range, c } };
+    const factory = yuga.with(localesAddon).with(interval).locale("ar-SA", [other]);
+    const date = factory.utc(instant);
+    const year = new Intl.DateTimeFormat(`ar-SA-u-ca-${c}`, { year: "numeric", timeZone: "UTC" })
+      .formatToParts(Date.parse(instant))
+      .find(({ type }) => type === "year")!.value;
+
+    expect(date.toLocaleString(undefined, { dateStyle: "long" })).toContain(year);
+    expect(factory.interval(date, date.add(1, "day")).formatRange()).toContain(year);
+    // NOTE: Without a pattern of the pack (an hour cycle) the range is the engine's own text.
+    expect(
+      factory.interval(date, date.add(1, "day")).formatRange({
+        dateStyle: "long",
+        timeStyle: "short",
+        hourCycle: "h11",
+      })
+    ).toContain(year);
+    // NOTE: A calendar that was chosen stays.
+    expect(date.toLocaleString(undefined, { dateStyle: "long", calendar: engines })).not.toContain(
+      year
+    );
+  });
+
   it("should change no other locale's calendar with the ar-SA pack", async () => {
     const { default: pack } = await loaders["../../src/locale/date/ar-SA.ts"]!();
     const instant = "2027-12-31T23:05:09Z";
