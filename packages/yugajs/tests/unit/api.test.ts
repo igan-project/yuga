@@ -2300,8 +2300,9 @@ describe("defineAddon", () => {
   });
 
   it("should run a part once for each factory that has both", () => {
-    // NOTE: An addon of its own, so no other test has made this factory.
-    const factory = core.with(shifts, interval, defineAddon({ id: "testOnce", install() {} }));
+    // NOTE: A tuple makes one factory in one step, bare addons make one for each, cached or not by
+    // the tests run before.
+    const factory = core.with([shifts, "once"], interval);
 
     expect(ran).toEqual(["interval"]);
     expect(factory.with(shifts)).toBe(factory);
