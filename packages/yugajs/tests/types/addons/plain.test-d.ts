@@ -1,6 +1,8 @@
 import { expectTypeOf, test } from "vitest";
 import { yuga, type yuga as yugaType } from "yugajs";
 import { bounds } from "yugajs/addons/bounds";
+import { calendar } from "yugajs/addons/calendar";
+import { customParseFormat } from "yugajs/addons/custom-parse-format";
 import { chronology } from "yugajs/addons/chronology";
 import { diff } from "yugajs/addons/diff";
 import { disambiguation } from "yugajs/addons/disambiguation";
@@ -14,6 +16,16 @@ import { businessDays } from "yugajs/addons/business-days";
 import { recurrence } from "yugajs/addons/recurrence";
 import { relativeTime } from "yugajs/addons/relative-time";
 import { setters } from "yugajs/addons/setters";
+import { dayOfYear } from "yugajs/addons/day-of-year";
+import { isLeapYear } from "yugajs/addons/is-leap-year";
+import { isToday } from "yugajs/addons/is-today";
+import { locales } from "yugajs/addons/locales";
+import { minMax } from "yugajs/addons/min-max";
+import { preciseDiff } from "yugajs/addons/precise-diff";
+import { round } from "yugajs/addons/round";
+import { toArray } from "yugajs/addons/to-array";
+import { toObject } from "yugajs/addons/to-object";
+import { weeks } from "yugajs/addons/weeks";
 
 const factory = yuga.with(plain, bounds, diff, duration, setters, inputs, interval, isBetween);
 const bare = yuga.with(plain);
@@ -209,8 +221,7 @@ test("format, relative time and disambiguation are there with their addons", () 
   value.from(moment);
   // @ts-expect-error -- a date of yuga
   value.to(yuga());
-  // @ts-expect-error -- "now" needs a zone
-  value.fromNow();
+  expectTypeOf(value.fromNow()).toBeString();
   // @ts-expect-error -- a plain value
   printed().from(value);
 
@@ -348,4 +359,157 @@ test("business days and calendars of plain dates", () => {
   from.businessAdd(1, "hour");
   // @ts-expect-error not a calendar
   from.chronology("martian");
+});
+
+const all = yuga.with(
+  plain,
+  format,
+  relativeTime,
+  chronology,
+  isBetween,
+  dayOfYear,
+  isLeapYear,
+  isToday,
+  locales,
+  minMax,
+  preciseDiff,
+  round,
+  toArray,
+  toObject,
+  weeks
+);
+
+test("the methods of the other addons are there with their addon", () => {
+  const date = all.plainDate("2024-01-01").or(all.plainDate(yuga()));
+  const time = date.toPlainDateTime();
+
+  expectTypeOf(date.startOf("month")).toEqualTypeOf(date);
+  expectTypeOf(date.endOf("isoWeek")).toEqualTypeOf(date);
+  expectTypeOf(time.endOf("minute")).toEqualTypeOf(time);
+  expectTypeOf(date.locale("fr")).toEqualTypeOf(date);
+  expectTypeOf(date.dayOfYear).toBeNumber();
+  expectTypeOf(date.weekOfYear).toBeNumber();
+  expectTypeOf(date.localeWeek).toBeNumber();
+  expectTypeOf(date.isLeapYear()).toBeBoolean();
+  expectTypeOf(date.isToday()).toBeBoolean();
+  expectTypeOf(date.isBetween("2024-01-01", date)).toBeBoolean();
+  expectTypeOf(date.fromNow()).toBeString();
+  expectTypeOf(date.toArray()).toEqualTypeOf<[number, number, number]>();
+  expectTypeOf(time.round("hour")).toEqualTypeOf(time);
+  expectTypeOf(time.toObject().hour).toBeNumber();
+  expectTypeOf(all.min(date, date)).toEqualTypeOf<typeof date | null>();
+  expectTypeOf(all.max([time, time])).toEqualTypeOf<typeof time | null>();
+  date.preciseDiff("2023-01-01", true);
+  all.plainDate({ year: 2024, monthCode: "M03", day: 1 });
+
+  // @ts-expect-error -- no hours
+  date.startOf("hour");
+  // @ts-expect-error -- a date has no `round`
+  date.round("day");
+  // @ts-expect-error -- no time of a date
+  void date.toObject().hour;
+  // @ts-expect-error -- kinds don't mix
+  all.min(date, time);
+  // @ts-expect-error -- needs bounds
+  bare.plainDate("2024-01-01").startOf("day");
+  // @ts-expect-error -- needs `weeks`
+  void bare.plainDate("2024-01-01").weekOfYear;
+  // @ts-expect-error -- needs `isToday`
+  bare.plainDate("2024-01-01").isToday();
+  expectTypeOf(date).toExtend<yugaType.PlainDate>();
+  expectTypeOf(date).toExtend<yugaType.PlainDate<"plain">>();
+});
+
+test("types reading with a format, calendar, floor, median and preciseDiff", () => {
+  const make = yuga.with(plain, calendar, customParseFormat, round, minMax, preciseDiff);
+  const date = make.plainDate("2024-05-10").or(null)!;
+  const time = make.plainDateTime("2024-05-10T10:00").or(null)!;
+
+  expectTypeOf(make.plainDate("10/05/2024", "DD/MM/YYYY")).toEqualTypeOf(make.plainDate(""));
+  make.plainDate("10/05/2024", ["DD/MM/YYYY"], "fr", true);
+  make.plainDateTime("10/05/2024", "DD/MM/YYYY", true);
+  expectTypeOf(date.calendar()).toEqualTypeOf<string>();
+  date.calendar(date, { sameDay: "[Today]", nextDay: (today) => today.toString() });
+  date.calendar("2024-05-10", {
+    sameDay() {
+      return String(this.day);
+    },
+  });
+  // @ts-expect-error a date's reference is no number
+  date.calendar(1);
+  time.calendar(time);
+  expectTypeOf(time.floor("hour")).toEqualTypeOf(time);
+  time.ceil(15, "minute");
+  // @ts-expect-error a date has no floor
+  date.floor("day");
+  expectTypeOf(make.median(date, date)).toEqualTypeOf<typeof date | null>();
+  expectTypeOf(make.preciseDiff(date, date)).toEqualTypeOf<string>();
+
+  // @ts-expect-error without the addon there is no format
+  yuga.with(plain).plainDate("10/05/2024", "DD/MM/YYYY");
+});
+
+test("takes plain values as read, without narrowing, where a plain value goes", () => {
+  const make = yuga.with(
+    plain,
+    calendar,
+    minMax,
+    preciseDiff,
+    bounds,
+    diff,
+    duration,
+    isBetween,
+    relativeTime,
+    interval,
+    businessDays
+  );
+  const date = make.plainDate("2024-05-10");
+  const time = make.plainDateTime("2024-05-10T10:00");
+  const list = ["2024-05-10"].map((value) => make.plainDate(value));
+  const valid = date.or(null)!;
+
+  expectTypeOf(make.min(date, date)).toEqualTypeOf<typeof date | null>();
+  expectTypeOf(make.max([date, valid])).toEqualTypeOf<typeof date | null>();
+  expectTypeOf(make.median(...list)).toEqualTypeOf<typeof date | null>();
+  expectTypeOf(make.min(time, time)).toEqualTypeOf<typeof time | null>();
+  expectTypeOf(make.min(valid, valid)).toEqualTypeOf<typeof valid | null>();
+  expectTypeOf(make.median([valid])).toEqualTypeOf<typeof valid | null>();
+  // @ts-expect-error dates and date-times don't mix
+  make.min(date, time);
+  // @ts-expect-error dates and date-times don't mix
+  make.max([date, time]);
+  make.preciseDiff(date, date);
+  make.preciseDiff(time, time);
+  make.preciseDiff(valid, date);
+  // @ts-expect-error dates and date-times don't mix
+  make.preciseDiff(date, time);
+
+  // NOTE: As a date's methods, a value's take what was checked, not what was read.
+  const ordinary = yuga.with(minMax, bounds, isBetween);
+  const read = ordinary(text);
+
+  // @ts-expect-error -- not checked yet
+  ordinary().isBefore(read);
+  // @ts-expect-error -- not checked yet
+  ordinary().isBetween(read, read);
+  // @ts-expect-error -- not checked yet
+  valid.isBefore(date);
+  // @ts-expect-error -- not checked yet
+  valid.isBetween(date, date);
+  // @ts-expect-error -- not checked yet
+  valid.calendar(date);
+  const checked = date.or(null)!;
+
+  valid.isBetween(checked, "2024-05-10");
+  valid.from(checked);
+  valid.to(checked);
+  valid.preciseDiff(checked);
+  valid.calendar(checked);
+  valid.isBefore(checked);
+  valid.equals(checked);
+  valid.diff(checked);
+  valid.until(checked);
+  valid.since(checked);
+  valid.businessDiff(checked);
+  make.interval(checked, checked);
 });

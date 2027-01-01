@@ -1336,6 +1336,10 @@ declare module "yugajs" {
         }
         export interface PlainDateTimeParts extends PlainDateParts, PlainTimeParts {
         }
+        export interface PlainMonthCodeParts extends Omit<PlainDateParts, "month"> {
+            monthCode: string;
+            month?: number;
+        }
         export type PlainDateDifferenceOptions = Omit<DifferenceOptions, "largestUnit" | "smallestUnit"> & {
             largestUnit?: "year" | "years" | "month" | "months" | "week" | "weeks" | "day" | "days" | "auto";
             smallestUnit?: "year" | "years" | "month" | "months" | "week" | "weeks" | "day" | "days";
@@ -1444,8 +1448,71 @@ declare module "yugajs" {
         export interface PlainRelativeTime<Other> {
             from(other: Other, withoutSuffix?: boolean | RelativeTimeOptions): string;
             to(other: Other, withoutSuffix?: boolean | RelativeTimeOptions): string;
+            fromNow(withoutSuffix?: boolean | RelativeTimeOptions): string;
+            toNow(withoutSuffix?: boolean | RelativeTimeOptions): string;
         }
-        export type PlainDate<Ids extends string = never> = PlainDateMembers<Ids> & Kinds<Ids, "PlainDate"> & ("bounds" extends Ids ? PlainCompare<PlainDateInput<Ids>, PlainDateUnit> : object) & ("diff" extends Ids ? PlainDiff<PlainDateInput<Ids>, PlainDateUnit> : object) & ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) & ("format" extends Ids ? PlainFormat : object) & ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateInput<Ids>> : object) & ("setters" extends Ids ? PlainSet<PlainDate<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDate<Ids>, PlainDateInput<Ids>, PlainDate.Invalid, PlainDateDifferenceOptions, Ids> : object) & ("businessDays" extends Ids ? PlainBusinessDays<PlainDate<Ids>, PlainDateInput<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("chronology" extends Ids ? PlainCalendar<PlainDate<Ids>> : object);
+        export interface PlainMore<Self, Other, Unit extends string, Ids extends string, Fields, List> {
+            readonly dayOfYear: number;
+            isLeapYear(): boolean;
+            readonly weekOfYear: number;
+            readonly yearOfWeek: number;
+            readonly weeksInYear: number;
+            readonly localeWeek: number;
+            readonly localeWeekYear: number;
+            readonly localeDayOfWeek: number;
+            startOf(unit: Unit | "isoWeek"): Self;
+            endOf(unit: Unit | "isoWeek"): Self;
+            isBetween(a: Other, b: Other, unit?: Unit | "isoWeek", inclusivity?: "()" | "[]" | "[)" | "(]"): boolean;
+            preciseDiff(other: Other, object: true): PreciseDiffObject;
+            preciseDiff(other: Other, options?: PreciseDiffOptions): Duration.Unchecked<Ids>;
+            locale(preset: string): Self;
+            isToday(): boolean;
+            isTomorrow(): boolean;
+            isYesterday(): boolean;
+            round(unit: yuga.Unit | "isoWeek"): Self;
+            round(increment: number, unit: yuga.Unit | "isoWeek", direction?: "round" | "ceil" | "floor"): OrInvalid<Self, PlainInvalid<Self>>;
+            floor(unit: yuga.Unit | "isoWeek"): Self;
+            floor(increment: number, unit: yuga.Unit | "isoWeek"): OrInvalid<Self, PlainInvalid<Self>>;
+            ceil(unit: yuga.Unit | "isoWeek"): Self;
+            ceil(increment: number, unit: yuga.Unit | "isoWeek"): OrInvalid<Self, PlainInvalid<Self>>;
+            calendar(reference?: Other, formats?: PlainCalendarFormats<Self>): string;
+            toObject(): Fields;
+            toArray(): List;
+        }
+        export interface PlainMoreKeys {
+            dayOfYear: "dayOfYear";
+            isLeapYear: "isLeapYear";
+            periods: "weekOfYear";
+            weeks: "weekOfYear" | "yearOfWeek" | "weeksInYear" | "localeWeek" | "localeWeekYear" | "localeDayOfWeek";
+            bounds: "startOf" | "endOf";
+            isBetween: "isBetween";
+            preciseDiff: "preciseDiff";
+            locales: "locale";
+            isToday: "isToday" | "isTomorrow" | "isYesterday";
+            round: "round" | "floor" | "ceil";
+            calendar: "calendar";
+            toObject: "toObject";
+            toArray: "toArray";
+        }
+        export type PlainCalendarFormats<Self> = Partial<Record<"lastDay" | "sameDay" | "nextDay" | "nextWeek" | "lastWeek" | "sameElse", string | ((this: Self, today: Self) => string) | undefined>>;
+        export type PlainDateObject = {
+            year: number;
+            month: number;
+            day: number;
+        };
+        export type PlainDateTimeObject = PlainDateObject & {
+            hour: number;
+            minute: number;
+            second: number;
+            millisecond: number;
+            microsecond: number;
+            nanosecond: number;
+        };
+        export type PlainDate<Ids extends string = never> = PlainDateMembers<Ids> & Kinds<Ids, "PlainDate"> & ("bounds" extends Ids ? PlainCompare<PlainDateInput<Ids>, PlainDateUnit> : object) & ("diff" extends Ids ? PlainDiff<PlainDateInput<Ids>, PlainDateUnit> : object) & ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) & ("format" extends Ids ? PlainFormat : object) & ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateInput<Ids>> : object) & Pick<PlainMore<PlainDate<Ids>, PlainDateInput<Ids>, PlainDateUnit, Ids, PlainDateObject, [
+            number,
+            number,
+            number
+        ]>, Exclude<PlainMoreKeys[keyof PlainMoreKeys & Ids], "round" | "floor" | "ceil">> & ("setters" extends Ids ? PlainSet<PlainDate<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDate<Ids>, PlainDateInput<Ids>, PlainDate.Invalid, PlainDateDifferenceOptions, Ids> : object) & ("businessDays" extends Ids ? PlainBusinessDays<PlainDate<Ids>, PlainDateInput<Ids>, PlainDateUnit, PlainDate.Invalid> : object) & ("chronology" extends Ids ? PlainCalendar<PlainDate<Ids>> : object);
         export namespace PlainDate {
             export type Reason = "unreadable" | "out-of-range" | "unknown-calendar";
             export interface Invalid extends InvalidValue<PlainDate, Reason> {
@@ -1464,21 +1531,65 @@ declare module "yugajs" {
             in<Zone extends string>(zone: Zone): string extends Zone ? Yuga.Unchecked<Ids> : yuga.Yuga<Ids>;
             toTemporal(): Temporal.PlainDateTime;
         }
-        export type PlainDateTime<Ids extends string = never> = PlainDateTimeMembers<Ids> & Kinds<Ids, "PlainDateTime"> & ("bounds" extends Ids ? PlainCompare<PlainDateTimeInput<Ids>, yuga.Unit> : object) & ("diff" extends Ids ? PlainDiff<PlainDateTimeInput<Ids>, yuga.Unit> : object) & ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) & ("format" extends Ids ? PlainFormat : object) & ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateTimeInput<Ids>> : object) & ("setters" extends Ids ? PlainSet<PlainDateTime<Ids>, yuga.Unit, PlainDateTime.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDateTime<Ids>, PlainDateTimeInput<Ids>, PlainDateTime.Invalid, DifferenceOptions, Ids> : object) & ("businessDays" extends Ids ? PlainBusinessDays<PlainDateTime<Ids>, PlainDateTimeInput<Ids>, yuga.Unit, PlainDateTime.Invalid> : object) & ("chronology" extends Ids ? PlainCalendar<PlainDateTime<Ids>> : object);
+        export type PlainDateTime<Ids extends string = never> = PlainDateTimeMembers<Ids> & Kinds<Ids, "PlainDateTime"> & ("bounds" extends Ids ? PlainCompare<PlainDateTimeInput<Ids>, yuga.Unit> : object) & ("diff" extends Ids ? PlainDiff<PlainDateTimeInput<Ids>, yuga.Unit> : object) & ("disambiguation" extends Ids ? PlainDisambiguation<Ids> : object) & ("format" extends Ids ? PlainFormat : object) & ("relativeTime" extends Ids ? PlainRelativeTime<PlainDateTimeInput<Ids>> : object) & Pick<PlainMore<PlainDateTime<Ids>, PlainDateTimeInput<Ids>, yuga.Unit, Ids, PlainDateTimeObject, [
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+            number
+        ]>, PlainMoreKeys[keyof PlainMoreKeys & Ids]> & ("setters" extends Ids ? PlainSet<PlainDateTime<Ids>, yuga.Unit, PlainDateTime.Invalid> : object) & ("duration" extends Ids ? PlainDuration<PlainDateTime<Ids>, PlainDateTimeInput<Ids>, PlainDateTime.Invalid, DifferenceOptions, Ids> : object) & ("businessDays" extends Ids ? PlainBusinessDays<PlainDateTime<Ids>, PlainDateTimeInput<Ids>, yuga.Unit, PlainDateTime.Invalid> : object) & ("chronology" extends Ids ? PlainCalendar<PlainDateTime<Ids>> : object);
         export namespace PlainDateTime {
             export type Reason = "unreadable" | "out-of-range" | "unknown-calendar";
             export interface Invalid extends InvalidValue<PlainDateTime, Reason> {
             }
             export type Unchecked<Ids extends string = never> = OrInvalid<yuga.PlainDateTime<Ids>, Invalid>;
         }
+        export interface PlainMinMax<Ids extends string> {
+            min(...values: PlainDate<Ids>[]): PlainDate<Ids> | null;
+            min(...values: PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+            min(...values: PlainDate.Unchecked<Ids>[]): PlainDate.Unchecked<Ids> | null;
+            min(...values: PlainDateTime.Unchecked<Ids>[]): PlainDateTime.Unchecked<Ids> | null;
+            min(values: readonly PlainDate<Ids>[]): PlainDate<Ids> | null;
+            min(values: readonly PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+            min(values: readonly PlainDate.Unchecked<Ids>[]): PlainDate.Unchecked<Ids> | null;
+            min(values: readonly PlainDateTime.Unchecked<Ids>[]): PlainDateTime.Unchecked<Ids> | null;
+            max(...values: PlainDate<Ids>[]): PlainDate<Ids> | null;
+            max(...values: PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+            max(...values: PlainDate.Unchecked<Ids>[]): PlainDate.Unchecked<Ids> | null;
+            max(...values: PlainDateTime.Unchecked<Ids>[]): PlainDateTime.Unchecked<Ids> | null;
+            max(values: readonly PlainDate<Ids>[]): PlainDate<Ids> | null;
+            max(values: readonly PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+            max(values: readonly PlainDate.Unchecked<Ids>[]): PlainDate.Unchecked<Ids> | null;
+            max(values: readonly PlainDateTime.Unchecked<Ids>[]): PlainDateTime.Unchecked<Ids> | null;
+            median(...values: PlainDate<Ids>[]): PlainDate<Ids> | null;
+            median(...values: PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+            median(...values: PlainDate.Unchecked<Ids>[]): PlainDate.Unchecked<Ids> | null;
+            median(...values: PlainDateTime.Unchecked<Ids>[]): PlainDateTime.Unchecked<Ids> | null;
+            median(values: readonly PlainDate<Ids>[]): PlainDate<Ids> | null;
+            median(values: readonly PlainDateTime<Ids>[]): PlainDateTime<Ids> | null;
+            median(values: readonly PlainDate.Unchecked<Ids>[]): PlainDate.Unchecked<Ids> | null;
+            median(values: readonly PlainDateTime.Unchecked<Ids>[]): PlainDateTime.Unchecked<Ids> | null;
+        }
+        export interface PlainPreciseDiff<Ids extends string> {
+            preciseDiff(a: PlainDate<Ids> | PlainDate.Unchecked<Ids>, b: PlainDateInput<Ids> | PlainDate.Unchecked<Ids>): string;
+            preciseDiff(a: PlainDateTime<Ids> | PlainDateTime.Unchecked<Ids>, b: PlainDateTimeInput<Ids> | PlainDateTime.Unchecked<Ids>): string;
+        }
+        export interface PlainFormats<Ids extends string> {
+            plainDate(text: string, format: string | readonly string[], locale?: string, strict?: boolean): PlainDate.Unchecked<Ids>;
+            plainDate(text: string, format: string | readonly string[], strict: boolean): PlainDate.Unchecked<Ids>;
+            plainDateTime(text: string, format: string | readonly string[], locale?: string, strict?: boolean): PlainDateTime.Unchecked<Ids>;
+            plainDateTime(text: string, format: string | readonly string[], strict: boolean): PlainDateTime.Unchecked<Ids>;
+        }
         export interface AddonKinds<Ids extends string> {
             plain: {
                 Factory: {
                     plainDate(value: yuga.Yuga<Ids> | yuga.Yuga | PlainDate | PlainDateTime | PlainDate<Ids> | PlainDateTime<Ids> | Temporal.PlainDate | Temporal.PlainDateTime | Temporal.ZonedDateTime): PlainDate<Ids>;
-                    plainDate(value: string | PlainDateParts | null | Yuga.Unchecked<Ids> | PlainDate.Unchecked<Ids> | PlainDateTime.Unchecked<Ids>): PlainDate.Unchecked<Ids>;
+                    plainDate(value: string | PlainDateParts | PlainMonthCodeParts | null | Yuga.Unchecked<Ids> | PlainDate.Unchecked<Ids> | PlainDateTime.Unchecked<Ids>): PlainDate.Unchecked<Ids>;
                     plainDateTime(value: yuga.Yuga<Ids> | yuga.Yuga | PlainDate | PlainDateTime | PlainDate<Ids> | PlainDateTime<Ids> | Temporal.PlainDate | Temporal.PlainDateTime | Temporal.ZonedDateTime): PlainDateTime<Ids>;
-                    plainDateTime(value: string | PlainDateTimeParts | null | Yuga.Unchecked<Ids> | PlainDate.Unchecked<Ids> | PlainDateTime.Unchecked<Ids>): PlainDateTime.Unchecked<Ids>;
-                };
+                    plainDateTime(value: string | PlainDateTimeParts | (PlainMonthCodeParts & PlainTimeParts) | null | Yuga.Unchecked<Ids> | PlainDate.Unchecked<Ids> | PlainDateTime.Unchecked<Ids>): PlainDateTime.Unchecked<Ids>;
+                } & ("minMax" extends Ids ? PlainMinMax<Ids> : object) & ("preciseDiff" extends Ids ? PlainPreciseDiff<Ids> : object) & ("customParseFormat" extends Ids ? PlainFormats<Ids> : object);
             };
         }
     }

@@ -559,6 +559,12 @@ const fromMatch = (
     }
   }
 
+  // NOTE: The wall clock now of a plain value being read (`yugajs/addons/plain`): a timestamp or a
+  // `Z` is a moment, no wall clock, and an offset is ignored.
+  const { $wall } = <{ $wall?: number | undefined }>(<object>$);
+  const isPlain = $wall !== undefined;
+
+  if (isPlain && (stamp !== undefined || written === "Z")) return NaN;
   if (stamp !== undefined) return stamp;
 
   const [year, month, date] = wall;
@@ -568,7 +574,7 @@ const fromMatch = (
   const now =
     year === undefined
       ? ((today) => [today.year, today.month - 1, today.day])(
-          create(Date.now(), timeZone, undefined, $.calendar.chronology?.(config))
+          create($wall ?? Date.now(), timeZone, undefined, $.calendar.chronology?.(config))
         )
       : [];
   const values = [
@@ -593,7 +599,7 @@ const fromMatch = (
   const toEpoch = (zone: string | undefined) =>
     $.calendar.fromWall?.(config, values, zone) ?? $.fromWall(values, zone);
 
-  return offset === undefined ? toEpoch(timeZone) : toEpoch("UTC") - offset * 6e4;
+  return offset === undefined || isPlain ? toEpoch(timeZone) : toEpoch("UTC") - offset * 6e4;
 };
 
 /**
@@ -665,6 +671,9 @@ const parseOne = (
 
   if (!config.strict || epoch !== epoch) return epoch;
 
+  // NOTE: A plain value ignores the offset, the check writes zero's in the form of the one read.
+  const ignored = (<{ $wall?: number | undefined }>(<object>$)).$wall !== undefined && written;
+
   let at = 0;
   const raws = parser[1].flatMap((token, index) =>
     PARSE_ONLY.test(token) ? match[index + 1]! : []
@@ -675,10 +684,12 @@ const parseOne = (
   // or let create use the factory's locale if the config doesn't pick one.
   const key = $.localeName!(<string>config.locale) ?? undefined;
 
+  const text = (<yuga.Yuga<Id>>(
+    create(epoch, timeZone, key, $.calendar.chronology?.(config), (<{ $n?: number }>config).$n)
+  )).format(strict);
+
   return String(config.parsable) ===
-    (<yuga.Yuga<Id>>(
-      create(epoch, timeZone, key, $.calendar.chronology?.(config), (<{ $n?: number }>config).$n)
-    )).format(strict)
+    (ignored ? text.replaceAll(ignored.replace(/\d/g, "0").replace("-", "+"), ignored) : text)
     ? epoch
     : NaN;
 };
