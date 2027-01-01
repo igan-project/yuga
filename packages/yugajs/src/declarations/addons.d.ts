@@ -4,8 +4,8 @@ declare module "yugajs" {
   export namespace yuga {
     /**
      * The ids `Ids` and the ids of the addons they depend on (the `Requires` kind of their
-     * `AddonKinds` entry), so an addon's ids only have to name the addons it lists as
-     * `dependencies`, not what those install in turn.
+     * `AddonKinds` entry), so an addon's ids only have to name the addons it lists as `requires`,
+     * not what those install in turn.
      */
     export type AddonIds<Ids extends string> =
       | Ids
