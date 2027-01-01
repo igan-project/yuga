@@ -1055,7 +1055,11 @@ const make = (
     for (const [addon, config] of installs)
       for (const id in addon.when)
         if (installs.some(([other]) => other.id === id))
-          addon.when[id]!(<never>{ Class: Child, yuga: child, config });
+          (<{ [id: string]: (context: never) => void }>addon.when)[id]!(<never>{
+            Class: Child,
+            yuga: child,
+            config,
+          });
 
     // NOTE: Only `augment` sets it.
     onFactory.f?.(Child);

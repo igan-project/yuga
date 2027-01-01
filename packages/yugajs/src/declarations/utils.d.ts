@@ -103,12 +103,15 @@ declare module "yugajs" {
        * ```ts
        * import { defineAddon, type yuga } from "yugajs";
        *
-       * defineAddon<undefined>((_, { prototype }, { $ }) => {
-       *   const add = $.previous("add");
+       * defineAddon<undefined>({
+       *   id: "wrappedAdd",
+       *   install({ Class: { prototype }, yuga: { $ } }) {
+       *     const add = $.previous("add");
        *
-       *   prototype.add = function (this: yuga.Yuga, value: number, unit?: yuga.Unit) {
-       *     return <yuga.Yuga>add.f!.call(this, value, unit!);
-       *   };
+       *     prototype.add = function (this: yuga.Yuga, value: number, unit?: yuga.Unit) {
+       *       return <yuga.Yuga>add.f!.call(this, value, unit!);
+       *     };
+       *   },
        * });
        * ```
        *

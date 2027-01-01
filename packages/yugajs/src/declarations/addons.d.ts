@@ -46,7 +46,7 @@ declare module "yugajs" {
       /**
        * A part for each other addon, by its id, that runs once for a factory that has both.
        */
-      readonly when?: { readonly [id: string]: ((context: never) => void) | undefined };
+      readonly when?: object;
       /**
        * The brand of an addon, so a function that isn't one (the callback of `augment`) can't be
        * passed as one, and an addon can't be passed as it. It exists in types only.

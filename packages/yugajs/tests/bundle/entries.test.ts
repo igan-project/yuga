@@ -19,7 +19,7 @@ const tested = new Set<string>();
 const load = async (name: string, install: string) => {
   const module = <Module>await import(/* @vite-ignore */ `yugajs/addons/${name}`);
 
-  expect(module[install], `${name} exports ${install}`).toBeTypeOf("function");
+  expect(module[install], `${name} exports ${install}`).toHaveProperty("install");
   tested.add(name);
   yuga = yuga.with(module[install]!);
 
@@ -256,7 +256,7 @@ describe("Addons", () => {
 
     const module = <Module>await import(/* @vite-ignore */ "yugajs/addons/custom-chronology");
 
-    expect(module["customChronology"]).toBeTypeOf("function");
+    expect(module["customChronology"]).toHaveProperty("install");
     tested.add("custom-chronology");
 
     const calendar = {
