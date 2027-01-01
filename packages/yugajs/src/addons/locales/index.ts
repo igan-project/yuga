@@ -776,7 +776,8 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
           [$l, name],
           pack.tag,
           intlLocales,
-          pack.range
+          pack.range,
+          requested
         ) ??
           dateText(this, tag, options) ??
           toLocaleString.call(this, tag, options),

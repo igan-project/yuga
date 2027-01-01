@@ -338,9 +338,10 @@ const dateText = (
     const own = tag ?? locales.replace(extension, "");
 
     // NOTE: perf, the pack's own locale with the date's and the options' defaults is what the
-    // patterns were made from, nothing to compare.
+    // patterns were made from, nothing to compare. Under a private use name too: an engine without
+    // the script (Linux's WebKit, `kk-Arab`) would compare the language's own.
     if (
-      (locales.toLowerCase() !== own.toLowerCase() ||
+      (locales.replace(/-x-.*/i, "").toLowerCase() !== own.toLowerCase() ||
         calendar !== "iso8601" ||
         options?.calendar !== undefined ||
         options?.numberingSystem !== undefined) &&
@@ -387,8 +388,17 @@ const calendared = (
   tags: string[],
   packTag: string | undefined,
   intl: (locales: string) => Intl.LocalesArgument,
-  rules: yuga.RangeRules | undefined
+  rules: yuga.RangeRules | undefined,
+  requested: Intl.LocalesArgument
 ): string | undefined => {
+  const listed = (locale: Intl.LocalesArgument): boolean =>
+    tags.some((name) => plain(name) === plain(String(locale)));
+
+  // NOTE: An engine without data of a region is asked for a parent (Linux's WebKit writes
+  // `zh-Hans-MY` as `zh-Hans`): the date's own locale all the same, not a parent asked for by name.
+  if (!listed(locales) && (requested === undefined || listed(requested)))
+    tags = [...tags, ...tags.map((name) => String(intl(name)))];
+
   // NOTE: The locale its patterns are of, as `Intl` is asked for it. The one asked for when the
   // instance's is the pack's own, under an extension or a private use name too: an engine without
   // its data is asked for a parent.

@@ -3656,6 +3656,54 @@ describe("a language's date pack for its regions", () => {
     );
   });
 
+  // NOTE: Linux's WebKit has no `zh-Hans-MY` and is asked for `zh-Hans`, as every engine is for a
+  // region no engine has (`XY`).
+  it.each([
+    ["zh-Hans-MY", "zh-Hans-MY", "下午9:10"],
+    ["zh-Hant-MY", "zh-Hant-MY", "下午9:10"],
+    ["yue-Hant-CN", "yue-Hant-CN", "21:10"],
+    ["zh-Hans-MY", "zh-Hans-XY", "下午9:10"],
+  ])("should write the %s pack for the locale %s", async (tag, name, text) => {
+    // NOTE: Chromium has no Cantonese.
+    if (!Intl.DateTimeFormat.supportedLocalesOf(tag.split("-")[0]).length) return;
+
+    const { default: pack } = await loaders[`../../src/locale/date/${tag}.ts`]!();
+    const date = yuga
+      .with(localesAddon)
+      .locale(name, [{ ...pack, tag: name }])
+      .utc("2024-05-05T21:10:00Z");
+    const options = { timeStyle: "short" } as const;
+
+    expect(date.toLocaleString(undefined, options)).toBe(text);
+    expect(date.toLocaleString(name, options)).toBe(text);
+  });
+
+  it("should write no pack for a parent that is asked for by name", async () => {
+    const { default: pack } = await loaders["../../src/locale/date/zh-Hans-MY.ts"]!();
+    const options = { timeStyle: "short" } as const;
+
+    for (const name of ["zh-Hans-MY", "zh-Hans-XY"]) {
+      const date = yuga
+        .with(localesAddon)
+        .locale(name, [{ ...pack, tag: name }])
+        .utc("2024-05-05T21:10:00Z");
+
+      expect(date.toLocaleString("zh-Hans", options)).toBe(
+        date.toTemporal().toLocaleString("zh-Hans", options)
+      );
+    }
+  });
+
+  it("should write no language's pack for another region that is asked for", async () => {
+    const { default: pack } = await loaders["../../src/locale/date/fr.ts"]!();
+    const date = yuga.with(localesAddon).locale("fr", [pack]).utc("2024-05-05T21:10:00Z");
+    const options = { dateStyle: "short", timeStyle: "short" } as const;
+
+    expect(date.toLocaleString("fr-CA", options)).toBe(
+      date.toTemporal().toLocaleString("fr-CA", options)
+    );
+  });
+
   // NOTE: Node.js only, where a pack changes no text: the browsers' own text is what packs change.
   it.runIf(isNode)(
     "should write every region as without the pack",

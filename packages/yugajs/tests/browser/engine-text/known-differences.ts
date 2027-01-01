@@ -19,9 +19,7 @@
 //   for the locale, its engine's calendar being another than CLDR's.
 // - `gd`: no date patterns, Node.js 26.13 aborts in its `formatToParts`, so none could be checked.
 // - `zh-Hant-*`, `yue-*`: a region without a pack of its own takes the language's only where the
-//   engine writes it as that language's, its own text otherwise; where it has a pack (`zh-Hant-MY`,
-//   `yue-Hant-CN`), the engine's data differs where the pack was not checked (the generator asks a
-//   set of options under one tag).
+//   engine writes it as that language's, its own text otherwise.
 // - `th` (Firefox, `00:05` for `0:05`): no entry for a time after a day and a month. Before 1582
 //   Node.js writes the Buddhist calendar's dates by the Julian calendar, Firefox by the Gregorian, so
 //   the generator's check of those entries failed and dropped them.

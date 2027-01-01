@@ -172,7 +172,8 @@ declare module "yugajs" {
         tags: string[],
         tag: string | undefined,
         intl: (locales: string) => Intl.LocalesArgument,
-        rules: RangeRules | undefined
+        rules: RangeRules | undefined,
+        requested: Intl.LocalesArgument
       ): string | undefined;
     }
 
