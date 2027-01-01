@@ -7,7 +7,7 @@ import {
   unitWords,
   type RelativeTimeNumeric,
 } from "../../shared/relative-words.js";
-import { moveParts, msOf, roundOut } from "../../shared/move-parts.js";
+import { moveParts, msOf, roundOut, partsOfTemporal } from "../../shared/move-parts.js";
 
 /**
  * The increments `until` and `since` take for a smallest unit.
@@ -1412,16 +1412,8 @@ const partsOf = (
   factory: yugaType.Factory
 ): Parts | undefined => {
   if (isTemporal(input)) {
-    return {
-      y: input.years,
-      M: input.months,
-      w: input.weeks,
-      d: input.days,
-      h: input.hours,
-      m: input.minutes,
-      s: input.seconds,
-      ...split(input.milliseconds, input.microseconds, input.nanoseconds),
-    };
+    // NOTE: Microseconds and nanoseconds past 999 carry into the larger ones.
+    return partsOfTemporal(input, split(input.milliseconds, input.microseconds, input.nanoseconds));
   }
 
   if (typeof input === "object" && input) {

@@ -684,8 +684,20 @@ describe("plain objects of another realm", () => {
     class Timestamp {
       hour = 9;
     }
+    class Tagged {
+      #tag = "Tagged";
+      get [Symbol.toStringTag]() {
+        return this.#tag;
+      }
+    }
     const object = <never>new Timestamp();
 
+    expect(factory(<never>new Tagged()).isValid()).toBe(false);
+    expect(
+      factory()
+        .add(<never>new Tagged())
+        .isValid()
+    ).toBe(false);
     expect(factory(object).isValid()).toBe(false);
     expect(factory().set(object).isValid()).toBe(false);
     expect(factory().add(object).isValid()).toBe(false);
@@ -859,5 +871,115 @@ describe("Reasons of inputs (#733)", () => {
       [factory.tz([2024], "No/Zone"), "unknown-zone"],
     ])
       expect(Reflect.get(made, "reason")).toBe(reason);
+  });
+});
+
+describe("a Temporal.Duration added or subtracted (#830)", () => {
+  const zone = "America/New_York";
+  const factories = <const>[
+    ["inputs", valid(base.with(inputs, conversions))],
+    ["inputs, duration", valid(base.with(inputs, duration, conversions))],
+    ["duration, inputs", valid(base.with(duration, inputs, conversions))],
+  ];
+  const starts = [
+    // NOTE: Around the DST changes of New York, in the gap and in the repeated hour.
+    "2024-03-09T02:30:00-05:00",
+    "2024-11-02T01:30:00-04:00",
+    "2024-11-03T01:30:00-05:00",
+    // NOTE: Month ends and a leap day.
+    "2024-01-31T12:00:00-05:00",
+    "2024-02-29T23:59:59.999999999-05:00",
+  ];
+  const amounts: Temporal.DurationLike[] = [
+    { days: 1 },
+    { hours: 24 },
+    { days: 1, hours: 2 },
+    { weeks: 1, minutes: -0 },
+    { months: 1 },
+    { months: 1, days: 1 },
+    { years: 1, months: 1 },
+    { years: 5, months: 1, weeks: 1, days: 1, hours: 1, minutes: 1, seconds: 1 },
+    { years: 1, days: 0, hours: 25 },
+    { milliseconds: 1, microseconds: 1500, nanoseconds: 2 },
+    { nanoseconds: 1 },
+    {},
+  ];
+  const cases = starts.flatMap((start) =>
+    amounts.flatMap((amount) => {
+      const span = Temporal.Duration.from(Object.keys(amount).length ? amount : { days: 0 });
+
+      return [
+        [start, span],
+        [start, span.negated()],
+      ] as const;
+    })
+  );
+
+  it.each(factories)("should move a date as Temporal does, with %s", (_name, factory) => {
+    const results = cases.map(([start, span]) => {
+      const zoned = Temporal.Instant.from(start).toZonedDateTimeISO(zone);
+      const date = read(
+        factory
+          .tz(zoned.epochNanoseconds / 1_000_000n, zone)
+          .add(Number(zoned.epochNanoseconds % 1_000_000n), "ns")
+      );
+      const label = `${start} ${span.toString()}`;
+
+      return {
+        actual: [
+          label,
+          read(date.add(span)).toInstant().epochNanoseconds,
+          read(date.subtract(span)).toInstant().epochNanoseconds,
+        ],
+        expected: [label, zoned.add(span).epochNanoseconds, zoned.subtract(span).epochNanoseconds],
+      };
+    });
+
+    expect(results.map((result) => result.actual)).toEqual(
+      results.map((result) => result.expected)
+    );
+  });
+
+  it.each(factories)("should ignore a unit next to it, with %s", (_name, factory) => {
+    const date = factory.utc("2024-05-15");
+    const span = Temporal.Duration.from({ days: 1, hours: 2 });
+
+    expect(read(date.add(span, "year")).toISOString()).toBe("2024-05-16T02:00:00.000Z");
+    expect(read(date.subtract(span, "year")).toISOString()).toBe("2024-05-13T22:00:00.000Z");
+  });
+
+  it.each(factories)("should stay invalid or leave the range, with %s", (_name, factory) => {
+    const span = Temporal.Duration.from({ days: 1 });
+    const invalid = read(factory(Number.NaN));
+    const far = Temporal.Duration.from({ years: 1_000_000 });
+
+    expect(invalid.add(span).isValid()).toBe(false);
+    expect(invalid.subtract(span).isValid()).toBe(false);
+    expect(factory.utc("2024-05-15").add(far).isValid()).toBe(false);
+    expect(factory.utc("2024-05-15").subtract(far).isValid()).toBe(false);
+  });
+
+  it("should move by more nanoseconds than a number counts one by one", () => {
+    const date = base.with(inputs).utc("2024-05-15");
+
+    for (const nanoseconds of [1322875372273000000, 9007199254740993000, 1e18 - 128]) {
+      const span = Temporal.Duration.from({ nanoseconds });
+      const moved = read(read(date).toTemporal().add(span)).epochNanoseconds;
+
+      expect(read(read(date).add(span)).toTemporal().epochNanoseconds).toBe(moved);
+      expect(read(read(date).add({ nanoseconds })).toTemporal().epochNanoseconds).toBe(moved);
+    }
+  });
+
+  // NOTE: `node:vm` makes another realm, a browser has no such module.
+  it.skipIf(typeof window !== "undefined")("should take one of another realm", async () => {
+    const { runInNewContext } = await import("node:vm");
+    const span = <Temporal.Duration>(
+      runInNewContext("Temporal.Duration.from({ days: 1, hours: 2 })")
+    );
+    const date = read(base.with(inputs).utc("2024-05-15"));
+
+    expect(read(date.add(span)).toISOString()).toBe("2024-05-16T02:00:00.000Z");
+    expect(read(date.subtract(span)).toISOString()).toBe("2024-05-13T22:00:00.000Z");
   });
 });
