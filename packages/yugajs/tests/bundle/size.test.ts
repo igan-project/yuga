@@ -271,3 +271,56 @@ describe("Plain intervals", () => {
     }
   });
 });
+
+/**
+ * The code of an app with core and `addons`, bundled from the build above.
+ */
+const appOf = async (name: string, ...addons: string[]) => {
+  const directory = join(output, "app");
+  const folder = (addon: string) => addon.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(
+    join(directory, `${name}.js`),
+    [
+      `import { yuga } from "yugajs";`,
+      ...addons.map((addon) => `import { ${addon} } from "yugajs/addons/${folder(addon)}";`),
+      `console.log(yuga.with(${addons.join()}));`,
+    ].join("\n")
+  );
+
+  await build({
+    config: false,
+    entry: { [name]: join(directory, `${name}.js`) },
+    outDir: join(directory, "out"),
+    define: { "process.env.NODE_ENV": '"production"' },
+    minify: true,
+    deps: { alwaysBundle: [/^yugajs/] },
+    // NOTE: The package's own name is `dist`, this is the build in `output`.
+    plugins: [
+      {
+        name: "yugajs",
+        resolveId: (id: string) =>
+          /^yugajs($|\/)/.test(id) ? join(output, id.slice("yugajs".length), "index.js") : null,
+      },
+    ],
+    platform: "neutral",
+    dts: false,
+    logLevel: "silent",
+    clean: false,
+  });
+
+  return readFileSync(join(directory, "out", `${name}.js`), "utf8");
+};
+
+describe("Code for two addons", () => {
+  // NOTE: Code of one addon that only runs with another is held by the first and read by the second
+  // (`src/shared/plain-interval.ts`), so an app has it only with both. `mark` is text of that code
+  // and of nothing else in the app.
+  it.each([
+    { pair: "calendars of a rule", app: "recurrence", other: "chronology", mark: /\b2400\b/ },
+  ])("should only have the $pair in an app with both", async ({ app, other, mark }) => {
+    expect(await appOf(`${app}-alone`, app)).not.toMatch(mark);
+    expect(await appOf(`${app}-${other}`, app, other)).toMatch(mark);
+  });
+});

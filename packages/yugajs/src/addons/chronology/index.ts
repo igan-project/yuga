@@ -9,8 +9,13 @@ import { extension } from "../../shared/locale-extension.js";
 import { propertyOf } from "../../shared/property-of.js";
 import { type Setting, settingsOf } from "../../shared/set-field.js";
 import { setMonthCode } from "../../shared/plain-month-code.js";
+import { setRecurrenceCalendar } from "../../shared/recurrence-calendar.js";
+import { recurrenceCalendar } from "./recurrence-calendar.js";
 
 const { abs: mathAbs, min: mathMin, trunc: mathTrunc } = Math;
+
+// NOTE: The calendars of a rule, read by the recurrence addon when it is there.
+setRecurrenceCalendar(recurrenceCalendar);
 
 type Instance = yuga.Yuga;
 

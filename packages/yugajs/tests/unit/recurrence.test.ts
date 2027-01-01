@@ -12168,3 +12168,38 @@ describe("exclusions of whole days and intervals", () => {
     warn.mockRestore();
   });
 });
+
+// NOTE: The calendars of a rule are code of the chronology addon that the recurrence addon reads,
+// whatever the order the two come in.
+describe("calendar of a rule with the chronology addon", () => {
+  const dates = (factory: ReturnType<typeof core.with<[typeof recurrence, typeof chronology]>>) =>
+    factory.tz
+      .default("UTC")
+      .recurrence({ frequency: "monthly", calendar: "hebrew", start: "2024-01-11", count: 2 })
+      .all()
+      .map((date) => asValid(date).toISOString().slice(0, 10));
+  const expected = ["2024-01-11", "2024-02-10"];
+
+  it("should work in every order and way of installing the two", () => {
+    for (const factory of [
+      core.with(recurrence, chronology),
+      core.with(chronology, recurrence),
+      core.with(recurrence).with(chronology),
+      core.with(chronology).with(recurrence),
+    ]) {
+      expect(dates(factory)).toEqual(expected);
+      expect(dates(factory.tz.default("Asia/Tokyo"))).toEqual(expected);
+    }
+  });
+
+  it("should leave a factory without chronology as it was", () => {
+    const base = core.with(recurrence);
+
+    expect(dates(base.with(chronology))).toEqual(expected);
+    expect(
+      base
+        .recurrence({ frequency: "monthly", calendar: "hebrew", start: "2024-01-11", count: 2 })
+        .isValid()
+    ).toBe(false);
+  });
+});
