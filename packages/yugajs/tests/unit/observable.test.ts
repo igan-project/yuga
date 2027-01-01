@@ -1271,10 +1271,7 @@ describe("yuga.every and rule.observe across transitions", () => {
         const both = load(...order).tz.default("Asia/Tokyo");
 
         expect(both.recurrence("FREQ=DAILY")).toHaveProperty("observe");
-
-        if (order[0] === "recurrence") {
-          expect(first.recurrence("FREQ=DAILY")).not.toHaveProperty("observe");
-        }
+        expect("observe" in Object(first.recurrence?.("FREQ=DAILY"))).toBe(false);
       }
     });
 

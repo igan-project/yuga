@@ -3,7 +3,7 @@ import { defineAddon, type yuga, type Addon } from "yugajs";
 import { offsetMinutes, shortUnit, toNumber, wallEpoch } from "../../internal.js";
 import { timeOptions } from "../../shared/time-options.js";
 import { getPlainInterval } from "../../shared/plain-interval.js";
-import { type PlainDuration, setPlainDuration } from "../../shared/plain-duration.js";
+import { type MoveByDuration, setPlainDuration } from "../../shared/plain-duration.js";
 import { getMonthCode } from "../../shared/plain-month-code.js";
 import { getPlainCalendar } from "../../shared/plain-calendar.js";
 import type { Disambiguation } from "../disambiguation/index.js";
@@ -1229,11 +1229,9 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
 
           if (typeof value === "object" && value !== null) {
             // NOTE: Put there by the duration addon, without it there is no duration to move by.
-            const by = (<{ $pm?: PlainDuration }>(<object>factory)).$pm;
+            const by = (<{ $pm?: MoveByDuration }>(<object>factory)).$pm;
 
-            return new PlainValue(
-              by ? by(dates, <yuga.DurationInput>value, u, isDate, move) : move(u, NaN)
-            );
+            return new PlainValue(by ? by(dates, value, u, isDate, move) : move(u, NaN));
           }
 
           if (!isDate) return new PlainValue(move(u, value, unit));

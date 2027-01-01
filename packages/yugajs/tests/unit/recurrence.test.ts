@@ -12191,15 +12191,16 @@ describe("exclusions of whole days and intervals", () => {
 
 // NOTE: The calendars of a rule are code of the chronology addon that the recurrence addon reads,
 // whatever the order the two come in.
+const hebrewMonthsOf = (factory: yugaType.Factory<"recurrence" | "chronology">) =>
+  asValid(
+    factory.tz
+      .default("UTC")
+      .recurrence({ frequency: "monthly", calendar: "hebrew", start: "2024-01-11", count: 2 })
+  )
+    .all()
+    .map((date) => asValid(date).toISOString().slice(0, 10));
+
 describe("calendar of a rule with the chronology addon", () => {
-  const dates = (factory: yugaType.Factory<"recurrence" | "chronology">) =>
-    asValid(
-      factory.tz
-        .default("UTC")
-        .recurrence({ frequency: "monthly", calendar: "hebrew", start: "2024-01-11", count: 2 })
-    )
-      .all()
-      .map((date) => asValid(date).toISOString().slice(0, 10));
   const expected = ["2024-01-11", "2024-02-10"];
 
   it("should work in every order and way of installing the two", () => {
@@ -12209,15 +12210,15 @@ describe("calendar of a rule with the chronology addon", () => {
       core.with(recurrence).with(chronology),
       core.with(chronology).with(recurrence),
     ]) {
-      expect(dates(factory)).toEqual(expected);
-      expect(dates(factory.tz.default("Asia/Tokyo"))).toEqual(expected);
+      expect(hebrewMonthsOf(factory)).toEqual(expected);
+      expect(hebrewMonthsOf(factory.tz.default("Asia/Tokyo"))).toEqual(expected);
     }
   });
 
   it("should leave a factory without chronology as it was", () => {
     const base = core.with(recurrence);
 
-    expect(dates(base.with(chronology))).toEqual(expected);
+    expect(hebrewMonthsOf(base.with(chronology))).toEqual(expected);
     expect(
       base
         .recurrence({ frequency: "monthly", calendar: "hebrew", start: "2024-01-11", count: 2 })

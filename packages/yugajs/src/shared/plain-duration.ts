@@ -7,7 +7,7 @@ import type { yuga } from "yugajs";
  * The instance of a plain value moved by `value`, a duration or its input: `move` adds or
  * subtracts.
  */
-export type PlainDuration = (
+export type MoveByDuration = (
   factory: yuga.Factory<"duration">,
   value: yuga.DurationInput,
   instance: yuga.Yuga,
@@ -15,10 +15,10 @@ export type PlainDuration = (
   move: (on: yuga.Yuga, amount: number | object) => yuga.Yuga
 ) => yuga.Yuga;
 
-let by: PlainDuration | undefined;
+let by: MoveByDuration | undefined;
 
-export const setPlainDuration = (of: PlainDuration): void => {
+export const setPlainDuration = (of: MoveByDuration): void => {
   by = of;
 };
 
-export const getPlainDuration = (): PlainDuration | undefined => by;
+export const getPlainDuration = (): MoveByDuration | undefined => by;

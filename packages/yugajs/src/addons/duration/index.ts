@@ -8,7 +8,7 @@ import {
   type RelativeTimeNumeric,
 } from "../../shared/relative-words.js";
 import { moveParts, msOf, roundOut } from "../../shared/move-parts.js";
-import { type PlainDuration, getPlainDuration } from "../../shared/plain-duration.js";
+import { type MoveByDuration, getPlainDuration } from "../../shared/plain-duration.js";
 
 /**
  * The increments `until` and `since` take for a smallest unit.
@@ -1559,7 +1559,7 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>({
     // NOTE: A plain value's `add` and `subtract` of a duration are the plain addon's code, see
     // `shared/plain-duration.ts`.
     plain({ yuga }) {
-      (<{ $pm?: PlainDuration | undefined }>(<object>yuga)).$pm = getPlainDuration();
+      (<{ $pm?: MoveByDuration | undefined }>(<object>yuga)).$pm = getPlainDuration();
     },
   },
   install({ Class, yuga }) {

@@ -2045,18 +2045,18 @@ describe.each([
   ["localizedFormat", localizedFormat, "May 10, 2024"],
   ["duration", duration, "2024-05-12"],
 ] as const)("plain values with the %s addon", (name, addon, expected) => {
-  const text = (factory: yugaType.Factory<"plain">) => {
-    const date = <yugaType.PlainDate<"relativeTime" | "localizedFormat" | "duration" | "format">>(
+  const pairText = (factory: yugaType.Factory<"plain">) => {
+    const day = <yugaType.PlainDate<"relativeTime" | "localizedFormat" | "duration" | "format">>(
       factory.plainDate("2024-05-10")
     );
 
     return name === "relativeTime"
-      ? typeof date.from === "function"
-        ? date.from(date.add(-1, "d"))
+      ? typeof day.from === "function"
+        ? day.from(day.add(-1, "d"))
         : ""
       : name === "localizedFormat"
-        ? date.format("LLL")
-        : date.add({ days: 1, hours: 24 }).toString();
+        ? day.format("LLL")
+        : day.add({ days: 1, hours: 24 }).toString();
   };
 
   it("should work in every order and way of installing the two", () => {
@@ -2066,19 +2066,19 @@ describe.each([
       core.with(plain).with(addon),
       core.with(addon).with(plain),
     ]) {
-      const plainFactory = <yugaType.Factory<"plain">>(<unknown>factory);
+      const plainFactory = <yugaType.Factory<"plain">>(<object>factory);
 
-      expect(text(plainFactory)).toBe(expected);
-      expect(text(plainFactory.tz.default("Asia/Tokyo"))).toBe(expected);
+      expect(pairText(plainFactory)).toBe(expected);
+      expect(pairText(plainFactory.tz.default("Asia/Tokyo"))).toBe(expected);
     }
   });
 
   it("should leave the factory before without the addon", () => {
     const base = core.with(plain, format);
-    const before = text(base);
+    const before = pairText(base);
 
     expect(before).not.toBe(expected);
     base.with(addon);
-    expect(text(base.with(format))).toBe(before);
+    expect(pairText(base.with(format))).toBe(before);
   });
 });

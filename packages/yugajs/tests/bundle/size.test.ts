@@ -272,19 +272,20 @@ describe("Plain intervals", () => {
   });
 });
 
+const folderOf = (addon: string) => addon.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
 /**
  * The code of an app with core and `addons`, bundled from the build above.
  */
 const appOf = async (name: string, ...addons: string[]) => {
   const directory = join(output, "app");
-  const folder = (addon: string) => addon.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
   mkdirSync(directory, { recursive: true });
   writeFileSync(
     join(directory, `${name}.js`),
     [
       `import { yuga } from "yugajs";`,
-      ...addons.map((addon) => `import { ${addon} } from "yugajs/addons/${folder(addon)}";`),
+      ...addons.map((addon) => `import { ${addon} } from "yugajs/addons/${folderOf(addon)}";`),
       `console.log(yuga.with(${addons.join()}));`,
     ].join("\n")
   );
