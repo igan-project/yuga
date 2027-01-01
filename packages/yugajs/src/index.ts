@@ -2486,10 +2486,11 @@ interface AddonDefinition<TConfig, Own extends string, Required extends string> 
   /**
    * A part for each other addon this one does more with, by its id. A part runs once for each
    * factory that has both, as soon as both are installed (so before the `install` of the addons
-   * after them), in whatever order they were given. A part can count on what another addon's part
-   * adds only when its own addon `requires` the addons that one is for, otherwise it depends on the
-   * order the addons were installed in. A part under the addon's own id never runs. `config` is
-   * this addon's own, and `Class` and `yuga` have the types of a factory with both.
+   * after them), in whatever order they were given. A part can count on what the part of another
+   * pair adds when this addon `requires` both addons of that pair, or one of them while the other
+   * is the addon this part is for. Otherwise it depends on the order the addons were installed in.
+   * A part under the addon's own id never runs. `config` is this addon's own, and `Class` and
+   * `yuga` have the types of a factory with both.
    */
   when?: {
     [Partner in keyof yuga.AddonKinds<string>]?: (
