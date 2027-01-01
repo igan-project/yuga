@@ -1060,10 +1060,24 @@ export declare const isToday: Addon<undefined, "isToday">;
 
 // dist/addons/iso/index.d.ts
 import { Addon } from "yugajs";
+declare module "yugajs" {
+    namespace yuga {
+        export interface AddonKinds<Ids extends string> {
+            iso: {};
+        }
+    }
+}
 export declare const iso: Addon<undefined, "iso">;
 
 // dist/addons/lenient-parse/index.d.ts
 import { Addon } from "yugajs";
+declare module "yugajs" {
+    namespace yuga {
+        export interface AddonKinds<Ids extends string> {
+            lenientParse: {};
+        }
+    }
+}
 export declare const lenientParse: Addon<undefined, "lenientParse">;
 
 // dist/addons/locale-data/index.d.ts
@@ -1954,6 +1968,13 @@ export type { RelativeTimeConfig, RelativeTimeFormatter, RelativeTimeNumeric, Re
 
 // dist/addons/rfc2822/index.d.ts
 import { Addon } from "yugajs";
+declare module "yugajs" {
+    namespace yuga {
+        export interface AddonKinds<Ids extends string> {
+            rfc2822: {};
+        }
+    }
+}
 export declare const rfc2822: Addon<undefined, "rfc2822">;
 
 // dist/addons/round/index.d.ts
@@ -2161,10 +2182,18 @@ declare module "yugajs" {
         export type AddonIds<Ids extends string> = Ids | {
             [I in Ids]: I extends keyof AddonKinds<Ids> ? AddonKinds<Ids>[I] extends Record<"Requires", infer Required extends string> ? Required : never : never;
         }[Ids];
-        export type Addon<TConfig, Ids extends string = never> = ((addonConfig: TConfig, yugaClass: yuga.YugaClass, yugaFactory: yuga.Factory) => void) & {
+        export interface Context<TConfig, Ids extends string = never> {
+            config: TConfig;
+            Class: yuga.YugaClass<Ids>;
+            yuga: yuga.Factory<Ids>;
+        }
+        export type Addon<TConfig, Ids extends string = never> = {
+            readonly id: string;
+            readonly install: (context: Context<TConfig>) => void;
+            readonly when?: object;
             readonly $addon: true;
             readonly $ids?: readonly AddonIds<Ids>[];
-            readonly dependencies?: readonly Addon<never, string>[];
+            readonly requires?: readonly Addon<never, string>[];
         };
     }
 }
@@ -2884,7 +2913,11 @@ declare namespace yuga {
         readonly 0: AnyAddon;
         readonly length: 2;
     };
-    type ConfigOf<A> = A extends ((config: infer C, ...rest: never[]) => void) ? C : never;
+    type ConfigOf<A> = A extends {
+        install(context: {
+            config: infer C;
+        }): void;
+    } ? C : never;
     type KeysOf<T> = T extends T ? keyof T : never;
     interface NotAConfigKey<Key> {
         readonly notAKeyOfTheAddonsConfig: Key;
@@ -2970,9 +3003,17 @@ declare namespace yuga {
         [I in Ids]: I extends keyof AddonKinds<Ids> ? AddonKinds<Ids>[I] extends Record<"Input", infer Input> ? Input : never : never;
     }[Ids];
 }
+interface AddonDefinition<TConfig, Own extends string, Required extends string> {
+    id: Own;
+    requires?: readonly Addon<never, Own | Required>[];
+    install(context: yuga.Context<TConfig, Own | Required>): void;
+    when?: {
+        [Partner in keyof yuga.AddonKinds<string>]?: (context: yuga.Context<TConfig, Own | Required | Partner>) => void;
+    };
+}
 interface DefineAddon {
-    <TConfig, Ids extends string = never>(addon: (config: TConfig, Class: yuga.YugaClass<Ids>, factory: yuga.Factory<Ids>) => void, dependencies?: readonly Addon<never, Ids>[]): Addon<TConfig, Ids>;
-    <TConfig>(addon: (config: TConfig, Class: yuga.YugaClass, factory: yuga.Factory) => void, dependencies: readonly Addon<never, string>[]): Addon<TConfig>;
+    <TConfig = undefined, Own extends string = never, Required extends string = never>(definition: AddonDefinition<TConfig, Own, Required>): Addon<TConfig, NoInfer<Own | Required>>;
+    <TConfig>(definition: AddonDefinition<TConfig, string, string>): Addon<TConfig>;
 }
 export declare const defineAddon: DefineAddon;
 export type Addon<TConfig, Ids extends string = never> = yuga.Addon<TConfig, Ids>;
