@@ -15,6 +15,3 @@ them, and a few Chinese regions in Safari). Safari also writes a comma of its ow
 of an `ar-SA` full date.
 Among them are single times (not ranges) of `ku-Latn-IQ` in Safari and Firefox: they stay the
 engine's own, on the 24-hour clock.
-
-The packs of a region written with its script (`zh-Hans-MY`, `zh-Hant-MY`, `yue-Hant-CN`) now also
-apply to `toLocaleString` in the WebKit of Linux.
