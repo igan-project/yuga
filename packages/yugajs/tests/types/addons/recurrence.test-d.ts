@@ -566,6 +566,7 @@ test("addons/recurrence types, yuga.recurrence may be invalid", () => {
     expectTypeOf(made.reason).toEqualTypeOf<
       | "unreadable"
       | "out-of-range"
+      | "end-before-start"
       | "unknown-zone"
       | "unknown-calendar"
       | "skipped-time"
@@ -657,5 +658,24 @@ test("addons/recurrence types, the kind of a rule narrows it", () => {
     void read.next()!.offsetName;
   } else {
     expectTypeOf(read.next()!.offsetName).toBeFunction();
+  }
+});
+
+test("exclude takes intervals only with the interval addon", () => {
+  const without = base.with(recurrence);
+  const intervals = base.with(recurrence, interval);
+  const holiday = intervals.interval("2027-05-01", "2027-05-06");
+
+  intervals.recurrence({ frequency: "daily", exclude: ["2027-05-10", holiday] });
+  // @ts-expect-error: no interval without its addon.
+  without.recurrence({ frequency: "daily", exclude: [holiday] });
+  expectTypeOf(intervals.recurrence("FREQ=DAILY")).toExtend<object | null>();
+
+  const daily = without.recurrence({ frequency: "daily" });
+
+  // NOTE: A skipped day is given back as its date, in text.
+  if (daily.isValid()) {
+    expectTypeOf<string>().toExtend<(typeof daily.options.exclude)[number]>();
+    without.recurrence(daily.options);
   }
 });

@@ -137,6 +137,23 @@ stay.formatRange(); // "May 1 – 4, 2024"
 stay.in("Asia/Tokyo").toString(); // an ordinary interval, from midnight to midnight
 ```
 
+A recurrence rule's `exclude` takes a date without a time, which skips that whole day, a date with a time, which removes the occurrence at that moment, and with `interval` an interval, which skips every occurrence that starts in it. `until` as a date without a time includes its day:
+
+```ts
+const office = base.with(plain, interval, recurrence);
+
+office.recurrence(
+  {
+    frequency: "daily",
+    until: "2027-05-31",
+    exclude: ["2027-05-13", office.interval("2027-05-01", "2027-05-06")],
+  },
+  "2027-04-28 10:00"
+);
+```
+
+`toString()` writes each skipped occurrence as an `EXDATE`, which is all iCalendar has. A rule with more than 1,000,000 of them is written as `"Invalid Recurrence"`.
+
 `yuga.plainDate.interval(…)` and `yuga.plainDateTime.interval(…)` read all they are given as plain, their own `toString` too. Mixing a plain value and a date of `yuga()`, a date and a date and time, or counting a date interval in hours is a type error. A recurrence rule without a time zone has `intervals()` of them, `merge` and `xor` take lists of them. With `business-days` a plain value has `businessAdd` and the rest (holidays may be plain dates), and with `chronology` it has `chronology("hebrew")` and other calendars.
 
 ## Times that happen twice, or not at all
