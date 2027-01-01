@@ -3573,6 +3573,14 @@ describe("a language's date pack for its regions", () => {
 
     expect(date.toLocaleString(undefined, { dateStyle: "long" })).toContain(year);
     expect(factory.interval(date, date.add(1, "day")).formatRange()).toContain(year);
+    // NOTE: Without a pattern of the pack (an hour cycle) the range is the engine's own text.
+    expect(
+      factory.interval(date, date.add(1, "day")).formatRange({
+        dateStyle: "long",
+        timeStyle: "short",
+        hourCycle: "h11",
+      })
+    ).toContain(year);
     // NOTE: A calendar that was chosen stays.
     expect(date.toLocaleString(undefined, { dateStyle: "long", calendar: engines })).not.toContain(
       year
