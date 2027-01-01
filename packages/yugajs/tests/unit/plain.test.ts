@@ -1853,6 +1853,119 @@ describe("the first and last day of the range", () => {
     }
   );
 
+  const ids = <const>[
+    ...["gregory", "hebrew", "chinese", "dangi", "coptic", "ethiopic", "ethioaa", "indian"],
+    ...["islamic-civil", "islamic-tbla", "islamic-umalqura", "persian", "japanese", "roc"],
+    "buddhist",
+  ];
+
+  it.each(ids)("reads a monthCode in the first days of the range in %s", (calendar) => {
+    for (let days = 1; days < 70; days += 3) {
+      const day = Temporal.PlainDate.from("-271821-04-19").add({ days }).withCalendar(calendar);
+      const parts = { year: day.year, monthCode: day.monthCode, day: day.day, calendar };
+
+      expect(make.plainDate(parts as never).toString()).toBe(day.toString());
+    }
+  });
+
+  it.each(ids)("gives the ends that are dates in the last weeks of the range in %s", (calendar) => {
+    for (let days = 0; days < 45; days++) {
+      const day = Temporal.PlainDate.from("+275760-09-13")
+        .subtract({ days })
+        .withCalendar(calendar);
+      const value = make.plainDate(day.toString()).or(null)!;
+      const toSaturday = 6 - (day.dayOfWeek % 7);
+
+      for (const [unit, left] of <const>[
+        ["day", 0],
+        ["week", toSaturday],
+        ["isoWeek", 7 - day.dayOfWeek],
+        ["month", day.daysInMonth - day.day],
+        ["year", day.daysInYear - day.dayOfYear],
+      ]) {
+        const got = value.endOf(unit);
+        // NOTE: Past the last date there is none.
+        const expected = left > days ? "-" : day.add({ days: left }).toString();
+
+        expect(`${day} ${unit} ${got.isValid() ? got.toString() : "-"}`).toBe(
+          `${day} ${unit} ${expected}`
+        );
+        expect(got.isValid() ? "" : (got as object as { reason: string }).reason).toBe(
+          expected === "-" ? "out-of-range" : ""
+        );
+      }
+    }
+  });
+
+  // NOTE: Calendars whose months start on the 14th, so a month ends on the last date, and with it
+  // the year or the third quarter.
+  it.each([
+    [12, ["month", "quarter", "year"]],
+    [9, ["month", "quarter"]],
+    [8, ["month"]],
+  ] as const)("gives the ends on the last date, as month %i of the year", (last, ending) => {
+    // NOTE: The ISO month a year starts in, month `last` is August 14 to September 13.
+    const first = ((8 - last + 12) % 12) + 1;
+    // NOTE: 400 years back and forth, the calendar is asked past `Temporal`'s range.
+    const iso = (year: number, month: number, day: number) => {
+      const date = new Temporal.PlainDate(2000, first, 14).add({
+        months: (year - 400 - 2000) * 12 + month - 1,
+      });
+      const { year: y, month: m, day: d } = date.add({ days: day - 1 });
+
+      return { year: y + 400, month: m, day: d };
+    };
+    const monthOf = (date: CustomChronologyDate) => {
+      const day = new Temporal.PlainDate(date.year, date.month, date.day);
+      const since = (day.year - 2000) * 12 + day.month - first - (day.day < 14 ? 1 : 0);
+      const year = 2000 + Math.floor(since / 12);
+      const month = since - (year - 2000) * 12 + 1;
+      const start = iso(year, month, 1);
+
+      return {
+        year,
+        month,
+        day: Temporal.PlainDate.from(start).until(day, { largestUnit: "day" }).days + 1,
+      };
+    };
+    const length = (year: number, month: number) => {
+      const { year: y, month: m } = iso(year, month, 1);
+
+      return new Temporal.PlainDate(y - 400, m, 1).daysInMonth;
+    };
+    const own: CustomChronology = {
+      fieldsOf: monthOf,
+      isoOf: ({ year, month, day }) => iso(year, month, day),
+      addMonths: ({ year, month, day }, months) => {
+        const index = year * 12 + month - 1 + months;
+        const at = Math.floor(index / 12);
+        const to = index - at * 12 + 1;
+
+        return { year: at, month: to, day: Math.min(day, length(at, to)) };
+      },
+      daysInMonth: length,
+      monthsInYear: () => 12,
+      inLeapYear: () => false,
+      names: () => ({ months: Array.from({ length: 12 }, (_, at) => `M${at}`) }),
+    };
+    const app = core.with(plain, bounds, chronology, customChronology);
+
+    app.define({ calendars: { own } });
+
+    const value = app
+      .plainDate("+275760-09-01")
+      .or(null)!
+      .chronology(<never>"own");
+
+    for (const unit of ["month", "quarter", "year"] as const) {
+      const got = value.endOf(unit);
+
+      expect(`${unit} ${got.isValid() ? got.toString() : "-"}`).toBe(
+        `${unit} ${(ending as readonly string[]).includes(unit) ? "+275760-09-13" : "-"}`
+      );
+    }
+  });
+
   it("reads a monthCode in the first and last year", () => {
     for (const [year, monthCode, month] of [
       [-271821, "M09", 9],

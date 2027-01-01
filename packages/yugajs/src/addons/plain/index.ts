@@ -1004,6 +1004,35 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
       return calendar === undefined || !instance.$v ? instance : inCalendar(instance, calendar);
     };
 
+    // NOTE: The last date of a unit without its end, which has the day after it before it:
+    // from the same unit a week before, or from the length of the unit's last month.
+    const lastDateOf = (u: yuga.Yuga, unit: yuga.Unit | "isoWeek"): yuga.Yuga | undefined => {
+      const short = unit === "isoWeek" ? "w" : shortUnit(unit);
+
+      if (short === "w" || short === "d") {
+        const before = call<yuga.Yuga>(call<yuga.Yuga>(u, "subtract", 7, "d"), "endOf", unit);
+
+        return call<yuga.Yuga>(call<yuga.Yuga>(before, "startOf", "d"), "add", 7, "d");
+      }
+
+      if (short !== "y" && short !== "q" && short !== "M") return;
+
+      let months = 0;
+
+      if (short === "q" && u.quarter < 4) months = 3 * u.quarter - u.month;
+      // NOTE: A year has as many months as the one before. Only a calendar whose years differ
+      // (a lunisolar one) could be wrong, its years don't end on the last date.
+      else if (short !== "M") {
+        const before = call<yuga.Yuga>(u, "subtract", 1, "y");
+
+        months = call<yuga.Yuga>(before, "endOf", "y").month - u.month;
+      }
+
+      const month = call<yuga.Yuga>(u, "add", months, "M");
+
+      return call<yuga.Yuga>(month, "add", month.daysInMonth - month.day, "d");
+    };
+
     const readParts = (parts: yuga.PlainDateTimeParts, time: object = parts): yuga.Yuga => {
       const { year, day, calendar, monthCode } = <{ monthCode?: string } & yuga.PlainDateParts>(
         parts
@@ -1029,11 +1058,12 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
         let first = dayOf([inYear, 0, 1]);
 
         if (!first.$v) {
+          // NOTE: By the last day of each month before, which is in the range if any day of it is.
           let before = dayOf([inYear + 1, 0, 0]);
 
           while (before.$v && (!first.$v || before.year === first.year)) {
             first = before;
-            before = call<yuga.Yuga>(first, "subtract", 1, "M");
+            before = call<yuga.Yuga>(first, "subtract", first.day, "d");
           }
         }
 
@@ -1492,16 +1522,12 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
 
           const result = call<Answer>(u, name, ...args);
 
-          // NOTE: The last date's day, or a week ending on it, ends past the range's last moment. A
-          // week before says whether the unit ends on the date.
+          // NOTE: The end is the unit's last millisecond, past the range's last moment for a unit
+          // that ends on the last date.
           if (isDate && name === "endOf" && u.$v && !(<yuga.Yuga>result).$v) {
-            const unit = <yuga.Unit>args[0];
+            const last = lastDateOf(u, <yuga.Unit>args[0]);
 
-            if (unit === "isoWeek" || /^[dDw]$/.test(shortUnit(unit) ?? "")) {
-              const before = call<yuga.Yuga>(u, "subtract", 7, "d");
-
-              if (call<yuga.Yuga>(before, name, unit).day === before.day) return this;
-            }
+            if (last?.$v) return new PlainDate(last);
           }
 
           if (isDate && name === "toArray") return (<number[]>result).slice(0, 3);
