@@ -30,6 +30,7 @@ export default <yuga.DatePack>{
   },
   date: {
     ".S": "2. 3. D.",
+    ".Sm": "2. 3. D. P H:N:S",
     ".Ss": "2. 3. D. P H:N",
   },
 };

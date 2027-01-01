@@ -12,6 +12,8 @@ export default <yuga.DatePack>{
     ".L": "||D–D 6 1",
     ".Ls": "|||D 6 1, K:N–K:N|~|~",
     ".M": "D 5 1 – D 5 1|D 5 – D 5 1|D–D 5 1|D 5 1|~|~|~",
+    ".Mf": "D 5 1, K:N:S Z – D 5 1, K:N:S Z|~|~",
+    ".Ml": "D 5 1, K:N:S Z – D 5 1, K:N:S Z|~|~|D 5 1, K:N:S Z – K:N:S Z|~|~",
     ".Mm": "D 5 1, K:N:S – D 5 1, K:N:S|~|~|D 5 1, K:N:S – K:N:S|~|~",
     ".Ms": "D 5 1, K:N – D 5 1, K:N|~|~|D 5 1, K:N–K:N|~|~|D 5 1, K:N",
     ".Ss": "|||E/4/1, K:N–K:N|~|~",
@@ -45,6 +47,8 @@ export default <yuga.DatePack>{
   },
   date: {
     ".M": "D 5 1",
+    ".Mf": "D 5 1, K:N:S Z",
+    ".Ml": "D 5 1, K:N:S Z",
     ".Mm": "D 5 1, K:N:S",
     ".Ms": "D 5 1, K:N",
     ".d": "E/4/1, K:N:S Z",

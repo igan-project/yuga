@@ -8,6 +8,8 @@ export default <yuga.DatePack>{
   range: {
     ".M@hebrew": "D 5 1 – D 5 1 G|D 5 – D 5 1 G|D – D 5 1 G",
     ".S": "E/4/2 – E/4/2|~|~|D/3/2|~|~|~",
+    ".Sf": "D/3/2, K:N:S Z – D/3/2, K:N:S Z|~|~",
+    ".Sl": "D/3/2, K:N:S Z – D/3/2, K:N:S Z|~|~|D/3/2 K:N:S Z – K:N:S Z|~|~",
     ".Sm": "D/3/2, K:N:S – D/3/2, K:N:S|~|~|D/3/2 K:N:S – K:N:S|~|~",
     ".Ss": "D/3/2, K:N – D/3/2, K:N|~|~|D/3/2 K:N – K:N|~|~|D/3/2, K:N",
     ".sh": "||||||I:N P",
@@ -22,6 +24,9 @@ export default <yuga.DatePack>{
   },
   date: {
     ".S": "D/3/2",
+    ".Sf": "D/3/2, K:N:S Z",
+    ".Sl": "D/3/2, K:N:S Z",
+    ".Sm": "D/3/2, K:N:S",
     ".Ss": "D/3/2, K:N",
     ".d": "E/4/1, K:N:S Z",
     M3d1j1m2: "D 5, J:N",

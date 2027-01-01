@@ -7,6 +7,8 @@ export default <yuga.DatePack>{
   write,
   range: {
     ".F": "X, D 6 1 – X, D 6 1 рр.|X, D 6 – X, D 6 1 р.|X, D – X, D 6 1 р.|X, D 6 1 р.|~|~|~",
+    ".Ff": "X, D 6 1 р. о K:N:S Z – X, D 6 1 р. о K:N:S Z|~|~",
+    ".Fl": "X, D 6 1 р. о K:N:S Z – X, D 6 1 р. о K:N:S Z|~|~|X, D 6 1 р., K:N:S Z – K:N:S Z|~|~",
     ".Fm": "X, D 6 1 р. о K:N:S – X, D 6 1 р. о K:N:S|~|~|X, D 6 1 р., K:N:S – K:N:S|~|~",
     ".Fs": "X, D 6 1 р. о K:N – X, D 6 1 р. о K:N|~|~|X, D 6 1 р., K:N–K:N|~|~|X, D 6 1 р. о K:N",
     ".sh": "||||||I:N P",
@@ -28,6 +30,9 @@ export default <yuga.DatePack>{
   },
   date: {
     ".F": "X, D 6 1 р.",
+    ".Ff": "X, D 6 1 р. о K:N:S Z",
+    ".Fl": "X, D 6 1 р. о K:N:S Z",
+    ".Fm": "X, D 6 1 р. о K:N:S",
     ".Fs": "X, D 6 1 р. о K:N",
     ".d": "E.4.1, K:N:S Z",
     E4M4d1: "X, D 6",

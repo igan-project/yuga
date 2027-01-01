@@ -7,9 +7,13 @@ export default <yuga.DatePack>{
   write,
   range: {
     ".F": "|||X D 6 1|~|~|~",
+    ".Ff": "X D 6 1 H:N:S P Z – X D 6 1 H:N:S P Z|~|~",
+    ".Fl": "X D 6 1 H:N:S P Z – X D 6 1 H:N:S P Z|~|~|X D 6 1 H:N:S P Z – H:N:S P Z|~|~",
     ".Fm": "X D 6 1 H:N:S P – X D 6 1 H:N:S P|~|~|X D 6 1 H:N:S P – H:N:S P|~|~",
     ".Fs":
       "X D 6 1 H:N P – X D 6 1 H:N P|~|~|X D 6 1 H:N P – H:N P|X D 6 1 H:N – H:N P|~|X D 6 1 H:N P",
+    ".Mf": "5 D 1 H:N:S P Z – 5 D 1 H:N:S P Z|~|~",
+    ".Ml": "5 D 1 H:N:S P Z – 5 D 1 H:N:S P Z|~|~|5 D 1 H:N:S P Z – H:N:S P Z|~|~",
     ".Mm": "5 D 1 H:N:S P – 5 D 1 H:N:S P|~|~|5 D 1 H:N:S P – H:N:S P|~|~",
     ".Ms": "5 D 1 H:N P – 5 D 1 H:N P|~|~|5 D 1 H:N P – H:N P|5 D 1 H:N – H:N P|~",
     Bj1: "D/3/1 P H – D/3/1 P H|~|~|P H – P H||P H|~",
@@ -29,6 +33,9 @@ export default <yuga.DatePack>{
   },
   date: {
     ".F": "X D 6 1",
+    ".Ff": "X D 6 1 H:N:S P Z",
+    ".Fl": "X D 6 1 H:N:S P Z",
+    ".Fm": "X D 6 1 H:N:S P",
     ".Fs": "X D 6 1 H:N P",
     E4y1M4d1: "X D 6 1",
     M1d1: "D/3",

@@ -7,17 +7,28 @@ export default <yuga.DatePack>{
   write,
   range: {
     x: "PK",
+    ".Ff": "X، D 5، 1 کو H:N:S Q Z – X، D 5، 1 کو H:N:S Q Z|~|~",
+    ".Fl":
+      "X، D 5، 1 کو H:N:S Q Z – X، D 5، 1 کو H:N:S Q Z|~|~|X، D 5، 1 H:N:S Q Z – H:N:S Q Z|~|~",
     ".Fm": "X، D 5، 1 کو H:N:S Q – X، D 5، 1 کو H:N:S Q|~|~|X، D 5، 1 H:N:S Q – H:N:S Q|~|~",
     ".Fs":
       "X، D 5، 1 کو H:N Q – X، D 5، 1 کو H:N Q|~|~|X، D 5، 1 H:N Q – H:N Q|X، D 5، 1 H:N–H:N Q|~|X، D 5، 1 کو H:N Q",
+    ".Lf": "D 5، 1 کو H:N:S Q Z – D 5، 1 کو H:N:S Q Z|~|~",
+    ".Ll": "D 5، 1 کو H:N:S Q Z – D 5، 1 کو H:N:S Q Z|~|~|D 5، 1 H:N:S Q Z – H:N:S Q Z|~|~",
     ".Lm": "D 5، 1 کو H:N:S Q – D 5، 1 کو H:N:S Q|~|~|D 5، 1 H:N:S Q – H:N:S Q|~|~",
     ".Ls":
       "D 5، 1 کو H:N Q – D 5، 1 کو H:N Q|~|~|D 5، 1 H:N Q – H:N Q|D 5، 1 H:N–H:N Q|~|D 5، 1 کو H:N Q",
+    ".Mf": "D 5، 1، H:N:S Q Z – D 5، 1، H:N:S Q Z|~|~",
+    ".Ml": "D 5، 1، H:N:S Q Z – D 5، 1، H:N:S Q Z|~|~|D 5، 1 H:N:S Q Z – H:N:S Q Z|~|~",
     ".Mm": "D 5، 1، H:N:S Q – D 5، 1، H:N:S Q|~|~|D 5، 1 H:N:S Q – H:N:S Q|~|~",
     ".Ms":
       "D 5، 1، H:N Q – D 5، 1، H:N Q|~|~|D 5، 1 H:N Q – H:N Q|D 5، 1 H:N–H:N Q|~|D 5، 1، H:N Q",
+    ".Sf": "D/3/2، H:N:S Q Z – D/3/2، H:N:S Q Z|~|~",
+    ".Sl": "D/3/2، H:N:S Q Z – D/3/2، H:N:S Q Z|~|~|D/3/2 H:N:S Q Z – H:N:S Q Z|~|~",
     ".Sm": "D/3/2، H:N:S Q – D/3/2، H:N:S Q|~|~|D/3/2 H:N:S Q – H:N:S Q|~|~",
     ".Ss": "D/3/2، H:N Q – D/3/2، H:N Q|~|~|D/3/2 H:N Q – H:N Q|D/3/2 H:N–H:N Q|~|D/3/2، H:N Q",
+    ".f": "D/3/1، H:N:S Q Z – D/3/1، H:N:S Q Z|~|~|H:N:S Q Z – H:N:S Q Z|~|~",
+    ".l": "D/3/1، H:N:S Q Z – D/3/1، H:N:S Q Z|~|~|H:N:S Q Z – H:N:S Q Z|~|~",
     ".m": "D/3/1، H:N:S Q – D/3/1، H:N:S Q|~|~|H:N:S Q – H:N:S Q|~|~",
     ".s": "D/3/1، H:N Q – D/3/1، H:N Q|~|~|H:N Q – H:N Q|H:N–H:N Q|~|H:N Q",
     ".sh": "D/3/1، H:N Q – D/3/1، H:N Q|~|~|H:N Q – H:N Q|H:N–H:N Q|~|H:N Q",

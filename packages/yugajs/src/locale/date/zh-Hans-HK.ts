@@ -33,6 +33,9 @@ export default <yuga.DatePack>{
   },
   date: {
     ".F": "1年3月D日X",
+    ".Ff": "1年3月D日X Z PH:N:S",
+    ".Fl": "1年3月D日X Z PH:N:S",
+    ".Fm": "1年3月D日X PH:N:S",
     ".Fs": "1年3月D日X PH:N",
     E3M3d1: "3月D日W",
     E3y1M3d1: "1年3月D日W",

@@ -6,6 +6,18 @@ export default <yuga.DatePack>{
   tag: "eu",
   write,
   range: {
+    ".Ff": "1(e)ko 6ren D(a), X (K:N:S (Z)) – 1(e)ko 6ren D(a), X (K:N:S (Z))|~|~",
+    ".Fl":
+      "1(e)ko 6ren D(a), X (K:N:S (Z)) – 1(e)ko 6ren D(a), X (K:N:S (Z))|~|~|1(e)ko 6ren D(a), X (K:N:S (Z) – K:N:S (Z))|~|~",
+    ".Lf": "1(e)ko 6ren D(a) (K:N:S (Z)) – 1(e)ko 6ren D(a) (K:N:S (Z))|~|~",
+    ".Ll":
+      "1(e)ko 6ren D(a) (K:N:S (Z)) – 1(e)ko 6ren D(a) (K:N:S (Z))|~|~|1(e)ko 6ren D(a) (K:N:S (Z) – K:N:S (Z))|~|~",
+    ".Mf": "1 5 D(a) (K:N:S (Z)) – 1 5 D(a) (K:N:S (Z))|~|~",
+    ".Ml": "1 5 D(a) (K:N:S (Z)) – 1 5 D(a) (K:N:S (Z))|~|~|1 5 D(a) (K:N:S (Z) – K:N:S (Z))|~|~",
+    ".Sf": "2/3/D (K:N:S (Z)) – 2/3/D (K:N:S (Z))|~|~",
+    ".Sl": "2/3/D (K:N:S (Z)) – 2/3/D (K:N:S (Z))|~|~|2/3/D (K:N:S (Z) – K:N:S (Z))|~|~",
+    ".f": "1/3/D (K:N:S (Z)) – 1/3/D (K:N:S (Z))|~|~|K:N:S (Z) – K:N:S (Z)|~|~",
+    ".l": "1/3/D (K:N:S (Z)) – 1/3/D (K:N:S (Z))|~|~|K:N:S (Z) – K:N:S (Z)|~|~",
     ".sh": "||||||I:N P",
     M3: "5 – 5|~",
     M3d1j1m2: "||||||5 D(a) (J:N)",

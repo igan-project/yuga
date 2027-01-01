@@ -10,10 +10,15 @@ export default <yuga.DatePack>{
     "0": "May>Maayo|Luuliyo>Luulyo",
     "6": "Bisha Koobaad>Janaayo|Bisha Labaad>Febraayo|Bisha Saddexaad>Maarso|Bisha Afraad>Abriil|Bisha Shanaad>Maayo|Bisha Lixaad>Juun|Bisha Todobaad>Luulyo|Bisha Sideedaad>Agosto|Bisha Sagaalaad>Sebtembar|Bisha Tobnaad>Oktoobar|Bisha Kow iyo Tobnaad>Noofeembar|Bisha Laba iyo Tobnaad>Diseembar",
     ".F": "X, 6 E, 1 – X, 6 E, 1|X, 6 E – X, 6 E, 1|~|X, 6 D, 1|~|~|~",
+    ".Ff": "X, 6 D, 1 ee H:N:S P Z – X, 6 D, 1 ee H:N:S P Z|~|~",
+    ".Fl":
+      "X, 6 D, 1 ee H:N:S P Z – X, 6 D, 1 ee H:N:S P Z|~|~|X, 6 D, 1 H:N:S P Z – H:N:S P Z|~|~",
     ".Fm": "X, 6 D, 1 ee H:N:S P – X, 6 D, 1 ee H:N:S P|~|~|X, 6 D, 1 H:N:S P – H:N:S P|~|~",
     ".Fs":
       "X, 6 D, 1 ee H:N P – X, 6 D, 1 ee H:N P|~|~|X, 6 D, 1 H:N P – H:N P|X, 6 D, 1 H:N–H:N P|~|X, 6 D, 1 ee H:N P",
     ".L": "E 6 1 – E 6 1|E 6 – E 6 1|E–E 6 1|6 D, 1|~|~|~",
+    ".Lf": "6 D, 1 ee H:N:S P Z – 6 D, 1 ee H:N:S P Z|~|~",
+    ".Ll": "6 D, 1 ee H:N:S P Z – 6 D, 1 ee H:N:S P Z|~|~|6 D, 1 H:N:S P Z – H:N:S P Z|~|~",
     ".Lm": "6 D, 1 ee H:N:S P – 6 D, 1 ee H:N:S P|~|~|6 D, 1 H:N:S P – H:N:S P|~|~",
     ".Ls":
       "6 D, 1 ee H:N P – 6 D, 1 ee H:N P|~|~|6 D, 1 H:N P – H:N P|6 D, 1 H:N–H:N P|~|6 D, 1 ee H:N P",
@@ -29,8 +34,14 @@ export default <yuga.DatePack>{
   },
   date: {
     ".F": "X, 6 D, 1",
+    ".Ff": "X, 6 D, 1 ee H:N:S P Z",
+    ".Fl": "X, 6 D, 1 ee H:N:S P Z",
+    ".Fm": "X, 6 D, 1 ee H:N:S P",
     ".Fs": "X, 6 D, 1 ee H:N P",
     ".L": "6 D, 1",
+    ".Lf": "6 D, 1 ee H:N:S P Z",
+    ".Ll": "6 D, 1 ee H:N:S P Z",
+    ".Lm": "6 D, 1 ee H:N:S P",
     ".Ls": "6 D, 1 ee H:N P",
     "6": "Bisha Afraad>Abriil|Bisha Koobaad>Janaayo|Bisha Kow iyo Tobnaad>Noofeembar|Bisha Laba iyo Tobnaad>Diseembar|Bisha Labaad>Febraayo|Bisha Lixaad>Juun|Bisha Saddexaad>Maarso|Bisha Sagaalaad>Sebtembar|Bisha Shanaad>Maayo|Bisha Sideedaad>Agosto|Bisha Tobnaad>Oktoobar|Bisha Todobaad>Luulyo",
     E4M4d1: "X, 6 D",

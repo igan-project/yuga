@@ -8,21 +8,33 @@ export default <yuga.DatePack>{
   range: {
     x: "+CL",
     "5": "ene.>ene|feb.>feb|mar.>mar|abr.>abr|may.>may|jun.>jun|jul.>jul|ago.>ago|sep.>sept|oct.>oct|nov.>nov|dic.>dic",
+    ".Ff": "X, D de 6 de 1, H:N:S P Z a el X, D de 6 de 1, H:N:S P Z|~|~",
+    ".Fl":
+      "X, D de 6 de 1, H:N:S P Z a el X, D de 6 de 1, H:N:S P Z|~|~|X, D de 6 de 1, H:N:S P Z a el H:N:S P Z|~|~",
     ".Fm":
       "X, D de 6 de 1, H:N:S P a el X, D de 6 de 1, H:N:S P|~|~|X, D de 6 de 1, H:N:S P a el H:N:S P|~|~",
     ".Fs":
       "X, D de 6 de 1, H:N P a el X, D de 6 de 1, H:N P|~|~|X, D de 6 de 1, H:N P – H:N P|X, D de 6 de 1, H:N–H:N P|~|X, D de 6 de 1, H:N P",
     ".L": "||D–D de 6 de 1",
+    ".Lf": "D de 6 de 1 a las H:N:S P Z a el D de 6 de 1 a las H:N:S P Z|~|~",
+    ".Ll":
+      "D de 6 de 1 a las H:N:S P Z a el D de 6 de 1 a las H:N:S P Z|~|~|D de 6 de 1, H:N:S P Z a el H:N:S P Z|~|~",
     ".Lm":
       "D de 6 de 1 a las H:N:S P a el D de 6 de 1 a las H:N:S P|~|~|D de 6 de 1, H:N:S P a el H:N:S P|~|~",
     ".Ls":
       "D de 6 de 1 a las H:N P a el D de 6 de 1 a las H:N P|~|~|D de 6 de 1, H:N P – H:N P|D de 6 de 1, H:N–H:N P|~|D de 6 de 1 a las H:N P",
+    ".Mf": "E-4-1, H:N:S P Z a el E-4-1, H:N:S P Z|~|~",
+    ".Ml": "E-4-1, H:N:S P Z a el E-4-1, H:N:S P Z|~|~|E-4-1, H:N:S P Z a el H:N:S P Z|~|~",
     ".Mm": "E-4-1, H:N:S P a el E-4-1, H:N:S P|~|~|E-4-1, H:N:S P a el H:N:S P|~|~",
     ".Ms":
       "E-4-1, H:N P a el E-4-1, H:N P|~|~|E-4-1, H:N P – H:N P|E-4-1, H:N–H:N P|~|E-4-1, H:N P",
+    ".Sf": "E-4-2, H:N:S P Z a el E-4-2, H:N:S P Z|~|~",
+    ".Sl": "E-4-2, H:N:S P Z a el E-4-2, H:N:S P Z|~|~|E-4-2, H:N:S P Z a el H:N:S P Z|~|~",
     ".Sm": "E-4-2, H:N:S P a el E-4-2, H:N:S P|~|~|E-4-2, H:N:S P a el H:N:S P|~|~",
     ".Ss":
       "E-4-2, H:N P a el E-4-2, H:N P|~|~|E-4-2, H:N P – H:N P|E-4-2, H:N–H:N P|~|E-4-2, H:N P",
+    ".f": "E-4-1, H:N:S P Z a el E-4-1, H:N:S P Z|~|~|H:N:S P Z a el H:N:S P Z|~|~",
+    ".l": "E-4-1, H:N:S P Z a el E-4-1, H:N:S P Z|~|~|H:N:S P Z a el H:N:S P Z|~|~",
     ".m": "E-4-1, H:N:S P a el E-4-1, H:N:S P|~|~|H:N:S P a el H:N:S P|~|~",
     ".s": "E-4-1, H:N P a el E-4-1, H:N P|~|~|H:N P – H:N P|H:N–H:N P|~|H:N P",
     ".sH": "|||J:N–J:N|~|~",
@@ -57,10 +69,21 @@ export default <yuga.DatePack>{
     t: "0030707040300373704030000000000003737131300060600070006060007000000000000070707070006060007000606000700000000000007070707737700070000000037001313000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000073770037003733003700373700000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007777000700000000370013130000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000737700000000000000000000000000000000101000000000000010101",
   },
   date: {
+    ".Ff": "X, D de 6 de 1, H:N:S P Z",
+    ".Fl": "X, D de 6 de 1, H:N:S P Z",
+    ".Fm": "X, D de 6 de 1, H:N:S P",
     ".Fs": "X, D de 6 de 1, H:N P",
+    ".Lf": "D de 6 de 1 a las H:N:S P Z",
+    ".Ll": "D de 6 de 1 a las H:N:S P Z",
+    ".Lm": "D de 6 de 1 a las H:N:S P",
     ".Ls": "D de 6 de 1 a las H:N P",
+    ".Mf": "E-4-1, H:N:S P Z",
+    ".Ml": "E-4-1, H:N:S P Z",
     ".Mm": "E-4-1, H:N:S P",
     ".Ms": "E-4-1, H:N P",
+    ".Sf": "E-4-2, H:N:S P Z",
+    ".Sl": "E-4-2, H:N:S P Z",
+    ".Sm": "E-4-2, H:N:S P",
     ".Ss": "E-4-2, H:N P",
     ".d": "E-4-1, H:N:S P Z",
     ".f": "H:N:S P Z",

@@ -7,6 +7,8 @@ export default <yuga.DatePack>{
   write,
   range: {
     ".S": "D. 3. 1. – D. 3. 1.|~|~|D. 3. 1.|~|~|~",
+    ".Sf": "D. 3. 1. K:N:S Z – D. 3. 1. K:N:S Z|~|~",
+    ".Sl": "D. 3. 1. K:N:S Z – D. 3. 1. K:N:S Z|~|~|D. 3. 1. K:N:S Z – K:N:S Z|~|~",
     ".Sm": "D. 3. 1. K:N:S – D. 3. 1. K:N:S|~|~|D. 3. 1. K:N:S – K:N:S|~|~",
     ".Ss": "D. 3. 1. K:N – D. 3. 1. K:N|~|~|D. 3. 1. K:N–K:N|~|~|D. 3. 1. K:N",
     ".sh": "||||||I:N P",
@@ -20,6 +22,9 @@ export default <yuga.DatePack>{
   },
   date: {
     ".S": "D. 3. 1.",
+    ".Sf": "D. 3. 1. K:N:S Z",
+    ".Sl": "D. 3. 1. K:N:S Z",
+    ".Sm": "D. 3. 1. K:N:S",
     ".Ss": "D. 3. 1. K:N",
     ".d": "D. 3. 1. K:N:S Z",
     M3d1j1m2: "D. 5 J:N",

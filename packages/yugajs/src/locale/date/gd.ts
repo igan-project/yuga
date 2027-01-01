@@ -8,6 +8,8 @@ export default <yuga.DatePack>{
   range: {
     ".F": "||X, D 6 – X, D 6 1",
     ".M": "|||Dmh 5 1|~|~|~",
+    ".Mf": "D 5 1, K:N:S Z – D 5 1, K:N:S Z|~|~",
+    ".Ml": "D 5 1, K:N:S Z – D 5 1, K:N:S Z|~|~|D 5 1 K:N:S Z – K:N:S Z|~|~",
     ".Mm": "D 5 1, K:N:S – D 5 1, K:N:S|~|~|D 5 1 K:N:S – K:N:S|~|~",
     ".Ms": "D 5 1, K:N – D 5 1, K:N|~|~|D 5 1 K:N – K:N|~|~|Dmh 5 1, K:N",
     ".sh": "||||||I:NP",

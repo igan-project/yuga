@@ -7,11 +7,17 @@ export default <yuga.DatePack>{
   write,
   range: {
     x: "+PH",
+    ".Ff": "X, D de 6 de 1, H:N:S P Z – X, D de 6 de 1, H:N:S P Z|~|~",
+    ".Fl":
+      "X, D de 6 de 1, H:N:S P Z – X, D de 6 de 1, H:N:S P Z|~|~|X, D de 6 de 1, H:N:S P Z – H:N:S P Z|~|~",
     ".Fm":
       "X, D de 6 de 1, H:N:S P – X, D de 6 de 1, H:N:S P|~|~|X, D de 6 de 1, H:N:S P – H:N:S P|~|~",
     ".Fs":
       "X, D de 6 de 1, H:N P – X, D de 6 de 1, H:N P|~|~|X, D de 6 de 1, H:N P – H:N P|X, D de 6 de 1, H:N – H:N P|~|X, D de 6 de 1, H:N P",
     ".L": "||D–D de 6 de 1",
+    ".Lf": "D de 6 de 1 a las H:N:S P Z – D de 6 de 1 a las H:N:S P Z|~|~",
+    ".Ll":
+      "D de 6 de 1 a las H:N:S P Z – D de 6 de 1 a las H:N:S P Z|~|~|D de 6 de 1, H:N:S P Z – H:N:S P Z|~|~",
     ".Lm":
       "D de 6 de 1 a las H:N:S P – D de 6 de 1 a las H:N:S P|~|~|D de 6 de 1, H:N:S P – H:N:S P|~|~",
     ".Ls":
@@ -19,10 +25,16 @@ export default <yuga.DatePack>{
     ".M": "||D–D 5 1",
     ".M@hebrew":
       "D de 5 de 1 – D de 5 de 1 G|D de 5 – D de 5 de 1 G|D–D de 5 de 1 G|D de 5 de 1 G|~",
+    ".Mf": "D 5 1, H:N:S P Z – D 5 1, H:N:S P Z|~|~",
+    ".Ml": "D 5 1, H:N:S P Z – D 5 1, H:N:S P Z|~|~|D 5 1, H:N:S P Z – H:N:S P Z|~|~",
     ".Mm": "D 5 1, H:N:S P – D 5 1, H:N:S P|~|~|D 5 1, H:N:S P – H:N:S P|~|~",
     ".Ms": "D 5 1, H:N P – D 5 1, H:N P|~|~|D 5 1, H:N P – H:N P|D 5 1, H:N – H:N P|~|D 5 1, H:N P",
+    ".Sf": "D/3/2, H:N:S P Z – D/3/2, H:N:S P Z|~|~",
+    ".Sl": "D/3/2, H:N:S P Z – D/3/2, H:N:S P Z|~|~|D/3/2, H:N:S P Z – H:N:S P Z|~|~",
     ".Sm": "D/3/2, H:N:S P – D/3/2, H:N:S P|~|~|D/3/2, H:N:S P – H:N:S P|~|~",
     ".Ss": "D/3/2, H:N P – D/3/2, H:N P|~|~|D/3/2, H:N P – H:N P|D/3/2, H:N – H:N P|~|D/3/2, H:N P",
+    ".f": "D/3/1, H:N:S P Z – D/3/1, H:N:S P Z|~|~|H:N:S P Z – H:N:S P Z|~|~",
+    ".l": "D/3/1, H:N:S P Z – D/3/1, H:N:S P Z|~|~|H:N:S P Z – H:N:S P Z|~|~",
     ".m": "D/3/1, H:N:S P – D/3/1, H:N:S P|~|~|H:N:S P – H:N:S P|~|~",
     ".s": "D/3/1, H:N P – D/3/1, H:N P|~|~|H:N P – H:N P|H:N – H:N P|~|H:N P",
     ".sH": "|||J:N–J:N|~|~",
@@ -55,6 +67,9 @@ export default <yuga.DatePack>{
     t: "17337373333073737131377373737370737371313777777777777777777777737773777777777777777777777777777777777773737373777777777777337773777333377377713137777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777733777377737337737773737777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777737773333773777131377777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777337777777777777777777777777777777771717173777777777771717777777777707070707777777770707070777777777",
   },
   date: {
+    ".Lf": "D de 6 de 1 a las H:N:S P Z",
+    ".Ll": "D de 6 de 1 a las H:N:S P Z",
+    ".Lm": "D de 6 de 1 a las H:N:S P",
     ".Ls": "D de 6 de 1 a las H:N P",
   },
 };

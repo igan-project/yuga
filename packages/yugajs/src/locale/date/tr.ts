@@ -7,7 +7,10 @@ export default <yuga.DatePack>{
   write,
   range: {
     x: "CY",
+    ".Sl": "|||E.4.1 K:N:S Z – K:N:S Z|~|~",
     ".Sm": "|||E.4.1 K:N:S – K:N:S|~|~",
+    ".f": "E.4.1 K:N:S Z – E.4.1 K:N:S Z|~|~",
+    ".l": "E.4.1 K:N:S Z – E.4.1 K:N:S Z|~|~",
     ".m": "E.4.1 K:N:S – E.4.1 K:N:S|~|~",
     ".s": "E.4.1 K:N – E.4.1 K:N|~|~",
     ".sH": "E.4.1 K:N – E.4.1 K:N|~|~",

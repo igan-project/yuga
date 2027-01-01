@@ -20,6 +20,10 @@ export default <yuga.DatePack>{
     y1M3d1j1m2: "||||||D. 5 1, J:N",
   },
   date: {
+    ".Ff": "X D. 6 1 kl. K:N:S Z",
+    ".Lf": "D. 6 1 kl. K:N:S Z",
+    ".Mf": "D. 5 1, K:N:S Z",
+    ".Sf": "E.4.1, K:N:S Z",
     ".d": "D.3.1, K:N:S Z",
     ".f": "K:N:S Z",
     M3d1j1m2: "D. 5, J:N",
