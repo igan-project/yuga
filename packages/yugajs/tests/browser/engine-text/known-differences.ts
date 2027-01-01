@@ -15,9 +15,8 @@
 // and names, which only a pack of its patterns would replace.
 //
 // `date-patterns` is `toLocaleString` with the date packs' patterns, what is left of it is:
-// - `ar-SA` (both WebKits): the Islamic calendar's text, one name of the engine stands for two of
-//   CLDR's, and Apple's numbers, which no pattern writes.
-// - `hi`, `ur` and their regions (macOS): Apple writes one day period (`रात`) for CLDR's am and pm.
+// - `ar-SA` (macOS 26 and 27): Apple's patterns have a comma more, and the pack has no date pattern
+//   for the locale, its engine's calendar being another than CLDR's.
 // - `gd`: no date patterns, Node.js 26.13 aborts in its `formatToParts`, so none could be checked.
 // - `zh-Hant-*`, `yue-*`: a region without a pack of its own takes the language's only where the
 //   engine writes it as that language's, its own text otherwise; where it has a pack (`zh-Hant-MY`,
