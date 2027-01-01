@@ -1,6 +1,6 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { setters } from "yugajs/addons/setters";
-import { moveParts } from "../../shared/move-parts.js";
+import { moveParts, partsOfTemporal } from "../../shared/move-parts.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -187,6 +187,7 @@ type Id = "inputs" | "setters";
  *   object (`add({ months: 1, days: 1 })`, in one move as a duration of it, see `add`). An object
  *   with a key that isn't a unit is invalid (a serialized Firestore timestamp has `nanoseconds`),
  *   Day.js ignores the key.
+ * - `add` and `subtract` with a `Temporal.Duration`, the same as `Temporal.ZonedDateTime`'s.
  *
  * NOTE: Years 0-99 stay as written (`[50, 0, 1]` is the year 50), Day.js reads them as 1950, the
  * same as the `Date` constructor. A single value (`[2024]`) is January 1st of the year, the same as
@@ -205,13 +206,25 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
     const get = handlers.get.bind(handlers);
 
     // NOTE: A plain object of another realm (`vm`, an iframe) has that realm's `Object`, one without
-    // a prototype has no constructor (nor has `null`, which the handlers leave as it was).
+    // a prototype has no constructor (nor has `null`, which the handlers leave as it was). Another
+    // realm's `Temporal.Duration` is known by its tag (a value, no getter of a class runs): read as a
+    // number, as any other object, it throws.
     // Defined, not assigned: an assignment throws where `Map.prototype` is frozen (`SES`).
     Object.defineProperty(handlers, "get", {
       // A spy or a second install of `inputs` can still replace it.
       writable: true,
-      value: (type: { readonly prototype: object } | undefined) =>
-        get(!type || Object.getPrototypeOf(type.prototype ?? type) === null ? Object : type),
+      value: (type: { readonly prototype: object } | undefined) => {
+        const prototype = type && (type.prototype ?? type);
+
+        return get(
+          !prototype || Object.getPrototypeOf(prototype) === null
+            ? Object
+            : Object.getOwnPropertyDescriptor(prototype, Symbol.toStringTag)?.value ===
+                "Temporal.Duration"
+              ? Temporal.Duration
+              : type
+        );
+      },
     });
 
     handlers.set(Array, {
@@ -263,6 +276,20 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
 
     handlers.set(Temporal.PlainDateTime, plain);
     handlers.set(Temporal.PlainDate, plain);
+
+    // NOTE: Moved as an object of its parts is, a `unit` next to it is ignored the same way.
+    handlers.set(Temporal.Duration, {
+      add: (instance, duration: Temporal.Duration, sign) =>
+        moveParts(
+          instance,
+          partsOfTemporal(duration, {
+            ms: duration.milliseconds,
+            us: duration.microseconds,
+            ns: duration.nanoseconds,
+          }),
+          sign
+        ),
+    });
 
     handlers.set(Object, {
       parse(config, timeZone) {
