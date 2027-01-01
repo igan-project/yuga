@@ -9,6 +9,7 @@ import { cached } from "../../shared/formatters.js";
 import { takePacks } from "../../shared/packs.js";
 import { utcOffsetOf } from "../../shared/utc-offset.js";
 import { setPlainInterval } from "../../shared/plain-interval.js";
+import { setRuleIntervals } from "../../shared/rule-intervals.js";
 import { installPlain } from "./plain.js";
 
 export type * from "./plain-types.js";
@@ -1540,7 +1541,7 @@ const rangeOf = (
 
 /**
  * Adds `intervals`, and an interval as the range of `between`, to the recurrence rules (their
- * prototype), whichever addon is installed second does it.
+ * prototype). The recurrence addon runs it, in a factory with the two.
  */
 type Bounded = (
   a: yugaType.Parsable<Id>,
@@ -1677,6 +1678,9 @@ const wire = (rule: object, factory: object): void => {
   );
 };
 
+// NOTE: Read by the recurrence addon when a factory has both.
+setRuleIntervals(wire);
+
 /**
  * Intervals, the time from a start up to an end: `yuga.interval()`, `yuga.interval.merge()`,
  * `yuga.interval.xor()` and `yuga.isInterval()`. Inspired by dayjs-plugin-time-interval (MIT), with
@@ -1716,18 +1720,11 @@ export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>({
                 )
               : new Interval(instanceOf(start, yuga), instanceOf(end, yuga));
       },
-      // NOTE: `$w` is for the recurrence addon, which adds to the rules when it is installed second.
       {
         merge: (intervals: readonly Interval[]) => merge(yuga, intervals),
         xor: (intervals: readonly Interval[]) => xor(yuga, intervals),
-        $w: (rule: object) => wire(rule, yuga),
       }
     );
     yuga.isInterval = (value): value is yugaType.Interval<Id> => isInterval(value);
-
-    // NOTE: `$p` is the recurrence addon's private hook, declared by no type.
-    const rule = (<{ recurrence?: { $p?: object } }>yuga).recurrence?.$p;
-
-    if (rule) wire(rule, yuga);
   },
 });

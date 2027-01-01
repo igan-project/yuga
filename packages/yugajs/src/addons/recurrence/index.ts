@@ -8,6 +8,7 @@ import { plain as plainDates } from "yugajs/addons/plain";
 import { zoneNames } from "yugajs/addons/zone-names";
 import { format } from "yugajs/addons/format";
 import { type Calendar, calendarOf } from "./calendar.js";
+import { getRuleIntervals } from "../../shared/rule-intervals.js";
 import { dateOf, dayNumber, mod } from "./days.js";
 import { pad } from "../../text.js";
 import { weekdayOf } from "../../shared/weekday.js";
@@ -1352,6 +1353,14 @@ type Id = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setter
 const addon: Addon<undefined, Id> = defineAddon<undefined, Id>({
   id: "recurrence",
   requires: [zoneNames, bounds, format, setters, plainDates],
+  when: {
+    // NOTE: The rules' `intervals()` is the interval addon's code, see `shared/rule-intervals.ts`.
+    interval({ yuga: factory }) {
+      const { $p } = <typeof factory.recurrence & { $p: object }>factory.recurrence;
+
+      getRuleIntervals()?.($p, factory);
+    },
+  },
   install({ Class: Yuga, yuga: factory }) {
     // NOTE: The factory keeps the recurrence packs it is given (`yuga.locale(tag, packs)`).
     takePacks(factory, "recurrence");
@@ -6800,7 +6809,7 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>({
       return this.$r ? this : fallback;
     };
 
-    // NOTE: `$p` is for the interval addon, which adds to the rules when it is installed second.
+    // NOTE: `$p` is what the code of other addons for a rule is added to (`when`, conflicts).
     // `$e` is for `recurrenceConflicts`, which reads the engine from it.
     factory.recurrence = <yugaType.Factory<Id>["recurrence"]>(<object>Object.assign(
       (
@@ -6859,10 +6868,6 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>({
         return false;
       }
     };
-    // NOTE: `$w` is the interval addon's private hook, declared by no type.
-    (<{ interval?: { $w?: (rule: object, factory: yugaType.Factory<Id>) => void } }>(
-      factory
-    )).interval?.$w?.(Recurrence.prototype, factory);
   },
 });
 

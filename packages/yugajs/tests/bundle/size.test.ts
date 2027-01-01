@@ -319,6 +319,7 @@ describe("Code for two addons", () => {
   // and of nothing else in the app.
   it.each([
     { pair: "calendars of a rule", app: "recurrence", other: "chronology", mark: /\b2400\b/ },
+    { pair: "intervals of a rule", app: "interval", other: "recurrence", mark: /\.intervals\s*=/ },
   ])("should only have the $pair in an app with both", async ({ app, other, mark }) => {
     expect(await appOf(`${app}-alone`, app)).not.toMatch(mark);
     expect(await appOf(`${app}-${other}`, app, other)).toMatch(mark);
