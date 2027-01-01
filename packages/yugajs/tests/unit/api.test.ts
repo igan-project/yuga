@@ -2305,7 +2305,7 @@ describe("defineAddon", () => {
     const factory = core.with([shifts, "once"], interval);
 
     expect(ran).toEqual(["interval"]);
-    expect(factory.with(shifts)).toBe(factory);
+    expect(factory.with([shifts, "once"])).toBe(factory);
     factory("2024-01-01");
     expect(ran).toEqual(["interval"]);
     factory.tz.default("Asia/Tokyo");
