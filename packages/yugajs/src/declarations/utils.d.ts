@@ -122,7 +122,7 @@ declare module "yugajs" {
        *   or a wrapper that an addon installed later changes isn't followed.
        * - Call it with the instance as `this`, like the method itself.
        * - A name that no method has gives a holder whose `f` is `undefined`, so wrap only methods
-       *   that core or an addon of the factory has (list that addon in `dependencies`).
+       *   that core or an addon of the factory has (list that addon in `requires`).
        */
       previous: <K extends MethodName<Yuga<Ids>>>(
         name: K

@@ -1107,7 +1107,7 @@ const make = (
   };
 
   const slow = (args: yuga.WithEntry<never>[]): yuga.Factory => {
-    // NOTE: perf, an addon installed already without a config (any of its dependencies are there
+    // NOTE: perf, an addon installed already without a config (the ones it requires are there
     // too) leaves the factory as it is, no need for the lists and the map below.
     // NOTE: A factory or a tuple is never an installed addon, they go the long way.
     if (args.length === 1)
@@ -1150,7 +1150,9 @@ const make = (
 
       if (misplaced)
         throw new TypeError(
-          "yugajs: with() takes addons and factories. An addon's config goes in a tuple with it: with([addon, config])."
+          typeof addon === "function"
+            ? oldForm
+            : "yugajs: with() takes addons and factories. An addon's config goes in a tuple with it: with([addon, config])."
         );
 
       pairs.push([addon, config]);
@@ -2092,8 +2094,8 @@ declare namespace yuga {
      * - Installing an addon again with the same config object (`===`) returns the factory itself, a
      *   different one replaces the config in the new factory only. That includes no config:
      *   `f.with(a)` on a factory that has `a` with a config gives a child with the default config.
-     * - The addons an addon depends on (`dependencies`) are installed first, with their default
-     *   config. One that's installed already is never installed again, its config stays.
+     * - The addons an addon needs (`requires`) are installed first, with their default config. One
+     *   that's installed already is never installed again, its config stays.
      * - An instance of any factory works in the others (`isSame`, `diff`, `isYuga`), the instances a
      *   factory returns are its own, and `yuga(instance)` moves an instance into a factory.
      * - In types, what a factory returns (an instance, a duration, an interval, a rule) from one with
@@ -2441,6 +2443,10 @@ declare namespace yuga {
   }[Ids];
 }
 
+// NOTE: Read in development only, a production build drops it.
+const oldForm =
+  "yugajs: defineAddon() takes one object with `id` and `install`, not a function and a list of addons.";
+
 /**
  * The definition `defineAddon` takes.
  */
@@ -2462,17 +2468,23 @@ interface AddonDefinition<TConfig, Own extends string, Required extends string> 
    * through `yuga.$`. It runs once for each factory that has the addon, with that factory's own
    * class and the addon's config (`undefined` when `with` was given none).
    */
-  install(context: yuga.Context<TConfig, Own | Required>): void;
+  install(
+    context: yuga.Context<TConfig, Extract<Own, keyof yuga.AddonKinds<string>> | Required>
+  ): void;
 
   /**
    * A part for each other addon this one does more with, by its id. A part runs once for each
    * factory that has both, after every addon of the factory is installed, so the order they were
-   * given in doesn't matter. `config` is this addon's own, and `Class` and `yuga` have the types of
-   * a factory with both.
+   * given in doesn't matter (a part under the addon's own id runs too). `config` is this addon's
+   * own, and `Class` and `yuga` have the types of a factory with both.
    */
   when?: {
     [Partner in keyof yuga.AddonKinds<string>]?: (
-      context: yuga.Context<TConfig, Own | Required | Partner>
+      context: yuga.Context<
+        TConfig,
+        | (string extends Own ? never : Extract<Own, keyof yuga.AddonKinds<string>> | Required)
+        | Partner
+      >
     ) => void;
   };
 }
@@ -2496,7 +2508,8 @@ interface DefineAddon {
  *
  * The type arguments are the config's type and the ids the factory has in `install`: the addon's
  * own and those of the addons it requires. With no config, both can be left to TypeScript. With
- * only the config's type given, it infers no ids, so a factory's type gets nothing of the addon.
+ * only the config's type given, it infers no ids, so a factory's type gets nothing of the addon,
+ * and a part of its `when` has the types of the other addon alone.
  *
  * An addon's own members are typed by an entry of `yuga.AddonKinds` under its id, which also makes
  * the id known to the `when` of other addons. A `when` for a built-in addon needs that addon's
@@ -2544,8 +2557,20 @@ interface DefineAddon {
  * });
  * ```
  */
-export const defineAddon: DefineAddon = <Definition>(definition: Definition): Definition =>
-  definition;
+export const defineAddon: DefineAddon = <Definition>(definition: Definition): Definition => {
+  let error: TypeError | false | undefined;
+
+  // NOTE: The old form, `defineAddon(install, dependencies)`, from JavaScript. Development only.
+  try {
+    // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+    if (process.env.NODE_ENV !== "production")
+      error = typeof definition === "function" && new TypeError(oldForm);
+  } catch {}
+
+  if (error) throw error;
+
+  return definition;
+};
 
 export type Addon<TConfig, Ids extends string = never> = yuga.Addon<TConfig, Ids>;
 

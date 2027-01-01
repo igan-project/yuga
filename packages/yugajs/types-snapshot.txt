@@ -3006,9 +3006,9 @@ declare namespace yuga {
 interface AddonDefinition<TConfig, Own extends string, Required extends string> {
     id: Own;
     requires?: readonly Addon<never, Own | Required>[];
-    install(context: yuga.Context<TConfig, Own | Required>): void;
+    install(context: yuga.Context<TConfig, Extract<Own, keyof yuga.AddonKinds<string>> | Required>): void;
     when?: {
-        [Partner in keyof yuga.AddonKinds<string>]?: (context: yuga.Context<TConfig, Own | Required | Partner>) => void;
+        [Partner in keyof yuga.AddonKinds<string>]?: (context: yuga.Context<TConfig, (string extends Own ? never : Extract<Own, keyof yuga.AddonKinds<string>> | Required) | Partner>) => void;
     };
 }
 interface DefineAddon {

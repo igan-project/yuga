@@ -2335,6 +2335,13 @@ describe("defineAddon", () => {
       expect(checked(factory("2024-01-05")).diff("2024-01-01", "day")).toBe(4);
   });
 
+  it("should not take the old form", () => {
+    const old = <never>(() => {});
+
+    expect(() => defineAddon(old)).toThrow("one object with `id` and `install`");
+    expect(() => core.with(old)).toThrow("one object with `id` and `install`");
+  });
+
   it("should warn in development about two addons with one id", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const first = defineAddon({ id: "testTwin", install() {} });

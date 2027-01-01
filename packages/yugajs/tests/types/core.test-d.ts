@@ -1176,3 +1176,88 @@ defineAddon({
 expectTypeOf(
   yuga.with(dayOfYear, defineAddon({ id: "inline", install() {} }))().dayOfYear
 ).toEqualTypeOf<number>();
+
+// The factory's types in `install` and in `when`, with no type argument, one and two, with and
+// without `requires`.
+defineAddon({
+  id: "wrapper",
+  install({ config: none, Class: { prototype }, yuga: { $ } }) {
+    expectTypeOf(none).toEqualTypeOf<undefined>();
+    const add = $.previous("add");
+
+    prototype.add = function (this: yuga.Yuga, value: number, unit?: yuga.Unit) {
+      return <yuga.Yuga>add.f!.call(this, value, unit!);
+    };
+  },
+  when: {
+    interval({ yuga: both }) {
+      void both.interval("2024-01-01", "2024-01-05");
+    },
+  },
+});
+defineAddon({
+  id: "needsInterval",
+  requires: [interval],
+  install({ yuga: own }) {
+    void own.interval("2024-01-01", "2024-01-05");
+  },
+  when: {
+    duration({ yuga: both }) {
+      void both.interval("2024-01-01", "2024-01-05");
+      void both.duration(1, "day");
+    },
+  },
+});
+defineAddon<undefined>({
+  id: "configOnly",
+  install({ yuga: own }) {
+    // @ts-expect-error no ids, no addon's members
+    void own.interval;
+  },
+  when: {
+    interval({ yuga: both }) {
+      void both.interval("2024-01-01", "2024-01-05");
+    },
+  },
+});
+defineAddon<undefined>({
+  id: "configOnlyRequires",
+  requires: [interval],
+  install({ Class: { prototype }, yuga: { $ } }) {
+    const add = $.previous("add");
+
+    prototype.add = function (this: yuga.Yuga, value: number, unit?: yuga.Unit) {
+      return <yuga.Yuga>add.f!.call(this, value, unit!);
+    };
+  },
+  when: {
+    duration({ yuga: both }) {
+      void both.duration(1, "day");
+    },
+  },
+});
+defineAddon<undefined, "twoArguments">({
+  id: "twoArguments",
+  install({ yuga: own }) {
+    // @ts-expect-error the id has no members of its own
+    void own.interval;
+  },
+  when: {
+    interval({ yuga: both }) {
+      void both.interval("2024-01-01", "2024-01-05");
+    },
+  },
+});
+defineAddon<undefined, "twoRequires" | "interval">({
+  id: "interval",
+  requires: [interval],
+  install({ yuga: own }) {
+    void own.interval("2024-01-01", "2024-01-05");
+  },
+  when: {
+    duration({ yuga: both }) {
+      void both.interval("2024-01-01", "2024-01-05");
+      void both.duration(1, "day");
+    },
+  },
+});
