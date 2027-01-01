@@ -831,6 +831,35 @@ const tagOf = (value: Source): string | undefined =>
 const call = <Result>(on: object, name: string, ...args: (Source | object | string | number)[]) =>
   <Result>Reflect.apply((<Record<string, () => Result>>on)[name]!, on, args);
 
+// NOTE: The last date of a unit without its end, which has the day after it before it:
+// from the same unit a week before, or from the length of the unit's last month.
+const lastDateOf = (u: yuga.Yuga, unit: yuga.Unit | "isoWeek"): yuga.Yuga | undefined => {
+  const short = unit === "isoWeek" ? "w" : shortUnit(unit);
+
+  if (short === "w" || short === "d") {
+    const before = call<yuga.Yuga>(call<yuga.Yuga>(u, "subtract", 7, "d"), "endOf", unit);
+
+    return call<yuga.Yuga>(call<yuga.Yuga>(before, "startOf", "d"), "add", 7, "d");
+  }
+
+  if (short !== "y" && short !== "q" && short !== "M") return;
+
+  let months = 0;
+
+  if (short === "q" && u.quarter < 4) months = 3 * u.quarter - u.month;
+  // NOTE: A year has as many months as the one before. Only a calendar whose years differ
+  // (a lunisolar one) could be wrong, its years don't end on the last date.
+  else if (short !== "M") {
+    const before = call<yuga.Yuga>(u, "subtract", 1, "y");
+
+    months = call<yuga.Yuga>(before, "endOf", "y").month - u.month;
+  }
+
+  const month = call<yuga.Yuga>(u, "add", months, "M");
+
+  return call<yuga.Yuga>(month, "add", month.daysInMonth - month.day, "d");
+};
+
 // NOTE: The tokens a plain value has no answer to: the offset, zone and timestamp, and the time of
 // a date. The first group is what is left as it is: bracketed text, and `LL` to `LLLL`, not `LT`.
 const noZone = /(\[[^\]]{1,256}]|L{2,4})|\[|ZZ?|z|X|x/g;
@@ -1002,35 +1031,6 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
       }
 
       return calendar === undefined || !instance.$v ? instance : inCalendar(instance, calendar);
-    };
-
-    // NOTE: The last date of a unit without its end, which has the day after it before it:
-    // from the same unit a week before, or from the length of the unit's last month.
-    const lastDateOf = (u: yuga.Yuga, unit: yuga.Unit | "isoWeek"): yuga.Yuga | undefined => {
-      const short = unit === "isoWeek" ? "w" : shortUnit(unit);
-
-      if (short === "w" || short === "d") {
-        const before = call<yuga.Yuga>(call<yuga.Yuga>(u, "subtract", 7, "d"), "endOf", unit);
-
-        return call<yuga.Yuga>(call<yuga.Yuga>(before, "startOf", "d"), "add", 7, "d");
-      }
-
-      if (short !== "y" && short !== "q" && short !== "M") return;
-
-      let months = 0;
-
-      if (short === "q" && u.quarter < 4) months = 3 * u.quarter - u.month;
-      // NOTE: A year has as many months as the one before. Only a calendar whose years differ
-      // (a lunisolar one) could be wrong, its years don't end on the last date.
-      else if (short !== "M") {
-        const before = call<yuga.Yuga>(u, "subtract", 1, "y");
-
-        months = call<yuga.Yuga>(before, "endOf", "y").month - u.month;
-      }
-
-      const month = call<yuga.Yuga>(u, "add", months, "M");
-
-      return call<yuga.Yuga>(month, "add", month.daysInMonth - month.day, "d");
     };
 
     const readParts = (parts: yuga.PlainDateTimeParts, time: object = parts): yuga.Yuga => {

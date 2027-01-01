@@ -1510,6 +1510,8 @@ describe("the methods of the other addons", () => {
   });
 });
 
+const dayOf = (epoch: number) => Math.floor(epoch / 864e5) * 864e5;
+
 describe("calendar() of plain values", () => {
   const factories = [core.with(plain, calendarAddon), core.with(calendarAddon, plain)];
   const ordinary = core.with(calendarAddon, localizedFormat);
@@ -1675,22 +1677,20 @@ describe("calendar() of plain values", () => {
         calendar: { sameDay },
       };
 
-      make.define({ locales: { "x-plainfn": own } });
+      make.define({ locales: { "x-plaincal-of": own } });
 
-      const date = make.plainDate(isNode ? "2024-05-16" : today).or(null)!;
-      const text = date.toString();
+      const value = make.plainDate(isNode ? "2024-05-16" : today).or(null)!;
+      const on = value.toString();
 
-      expect(date.locale("x-plainfn").calendar(text)).toBe("Now");
+      expect(value.locale("x-plaincal-of").calendar(on)).toBe("Now");
       expect(
-        make.plainDateTime(`${text}T01:00`).or(null)!.locale("x-plainfn").calendar(`${text}T00:00`)
+        make.plainDateTime(`${on}T01:00`).or(null)!.locale("x-plaincal-of").calendar(`${on}T00:00`)
       ).toBe("Now");
 
-      const midnight = Date.parse(`${text}T00:00Z`);
-      const day = (epoch: number) => Math.floor(epoch / 864e5) * 864e5;
-
-      expect(seen.map(([self, now]) => [self, day(now)])).toStrictEqual([
-        [midnight, day(here)],
-        [midnight + 36e5, day(here)],
+      const midnight = Date.parse(`${on}T00:00Z`);
+      expect(seen.map(([self, now]) => [self, dayOf(now)])).toStrictEqual([
+        [midnight, dayOf(here)],
+        [midnight + 36e5, dayOf(here)],
       ]);
       expect(seen[1]![1]).toBe(here);
     }
@@ -1776,14 +1776,14 @@ describe("reading a plain value with a format", () => {
     if (isNode) useSystemZone("Pacific/Apia");
 
     for (const make of factories) {
-      for (const [text, template] of [
+      for (const [shown, template] of [
         ["2024-03-15 23:30+02:00", "YYYY-MM-DD HH:mmZ"],
         ["2024-03-15 23:30-05:30", "YYYY-MM-DD HH:mmZ"],
         ["2024-03-15 23:30+0200", "YYYY-MM-DD HH:mmZZ"],
         ["+02:00 2024-03-15 23:30", "Z YYYY-MM-DD HH:mm"],
       ] as const) {
-        expect(make.plainDateTime(text, template, true).toString()).toBe("2024-03-15T23:30:00");
-        expect(make.plainDate(text, template, true).toString()).toBe("2024-03-15");
+        expect(make.plainDateTime(shown, template, true).toString()).toBe("2024-03-15T23:30:00");
+        expect(make.plainDate(shown, template, true).toString()).toBe("2024-03-15");
       }
 
       const template = "YYYY-MM-DD HH:mmZ";
@@ -1901,25 +1901,35 @@ describe("the first and last day of the range", () => {
   );
 
   const ids = <const>[
-    ...["gregory", "hebrew", "chinese", "dangi", "coptic", "ethiopic", "ethioaa", "indian"],
-    ...["islamic-civil", "islamic-tbla", "islamic-umalqura", "persian", "japanese", "roc"],
+    "gregory",
+    "hebrew",
+    "chinese",
+    "dangi",
+    "coptic",
+    "ethiopic",
+    "ethioaa",
+    "indian",
+    "islamic-civil",
+    "islamic-tbla",
+    "islamic-umalqura",
+    "persian",
+    "japanese",
+    "roc",
     "buddhist",
   ];
 
-  it.each(ids)("reads a monthCode in the first days of the range in %s", (calendar) => {
+  it.each(ids)("reads a monthCode in the first days of the range in %s", (id) => {
     for (let days = 1; days < 70; days += 3) {
-      const day = Temporal.PlainDate.from("-271821-04-19").add({ days }).withCalendar(calendar);
-      const parts = { year: day.year, monthCode: day.monthCode, day: day.day, calendar };
+      const day = Temporal.PlainDate.from("-271821-04-19").add({ days }).withCalendar(id);
+      const parts = { year: day.year, monthCode: day.monthCode, day: day.day, calendar: id };
 
       expect(make.plainDate(parts as never).toString()).toBe(day.toString());
     }
   });
 
-  it.each(ids)("gives the ends that are dates in the last weeks of the range in %s", (calendar) => {
+  it.each(ids)("gives the ends that are dates in the last weeks of the range in %s", (id) => {
     for (let days = 0; days < 45; days++) {
-      const day = Temporal.PlainDate.from("+275760-09-13")
-        .subtract({ days })
-        .withCalendar(calendar);
+      const day = Temporal.PlainDate.from("+275760-09-13").subtract({ days }).withCalendar(id);
       const value = make.plainDate(day.toString()).or(null)!;
       const toSaturday = 6 - (day.dayOfWeek % 7);
 
@@ -1954,20 +1964,20 @@ describe("the first and last day of the range", () => {
     // NOTE: The ISO month a year starts in, month `last` is August 14 to September 13.
     const first = ((8 - last + 12) % 12) + 1;
     // NOTE: 400 years back and forth, the calendar is asked past `Temporal`'s range.
-    const iso = (year: number, month: number, day: number) => {
-      const date = new Temporal.PlainDate(2000, first, 14).add({
+    const isoDate = (year: number, month: number, day: number) => {
+      const start = new Temporal.PlainDate(2000, first, 14).add({
         months: (year - 400 - 2000) * 12 + month - 1,
       });
-      const { year: y, month: m, day: d } = date.add({ days: day - 1 });
+      const { year: y, month: m, day: d } = start.add({ days: day - 1 });
 
       return { year: y + 400, month: m, day: d };
     };
-    const monthOf = (date: CustomChronologyDate) => {
-      const day = new Temporal.PlainDate(date.year, date.month, date.day);
+    const monthOf = (read: CustomChronologyDate) => {
+      const day = new Temporal.PlainDate(read.year, read.month, read.day);
       const since = (day.year - 2000) * 12 + day.month - first - (day.day < 14 ? 1 : 0);
       const year = 2000 + Math.floor(since / 12);
       const month = since - (year - 2000) * 12 + 1;
-      const start = iso(year, month, 1);
+      const start = isoDate(year, month, 1);
 
       return {
         year,
@@ -1976,13 +1986,13 @@ describe("the first and last day of the range", () => {
       };
     };
     const length = (year: number, month: number) => {
-      const { year: y, month: m } = iso(year, month, 1);
+      const { year: y, month: m } = isoDate(year, month, 1);
 
       return new Temporal.PlainDate(y - 400, m, 1).daysInMonth;
     };
     const own: CustomChronology = {
       fieldsOf: monthOf,
-      isoOf: ({ year, month, day }) => iso(year, month, day),
+      isoOf: ({ year, month, day }) => isoDate(year, month, day),
       addMonths: ({ year, month, day }, months) => {
         const index = year * 12 + month - 1 + months;
         const at = Math.floor(index / 12);
