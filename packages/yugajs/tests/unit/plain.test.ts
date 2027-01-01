@@ -1651,6 +1651,53 @@ describe("calendar() of plain values", () => {
     }
   });
 
+  it("gives a locale's function a value and a now on one clock", () => {
+    vi.useFakeTimers({ now: Date.UTC(2024, 4, 15, 12) });
+    // NOTE: 14 hours from UTC, where it is May 16, 02:00.
+    if (isNode) useSystemZone("Pacific/Kiritimati");
+
+    // NOTE: The clock of now here, as if it were UTC's.
+    const here = Temporal.Now.plainDateTimeISO().toZonedDateTime("UTC").epochMilliseconds;
+
+    for (const make of factories) {
+      const seen: [number, number][] = [];
+
+      function sameDay(this: yugaType.Yuga, now: yugaType.Yuga): string {
+        seen.push([this.valueOf(), now.valueOf()]);
+
+        return "Now";
+      }
+
+      // NOTE: Not a literal in the call: `calendar` is the type of an addon `define` doesn't name.
+      const own = {
+        months: make.en.months,
+        weekdays: make.en.weekdays,
+        calendar: { sameDay },
+      };
+
+      make.define({ locales: { "x-plainfn": own } });
+
+      const date = make.plainDate(isNode ? "2024-05-16" : today).or(null)!;
+      const text = date.toString();
+
+      expect(date.locale("x-plainfn").calendar(text)).toBe("Now");
+      expect(
+        make.plainDateTime(`${text}T01:00`).or(null)!.locale("x-plainfn").calendar(`${text}T00:00`)
+      ).toBe("Now");
+
+      const midnight = Date.parse(`${text}T00:00Z`);
+      const day = (epoch: number) => Math.floor(epoch / 864e5) * 864e5;
+
+      expect(seen.map(([self, now]) => [self, day(now)])).toStrictEqual([
+        [midnight, day(here)],
+        [midnight + 36e5, day(here)],
+      ]);
+      expect(seen[1]![1]).toBe(here);
+    }
+
+    vi.useRealTimers();
+  });
+
   it("answers invalid values and wrong kinds as an ordinary date", () => {
     for (const make of factories) {
       expect((make.plainDate("x") as never as { calendar(): string }).calendar()).toBe(

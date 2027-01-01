@@ -121,7 +121,8 @@ const ofDate = (
   factory: yuga.Factory,
   date: yuga.Yuga,
   reference: yuga.Yuga,
-  formats: CalendarFormats | undefined
+  formats: CalendarFormats | undefined,
+  now: yuga.Yuga
 ): string => {
   const diff = (date.$e - reference.$e) / 864e5;
   const bucket = bucketOf(diff);
@@ -133,7 +134,8 @@ const ofDate = (
     own = undefined;
   }
 
-  if (typeof own === "function") return own.call(date, factory());
+  // NOTE: A locale's function gets today in UTC, as `date` is.
+  if (typeof own === "function") return own.call(date, now);
 
   const write = (template: string): string =>
     (<yuga.Yuga<"format">>(<object>date)).format(template);
@@ -150,24 +152,31 @@ const ofDate = (
     : dayName(locale, name, diff);
 };
 
-// NOTE: A function of the formats has the plain value as `this` and gets today's. A date-time is
-// written as an ordinary date.
+// NOTE: A function of the formats has the plain value as `this` and gets today's, one of a locale
+// has the instances in UTC behind them (a date's is `ofDate`'s). A date-time is written as an
+// ordinary date.
 setPlainCalendar((factory, value, today, reference, formats) => {
+  const set =
+    formats ??
+    (value.$plain === "date"
+      ? undefined
+      : (<yuga.Locale<Id>>(<yuga.Factory<Id>>(<object>factory)).$.localeOf(value.$u)).calendar);
+  const [self, now] = formats ? [value, today] : [value.$u, today.$u];
   const given =
-    formats &&
+    set &&
     <CalendarFormats>(
       Object.fromEntries(
-        Object.entries(formats).map(([key, of]) => [
+        Object.entries(set).map(([key, of]) => [
           key,
           typeof of === "function"
-            ? () => (<(this: object, now: object) => string>(<object>of)).call(value, today)
+            ? () => (<(this: object, now: object) => string>(<object>of)).call(self, now)
             : of,
         ])
       )
     );
 
   return value.$plain === "date"
-    ? ofDate(factory, value.$u, reference, given)
+    ? ofDate(factory, value.$u, reference, given, today.$u)
     : (<yuga.Yuga<Id>>(<object>value.$u)).calendar(reference, given);
 });
 
