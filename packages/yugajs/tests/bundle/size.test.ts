@@ -319,7 +319,7 @@ describe("Code for two addons", () => {
   // (`src/shared/plain-interval.ts`), so an app has it only with both. `mark` is text of that code
   // and of nothing else in the app.
   it.each([
-    { pair: "calendars of a rule", app: "recurrence", other: "chronology", mark: /\b2400\b/ },
+    { pair: "calendars of a rule", app: "chronology", other: "recurrence", mark: /\b2400\b/ },
     { pair: "intervals of a rule", app: "interval", other: "recurrence", mark: /\.intervals\s*=/ },
     { pair: "observe of a rule", app: "observable", other: "recurrence", mark: /\$ms\b/ },
     { pair: "parsing of weeks", app: "weeks", other: "customParseFormat", mark: /\.ww\s*\?\?=/ },

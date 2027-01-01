@@ -82,11 +82,12 @@ export const localizedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
   install({ yuga: { $ } }) {
     ["LT", "LTS", "L", "LL", "LLL", "LLLL", "l", "ll", "lll", "llll"].forEach((token) =>
       $.formatToken(token, (instance, locale, format) => {
-        // NOTE: A plain date's, see `PlainMarks`.
+        // NOTE: A plain date's, see `PlainMarks`. A plain date of another copy of yugajs has no
+        // template here, and is written as a date.
         const { $date } = <yuga.Yuga & PlainMarks>instance;
-        const template = $date
-          ? getPlainTemplate()!(templateFor, locale, token)
-          : templateFor(locale, token);
+        const template =
+          ($date ? getPlainTemplate()?.(templateFor, locale, token) : undefined) ??
+          templateFor(locale, token);
 
         return format(instance, template, locale);
       })
