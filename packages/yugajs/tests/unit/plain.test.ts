@@ -1549,7 +1549,7 @@ describe("calendar() of plain values", () => {
             .utc(dayAt(days) + "T10:00")
             .or(null)!
             .locale(tag);
-          const full = same.calendar(ordinary.utc(today).or(null)!);
+          const full = same.calendar(ordinary.utc(today).or(null));
 
           expect(value.calendar(today)).toBe(
             Math.abs(days + 0.5) > 6.5 ? full : full.replace(` ${same.format("LT")}`, "")
