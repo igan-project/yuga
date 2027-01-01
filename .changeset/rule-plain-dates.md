@@ -27,4 +27,4 @@ What changes in code:
 - Text whose `DTSTART` has no `TZID` or `Z` is a floating rule, not one in the default time zone. Add a `TZID`, or call `rule.tz(zone)`. Text that an earlier version wrote for a rule in the system's zone without a default zone reads this way too.
 - All-day rules are written without `X-YUGA-TZID`, and it is ignored when read.
 - The annotation `yuga.Recurrence<Ids>` means a rule of any kind, `yuga.Recurrence<Ids, "zoned">` one with a time zone.
-- The recurrence addon installs the `plain` addon. An addon that lists recurrence in its `dependencies` names `"plain"` among its ids too.
+- The recurrence addon installs the `plain` addon. An addon that lists recurrence in its `requires` names `"plain"` among its ids too.
