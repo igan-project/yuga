@@ -14,10 +14,11 @@ export const options: { [name: string]: Intl.DateTimeFormatOptions } = {
 for (const date of ["full", "long", "medium", "short"] as const)
   options[`d-${date}`] = { dateStyle: date };
 
-for (const time of ["short", "medium"] as const) options[`t-${time}`] = { timeStyle: time };
+for (const time of ["short", "medium", "long", "full"] as const)
+  options[`t-${time}`] = { timeStyle: time };
 
 for (const date of ["full", "long", "medium", "short"] as const)
-  for (const time of ["short", "medium"] as const)
+  for (const time of ["short", "medium", "long", "full"] as const)
     options[`dt-${date}-${time}`] = { dateStyle: date, timeStyle: time };
 
 options["ymdL"] = { year: "numeric", month: "long", day: "numeric" };
@@ -71,14 +72,24 @@ options["hebrew"] = { dateStyle: "medium", calendar: "hebrew" };
 export const periodOptions: string[] = [
   "t-short",
   "t-medium",
+  "t-long",
+  "t-full",
   "dt-full-short",
   "dt-full-medium",
+  "dt-full-long",
+  "dt-full-full",
   "dt-long-short",
   "dt-long-medium",
+  "dt-long-long",
+  "dt-long-full",
   "dt-medium-short",
   "dt-medium-medium",
+  "dt-medium-long",
+  "dt-medium-full",
   "dt-short-short",
   "dt-short-medium",
+  "dt-short-long",
+  "dt-short-full",
   "hm",
   "mdy",
   "hm1",

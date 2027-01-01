@@ -7,7 +7,7 @@
 // answers kept in the cache, `.cache/date-packs` of the package, 26 MB for each engine, git
 // ignores it):
 //
-//   pnpm date-packs:update              makes the packs from the cache
+//   pnpm date-packs:update              makes the packs from the cache (needs 10 GB of heap)
 //   pnpm date-packs:update --out <dir>  writes the files to a directory (no formatting)
 //
 // NOTE: The generator is the only source of `src/locale/date` (the packs): a run

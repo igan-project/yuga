@@ -66,7 +66,7 @@ const candidates: { [type: string]: string[] } = {
   second: ["S"],
   era: ["G"],
   dayPeriod: ["P", "B"],
-  timeZoneName: ["Z"],
+  timeZoneName: ["Z", "V"],
   fractionalSecond: ["F"],
 };
 
@@ -142,6 +142,25 @@ const patternsOf = (
   ): void => {
     if (!items.some((item) => item.set && item.set.length > 1)) return;
 
+    // NOTE: Most pairs of a place are written the same way: what was kept for the first of them is
+    // kept for the others, the dates of `widthPairs` aren't written again.
+    const kept = `${JSON.stringify([
+      format.resolvedOptions(),
+      depth,
+      style,
+      option,
+      calendar,
+      parts.map(([type, value]) => (type === "literal" ? value : [type])),
+      items.map((item) => item.set),
+    ])}`;
+    const before = widths.get(kept);
+
+    if (before) {
+      for (const [at, set] of before.entries()) if (set) items[at]!.set = set;
+
+      return;
+    }
+
     const scores = items.map(() => new Map<string, number>());
 
     for (const [start, end] of widthPairs) {
@@ -184,10 +203,19 @@ const patternsOf = (
 
       item.set = item.set.filter((token) => scores[at]!.get(token) === best);
     }
+
+    widths.set(
+      kept,
+      items.map((item) => item.set)
+    );
   };
+  const widths = new Map<string, (string[] | undefined)[]>();
 
   for (const locale of tags) {
     const own: { [key: string]: Written } = (out[locale] = {});
+
+    // NOTE: One locale's at a time, the keys of all of them are more than the heap.
+    widths.clear();
 
     for (const name of Object.keys(options))
       for (const [pair, [first, last]] of Object.entries(pairs)) {
@@ -454,6 +482,57 @@ const packsOf = (
   const FP = { node: probes.node.fields, mac: probes.mac.fields, linux: probes.linux.fields };
   const conflicts: [string, string, string, string, string][] = [];
 
+  // NOTE: The fields of every engine's day, hour by hour.
+  const hours = {
+    mac: FP.mac,
+    linux: FP.linux,
+    firefox: probes.firefox.fields,
+    chromium: probes.chromium.fields,
+  };
+
+  /**
+   * The names of AM and PM (`Q`) of a locale an engine writes no day period in where Node.js does
+   * (`ku-Latn-IQ`, which WebKit and Firefox count 24 hours in), none without such an engine.
+   */
+  const noPeriod = (locale: string): string | undefined => {
+    const reference = FP.node[locale];
+
+    if (!reference) return undefined;
+
+    const missing = Object.entries(hours).some(
+      ([engine, fields]) =>
+        !(engine === "chromium" && chromiumBad.has(locale)) &&
+        Object.entries(fields[locale]!.P).some(([name, texts]) =>
+          texts.some((text, at) => !text && reference.P[name]![at])
+        )
+    );
+
+    if (!missing) return undefined;
+
+    // NOTE: The names of a format whose day period says no more than AM or PM.
+    for (const texts of Object.values(reference.P)) {
+      const [am, pm] = [0, 12].map(
+        (from) => new Set(texts.filter((_, at) => at % 24 >= from && at % 24 < from + 12))
+      );
+      const [before] = am!;
+      const [after] = pm!;
+
+      if (am!.size === 1 && pm!.size === 1 && before && after && before !== after)
+        return `AM>${before}|PM>${after}`;
+    }
+
+    return undefined;
+  };
+
+  /**
+   * The style of the pattern a pack has for a locale's options, none without one.
+   */
+  const keyStyle = (locale: string, name: string): string | undefined =>
+    Object.keys(pairs)
+      .map((pair) => packKeyOf[`${locale}|${name}|${pair}`])
+      .find(Boolean)
+      ?.split(":")[0];
+
   /**
    * The maps of a locale: the field texts where an engine writes another (`3` to `7`, `W`, `X` as
    * the engine's text > CLDR's), the numbering system and calendar when they differ, and the day
@@ -478,6 +557,23 @@ const packsOf = (
 
     if (!reference) return res;
 
+    // NOTE: By style, the day periods of an engine that are two of Node.js's within the hours of one
+    // set of options (kok-Latn's night and morning in WebKit of Linux): no text is right for both.
+    const two = new Set<string>();
+
+    for (const engine of ["mac", "linux"] as const)
+      for (const name in reference.P) {
+        const style = keyStyle(locale, name);
+        const seen = new Map<string, string>();
+
+        FP[engine][locale]!.P[name]!.forEach((text, at) => {
+          const want = reference.P[name]![at]!;
+
+          if ((seen.get(text) ?? want) !== want) two.add(`${style} ${text}`);
+          seen.set(text, want);
+        });
+      }
+
     for (const engine of ["mac", "linux"] as const) {
       const own = FP[engine][locale]!;
 
@@ -491,16 +587,18 @@ const packsOf = (
       }
 
       for (const name in reference.P) {
-        const style = Object.keys(pairs)
-          .map((pair) => packKeyOf[`${locale}|${name}|${pair}`])
-          .find(Boolean)
-          ?.split(":")[0];
+        const style = keyStyle(locale, name);
 
         // NOTE: No pattern was made for the options (no key), nothing reads the names of its style.
         if (!style) continue;
 
         reference.P[name]!.forEach((text, at) => {
           const engineText = own.P[name]![at]!;
+
+          // NOTE: No day period says nothing about the hour: one text for it would be written for
+          // every hour of the day.
+          if (!engineText || two.has(`${style} ${engineText}`)) return;
+
           const count = ((styled[style] ??= {})[engineText] ??= {});
 
           count[text] = (count[text] ?? 0) + 1;
@@ -516,7 +614,11 @@ const packsOf = (
       }
 
       if (own.nu !== reference.nu) res["n"] = reference.nu;
-      if (own.cal !== reference.cal) res["c"] = reference.cal;
+      if (own.cal !== reference.cal) {
+        res["c"] = reference.cal;
+        // NOTE: The one locale the calendar is CLDR's of (see `cldrTag` in `date-writer.ts`).
+        res["cl"] = locale;
+      }
     }
 
     // NOTE: The text of CLDR for the day period an engine writes is the one most formats have, the
@@ -543,6 +645,11 @@ const packsOf = (
     for (const style of styles) {
       const own: { [engine: string]: string } = {};
 
+      // NOTE: The common names without the ones this style can't tell.
+      const kept = Object.fromEntries(
+        Object.entries(global).filter(([engine]) => !two.has(`${style} ${engine}`))
+      );
+
       for (const engine in styled[style]!) {
         const texts = Object.entries(styled[style][engine]!).toSorted((a, b) => b[1] - a[1]);
 
@@ -550,7 +657,8 @@ const packsOf = (
       }
 
       // NOTE: A style's map is looked up instead of the common one, it has the common names too.
-      if (Object.keys(own).length) res[`P${style}`] = { ...global, ...own };
+      if (Object.keys(own).length || Object.keys(kept).length < Object.keys(global).length)
+        res[`P${style}`] = { ...kept, ...own };
     }
 
     return res;
@@ -574,11 +682,13 @@ const packsOf = (
         else used.add(pattern[at]!);
     }
 
-    if (used.has("Q") && periodNames[locale] !== undefined) own["Q"] = periodNames[locale];
+    const names = (used.has("Q") ? periodNames[locale] : undefined) ?? noPeriod(locale);
+
+    if (names !== undefined) own["Q"] = names;
     if (thins[locale]) own["t"] = thins[locale];
 
     for (const token in maps) {
-      if (token !== "n" && token !== "c" && !used.has(token[0]!)) continue;
+      if (token !== "n" && token !== "c" && token !== "cl" && !used.has(token[0]!)) continue;
 
       const map = maps[token]!;
 
@@ -646,13 +756,78 @@ const packsOf = (
 
   console.log("conflicts between the day periods of engines:", conflicts.length);
 
+  const wrongHours = new Set<string>();
+
+  // NOTE: Nor may two hours 12 apart, which Node.js writes apart, be written alike by a pattern that
+  // counts to 12.
+  for (const locale of tags) {
+    const parent = chainOf(locale).find((name) => packs[name] !== undefined);
+    const served = parent === undefined ? undefined : packs[parent]!;
+    const reference = FP.node[locale];
+
+    if (!served || !reference) continue;
+
+    for (const name in reference.P) {
+      const style = keyStyle(locale, name);
+      const map = style ? (served[`P${style}`] ?? served["P"])?.split("|") : undefined;
+      // NOTE: The patterns of the style, by where a range's dates differ (`<style>:<place>`).
+      const pattern = Object.keys(served)
+        .filter((key) => key.split(":")[0] === style)
+        .map((key) => served[key])
+        .join("|");
+
+      for (const [engine, fields] of Object.entries(hours)) {
+        if (engine === "chromium" && chromiumBad.has(locale)) continue;
+
+        const own = fields[locale]!.P[name]!;
+        const texts = own.map((text, at) => {
+          const mapped = map?.find((pair) => pair.startsWith(`${text}>`))?.slice(text.length + 1);
+          const want = reference.P[name]![at]!;
+
+          if (mapped !== undefined && mapped !== text && mapped !== want)
+            wrongHours.add(
+              `${locale} ${engine} ${name} ${at % 24}h: "${text}" > "${mapped}", "${want}"`
+            );
+
+          return mapped ?? text;
+        });
+
+        if (!/[HI]/.test(pattern) || !/[PB]/.test(pattern)) continue;
+
+        // NOTE: The pack's `Q` writes an empty `P`'s AM or PM, not a `B`'s, nor with a day period
+        // option (see `writePattern`).
+        const covered = !!served["Q"] && !/B/.test(pattern) && !name.includes("dayPeriod");
+
+        texts.forEach((text, at) => {
+          const other = at + 12;
+
+          // NOTE: No day period in the engine and no `Q`: the writer would leave the pack's
+          // pattern for the engine's own text.
+          if (!text && !covered && reference.P[name]![at])
+            wrongHours.add(`${locale} ${engine} ${name} ${at % 24}h: no day period`);
+
+          if (
+            at % 24 < 12 &&
+            text &&
+            text === texts[other] &&
+            reference.P[name]![at] !== reference.P[name]![other]
+          )
+            wrongHours.add(`${locale} ${engine} ${name} ${at % 24}h and 12h later: "${text}"`);
+        });
+      }
+    }
+  }
+
+  if (wrongHours.size)
+    throw new Error(`Wrong day periods (${wrongHours.size}):\n${[...wrongHours].join("\n")}`);
+
   return packs;
 };
 
 /**
  * The dates a range's thin spaces are asked for, by the place they differ the most in (the digit's
- * bits, see `thinOf`): the year, month and day for a key with a date, the day period, hour and
- * minute for a key with a time.
+ * bits, see `thinOf`): the year, month and day for a key with a date, the day period, hour, minute
+ * and second for a key with a time.
  */
 const thinDates: [number, number][][] = [
   [
@@ -664,6 +839,8 @@ const thinDates: [number, number][][] = [
     ["2024-05-15T09:05:00Z", "2024-05-15T16:30:00Z"],
     ["2024-05-15T09:05:00Z", "2024-05-15T11:30:00Z"],
     ["2024-05-15T14:05:00Z", "2024-05-15T14:30:00Z"],
+    // NOTE: Only a shape with seconds writes two times of one minute.
+    ["2024-05-15T10:00:05Z", "2024-05-15T10:00:40Z"],
   ],
 ].map((group) =>
   group.map(([first, last]): [number, number] => [Date.parse(first!), Date.parse(last!)])
@@ -875,7 +1052,14 @@ export const render = (
   )) {
     // NOTE: `x` is written below, the one of the packs as they are is left out.
     const lines = Object.entries(ranges[tag] ?? {}).filter(([key]) => key !== "x");
-    const date = Object.entries(dates[tag] ?? {}).toSorted(([a], [b]) => (a < b ? -1 : 1));
+    const own = { ...dates[tag] };
+    const names = ranges[tag]?.["Q"];
+
+    // NOTE: A date's pattern with a day period takes the names of AM and PM the ranges have.
+    if (names && Object.entries(own).some(([key, value]) => !/^[PQ]/.test(key) && /P/.test(value)))
+      own["Q"] ??= names;
+
+    const date = Object.entries(own).toSorted(([a], [b]) => (a < b ? -1 : 1));
 
     // NOTE: A pack with no style (every engine writes CLDR's text) is no file, unless it is there to have the locale
     // not take the pack of a locale before it in its chain.
@@ -991,6 +1175,14 @@ export const generate = (
     }
 
     const lines: [string, string][] = [];
+
+    // NOTE: No pair of dates differs by the seconds alone: CLDR writes a range that shows them as it
+    // writes one whose minutes differ, and an engine's own text is another one.
+    for (const choices of styles.values()) {
+      const [minute, second] = [places.indexOf("m"), places.indexOf("s")];
+
+      if (!choices[second] && choices[minute]?.includes("S")) choices[second] = choices[minute]!;
+    }
 
     for (const [style, choices] of styles)
       lines.push([

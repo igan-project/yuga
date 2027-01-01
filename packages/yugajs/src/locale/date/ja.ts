@@ -7,7 +7,12 @@ export default <yuga.DatePack>{
   write,
   range: {
     ".F": "|||1年3月D日X|~|~|~",
+    ".Ff": "1/3/DX J時N分S秒 Z～1/3/DX J時N分S秒 Z|~|~|1/3/DX J:N:S V～J:N:S V|~|~|~",
     ".Fs": "||||||1年3月D日X J:N",
+    ".Lf": "1/3/D J時N分S秒 Z～1/3/D J時N分S秒 Z|~|~|1/3/D J:N:S V～J:N:S V|~|~|~",
+    ".Mf": "1/4/E J時N分S秒 Z～1/4/E J時N分S秒 Z|~|~|1/3/D J:N:S V～J:N:S V|~|~|~",
+    ".Sf": "1/4/E J時N分S秒 Z～1/4/E J時N分S秒 Z|~|~|1/3/D J:N:S V～J:N:S V|~|~|~",
+    ".f": "1/3/D J時N分S秒 Z～1/3/D J時N分S秒 Z|~|~|J時N分S秒 Z～J時N分S秒 Z|~|~|~",
     ".sh": "1/3/D PH:N～1/3/D PH:N|~|~||||PH:N",
     E3M3d1: "1/4/E(W)～1/4/E(W)|4/E(W)～4/E(W)|~",
     E4M4d1: "1/4/E(X)～1/4/E(X)|4/E(X)～4/E(X)|~|3月D日X|~|~|~",
@@ -28,6 +33,9 @@ export default <yuga.DatePack>{
   },
   date: {
     ".F": "1年3月D日X",
+    ".Ff": "1年3月D日X J時N分S秒 Z",
+    ".Fl": "1年3月D日X J:N:S Z",
+    ".Fm": "1年3月D日X J:N:S",
     ".Fs": "1年3月D日X J:N",
     E4M4d1: "3月D日X",
     E4y1M4d1: "1年3月D日X",

@@ -7,20 +7,34 @@ export default <yuga.DatePack>{
   write,
   range: {
     x: "+GT",
+    ".Ff":
+      "X, D de 6 de 1, H:N:S P Z – X, D de 6 de 1, H:N:S P Z|~|~|X, D de 6 de 1, H:N:S P V – H:N:S P V|~|~|~",
+    ".Fl":
+      "X, D de 6 de 1, H:N:S P Z – X, D de 6 de 1, H:N:S P Z|~|~|X, D de 6 de 1, H:N:S P Z – H:N:S P Z|~|~|~",
     ".Fm":
-      "X, D de 6 de 1, H:N:S P – X, D de 6 de 1, H:N:S P|~|~|X, D de 6 de 1, H:N:S P – H:N:S P|~|~",
+      "X, D de 6 de 1, H:N:S P – X, D de 6 de 1, H:N:S P|~|~|X, D de 6 de 1, H:N:S P – H:N:S P|~|~|~",
     ".Fs":
       "X, D de 6 de 1, H:N P – X, D de 6 de 1, H:N P|~|~|X, D de 6 de 1, H:N P – H:N P|X, D de 6 de 1, H:N–H:N P|~|X, D de 6 de 1, H:N P",
     ".L": "||D–D de 6 de 1",
+    ".Lf":
+      "D de 6 de 1 a las H:N:S P Z – D de 6 de 1 a las H:N:S P Z|~|~|D de 6 de 1, H:N:S P V – H:N:S P V|~|~|~",
+    ".Ll":
+      "D de 6 de 1 a las H:N:S P Z – D de 6 de 1 a las H:N:S P Z|~|~|D de 6 de 1, H:N:S P Z – H:N:S P Z|~|~|~",
     ".Lm":
-      "D de 6 de 1 a las H:N:S P – D de 6 de 1 a las H:N:S P|~|~|D de 6 de 1, H:N:S P – H:N:S P|~|~",
+      "D de 6 de 1 a las H:N:S P – D de 6 de 1 a las H:N:S P|~|~|D de 6 de 1, H:N:S P – H:N:S P|~|~|~",
     ".Ls":
       "D de 6 de 1 a las H:N P – D de 6 de 1 a las H:N P|~|~|D de 6 de 1, H:N P – H:N P|D de 6 de 1, H:N–H:N P|~|D de 6 de 1 a las H:N P",
-    ".Mm": "D/4/1, H:N:S P – D/4/1, H:N:S P|~|~|D/3/1, H:N:S P – H:N:S P|~|~",
+    ".Mf": "D/4/1, H:N:S P Z – D/4/1, H:N:S P Z|~|~|D/3/1, H:N:S P V – H:N:S P V|~|~|~",
+    ".Ml": "D/4/1, H:N:S P Z – D/4/1, H:N:S P Z|~|~|D/3/1, H:N:S P Z – H:N:S P Z|~|~|~",
+    ".Mm": "D/4/1, H:N:S P – D/4/1, H:N:S P|~|~|D/3/1, H:N:S P – H:N:S P|~|~|~",
     ".Ms": "D/4/1, H:N P – D/4/1, H:N P|~|~|D/4/1, H:N P – H:N P|D/4/1, H:N–H:N P|~|D/4/1, H:N P",
-    ".Sm": "D/4/2, H:N:S P – D/4/2, H:N:S P|~|~|D/3/2, H:N:S P – H:N:S P|~|~",
+    ".Sf": "D/4/2, H:N:S P Z – D/4/2, H:N:S P Z|~|~|D/3/2, H:N:S P V – H:N:S P V|~|~|~",
+    ".Sl": "D/4/2, H:N:S P Z – D/4/2, H:N:S P Z|~|~|D/3/2, H:N:S P Z – H:N:S P Z|~|~|~",
+    ".Sm": "D/4/2, H:N:S P – D/4/2, H:N:S P|~|~|D/3/2, H:N:S P – H:N:S P|~|~|~",
     ".Ss": "D/4/2, H:N P – D/4/2, H:N P|~|~|D/4/2, H:N P – H:N P|D/4/2, H:N–H:N P|~|D/4/2, H:N P",
-    ".m": "D/3/1, H:N:S P – D/3/1, H:N:S P|~|~|H:N:S P – H:N:S P|~|~",
+    ".f": "D/3/1, H:N:S P Z – D/3/1, H:N:S P Z|~|~|H:N:S P Z – H:N:S P Z|~|~|~",
+    ".l": "D/3/1, H:N:S P Z – D/3/1, H:N:S P Z|~|~|H:N:S P Z – H:N:S P Z|~|~|~",
+    ".m": "D/3/1, H:N:S P – D/3/1, H:N:S P|~|~|H:N:S P – H:N:S P|~|~|~",
     ".s": "D/3/1, H:N P – D/3/1, H:N P|~|~|H:N P – H:N P|H:N–H:N P|~|H:N P",
     ".sH": "|||J:N–J:N|~|~",
     ".sh": "D/3/1, H:N P – D/3/1, H:N P|~|~|H:N P – H:N P|H:N–H:N P|~|H:N P",
@@ -45,11 +59,13 @@ export default <yuga.DatePack>{
     y1M4: "6 de 1–6 de 1|6–6 de 1",
     y1M4d1: "||D–D de 6 de 1",
     P: "a. m.>a. m.|p. m.>p. m.",
-    "P.sH": "a. m.>a. m.|p. m.>p. m.|>",
     PBj1: "a. m.>a. m.|p. m.>p. m.|de la madrugada>de la madrugada|de la mañana>de la mañana|del mediodía>del mediodía|de la tarde>de la tarde|de la noche>de la noche",
-    t: "17337373433073737040377373737370737371313777777707777777770777737773777777777777777777770777777777077773737373777777777777377770777000077377713137777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777737777377737337737773737777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777707770000773777131377777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777377777777777777777777777777777777771717073777777777171717777777777707070707777777770707070777777777",
+    t: "173373734330737370403773737373707373713137777777077777777707777377737777777777777777777707777777770777737373737777777777773777707770000773777131377777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777377773777373377377737377777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777077700007737771313777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777773777f7f7f7fffffffff7f7f7f7fffffffff1f1f0f3fffffffff1f1f1f7fffffffff0f0f0f0fffffffff0f0f0f0fffffffff",
   },
   date: {
+    ".Lf": "D de 6 de 1 a las H:N:S P Z",
+    ".Ll": "D de 6 de 1 a las H:N:S P Z",
+    ".Lm": "D de 6 de 1 a las H:N:S P",
     ".Ls": "D de 6 de 1 a las H:N P",
   },
 };

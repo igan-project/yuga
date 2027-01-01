@@ -6,6 +6,10 @@ export default <yuga.DatePack>{
   tag: "mn",
   write,
   range: {
+    ".Ff": "|||1 оны 6ын D, X гараг K:N:S (V) – K:N:S (V)|~|~|~",
+    ".Lf": "|||1 оны 6ын D K:N:S (V) – K:N:S (V)|~|~|~",
+    ".Mf": "|||1 оны 5ын D K:N:S (V) – K:N:S (V)|~|~|~",
+    ".Sf": "|||1.4.E K:N:S (V) – K:N:S (V)|~|~|~",
     ".sh": "||||||I:N P",
     M3: "5 – 5|~",
     M3d1j1m2: "||||||5ын D J:N",

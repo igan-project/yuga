@@ -48,7 +48,11 @@ type Months = { [key: string]: number };
  * fields of every locale.
  */
 export type Probe = { ranges: Ranges; months: Months; fields: { [locale: string]: Fields } };
-export type RawProbe = { ranges: { [key: string]: string }; months: Months };
+export type RawProbe = {
+  ranges: { [key: string]: string };
+  months: Months;
+  fields: { [locale: string]: Fields };
+};
 
 /**
  * The engines, by the name of their cache file: Node.js, WebKit on macOS and in Linux (a Docker
@@ -143,8 +147,6 @@ const ask = (question: Question): Probe | RawProbe => {
       }
     }
 
-  if (!question.parts) return { ranges, months: hashes } as RawProbe;
-
   const fields: { [locale: string]: Fields } = {};
   const months = Array.from({ length: 12 }, (_, month) => Date.UTC(2024, month, 15, 12));
   const days = Array.from({ length: 7 }, (_, day) => Date.UTC(2024, 4, 12 + day, 12));
@@ -220,7 +222,7 @@ const ask = (question: Question): Probe | RawProbe => {
     };
   }
 
-  return { ranges, months: hashes, fields } as Probe;
+  return { ranges, months: hashes, fields } as Probe | RawProbe;
 };
 
 /**
@@ -239,12 +241,65 @@ const fileOf = (engine: Engine): URL => new URL(`${engine}.json`, cache);
  */
 export const read = <Answer extends Probe | RawProbe>(engine: Engine): Answer => {
   try {
-    return JSON.parse(readFileSync(fileOf(engine), "utf8"));
+    return shared(JSON.parse(readFileSync(fileOf(engine), "utf8")) as Answer);
   } catch {
     throw new Error(
       `No probe of ${engine} in ${cache.pathname}: run \`pnpm date-packs:probe ${engine}\` first.`
     );
   }
+};
+
+/**
+ * The texts, parts and answers read so far: most engines write most ranges the same, and a part (a
+ * literal, a number) comes back in many of them.
+ */
+const texts = new Map<string, string>();
+const sharedParts = new Map<string, Part>();
+const sharedRanges = new Map<string, Ranges[string]>();
+
+const one = (text: string): string => {
+  const own = texts.get(text);
+
+  if (own !== undefined) return own;
+  texts.set(text, text);
+  return text;
+};
+
+/**
+ * An answer with one object for each part and each range that are the same, for the heap.
+ */
+const shared = <Answer extends Probe | RawProbe>(answer: Answer): Answer => {
+  const ranges = answer.ranges as { [key: string]: string | Ranges[string] };
+
+  for (const key in ranges) {
+    const value = ranges[key]!;
+
+    if (typeof value === "string") {
+      ranges[key] = one(value);
+      continue;
+    }
+
+    const id = JSON.stringify(value);
+    let own = sharedRanges.get(id);
+
+    if (!own) {
+      own = [
+        one(value[0]),
+        value[1].map((part) => {
+          const name = part.join("\u0000");
+          let kept = sharedParts.get(name);
+
+          if (!kept) sharedParts.set(name, (kept = part));
+          return kept;
+        }),
+      ];
+      sharedRanges.set(id, own);
+    }
+
+    ranges[key] = own;
+  }
+
+  return answer;
 };
 
 /**

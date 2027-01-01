@@ -3498,6 +3498,242 @@ describe("a language's date pack for its regions", () => {
   // NOTE: A morning and an evening, 12 and 24 hour clocks differ in the second.
   const instants = [Date.UTC(2024, 0, 5, 10, 3, 7), Date.UTC(2024, 8, 15, 22)];
 
+  // NOTE: Every engine prints CLDR's text: the pairs of styles Safari and Linux's WebKit write otherwise
+  // are in the packs too, not only the ones with a short or medium time.
+  // prettier-ignore
+  // cspell:disable
+  it.each<[string, "full" | "long" | "medium" | "short", "full" | "long", string]>([
+    ["ar", "full", "full", "الجمعة، 31 ديسمبر 2027 في 11:05:09 م التوقيت العالمي المنسق"],
+    ["ar", "medium", "long", "31‏/12‏/2027، 11:05:09 م UTC"],
+    ["ar", "long", "long", "31 ديسمبر 2027 في 11:05:09 م UTC"],
+    ["bg", "full", "full", "петък, 31 декември 2027 г. в 23:05:09 ч. Координирано универсално време"],
+    ["bg", "medium", "long", "31.12.2027 г., 23:05:09 ч. UTC"],
+    ["bg", "long", "long", "31 декември 2027 г. в 23:05:09 ч. UTC"],
+    ["ca", "full", "full", "divendres, 31 de desembre del 2027, a les 23:05:09 (Temps universal coordinat)"],
+    ["ca", "medium", "long", "31 de des. 2027, 23:05:09 UTC"],
+    ["ca", "long", "long", "31 de desembre del 2027, a les 23:05:09 UTC"],
+    ["de", "full", "full", "Freitag, 31. Dezember 2027 um 23:05:09 Koordinierte Weltzeit"],
+    ["de", "medium", "long", "31.12.2027, 23:05:09 UTC"],
+    ["de", "long", "long", "31. Dezember 2027 um 23:05:09 UTC"],
+    ["fr", "full", "full", "vendredi 31 décembre 2027 à 23:05:09 temps universel coordonné"],
+    ["fr", "medium", "long", "31 déc. 2027, 23:05:09 UTC"],
+    ["fr", "long", "long", "31 décembre 2027 à 23:05:09 UTC"],
+    ["hi", "full", "full", "शुक्रवार, 31 दिसंबर 2027 को 11:05:09 pm समन्वित वैश्विक समय बजे"],
+    ["hi", "medium", "long", "31 दिस॰ 2027, 11:05:09 pm UTC"],
+    ["hi", "long", "long", "31 दिसंबर 2027 को 11:05:09 pm UTC बजे"],
+    ["ur", "full", "full", "جمعہ، 31 دسمبر، 2027 کو 11:05:09 PM کوآرڈینیٹڈ یونیورسل ٹائم"],
+    ["ur", "medium", "long", "31 دسمبر، 2027، 11:05:09 PM UTC"],
+    ["ur", "long", "long", "31 دسمبر، 2027 کو 11:05:09 PM UTC"],
+  ])("should write the date and time of %s in the %s and %s styles", async (tag, dateStyle, timeStyle, text) => {
+    const { default: pack } = await loaders[`../../src/locale/date/${tag}.ts`]!();
+
+    expect(
+      yuga
+        .with(localesAddon)
+        .locale(tag, [pack])
+        .utc("2027-12-31T23:05:09Z")
+        .toLocaleString(undefined, { dateStyle, timeStyle })
+    ).toBe(text);
+  });
+
+  // cspell:enable
+
+  // NOTE: Safari's default calendar for Saudi Arabia is the Islamic one, CLDR's is the Gregorian.
+  it("should write CLDR's calendar with a pack, unless the app names one", async () => {
+    const { default: pack } = await loaders["../../src/locale/date/ar-SA.ts"]!();
+    const factory = yuga.with(localesAddon).with(interval).locale("ar-SA", [pack]);
+    const date = factory.utc("2027-12-31T23:05:09Z");
+    const options = { dateStyle: "medium" } as const;
+    const islamic = "ar-SA-u-ca-islamic-umalqura";
+
+    expect(date.toLocaleString()).toContain("٢٠٢٧");
+    expect(date.toLocaleString(undefined, options)).toContain("٢٠٢٧");
+    expect(factory.interval(date, date.add(1, "day")).formatRange(options)).toContain("٢٠٢٨");
+    expect(date.toLocaleString(islamic)).toContain("١٤٤٩");
+    expect(date.toLocaleString(islamic, options)).toContain("١٤٤٩");
+    expect(date.toLocaleString(undefined, { calendar: "islamic-umalqura" })).toContain("١٤٤٩");
+    expect(
+      factory.interval(date, date.add(1, "day")).formatRange({ calendar: "islamic-umalqura" })
+    ).toContain("١٤٤٩");
+  });
+
+  it("should write a date and a range in the pack's calendar where the engine's is another", async () => {
+    const { default: pack } = await loaders["../../src/locale/date/ar-SA.ts"]!();
+    const instant = "2027-12-31T23:05:09Z";
+    // NOTE: Safari's default for `ar-SA` isn't CLDR's calendar. Every engine is in its place with a
+    // pack of the calendar that isn't the engine's.
+    const engines = new Intl.DateTimeFormat("ar-SA").resolvedOptions().calendar;
+    const c = engines === "gregory" ? "islamic-umalqura" : "gregory";
+    const other: Types.DatePack = { ...pack, range: { ...pack.range, c } };
+    const factory = yuga.with(localesAddon).with(interval).locale("ar-SA", [other]);
+    const date = factory.utc(instant);
+    const year = new Intl.DateTimeFormat(`ar-SA-u-ca-${c}`, { year: "numeric", timeZone: "UTC" })
+      .formatToParts(Date.parse(instant))
+      .find(({ type }) => type === "year")!.value;
+
+    expect(date.toLocaleString(undefined, { dateStyle: "long" })).toContain(year);
+    expect(factory.interval(date, date.add(1, "day")).formatRange()).toContain(year);
+    // NOTE: Without a pattern of the pack (an hour cycle) the range is the engine's own text.
+    expect(
+      factory.interval(date, date.add(1, "day")).formatRange({
+        dateStyle: "long",
+        timeStyle: "short",
+        hourCycle: "h11",
+      })
+    ).toContain(year);
+    // NOTE: A calendar that was chosen stays.
+    expect(date.toLocaleString(undefined, { dateStyle: "long", calendar: engines })).not.toContain(
+      year
+    );
+  });
+
+  it("should change no other locale's calendar with the ar-SA pack", async () => {
+    const { default: pack } = await loaders["../../src/locale/date/ar-SA.ts"]!();
+    const instant = "2027-12-31T23:05:09Z";
+    const date = yuga.with(localesAddon).locale("ar-SA", [pack]).utc(instant);
+    const plain = yuga.with(localesAddon).utc(instant);
+    const options = { dateStyle: "medium" } as const;
+
+    for (const tag of ["th-TH", "fa-IR"])
+      expect(date.toLocaleString(tag, options)).toBe(plain.toLocaleString(tag, options));
+  });
+
+  it("should write a range in the calendar that was chosen with the ar-SA pack", async () => {
+    const { default: pack } = await loaders["../../src/locale/date/ar-SA.ts"]!();
+    const factory = yuga.with(localesAddon).with(interval).with(chronology).locale("ar-SA", [pack]);
+    const instant = "2027-12-31T23:05:09Z";
+    const options = { dateStyle: "medium" } as const;
+    const range = (from: typeof factory, settings?: Intl.DateTimeFormatOptions) => {
+      const date = from.utc(instant);
+
+      return from.interval(date, date.add(1, "day")).formatRange(settings);
+    };
+    const islamic = "ar-SA-u-ca-islamic-umalqura";
+
+    expect(range(factory.chronology("hebrew"), options)).toContain("٥٧٨٨");
+    expect(range(factory.chronology("islamic-umalqura"), options)).toContain("١٤٤٩");
+    expect(range(factory.locale(islamic), options)).toContain("١٤٤٩");
+
+    const date = factory.utc(instant);
+
+    expect(
+      factory.interval(date, date.add(1, "day")).locale(islamic).formatRange(options)
+    ).toContain("١٤٤٩");
+    expect(range(factory)).toBe(range(factory, options));
+  });
+
+  // NOTE: One date written for a range of two with the same text, in WebKit.
+  it("should write a range within a second in CLDR's calendar with a day period", async () => {
+    const { default: pack } = await loaders["../../src/locale/date/ar-SA.ts"]!();
+    const factory = yuga.with(localesAddon).with(interval).locale("ar-SA", [pack]);
+    const date = factory.utc("2027-12-31T10:05:09Z");
+
+    expect(
+      factory.interval(date, date).formatRange({
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        dayPeriod: "short",
+      })
+    ).toContain("٢٠٢٧");
+  });
+
+  // NOTE: WebKit and Firefox write no day period for a Kurdish time, `BN` is before noon.
+  it("should write no morning's day period after noon with the ku-Latn-IQ pack", async () => {
+    const { default: pack } = await loaders["../../src/locale/date/ku-Latn-IQ.ts"]!();
+    const factory = yuga.with(localesAddon).with(interval).locale("ku-Latn-IQ", [pack]);
+    const date = factory.utc("2024-05-05T14:10:00Z");
+
+    for (const timeStyle of ["full", "medium", "short"] as const)
+      expect(
+        factory.interval(date, date.add(1, "minute")).formatRange({ timeStyle })
+      ).not.toContain("BN");
+  });
+
+  it.for(["ku-Latn-IQ", "zh-Hans-MY"])(
+    "should write no two hours of a day alike with the %s pack",
+    async (tag) => {
+      const { default: pack } = await loaders[`../../src/locale/date/${tag}.ts`]!();
+      const factory = yuga.with(localesAddon).with(interval).locale(tag, [pack]);
+      const hourly = Array.from({ length: 24 }, (_, hour) =>
+        factory.utc(Date.UTC(2024, 4, 5, hour, 10))
+      );
+
+      for (const style of ["short", "medium", "long", "full"] as const)
+        for (const options of [{ timeStyle: style }, { dateStyle: style, timeStyle: style }]) {
+          const single = hourly.map((date) => date.toLocaleString(undefined, options));
+          const ranges = hourly.map((date) =>
+            factory.interval(date, date.add(1, "minute")).formatRange(options)
+          );
+
+          expect(new Set(single).size, `${JSON.stringify(options)} ${single}`).toBe(24);
+          expect(new Set(ranges).size, `${JSON.stringify(options)} ${ranges}`).toBe(24);
+        }
+    }
+  );
+
+  // NOTE: An engine without the script (Linux's WebKit) takes the language's own for `kk-Arab`, so
+  // the pack's locale is what is asked, under a private use name too.
+  it("should write a date under a private use name as under the pack's own", async () => {
+    const { default: pack } = await loaders["../../src/locale/date/kk-Arab.ts"]!();
+    const date = (tag: string) =>
+      yuga.with(localesAddon).locale(tag, [pack]).utc("2024-05-05T10:00:00Z");
+    const options = { dateStyle: "medium" } as const;
+
+    expect(date("kk-Arab-x-app").toLocaleString(undefined, options)).toBe(
+      date("kk-Arab").toLocaleString(undefined, options)
+    );
+  });
+
+  // NOTE: Linux's WebKit has no `zh-Hans-MY` and is asked for `zh-Hans`, as every engine is for a
+  // region no engine has (`XY`).
+  it.each([
+    ["zh-Hans-MY", "zh-Hans-MY", "下午9:10"],
+    ["zh-Hant-MY", "zh-Hant-MY", "下午9:10"],
+    ["yue-Hant-CN", "yue-Hant-CN", "21:10"],
+    ["zh-Hans-MY", "zh-Hans-XY", "下午9:10"],
+  ])("should write the %s pack for the locale %s", async (tag, name, text) => {
+    // NOTE: Chromium has no Cantonese.
+    if (!Intl.DateTimeFormat.supportedLocalesOf(tag.split("-")[0]).length) return;
+
+    const { default: pack } = await loaders[`../../src/locale/date/${tag}.ts`]!();
+    const date = yuga
+      .with(localesAddon)
+      .locale(name, [{ ...pack, tag: name }])
+      .utc("2024-05-05T21:10:00Z");
+    const options = { timeStyle: "short" } as const;
+
+    expect(date.toLocaleString(undefined, options)).toBe(text);
+    expect(date.toLocaleString(name, options)).toBe(text);
+  });
+
+  it("should write no pack for a parent that is asked for by name", async () => {
+    const { default: pack } = await loaders["../../src/locale/date/zh-Hans-MY.ts"]!();
+    const options = { timeStyle: "short" } as const;
+
+    for (const name of ["zh-Hans-MY", "zh-Hans-XY"]) {
+      const date = yuga
+        .with(localesAddon)
+        .locale(name, [{ ...pack, tag: name }])
+        .utc("2024-05-05T21:10:00Z");
+
+      expect(date.toLocaleString("zh-Hans", options)).toBe(
+        date.toTemporal().toLocaleString("zh-Hans", options)
+      );
+    }
+  });
+
+  it("should write no language's pack for another region that is asked for", async () => {
+    const { default: pack } = await loaders["../../src/locale/date/fr.ts"]!();
+    const date = yuga.with(localesAddon).locale("fr", [pack]).utc("2024-05-05T21:10:00Z");
+    const options = { dateStyle: "short", timeStyle: "short" } as const;
+
+    expect(date.toLocaleString("fr-CA", options)).toBe(
+      date.toTemporal().toLocaleString("fr-CA", options)
+    );
+  });
+
   // NOTE: Node.js only, where a pack changes no text: the browsers' own text is what packs change.
   it.runIf(isNode)(
     "should write every region as without the pack",

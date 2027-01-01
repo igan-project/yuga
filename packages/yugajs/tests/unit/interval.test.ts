@@ -1212,6 +1212,9 @@ describe("Date packs", () => {
     "d-short": { dateStyle: "short" },
     "t-short": { timeStyle: "short" },
     "t-medium": { timeStyle: "medium" },
+    "t-long": { timeStyle: "long" },
+    "dt-full-long": { dateStyle: "full", timeStyle: "long" },
+    "dt-medium-full": { dateStyle: "medium", timeStyle: "full" },
     "dt-full-short": { dateStyle: "full", timeStyle: "short" },
     "dt-full-medium": { dateStyle: "full", timeStyle: "medium" },
     "dt-long-short": { dateStyle: "long", timeStyle: "short" },
@@ -1257,6 +1260,24 @@ describe("Date packs", () => {
   // cspell:disable
   // prettier-ignore
   const cases: [tag: string, style: string, pair: string, text: string][] = [
+    ["ar", "dt-full-long", "sameDayAm", "الأربعاء، 15 مايو 2024، 9:05:00 ص UTC – 11:30:00 ص UTC"],
+    ["ar", "dt-full-long", "sameMinute", "الأربعاء، 15 مايو 2024، 10:00:05 ص UTC – 10:00:40 ص UTC"],
+    ["ar", "t-long", "sameDayAm", "9:05:00 ص UTC – 11:30:00 ص UTC"],
+    ["ar", "t-long", "sameMinute", "10:00:05 ص UTC – 10:00:40 ص UTC"],
+    ["ar", "dt-medium-full", "sameDayAm", "15‏/5‏/2024، 9:05:00 ص UTC – 11:30:00 ص UTC"],
+    ["ar", "dt-medium-full", "sameMinute", "15‏/5‏/2024، 10:00:05 ص UTC – 10:00:40 ص UTC"],
+    ["bg", "dt-full-long", "sameDayAm", "сряда, 15 май 2024 г., 9:05:00 ч. UTC – 11:30:00 ч. UTC"],
+    ["bg", "dt-full-long", "sameMinute", "сряда, 15 май 2024 г., 10:00:05 ч. UTC – 10:00:40 ч. UTC"],
+    ["bg", "t-long", "sameDayAm", "9:05:00 ч. UTC – 11:30:00 ч. UTC"],
+    ["bg", "t-long", "sameMinute", "10:00:05 ч. UTC – 10:00:40 ч. UTC"],
+    ["bg", "dt-medium-full", "sameDayAm", "15.05.2024 г., 9:05:00 ч. UTC – 11:30:00 ч. UTC"],
+    ["bg", "dt-medium-full", "sameMinute", "15.05.2024 г., 10:00:05 ч. UTC – 10:00:40 ч. UTC"],
+    ["de", "dt-full-long", "sameDayAm", "Mittwoch, 15. Mai 2024, 09:05:00 UTC – 11:30:00 UTC"],
+    ["de", "dt-full-long", "sameMinute", "Mittwoch, 15. Mai 2024, 10:00:05 UTC – 10:00:40 UTC"],
+    ["de", "t-long", "sameDayAm", "09:05:00 UTC – 11:30:00 UTC"],
+    ["de", "t-long", "sameMinute", "10:00:05 UTC – 10:00:40 UTC"],
+    ["de", "dt-medium-full", "sameDayAm", "15.5.2024, 09:05:00 UTC – 11:30:00 UTC"],
+    ["de", "dt-medium-full", "sameMinute", "15.5.2024, 10:00:05 UTC – 10:00:40 UTC"],
     ["ak", "default", "sameDayPm", "15, Kɔtɔnimma, 2024"],
     ["ak", "d-full", "sameDayAm", "Wuk, 15, Kɔtɔnimma, 2024"],
     ["ak", "d-long", "sameDayAmPm", "15, Kɔtɔnimma, 2024"],
@@ -1881,7 +1902,7 @@ describe("Date packs", () => {
     const loaders = rangeLoaders;
     const tags = Object.keys(loaders);
 
-    expect(tags).toHaveLength(289);
+    expect(tags).toHaveLength(290);
 
     const packs = await Promise.all(
       tags.map(async (tag) => [tag, (await loaders[tag]!()).default.range])
@@ -1890,13 +1911,14 @@ describe("Date packs", () => {
     const wrong = (packs as [string, Record<string, string>][]).flatMap(([tag, range]) =>
       Object.entries(range)
         // NOTE: The patterns are for a format (`.Ms`, `y1M3d1`), by where the dates differ, the
-        // others are the names of a field (`5`: months), `n` (digits), `c` (calendar) and a day
+        // others are the names of a field (`5`: months), `n` (digits), `c` (calendar), `cl` (the locale the
+        // calendar is CLDR's of) and a day
         // period's per format (`P.s`).
         .filter(
           ([key, value]) =>
             typeof value !== "string" ||
             // cspell:disable-next-line
-            !/^(\.[FLMS]?[slmf]?[hH]?(@\w+)?|([EGyMBdhHjmsfz][1-5]?)+(@\w+)?|[0-9A-Z][.\w]*|[nctx])$/.test(
+            !/^(\.[FLMS]?[slmf]?[hH]?(@\w+)?|([EGyMBdhHjmsfz][1-5]?)+(@\w+)?|[0-9A-Z][.\w]*|cl|[nctx])$/.test(
               key
             ) ||
             // NOTE: A format's patterns are up to seven between `|`, `~` is the one before it.
@@ -2256,15 +2278,17 @@ describe("Date packs", () => {
       expect(own("en", "sameDayAm", options, range)).toBe(own("en", "sameDayAm", options));
   });
 
-  it("should write nothing for a day period of a format without one, and keep at most a thousand formatters", () => {
+  it("should leave a format without a day period to the engine, and keep at most a thousand formatters", () => {
     expect(
-      own(
-        "en",
-        "sameDayAm",
-        { hour: "numeric", minute: "2-digit", hourCycle: "h23" },
-        { H1m2: "||||J P" }
+      spaces(
+        own(
+          "en",
+          "sameDayAm",
+          { hour: "numeric", minute: "2-digit", hourCycle: "h23" },
+          { H1m2: "||||J P" }
+        )
       )
-    ).toBe("9 ");
+    ).toBe("09:05 – 11:30");
 
     const named = Intl.supportedValuesOf("timeZone");
     const texts = named.map((timeZone) =>
@@ -4732,7 +4756,16 @@ describe.runIf(isNode && Number(globalThis.process?.versions?.["cldr"]) >= 48)(
             const asked = new Intl.DateTimeFormat(name, { ...choice, timeZone: "UTC" });
 
             for (const end of [evening, later]) {
-              const got = pack.write.range(asked, morning, end, patterns, choice, choice, tag);
+              const got = pack.write.range(
+                asked,
+                morning,
+                end,
+                patterns,
+                choice,
+                choice,
+                tag,
+                false
+              );
 
               if (got !== asked.formatRange(morning, end))
                 wrong.push(`${tag} for ${region}: ${got}`);
@@ -5216,4 +5249,30 @@ describe("intervals of plain dates and date-times (#619)", () => {
       from.toZonedDateTime("Europe/Paris").toString()
     );
   });
+});
+
+// NOTE: WebKit and Firefox have no day period for a Kurdish time, nor WebKit of Linux for a Chinese
+// one of Malaysia: a 12-hour text without one is the same in the morning and the evening.
+describe("date pack day periods of a range", () => {
+  for (const [tag, before, after] of [
+    ["ku-Latn-IQ", "BN", "PN"],
+    ["zh-Hans-MY", "上午", "下午"],
+  ] as [string, string, string][])
+    it.runIf(Intl.DateTimeFormat.supportedLocalesOf(tag).length)(
+      `should write whether every hour is before noon with the ${tag} pack`,
+      async () => {
+        const { default: pack } = await rangeLoaders[tag]!();
+        const factory = yuga.locale(tag, [pack]);
+
+        for (const timeStyle of ["short", "medium", "long", "full"] as const)
+          for (let at = 0; at < 24; at++) {
+            const start = factory.utc(Date.UTC(2024, 4, 5, at, 10));
+            const ranged = factory
+              .interval(start, start.add(1, "minute"))
+              .formatRange({ timeStyle });
+
+            expect(ranged, `${timeStyle} ${at}h`).toContain(at < 12 ? before : after);
+          }
+      }
+    );
 });

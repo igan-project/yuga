@@ -29,7 +29,8 @@ const numbers: {
  * `8` the long one alone (`cccc`, the nominative of a weekday), `9` and `0` the short and long
  * names of a month alone (`LLL`, `LLLL`). An era (`G`), a day period (`P`, `at night` or `pm`), a
  * time zone name (`Z`) and fractional seconds (`F`) are the format's own: the ones of its options,
- * as is `M`, a month no name above writes (Greek's short one with an era and a year). `B` is the
+ * as is `M`, a month no name above writes (Greek's short one with an era and a year). `V` is the
+ * short name of a time zone (a range of CLDR writes it where one date has the long one). `B` is the
  * day period by the hour (`in the morning`) where the format's own is another one.
  */
 const names: {
@@ -49,6 +50,7 @@ const names: {
   Q: ["dayPeriod"],
   M: ["month"],
   Z: ["timeZoneName"],
+  V: ["timeZoneName", { timeZoneName: "short" }],
   F: ["fractionalSecond"],
 };
 
@@ -124,7 +126,7 @@ const text = (
   token: string,
   date: number
 ): string => {
-  // NOTE: The pack's numbering system and calendar are the locale's own, an option's is the one asked.
+  // NOTE: The pack's numbering system is the locale's own, an option's is the one asked.
   const system = (!options?.numberingSystem && patterns["n"]) || resolved.numberingSystem;
   const calendar = (!options?.calendar && patterns["c"]) || resolved.calendar;
   const [field, digits, hours] = numbers[token] ?? [];
@@ -314,16 +316,23 @@ export const writePattern = (
       // one day period after both hours (`12–3 B`) is the end's.
       late ||= seen.has(field);
 
-      const own = text(format, resolved, patterns, options, char, late ? end : start);
+      const date = late ? end : start;
+      let token = char;
+      let own = text(format, resolved, patterns, options, token, date);
 
-      // NOTE: An era the formatter of the request doesn't write for one date (WebKit's Hebrew one in
-      // French): the engine's whole text, not one without it.
-      if (!own && char === "G") return undefined;
+      // NOTE: An engine without a day period for a locale it counts 24 hours in (WebKit's
+      // `ku-Latn-IQ`): the pack's name for AM or PM (`Q`).
+      if (!own && token === "P" && !options?.dayPeriod && patterns["Q"])
+        own = text(format, resolved, patterns, options, (token = "Q"), date);
+
+      // NOTE: An era or a day period the engine doesn't write (WebKit's Hebrew era in French): its
+      // whole text, a 12-hour one without AM or PM is another time's.
+      if (!own && (field === "era" || field === "dayPeriod")) return undefined;
 
       // NOTE: A field's second place is the end's. The pack's names are the engine's text and
       // CLDR's (`AM>a. m.|PM>p. m.`), a format's own (`P.s`) first.
       written +=
-        (patterns[`${char}${style}`] ?? patterns[char])
+        (patterns[`${token}${style}`] ?? patterns[token])
           ?.split("|")
           .find((pair) => pair.startsWith(`${own}>`))
           ?.slice(own.length + 1) ?? own;
