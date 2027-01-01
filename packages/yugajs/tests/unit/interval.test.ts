@@ -1911,13 +1911,14 @@ describe("Date packs", () => {
     const wrong = (packs as [string, Record<string, string>][]).flatMap(([tag, range]) =>
       Object.entries(range)
         // NOTE: The patterns are for a format (`.Ms`, `y1M3d1`), by where the dates differ, the
-        // others are the names of a field (`5`: months), `n` (digits), `c` (calendar) and a day
+        // others are the names of a field (`5`: months), `n` (digits), `c` (calendar), `cl` (the locale the
+        // calendar is CLDR's of) and a day
         // period's per format (`P.s`).
         .filter(
           ([key, value]) =>
             typeof value !== "string" ||
             // cspell:disable-next-line
-            !/^(\.[FLMS]?[slmf]?[hH]?(@\w+)?|([EGyMBdhHjmsfz][1-5]?)+(@\w+)?|[0-9A-Z][.\w]*|[nctx])$/.test(
+            !/^(\.[FLMS]?[slmf]?[hH]?(@\w+)?|([EGyMBdhHjmsfz][1-5]?)+(@\w+)?|[0-9A-Z][.\w]*|cl|[nctx])$/.test(
               key
             ) ||
             // NOTE: A format's patterns are up to seven between `|`, `~` is the one before it.
@@ -4753,7 +4754,7 @@ describe.runIf(isNode && Number(globalThis.process?.versions?.["cldr"]) >= 48)(
             const asked = new Intl.DateTimeFormat(name, { ...choice, timeZone: "UTC" });
 
             for (const end of [evening, later]) {
-              const got = pack.write.range(asked, morning, end, patterns, choice, choice, tag);
+              const got = pack.write.range(asked, morning, end, patterns, choice, choice, tag, false);
 
               if (got !== asked.formatRange(morning, end))
                 wrong.push(`${tag} for ${region}: ${got}`);

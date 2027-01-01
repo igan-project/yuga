@@ -161,7 +161,8 @@ declare module "yugajs" {
         patterns: RangeRules,
         options: Intl.DateTimeFormatOptions | undefined,
         used: Intl.DateTimeFormatOptions | undefined,
-        tag: string | undefined
+        tag: string | undefined,
+        chronology: boolean
       ): string;
       date(
         date: Yuga,
@@ -170,6 +171,7 @@ declare module "yugajs" {
         patterns: RangeRules | undefined,
         tags: string[],
         tag: string | undefined,
+        intl: (locales: string) => Intl.LocalesArgument,
         rules: RangeRules | undefined
       ): string | undefined;
     }

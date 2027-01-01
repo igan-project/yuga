@@ -1337,7 +1337,8 @@ class Interval {
               // engine without its data takes a parent (Linux's WebKit writes `kk-Arab` as `kk`).
               locale.tag && locale.tag.toLowerCase() !== this.start.$l.replace(/-[ux]-.*/, "")
                 ? intlName(locale.tag)
-                : undefined
+                : undefined,
+              this.start.$k !== "iso8601"
             )
           : format.formatRange(start, end),
         this.start.$l

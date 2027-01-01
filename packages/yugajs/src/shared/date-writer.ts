@@ -124,6 +124,40 @@ const spaced = (format: Intl.DateTimeFormat, start: number, text: string): strin
  */
 const named = /-u(-\w+)*-ca-/i;
 
+const cldrTags = new Map<string, string | null>();
+
+/**
+ * Which calendar a text has: the one chosen (by the locale's `-u-ca-`, or `chosen`: the options,
+ * the date or its chronology), else the locale's own. An engine's default may be another one than
+ * CLDR's (Safari's `ar-SA` is Islamic): the pack of that locale (`cl`) names CLDR's (`c`), and this
+ * is the tag that asks `Intl` for it. `undefined` where the locale's own is the one to write.
+ */
+const cldrTag = (
+  locale: string,
+  chosen: unknown,
+  patterns: yuga.RangeRules | undefined
+): string | undefined => {
+  const calendar = patterns?.["c"];
+  const own = patterns?.["cl"];
+
+  if (!calendar || !own || chosen || named.test(locale)) return undefined;
+  // NOTE: perf, decided once for a locale, `maximize` and a formatter take a few µs each.
+  const key = `${locale} ${calendar} ${own}`;
+  let tag = cldrTags.get(key);
+
+  if (tag === undefined) {
+    tag =
+      likely(locale).baseName === likely(own).baseName &&
+      new Intl.DateTimeFormat(locale).resolvedOptions().calendar !== calendar
+        ? String(new Intl.Locale(locale, { calendar }))
+        : null;
+    if (cldrTags.size > 999) cldrTags.clear();
+    cldrTags.set(key, tag);
+  }
+
+  return tag ?? undefined;
+};
+
 /**
  * The text of a range: the one a date pack's pattern writes for the format and the dates, CLDR's in
  * every engine, else the engine's own with CLDR's thin spaces around the dash (the pack's `t`). The
@@ -137,7 +171,8 @@ const range = (
   patterns: yuga.RangeRules,
   options: Intl.DateTimeFormatOptions | undefined,
   used: Intl.DateTimeFormatOptions | undefined,
-  tag: string | undefined
+  tag: string | undefined,
+  chronology: boolean
 ): string => {
   // NOTE: perf, read once, `resolvedOptions` makes an object.
   const resolved = rangeResolved.get(format) ?? format.resolvedOptions();
@@ -168,29 +203,36 @@ const range = (
       return format.formatRange(start, end);
   }
 
+  const chosen = chronology || named.test(locale) || !!used?.calendar;
+  const cldr = cldrTag(locale, chosen, patterns);
+  // NOTE: What writes the engine's own text, in CLDR's calendar (see `cldrTag`).
+  const engine = cldr
+    ? cached(
+        `range ${cldr} ${resolved.timeZone} ${JSON.stringify(used)}`,
+        () =>
+          new Intl.DateTimeFormat(cldr, {
+            ...(used ?? { dateStyle: "medium" }),
+            timeZone: resolved.timeZone,
+          })
+      )
+    : format;
+
   // NOTE: One date written for the two has the day period of the width asked for, the patterns the
   // abbreviated one of a range.
   if (used?.dayPeriod) {
-    const one = format.format(start);
+    const one = engine.format(start);
 
-    if (format.formatRange(start, end) === one) return one;
+    if (engine.formatRange(start, end) === one) return one;
   }
 
-  let text = cycled ? undefined : patternText(format, start, end, patterns, options);
+  // NOTE: The numbers of a pattern are in the pack's `c`: none for another calendar that was chosen,
+  // an option's the patterns take themselves.
+  const other =
+    chosen && !used?.calendar && !!patterns["c"] && resolved.calendar !== patterns["c"];
+  let text = cycled || other ? undefined : patternText(format, start, end, patterns, options);
 
   if (text === undefined) {
-    // NOTE: CLDR's calendar where the engine's default is another one (Safari's `ar-SA`, Islamic),
-    // one the app names stays.
-    const cldr = patterns["c"];
-
-    text = (
-      cldr && cldr !== resolved.calendar && !used?.calendar && !named.test(locale)
-        ? new Intl.DateTimeFormat(String(new Intl.Locale(locale, { calendar: cldr })), {
-            ...used,
-            timeZone: resolved.timeZone,
-          })
-        : format
-    ).formatRange(start, end);
+    text = engine.formatRange(start, end);
 
     let own = resolvedOf.get(format);
     const t = patterns["t"];
@@ -213,11 +255,9 @@ const range = (
     // short one in many locales: the engine's spaces.
     if (
       used?.month !== "narrow" &&
-      own.thin(() =>
-        difference(timeZone, (!used?.calendar && patterns["c"]) || calendar, start, end)
-      )
+      own.thin(() => difference(timeZone, (!chosen && patterns["c"]) || calendar, start, end))
     )
-      text = spaced(format, start, text);
+      text = spaced(engine, start, text);
   }
 
   return text;
@@ -337,9 +377,8 @@ const dateText = (
 };
 
 /**
- * `dateText` in CLDR's calendar (the pack's `c`) where the engine's default is another one and
- * neither the locale, the options nor the date names one: the engine's text of it where the pack
- * has no pattern.
+ * `dateText` in CLDR's calendar where `cldrTag` has it: the engine's text of it where the pack has
+ * no pattern.
  */
 const calendared = (
   date: yuga.Yuga,
@@ -347,27 +386,40 @@ const calendared = (
   options: Intl.DateTimeFormatOptions | undefined,
   patterns: yuga.RangeRules | undefined,
   tags: string[],
-  tag: string | undefined,
+  packTag: string | undefined,
+  intl: (locales: string) => Intl.LocalesArgument,
   rules: yuga.RangeRules | undefined
 ): string | undefined => {
-  const calendar = rules?.["c"];
+  // NOTE: The locale its patterns are of, as `Intl` is asked for it. The one asked for when the
+  // instance's is the pack's own, under an extension or a private use name too: an engine without
+  // its data is asked for a parent.
+  const tag =
+    packTag &&
+    String(
+      intl(
+        packTag.toLowerCase() !== tags[0]!.replace(/-[ux]-.*/, "")
+          ? packTag
+          : String(locales).replace(/-[ux]-.*/i, "")
+      )
+    );
   const x = rules?.["x"];
 
   try {
-    if (
-      calendar &&
-      !options?.calendar &&
-      typeof locales === "string" &&
-      !named.test(locales) &&
-      date.isValid() &&
-      date.toTemporal().calendarId === "iso8601" &&
-      new Intl.DateTimeFormat(locales).resolvedOptions().calendar !== calendar
-    ) {
-      const own = (name: string): string => String(new Intl.Locale(name, { calendar }));
-      const asked = own(locales);
+    const asked =
+      rules?.["c"] && typeof locales === "string" && date.isValid()
+        ? cldrTag(
+            locales,
+            options?.calendar || date.toTemporal().calendarId !== "iso8601",
+            rules
+          )
+        : undefined;
+
+    if (asked) {
+      const calendar = rules!["c"]!;
+      const own = String(new Intl.Locale(tag ?? <string>locales, { calendar }));
 
       return (
-        dateText(date, asked, options, patterns, tags, own(tag ?? locales), x) ??
+        dateText(date, asked, options, patterns, tags, own, x) ??
         date.toTemporal().toLocaleString(asked, options)
       );
     }

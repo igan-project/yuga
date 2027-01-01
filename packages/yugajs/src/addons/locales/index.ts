@@ -774,16 +774,8 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
           options,
           pack.date,
           [$l, name],
-          // NOTE: The locale its patterns are of, as `Intl` is asked for it. The one asked for when
-          // the instance's is the pack's own: an engine without its data is asked for a parent.
-          pack.tag &&
-            String(
-              intlLocales(
-                pack.tag.toLowerCase() !== $l.replace(/-[ux]-.*/, "")
-                  ? pack.tag
-                  : String(tag).replace(/-[ux]-.*/i, "")
-              )
-            ),
+          pack.tag,
+          intlLocales,
           pack.range
         ) ??
           dateText(this, tag, options) ??
