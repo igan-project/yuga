@@ -1,12 +1,12 @@
 {
   "index": 7000,
-  "addons/advanced-format": 610,
+  "addons/advanced-format": 650,
   "addons/augment": 640,
   "addons/bounds": 1400,
   "addons/buddhist-era": 220,
   "addons/business-days": 2600,
   "addons/calendar": 2150,
-  "addons/chronology": 6000,
+  "addons/chronology": 6050,
   "addons/conversions": 300,
   "addons/custom-chronology": 2350,
   "addons/custom-parse-format": 2400,
@@ -35,8 +35,8 @@
   "addons/plain": 3550,
   "addons/pre-parse-post-format": 190,
   "addons/precise-diff": 2150,
-  "addons/recurrence": 24050,
-  "addons/recurrence-conflicts": 5500,
+  "addons/recurrence": 25050,
+  "addons/recurrence-conflicts": 5600,
   "addons/relative-time": 3500,
   "addons/rfc2822": 660,
   "addons/round": 670,
@@ -44,6 +44,6 @@
   "addons/periods": 3750,
   "addons/to-array": 130,
   "addons/to-object": 150,
-  "addons/weeks": 1400,
+  "addons/weeks": 1450,
   "addons/zone-names": 450
 }

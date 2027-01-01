@@ -18,6 +18,25 @@ setPlainInterval(installPlain);
 
 declare module "yugajs" {
   export namespace yuga {
+    export interface RecurrenceExclusions<Ids extends string = never> {
+      /**
+       * Every occurrence that starts in it, its end excluded.
+       */
+      interval: "interval" extends Ids
+        ? | yugaType.Interval<Ids>
+          | yugaType.Interval
+          | yugaType.Interval.Invalid
+          | ("plain" extends Ids
+              ? | yugaType.PlainDateInterval<Ids>
+                | yugaType.PlainDateTimeInterval<Ids>
+                | yugaType.PlainDateInterval
+                | yugaType.PlainDateTimeInterval
+                | yugaType.PlainDateInterval.Invalid
+                | yugaType.PlainDateTimeInterval.Invalid
+              : never)
+        : never;
+    }
+
     /**
      * An interval from two of its start, end and duration (see `yuga.interval`).
      */
