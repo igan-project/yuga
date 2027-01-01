@@ -1262,6 +1262,22 @@ describe("yuga.every and rule.observe across transitions", () => {
       expect(fresh.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
     });
 
+    it("should add observe in derived factories, not in the factory before", () => {
+      for (const order of <const>[
+        ["observable", "recurrence"],
+        ["recurrence", "observable"],
+      ]) {
+        const first = load(order[0]);
+        const both = load(...order).tz.default("Asia/Tokyo");
+
+        expect(both.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
+
+        if (order[0] === "recurrence") {
+          expect(first.recurrence("FREQ=DAILY")).not.toHaveProperty("observe");
+        }
+      }
+    });
+
     it("should work without recurrence, and leave rules to it", () => {
       const fresh = load("observable");
 

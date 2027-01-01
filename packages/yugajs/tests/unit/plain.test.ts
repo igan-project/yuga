@@ -2046,7 +2046,7 @@ describe.each([
   ["duration", duration, "2024-05-12"],
 ] as const)("plain values with the %s addon", (name, addon, expected) => {
   const text = (factory: yugaType.Factory<"plain">) => {
-    const date = <yugaType.PlainDate<"relativeTime" | "localizedFormat" | "duration">>(
+    const date = <yugaType.PlainDate<"relativeTime" | "localizedFormat" | "duration" | "format">>(
       factory.plainDate("2024-05-10")
     );
 

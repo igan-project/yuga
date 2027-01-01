@@ -9,6 +9,7 @@ import { zoneNames } from "yugajs/addons/zone-names";
 import { format } from "yugajs/addons/format";
 import { type Calendar, calendarOf } from "./calendar.js";
 import { getRuleIntervals } from "../../shared/rule-intervals.js";
+import { getRuleObserve } from "../../shared/rule-observe.js";
 import { dateOf, dayNumber, mod } from "./days.js";
 import { pad } from "../../text.js";
 import { weekdayOf } from "../../shared/weekday.js";
@@ -1359,6 +1360,13 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>({
       const { $p } = <typeof factory.recurrence & { $p: object }>factory.recurrence;
 
       getRuleIntervals()?.($p, factory);
+    },
+    // NOTE: And their `observe()` the observable addon's, see `shared/rule-observe.ts`.
+    observable({ yuga: factory }) {
+      const { $p } = <typeof factory.recurrence & { $p: { observe?: Function } }>factory.recurrence;
+      const observe = getRuleObserve();
+
+      if (observe) $p.observe ??= observe;
     },
   },
   install({ Class: Yuga, yuga: factory }) {

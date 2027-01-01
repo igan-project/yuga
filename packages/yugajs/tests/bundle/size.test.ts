@@ -320,6 +320,7 @@ describe("Code for two addons", () => {
   it.each([
     { pair: "calendars of a rule", app: "recurrence", other: "chronology", mark: /\b2400\b/ },
     { pair: "intervals of a rule", app: "interval", other: "recurrence", mark: /\.intervals\s*=/ },
+    { pair: "observe of a rule", app: "observable", other: "recurrence", mark: /\$ms\b/ },
     { pair: "relative time of a plain date", app: "plain", other: "relativeTime", mark: /864e8/ },
     {
       pair: "localized formats of a plain date",

@@ -9,6 +9,7 @@ import {
   type Stop,
   type Subscriber,
 } from "./observe.js";
+import { setRuleObserve } from "../../shared/rule-observe.js";
 
 // NOTE: The declaration RxJS and `symbol-observable` ship, type-only and compatible with theirs: it
 // makes `Symbol.observable` a known key without a project having either installed.
@@ -652,14 +653,8 @@ function self(this: yugaType.Yuga) {
   return this;
 }
 
-/**
- * Gives the `Recurrence` prototype `observe`, taken from a rule `make` creates.
- */
-const wire = (make: (input: string) => object) => {
-  // NOTE: The type of the rules' `observe` (`yugaType.Recurrence`) is bound to the addons installed,
-  // not to this implementation (`typeof observe`), so the prototype is typed by the implementation.
-  (<{ observe?: typeof observe }>Object.getPrototypeOf(make("FREQ=DAILY"))).observe ??= observe;
-};
+// NOTE: Read by the recurrence addon when a factory has both.
+setRuleObserve(observe);
 
 /**
  * Time as observable sources: `yuga.every(unit)`, and `rule.observe()` when the recurrence addon is
@@ -675,11 +670,8 @@ const wire = (make: (input: string) => object) => {
  * NOTE: The prototype's methods are not patched, so an instance nobody subscribed to costs nothing.
  * Subscribing wraps the methods on that instance only.
  *
- * NOTE: Recurrence is wired from this side, without it knowing: if `yuga.recurrence` exists the
- * `Recurrence` prototype gets `observe` right away, otherwise the assignment of `yuga.recurrence`
- * is waited for (`yuga.recurrence` isn't there until the recurrence addon is). The prototype is the
- * factory's own (every factory has its own `Recurrence`), so a factory with observable has
- * `observe` on its rules and one without it doesn't.
+ * NOTE: The recurrence addon gives its rules `observe`, on the factory's own `Recurrence`
+ * prototype, so a factory with both has it and one without observable doesn't.
  */
 // NOTE: The ids of a factory with the addon: its own, and `bounds` that it installs.
 type Id = "observable" | "bounds";
@@ -753,22 +745,5 @@ export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>({
 
       return source;
     };
-
-    const target = <Partial<Pick<yugaType.Factory<"recurrence">, "recurrence">>>yuga;
-
-    if (target.recurrence) wire(target.recurrence);
-    else
-      Object.defineProperty(yuga, "recurrence", {
-        configurable: true,
-        set(value: (input: string) => object) {
-          Object.defineProperty(yuga, "recurrence", {
-            configurable: true,
-            enumerable: true,
-            value,
-            writable: true,
-          });
-          wire(value);
-        },
-      });
   },
 });
