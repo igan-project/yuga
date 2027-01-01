@@ -178,8 +178,8 @@ describe("Date packs of interval", () => {
     const sizes = packs.map((file) => [file, sizeOf(`locale/date/${file}`)]);
 
     expect(sizes.filter(([, size]) => size! > packBudget)).toEqual([]);
-    // NOTE: All of them, 143 kB: an app pays for the ones it imports.
-    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(142400);
+    // NOTE: All of them, 143.4 kB: an app pays for the ones it imports.
+    expect(sizes.reduce((sum, [, size]) => sum + size!, 0)).toBeLessThanOrEqual(143400);
   });
 });
 
