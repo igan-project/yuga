@@ -21,7 +21,7 @@ import {
   type Writable,
 } from "./internal.js";
 import { valueOfAdd } from "./manipulate.js";
-import { coreMethods, defined, onFactory } from "./methods.js";
+import { coreMethods, onFactory } from "./methods.js";
 import { isoYear, nanoDigits, offsetString, pad } from "./text.js";
 import { createUtils, defaultZone, reasonOf, type Settings } from "./utils.js";
 
@@ -1048,8 +1048,14 @@ const make = (
 
     for (const [addon, config] of installs) {
       // NOTE: `never` is what every addon's own config type accepts (see `AnyAddon`).
-      addon(<never>config, Child, child);
+      addon.install(<never>{ Class: Child, yuga: child, config });
     }
+
+    // NOTE: A part of `when` runs after every addon is installed, so the order doesn't matter.
+    for (const [addon, config] of installs)
+      for (const id in addon.when)
+        if (installs.some(([other]) => other.id === id))
+          addon.when[id]!(<never>{ Class: Child, yuga: child, config });
 
     // NOTE: Only `augment` sets it.
     onFactory.f?.(Child);
@@ -1134,7 +1140,8 @@ const make = (
 
       try {
         // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-        if (process.env.NODE_ENV !== "production") misplaced = typeof addon !== "function";
+        if (process.env.NODE_ENV !== "production")
+          misplaced = !(<{ install?: unknown }>(<unknown>addon))?.install;
       } catch {}
 
       if (misplaced)
@@ -1166,7 +1173,7 @@ const make = (
       const at = installs.findIndex(([installed]) => installed === addon);
 
       if (at < 0) {
-        for (const dependency of addon.dependencies ?? [])
+        for (const dependency of addon.requires ?? [])
           add(<Addon<never>>dependency, undefined, true);
         installs.push([addon, config]);
         changed = true;
@@ -1192,24 +1199,21 @@ const make = (
 
     // NOTE: perf, a repeated call is one lookup.
     if (args.length === 1) {
-      const cached = made?.get(<object>only);
+      const cached = made?.get(<object>(<unknown>only));
 
       if (cached) return cached;
     }
 
-    if (args.length === 1 && typeof only === "function" && !classes.has(only)) {
+    if (args.length === 1 && (<{ install?: unknown }>only)?.install) {
       const factory = slow(args);
 
-      (made ??= new WeakMap()).set(only, factory);
+      (made ??= new WeakMap()).set(<object>(<unknown>only), factory);
 
       return factory;
     }
 
     // NOTE: `a.with(b, c)` is `a.with(b).with(c)`, through the cache.
-    if (
-      args.length > 1 &&
-      args.every((entry) => typeof entry === "function" && !classes.has(entry))
-    )
+    if (args.length > 1 && args.every((entry) => (<{ install?: unknown }>entry).install))
       return args.reduce<yuga.Factory>((factory, entry) => factory.with(<never>entry), yuga);
 
     return slow(args);
@@ -2135,7 +2139,7 @@ declare namespace yuga {
     | readonly [addon: AnyAddon]
     | { readonly 0: AnyAddon; readonly length: 2 };
 
-  type ConfigOf<A> = A extends (config: infer C, ...rest: never[]) => void ? C : never;
+  type ConfigOf<A> = A extends { install(context: { config: infer C }): void } ? C : never;
 
   type KeysOf<T> = T extends T ? keyof T : never;
 
@@ -2417,62 +2421,39 @@ declare namespace yuga {
 }
 
 /**
+ * The definition `defineAddon` takes.
+ */
+interface AddonDefinition<TConfig, Own extends string, Required extends string> {
+  /**
+   * The name other addons ask for in their `when`, a key of `yuga.AddonKinds`.
+   */
+  id?: Own;
+  requires?: readonly Addon<never, Own | Required>[];
+  install(context: yuga.Context<TConfig, Own | Required>): void;
+  when?: {
+    [Partner in keyof yuga.AddonKinds<string>]?: (
+      context: yuga.Context<TConfig, Own | Required | Partner>
+    ) => void;
+  };
+}
+
+/**
  * The calls of `defineAddon`.
  */
 interface DefineAddon {
-  <TConfig, Ids extends string = never>(
-    addon: (config: TConfig, Class: yuga.YugaClass<Ids>, factory: yuga.Factory<Ids>) => void,
-    dependencies?: readonly Addon<never, Ids>[]
-  ): Addon<TConfig, Ids>;
-  // Only a config type given: TypeScript infers no ids from the dependencies then, so any are
-  // taken and the factory's type gets none of them.
-  <TConfig>(
-    addon: (config: TConfig, Class: yuga.YugaClass, factory: yuga.Factory) => void,
-    dependencies: readonly Addon<never, string>[]
-  ): Addon<TConfig>;
+  <TConfig = undefined, Own extends string = never, Required extends string = never>(
+    definition: AddonDefinition<TConfig, Own, Required>
+  ): Addon<TConfig, Own | Required>;
+  // Only a config type given: TypeScript infers no ids then, any addons can be required and the
+  // factory's type gets none of them.
+  <TConfig>(definition: AddonDefinition<TConfig, string, string>): Addon<TConfig>;
 }
 
-const addAddon = <TConfig, Ids extends string>(
-  addon: (config: TConfig, Class: yuga.YugaClass<Ids>, factory: yuga.Factory<Ids>) => void,
-  dependencies?: readonly Addon<never, string>[]
-): Addon<TConfig, Ids> => {
-  defined.add(addon);
-
-  return <Addon<TConfig, Ids>>(dependencies ? Object.assign(addon, { dependencies }) : addon);
-};
-
 /**
- * Makes an addon (installed with `yuga.with`). It returns the addon as it is, the call types its
- * arguments and lists the addons it needs (the brand of the `Addon` type exists in types only).
- *
- * The addon runs once for each factory that has it, with its config, the factory's class and the
- * factory: add methods to `Class.prototype`, functions to the factory, and hooks through
- * `factory.$`.
- *
- * Instances don't expose their internals in types (the fields `$e $n $z $l $k $T`, `$v`). An addon
- * that reads them adds `import type {} from "yugajs/declarations/internal"`, which types them on
- * `yuga.Yuga` again (types only, nothing at runtime). It is a global augmentation, so an addon
- * whose published d.ts mentions internal members makes its consumers import it too.
- *
- * To wrap a method that exists (core's, or another addon's installed before this one), get it from
- * `factory.$.previous(name)`. It returns a holder, `{ f }`: call `f` in the wrapper rather than
- * copying it when the addon is installed. It is core's method as it was before `yuga.augment`
- * (which changes the outermost method of a factory's class, the one the addon installs, once).
- *
- * ```ts
- * import { defineAddon, type yuga } from "yugajs";
- *
- * // A `toString` that is the ISO string.
- * export const isoToString = defineAddon<undefined>((_, { prototype }, { $ }) => {
- *   const previous = $.previous("toString");
- *
- *   prototype.toString = function (this: yuga.Yuga): string {
- *     return this.isValid() ? this.toISOString() : previous.f!.call(this);
- *   };
- * });
- * ```
+ * Makes an addon (installed with `yuga.with`). It returns the definition as it is, the call types
+ * it.
  */
-export const defineAddon: DefineAddon = <DefineAddon>addAddon;
+export const defineAddon: DefineAddon = <DefineAddon>((definition: unknown) => definition);
 
 export type Addon<TConfig, Ids extends string = never> = yuga.Addon<TConfig, Ids>;
 

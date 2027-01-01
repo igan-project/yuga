@@ -34,8 +34,9 @@ const monthStart = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
  * NOTE: Another calendar's day of the year comes from `yuga.$.calendar.dayOfYear`, read when it's
  * called, so `yugajs/addons/chronology` can be installed before or after.
  */
-export const dayOfYear: Addon<undefined, "dayOfYear"> = defineAddon<undefined, "dayOfYear">(
-  (_, Class, { $ }) => {
+export const dayOfYear: Addon<undefined, "dayOfYear"> = defineAddon<undefined, "dayOfYear">({
+  id: "dayOfYear",
+  install({ Class, yuga: { $ } }) {
     settingsOf($)["dayOfYear"] = dayOfYearSetting;
 
     Object.defineProperty(Class.prototype, "dayOfYear", {
@@ -51,5 +52,5 @@ export const dayOfYear: Addon<undefined, "dayOfYear"> = defineAddon<undefined, "
         );
       },
     });
-  }
-);
+  },
+});

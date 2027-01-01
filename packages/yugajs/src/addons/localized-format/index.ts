@@ -75,8 +75,10 @@ type Id = "localizedFormat" | "format" | "locales";
  * yuga("2024-05-15T10:20").or(null)?.format("LLL"); // "May 15, 2024 10:20 AM"
  * ```
  */
-export const localizedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, __, { $ }) => {
+export const localizedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "localizedFormat",
+  requires: [formatAddon],
+  install({ yuga: { $ } }) {
     ["LT", "LTS", "L", "LL", "LLL", "LLLL", "l", "ll", "lll", "llll"].forEach((token) =>
       $.formatToken(token, (instance, locale, format) => {
         // NOTE: A plain date's, see `PlainMarks`.
@@ -117,5 +119,4 @@ export const localizedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return result;
     });
   },
-  [formatAddon]
-);
+});

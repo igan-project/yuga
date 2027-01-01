@@ -221,8 +221,10 @@ interface Recurrence extends Rule {
  *
  * NOTE: Installs the `recurrence` addon (`yugajs/addons/recurrence`).
  */
-export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (__, ___, factory) => {
+export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "recurrenceConflicts",
+  requires: [recurrenceAddon],
+  install({ yuga: factory }) {
     const { offsetWindow } = factory.$;
     const engine = <typeof factory.recurrence & { $p: Recurrence; $e: Engine }>factory.recurrence;
     const [RuleClass, stream, endless, dateIn, readCut, clearCut, tools] = engine.$e;
@@ -1752,5 +1754,4 @@ export const recurrenceConflicts: Addon<undefined, Id> = defineAddon<undefined, 
     Object.assign(engine.$p, { conflicts });
     Object.assign(factory.recurrence, { conflicts: pairsOf });
   },
-  [recurrenceAddon]
-);
+});

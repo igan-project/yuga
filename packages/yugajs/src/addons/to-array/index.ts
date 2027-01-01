@@ -22,8 +22,9 @@ declare module "yugajs" {
 /**
  * Adds `toArray()`. `yugajs/addons/to-array`.
  */
-export const toArray: Addon<undefined, "toArray"> = defineAddon<undefined, "toArray">(
-  (_, Class) => {
+export const toArray: Addon<undefined, "toArray"> = defineAddon<undefined, "toArray">({
+  id: "toArray",
+  install({ Class }) {
     (<yuga.Mutable<"toArray">>Class.prototype).toArray = function (this: yuga.Yuga<"toArray">) {
       return [
         this.year,
@@ -35,5 +36,5 @@ export const toArray: Addon<undefined, "toArray"> = defineAddon<undefined, "toAr
         this.millisecond,
       ];
     };
-  }
-);
+  },
+});

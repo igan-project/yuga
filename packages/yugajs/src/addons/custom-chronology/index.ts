@@ -279,8 +279,10 @@ const firstOf = (calendar: CustomChronology, year: number) =>
  * those are refused, like any unusable registration. `Temporal` doesn't have a registered calendar:
  * `toTemporal()`, `toPlainDate()`, `toString()` and `toLocaleString()` of its dates are ISO's.
  */
-export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, Yuga, factory) => {
+export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "customChronology",
+  requires: [chronology, diff, formatAddon],
+  install({ Class: Yuga, yuga: factory }) {
     const { prototype } = Yuga;
     const { calendar: hooks, formatToken, isoWallOf, previous } = factory.$;
     const fromWall: (wall: number[], zone?: string, prefer?: Instance) => number =
@@ -696,5 +698,4 @@ export const customChronology: Addon<undefined, Id> = defineAddon<undefined, Id>
       return (float ? years + (sign * (this.$e - start + past)) / (next - start) : years) + 0;
     };
   },
-  [chronology, diff, formatAddon]
-);
+});

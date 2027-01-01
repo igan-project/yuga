@@ -106,8 +106,10 @@ type Id = "format" | "locales";
  *
  * NOTE: Installs `locales`, a format reads the names of its locale.
  */
-export const format: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, { prototype }, { $ }) => {
+export const format: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "format",
+  requires: [locales],
+  install({ Class: { prototype }, yuga: { $ } }) {
     // NOTE: A formatter with its own tokens and compiled templates for each factory.
     const { format: formatter, formatToken } = createFormat();
 
@@ -127,5 +129,4 @@ export const format: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return $.postformat?.(result, this) ?? result;
     };
   },
-  [locales]
-);
+});

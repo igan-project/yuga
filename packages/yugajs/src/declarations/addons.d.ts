@@ -26,11 +26,16 @@ declare module "yugajs" {
      * needs no import of `yugajs` but its types. `Addon<undefined>` takes no config. It runs once
      * for each factory that has it, on that factory's own class and hooks.
      */
-    export type Addon<TConfig, Ids extends string = never> = ((
-      addonConfig: TConfig,
-      yugaClass: yuga.YugaClass,
-      yugaFactory: yuga.Factory
-    ) => void) & {
+    export interface Context<TConfig, Ids extends string = never> {
+      config: TConfig;
+      Class: yuga.YugaClass<Ids>;
+      yuga: yuga.Factory<Ids>;
+    }
+
+    export type Addon<TConfig, Ids extends string = never> = {
+      readonly id?: string;
+      readonly install: (context: Context<TConfig>) => void;
+      readonly when?: { readonly [id: string]: ((context: never) => void) | undefined };
       /**
        * The brand of an addon, so a function that isn't one (the callback of `augment`) can't be
        * passed as one, and an addon can't be passed as it. It exists in types only.
@@ -45,7 +50,7 @@ declare module "yugajs" {
        * The addons this one needs, `with` installs the ones the factory lacks first, with their
        * default config.
        */
-      readonly dependencies?: readonly Addon<never, string>[];
+      readonly requires?: readonly Addon<never, string>[];
     };
   }
 }

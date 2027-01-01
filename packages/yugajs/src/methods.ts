@@ -3,7 +3,6 @@ import type { Yuga } from "./index.js";
 /**
  * The addons made by `defineAddon`, so `augment` can leave them alone.
  */
-export const defined: WeakSet<object> = new WeakSet();
 
 /**
  * The holders of the methods of core's class that addons wrap (`yuga.$.previous`). They hold core's

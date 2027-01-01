@@ -228,8 +228,10 @@ type Id = "localeData" | "format" | "locales";
  * data("2024-05-15").or(null)?.locale("fr").localeData().months(); // ["janvier", …]
  * ```
  */
-export const localeData: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, Yuga, yuga) => {
+export const localeData: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "localeData",
+  requires: [format],
+  install({ Class: Yuga, yuga }) {
     // NOTE: `longDateFormat` reads the templates of `yugajs/addons/localized-format` (install it for
     // the `LT`… format tokens).
     Yuga.prototype.localeData = function (this: yuga.Yuga): yuga.LocaleData {
@@ -305,5 +307,4 @@ export const localeData: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return <yuga.Locale>updated;
     };
   },
-  [format]
-);
+});

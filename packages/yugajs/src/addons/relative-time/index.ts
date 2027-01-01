@@ -148,8 +148,10 @@ type Id = "relativeTime" | "diff";
  * every locale (`"a minute ago"`, `"1 minute ago"` or `"minutes ago"`).
  */
 export const relativeTime: Addon<RelativeTimeConfig | undefined, "relativeTime" | "diff"> =
-  defineAddon<RelativeTimeConfig | undefined, Id>(
-    (config, Class, factory) => {
+  defineAddon<RelativeTimeConfig | undefined, Id>({
+    id: "relativeTime",
+    requires: [diff],
+    install({ config, Class, yuga: factory }) {
       configureWords(factory, config);
 
       // NOTE: Now in the instance's zone, locale and chronology, so its month difference needs no
@@ -186,5 +188,4 @@ export const relativeTime: Addon<RelativeTimeConfig | undefined, "relativeTime" 
         );
       };
     },
-    [diff]
-  );
+  });

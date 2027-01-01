@@ -435,8 +435,10 @@ type Id = "periods" | "diff" | "format" | "locales" | "setters";
  * fields are the values of its periods (with the real ISO date of the custom day at indexes 10 to
  * 12, see `yuga.$.calendar`).
  */
-export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, yugaClass, factory) => {
+export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "periods",
+  requires: [diff, formatAddon, setters],
+  install({ Class: yugaClass, yuga: factory }) {
     const { prototype } = yugaClass;
     const { calendar: hooks, formatToken, localeOf, previous: inherited } = factory.$;
     const fromWall: (wall: number[], zone?: string, prefer?: Instance) => number =
@@ -954,5 +956,4 @@ export const periods: Addon<undefined, Id> = defineAddon<undefined, Id>(
         : <WithPeriods>invalid(result);
     };
   },
-  [diff, formatAddon, setters]
-);
+});

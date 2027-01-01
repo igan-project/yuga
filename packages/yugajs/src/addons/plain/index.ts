@@ -956,8 +956,9 @@ const dateMarks: PlainDateMarks = {
 /**
  * - `yugajs/addons/plain`.
  */
-export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
-  (_, Class, factory) => {
+export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">({
+  id: "plain",
+  install({ Class, yuga: factory }) {
     const { $ } = factory;
     // NOTE: `duration` is there with its addon, and `utc`, `tz` and `isYuga` are core's.
     const dates = <yuga.Factory<"duration">>(<object>factory);
@@ -1618,13 +1619,11 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
     members["plainDate"] = (...args: Parameters<typeof read>) => new PlainDate(read(...args));
     members["plainDateTime"] = (...args: Parameters<typeof read>) =>
       new PlainDateTime(read(...args));
-
-    // NOTE: Plain intervals, when the factory has `interval` too: now, or when `interval` is
-    // installed after this (it calls `$pi`). See `shared/plain-interval.ts`.
-    const intervals = <{ interval?: object; $pi?: () => void }>(<object>factory);
-    const plainIntervals = (): void => getPlainInterval()?.(factory);
-
-    if (intervals.interval) plainIntervals();
-    else intervals.$pi = plainIntervals;
-  }
-);
+  },
+  when: {
+    // NOTE: Plain intervals, see `shared/plain-interval.ts`.
+    interval({ yuga }) {
+      getPlainInterval()?.(yuga);
+    },
+  },
+});

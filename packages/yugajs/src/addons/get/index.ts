@@ -57,25 +57,28 @@ const fieldIndexes: Record<string, number> = Object.setPrototypeOf(
  *
  * NOTE: Without it, read a field by its own property.
  */
-export const get: Addon<undefined, "get"> = defineAddon<undefined, "get">((_, { prototype }) => {
-  prototype.get = <yuga.Yuga<"get">["get"]>(
-    function (this: yuga.Yuga, uglyUnit?: yuga.Unit): string | number {
-      if (isUndefined(uglyUnit)) return this.toString();
+export const get: Addon<undefined, "get"> = defineAddon<undefined, "get">({
+  id: "get",
+  install({ Class: { prototype } }) {
+    prototype.get = <yuga.Yuga<"get">["get"]>(
+      function (this: yuga.Yuga, uglyUnit?: yuga.Unit): string | number {
+        if (isUndefined(uglyUnit)) return this.toString();
 
-      // NOTE: -1 for a spelling that isn't in the table.
-      const cached = fieldIndexes[uglyUnit] ?? -1;
+        // NOTE: -1 for a spelling that isn't in the table.
+        const cached = fieldIndexes[uglyUnit] ?? -1;
 
-      if (cached >= 0) {
-        const value = fieldsOf(this)[cached]!;
+        if (cached >= 0) {
+          const value = fieldsOf(this)[cached]!;
 
-        // NOTE: The month of the cache is from 0.
-        return cached === 1 ? value + 1 : value;
+          // NOTE: The month of the cache is from 0.
+          return cached === 1 ? value + 1 : value;
+        }
+
+        // NOTE: An unknown unit, or the field of an addon the factory lacks, is `NaN`.
+        const name = fieldOf(uglyUnit);
+
+        return (name ? (<yuga.Yuga & Partial<Record<string, number>>>this)[name] : NaN) ?? NaN;
       }
-
-      // NOTE: An unknown unit, or the field of an addon the factory lacks, is `NaN`.
-      const name = fieldOf(uglyUnit);
-
-      return (name ? (<yuga.Yuga & Partial<Record<string, number>>>this)[name] : NaN) ?? NaN;
-    }
-  );
+    );
+  },
 });

@@ -71,8 +71,10 @@ type Id = "parseZone" | "locales";
  * NOTE: There is no `instance.parseZone()`. An instance doesn't keep the string it was parsed from,
  * and keeping it on every instance to serve this one method isn't worth it.
  */
-export const parseZone: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, { create }, yuga) => {
+export const parseZone: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "parseZone",
+  requires: [locales],
+  install({ Class: { create }, yuga }) {
     const { $ } = yuga;
 
     yuga.parseZone = <typeof yuga.parseZone>(
@@ -159,5 +161,4 @@ export const parseZone: Addon<undefined, Id> = defineAddon<undefined, Id>(
       })
     );
   },
-  [locales]
-);
+});

@@ -941,8 +941,10 @@ type Id = "durationFormat" | "duration" | "locales";
  * yuga.locale(de)` gives the factory the packs of the language (and region) with the packs of other
  * addons, or import one and pass it to `yuga.define({ locales: { de: pack } })`.
  */
-export const durationFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, __, factory) => {
+export const durationFormat: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "durationFormat",
+  requires: [duration, locales],
+  install({ yuga: factory }) {
     const { duration: create } = factory;
 
     // NOTE: The factory keeps the duration packs it is given (`yuga.locale(tag, packs)`).
@@ -961,5 +963,4 @@ export const durationFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
     });
     prototype.format = <typeof prototype.format>format;
   },
-  [duration, locales]
-);
+});

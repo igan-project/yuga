@@ -32,8 +32,9 @@ declare module "yugajs" {
 /**
  * Adds `toObject()`. `yugajs/addons/to-object`.
  */
-export const toObject: Addon<undefined, "toObject"> = defineAddon<undefined, "toObject">(
-  (_, Class) => {
+export const toObject: Addon<undefined, "toObject"> = defineAddon<undefined, "toObject">({
+  id: "toObject",
+  install({ Class }) {
     (<yuga.Mutable<"toObject">>Class.prototype).toObject = function (this: yuga.Yuga<"toObject">) {
       return {
         year: this.year,
@@ -47,5 +48,5 @@ export const toObject: Addon<undefined, "toObject"> = defineAddon<undefined, "to
         nanosecond: this.nanosecond,
       };
     };
-  }
-);
+  },
+});

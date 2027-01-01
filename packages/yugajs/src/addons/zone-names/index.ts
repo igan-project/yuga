@@ -47,8 +47,9 @@ const formatters: Record<string, [short?: Intl.DateTimeFormat, long?: Intl.DateT
 /**
  * Adds `offsetName()` and `toUTCString()`. `yugajs/addons/zone-names`.
  */
-export const zoneNames: Addon<undefined, "zoneNames"> = defineAddon<undefined, "zoneNames">(
-  (_, { prototype }, { tz }) => {
+export const zoneNames: Addon<undefined, "zoneNames"> = defineAddon<undefined, "zoneNames">({
+  id: "zoneNames",
+  install({ Class: { prototype }, yuga: { tz } }) {
     const guess = <(epoch: number) => string>tz.guess;
 
     /**
@@ -89,5 +90,5 @@ export const zoneNames: Addon<undefined, "zoneNames"> = defineAddon<undefined, "
 
       return `${DAYS.slice(d! * 3, d! * 3 + 3)}, ${pad(D!)} ${MONTHS.slice(M! * 3, M! * 3 + 3)} ${year} ${pad(h!)}:${pad(m!)}:${pad(s!)} GMT`;
     };
-  }
-);
+  },
+});

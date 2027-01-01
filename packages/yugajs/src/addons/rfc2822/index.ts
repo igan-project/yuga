@@ -40,8 +40,9 @@ const uncomment = (text: string): string => {
  * `Z`, V8 ignores a wrong weekday). With it a wrong weekday or a field out of its range is invalid
  * in every engine.
  */
-export const rfc2822: Addon<undefined, "rfc2822"> = defineAddon<undefined, "rfc2822">(
-  (_, __, { $ }) => {
+export const rfc2822: Addon<undefined, "rfc2822"> = defineAddon<undefined, "rfc2822">({
+  id: "rfc2822",
+  install({ yuga: { $ } }) {
     $.rfc = (parsable) => {
       // NOTE: perf, ISO 8601 has a digit at its fourth character (the year), RFC 2822 a letter or a
       // space (or starts with a space or a comment), or a comment right after the day (an ISO 8601
@@ -105,5 +106,5 @@ export const rfc2822: Addon<undefined, "rfc2822"> = defineAddon<undefined, "rfc2
         ? NaN
         : epoch - offsetMinutes(($.offset = text)) * 6e4;
     };
-  }
-);
+  },
+});

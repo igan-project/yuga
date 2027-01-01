@@ -26,8 +26,10 @@ declare module "yugajs" {
  * - `z` the short time zone name, `zzz` the long one (always in `en-US`, the `zone-names` addon,
  *   which this installs).
  */
-export const advancedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, __, factory) => {
+export const advancedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "advancedFormat",
+  requires: [zoneNames, format],
+  install({ yuga: factory }) {
     const { $ } = factory;
 
     $.formatToken("X", ({ $e }) => Math.floor($e / 1e3));
@@ -54,5 +56,4 @@ export const advancedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
     $.formatToken("z", (instance) => (<yuga.Yuga<"zoneNames">>instance).offsetName());
     $.formatToken("zzz", (instance) => (<yuga.Yuga<"zoneNames">>instance).offsetName("long"));
   },
-  [zoneNames, format]
-);
+});

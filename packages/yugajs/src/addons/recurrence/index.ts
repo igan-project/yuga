@@ -1349,8 +1349,10 @@ const zoneAliases = new Map<string, string>();
 
 type Id = "recurrence" | "zoneNames" | "bounds" | "format" | "locales" | "setters" | "plain";
 
-const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (__, Yuga, factory) => {
+const addon: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "recurrence",
+  requires: [zoneNames, bounds, format, setters, plainDates],
+  install({ Class: Yuga, yuga: factory }) {
     // NOTE: The factory keeps the recurrence packs it is given (`yuga.locale(tag, packs)`).
     takePacks(factory, "recurrence");
 
@@ -6862,7 +6864,6 @@ const addon: Addon<undefined, Id> = defineAddon<undefined, Id>(
       factory
     )).interval?.$w?.(Recurrence.prototype, factory);
   },
-  [zoneNames, bounds, format, setters, plainDates]
-);
+});
 
 export { addon as recurrence };

@@ -180,8 +180,9 @@ const register = (Child: Class) => {
  * NOTE: Without it a factory has no `augment` and core keeps no registry of factories, install
  * addons with `with`.
  */
-export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augment">(
-  (_, Class, factory) => {
+export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augment">({
+  id: "augment",
+  install({ Class, yuga: factory }) {
     // NOTE: A factory made by `with` is a subclass of core's own class, whichever factory it is
     // installed on, and core's class holds the root factory.
     const core: Class = Object.getPrototypeOf(Class);
@@ -270,5 +271,5 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
         }
       } catch {}
     };
-  }
-);
+  },
+});

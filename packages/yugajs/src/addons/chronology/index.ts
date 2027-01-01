@@ -674,8 +674,10 @@ type Id = "chronology" | "locales" | "format";
  * `dayOfYear()` of `yugajs/addons/day-of-year` and `isLeapYear()` of `yugajs/addons/is-leap-year`
  * are the calendar's (through `yuga.$.calendar`), whichever order the addons are installed in.
  */
-export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, Yuga, factory) => {
+export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "chronology",
+  requires: [locales, formatAddon],
+  install({ Class: Yuga, yuga: factory }) {
     const prototype = <yuga.Mutable<Id>>Yuga.prototype;
     const { calendar: hooks, formatToken, isoWallOf, previous } = factory.$;
 
@@ -1506,5 +1508,4 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>(
       );
     });
   },
-  [locales, formatAddon]
-);
+});

@@ -34,8 +34,10 @@ type Id = "isBetween" | "bounds";
 /**
  * Day.js's `isBetween` plugin.
  */
-export const isBetween: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, Class, { $ }) => {
+export const isBetween: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "isBetween",
+  requires: [bounds],
+  install({ Class, yuga: { $ } }) {
     // NOTE: The same as Day.js's `isBetween`: `(` is "after / before" the bound, `[` is "same or
     // after / same or before" (so the bound itself counts). The bounds are parsed once (as epochs,
     // the way `isBefore` reads them: strings in the default time zone) and tried in both orders, the
@@ -71,5 +73,4 @@ export const isBetween: Addon<undefined, Id> = defineAddon<undefined, Id>(
       );
     };
   },
-  [bounds]
-);
+});

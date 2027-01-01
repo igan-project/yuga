@@ -43,34 +43,37 @@ const standards = new Map<string, number>();
 /**
  * Adds `isDST()`. `yugajs/addons/is-dst`.
  */
-export const isDST: Addon<undefined, "isDST"> = defineAddon<undefined, "isDST">((_, Class) => {
-  (<yuga.Mutable<"isDST">>Class.prototype).isDST = function (this: yuga.Yuga<"isDST">): boolean {
-    const { year: y, $z } = this;
-    // NOTE: The system's time zone is keyed apart (an empty id), its `timeZoneId` can be a fixed offset
-    // (`"-04:00"`) that another instance has by its own. perf, looking it up costs more than the
-    // rest of a cached call, and still less than computing the offsets of a `Date` every time.
-    const key = `${$z === undefined ? "" : $z} ${y}`;
-    let standard = standards.get(key);
+export const isDST: Addon<undefined, "isDST"> = defineAddon<undefined, "isDST">({
+  id: "isDST",
+  install({ Class }) {
+    (<yuga.Mutable<"isDST">>Class.prototype).isDST = function (this: yuga.Yuga<"isDST">): boolean {
+      const { year: y, $z } = this;
+      // NOTE: The system's time zone is keyed apart (an empty id), its `timeZoneId` can be a fixed offset
+      // (`"-04:00"`) that another instance has by its own. perf, looking it up costs more than the
+      // rest of a cached call, and still less than computing the offsets of a `Date` every time.
+      const key = `${$z === undefined ? "" : $z} ${y}`;
+      let standard = standards.get(key);
 
-    // NOTE: perf, the offsets of January and June are computed once per time zone and year, a later
-    // call is a lookup. Moment.js moves the instance itself to January and June (the same day and
-    // time), which can't be cached per year: the 15th at noon UTC gives another standard offset
-    // only in a year when the offset changed within one of those months (see `isDST`).
-    if (standard === undefined) {
-      const date = new Date(0);
-      const offsetIn = (month: number): number => {
-        // NOTE: `setUTCFullYear`, `Date.UTC` reads the years 0 to 99 as 1900 to 1999.
-        date.setUTCFullYear(y, month, 15);
+      // NOTE: perf, the offsets of January and June are computed once per time zone and year, a later
+      // call is a lookup. Moment.js moves the instance itself to January and June (the same day and
+      // time), which can't be cached per year: the 15th at noon UTC gives another standard offset
+      // only in a year when the offset changed within one of those months (see `isDST`).
+      if (standard === undefined) {
+        const date = new Date(0);
+        const offsetIn = (month: number): number => {
+          // NOTE: `setUTCFullYear`, `Date.UTC` reads the years 0 to 99 as 1900 to 1999.
+          date.setUTCFullYear(y, month, 15);
 
-        return utcOffsetOf(Class.create(date.setUTCHours(12), $z));
-      };
+          return utcOffsetOf(Class.create(date.setUTCHours(12), $z));
+        };
 
-      if (standards.size >= 1000) standards.clear();
+        if (standards.size >= 1000) standards.clear();
 
-      standards.set(key, (standard = Math.min(offsetIn(0), offsetIn(5))));
-    }
+        standards.set(key, (standard = Math.min(offsetIn(0), offsetIn(5))));
+      }
 
-    // NOTE: An invalid instance's offset and year are `NaN`, and so is its standard offset.
-    return utcOffsetOf(this) > standard;
-  };
+      // NOTE: An invalid instance's offset and year are `NaN`, and so is its standard offset.
+      return utcOffsetOf(this) > standard;
+    };
+  },
 });
