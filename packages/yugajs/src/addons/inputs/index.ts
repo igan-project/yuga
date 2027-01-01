@@ -207,7 +207,8 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
 
     // NOTE: A plain object of another realm (`vm`, an iframe) has that realm's `Object`, one without
     // a prototype has no constructor (nor has `null`, which the handlers leave as it was). Another
-    // realm's `Temporal.Duration` is known by its tag: read as a number, as any other object, it throws.
+    // realm's `Temporal.Duration` is known by its tag (a value, no getter of a class runs): read as a
+    // number, as any other object, it throws.
     // Defined, not assigned: an assignment throws where `Map.prototype` is frozen (`SES`).
     Object.defineProperty(handlers, "get", {
       // A spy or a second install of `inputs` can still replace it.
@@ -218,7 +219,8 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
         return get(
           !prototype || Object.getPrototypeOf(prototype) === null
             ? Object
-            : (<Partial<Temporal.Duration>>prototype)[Symbol.toStringTag] === "Temporal.Duration"
+            : Object.getOwnPropertyDescriptor(prototype, Symbol.toStringTag)?.value ===
+                "Temporal.Duration"
               ? Temporal.Duration
               : type
         );

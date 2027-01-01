@@ -684,8 +684,20 @@ describe("plain objects of another realm", () => {
     class Timestamp {
       hour = 9;
     }
+    class Tagged {
+      #tag = "Tagged";
+      get [Symbol.toStringTag]() {
+        return this.#tag;
+      }
+    }
     const object = <never>new Timestamp();
 
+    expect(factory(<never>new Tagged()).isValid()).toBe(false);
+    expect(
+      factory()
+        .add(<never>new Tagged())
+        .isValid()
+    ).toBe(false);
     expect(factory(object).isValid()).toBe(false);
     expect(factory().set(object).isValid()).toBe(false);
     expect(factory().add(object).isValid()).toBe(false);
