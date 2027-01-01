@@ -1570,10 +1570,14 @@ describe("calendar() of plain values", () => {
             ordinary
               .utc(clockText)
               .or(null)!
-              .calendar(ordinary.utc(today + "T23:00"))
+              .calendar(today + "T23:00Z")
           );
           expect(value.locale("de").calendar(today + "T00:00")).toBe(
-            ordinary.utc(clockText).or(null)!.locale("de").calendar(ordinary.utc(today))
+            ordinary
+              .utc(clockText)
+              .or(null)!
+              .locale("de")
+              .calendar(today + "T00:00Z")
           );
         }
       }
