@@ -23,9 +23,9 @@ declare module "yugajs" {
            * on the 15th, Moment.js's on the instance's own day: in a year when a zone's offset
            * changed in January or June, the answers can differ for many dates of that year, not
            * only the days around the change (New York started DST on 1974-01-06). The offsets are
-           * `utcOffset()`'s, rounded to 15 minutes the same as Day.js: in the year a zone left its
-           * local mean time, the new offset can round to the old one, and is not DST
-           * (`Africa/Nairobi` went from +02:27 to +02:30 in 1908, Moment.js says DST).
+           * rounded to 15 minutes, the same as Day.js: in the year a zone left its local mean time,
+           * the new offset can round to the old one, and is not DST (`Africa/Nairobi` went from
+           * +02:27 to +02:30 in 1908, Moment.js says DST).
            */
           isDST(): boolean;
         };
