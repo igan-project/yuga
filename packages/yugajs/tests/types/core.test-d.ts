@@ -581,9 +581,9 @@ export const bundled: Yuga = yuga
   .or(null)!
   .all()[0]!
   .add({ days: 1 });
-// @ts-expect-error the ids of the dependencies are missing from the addon's
 defineAddon<undefined, "recurrence">({
   id: "recurrence",
+  // @ts-expect-error the ids of the dependencies are missing from the addon's
   requires: [recurrence, inputs],
   install() {},
 });
@@ -627,9 +627,9 @@ void defineAddon<undefined, "ofIsBetween" | "isBetween">({
   requires: [isBetween],
   install() {},
 });
-// @ts-expect-error -- `duration` isn't declared, though `locales` of its ids is (by `format`).
 defineAddon<undefined, "ofWrong" | "format">({
   id: "ofWrong",
+  // @ts-expect-error -- `duration` isn't declared, though `locales` of its ids is (by `format`).
   requires: [duration],
   install() {},
 });
@@ -654,12 +654,12 @@ void yuga
     })
   )()
   .format();
-// @ts-expect-error without the dependencies' ids the factory has nothing of them
 void yuga.with(
   defineAddon<undefined>({
     id: "test2",
     install() {},
   })
+  // @ts-expect-error without the dependencies' ids the factory has nothing of them
 ).recurrence;
 
 // Twelve addons chained: the type keeps every one through the chain, and an error names the
@@ -1095,7 +1095,7 @@ test("types, an app types its own functions with the names of values that may be
 
 // NOTE: A method with a `string` unit overload takes an override with the one signature it had
 // before (#733), and so do `subtract`, `tz` and the rest.
-defineAddon({
+defineAddon<undefined>({
   id: "test3",
   install({ Class: { prototype } }) {
     prototype.add = function (this: Yuga, value: number, unit?: yuga.Unit): Yuga {

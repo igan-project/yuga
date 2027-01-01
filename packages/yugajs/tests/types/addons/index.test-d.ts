@@ -118,29 +118,29 @@ export const needed: yuga.WithEntry<AddonConfig> = [configured, { suffix: "!" }]
 export const missing: yuga.WithEntry<AddonConfig> = [configured];
 
 // NOTE: Any number of entries gives the exact type, no overload caps it.
-const id = <Id extends string>() =>
+const id = <Id extends string>(own: Id) =>
   defineAddon<undefined, Id>({
-    id: "id",
+    id: own,
     install() {},
   });
-const withConfig = <Id extends string>() =>
+const withConfig = <Id extends string>(own: Id) =>
   defineAddon<AddonConfig, Id>({
-    id: "withConfig",
+    id: own,
     install() {},
   });
-const a1 = id<"a1">();
-const a2 = id<"a2">();
-const a3 = withConfig<"a3">();
-const a4 = id<"a4">();
-const a5 = id<"a5">();
-const a6 = withConfig<"a6">();
-const a7 = id<"a7">();
-const a8 = id<"a8">();
-const a9 = id<"a9">();
-const a10 = id<"a10">();
-const a11 = withConfig<"a11">();
-const a12 = id<"a12">();
-const a13 = id<"a13">();
+const a1 = id("a1");
+const a2 = id("a2");
+const a3 = withConfig("a3");
+const a4 = id("a4");
+const a5 = id("a5");
+const a6 = withConfig("a6");
+const a7 = id("a7");
+const a8 = id("a8");
+const a9 = id("a9");
+const a10 = id("a10");
+const a11 = withConfig("a11");
+const a12 = id("a12");
+const a13 = id("a13");
 const a14 = defineAddon<AddonConfig | undefined, "a14">({
   id: "a14",
   install() {},
