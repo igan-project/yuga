@@ -621,30 +621,38 @@ export const describeSanity = (
   });
 
   describe("Addons", () => {
-    it("should return the function it is given from defineAddon", () => {
-      expect(module.defineAddon<undefined>(noop)).toBe(noop);
-      expect(module.defineAddon<undefined>(noop, [])).toBe(noop);
-      expect(module.defineAddon<undefined>(noop, [])).toHaveProperty("dependencies", []);
+    it("should return the object it is given from defineAddon", () => {
+      const definition = { id: "same", install: noop };
+
+      expect(module.defineAddon<undefined>(definition)).toBe(definition);
     });
 
     it("should install an addon with its config, its class and its factory", () => {
-      const install = vi.fn<Parameters<typeof module.defineAddon<{ option: number }>>[0]>();
-      const addon = module.defineAddon<{ option: number }>(install);
+      const install =
+        vi.fn<Parameters<typeof module.defineAddon<{ option: number }>>[0]["install"]>();
+      const addon = module.defineAddon<{ option: number }>({ id: "installed", install });
       const child = yuga.with([addon, { option: 1 }]);
 
       expect(install).toHaveBeenCalledTimes(1);
-      expect(install).toHaveBeenCalledWith({ option: 1 }, child().constructor, child);
+      expect(install).toHaveBeenCalledWith({
+        config: { option: 1 },
+        Class: child().constructor,
+        yuga: child,
+      });
       expect(child).not.toBe(yuga);
     });
 
     it("should let an addon add methods to every instance of its factory only", () => {
       const child = yuga.with(
-        module.defineAddon<undefined>((_, Class) => {
-          (<typeof Class.prototype & { tomorrow?: (this: yuga.Yuga) => yuga.Yuga }>(
-            Class.prototype
-          )).tomorrow = function (this: yuga.Yuga) {
-            return this.add(1, "day");
-          };
+        module.defineAddon<undefined>({
+          id: "child",
+          install({ Class }) {
+            (<typeof Class.prototype & { tomorrow?: (this: yuga.Yuga) => yuga.Yuga }>(
+              Class.prototype
+            )).tomorrow = function (this: yuga.Yuga) {
+              return this.add(1, "day");
+            };
+          },
         })
       );
 

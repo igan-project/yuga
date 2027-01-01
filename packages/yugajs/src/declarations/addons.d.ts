@@ -17,14 +17,9 @@ declare module "yugajs" {
             : never;
         }[Ids];
     /**
-     * An addon adds to a factory: methods on `yuga()` values (the class), functions on `yuga`
-     * itself (the factory), hooks (`yuga.$`) or new types. Installed with `yuga.with`, made with
-     * `defineAddon`.
-     *
-     * It is given its config, the class of the factory's instances (`yugaClass.prototype`, and
-     * `yugaClass.create` for new ones) and the factory (`yugaFactory.$` for core's hooks), so it
-     * needs no import of `yugajs` but its types. `Addon<undefined>` takes no config. It runs once
-     * for each factory that has it, on that factory's own class and hooks.
+     * What an addon's `install`, and a part of its `when`, are given: the addon's config, the class
+     * of the factory's instances (`Class.prototype`, and `Class.create` for new ones) and the
+     * factory (`yuga.$` for core's hooks), so an addon needs no import of `yugajs` but its types.
      */
     export interface Context<TConfig, Ids extends string = never> {
       config: TConfig;
@@ -32,9 +27,25 @@ declare module "yugajs" {
       yuga: yuga.Factory<Ids>;
     }
 
+    /**
+     * An addon adds to a factory: methods on `yuga()` values (the class), functions on `yuga`
+     * itself (the factory), hooks (`yuga.$`) or new types. Installed with `yuga.with`, made with
+     * `defineAddon`. `Addon<undefined>` takes no config.
+     */
     export type Addon<TConfig, Ids extends string = never> = {
-      readonly id?: string;
+      /**
+       * The name other addons ask for in their `when`.
+       */
+      readonly id: string;
+      /**
+       * Adds the addon to a factory, once for each factory that has it, on that factory's own class
+       * and hooks.
+       */
+      // NOTE: A property, not a method: a method would take any config (bivariance).
       readonly install: (context: Context<TConfig>) => void;
+      /**
+       * A part for each other addon, by its id, that runs once for a factory that has both.
+       */
       readonly when?: { readonly [id: string]: ((context: never) => void) | undefined };
       /**
        * The brand of an addon, so a function that isn't one (the callback of `augment`) can't be

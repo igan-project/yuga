@@ -28,7 +28,7 @@ dayjs.extend(dayjsRelativeTime);
 // NOTE: The thresholds of `relativeTime` are shared by every factory, the default ones are set again
 // by installing it with no config in a factory that hasn't it.
 const withThresholds = <T>(
-  config: NonNullable<Parameters<typeof relativeTime>[0]>,
+  config: NonNullable<Parameters<typeof relativeTime.install>[0]["config"]>,
   run: (custom: typeof yuga) => T
 ): T => {
   try {

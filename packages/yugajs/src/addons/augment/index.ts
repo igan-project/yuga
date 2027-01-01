@@ -1,5 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
-import { coreMethods, defined, onFactory } from "../../methods.js";
+import { coreMethods, onFactory } from "../../methods.js";
 import type { Yuga } from "../../index.js";
 
 declare module "yugajs" {
@@ -214,8 +214,8 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
       for (const key of Object.keys(augmenters)) {
         const fn = augmenters[key];
 
-        // NOTE: An addon is skipped, `defineAddon` made it for `with`.
-        if (typeof fn !== "function" || defined.has(fn)) continue;
+        // NOTE: An addon is an object, so it is skipped too: it is for `with`.
+        if (typeof fn !== "function") continue;
 
         const known = entries.find((e) => e.key === key);
 

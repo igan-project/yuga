@@ -217,7 +217,11 @@ describe("Augment addon", () => {
     const { yuga, augment, defineAddon } = await load();
     const factory = valid(yuga.with(augment));
     // NOTE: An addon of its own, `with` caches the factory of one used before (a browser keeps them).
-    const fresh = () => defineAddon<undefined, "fresh">(() => {});
+    const fresh = () =>
+      defineAddon<undefined, "fresh">({
+        id: "fresh",
+        install() {},
+      });
     let runs = 0;
     const broken = () => {
       runs++;
@@ -244,7 +248,11 @@ describe("Augment addon", () => {
     const { yuga, augment, defineAddon } = await load();
     const factory = valid(yuga.with(augment));
     // NOTE: An addon of its own, `with` caches the factory of one used before (a browser keeps them).
-    const fresh = () => defineAddon<undefined, "fresh">(() => {});
+    const fresh = () =>
+      defineAddon<undefined, "fresh">({
+        id: "fresh",
+        install() {},
+      });
     let broken = false;
     let runs = 0;
 
@@ -564,7 +572,10 @@ describe("Augment addon", () => {
       valid(
         factory.with(
           chronology,
-          defineAddon(() => {})
+          defineAddon({
+            id: "made",
+            install() {},
+          })
         )
       )
     );
@@ -579,7 +590,10 @@ describe("Augment addon", () => {
     const later = valid(
       factory.with(
         chronology,
-        defineAddon(() => {})
+        defineAddon({
+          id: "later",
+          install() {},
+        })
       )
     );
 

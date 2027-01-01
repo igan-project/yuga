@@ -219,8 +219,14 @@ describe("yuga.$.formatToken", () => {
   it("should work from an addon", () => {
     const extended = valid(
       yuga.with(
-        defineAddon<undefined>((_, __, factory) => {
-          (<yugaType.Factory<"format">>factory).$.formatToken("TEST", ({ year }) => `year ${year}`);
+        defineAddon<undefined>({
+          id: "extended",
+          install({ yuga: factory }) {
+            (<yugaType.Factory<"format">>factory).$.formatToken(
+              "TEST",
+              ({ year }) => `year ${year}`
+            );
+          },
         })
       )
     );
