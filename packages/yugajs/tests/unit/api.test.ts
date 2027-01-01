@@ -2252,6 +2252,8 @@ describe("equals", () => {
 const days = (factory: object): string | undefined =>
   (<Partial<ShiftsFactory>>factory).testShiftDays?.("2024-01-01", "2024-01-05");
 
+const read = (factory: object): string | undefined => (<{ testRead?: string }>factory).testRead;
+
 describe("defineAddon", () => {
   const ran: string[] = [];
   const shifts = defineAddon<string | undefined, "testShifts" | "diff">({
@@ -2334,6 +2336,72 @@ describe("defineAddon", () => {
       core.with(shifts).with(diff),
     ])
       expect(checked(factory("2024-01-05")).diff("2024-01-01", "day")).toBe(4);
+  });
+
+  // NOTE: Reads what `plain`'s part for `interval` adds.
+  const reader = defineAddon<undefined, "testReader" | "interval">({
+    id: "testReader",
+    requires: [interval],
+    install() {},
+    when: {
+      plain({ yuga: factory }) {
+        Object.assign(factory, { testRead: typeof factory.plainDate.interval });
+      },
+    },
+  });
+  it.each([
+    ["the partner last", () => core.with(reader, plain)],
+    ["the partner first", () => core.with(plain, reader)],
+    ["the partner between", () => core.with(interval, plain, reader)],
+    ["chained", () => core.with(reader).with(plain)],
+    ["a factory first", () => core.with(core.with(reader), plain)],
+  ])("should run a part after what a required addon's part added: %s", (_, make) => {
+    expect(read(make())).toBe("function");
+  });
+
+  const later = defineAddon({
+    id: "testLater",
+    install({ yuga: factory }) {
+      Object.assign(factory, {
+        testRead: typeof (<yugaType.Factory<"plain" | "interval">>(<object>factory)).plainDate
+          ?.interval,
+      });
+    },
+  });
+
+  it.each([
+    ["in one call", () => core.with(interval, plain, later)],
+    ["plain first", () => core.with(plain, interval, later)],
+    ["a factory first", () => core.with(core.with(interval, plain), later)],
+    ["chained", () => core.with(interval).with(plain).with(later)],
+  ])("should run a pair's parts before a later addon's install: %s", (_, make) => {
+    expect(read(make())).toBe("function");
+  });
+
+  it("should leave the factory it was made from without the parts", () => {
+    const one = core.with(reader);
+    const other = core.with(plain);
+
+    one.with(plain);
+    other.with(reader);
+    expect(read(one)).toBeUndefined();
+    expect(read(other)).toBeUndefined();
+    expect("interval" in other.plainDate).toBe(false);
+  });
+
+  it("should never run a part under the addon's own id", () => {
+    const own = defineAddon({
+      id: "testShifts",
+      install() {},
+      when: {
+        testShifts() {
+          ran.push("own");
+        },
+      },
+    });
+
+    core.with(own);
+    expect(ran).toEqual([]);
   });
 
   it("should not take the old form", () => {

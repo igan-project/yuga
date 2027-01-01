@@ -1046,20 +1046,31 @@ const make = (
 
     Child.a = installs;
 
-    for (const [addon, config] of installs) {
-      // NOTE: `never` is what every addon's own config type accepts (see `AnyAddon`).
-      addon.install(<never>{ Class: Child, yuga: child, config });
-    }
-
-    // NOTE: A part of `when` runs after every addon is installed, so the order doesn't matter.
-    for (const [addon, config] of installs)
-      for (const id in addon.when)
-        if (installs.some(([other]) => other.id === id))
-          (<{ [id: string]: (context: never) => void }>addon.when)[id]!(<never>{
+    // NOTE: The part of `when` that `owner` has for `partner`. Own keys only, an id such as
+    // "toString" is no part.
+    const pair = ([owner, config]: Install, [partner]: Install) => {
+      for (const id in owner.when)
+        if (id === partner.id)
+          (<{ [id: string]: (context: never) => void }>owner.when)[id]!(<never>{
             Class: Child,
             yuga: child,
             config,
           });
+    };
+
+    for (const [at, install] of installs.entries()) {
+      const [addon, config] = install;
+
+      // NOTE: `never` is what every addon's own config type accepts (see `AnyAddon`).
+      addon.install(<never>{ Class: Child, yuga: child, config });
+
+      // NOTE: The parts of a pair run as soon as both are installed, the pairs of an addon in the
+      // order of the others, so the ones of what it `requires` come before its own.
+      for (const earlier of installs.slice(0, at)) {
+        pair(earlier, install);
+        pair(install, earlier);
+      }
+    }
 
     // NOTE: Only `augment` sets it.
     onFactory.f?.(Child);
@@ -2474,9 +2485,11 @@ interface AddonDefinition<TConfig, Own extends string, Required extends string> 
 
   /**
    * A part for each other addon this one does more with, by its id. A part runs once for each
-   * factory that has both, after every addon of the factory is installed, so the order they were
-   * given in doesn't matter (a part under the addon's own id runs too). `config` is this addon's
-   * own, and `Class` and `yuga` have the types of a factory with both.
+   * factory that has both, as soon as both are installed (so before the `install` of the addons
+   * after them), in whatever order they were given. A part can count on what another addon's part
+   * adds only when its own addon `requires` the addons that one is for, otherwise it depends on the
+   * order the addons were installed in. A part under the addon's own id never runs. `config` is
+   * this addon's own, and `Class` and `yuga` have the types of a factory with both.
    */
   when?: {
     [Partner in keyof yuga.AddonKinds<string>]?: (
