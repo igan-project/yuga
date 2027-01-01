@@ -770,7 +770,11 @@ const packsOf = (
     for (const name in reference.P) {
       const style = keyStyle(locale, name);
       const map = style ? (served[`P${style}`] ?? served["P"])?.split("|") : undefined;
-      const pattern = style ? served[style] : undefined;
+      // NOTE: The patterns of the style, by where a range's dates differ (`<style>:<place>`).
+      const pattern = Object.keys(served)
+        .filter((key) => key.split(":")[0] === style)
+        .map((key) => served[key])
+        .join("|");
 
       for (const [engine, fields] of Object.entries(hours)) {
         if (engine === "chromium" && chromiumBad.has(locale)) continue;
@@ -789,7 +793,7 @@ const packsOf = (
         });
 
         // NOTE: The pack's `Q` is AM or PM by the hour, no two hours alike.
-        if (!pattern || !/[HI]/.test(pattern) || !/[PB]/.test(pattern) || served["Q"]) continue;
+        if (!/[HI]/.test(pattern) || !/[PB]/.test(pattern) || served["Q"]) continue;
 
         texts.forEach((text, at) => {
           const other = at + 12;
