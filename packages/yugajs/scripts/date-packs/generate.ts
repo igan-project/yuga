@@ -792,15 +792,18 @@ const packsOf = (
           return mapped ?? text;
         });
 
-        // NOTE: The pack's `Q` is AM or PM by the hour, no two hours alike.
-        if (!/[HI]/.test(pattern) || !/[PB]/.test(pattern) || served["Q"]) continue;
+        if (!/[HI]/.test(pattern) || !/[PB]/.test(pattern)) continue;
+
+        // NOTE: The pack's `Q` writes an empty `P`'s AM or PM, not a `B`'s, nor with a day period
+        // option (see `writePattern`).
+        const covered = !!served["Q"] && !/B/.test(pattern) && !name.includes("dayPeriod");
 
         texts.forEach((text, at) => {
           const other = at + 12;
 
           // NOTE: No day period in the engine and no `Q`: the writer would leave the pack's
           // pattern for the engine's own text.
-          if (!text && reference.P[name]![at])
+          if (!text && !covered && reference.P[name]![at])
             wrongHours.add(`${locale} ${engine} ${name} ${at % 24}h: no day period`);
 
           if (
