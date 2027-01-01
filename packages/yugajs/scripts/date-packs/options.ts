@@ -14,7 +14,8 @@ export const options: { [name: string]: Intl.DateTimeFormatOptions } = {
 for (const date of ["full", "long", "medium", "short"] as const)
   options[`d-${date}`] = { dateStyle: date };
 
-for (const time of ["short", "medium", "long", "full"] as const) options[`t-${time}`] = { timeStyle: time };
+for (const time of ["short", "medium", "long", "full"] as const)
+  options[`t-${time}`] = { timeStyle: time };
 
 for (const date of ["full", "long", "medium", "short"] as const)
   for (const time of ["short", "medium", "long", "full"] as const)

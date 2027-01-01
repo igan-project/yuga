@@ -3501,6 +3501,7 @@ describe("a language's date pack for its regions", () => {
   // NOTE: Every engine prints CLDR's text: the pairs of styles Safari and Linux's WebKit write otherwise
   // are in the packs too, not only the ones with a short or medium time.
   // prettier-ignore
+  // cspell:disable
   it.each<[string, "full" | "long" | "medium" | "short", "full" | "long", string]>([
     ["ar", "full", "full", "الجمعة، 31 ديسمبر 2027 في 11:05:09 م التوقيت العالمي المنسق"],
     ["ar", "medium", "long", "31‏/12‏/2027، 11:05:09 م UTC"],
@@ -3534,6 +3535,8 @@ describe("a language's date pack for its regions", () => {
         .toLocaleString(undefined, { dateStyle, timeStyle })
     ).toBe(text);
   });
+
+  // cspell:enable
 
   // NOTE: Safari's default calendar for Saudi Arabia is the Islamic one, CLDR's is the Gregorian.
   it("should write CLDR's calendar with a pack, unless the app names one", async () => {

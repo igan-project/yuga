@@ -252,21 +252,22 @@ export const read = <Answer extends Probe | RawProbe>(engine: Engine): Answer =>
  * literal, a number) comes back in many of them.
  */
 const texts = new Map<string, string>();
-const parts = new Map<string, Part>();
-const entries = new Map<string, Ranges[string]>();
+const sharedParts = new Map<string, Part>();
+const sharedRanges = new Map<string, Ranges[string]>();
+
+const one = (text: string): string => {
+  const own = texts.get(text);
+
+  if (own !== undefined) return own;
+  texts.set(text, text);
+  return text;
+};
 
 /**
  * An answer with one object for each part and each range that are the same, for the heap.
  */
 const shared = <Answer extends Probe | RawProbe>(answer: Answer): Answer => {
   const ranges = answer.ranges as { [key: string]: string | Ranges[string] };
-  const one = (text: string): string => {
-    const own = texts.get(text);
-
-    if (own !== undefined) return own;
-    texts.set(text, text);
-    return text;
-  };
 
   for (const key in ranges) {
     const value = ranges[key]!;
@@ -277,20 +278,20 @@ const shared = <Answer extends Probe | RawProbe>(answer: Answer): Answer => {
     }
 
     const id = JSON.stringify(value);
-    let own = entries.get(id);
+    let own = sharedRanges.get(id);
 
     if (!own) {
       own = [
         one(value[0]),
         value[1].map((part) => {
           const name = part.join("\u0000");
-          let kept = parts.get(name);
+          let kept = sharedParts.get(name);
 
-          if (!kept) parts.set(name, (kept = part));
+          if (!kept) sharedParts.set(name, (kept = part));
           return kept;
         }),
       ];
-      entries.set(id, own);
+      sharedRanges.set(id, own);
     }
 
     ranges[key] = own;

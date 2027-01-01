@@ -119,7 +119,9 @@ const spaced = (format: Intl.DateTimeFormat, start: number, text: string): strin
     : text;
 };
 
-/** A calendar named by a locale tag. */
+/**
+ * A calendar named by a locale tag.
+ */
 const named = /-u(-\w+)*-ca-/i;
 
 /**
