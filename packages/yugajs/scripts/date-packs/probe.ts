@@ -239,12 +239,64 @@ const fileOf = (engine: Engine): URL => new URL(`${engine}.json`, cache);
  */
 export const read = <Answer extends Probe | RawProbe>(engine: Engine): Answer => {
   try {
-    return JSON.parse(readFileSync(fileOf(engine), "utf8"));
+    return shared(JSON.parse(readFileSync(fileOf(engine), "utf8")) as Answer);
   } catch {
     throw new Error(
       `No probe of ${engine} in ${cache.pathname}: run \`pnpm date-packs:probe ${engine}\` first.`
     );
   }
+};
+
+/**
+ * The texts, parts and answers read so far: most engines write most ranges the same, and a part (a
+ * literal, a number) comes back in many of them.
+ */
+const texts = new Map<string, string>();
+const parts = new Map<string, Part>();
+const entries = new Map<string, Ranges[string]>();
+
+/**
+ * An answer with one object for each part and each range that are the same, for the heap.
+ */
+const shared = <Answer extends Probe | RawProbe>(answer: Answer): Answer => {
+  const ranges = answer.ranges as { [key: string]: string | Ranges[string] };
+  const one = (text: string): string => {
+    const own = texts.get(text);
+
+    if (own !== undefined) return own;
+    texts.set(text, text);
+    return text;
+  };
+
+  for (const key in ranges) {
+    const value = ranges[key]!;
+
+    if (typeof value === "string") {
+      ranges[key] = one(value);
+      continue;
+    }
+
+    const id = JSON.stringify(value);
+    let own = entries.get(id);
+
+    if (!own) {
+      own = [
+        one(value[0]),
+        value[1].map((part) => {
+          const name = part.join("\u0000");
+          let kept = parts.get(name);
+
+          if (!kept) parts.set(name, (kept = part));
+          return kept;
+        }),
+      ];
+      entries.set(id, own);
+    }
+
+    ranges[key] = own;
+  }
+
+  return answer;
 };
 
 /**

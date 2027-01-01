@@ -3498,6 +3498,55 @@ describe("a language's date pack for its regions", () => {
   // NOTE: A morning and an evening, 12 and 24 hour clocks differ in the second.
   const instants = [Date.UTC(2024, 0, 5, 10, 3, 7), Date.UTC(2024, 8, 15, 22)];
 
+  // NOTE: Every engine prints CLDR's text: the pairs of styles Safari and Linux's WebKit write otherwise
+  // are in the packs too, not only the ones with a short or medium time.
+  // prettier-ignore
+  it.each<[string, "full" | "long" | "medium" | "short", "full" | "long", string]>([
+    ["ar", "full", "full", "الجمعة، 31 ديسمبر 2027 في 11:05:09 م التوقيت العالمي المنسق"],
+    ["ar", "medium", "long", "31‏/12‏/2027، 11:05:09 م UTC"],
+    ["ar", "long", "long", "31 ديسمبر 2027 في 11:05:09 م UTC"],
+    ["bg", "full", "full", "петък, 31 декември 2027 г. в 23:05:09 ч. Координирано универсално време"],
+    ["bg", "medium", "long", "31.12.2027 г., 23:05:09 ч. UTC"],
+    ["bg", "long", "long", "31 декември 2027 г. в 23:05:09 ч. UTC"],
+    ["ca", "full", "full", "divendres, 31 de desembre del 2027, a les 23:05:09 (Temps universal coordinat)"],
+    ["ca", "medium", "long", "31 de des. 2027, 23:05:09 UTC"],
+    ["ca", "long", "long", "31 de desembre del 2027, a les 23:05:09 UTC"],
+    ["de", "full", "full", "Freitag, 31. Dezember 2027 um 23:05:09 Koordinierte Weltzeit"],
+    ["de", "medium", "long", "31.12.2027, 23:05:09 UTC"],
+    ["de", "long", "long", "31. Dezember 2027 um 23:05:09 UTC"],
+    ["fr", "full", "full", "vendredi 31 décembre 2027 à 23:05:09 temps universel coordonné"],
+    ["fr", "medium", "long", "31 déc. 2027, 23:05:09 UTC"],
+    ["fr", "long", "long", "31 décembre 2027 à 23:05:09 UTC"],
+    ["hi", "full", "full", "शुक्रवार, 31 दिसंबर 2027 को 11:05:09 pm समन्वित वैश्विक समय बजे"],
+    ["hi", "medium", "long", "31 दिस॰ 2027, 11:05:09 pm UTC"],
+    ["hi", "long", "long", "31 दिसंबर 2027 को 11:05:09 pm UTC बजे"],
+    ["ur", "full", "full", "جمعہ، 31 دسمبر، 2027 کو 11:05:09 PM کوآرڈینیٹڈ یونیورسل ٹائم"],
+    ["ur", "medium", "long", "31 دسمبر، 2027، 11:05:09 PM UTC"],
+    ["ur", "long", "long", "31 دسمبر، 2027 کو 11:05:09 PM UTC"],
+  ])("should write the date and time of %s in the %s and %s styles", async (tag, dateStyle, timeStyle, text) => {
+    const { default: pack } = await loaders[`../../src/locale/date/${tag}.ts`]!();
+
+    expect(
+      yuga
+        .with(locales)
+        .utc("2027-12-31T23:05:09Z")
+        .locale(tag, [pack])
+        .toLocaleString(undefined, { dateStyle, timeStyle })
+    ).toBe(text);
+  });
+
+  // NOTE: An engine without the script (Linux's WebKit) takes the language's own for `kk-Arab`, so
+  // the pack's locale is what is asked, under a private use name too.
+  it("should write a date under a private use name as under the pack's own", async () => {
+    const { default: pack } = await loaders["../../src/locale/date/kk-Arab.ts"]!();
+    const date = yuga.with(locales).utc("2024-05-05T10:00:00Z");
+    const options = { dateStyle: "medium" } as const;
+
+    expect(date.locale("kk-Arab-x-app", [pack]).toLocaleString(undefined, options)).toBe(
+      date.locale("kk-Arab", [pack]).toLocaleString(undefined, options)
+    );
+  });
+
   // NOTE: Node.js only, where a pack changes no text: the browsers' own text is what packs change.
   it.runIf(isNode)(
     "should write every region as without the pack",

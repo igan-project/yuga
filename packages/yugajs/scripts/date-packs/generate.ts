@@ -142,6 +142,25 @@ const patternsOf = (
   ): void => {
     if (!items.some((item) => item.set && item.set.length > 1)) return;
 
+    // NOTE: Most pairs of a place are written the same way: what was kept for the first of them is
+    // kept for the others, the dates of `widthPairs` aren't written again.
+    const kept = `${JSON.stringify([
+      format.resolvedOptions(),
+      depth,
+      style,
+      option,
+      calendar,
+      parts.map(([type, value]) => (type === "literal" ? value : [type])),
+      items.map((item) => item.set),
+    ])}`;
+    const before = widths.get(kept);
+
+    if (before) {
+      for (const [at, set] of before.entries()) if (set) items[at]!.set = set;
+
+      return;
+    }
+
     const scores = items.map(() => new Map<string, number>());
 
     for (const [start, end] of widthPairs) {
@@ -184,10 +203,19 @@ const patternsOf = (
 
       item.set = item.set.filter((token) => scores[at]!.get(token) === best);
     }
+
+    widths.set(
+      kept,
+      items.map((item) => item.set)
+    );
   };
+  const widths = new Map<string, (string[] | undefined)[]>();
 
   for (const locale of tags) {
     const own: { [key: string]: Written } = (out[locale] = {});
+
+    // NOTE: One locale's at a time, the keys of all of them are more than the heap.
+    widths.clear();
 
     for (const name of Object.keys(options))
       for (const [pair, [first, last]] of Object.entries(pairs)) {

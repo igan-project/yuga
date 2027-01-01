@@ -779,7 +779,9 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
           pack.tag &&
             String(
               intlLocales(
-                pack.tag.toLowerCase() !== $l ? pack.tag : String(tag).replace(/-u-.*/i, "")
+                pack.tag.toLowerCase() !== $l.replace(/-[ux]-.*/, "")
+                  ? pack.tag
+                  : String(tag).replace(/-[ux]-.*/i, "")
               )
             ),
           pack.range?.["x"]
