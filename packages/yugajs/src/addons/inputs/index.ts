@@ -1,6 +1,6 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 import { setters } from "yugajs/addons/setters";
-import { moveParts } from "../../shared/move-parts.js";
+import { moveParts, partsOfTemporal } from "../../shared/move-parts.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -187,6 +187,7 @@ type Id = "inputs" | "setters";
  *   object (`add({ months: 1, days: 1 })`, in one move as a duration of it, see `add`). An object
  *   with a key that isn't a unit is invalid (a serialized Firestore timestamp has `nanoseconds`),
  *   Day.js ignores the key.
+ * - `add` and `subtract` with a `Temporal.Duration`, the same as `Temporal.ZonedDateTime`'s.
  *
  * NOTE: Years 0-99 stay as written (`[50, 0, 1]` is the year 50), Day.js reads them as 1950, the
  * same as the `Date` constructor. A single value (`[2024]`) is January 1st of the year, the same as
@@ -263,6 +264,20 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
 
     handlers.set(Temporal.PlainDateTime, plain);
     handlers.set(Temporal.PlainDate, plain);
+
+    // NOTE: Moved as an object of its parts is, a `unit` next to it is ignored the same way.
+    handlers.set(Temporal.Duration, {
+      add: (instance, duration: Temporal.Duration, sign) =>
+        moveParts(
+          instance,
+          partsOfTemporal(duration, {
+            ms: duration.milliseconds,
+            us: duration.microseconds,
+            ns: duration.nanoseconds,
+          }),
+          sign
+        ),
+    });
 
     handlers.set(Object, {
       parse(config, timeZone) {

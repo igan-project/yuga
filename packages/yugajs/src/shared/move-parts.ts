@@ -75,12 +75,30 @@ const moveDate = (instance: yuga.Yuga, years: number, months: number, days: numb
 export const roundOut = (value: number): number => Math.trunc(value + (value % 1));
 
 /**
+ * The parts of a `Temporal.Duration` by short unit (its `valueOf` throws, it's no number), with the
+ * milliseconds and what is below them as the caller reads them.
+ */
+export const partsOfTemporal = (
+  duration: Temporal.Duration,
+  finer: Partial<Record<string, number>>
+): Record<string, number> => ({
+  y: duration.years,
+  M: duration.months,
+  w: duration.weeks,
+  d: duration.days,
+  h: duration.hours,
+  m: duration.minutes,
+  s: duration.seconds,
+  ...(<Record<string, number>>finer),
+});
+
+/**
  * An instance moved by the parts of a duration (by short unit, `sign` -1 subtracts them): the date
  * by the whole years, months, weeks and days, the wall clock resolved once at the new date
  * (Temporal's `add`), then the time and the fractions of those as absolute time, exact to the
  * nanosecond (only the fractions of years, months, weeks and days are rounded, to the nearest
  * millisecond), Luxon's `plus`. `yugajs/addons/interval` computes its ends with it, and
- * `yugajs/addons/inputs` adds an object with it.
+ * `yugajs/addons/inputs` adds an object and a `Temporal.Duration` with it.
  *
  * NOTE: The years and months move the date fields (`dayCount`), not the instance: moved in its time
  * zone, a date whose time a DST gap skips would move the wall clock forward for the parts after it.
