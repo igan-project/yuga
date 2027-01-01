@@ -44,10 +44,10 @@ describe("statements", () => {
 });
 
 describe("statements of an addon", () => {
-  it("should split an addon's function at its statements, never inside them", () => {
+  it("should split an addon's `install` at its statements, never inside them", () => {
     const addon = [
-      "const addon = defineAddon<undefined, Id>(",
-      "  (__, Yuga) => {",
+      "const addon = defineAddon<undefined, Id>({",
+      "  install({ Class }) {",
       "    const a = 1;",
       "",
       "    // NOTE: b.",
@@ -56,8 +56,8 @@ describe("statements of an addon", () => {
       "",
       "      return c;",
       "    };",
-      "  }",
-      ");",
+      "  },",
+      "});",
       "",
       "export function f() {",
       "  const d = 1;",
