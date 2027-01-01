@@ -465,7 +465,7 @@ test("takes plain values as read, without narrowing, where a plain value goes", 
   );
   const date = make.plainDate("2024-05-10");
   const time = make.plainDateTime("2024-05-10T10:00");
-  const list = ["2024-05-10"].map((text) => make.plainDate(text));
+  const list = ["2024-05-10"].map((value) => make.plainDate(value));
   const valid = date.or(null)!;
 
   expectTypeOf(make.min(date, date)).toEqualTypeOf<typeof date | null>();

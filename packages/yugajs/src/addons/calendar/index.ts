@@ -134,18 +134,18 @@ const ofDate = (
 
   if (typeof own === "function") return own.call(date, factory());
 
-  const format = (template: string): string =>
+  const write = (template: string): string =>
     (<yuga.Yuga<"format">>(<object>date)).format(template);
 
-  if (own !== undefined) return format(own);
+  if (own !== undefined) return write(own);
 
   const name = intlNameOf(intlTag(locale));
 
-  if (name === "en") return format(englishDates[bucket]);
-  if (bucket === "sameElse") return format(templateFor(locale, "L"));
+  if (name === "en") return write(englishDates[bucket]);
+  if (bucket === "sameElse") return write(templateFor(locale, "L"));
 
   return bucket === "nextWeek" || bucket === "lastWeek"
-    ? format("dddd")
+    ? write("dddd")
     : dayName(locale, name, diff);
 };
 

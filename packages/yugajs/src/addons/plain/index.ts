@@ -1094,7 +1094,7 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
           ? readText(String(value))
           : readFormat(
               ...(<Parameters<yuga.Factory["utc"]>>(
-                (<unknown>[String(value), template, locale, strict])
+                (<object>[String(value), template, locale, strict])
               ))
             );
       }

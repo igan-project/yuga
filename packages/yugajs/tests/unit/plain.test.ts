@@ -1563,17 +1563,17 @@ describe("calendar() of plain values", () => {
 
       for (const make of factories) {
         for (const days of offsets) {
-          const text = dayAt(days) + "T02:30";
-          const value = make.plainDateTime(text).or(null)!;
+          const written = dayAt(days) + "T02:30";
+          const value = make.plainDateTime(written).or(null)!;
 
           expect(value.calendar(today + "T23:00")).toBe(
             ordinary
-              .utc(text)
+              .utc(written)
               .or(null)!
               .calendar(ordinary.utc(today + "T23:00").or(null)!)
           );
           expect(value.locale("de").calendar(today + "T00:00")).toBe(
-            ordinary.utc(text).or(null)!.locale("de").calendar(ordinary.utc(today).or(null)!)
+            ordinary.utc(written).or(null)!.locale("de").calendar(ordinary.utc(today).or(null)!)
           );
         }
       }
@@ -1633,7 +1633,7 @@ describe("calendar() of plain values", () => {
 
       make.define({ locales: { "x-plaincal": own } });
 
-      const at = (text: string) => make.plainDate(text).or(null)!.locale("x-plaincal");
+      const at = (value: string) => make.plainDate(value).or(null)!.locale("x-plaincal");
 
       expect(at("2024-05-16").calendar(today)).toBe("Tomorrow");
       expect(at(today).calendar(today)).toBe("Ce jour");
@@ -1696,9 +1696,9 @@ describe("reading a plain value with a format", () => {
         expect(make.plainDate("31/31/x", "DD/MM/YYYY").isValid()).toBe(false);
         expect(make.plainDate("2024-03-15", []).isValid()).toBe(false);
 
-        const format = make.parseFormat("04/03/2024", { preferredOrder: "DMY" })!;
+        const guessed = make.parseFormat("04/03/2024", { preferredOrder: "DMY" })!;
 
-        expect(make.plainDate("04/03/2024", format).toString()).toBe("2024-03-04");
+        expect(make.plainDate("04/03/2024", guessed).toString()).toBe("2024-03-04");
       }
     }
   });
@@ -1790,8 +1790,8 @@ describe("the first and last day of the range", () => {
 
   it.each(["+275760-09-13", "-271821-04-20"])(
     "gives %s's starts and ends where they are dates, as for any other date",
-    (text) => {
-      const day = Temporal.PlainDate.from(text);
+    (edge) => {
+      const day = Temporal.PlainDate.from(edge);
       // NOTE: 400 years nearer, the same weekdays, months and years.
       const shift = day.year > 0 ? -400 : 400;
       const near = make.plainDate(day.add({ years: shift }).toString()).or(null)!;
@@ -1803,10 +1803,10 @@ describe("the first and last day of the range", () => {
           let expected = "-";
 
           try {
-            const date = found.add({ years: -shift });
+            const moved = found.add({ years: -shift });
 
-            if (Temporal.PlainDate.compare(date, "-271821-04-20") >= 0) {
-              expected = date.toString();
+            if (Temporal.PlainDate.compare(moved, "-271821-04-20") >= 0) {
+              expected = moved.toString();
             }
           } catch {
             // NOTE: Past `Temporal`'s range.
@@ -1816,7 +1816,7 @@ describe("the first and last day of the range", () => {
             expected = "-";
           }
 
-          const got = make.plainDate(text).or(null)![method](unit);
+          const got = make.plainDate(edge).or(null)![method](unit);
 
           expect(`${unit} ${method} ${got.isValid() ? got.toString() : "-"}`).toBe(
             `${unit} ${method} ${expected}`
