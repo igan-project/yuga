@@ -63,6 +63,36 @@ const inspect = (value: yugaType.Yuga): string =>
  * Compares the public API against Day.js (core, `customParseFormat`, `utc`), Moment.js and
  * Temporal. `TZ` is "America/New_York" (see `vitest.config.ts`), the nightly run sets others.
  */
+interface ShiftsFactory {
+  testShiftName(): string;
+  testShiftDays(from: string, to: string): string;
+  testRoster(): string;
+}
+
+declare module "yugajs" {
+  export namespace yuga {
+    export interface AddonKinds<Ids extends string> {
+      testShifts: {
+        Factory: { testShiftName(): string } & ("interval" extends Ids
+          ? { testShiftDays(from: string, to: string): string }
+          : {});
+      };
+    }
+  }
+}
+
+// NOTE: Every built-in addon's export name, which is its `id`, is one of its type's ids and one a
+// `when` takes. `pnpm typescript` checks it.
+type Misnamed = {
+  [Name in keyof typeof everyAddon]: Name extends NonNullable<
+    (typeof everyAddon)[Name]["$ids"]
+  >[number] &
+    keyof yugaType.AddonKinds<string>
+    ? never
+    : Name;
+}[keyof typeof everyAddon];
+export const misnamed: [Misnamed] extends [never] ? true : Misnamed = true;
+
 describe("Factory", () => {
   it("should read the quarter, not the week, on a factory with no addon", () => {
     const date = base("2024-05-15 10:20");
@@ -2216,5 +2246,115 @@ describe("equals", () => {
     expect(invalid.equals("no date")).toBe(false);
     expect(factory().equals(invalid)).toBe(false);
     expect(invalid.equals(factory())).toBe(false);
+  });
+});
+
+describe("defineAddon", () => {
+  const ran: string[] = [];
+  const shifts = defineAddon<string | undefined, "testShifts" | "diff">({
+    id: "testShifts",
+    requires: [diff],
+    install({ config, yuga }) {
+      yuga.testShiftName = () => config ?? "day";
+    },
+    when: {
+      interval({ config, yuga }) {
+        ran.push("interval");
+        yuga.testShiftDays = (from, to) =>
+          `${config ?? "day"} ${yuga.interval(from, to).or(null)?.count("day")}`;
+      },
+    },
+  });
+  const roster = defineAddon({
+    id: "testRoster",
+    install() {},
+    when: {
+      testShifts({ yuga }) {
+        ran.push("testShifts");
+        (<ShiftsFactory>(<object>yuga)).testRoster = () => yuga.testShiftName();
+      },
+    },
+  });
+  const days = (factory: object): string | undefined =>
+    (<Partial<ShiftsFactory>>factory).testShiftDays?.("2024-01-01", "2024-01-05");
+
+  beforeEach(() => {
+    ran.length = 0;
+  });
+
+  it.each([
+    ["the partner first", () => core.with(interval, shifts)],
+    ["the partner last", () => core.with(shifts, interval)],
+    ["chained", () => core.with(shifts).with(interval)],
+    ["chained the other way", () => core.with(interval).with(shifts)],
+    ["a factory as an entry", () => core.with(core.with(shifts), interval)],
+    ["a locale", () => core.with(shifts, interval).locale("en-gb")],
+    ["a time zone", () => core.with(shifts, interval).tz.default("Asia/Tokyo")],
+  ])("should run a part of when with both addons: %s", (_, make) => {
+    expect(days(make())).toBe("day 4");
+  });
+
+  it("should give a part of when the addon's own config", () => {
+    expect(days(core.with([shifts, "night"]).with(interval))).toBe("night 4");
+    expect(days(core.with(interval, [shifts, "late"]))).toBe("late 4");
+  });
+
+  it("should run a part once for each factory that has both", () => {
+    // NOTE: An addon of its own, so no other test has made this factory.
+    const factory = core.with(shifts, interval, defineAddon({ id: "testOnce", install() {} }));
+
+    expect(ran).toEqual(["interval"]);
+    expect(factory.with(shifts)).toBe(factory);
+    factory("2024-01-01");
+    expect(ran).toEqual(["interval"]);
+    factory.tz.default("Asia/Tokyo");
+    expect(ran).toEqual(["interval", "interval"]);
+  });
+
+  it("should not run a part without the other addon", () => {
+    expect(days(core.with(shifts))).toBeUndefined();
+    expect("testRoster" in core.with(roster)).toBe(false);
+    expect(ran).toEqual([]);
+  });
+
+  it("should pair two addons of a developer in either order", () => {
+    for (const factory of [
+      core.with([shifts, "a"], roster),
+      core.with(roster, [shifts, "a"]),
+      core.with(roster).with([shifts, "a"]),
+    ])
+      expect((<ShiftsFactory>(<object>factory)).testRoster()).toBe("a");
+  });
+
+  it("should install what an addon requires first, whatever the order given", () => {
+    for (const factory of [
+      core.with(shifts, diff),
+      core.with(diff, shifts),
+      core.with(shifts).with(diff),
+    ])
+      expect(checked(factory("2024-01-05")).diff("2024-01-01", "day")).toBe(4);
+  });
+
+  it("should warn in development about two addons with one id", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const first = defineAddon({ id: "testTwin", install() {} });
+    const second = defineAddon({ id: "testTwin", install() {} });
+
+    core.with(first).with(first);
+    expect(warn).not.toHaveBeenCalled();
+    core.with(first, second);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('the id "testTwin"'));
+    warn.mockRestore();
+  });
+
+  it("should give every built-in addon an id of its own, its export's name", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const addons = Object.entries(everyAddon);
+
+    for (const [name, addon] of addons) expect(addon.id).toBe(name);
+
+    core.with(...addons.map(([, addon]) => <Addon<undefined>>addon));
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

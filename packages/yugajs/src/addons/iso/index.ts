@@ -1,5 +1,16 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 
+declare module "yugajs" {
+  export namespace yuga {
+    /**
+     * The iso addon adds no members to the types: the entry is its id, for a `when`.
+     */
+    export interface AddonKinds<Ids extends string> {
+      iso: {};
+    }
+  }
+}
+
 /**
  * An ISO 8601 week date (`2024-W20-3`, `2024W203`, `2024-W20` is the Monday) or ordinal date
  * (`2024-136`, `2024136`), and the rest of the string: a time, an offset, annotations.

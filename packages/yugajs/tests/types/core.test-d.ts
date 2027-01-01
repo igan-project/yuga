@@ -1141,3 +1141,38 @@ test("equals takes what a date is read from", () => {
   // @ts-expect-error an invalid date isn't one to compare with
   date.equals(yuga("2024-01-01"));
 });
+
+// `defineAddon` takes one object. Its `id` can't be left out.
+// @ts-expect-error no id
+defineAddon({ install() {} });
+// @ts-expect-error nor with a config type
+defineAddon<number>({ install() {} });
+// @ts-expect-error the id is one of the ids of the addon's type
+defineAddon<undefined, "own" | "diff">({ id: "other", requires: [diff], install() {} });
+// A part of `when` has the types of a factory with both addons, and the addon's own config.
+defineAddon<{ n: number }, "pair">({
+  id: "pair",
+  install({ yuga }) {
+    // @ts-expect-error `interval` may not be there
+    void yuga.interval;
+  },
+  when: {
+    interval({ config, Class, yuga }) {
+      expectTypeOf(config).toEqualTypeOf<{ n: number }>();
+      void Class.prototype;
+      void yuga.interval("2024-01-01", "2024-01-05").or(null)?.count("day");
+    },
+  },
+});
+defineAddon({
+  id: "unknownPartner",
+  install() {},
+  when: {
+    // @ts-expect-error no addon has this id
+    nothingHasThisId() {},
+  },
+});
+// An addon made in the call of `with` leaves the factory's type whole.
+expectTypeOf(
+  yuga.with(dayOfYear, defineAddon({ id: "inline", install() {} }))().dayOfYear
+).toEqualTypeOf<number>();

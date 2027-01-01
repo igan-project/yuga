@@ -1227,7 +1227,7 @@ const make = (
     }
 
     // NOTE: `a.with(b, c)` is `a.with(b).with(c)`, through the cache.
-    if (args.length > 1 && args.every((entry) => (<{ install?: unknown }>entry).install))
+    if (args.length > 1 && args.every((entry) => (<{ install?: unknown }>entry)?.install))
       return args.reduce<yuga.Factory>((factory, entry) => factory.with(<never>entry), yuga);
 
     return slow(args);

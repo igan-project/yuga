@@ -1,6 +1,17 @@
 import { defineAddon, type Addon } from "yugajs";
 import { wallOfMatch } from "../../internal.js";
 
+declare module "yugajs" {
+  export namespace yuga {
+    /**
+     * The lenientParse addon adds no members to the types: the entry is its id, for a `when`.
+     */
+    export interface AddonKinds<Ids extends string> {
+      lenientParse: {};
+    }
+  }
+}
+
 /**
  * Day.js core's loose `YYYY-MM-DD HH:mm:ss.SSS` regex, separators are optional (`2024/05/15`,
  * `20240515`, `2024-5-5`). Three digits after the year are an ISO 8601 ordinal date, not a month

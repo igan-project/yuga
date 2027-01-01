@@ -1,6 +1,17 @@
 import { defineAddon, type Addon } from "yugajs";
 import { daysInMonth, fromWall, offsetMinutes } from "../../internal.js";
 
+declare module "yugajs" {
+  export namespace yuga {
+    /**
+     * The rfc2822 addon adds no members to the types: the entry is its id, for a `when`.
+     */
+    export interface AddonKinds<Ids extends string> {
+      rfc2822: {};
+    }
+  }
+}
+
 /**
  * RFC 2822 (and RFC 5322) dates, without comments (see `uncomment`): `[ddd, ]D MMM YYYY HH:mm[:ss]`
  * and a zone, `±hhmm`, `ut`, `gmt`, a US name (`est`…) or a military letter (not `j`), in any case
