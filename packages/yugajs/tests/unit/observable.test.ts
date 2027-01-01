@@ -1270,7 +1270,7 @@ describe("yuga.every and rule.observe across transitions", () => {
         const first = load(order[0]);
         const both = load(...order).tz.default("Asia/Tokyo");
 
-        expect(both.recurrence("FREQ=DAILY").observe).toBeTypeOf("function");
+        expect(valid(both.recurrence("FREQ=DAILY")).observe).toBeTypeOf("function");
 
         if (order[0] === "recurrence") {
           expect(first.recurrence("FREQ=DAILY")).not.toHaveProperty("observe");

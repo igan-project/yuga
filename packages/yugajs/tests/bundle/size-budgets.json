@@ -9,7 +9,7 @@
   "addons/chronology": 6750,
   "addons/conversions": 300,
   "addons/custom-chronology": 2350,
-  "addons/custom-parse-format": 2450,
+  "addons/custom-parse-format": 2550,
   "addons/day-of-year": 750,
   "addons/diff": 910,
   "addons/disambiguation": 800,
@@ -44,6 +44,6 @@
   "addons/periods": 3750,
   "addons/to-array": 140,
   "addons/to-object": 170,
-  "addons/weeks": 1450,
+  "addons/weeks": 1500,
   "addons/zone-names": 500
 }

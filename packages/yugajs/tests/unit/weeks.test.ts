@@ -492,3 +492,32 @@ describe("week(n) and isoWeek(n)", () => {
     }
   });
 });
+
+// NOTE: Reading `w` is code of the weeks addon that customParseFormat reads, whatever the order the
+// two come in.
+describe("parsing w with the customParseFormat addon", () => {
+  const read = (factory: yugaType.Factory<"weeks" | "customParseFormat">) =>
+    factory("2024 20", "YYYY w").format("YYYY-MM-DD");
+
+  it("should work in every order and way of installing the two", () => {
+    for (const factory of [
+      base.with(weeks, customParseFormat),
+      base.with(customParseFormat, weeks),
+      base.with(weeks).with(customParseFormat),
+      base.with(customParseFormat).with(weeks),
+    ]) {
+      expect(read(factory)).toBe("2024-05-13");
+      expect(read(factory.tz.default("Asia/Tokyo"))).toBe("2024-05-13");
+    }
+  });
+
+  it("should leave the factory before without it", () => {
+    const parser = base.with(customParseFormat);
+    const without = () => parser("2024 20", "YYYY w").format("YYYY-MM-DD");
+    const before = without();
+
+    expect(read(parser.with(weeks))).toBe("2024-05-13");
+    expect(without()).toBe(before);
+    expect(before).not.toBe("2024-05-13");
+  });
+});

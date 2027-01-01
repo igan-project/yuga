@@ -10,6 +10,7 @@ import {
   weekOfYearSetting,
 } from "../../shared/set-field.js";
 import { pad } from "../../text.js";
+import { setWeekTokens } from "../../shared/week-tokens.js";
 
 type Instance = yuga.Yuga;
 
@@ -69,6 +70,67 @@ declare module "yugajs" {
 
 type Id = "weeks" | "format" | "locales" | "setters";
 
+// NOTE: The customParseFormat addon reads it when a factory has both, see `shared/week-tokens.ts`.
+setWeekTokens((factory) => {
+  const { $ } = factory;
+
+  /**
+   * Parses `w` and `ww`: the date of the format moves to that week of the year, in the locale's
+   * weeks.
+   *
+   * - A format with a date (a day, with or without the month and year) keeps it when it is in that
+   *   week, and is invalid when it isn't (a week and a date that disagree).
+   * - A format with a month and no day reads the first day of the month in that week, invalid when no
+   *   day of the month is.
+   * - A format with no month and no day moves to that week within the year (the same weekday as
+   *   January 1st, the date can overflow its month).
+   *
+   * NOTE: The wall clock is in the config's chronology (`yugajs/addons/chronology`), its ISO date
+   * has the week: the weeks are ISO's in every calendar. `fromWall` keeps years 0-99 as written.
+   */
+  const parseWeek = (
+    wall: number[],
+    raw: string,
+    locale: yuga.Locale,
+    config: yuga.Config,
+    read: readonly (number | undefined)[]
+  ): void => {
+    const week = +raw;
+    const weekOn = (date: number): number =>
+      localeWeek($, <yuga.Yuga>factory.utc(epochOf(config, [wall[0]!, wall[1]!, date])), locale);
+
+    if (read[2] !== undefined) {
+      if (weekOn(wall[2]!) !== week) wall[2] = NaN;
+    } else if (read[1] === undefined) {
+      wall[2] = wall[2]! + (week - weekOn(wall[2]!)) * 7;
+    } else {
+      // NOTE: A month's length is the distance to the first of the next, in every calendar.
+      const first = epochOf(config, [wall[0]!, wall[1]!, 1]);
+      const days = Math.round((epochOf(config, [wall[0]!, wall[1]! + 1, 1]) - first) / 864e5);
+      let date = 1;
+
+      while (date <= days && weekOn(date) !== week) date += 1;
+      wall[2] = date > days ? NaN : date;
+    }
+  };
+
+  /**
+   * The epoch milliseconds of a date in the config's chronology, in UTC.
+   */
+  const epochOf = (config: yuga.Config, [y, M, D]: number[]): number => {
+    const date = [y!, M!, D!, 0, 0, 0, 0];
+
+    return $.calendar.fromWall?.(config, date, "UTC") ?? $.fromWall(date, "UTC");
+  };
+
+  // NOTE: Any order, tokens are read longest first (`ww` before `w`). An entry another addon set
+  // stays.
+  const parseTokens = ($.parseTokens ??= {});
+
+  parseTokens["ww"] ??= ["(\\d{2})", parseWeek];
+  parseTokens["w"] ??= ["(\\d{1,2})", parseWeek];
+});
+
 /**
  * The week fields (`weekOfYear`, `yearOfWeek`, `weeksInYear`, `localeWeek`, `localeWeekYear`,
  * `localeDayOfWeek`) and the week format tokens of its `weekOfYear` and `isoWeek` plugins: `w` and
@@ -89,58 +151,6 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>({
      */
     const weekStartOf = (instance: Instance): number => $.weekStart($.localeOf(instance));
 
-    /**
-     * Parses `w` and `ww`: the date of the format moves to that week of the year, in the locale's
-     * weeks.
-     *
-     * - A format with a date (a day, with or without the month and year) keeps it when it is in that
-     *   week, and is invalid when it isn't (a week and a date that disagree).
-     * - A format with a month and no day reads the first day of the month in that week, invalid when
-     *   no day of the month is.
-     * - A format with no month and no day moves to that week within the year (the same weekday as
-     *   January 1st, the date can overflow its month).
-     *
-     * NOTE: The wall clock is in the config's chronology (`yugajs/addons/chronology`), its ISO date
-     * has the week: the weeks are ISO's in every calendar. `fromWall` keeps years 0-99 as written.
-     */
-    const parseWeek = (
-      wall: number[],
-      raw: string,
-      locale: yuga.Locale,
-      config: yuga.Config,
-      read: readonly (number | undefined)[]
-    ): void => {
-      const week = +raw;
-      const weekOn = (date: number): number =>
-        localeWeek($, <yuga.Yuga>factory.utc(epochOf(config, [wall[0]!, wall[1]!, date])), locale);
-
-      if (read[2] !== undefined) {
-        if (weekOn(wall[2]!) !== week) wall[2] = NaN;
-      } else if (read[1] === undefined) {
-        wall[2] = wall[2]! + (week - weekOn(wall[2]!)) * 7;
-      } else {
-        // NOTE: A month's length is the distance to the first of the next, in every calendar.
-        const first = epochOf(config, [wall[0]!, wall[1]!, 1]);
-        const days = Math.round((epochOf(config, [wall[0]!, wall[1]! + 1, 1]) - first) / 864e5);
-        let date = 1;
-
-        while (date <= days && weekOn(date) !== week) date += 1;
-        wall[2] = date > days ? NaN : date;
-      }
-    };
-
-    /**
-     * The epoch milliseconds of a date in the config's chronology, in UTC.
-     */
-    const epochOf = (config: yuga.Config, [y, M, D]: number[]): number => {
-      const date = [y!, M!, D!, 0, 0, 0, 0];
-
-      return $.calendar.fromWall?.(config, date, "UTC") ?? $.fromWall(date, "UTC");
-    };
-
-    // NOTE: Any order, tokens are read longest first (`ww` before `w`).
-    const parseTokens = ($.parseTokens ??= {});
-
     // NOTE: A date with its own weeks (`yugajs/addons/periods`, installed in any order) has them.
     const tokenWeek = (instance: Instance, locale: yuga.Locale): number =>
       $.calendar.week?.(instance) ?? localeWeek($, instance, locale);
@@ -150,8 +160,6 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>({
     // NOTE: Not `weekOfYear`: periods' is the week of the custom year, `W` stays the ISO week.
     $.formatToken("W", (instance) => weekOfYear(instance, 1, 4));
     $.formatToken("WW", (instance) => pad(weekOfYear(instance, 1, 4)));
-    parseTokens["ww"] = ["(\\d{2})", parseWeek];
-    parseTokens["w"] = ["(\\d{1,2})", parseWeek];
 
     const field = (name: string, get: (instance: Instance) => number): void => {
       Object.defineProperty(Class.prototype, name, {
