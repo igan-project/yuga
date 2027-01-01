@@ -6,9 +6,13 @@ export default <yuga.DatePack>{
   tag: "dsb",
   write,
   range: {
+    ".Ff": "|||X, D. 6 1 J:N:S V – J:N:S V|~|~|~",
     ".Fs": "X, D. 6 1 zeger J:N – X, D. 6 1 zeger J:N|~|~",
+    ".Lf": "|||D. 6 1 J:N:S V – J:N:S V|~|~|~",
     ".Ls": "D. 6 1 zeger J:N – D. 6 1 zeger J:N|~|~",
+    ".Mf": "|||D.3.1 J:N:S V – J:N:S V|~|~|~",
     ".Ms": "D.3.1 J:N – D.3.1 J:N|~|~",
+    ".Sf": "|||D.3.2 J:N:S V – J:N:S V|~|~|~",
     ".Ss": "D.3.2 J:N – D.3.2 J:N|~|~",
     ".s": "D.3.1 J:N – D.3.1 J:N|~|~",
     ".sH": "D.3.1 J:N – D.3.1 J:N|~|~",

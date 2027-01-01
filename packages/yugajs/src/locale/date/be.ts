@@ -6,11 +6,12 @@ export default <yuga.DatePack>{
   tag: "be",
   write,
   range: {
-    ".Ff": "X, D 6 1 г. у K:N:S, Z – X, D 6 1 г. у K:N:S, Z|~|~",
-    ".Lf": "D 6 1 г. у K:N:S, Z – D 6 1 г. у K:N:S, Z|~|~",
-    ".Mf": "D 5 1, K:N:S, Z – D 5 1, K:N:S, Z|~|~",
-    ".Sf": "D.4.2, K:N:S, Z – D.4.2, K:N:S, Z|~|~",
-    ".f": "D.3.1, K:N:S, Z – D.3.1, K:N:S, Z|~|~|K:N:S, Z – K:N:S, Z|~|~",
+    ".Ff":
+      "X, D 6 1 г. у K:N:S, Z – X, D 6 1 г. у K:N:S, Z|~|~|X, D 6 1 г., K:N:S V – K:N:S V|~|~|~",
+    ".Lf": "D 6 1 г. у K:N:S, Z – D 6 1 г. у K:N:S, Z|~|~|D 6 1 г., K:N:S V – K:N:S V|~|~|~",
+    ".Mf": "D 5 1, K:N:S, Z – D 5 1, K:N:S, Z|~|~|D 5 1, K:N:S V – K:N:S V|~|~|~",
+    ".Sf": "D.4.2, K:N:S, Z – D.4.2, K:N:S, Z|~|~|D.3.2, K:N:S V – K:N:S V|~|~|~",
+    ".f": "D.3.1, K:N:S, Z – D.3.1, K:N:S, Z|~|~|K:N:S, Z – K:N:S, Z|~|~|~",
     ".sh": "||||||I:N P",
     Bj1: "D.3.1, J – D.3.1, J|~|~||||J",
     G3y1M3: "9 1 г. G – 9 1 г. G|~",

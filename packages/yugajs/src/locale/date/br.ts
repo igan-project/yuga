@@ -6,7 +6,10 @@ export default <yuga.DatePack>{
   tag: "br",
   write,
   range: {
-    ".Sf": "E/4/1, K:N:S Z – E/4/1, K:N:S Z|~|~",
+    ".Ff": "|||X D 6 1, K:N:S V – K:N:S V|~|~|~",
+    ".Lf": "|||D 6 1, K:N:S V – K:N:S V|~|~|~",
+    ".Mf": "|||D 5 1, K:N:S V – K:N:S V|~|~|~",
+    ".Sf": "E/4/1, K:N:S Z – E/4/1, K:N:S Z|~|~|E/4/1, K:N:S V – K:N:S V|~|~|~",
     ".Sl": "E/4/1, K:N:S Z – E/4/1, K:N:S Z|~|~",
     ".Sm": "E/4/1, K:N:S – E/4/1, K:N:S|~|~",
     ".Ss": "E/4/1, K:N – E/4/1, K:N|~|~||||E/4/1, K:N",

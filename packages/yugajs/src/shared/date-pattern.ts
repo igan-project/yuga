@@ -128,7 +128,7 @@ const text = (
 ): string => {
   // NOTE: The pack's numbering system is the locale's own, an option's is the one asked.
   const system = (!options?.numberingSystem && patterns["n"]) || resolved.numberingSystem;
-  const { calendar } = resolved;
+  const calendar = (!options?.calendar && patterns["c"]) || resolved.calendar;
   const [field, digits, hours] = numbers[token] ?? [];
 
   // NOTE: `Q` is `AM` or `PM` by the hour alone (the pack's names make CLDR's of them): the engines
@@ -355,7 +355,7 @@ export const patternText = (
   const choices = (patterns[style] ?? "").split("|");
   let place = difference(
     resolved.timeZone,
-    resolved.calendar,
+    (!options?.calendar && patterns["c"]) || resolved.calendar,
     start,
     end
   );

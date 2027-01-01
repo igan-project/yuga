@@ -9,17 +9,21 @@ export default <yuga.DatePack>{
     "6": "জানুয়ারী>জানুয়ারি|ফেব্রুয়ারী>ফেব্রুয়ারি",
     "9": "সেপ্টেম্বর>সেপ্ট|অক্টোবর>অক্টো|ডিসেম্বর>ডিসে",
     ".F": "X, D 6, 1 – X, D 6, 1|X, D 6 – X, D 6, 1|~|X, D 6, 1|~|~|~",
-    ".Ff": "X, D 6, 1 এ H:N:S P Z – X, D 6, 1 এ H:N:S P Z|~|~",
-    ".Fl": "X, D 6, 1 এ H:N:S P Z – X, D 6, 1 এ H:N:S P Z|~|~|X, D 6, 1 H:N:S P Z – H:N:S P Z|~|~",
-    ".Fm": "X, D 6, 1 এ H:N:S P – X, D 6, 1 এ H:N:S P|~|~|X, D 6, 1 H:N:S P – H:N:S P|~|~",
+    ".Ff":
+      "X, D 6, 1 এ H:N:S P Z – X, D 6, 1 এ H:N:S P Z|~|~|X, D 6, 1 H:N:S P V – H:N:S P V|~|~|~",
+    ".Fl":
+      "X, D 6, 1 এ H:N:S P Z – X, D 6, 1 এ H:N:S P Z|~|~|X, D 6, 1 H:N:S P Z – H:N:S P Z|~|~|~",
+    ".Fm": "X, D 6, 1 এ H:N:S P – X, D 6, 1 এ H:N:S P|~|~|X, D 6, 1 H:N:S P – H:N:S P|~|~|~",
     ".Fs":
       "X, D 6, 1 এ H:N P – X, D 6, 1 এ H:N P|~|~|X, D 6, 1 H:N P – H:N P|X, D 6, 1 H:N–H:N P|~|X, D 6, 1 এ H:N P",
     ".L": "D 6, 1 – D 6, 1|D 6 – D 6, 1|D–D 6, 1|D 6, 1|~|~|~",
-    ".Lf": "D 6, 1 এ H:N:S P Z – D 6, 1 এ H:N:S P Z|~|~",
-    ".Ll": "D 6, 1 এ H:N:S P Z – D 6, 1 এ H:N:S P Z|~|~|D 6, 1 H:N:S P Z – H:N:S P Z|~|~",
-    ".Lm": "D 6, 1 এ H:N:S P – D 6, 1 এ H:N:S P|~|~|D 6, 1 H:N:S P – H:N:S P|~|~",
+    ".Lf": "D 6, 1 এ H:N:S P Z – D 6, 1 এ H:N:S P Z|~|~|D 6, 1 H:N:S P V – H:N:S P V|~|~|~",
+    ".Ll": "D 6, 1 এ H:N:S P Z – D 6, 1 এ H:N:S P Z|~|~|D 6, 1 H:N:S P Z – H:N:S P Z|~|~|~",
+    ".Lm": "D 6, 1 এ H:N:S P – D 6, 1 এ H:N:S P|~|~|D 6, 1 H:N:S P – H:N:S P|~|~|~",
     ".Ls":
       "D 6, 1 এ H:N P – D 6, 1 এ H:N P|~|~|D 6, 1 H:N P – H:N P|D 6, 1 H:N–H:N P|~|D 6, 1 এ H:N P",
+    ".Mf": "|||D 5, 1 H:N:S P V – H:N:S P V|~|~|~",
+    ".Sf": "|||D/3/2 H:N:S P V – H:N:S P V|~|~|~",
     E3M3d1: "|||W D 5|~|~|~",
     E4M4d1: "X, D 6, 1 – X, D 6, 1|X, D 6 – X, D 6|~|X D 6|~|~|~",
     M3: "9 – 9|~|9|~|~|~|~",

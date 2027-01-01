@@ -6,6 +6,10 @@ export default <yuga.DatePack>{
   tag: "fa",
   write,
   range: {
+    ".Ff": "|||1 5 D, X،‏ J:N:S (V) تا J:N:S (V)|~|~|~",
+    ".Lf": "|||D 5 1،‏ J:N:S (V) تا J:N:S (V)|~|~|~",
+    ".Mf": "|||D 5 1،‏ J:N:S (V) تا J:N:S (V)|~|~|~",
+    ".Sf": "|||1/3/D،‏ J:N:S (V) تا J:N:S (V)|~|~|~",
     ".sh": "1/3/D, H:N P تا 1/3/D, H:N P|~|~|H:N P تا H:N P|H:N تا H:N P|~|H:N P",
     E3M3d1: "W D 5 تا W D 5|~",
     E4M4d1: "X D 5 تا X D 5|~",

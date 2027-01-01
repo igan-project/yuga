@@ -7,6 +7,10 @@ export default <yuga.DatePack>{
   write,
   range: {
     x: "ID MY SG",
+    ".Ff": "|||D 6 1, H:N:S P V – H:N:S P V|~|~|~",
+    ".Lf": "|||D 6 1, H:N:S P V – H:N:S P V|~|~|~",
+    ".Mf": "|||D 5 1, H:N:S P V – H:N:S P V|~|~|~",
+    ".Sf": "|||D/3/2, H:N:S P V – H:N:S P V|~|~|~",
     Bj1: "||D/3/1, H P – D/3/1, H P||H–H P",
     M3: "5 – 5|~",
     M4: "6 – 6|~",

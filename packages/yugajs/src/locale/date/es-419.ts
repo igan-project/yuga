@@ -9,13 +9,17 @@ export default <yuga.DatePack>{
   write,
   range: {
     x: "+419 CU",
+    ".Ff": "|||X, D de 6 de 1, H:N:S P V – H:N:S P V|~|~|~",
     ".L": "||D–D de 6 de 1",
-    ".Lf": "D de 6 de 1 a las H:N:S P Z – D de 6 de 1 a las H:N:S P Z|~|~",
+    ".Lf":
+      "D de 6 de 1 a las H:N:S P Z – D de 6 de 1 a las H:N:S P Z|~|~|D de 6 de 1, H:N:S P V – H:N:S P V|~|~|~",
     ".Ll": "D de 6 de 1 a las H:N:S P Z – D de 6 de 1 a las H:N:S P Z|~|~",
     ".Lm": "D de 6 de 1 a las H:N:S P – D de 6 de 1 a las H:N:S P|~|~",
     ".Ls": "D de 6 de 1 a las H:N P – D de 6 de 1 a las H:N P|~|~||||D de 6 de 1 a las H:N P",
     ".M@hebrew":
       "D de 5 de 1 – D de 5 de 1 G|D de 5 – D de 5 de 1 G|D–D de 5 de 1 G|D de 5 de 1 G|~",
+    ".Mf": "|||D 5 1, H:N:S P V – H:N:S P V|~|~|~",
+    ".Sf": "|||D/3/2, H:N:S P V – H:N:S P V|~|~|~",
     ".sH": "|||J:N–J:N|~|~",
     H2m2: "|||J:N–J:N|~|~",
     M3: "5 – 5|~",

@@ -6,6 +6,10 @@ export default <yuga.DatePack>{
   tag: "kk",
   write,
   range: {
+    ".Ff": "|||1 ж. D 6, X, K:N:S V - K:N:S V|~|~|~",
+    ".Lf": "|||1 ж. D 6, K:N:S V - K:N:S V|~|~|~",
+    ".Mf": "|||1 ж. D 5, K:N:S V - K:N:S V|~|~|~",
+    ".Sf": "|||E.4.2, K:N:S V - K:N:S V|~|~|~",
     ".sh": "||||||I:N P",
     M3: "5 - 5|~",
     M3d1j1m2: "||||||D 5, J:N",

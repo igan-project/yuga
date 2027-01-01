@@ -6,10 +6,14 @@ export default <yuga.DatePack>{
   tag: "mr",
   write,
   range: {
-    ".Lf": "D 6, 1 रोजी H:N:S P Z वाजता – D 6, 1 रोजी H:N:S P Z वाजता|~|~",
+    ".Ff": "|||X, D 6, 1, H:N:S P V – H:N:S P V|~|~|~",
+    ".Lf":
+      "D 6, 1 रोजी H:N:S P Z वाजता – D 6, 1 रोजी H:N:S P Z वाजता|~|~|D 6, 1, H:N:S P V – H:N:S P V|~|~|~",
     ".Ll": "D 6, 1 रोजी H:N:S P Z वाजता – D 6, 1 रोजी H:N:S P Z वाजता|~|~",
     ".Lm": "D 6, 1 रोजी H:N:S P वाजता – D 6, 1 रोजी H:N:S P वाजता|~|~",
     ".Ls": "D 6, 1 रोजी H:N P वाजता – D 6, 1 रोजी H:N P वाजता|~|~||||D 6, 1 रोजी H:N P वाजता",
+    ".Mf": "|||D 5, 1, H:N:S P V – H:N:S P V|~|~|~",
+    ".Sf": "|||D/3/2, H:N:S P V – H:N:S P V|~|~|~",
     M3: "5 – 5",
     M4: "6 – 6",
     m2: "||||||O",

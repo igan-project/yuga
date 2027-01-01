@@ -8,34 +8,36 @@ export default <yuga.DatePack>{
   range: {
     x: "+CO",
     "5": "ene.>ene|feb.>feb|mar.>mar|abr.>abr|may.>may|jun.>jun|jul.>jul|ago.>ago|sep.>sept|oct.>oct|nov.>nov|dic.>dic",
-    ".Ff": "X, D de 6 de 1, H:N:S P Z al X, D de 6 de 1, H:N:S P Z|~|~",
+    ".Ff":
+      "X, D de 6 de 1, H:N:S P Z al X, D de 6 de 1, H:N:S P Z|~|~|X, D de 6 de 1, H:N:S P V al H:N:S P V|~|~|~",
     ".Fl":
-      "X, D de 6 de 1, H:N:S P Z al X, D de 6 de 1, H:N:S P Z|~|~|X, D de 6 de 1, H:N:S P Z al H:N:S P Z|~|~",
+      "X, D de 6 de 1, H:N:S P Z al X, D de 6 de 1, H:N:S P Z|~|~|X, D de 6 de 1, H:N:S P Z al H:N:S P Z|~|~|~",
     ".Fm":
-      "X, D de 6 de 1, H:N:S P al X, D de 6 de 1, H:N:S P|~|~|X, D de 6 de 1, H:N:S P al H:N:S P|~|~",
+      "X, D de 6 de 1, H:N:S P al X, D de 6 de 1, H:N:S P|~|~|X, D de 6 de 1, H:N:S P al H:N:S P|~|~|~",
     ".Fs":
       "X, D de 6 de 1, H:N P al X, D de 6 de 1, H:N P|~|~|X, D de 6 de 1, H:N P a H:N P|X, D de 6 de 1, H:N a H:N P|~|X, D de 6 de 1, H:N P",
     ".L": "||D–D de 6 de 1",
-    ".Lf": "D de 6 de 1 a las H:N:S P Z al D de 6 de 1 a las H:N:S P Z|~|~",
+    ".Lf":
+      "D de 6 de 1 a las H:N:S P Z al D de 6 de 1 a las H:N:S P Z|~|~|D de 6 de 1, H:N:S P V al H:N:S P V|~|~|~",
     ".Ll":
-      "D de 6 de 1 a las H:N:S P Z al D de 6 de 1 a las H:N:S P Z|~|~|D de 6 de 1, H:N:S P Z al H:N:S P Z|~|~",
+      "D de 6 de 1 a las H:N:S P Z al D de 6 de 1 a las H:N:S P Z|~|~|D de 6 de 1, H:N:S P Z al H:N:S P Z|~|~|~",
     ".Lm":
-      "D de 6 de 1 a las H:N:S P al D de 6 de 1 a las H:N:S P|~|~|D de 6 de 1, H:N:S P al H:N:S P|~|~",
+      "D de 6 de 1 a las H:N:S P al D de 6 de 1 a las H:N:S P|~|~|D de 6 de 1, H:N:S P al H:N:S P|~|~|~",
     ".Ls":
       "D de 6 de 1 a las H:N P al D de 6 de 1 a las H:N P|~|~|D de 6 de 1, H:N P a H:N P|D de 6 de 1, H:N a H:N P|~|D de 6 de 1 a las H:N P",
-    ".Mf": "D/4/1, H:N:S P Z al D/4/1, H:N:S P Z|~|~",
-    ".Ml": "D/4/1, H:N:S P Z al D/4/1, H:N:S P Z|~|~|D/3/1, H:N:S P Z al H:N:S P Z|~|~",
-    ".Mm": "D/4/1, H:N:S P al D/4/1, H:N:S P|~|~|D/3/1, H:N:S P al H:N:S P|~|~",
+    ".Mf": "D/4/1, H:N:S P Z al D/4/1, H:N:S P Z|~|~|D/3/1, H:N:S P V al H:N:S P V|~|~|~",
+    ".Ml": "D/4/1, H:N:S P Z al D/4/1, H:N:S P Z|~|~|D/3/1, H:N:S P Z al H:N:S P Z|~|~|~",
+    ".Mm": "D/4/1, H:N:S P al D/4/1, H:N:S P|~|~|D/3/1, H:N:S P al H:N:S P|~|~|~",
     ".Ms":
       "D/4/1, H:N P al D/4/1, H:N P|~|~|D/4/1, H:N P a H:N P|D/4/1, H:N a H:N P|~|D/4/1, H:N P",
-    ".Sf": "D/4/2, H:N:S P Z al D/4/2, H:N:S P Z|~|~",
-    ".Sl": "D/4/2, H:N:S P Z al D/4/2, H:N:S P Z|~|~|D/3/2, H:N:S P Z al H:N:S P Z|~|~",
-    ".Sm": "D/4/2, H:N:S P al D/4/2, H:N:S P|~|~|D/3/2, H:N:S P al H:N:S P|~|~",
+    ".Sf": "D/4/2, H:N:S P Z al D/4/2, H:N:S P Z|~|~|D/3/2, H:N:S P V al H:N:S P V|~|~|~",
+    ".Sl": "D/4/2, H:N:S P Z al D/4/2, H:N:S P Z|~|~|D/3/2, H:N:S P Z al H:N:S P Z|~|~|~",
+    ".Sm": "D/4/2, H:N:S P al D/4/2, H:N:S P|~|~|D/3/2, H:N:S P al H:N:S P|~|~|~",
     ".Ss":
       "D/4/2, H:N P al D/4/2, H:N P|~|~|D/4/2, H:N P a H:N P|D/4/2, H:N a H:N P|~|D/4/2, H:N P",
-    ".f": "D/3/1, H:N:S P Z al D/3/1, H:N:S P Z|~|~|H:N:S P Z al H:N:S P Z|~|~",
-    ".l": "D/3/1, H:N:S P Z al D/3/1, H:N:S P Z|~|~|H:N:S P Z al H:N:S P Z|~|~",
-    ".m": "D/3/1, H:N:S P al D/3/1, H:N:S P|~|~|H:N:S P al H:N:S P|~|~",
+    ".f": "D/3/1, H:N:S P Z al D/3/1, H:N:S P Z|~|~|H:N:S P Z al H:N:S P Z|~|~|~",
+    ".l": "D/3/1, H:N:S P Z al D/3/1, H:N:S P Z|~|~|H:N:S P Z al H:N:S P Z|~|~|~",
+    ".m": "D/3/1, H:N:S P al D/3/1, H:N:S P|~|~|H:N:S P al H:N:S P|~|~|~",
     ".s": "D/3/1, H:N P al D/3/1, H:N P|~|~|H:N P a H:N P|H:N a H:N P|~|H:N P",
     ".sH": "D/3/1, J:N al D/3/1, J:N|~|~",
     ".sh": "D/3/1, H:N P al D/3/1, H:N P|~|~|H:N P a H:N P|H:N a H:N P|~|H:N P",
@@ -59,7 +61,7 @@ export default <yuga.DatePack>{
     j2m2: "D/3/1, H:N P al D/3/1, H:N P|~|~|H:N P a H:N P|H:N a H:N P|~|I:N P",
     m1s1f2: "D/3/1, N:S,F al D/3/1, N:S,F|~|~|N:S,F al N:S,F|~",
     m2: "D/3/1, O al D/3/1, O|~|~|O al O|~|~|O",
-    m2s2: "D/3/1, N:S al D/3/1, N:S|~|~|N:S al N:S|~|~",
+    m2s2: "D/3/1, N:S al D/3/1, N:S|~|~|N:S al N:S|~|~|~",
     y1M3: "5 de 1 a 5 de 1|5 a 5 de 1|5 de 1|~|~|~|~",
     y1M3d1: "D de 5 de 1 al D de 5 de 1|D de 5 al D de 5 de 1|D a D de 5 de 1|D de 5 de 1|~|~|~",
     y1M3d1j1m2:

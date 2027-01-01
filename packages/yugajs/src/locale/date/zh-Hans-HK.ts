@@ -8,7 +8,11 @@ export default <yuga.DatePack>{
   range: {
     x: "CN MO MY SG",
     ".F": "|||1年3月D日X|~|~|~",
+    ".Ff": "|||1年3月D日X V PH:N:S–V PH:N:S|~|~|~",
     ".Fs": "||||||1年3月D日X PH:N",
+    ".Lf": "|||D/3/1 V PH:N:S–V PH:N:S|~|~|~",
+    ".Mf": "|||D/3/1 V PH:N:S–V PH:N:S|~|~|~",
+    ".Sf": "|||D/3/2 V PH:N:S–V PH:N:S|~|~|~",
     ".sH": "|||K:N–K:N|~|~|J:N",
     Bj1: "||||PH时至H时",
     E3M3d1: "D/3/1W至D/3/1W|3/DW至3/DW|~|3月D日W|~|~|~",

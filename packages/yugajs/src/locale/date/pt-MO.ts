@@ -7,31 +7,34 @@ export default <yuga.DatePack>{
   write,
   range: {
     x: "AO BR CH CV GQ GW LU MZ PT ST TL",
-    ".Ff": "X, D de 6 de 1 às H:N:S P Z – X, D de 6 de 1 às H:N:S P Z|~|~",
+    ".Ff":
+      "X, D de 6 de 1 às H:N:S P Z – X, D de 6 de 1 às H:N:S P Z|~|~|X, D de 6 de 1, H:N:S P V – H:N:S P V|~|~|~",
     ".Fl":
-      "X, D de 6 de 1 às H:N:S P Z – X, D de 6 de 1 às H:N:S P Z|~|~|X, D de 6 de 1, H:N:S P Z – H:N:S P Z|~|~",
+      "X, D de 6 de 1 às H:N:S P Z – X, D de 6 de 1 às H:N:S P Z|~|~|X, D de 6 de 1, H:N:S P Z – H:N:S P Z|~|~|~",
     ".Fm":
-      "X, D de 6 de 1 às H:N:S P – X, D de 6 de 1 às H:N:S P|~|~|X, D de 6 de 1, H:N:S P – H:N:S P|~|~",
+      "X, D de 6 de 1 às H:N:S P – X, D de 6 de 1 às H:N:S P|~|~|X, D de 6 de 1, H:N:S P – H:N:S P|~|~|~",
     ".Fs":
       "X, D de 6 de 1 às H:N P – X, D de 6 de 1 às H:N P|~|~|X, D de 6 de 1, H:N P – H:N P|X, D de 6 de 1, H:N – H:N P|~|X, D de 6 de 1 às H:N P",
     ".L": "||D–D de 6 de 1",
-    ".Lf": "D de 6 de 1 às H:N:S P Z – D de 6 de 1 às H:N:S P Z|~|~",
+    ".Lf":
+      "D de 6 de 1 às H:N:S P Z – D de 6 de 1 às H:N:S P Z|~|~|D de 6 de 1, H:N:S P V – H:N:S P V|~|~|~",
     ".Ll":
-      "D de 6 de 1 às H:N:S P Z – D de 6 de 1 às H:N:S P Z|~|~|D de 6 de 1, H:N:S P Z – H:N:S P Z|~|~",
-    ".Lm": "D de 6 de 1 às H:N:S P – D de 6 de 1 às H:N:S P|~|~|D de 6 de 1, H:N:S P – H:N:S P|~|~",
+      "D de 6 de 1 às H:N:S P Z – D de 6 de 1 às H:N:S P Z|~|~|D de 6 de 1, H:N:S P Z – H:N:S P Z|~|~|~",
+    ".Lm":
+      "D de 6 de 1 às H:N:S P – D de 6 de 1 às H:N:S P|~|~|D de 6 de 1, H:N:S P – H:N:S P|~|~|~",
     ".Ls":
       "D de 6 de 1 às H:N P – D de 6 de 1 às H:N P|~|~|D de 6 de 1, H:N P – H:N P|D de 6 de 1, H:N – H:N P|~|D de 6 de 1 às H:N P",
-    ".Mf": "E/4/1, H:N:S P Z – E/4/1, H:N:S P Z|~|~",
-    ".Ml": "E/4/1, H:N:S P Z – E/4/1, H:N:S P Z|~|~|E/4/1, H:N:S P Z – H:N:S P Z|~|~",
-    ".Mm": "E/4/1, H:N:S P – E/4/1, H:N:S P|~|~|E/4/1, H:N:S P – H:N:S P|~|~",
+    ".Mf": "E/4/1, H:N:S P Z – E/4/1, H:N:S P Z|~|~|E/4/1, H:N:S P V – H:N:S P V|~|~|~",
+    ".Ml": "E/4/1, H:N:S P Z – E/4/1, H:N:S P Z|~|~|E/4/1, H:N:S P Z – H:N:S P Z|~|~|~",
+    ".Mm": "E/4/1, H:N:S P – E/4/1, H:N:S P|~|~|E/4/1, H:N:S P – H:N:S P|~|~|~",
     ".Ms": "E/4/1, H:N P – E/4/1, H:N P|~|~|E/4/1, H:N P – H:N P|E/4/1, H:N – H:N P|~|E/4/1, H:N P",
-    ".Sf": "E/4/2, H:N:S P Z – E/4/2, H:N:S P Z|~|~",
-    ".Sl": "E/4/2, H:N:S P Z – E/4/2, H:N:S P Z|~|~|E/4/2, H:N:S P Z – H:N:S P Z|~|~",
-    ".Sm": "E/4/2, H:N:S P – E/4/2, H:N:S P|~|~|E/4/2, H:N:S P – H:N:S P|~|~",
+    ".Sf": "E/4/2, H:N:S P Z – E/4/2, H:N:S P Z|~|~|E/4/2, H:N:S P V – H:N:S P V|~|~|~",
+    ".Sl": "E/4/2, H:N:S P Z – E/4/2, H:N:S P Z|~|~|E/4/2, H:N:S P Z – H:N:S P Z|~|~|~",
+    ".Sm": "E/4/2, H:N:S P – E/4/2, H:N:S P|~|~|E/4/2, H:N:S P – H:N:S P|~|~|~",
     ".Ss": "E/4/2, H:N P – E/4/2, H:N P|~|~|E/4/2, H:N P – H:N P|E/4/2, H:N – H:N P|~|E/4/2, H:N P",
-    ".f": "E/4/1, H:N:S P Z – E/4/1, H:N:S P Z|~|~|H:N:S P Z – H:N:S P Z|~|~",
-    ".l": "E/4/1, H:N:S P Z – E/4/1, H:N:S P Z|~|~|H:N:S P Z – H:N:S P Z|~|~",
-    ".m": "E/4/1, H:N:S P – E/4/1, H:N:S P|~|~|H:N:S P – H:N:S P|~|~",
+    ".f": "E/4/1, H:N:S P Z – E/4/1, H:N:S P Z|~|~|H:N:S P Z – H:N:S P Z|~|~|~",
+    ".l": "E/4/1, H:N:S P Z – E/4/1, H:N:S P Z|~|~|H:N:S P Z – H:N:S P Z|~|~|~",
+    ".m": "E/4/1, H:N:S P – E/4/1, H:N:S P|~|~|H:N:S P – H:N:S P|~|~|~",
     ".s": "E/4/1, H:N P – E/4/1, H:N P|~|~|H:N P – H:N P|H:N – H:N P|~|H:N P",
     ".sh": "E/4/1, H:N P – E/4/1, H:N P|~|~|H:N P – H:N P|H:N – H:N P|~|H:N P",
     E3M3d1: "W, E/4/1 – W, E/4/1",

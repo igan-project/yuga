@@ -143,21 +143,6 @@ const range = (
 
   const { locale } = resolved;
 
-  // NOTE: CLDR's calendar where the engine's default is another one (Safari's `ar-SA`, Islamic),
-  // one the app names stays.
-  const own = patterns["c"];
-
-  if (own && own !== resolved.calendar && !used?.calendar && !named.test(locale))
-    return range(
-      new Intl.DateTimeFormat(locale, { ...used, calendar: own, timeZone: resolved.timeZone }),
-      start,
-      end,
-      patterns,
-      options,
-      { ...used, calendar: own },
-      tag
-    );
-
   // NOTE: A pack's patterns with an hour aren't made for an hour cycle of the tag (`-u-hc-`), nor for `h11`
   // and `h24` asked for: the engine's text, with CLDR's thin spaces. The cycle an engine picks for
   // `hour12` (`ja`'s `h11`) is the pack's to put right, and `Intl` leaves `hourCycle` out there.
@@ -192,7 +177,18 @@ const range = (
   let text = cycled ? undefined : patternText(format, start, end, patterns, options);
 
   if (text === undefined) {
-    text = format.formatRange(start, end);
+    // NOTE: CLDR's calendar where the engine's default is another one (Safari's `ar-SA`, Islamic),
+    // one the app names stays.
+    const cldr = patterns["c"];
+
+    text = (
+      cldr && cldr !== resolved.calendar && !used?.calendar && !named.test(locale)
+        ? new Intl.DateTimeFormat(String(new Intl.Locale(locale, { calendar: cldr })), {
+            ...used,
+            timeZone: resolved.timeZone,
+          })
+        : format
+    ).formatRange(start, end);
 
     let own = resolvedOf.get(format);
     const t = patterns["t"];
@@ -216,7 +212,7 @@ const range = (
     if (
       used?.month !== "narrow" &&
       own.thin(() =>
-        difference(timeZone, calendar, start, end)
+        difference(timeZone, (!used?.calendar && patterns["c"]) || calendar, start, end)
       )
     )
       text = spaced(format, start, text);

@@ -7,16 +7,20 @@ export default <yuga.DatePack>{
   write,
   range: {
     x: "+BR BZ",
+    ".Ff": "|||X, D de 6 de 1, K:N:S V – K:N:S V|~|~|~",
     ".Fs": "|||X, D de 6 de 1, J:N–J:N|~|~",
     ".L": "||D–D de 6 de 1",
-    ".Lf": "D de 6 de 1 a las K:N:S Z – D de 6 de 1 a las K:N:S Z|~|~",
+    ".Lf":
+      "D de 6 de 1 a las K:N:S Z – D de 6 de 1 a las K:N:S Z|~|~|D de 6 de 1, K:N:S V – K:N:S V|~|~|~",
     ".Ll": "D de 6 de 1 a las K:N:S Z – D de 6 de 1 a las K:N:S Z|~|~",
     ".Lm": "D de 6 de 1 a las K:N:S – D de 6 de 1 a las K:N:S|~|~",
     ".Ls":
       "D de 6 de 1 a las K:N – D de 6 de 1 a las K:N|~|~|D de 6 de 1, J:N–J:N|~|~|D de 6 de 1 a las K:N",
     ".M@hebrew":
       "D de 5 de 1 – D de 5 de 1 G|D de 5 – D de 5 de 1 G|D–D de 5 de 1 G|D de 5 de 1 G|~",
+    ".Mf": "|||D 5 1, K:N:S V – K:N:S V|~|~|~",
     ".Ms": "|||D 5 1, J:N–J:N|~|~",
+    ".Sf": "|||D/3/2, K:N:S V – K:N:S V|~|~|~",
     ".Ss": "|||D/3/2, J:N–J:N|~|~",
     ".s": "|||J:N–J:N|~|~",
     ".sH": "|||J:N–J:N|~|~",

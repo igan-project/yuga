@@ -6,6 +6,10 @@ export default <yuga.DatePack>{
   tag: "fi",
   write,
   range: {
+    ".Ff": "|||8 D. 6 1 J.N.S V–J.N.S V|~|~|~",
+    ".Lf": "|||D. 6 1 J.N.S V–J.N.S V|~|~|~",
+    ".Mf": "|||D.3.1 J.N.S V–J.N.S V|~|~|~",
+    ".Sf": "|||D.3.1 J.N.S V–J.N.S V|~|~|~",
     E3M3d1: "W D.3.–W D.3.|~|~|W D.3.|~|~|~",
     E4M4d1: "8 D. 6–8 D. 6|~|~",
     G3y1M3: "9 1 G–9 1 G|~",

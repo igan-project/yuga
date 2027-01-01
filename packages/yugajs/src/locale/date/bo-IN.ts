@@ -7,11 +7,13 @@ export default <yuga.DatePack>{
   write,
   range: {
     x: "CN",
-    ".Ff": "1 6འི་ཚེས་D, X H:N:S P Z – 1 6འི་ཚེས་D, X H:N:S P Z|~|~",
-    ".Lf": "སྤྱི་ལོ་1 6འི་ཚེས་D H:N:S P Z – སྤྱི་ལོ་1 6འི་ཚེས་D H:N:S P Z|~|~",
-    ".Mf": "1 ལོའི་5ཚེས་D H:N:S P Z – 1 ལོའི་5ཚེས་D H:N:S P Z|~|~",
-    ".Sf": "1-4-E H:N:S P Z – 1-4-E H:N:S P Z|~|~",
-    ".f": "1-4-E H:N:S P Z – 1-4-E H:N:S P Z|~|~|H:N:S P Z – H:N:S P Z|~|~",
+    ".Ff":
+      "1 6འི་ཚེས་D, X H:N:S P Z – 1 6འི་ཚེས་D, X H:N:S P Z|~|~|1 6འི་ཚེས་D, X H:N:S P V – H:N:S P V|~|~|~",
+    ".Lf":
+      "སྤྱི་ལོ་1 6འི་ཚེས་D H:N:S P Z – སྤྱི་ལོ་1 6འི་ཚེས་D H:N:S P Z|~|~|སྤྱི་ལོ་1 6འི་ཚེས་D H:N:S P V – H:N:S P V|~|~|~",
+    ".Mf": "1 ལོའི་5ཚེས་D H:N:S P Z – 1 ལོའི་5ཚེས་D H:N:S P Z|~|~|1 ལོའི་5ཚེས་D H:N:S P V – H:N:S P V|~|~|~",
+    ".Sf": "1-4-E H:N:S P Z – 1-4-E H:N:S P Z|~|~|1-4-E H:N:S P V – H:N:S P V|~|~|~",
+    ".f": "1-4-E H:N:S P Z – 1-4-E H:N:S P Z|~|~|H:N:S P Z – H:N:S P Z|~|~|~",
     E4M4d1: "|||6ཚེས་D, X|~|~|~",
     G3y1M3: "G 1 0 – G 1 0|~",
     M3: "5 – 5|~",
