@@ -1,5 +1,6 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import type { PlainMarks } from "../../shared/plain-marks.js";
+import { getPlainTemplate } from "../../shared/plain-marks.js";
 import { format as formatAddon } from "yugajs/addons/format";
 
 import { templateFor } from "../../shared/localized-format.js";
@@ -84,7 +85,7 @@ export const localizedFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
         // NOTE: A plain date's, see `PlainMarks`.
         const { $date } = <yuga.Yuga & PlainMarks>instance;
         const template = $date
-          ? $date.template(templateFor, locale, token)
+          ? getPlainTemplate()!(templateFor, locale, token)
           : templateFor(locale, token);
 
         return format(instance, template, locale);

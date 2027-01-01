@@ -2037,3 +2037,48 @@ describe("the first and last day of the range", () => {
     }
   });
 });
+
+// NOTE: What plain values do with these addons is code of the plain addon that they read, whatever
+// the order the two come in.
+describe.each([
+  ["relativeTime", relativeTime, "tomorrow"],
+  ["localizedFormat", localizedFormat, "May 10, 2024"],
+  ["duration", duration, "2024-05-12"],
+] as const)("plain values with the %s addon", (name, addon, expected) => {
+  const text = (factory: yugaType.Factory<"plain">) => {
+    const date = <yugaType.PlainDate<"relativeTime" | "localizedFormat" | "duration">>(
+      factory.plainDate("2024-05-10")
+    );
+
+    return name === "relativeTime"
+      ? typeof date.from === "function"
+        ? date.from(date.add(-1, "d"))
+        : ""
+      : name === "localizedFormat"
+        ? date.format("LLL")
+        : date.add({ days: 1, hours: 24 }).toString();
+  };
+
+  it("should work in every order and way of installing the two", () => {
+    for (const factory of [
+      core.with(plain, addon),
+      core.with(addon, plain),
+      core.with(plain).with(addon),
+      core.with(addon).with(plain),
+    ]) {
+      const plainFactory = <yugaType.Factory<"plain">>(<unknown>factory);
+
+      expect(text(plainFactory)).toBe(expected);
+      expect(text(plainFactory.tz.default("Asia/Tokyo"))).toBe(expected);
+    }
+  });
+
+  it("should leave the factory before without the addon", () => {
+    const base = core.with(plain, format);
+    const before = text(base);
+
+    expect(before).not.toBe(expected);
+    base.with(addon);
+    expect(text(base.with(format))).toBe(before);
+  });
+});

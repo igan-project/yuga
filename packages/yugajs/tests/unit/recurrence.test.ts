@@ -4684,9 +4684,11 @@ describe("Durations (#302)", () => {
         : [core.with(intervalAddon), core.with(intervalAddon).with(recurrence)];
 
       for (const factory of [both, both.tz.default("Asia/Tokyo")]) {
-        const rule = (<yugaType.Factory<"recurrence" | "interval">>factory).recurrence(
-          weekly,
-          "2024-01-01T09:00"
+        const rule = asValid(
+          (<yugaType.Factory<"recurrence" | "interval">>factory).recurrence(
+            weekly,
+            "2024-01-01T09:00"
+          )
         );
 
         expect(rule.intervals("2024-01-01", "2024-01-31")).toEqual([]);
@@ -12191,9 +12193,11 @@ describe("exclusions of whole days and intervals", () => {
 // whatever the order the two come in.
 describe("calendar of a rule with the chronology addon", () => {
   const dates = (factory: yugaType.Factory<"recurrence" | "chronology">) =>
-    factory.tz
-      .default("UTC")
-      .recurrence({ frequency: "monthly", calendar: "hebrew", start: "2024-01-11", count: 2 })
+    asValid(
+      factory.tz
+        .default("UTC")
+        .recurrence({ frequency: "monthly", calendar: "hebrew", start: "2024-01-11", count: 2 })
+    )
       .all()
       .map((date) => asValid(date).toISOString().slice(0, 10));
   const expected = ["2024-01-11", "2024-02-10"];
