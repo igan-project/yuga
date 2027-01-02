@@ -844,15 +844,14 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
     // reading it costs about 100 ns a call.
     const asked = new Set<string>();
     const warn = (tag: string): void => {
-      // NOTE: Production has no warning to give once, so it remembers no tag either.
-      // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
-      if (process.env.NODE_ENV === "production") return;
       if (asked.has(tag)) return;
       if (asked.size < 512) asked.add(tag);
 
-      // NOTE: Written as bundlers match it (see `fromIntl`).
+      // NOTE: Written as bundlers match it (see `fromIntl`), so a production build has none of
+      // the warning.
       try {
-        probe(tag);
+        // @ts-expect-error `noPropertyAccessFromIndexSignature` asks for one.
+        if (process.env.NODE_ENV !== "production") probe(tag);
       } catch {}
     };
 
