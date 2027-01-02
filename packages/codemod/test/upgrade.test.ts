@@ -40,18 +40,18 @@ const body = (lines: string): string => {
 const reasonsOf = (source: string, addons?: string[]): string[] =>
   run(source, "file.ts", addons).listed.map(({ reason }) => reason);
 
-describe("the paths of range packs", () => {
-  const file = (folder: string, rest: string): string =>
-    `import { yuga } from "yugajs";\nimport de from "yugajs/locale/${folder}/de";\nexport const packs = [de];\n${rest}`;
+const withPack = (folder: string, rest: string): string =>
+  `import { yuga } from "yugajs";\nimport de from "yugajs/locale/${folder}/de";\nexport const packs = [de];\n${rest}`;
 
+describe("the paths of range packs", () => {
   test("a path renamed here is no sign of 0.6: months are counted anew", () => {
-    const { output, listed } = run(file("range", "export const may = yuga([2024, 4, 1]);\n"));
-    expect(output).toBe(file("date", "export const may = yuga([2024, 5, 1]);\n"));
+    const { output, listed } = run(withPack("range", "export const may = yuga([2024, 4, 1]);\n"));
+    expect(output).toBe(withPack("date", "export const may = yuga([2024, 5, 1]);\n"));
     expect(listed).toEqual([]);
   });
 
   test("a path of 0.6 is one: months stay", () => {
-    const { output, listed } = run(file("date", "export const may = yuga([2024, 4, 1]);\n"));
+    const { output, listed } = run(withPack("date", "export const may = yuga([2024, 4, 1]);\n"));
     expect(output).toBeUndefined();
     expect(listed).toHaveLength(1);
   });
