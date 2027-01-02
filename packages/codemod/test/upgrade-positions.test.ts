@@ -396,3 +396,73 @@ export const a = yuga(LET);
   rmSync(folder, { recursive: true, force: true });
   expect(listed).toStrictEqual([{ reason: "input-unknown", line: 5 }]);
 });
+
+// NOTE: The positions that take a list.
+const lists: Readonly<Record<string, (list: string) => string>> = {
+  max: (l) => `yuga.max(${l})`,
+  min: (l) => `yuga.min(${l})`,
+  median: (l) => `yuga.median(${l})`,
+  exclude: (l) => `yuga.recurrence({ frequency: "daily", exclude: ${l} })`,
+  dates: (l) => `yuga.recurrence({ frequency: "daily", dates: ${l} })`,
+  ruleWith: (l) => `rule.with({ exclude: ${l} })`,
+  holidays: (l) => `base.with([businessDays, { holidays: ${l} }])`,
+};
+const chosen: Readonly<Record<string, (list: string) => string>> = {
+  direct: (l) => l,
+  ternary: (l) => `c ? ${l} : []`,
+  otherwise: (l) => `c ? [] : ${l}`,
+  nullish: (l) => `extra ?? ${l}`,
+  or: (l) => `extra || ${l}`,
+  and: (l) => `c && ${l}`,
+  nested: (l) => `c ? (extra ?? ${l}) : []`,
+  constant: (l) => `c ? ${l} : none`,
+};
+// NOTE: What the list holds, and how it reads with months from 1.
+const held: Readonly<Record<string, [string, string?]>> = {
+  strings: ['["2024-01-01", "2024-12-25"]'],
+  timestamps: ["[1704067200000, 1706745600000]"],
+  dates: ["[new Date(0), new Date(1)]"],
+  instances: ["[d, yuga()]"],
+  arrays: ["[[2024, 0, 1], [2024, 11, 25]]", "[[2024, 1, 1], [2024, 12, 25]]"],
+  objects: ["[{ year: 2024, month: 0 }]", "[{ year: 2024, month: 1 }]"],
+};
+
+// NOTE: Without what only lays the code out.
+const flat = (text: string): string => text.replaceAll(/[\s();]|,(?=[\]}])/g, "");
+
+describe.each(Object.entries(lists))("a list in %s", (_name, position) => {
+  test.each(Object.entries(chosen))("chosen by %s", (_choice, choose) => {
+    for (const [given, converted = given] of Object.values(held)) {
+      for (const sign of ["d.year();", ""]) {
+        const line = position(choose(given));
+        const { output, listed } = pass(source(line, "const none = [];", sign));
+        const expected = position(choose(sign === "" ? given : converted));
+        // NOTE: Only the months of the dates change, nothing gets a 1 it can't take.
+        expect(flat(output ?? line)).toContain(flat(expected));
+        // NOTE: Left without 0.5 code, and said so.
+        const said = listed.some(({ reason }) => reason === "numbers");
+        expect(said || sign !== "" || given === converted).toBe(true);
+      }
+    }
+  });
+});
+
+test.each([
+  'yuga(["2024-01-01", "2024-12-25"])',
+  "yuga([1704067200000, 1706745600000])",
+  "yuga([d, d])",
+  "yuga([[2024, 0, 1], [2024, 11, 25]])",
+  'yuga([2024, "April", 1])',
+  "yuga({ year: 2024, month: new Date() })",
+  'd.set({ month: "April" })',
+])("a 1 is added to numbers only: %s", (line) => {
+  const { output, todos } = pass(source(line, "", "d.year();"));
+  expect(output).not.toContain("+ 1");
+  expect(todos.map(({ message }) => message).join()).toContain("no 1 was added");
+});
+
+test("a value added to a Set is no amount", () => {
+  expect(
+    reasonsOf("const b = { year: 2024, month: 0, day: 1 };\nexport const a = new Set();\na.add(b);")
+  ).toStrictEqual(["literal"]);
+});

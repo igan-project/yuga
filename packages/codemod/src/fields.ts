@@ -420,10 +420,10 @@ export const rewriteFields = ({
       isDate(path, value.left.object);
     if (fits || same || readBack) {
       if (method === "weekday") {
-        return set(object, field.property, plus(value, 1));
+        return set(object, field.property, oneMore(path, value));
       }
       if (method === "month") {
-        return set(object, field.property, readBack ? value.left : plus(value, 1));
+        return set(object, field.property, readBack ? value.left : oneMore(path, value));
       }
       return set(object, field.property, value);
     }
@@ -541,6 +541,68 @@ export const rewriteFields = ({
       : undefined;
   };
 
+  // NOTE: Whether `node` can be the number of a month or a weekday: not a text, a timestamp, a date
+  // or a list, which an added 1 would corrupt.
+  const isNumbered = (path: ASTPath<Node>, node: Loose, seen = new Set<Loose>()): boolean => {
+    const text = textOf(node);
+    if (text !== undefined) {
+      return /^\d{1,2}$/.test(text);
+    }
+    const number = numberOf(node);
+    if (number !== undefined) {
+      return Math.abs(number) < 1000;
+    }
+    const numbered = (next: Loose): boolean => isNumbered(path, next, seen);
+    switch (node.type) {
+      case "ConditionalExpression":
+        return numbered(node.consequent) && numbered(node.alternate);
+      case "LogicalExpression":
+        return numbered(node.left) && numbered(node.right);
+      case "TSAsExpression":
+      case "TSSatisfiesExpression":
+      case "TSNonNullExpression":
+      case "ParenthesizedExpression":
+        return numbered(node.expression);
+      case "Identifier": {
+        const binding = bindingOf(path, node.name);
+        if (binding === undefined || seen.has(binding.node)) {
+          return node.name !== "undefined";
+        }
+        seen.add(binding.node);
+        const type = binding.node.typeAnnotation?.typeAnnotation?.type;
+        if (/^TS(String|Boolean|Array)/.test(type ?? "")) {
+          return false;
+        }
+        const declarator = binding.parent?.node;
+        return declarator?.type === "VariableDeclarator" &&
+          declarator.id === binding.node &&
+          declarator.init &&
+          binding.parent.parent.node.kind === "const"
+          ? isNumbered(binding.parent, declarator.init, seen)
+          : true;
+      }
+      default:
+        return (
+          !/^(Array|Object|New|ArrowFunction|Function)Expression$|^(Template|Boolean|Null)Literal$/.test(
+            node.type
+          ) && !isDate(path, node)
+        );
+    }
+  };
+
+  // NOTE: The one place a 1 is added to a month or a weekday.
+  const oneMore = (path: ASTPath<Node>, node: Loose): Loose => {
+    if (isNumbered(path, node)) {
+      return plus(node, 1);
+    }
+    flag(
+      path,
+      "field-array",
+      "this isn't a number, so no 1 was added: yugajs's months count from 1, Day.js's from 0."
+    );
+    return node;
+  };
+
   /**
    * Whether `value` is the field of a date as yugajs reads it.
    */
@@ -574,7 +636,7 @@ export const rewriteFields = ({
       clamped(path, "month");
     }
     const next = textOf(value) !== undefined && index !== undefined ? literal(index) : value;
-    return { next: plus(next, 1), index: fits ? index : undefined };
+    return { next: oneMore(path, next), index: fits ? index : undefined };
   };
 
   const sourceOf = (node: Loose): string => j(node).toSource();

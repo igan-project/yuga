@@ -379,6 +379,9 @@ It says nothing, although a value could be wrong, where:
 
 - a type lies: `[2024, 0, 1] as unknown as string`, an `any` given to a `Date`, `JSON.parse()` into a
   `string`;
+- a type of yours is named `Yuga`, `Interval` or `Duration` and holds an array or object, a type
+  declared in a function hides one of the same name, or your own `toJSON()` or `toString()` gives an
+  object;
 - a value reaches a date through code it doesn't follow: `require("yugajs")`, a factory kept in an
   object, or a file that imports no factory and no module of yours that makes one.
 

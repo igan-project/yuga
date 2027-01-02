@@ -219,7 +219,7 @@ test("--upgrade lists the properties of unknown type last, in one line per file"
       `import { yuga } from "yugajs";`,
       `export const f = (row) => yuga(row.at);`,
       `export const g = (at) => yuga(at);`,
-      `export const h = (row) => yuga(row.to);`,
+      `export const h = (row) => yuga(row.to).endOf("day");`,
       ``,
     ].join("\n")
   );
@@ -228,4 +228,6 @@ test("--upgrade lists the properties of unknown type last, in one line per file"
   expect(stdout.indexOf("a.ts:3")).toBeGreaterThan(-1);
   expect(stdout.indexOf("a.ts:3")).toBeLessThan(stdout.indexOf("may be an object"));
   expect(stdout).not.toContain("a.ts:2");
+  // NOTE: Another reason of a line leaves this one.
+  expect(stdout).toContain("a.ts:4");
 });

@@ -738,15 +738,13 @@ const upgradeRun = (files: string[], dry: boolean, write: (text: string) => void
         results.push([path, result.output]);
       }
       todos.push(...result.todos.map(({ line, message }) => `  ${name}:${line} ${message}`));
-      const sure = new Set<number>();
       for (const { reason, line } of result.listed) {
         if (reason !== "member") {
-          sure.add(line);
           listed.set(reason, [...(listed.get(reason) ?? []), `${name}:${line}`]);
         }
       }
       const lines = result.listed
-        .filter(({ reason, line }) => reason === "member" && !sure.has(line))
+        .filter(({ reason }) => reason === "member")
         .map(({ line }) => line)
         .toSorted((a, b) => a - b);
       if (lines.length > 0) {

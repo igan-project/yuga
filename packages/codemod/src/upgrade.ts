@@ -852,9 +852,13 @@ const once = (
 
   // --- What takes dates --------------------------------------------------------------------------
 
+  // NOTE: Lists what can't be followed, `member` where it is a property.
+  type Unsure = (member?: boolean) => void;
+  const isBranching = (node: Loose): boolean =>
+    /^(Conditional|Logical)Expression$/.test(node?.type ?? "");
   // NOTE: A const of the file that is an object or an array, and read by nothing else: not exported,
   // and an argument of the calls that take it wherever it is named.
-  const written = (path: Loose, node: Loose, unsure?: () => void): Loose => {
+  const written = (path: Loose, node: Loose, unsure?: Unsure, branches = false): Loose => {
     if (node?.type !== "Identifier") {
       return isLiteralDate(bare(node)) ? bare(node) : undefined;
     }
@@ -862,7 +866,7 @@ const once = (
     const declarator = binding?.parent;
     const init = bare(declarator?.node.init);
     const own =
-      isLiteralDate(init) &&
+      (isLiteralDate(init) || (branches && isBranching(init))) &&
       declarator.parent.node.kind === "const" &&
       declarator.parent.parent.node.type !== "ExportNamedDeclaration" &&
       root
@@ -905,7 +909,7 @@ const once = (
   /**
    * All that the call at `path` reads as dates, the positions that take a `yuga.Parsable`.
    */
-  const datesOf = (path: Loose, unsure?: () => void): Loose[] => {
+  const datesOf = (path: Loose, unsure?: Unsure): Loose[] => {
     const { callee } = path.node;
     const args: Loose[] = path.node.arguments;
     if (callee.type === "Identifier") {
@@ -923,6 +927,43 @@ const once = (
     }
     const name = nameOf(callee.property) ?? "";
     const found: Loose[] = [];
+    // NOTE: The value of a position that takes a list: each branch is read as the position is, and
+    // what is no list goes to `other`.
+    const listOf = (
+      given: Loose,
+      each: (item: Loose) => void,
+      other: (leaf: Loose) => void,
+      seen = new Set<Loose>()
+    ): void => {
+      const node = bare(given);
+      const read = (next: Loose): void => listOf(next, each, other, seen);
+      if (node.type === "ConditionalExpression") {
+        read(node.consequent);
+        read(node.alternate);
+      } else if (node.type === "LogicalExpression") {
+        // NOTE: `a && b` gives `a` only where it is empty.
+        if (node.operator !== "&&") {
+          read(node.left);
+        }
+        read(node.right);
+      } else if (node.type === "ArrayExpression") {
+        node.elements.filter(Boolean).forEach(each);
+      } else {
+        const init =
+          node.type === "Identifier"
+            ? bare(bindingOf(path, node.name)?.parent?.node.init)
+            : undefined;
+        if (init?.type !== "ArrayExpression" && !isBranching(init)) {
+          other(node);
+        } else if (!seen.has(init)) {
+          seen.add(init);
+          const own = written(path, node, unsure, true);
+          if (own) {
+            read(own);
+          }
+        }
+      }
+    };
     // NOTE: The entries of an object of options, `false` when it has none of the keys.
     const entriesOf = (node: Loose, keys: RegExp): boolean => {
       const object = written(path, node, unsure);
@@ -941,21 +982,25 @@ const once = (
           found.push(each.value);
           continue;
         }
-        // NOTE: A list typed as texts or `Date`s has no number to count.
-        const items = written(path, each.value, isPlainList(path, each.value) ? undefined : unsure);
-        if (items?.type === "ArrayExpression") {
-          for (const value of items.elements) {
+        listOf(
+          each.value,
+          (value) => {
             // NOTE: A value that is no object of this file is read as it is.
-            if (
-              value &&
-              (!isObjectOfFile(path, value) || !entriesOf(value, /^(start|end|from|to)$/))
-            ) {
+            if (!isObjectOfFile(path, value) || !entriesOf(value, /^(start|end|from|to)$/)) {
               found.push(value);
             }
+          },
+          (leaf) => {
+            // NOTE: A list typed as texts or `Date`s has no number to count.
+            const none =
+              /Literal$|Function/.test(leaf.type) ||
+              nameOf(leaf) === "undefined" ||
+              isPlainList(path, leaf);
+            if (!none) {
+              unsure?.(isMember(leaf));
+            }
           }
-        } else if (!/Function/.test(each.value.type) && !isPlainList(path, each.value)) {
-          found.push(each.value);
-        }
+        );
       }
       return has;
     };
@@ -976,8 +1021,15 @@ const once = (
         found.push(...args.slice(0, 2));
       } else if (/^(max|min|median)$/.test(name)) {
         // NOTE: The dates, or one list of them.
-        const single = args.length === 1 ? written(path, args[0], unsure) : undefined;
-        found.push(...(single?.type === "ArrayExpression" ? single.elements : args));
+        if (args.length === 1 && args[0].type !== "SpreadElement") {
+          listOf(
+            args[0],
+            (item) => found.push(item),
+            (leaf) => found.push(leaf)
+          );
+        } else {
+          found.push(...args);
+        }
       } else if (name === "interval") {
         if (args.length > 1 || !entriesOf(args[0], /^(start|end)$/)) {
           found.push(...args.slice(0, 2));
@@ -1249,7 +1301,7 @@ const once = (
     upgrade: {
       keep: keep ? (path) => leftNumbers(path) : undefined,
       inputs: (path) => {
-        const dates = datesOf(path, () => list(path, "input-unknown"));
+        const dates = datesOf(path, (member) => list(path, member ? "member" : "input-unknown"));
         for (const value of dates) {
           const shown = proven(path, value);
           if (shown !== true) {
@@ -1305,7 +1357,13 @@ const once = (
         up = up.parent;
       }
       const call = up.parent.node;
+      // NOTE: `dates.add(value)` of a Set keeps the value as it is.
+      const set: Loose = bindingOf(at, nameOf(call.callee?.object) ?? "");
+      const isSet =
+        /\bSet\b/.test(nameOf(set?.parent?.node.init?.callee) ?? "") ||
+        nameOf(set?.node.typeAnnotation?.typeAnnotation.typeName) === "Set";
       return (
+        !isSet &&
         isCall(call) &&
         call.arguments.includes(up.node) &&
         (/^(add|subtract|duration)$/.test(nameOf(call.callee.property) ?? "") ||
