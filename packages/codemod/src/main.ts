@@ -724,6 +724,8 @@ const upgradeRun = (files: string[], dry: boolean, write: (text: string) => void
   let failed = 0;
   const todos: string[] = [];
   const listed = new Map<Reason, string[]>();
+  // NOTE: The many places that may well be fine: one line per file, after the rest.
+  const maybe: string[] = [];
   const needs = new Set<string>();
   const results: [string, string][] = [];
   // NOTE: All read before any is written: a module is followed as it was.
@@ -736,8 +738,21 @@ const upgradeRun = (files: string[], dry: boolean, write: (text: string) => void
         results.push([path, result.output]);
       }
       todos.push(...result.todos.map(({ line, message }) => `  ${name}:${line} ${message}`));
+      const sure = new Set<number>();
       for (const { reason, line } of result.listed) {
-        listed.set(reason, [...(listed.get(reason) ?? []), `${name}:${line}`]);
+        if (reason !== "member") {
+          sure.add(line);
+          listed.set(reason, [...(listed.get(reason) ?? []), `${name}:${line}`]);
+        }
+      }
+      const lines = result.listed
+        .filter(({ reason, line }) => reason === "member" && !sure.has(line))
+        .map(({ line }) => line)
+        .toSorted((a, b) => a - b);
+      if (lines.length > 0) {
+        maybe.push(
+          `  ${name}: ${reasons.member}: ${lines.length === 1 ? "line" : "lines"} ${lines.join(", ")}`
+        );
       }
       for (const addon of result.needs) {
         needs.add(addon);
@@ -771,6 +786,13 @@ const upgradeRun = (files: string[], dry: boolean, write: (text: string) => void
               `  ${reasons[reason]}:`,
               `    ${places.join("\n    ")}`,
             ]),
+          ]
+        : []),
+      ...(maybe.length > 0
+        ? [
+            "",
+            "A property of an unknown type is given as a date here: where it is an object or array, count its month from 1:",
+            ...maybe,
           ]
         : []),
       "",

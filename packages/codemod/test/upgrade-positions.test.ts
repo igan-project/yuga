@@ -60,7 +60,8 @@ const positions: Readonly<Record<string, (value: string) => string>> = {
 };
 
 // NOTE: The value as it is written, and its month in 0.5's and 0.6's numbers.
-const forms: Readonly<Record<string, { value: string; before?: string; converted?: string }>> = {
+type Form = { value: string; before?: string; converted?: string; unknown?: boolean };
+const forms: Readonly<Record<string, Form>> = {
   object: { value: "{ year: 2024, month: 4, day: 1 }", converted: "month: 5" },
   array: { value: "[2024, 4, 1]", converted: "[2024, 5, 1]" },
   month0: { value: "[2024, 0, 1]", converted: "[2024, 1, 1]" },
@@ -68,9 +69,20 @@ const forms: Readonly<Record<string, { value: string; before?: string; converted
   pastEnd: { value: "[2024, 12, 32]", converted: "[2024, 13, 32]" },
   variable: { value: "own", before: "const own = [2024, 4, 1];", converted: "[2024, 5, 1]" },
   exported: { value: "shared", before: "export const shared = [2024, 4, 1];" },
+  annotated: {
+    value: "typed",
+    before: "const typed: yuga.Parsable = [2024, 4, 1];",
+    converted: "[2024, 5, 1]",
+  },
+  ternary: { value: 'c ? "2024-01-01" : [2024, 4, 1]', converted: "[2024, 5, 1]" },
+  branches: { value: "c ? [2024, 4, 1] : { year: 2024, month: 4 }", converted: "month: 5" },
+  and: { value: "c && [2024, 4, 1]", converted: "[2024, 5, 1]" },
+  nullish: { value: "s ?? [2024, 4, 1]", converted: "[2024, 5, 1]", unknown: true },
+  or: { value: "s || { year: 2024, month: 4 }", converted: "month: 5", unknown: true },
 };
 
-const kinds = { old: "d.year();", new: "d.year;", mixed: "d.year(); d.day;" };
+// NOTE: `none` has no syntax of either version.
+const kinds = { old: "d.year();", new: "d.year;", mixed: "d.year(); d.day;", none: "" };
 
 const source = (
   line: string,
@@ -90,14 +102,18 @@ export const result = ${line};
 const pass = (text: string): Upgraded =>
   upgrade({ path: "a.ts", source: text }, { jscodeshift: j }, localModules(j), new Set(["inputs"]));
 
+// NOTE: The reasons that tell the reader to count a month.
+const counting = /^(numbers|input-unknown|member|literal)$/;
+
 /**
  * `"ok"`, or what the first run did wrong. In a 0.5 file a value written in the call is rewritten
- * (with a TODO past the end), and one in a const is rewritten or listed on the call's line.
+ * (with a TODO past the end) and not listed, one in a const is rewritten or listed on the call's
+ * line. A branch of unknown value is listed beside the rewrite.
  */
 const verdict = (
   kind: string,
   form: string,
-  converted: string | undefined,
+  { converted, unknown }: Form,
   line: number,
   { output, listed, todos }: Upgraded
 ): string => {
@@ -105,19 +121,26 @@ const verdict = (
   if (kind === "new") {
     return output === undefined ? "ok" : `a 0.6 file changed: ${text}`;
   }
-  const here = listed.some((each) => each.line === line);
-  const rewritten = kind === "old" && converted !== undefined && text.includes(converted);
-  if (form === "variable" || form === "exported" || kind === "mixed") {
-    return rewritten || here ? "ok" : `neither rewritten nor listed on line ${line}: ${text}`;
+  const here = listed.some((each) => each.line === line && counting.test(each.reason));
+  const rewritten = converted !== undefined && text.includes(converted);
+  if (kind === "mixed" || kind === "none") {
+    return here && !rewritten ? "ok" : `not listed and left on line ${line}: ${text}`;
+  }
+  if (form === "variable" || form === "exported" || form === "annotated") {
+    return rewritten === here ? `rewritten: ${rewritten}, listed: ${here}: ${text}` : "ok";
   }
   if (!rewritten) {
     return `not rewritten: ${text}`;
+  }
+  if (here !== Boolean(unknown)) {
+    return `listed: ${here}: ${text}`;
   }
   return form !== "pastEnd" || todos.length > 0 ? "ok" : "no TODO for a month past the end";
 };
 
 describe.each(Object.entries(positions))("%s", (_name, position) => {
-  test.each(Object.entries(forms))("%s", (form, { value, before = "", converted }) => {
+  test.each(Object.entries(forms))("%s", (form, given) => {
+    const { value, before = "" } = given;
     for (const [kind, sign] of Object.entries(kinds)) {
       const text = source(position(value), before, sign);
       const first = pass(text);
@@ -127,7 +150,7 @@ describe.each(Object.entries(positions))("%s", (_name, position) => {
       const third = pass(second.output ?? output);
       expect([second.output, third.output]).toStrictEqual([undefined, undefined]);
       const line = text.split("\n").findIndex((each) => each.startsWith("export const result")) + 1;
-      expect(verdict(kind, form, converted, line, first)).toBe("ok");
+      expect(verdict(kind, form, given, line, first)).toBe("ok");
     }
   });
 });
@@ -144,8 +167,8 @@ test.each([
 test.each([
   ["yuga.recurrence(saved)", 'import { saved } from "./rules";'],
   ["yuga.recurrence({ ...saved })", 'import { saved } from "./rules";'],
-  ['yuga.recurrence({ frequency: "daily", exclude: days })', "declare const days: Date[];"],
-  ["yuga.max(...days)", "declare const days: Date[];"],
+  ['yuga.recurrence({ frequency: "daily", exclude: days })', "declare const days: number[][];"],
+  ["yuga.max(...days)", "declare const days: number[][];"],
   ["yuga.recurrence(options)", "export const options = { start: [2024, 0, 1] };"],
   ["base.with(inputs)([2024, 0, 1])", ""],
 ])("what can't be followed is listed: %s", (line, before) => {
@@ -211,7 +234,7 @@ describe.each(["yuga", "d.isSame", "yuga.utc", "span.contains", "rule.next"])("%
       const line = text.slice(0, text.lastIndexOf(`${call}(`)).split("\n").length;
       const { listed } = pass(text);
       expect(listed.filter((each) => each.line === line).map(({ reason }) => reason)).toContain(
-        "input-unknown"
+        /^(member|destructured|wrapped)$/.test(_name) ? "member" : "input-unknown"
       );
     }
   });
@@ -262,11 +285,114 @@ test.each(["export const a = yuga(D);", "export const a = yuga(when);"])(
 );
 
 test.each([
-  ['export const f = (x, unit: "month" | "day") => x.get(unit);', "numbers"],
-  ['export const f = (x) => x.set("month", 3);', "numbers"],
+  ['export const f = (x, unit: "month" | "day") => x.get(unit);', "unit-unknown"],
+  ['export const f = (x) => x.set("month", 3);', "unit-unknown"],
   ["const o = { date: 3 };\nexport const a = d.add(o);", "date-key"],
 ])("is listed: %s", (line, reason) => {
   expect(pass(source("1", "", `d.year();\n${line}`)).listed.map((each) => each.reason)).toContain(
     reason
   );
+});
+
+const reasonsOf = (code: string): string[] =>
+  pass(source("1", "", `d.year();\n${code}`)).listed.map(({ reason }) => reason);
+
+test.each([
+  'export const f = (d) => d.startOf("date");',
+  'export const f = (d) => d.endOf("date");',
+  'export const f = (T) => T.start.isSame(x, "date");',
+  'export const f = (d) => d.isBefore(x, "dates");',
+  'export const f = (d) => d.isBetween(x, y, "date");',
+  'export const f = (d) => d.diff(x, "date");',
+  'export const f = (d) => d.add(1, "date");',
+])("the date unit of a value of unknown kind is listed: %s", (line) => {
+  expect(reasonsOf(line)).toContain("date-unit");
+});
+
+test.each([
+  'import type { Yuga } from "yugajs";\nexport const f = (d: Yuga) => d.startOf("date");',
+  'export const a = d.startOf("date");',
+  'export const f = (d) => d.startOf("day");',
+  'export const f = (params) => params.get("date");',
+])("a unit that needs no word: %s", (line) => {
+  expect(reasonsOf(line)).not.toContain("date-unit");
+});
+
+// NOTE: Declared strings, numbers and dates have no month to count.
+test.each([
+  "export const f = (row: { createdAt: string }) => yuga(row.createdAt);",
+  "export const f = ({ date }: { date: string }) => yuga(date);",
+  "export const f = ({ date: when = 1 }: { date?: number }) => yuga(when);",
+  "interface Row { at: string | null }\nexport const f = (row: Row) => yuga(row.at);",
+  "type Row = { at: Date };\nexport const f = (row: Readonly<Row>) => yuga(row.at);",
+  "interface A { at: string }\ninterface B extends A {}\nexport const f = (row: B) => yuga(row.at);",
+  "type Row = { a: { at: Iso } };\ntype Iso = string;\nexport const f = (row: Row) => yuga(row.a.at);",
+  "export const f = (row: Id & { at: string }) => yuga(row.at);",
+  "export const f = (row: { at: string } | { at: number } | null) => yuga(row?.at);",
+  "export const f = (rows: { at: string }[]) => rows.map((row) => yuga(row.at));",
+  "export const f = (rows: Array<{ at: string }>) => { for (const row of rows) yuga(row.at); };",
+  "export const f = (rows: string[]) => yuga(rows[0]);",
+  "export const f = (row: { at: string }) => { const { at } = row; return yuga(at); };",
+  "export const f = (row: { at: string }) => { const at = row.at; return yuga(at); };",
+  "class A { at: string; f() { return yuga(this.at); } }",
+  'export const f = (days: Date[]) => yuga.recurrence({ frequency: "daily", exclude: days });',
+])("a declared text, number or Date is silent: %s", (line) => {
+  expect(reasonsOf(line).filter((reason) => counting.test(reason))).toStrictEqual([]);
+});
+
+test.each([
+  ["export const f = (row: { at: yuga.Parsable }) => yuga(row.at);", "member"],
+  ["export const f = (row: { at: number[] }) => yuga(row.at);", "member"],
+  ["export const f = (row: { at: string } | { at: number[] }) => yuga(row.at);", "member"],
+  ["export const f = <T,>(row: { at: T }) => yuga(row.at);", "member"],
+  ['export const f = (row) => yuga(row.at ?? "2024-01-01");', "member"],
+  ["export const f = (row, s) => yuga(row.at ?? s);", "input-unknown"],
+  ["export const f = (at: number[]) => yuga(at);", "input-unknown"],
+  ["export const at = new DateParts();\nexport const a = yuga(at);", "input-unknown"],
+])("what may be an object or array is listed: %s", (line, reason) => {
+  expect(reasonsOf(line)).toStrictEqual([reason]);
+});
+
+test.each([
+  "export const f = (rows, when, label) => rows.push({ date: when, label });",
+  "export const a = { date: new Date(), hour: 1, label: 2 };",
+  "export const a = Temporal.PlainDate.from({ year: 2024, month: 3, day: 1 });",
+  "const parts = { year: 2024, month: 3 };\nexport const a = Temporal.PlainDate.from(parts);",
+  "const amount = { month: 1, day: 2 };\nexport const a = d.add(amount);",
+  "export const a = d.subtract({ month: 1, day: 2 });",
+  "export const a = yuga.duration(c ? { month: 1, day: 2 } : x);",
+])("no word about months for a record, Temporal or an amount: %s", (line) => {
+  expect(reasonsOf(line).filter((reason) => counting.test(reason))).toStrictEqual([]);
+});
+
+test.each([
+  "export const a = { date: 3, month: 1 };",
+  "export const a = { date: 3, year: 2024 };",
+  "const amount = { month: 1, day: 2 };\nexport const a = [d.add(amount), use(amount)];",
+])("a date that is used elsewhere is listed: %s", (line) => {
+  expect(reasonsOf(line)).toStrictEqual(["literal"]);
+});
+
+test("an imported type and an imported let", () => {
+  const folder = mkdtempSync(join(tmpdir(), "yuga-upgrade-"));
+  writeFileSync(
+    join(folder, "c.ts"),
+    'export interface Row { at: string }\nexport let LET = "2024-03-01";\n'
+  );
+  writeFileSync(join(folder, "b.ts"), 'export * from "./c";\n');
+  const { listed } = upgrade(
+    {
+      path: join(folder, "a.ts"),
+      source: `import { yuga } from "yugajs";
+import { LET } from "./c";
+import type { Row as Line } from "./b";
+export const f = (row: Line) => yuga(row.at);
+export const a = yuga(LET);
+`,
+    },
+    { jscodeshift: j },
+    localModules(j)
+  );
+  rmSync(folder, { recursive: true, force: true });
+  expect(listed).toStrictEqual([{ reason: "input-unknown", line: 5 }]);
 });

@@ -39,7 +39,12 @@ export const reasons = {
   sunday: "if these workingDays are the businessDays addon's, Sunday is 7, not 0",
   "date-key": 'if this object is a duration or is added, its key "date" is now "day"',
   literal: "this looks like a date written for 0.5: if it is one, count its month from 1",
-  "input-unknown": "if an object or array is given here as a date, count its month from 1",
+  "input-unknown":
+    "if a value given here as a date is an object or array that wasn't rewritten, count its month from 1",
+  member: "may be an object or array",
+  "date-unit": 'if this is a date: 0.6 has no "date" unit, write "day"',
+  "unit-unknown":
+    'if this is a date: "month" counts from 1 in 0.6, and "day" is the day of the month',
   "duration-options":
     "a duration's toLocaleString(options) takes the locale first: pass undefined before the options",
 } as const;
@@ -303,6 +308,8 @@ export const localModules = (j: JSCodeshift) => {
     for (const statement of program(file)) {
       for (const each of statement.declaration?.declarations ?? []) {
         if (each.id.name === name) {
+          // NOTE: A `let` can be given anything later.
+          each.mutableExport = statement.declaration.kind !== "const";
           return each;
         }
       }
@@ -333,7 +340,51 @@ export const localModules = (j: JSCodeshift) => {
     return target !== undefined && find(target, name, type, new Set());
   };
 
+  // NOTE: The interface or type alias `name` of the module with this `body`, and its file.
+  const shape = (
+    file: string,
+    body: Loose[],
+    name: string,
+    seen = new Set<string>()
+  ): [Loose, string] | undefined => {
+    const from = (source: Loose, imported: string): [Loose, string] | undefined => {
+      const target = resolveImport(file, String(source.value));
+      const key = `${target}:${imported}`;
+      return target === undefined || seen.has(key)
+        ? undefined
+        : shape(target, program(target), imported, seen.add(key));
+    };
+    for (const statement of body) {
+      const declaration = statement.declaration ?? statement;
+      if (
+        /^TS(Interface|TypeAlias)Declaration$/.test(declaration.type) &&
+        declaration.id.name === name
+      ) {
+        return [declaration, file];
+      }
+      for (const item of statement.specifiers ?? []) {
+        const local = item.local?.name;
+        const exported = item.exported?.name ?? local;
+        if (statement.type === "ImportDeclaration" && local === name) {
+          return from(statement.source, item.imported?.name ?? "default");
+        }
+        if (statement.type === "ExportNamedDeclaration" && statement.source && exported === name) {
+          return from(statement.source, local);
+        }
+      }
+      if (statement.type === "ExportAllDeclaration") {
+        const found = from(statement.source, name);
+        if (found) {
+          return found;
+        }
+      }
+    }
+    return undefined;
+  };
+
   return Object.assign(passes, {
+    shape,
+    shapeOf: (file: string, name: string) => shape(file, program(file), name),
     value: (file: string, specifier: string, name: string): Loose => {
       const target = resolveImport(file, specifier);
       return target === undefined ? undefined : declared(target, name, new Set());
@@ -390,16 +441,16 @@ const once = (
     changed = true;
   };
   const paths = (type: Loose): ASTPath<Node>[] => root.find(type).paths();
-  const list = (path: ASTPath<Node>, reason: Reason): void => {
+  // NOTE: What is listed, with the literal it is about: one that is rewritten drops out.
+  const noted: { reason: Reason; line: number; value: Loose }[] = [];
+  const list = (path: ASTPath<Node>, reason: Reason, value?: Loose): void => {
     // NOTE: A node a rewrite printed anew has no place, what is around it does.
     let placed: Loose = path;
     while (placed.parent && !placed.node.loc) {
       placed = placed.parent;
     }
     const line = placed.node.loc?.start.line ?? 0;
-    if (!result.listed.some((each) => each.reason === reason && each.line === line)) {
-      result.listed.push({ reason, line });
-    }
+    noted.push({ reason, line, value });
   };
 
   // --- What is yugajs's ------------------------------------------------------------------------
@@ -639,6 +690,166 @@ const once = (
       : undefined;
   };
 
+  // --- Declared types ----------------------------------------------------------------------------
+
+  // NOTE: A type, and the file that the names in it are read in.
+  type Typed = { type: Loose; file: string };
+  const declaredType = (node: Loose): Typed | undefined => {
+    const type = node?.typeAnnotation?.typeAnnotation;
+    return type ? { type, file: file.path } : undefined;
+  };
+  const named = ({ type, file: at }: Typed): [Loose, string] | undefined => {
+    const name = nameOf(type.typeName ?? type.expression);
+    if (name === undefined) {
+      return undefined;
+    }
+    // NOTE: The source of this file may differ from what is on disk.
+    return at === file.path
+      ? passes.shape(at, (paths(j.Program)[0] as Loose).node.body, name)
+      : passes.shapeOf(at, name);
+  };
+  const absent = /^TS(Null|Undefined)Keyword$/;
+  // NOTE: Whether no value of the type is an object or array with a month of its own.
+  const isPlain = (typed: Typed, seen = new Set<Loose>()): boolean => {
+    const { type } = typed;
+    if (type.type === "TSUnionType") {
+      return type.types.every((each: Loose) => isPlain({ ...typed, type: each }, seen));
+    }
+    if (type.type === "TSParenthesizedType") {
+      return isPlain({ ...typed, type: type.typeAnnotation }, seen);
+    }
+    if (plainType(j, type)) {
+      return true;
+    }
+    const found = type.type === "TSTypeReference" ? named(typed) : undefined;
+    if (found?.[0].type !== "TSTypeAliasDeclaration" || seen.has(found[0])) {
+      return false;
+    }
+    seen.add(found[0]);
+    return isPlain({ type: found[0].typeAnnotation, file: found[1] }, seen);
+  };
+  // NOTE: The type of the property `key`.
+  const propertyOf = (typed: Typed, key: string, seen = new Set<Loose>()): Typed | undefined => {
+    const { type } = typed;
+    if (seen.has(type)) {
+      return undefined;
+    }
+    seen.add(type);
+    const of = (each: Loose): Typed | undefined => propertyOf({ ...typed, type: each }, key, seen);
+    if (type.type === "TSTypeLiteral" || type.type === "TSInterfaceDeclaration") {
+      const own = (type.members ?? type.body.body).find(
+        (each: Loose) =>
+          each.type === "TSPropertySignature" && (nameOf(each.key) ?? textOf(each.key)) === key
+      );
+      const found = own?.typeAnnotation?.typeAnnotation;
+      if (found) {
+        return { ...typed, type: found };
+      }
+      return (type.extends ?? []).map(of).find(Boolean);
+    }
+    if (type.type === "TSTypeAliasDeclaration" || type.type === "TSParenthesizedType") {
+      return of(type.typeAnnotation);
+    }
+    if (type.type === "TSIntersectionType") {
+      return type.types.map(of).find(Boolean);
+    }
+    if (type.type === "TSUnionType") {
+      const all: (Typed | undefined)[] = type.types
+        .filter((each: Loose) => !absent.test(each.type))
+        .map(of);
+      return all.includes(undefined) ? undefined : (all.find((each) => !isPlain(each!)) ?? all[0]);
+    }
+    const name = nameOf(type.typeName ?? type.expression) ?? "";
+    const [argument] = (type.typeParameters ?? type.typeArguments)?.params ?? [];
+    if (argument && /^(Readonly|Partial|Required|NonNullable|Pick|Omit)$/.test(name)) {
+      return of(argument);
+    }
+    const found = named(typed);
+    return found ? propertyOf({ type: found[0], file: found[1] }, key, seen) : undefined;
+  };
+  const elementOf = (typed: Typed | undefined): Typed | undefined => {
+    let type = typed?.type;
+    if (type?.type === "TSTypeOperator") {
+      type = type.typeAnnotation;
+    }
+    if (type?.type === "TSArrayType") {
+      return { file: typed!.file, type: type.elementType };
+    }
+    const [argument] = (type?.typeParameters ?? type?.typeArguments)?.params ?? [];
+    return argument && /^(Array|ReadonlyArray)$/.test(nameOf(type?.typeName) ?? "")
+      ? { file: typed!.file, type: argument }
+      : undefined;
+  };
+  // NOTE: The declared type of a name or a property, `undefined` where none is written.
+  const typeOf = (path: Loose, node: Loose, seen = new Set<Loose>()): Typed | undefined => {
+    if (node.type === "TSAsExpression" || node.type === "TSSatisfiesExpression") {
+      return { file: file.path, type: node.typeAnnotation };
+    }
+    if (isMember(node)) {
+      const key = nameOf(node.property);
+      if (node.object.type === "ThisExpression") {
+        let up: Loose = path;
+        while (up && up.node.type !== "ClassBody") {
+          up = up.parent;
+        }
+        return declaredType(up?.node.body.find((each: Loose) => nameOf(each.key) === key));
+      }
+      const object = typeOf(path, node.object, seen);
+      if (node.computed) {
+        return elementOf(object);
+      }
+      return object && key !== undefined ? propertyOf(object, key) : undefined;
+    }
+    if (node.type !== "Identifier") {
+      return undefined;
+    }
+    const binding: Loose = bindingOf(path, node.name);
+    return binding ? bound(binding, seen) : undefined;
+  };
+  // NOTE: The declared type of the name or pattern at `at`.
+  const bound = (at: Loose, seen: Set<Loose>): Typed | undefined => {
+    const { node } = at;
+    if (seen.has(node)) {
+      return undefined;
+    }
+    seen.add(node);
+    if (node.typeAnnotation) {
+      return declaredType(node);
+    }
+    let up: Loose = at.parent;
+    if (up?.node.type === "AssignmentPattern") {
+      up = up.parent;
+    }
+    const parent = up?.node;
+    if (isProperty(parent) && up.parent.node.type === "ObjectPattern") {
+      const object = bound(up.parent, seen);
+      const key = keyOf(parent);
+      return object && key !== undefined ? propertyOf(object, key) : undefined;
+    }
+    if (parent?.type === "VariableDeclarator") {
+      const loop = up.parent.parent.node;
+      if (loop.type === "ForOfStatement") {
+        return elementOf(typeOf(up, loop.right, seen));
+      }
+      return parent.init ? typeOf(up, parent.init, seen) : undefined;
+    }
+    // NOTE: `rows.map((row) => ...)`.
+    const fn = at.parent;
+    const call = fn?.parent?.node;
+    return isCall(call) &&
+      isMember(call.callee) &&
+      fn.node.params?.[0] === node &&
+      /^(map|forEach|filter|flatMap|some|every|find|findIndex)$/.test(
+        nameOf(call.callee.property) ?? ""
+      )
+      ? elementOf(typeOf(fn.parent, call.callee.object, seen))
+      : undefined;
+  };
+  const isPlainList = (path: Loose, node: Loose): boolean => {
+    const element = elementOf(typeOf(path, node));
+    return element !== undefined && isPlain(element);
+  };
+
   // --- What takes dates --------------------------------------------------------------------------
 
   // NOTE: A const of the file that is an object or an array, and read by nothing else: not exported,
@@ -685,6 +896,12 @@ const once = (
     return own ? init : undefined;
   };
 
+  // NOTE: Whether `node` is written as an object or array, here or in a const.
+  const isObjectOfFile = (path: Loose, node: Loose): boolean =>
+    isLiteralDate(bare(node)) ||
+    (node.type === "Identifier" &&
+      isLiteralDate(bare(bindingOf(path, node.name)?.parent?.node.init)));
+
   /**
    * All that the call at `path` reads as dates, the positions that take a `yuga.Parsable`.
    */
@@ -724,15 +941,20 @@ const once = (
           found.push(each.value);
           continue;
         }
-        const items = written(path, each.value, unsure);
+        // NOTE: A list typed as texts or `Date`s has no number to count.
+        const items = written(path, each.value, isPlainList(path, each.value) ? undefined : unsure);
         if (items?.type === "ArrayExpression") {
           for (const value of items.elements) {
-            if (value && !entriesOf(value, /^(start|end|from|to)$/)) {
+            // NOTE: A value that is no object of this file is read as it is.
+            if (
+              value &&
+              (!isObjectOfFile(path, value) || !entriesOf(value, /^(start|end|from|to)$/))
+            ) {
               found.push(value);
             }
           }
-        } else if (each.value.type !== "Identifier" && !/Function/.test(each.value.type)) {
-          unsure?.();
+        } else if (!/Function/.test(each.value.type) && !isPlainList(path, each.value)) {
+          found.push(each.value);
         }
       }
       return has;
@@ -788,39 +1010,56 @@ const once = (
     return found.filter(Boolean).map(bare);
   };
 
-  // NOTE: The consts holding an object or array: fine if it's rewritten.
+  // NOTE: The objects and arrays given as dates, and where: listed unless they are rewritten.
   const held: { path: ASTPath<Node>; value: Loose }[] = [];
-  // NOTE: Whether `node` is shown to be fine as a date. Everything else is listed.
-  const proven = (path: Loose, node: Loose, seen = new Set<object>()): boolean => {
+  type Shown = boolean | "member";
+  /**
+   * `true` where `node` is shown to be fine as a date, or is an object or array to be rewritten.
+   * `"member"` where it is a property of an unknown type, `false` for the rest.
+   */
+  const proven = (path: Loose, node: Loose, seen = new Set<object>()): Shown => {
     const value = bare(node);
     const { type } = value;
-    if (isLiteralDate(value) || /Literal$|^(Unary|Binary)Expression$/.test(type)) {
+    if (isLiteralDate(value)) {
+      held.push({ path, value });
       return true;
     }
-    if (type === "ConditionalExpression") {
-      return proven(path, value.consequent, seen) && proven(path, value.alternate, seen);
+    if (/Literal$|^(Unary|Binary)Expression$/.test(type)) {
+      return true;
     }
-    if (type === "LogicalExpression") {
-      return proven(path, value.left, seen) && proven(path, value.right, seen);
+    if (type === "ConditionalExpression" || type === "LogicalExpression") {
+      // NOTE: `a && b` gives `a` only where it is no date. Each is judged, so that each is held.
+      const branches =
+        type === "ConditionalExpression"
+          ? [value.consequent, value.alternate]
+          : value.operator === "&&"
+            ? [value.right]
+            : [value.left, value.right];
+      const shown = new Set(branches.map((each: Loose) => proven(path, each, seen)));
+      return shown.has(false) ? false : shown.has("member") ? "member" : true;
     }
     if (nameOf(value) === "undefined" || isDate(path, value) || kindOf(path, value)) {
       return true;
     }
     if (type === "NewExpression") {
-      return /^(Date|Temporal\.)/.test(j(value.callee).toSource());
+      return /^(Date$|Temporal\.)/.test(j(value.callee).toSource());
     }
     if (isCall(value)) {
       return /^(String|Number|parseInt|parseFloat|Date\.(now|parse|UTC)|Temporal\..*)$|\.(toISOString|toString|toJSON|format|valueOf|getTime|unix|toDate|join|trim)$/.test(
         j(value.callee).toSource()
       );
     }
+    if (isMember(value)) {
+      const typed = typeOf(path, value);
+      return typed && isPlain(typed) ? true : "member";
+    }
     if (type !== "Identifier") {
       return false;
     }
     const binding: Loose = bindingOf(path, value.name);
-    const annotation = binding?.node.typeAnnotation?.typeAnnotation;
-    if (annotation) {
-      return plainType(j, annotation);
+    const typed = binding ? bound(binding, new Set()) : undefined;
+    if (typed && isPlain(typed)) {
+      return true;
     }
     for (const statement of paths(j.ImportDeclaration) as Loose[]) {
       for (const item of statement.node.specifiers ?? []) {
@@ -830,16 +1069,19 @@ const once = (
         ) {
           const source = String(statement.node.source.value);
           const found = passes.value(file.path, source, item.imported?.name ?? "default");
-          const typed = found?.id.typeAnnotation?.typeAnnotation;
+          const given = declaredType(found?.id);
           const init = bare(found?.init);
-          return typed
-            ? plainType(j, typed)
-            : /^(String|Numeric|Template|BigInt)Literal$|^Literal$/.test(init?.type ?? "") ||
-                (init?.type === "NewExpression" && nameOf(init.callee) === "Date");
+          return given
+            ? isPlain(given)
+            : found?.mutableExport === false &&
+                (/^(String|Numeric|Template|BigInt)Literal$|^Literal$/.test(init?.type ?? "") ||
+                  (init?.type === "NewExpression" && nameOf(init.callee) === "Date"));
         }
       }
     }
     const declarator = binding?.parent?.node;
+    // NOTE: A destructured property.
+    const unknown: Shown = isProperty(declarator) ? "member" : false;
     if (
       declarator?.type !== "VariableDeclarator" ||
       declarator.id !== binding.node ||
@@ -847,15 +1089,16 @@ const once = (
       binding.parent.parent.node.kind !== "const" ||
       seen.has(declarator)
     ) {
-      return false;
+      return unknown;
     }
     seen.add(declarator);
     const init = bare(declarator.init);
+    // NOTE: An annotated const is the literal in it still.
     if (isLiteralDate(init)) {
       held.push({ path, value: init });
       return true;
     }
-    return proven(binding.parent, init, seen);
+    return binding.node.typeAnnotation ? false : proven(binding.parent, init, seen);
   };
 
   // --- Is this 0.5 code? -----------------------------------------------------------------------
@@ -982,6 +1225,16 @@ const once = (
       change();
     }
   };
+  const leftNumbers = (path: ASTPath<Node>, value?: Loose): void => {
+    list(path, "numbers", value);
+    // NOTE: The comment keeps a second run from counting them.
+    if (leave) {
+      todo(
+        path,
+        "the month and weekday numbers of this file weren't counted anew: count its months from 1, Sunday is 7."
+      );
+    }
+  };
   const { isDuration, converted } = rewriteFields({
     j,
     root,
@@ -994,23 +1247,13 @@ const once = (
     bare: false,
     change,
     upgrade: {
-      keep: keep
-        ? (path) => {
-            list(path, "numbers");
-            // NOTE: The comment keeps a second run from counting them.
-            if (leave) {
-              todo(
-                path,
-                "the month and weekday numbers of this file weren't counted anew: count its months from 1, Sunday is 7."
-              );
-            }
-          }
-        : undefined,
+      keep: keep ? (path) => leftNumbers(path) : undefined,
       inputs: (path) => {
         const dates = datesOf(path, () => list(path, "input-unknown"));
         for (const value of dates) {
-          if (!proven(path, value)) {
-            list(path, "input-unknown");
+          const shown = proven(path, value);
+          if (shown !== true) {
+            list(path, shown === "member" ? "member" : "input-unknown");
           }
         }
         return dates;
@@ -1045,41 +1288,82 @@ const once = (
     },
   });
 
-  if (!keep) {
-    for (const { path, value } of held) {
-      if (!converted.has(value)) {
-        list(path, "input-unknown");
-      }
+  for (const { path, value } of held) {
+    if (!keep) {
+      list(path, "input-unknown", value);
+    } else if (!converted.has(value)) {
+      leftNumbers(path, value);
     }
   }
+  // NOTE: Whether the object at `path` is an amount, or Temporal's, whose months count from 1: where
+  // it is written, or wherever its const is named.
+  const isNoDate = (path: Loose): boolean => {
+    const wrapper = /^(TS\w+Expression|ConditionalExpression|LogicalExpression)$/;
+    const takes = (at: Loose): boolean => {
+      let up: Loose = at;
+      while (wrapper.test(up.parent.node.type)) {
+        up = up.parent;
+      }
+      const call = up.parent.node;
+      return (
+        isCall(call) &&
+        call.arguments.includes(up.node) &&
+        (/^(add|subtract|duration)$/.test(nameOf(call.callee.property) ?? "") ||
+          j(call.callee).toSource().startsWith("Temporal."))
+      );
+    };
+    if (takes(path)) {
+      return true;
+    }
+    let up: Loose = path;
+    while (wrapper.test(up.parent.node.type)) {
+      up = up.parent;
+    }
+    const declarator = up.parent.node;
+    if (declarator.type !== "VariableDeclarator" || declarator.id.type !== "Identifier") {
+      return false;
+    }
+    const { name } = declarator.id;
+    const mentions: Loose[] = root
+      .find(j.Identifier, { name })
+      .paths()
+      .filter(
+        (each: Loose) =>
+          each.node !== declarator.id &&
+          bindingOf(each, name)?.node === declarator.id &&
+          !(isMember(each.parent.node) && each.parent.node.property === each.node) &&
+          !(isProperty(each.parent.node) && each.parent.node.value !== each.node)
+      );
+    return mentions.length > 0 && mentions.every(takes);
+  };
+
   // NOTE: A safety net: what looks like a date of 0.5, wherever it is used.
   if (old) {
     for (const path of paths(j.Node) as Loose[]) {
-      const { node, parent } = path;
+      const { node } = path;
       let shaped = false;
       if (node.type === "ObjectExpression") {
         const keys: string[] = node.properties.map((each: Loose) => keyOf(each) ?? "");
+        const has = (name: RegExp): boolean => keys.some((key) => name.test(key));
+        // NOTE: A record has a `date` too: with a year or a month it is a date.
         shaped =
-          keys.some((key) => key === "month" || key === "date") &&
-          keys.some((key) => /^(year|day|date|hour|minute)$/.test(key) && key !== "month") &&
-          keys.length > 1;
+          (has(/^month$/) && has(/^(year|day|date|hour|minute)$/)) ||
+          (has(/^date$/) && has(/^(year|month)$/));
       } else if (node.type === "ArrayExpression") {
         const [year, month] = node.elements;
         const number = numberOf(year);
         shaped = number !== undefined && number >= 1000 && number <= 9999 && !!month;
         shaped &&= numberOf(month) !== undefined ? numberOf(month)! <= 12 : numberOf(month) !== 0;
       }
-      // NOTE: An amount is no date.
-      const amount =
-        isCall(parent.node) &&
-        /^(add|subtract|duration)$/.test(nameOf(parent.node.callee.property) ?? "");
       const { start, end } = node.loc ?? {};
       if (
         shaped &&
-        !amount &&
         !converted.has(node) &&
+        !isNoDate(path) &&
         start &&
-        !result.listed.some(({ line }) => line >= start.line && line <= end.line)
+        !noted.some(
+          ({ line, value }) => !converted.has(value) && line >= start.line && line <= end.line
+        )
       ) {
         list(path, "literal");
       }
@@ -1103,7 +1387,24 @@ const once = (
       !receiver.node.typeAnnotation &&
       (counted || (type && /["'](month|day)["']/.test(j(type).toSource())))
     ) {
-      list(path, "numbers");
+      list(path, "unit-unknown");
+    }
+  }
+
+  // NOTE: The unit "date" of a value of unknown kind, what is a date has "day" by now.
+  for (const path of paths(j.CallExpression) as Loose[]) {
+    const { callee, arguments: args } = path.node;
+    const name = isMember(callee) ? (nameOf(callee.property) ?? "") : "";
+    // NOTE: `get("date")` is a field's, and `as()` and `length()` are no date's.
+    const at =
+      Object.hasOwn(unitAt, name) && !/^(get|set|as|length)$/.test(name) ? unitAt[name]! : -1;
+    if (
+      /^dates?$/i.test(textOf(args[at]) ?? "") &&
+      !isDate(path, callee.object) &&
+      kindOf(path, callee.object) === undefined &&
+      !isFactory(path, nameOf(callee.object) ?? "")
+    ) {
+      list(path, "date-unit");
     }
   }
 
@@ -1558,6 +1859,16 @@ const once = (
     ) {
       node.property = j.identifier("requires");
       change();
+    }
+  }
+
+  // NOTE: A literal is rewritten or listed, never both, and each place once.
+  for (const { reason, line, value } of noted) {
+    if (
+      (value === undefined || !converted.has(value)) &&
+      !result.listed.some((each) => each.reason === reason && each.line === line)
+    ) {
+      result.listed.push({ reason, line });
     }
   }
 

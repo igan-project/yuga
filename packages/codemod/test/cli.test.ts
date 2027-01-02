@@ -209,3 +209,23 @@ describe("cli", () => {
     });
   });
 });
+
+test("--upgrade lists the properties of unknown type last, in one line per file", () => {
+  const root = `${folder}/upgrade-members`;
+  mkdirSync(root, { recursive: true });
+  writeFileSync(
+    `${root}/a.ts`,
+    [
+      `import { yuga } from "yugajs";`,
+      `export const f = (row) => yuga(row.at);`,
+      `export const g = (at) => yuga(at);`,
+      `export const h = (row) => yuga(row.to);`,
+      ``,
+    ].join("\n")
+  );
+  const { stdout } = yugaCodemod(root, "--upgrade");
+  expect(stdout).toMatch(/a\.ts: may be an object or array: lines 2, 4\n/);
+  expect(stdout.indexOf("a.ts:3")).toBeGreaterThan(-1);
+  expect(stdout.indexOf("a.ts:3")).toBeLessThan(stdout.indexOf("may be an object"));
+  expect(stdout).not.toContain("a.ts:2");
+});
