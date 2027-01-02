@@ -143,7 +143,8 @@ recognizes, the codemod rewrites both, with Day.js's results:
 It leaves a TODO where it can't keep Day.js's result, among others:
 
 - a value that may be out of range, which Day.js rolls over and `set()` clamps: an hour, minute,
-  second or millisecond that isn't known to fit, and a month or a day in an object;
+  second or millisecond that isn't known to fit, and a month or a day in an object or array (there
+  one past the end is the last one, and one below 1 is invalid);
 - a setter that needs the date twice on a chain of calls, `?.`, a getter passed without being
   called, a unit that isn't a literal, `toObject()`, `toArray()`, `add({ date })`;
 - a getter on a value it doesn't know to be a date;
@@ -339,35 +340,47 @@ export const shifts = defineAddon<undefined, "shifts">({
 
 It rewrites, on values the file shows are dates, durations, intervals or rules:
 
-- field calls to properties and `set()`, the removed short getters (`d.M`) and the `"date"` unit;
-- months to 1 to 12 in objects, arrays, `set("month", …)` and `get("month")`, and Sunday to 7 in
-  `workingDays` and in the `week` of `periods`;
+- field calls to properties and `set()`, the removed short getters (`d.M`, `d.w`) and the `"date"` unit
+  and key;
+- months to 1 to 12 in objects, arrays (also the ones given to intervals and rules), `set("month", …)`
+  and `get("month")`, and Sunday to 7 in the `workingDays` of `businessDays` and in the `week` of
+  `periods`;
 - `interval.length("day")`, a duration's `toLocaleString(options)`, `defineAddon`,
   `addon.dependencies`, the `yugajs/locale/range/*` paths and the types `yuga.RangePack` and
   `Yuga.Valid` (and its siblings).
 
 A month or weekday number doesn't say which version wrote it. So they are counted anew only in a
-file with code that only 0.5 has (such as `d.year()`, a `date` key or month `0`) and none that only
-0.6 has (such as `d.day`). In another file they are left and listed, so a second run and code written
-for 0.6 keep their numbers. If a listed file is 0.5 code, change its numbers yourself.
+file with code that only 0.5 takes (a field called as a method such as `d.year()`, `d.M`, the unit or
+key `date`, `defineAddon` with a function, a removed path or type) and none that only 0.6 has (such as
+`d.day`). In another file they are left and listed, so a second run and code written for 0.6 keep
+their numbers. Month `0` and the unit `"D"` don't count: 0.6 takes them too. If a listed file is 0.5
+code, count its months from 1 yourself.
+
+yugajs 0.5 rolled a month or a day past its range over into the next one. 0.6 takes the last one, and
+a month or day below 1 is invalid. Numbers known to fit are counted anew. Others, such as
+`{ month: d.month() + 1 }`, `[year, month, 0]` or a variable, get 1 added to the month and a
+`// TODO(yuga):` comment: rewrite those with `add()`.
 
 At the end it lists, with file and line, the calls that may now give another result without an
 error: text and JSON of dates and intervals, `endOf()`, all-day rules, `exclude` and `until` days,
-dates that don't exist, and the others of the upgrade page. A `// TODO(yuga):` comment marks what it
-rewrote or left that is now wrong without an error.
+dates that don't exist, values that may be an object or array given as a date, and the others of the
+upgrade page.
 
 It can't:
 
 - follow a value it doesn't know to be a date: a field call on one stays, and throws or doesn't
-  type-check. The same for what a factory method it doesn't follow returns (`require("yugajs")`, a
-  factory kept in an object, a date in a type of yours imported from another module);
+  type-check. The same for what a function or a factory method it doesn't follow returns
+  (`require("yugajs")`, a factory kept in an object, a date in a type of yours from another module);
+- rewrite `d?.month()` and other calls on a value that may be missing: they stay and throw;
+- count the months of an object or array that isn't written in the call or in a `const` of the same
+  file: it lists the call;
 - check dates that may be invalid: TypeScript does;
 - find where a date's text is read by another program (a server, a database, a JSON schema), or
   every change of the upgrade page: microseconds and nanoseconds now kept, `toTemporal()`'s
   calendar and objects, ISO 8601 text that doesn't exist when it isn't written in the code;
 - add addons: it names `setters` or `diff` when the new code calls one the run imports nowhere;
-- rewrite a `defineAddon` that takes a function by name, uses `arguments`, or has no name to be its
-  `id`.
+- rewrite a `defineAddon` that takes a function by name, uses `arguments`, has typed and untyped
+  parameters, or has no name to be its `id`.
 
 ## With jscodeshift
 
