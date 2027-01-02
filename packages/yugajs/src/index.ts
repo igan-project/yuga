@@ -1103,9 +1103,6 @@ const make = (
     const i = patch.i ?? settings.i;
     const key = `${l}|${z}|${k}|${i}`;
 
-    if (l === settings.l && z === settings.z && k === $.calendar.id && i === settings.i)
-      return yuga;
-
     let found = derived.get(key);
 
     if (!found)
@@ -1118,13 +1115,6 @@ const make = (
   };
 
   const slow = (args: yuga.WithEntry<never>[]): yuga.Factory => {
-    // NOTE: perf, an addon installed already without a config (the ones it requires are there
-    // too) leaves the factory as it is, no need for the lists and the map below.
-    // NOTE: A factory or a tuple is never an installed addon, they go the long way.
-    if (args.length === 1)
-      for (const [installed, config] of Class.a)
-        if (installed === args[0] && isUndefined(config)) return yuga;
-
     // NOTE: Any number of addons, or `[addon, config]`.
     const pairs: [...Install, isDependency?: boolean][] = [];
     // NOTE: The `[addon, config]` of the call win over a bare mention and over a dependency's
