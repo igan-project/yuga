@@ -1,3 +1,4 @@
+// cspell:ignore quasis
 import { readFileSync } from "node:fs";
 import type { API, ASTPath, JSCodeshift, Node } from "jscodeshift";
 import { annotatedDates } from "./dates.ts";
@@ -463,7 +464,7 @@ const once = (
   // NOTE: The names imported from yugajs, by what they are imported as.
   const fromYugajs = new Map<string, string>();
   // NOTE: A re-export or an `import()` of a pack has no import declaration.
-  let uses = /["']yugajs\/locale\/range\//.test(file.source);
+  let uses = /["'`]yugajs\/locale\/range\//.test(file.source);
   for (const { node } of paths(j.ImportDeclaration) as Loose[]) {
     const source = String(node.source.value);
     uses ||= librarySource.test(source);
@@ -523,6 +524,8 @@ const once = (
 
   // NOTE: Syntax only 0.5 has.
   let removed = false;
+  // NOTE: A path only 0.6 has, as it was written: the ones renamed here are 0.5's.
+  let datePack = false;
 
   // --- Imports and types -----------------------------------------------------------------------
 
@@ -532,9 +535,27 @@ const once = (
       if (/^yugajs\/locale\/range(\/|$)/.test(node.value)) {
         node.value = node.value.replace("/locale/range", "/locale/date");
         // NOTE: Printed anew, the parser keeps the old text.
-        path.replace(j.stringLiteral(node.value));
+        path.replace(Object.assign(j.stringLiteral(node.value), { comments: node.comments }));
         change();
         removed = true;
+      } else if (node.value.startsWith("yugajs/locale/date/")) {
+        datePack = true;
+      }
+    } else if (node.type === "TemplateLiteral") {
+      // NOTE: import(`yugajs/locale/range/${language}`).
+      const start = node.quasis[0].value.raw as string;
+      if (start.startsWith("yugajs/locale/range/")) {
+        const text = start.replace("/locale/range", "/locale/date");
+        const [, ...rest] = node.quasis;
+        const renamed = j.templateLiteral(
+          [j.templateElement({ cooked: text, raw: text }, rest.length === 0), ...rest],
+          node.expressions
+        );
+        path.replace(Object.assign(renamed, { comments: node.comments }));
+        change();
+        removed = true;
+      } else if (start.startsWith("yugajs/locale/date/")) {
+        datePack = true;
       }
     } else if (node.type === "TSQualifiedName") {
       let head = node.left;
@@ -1172,7 +1193,7 @@ const once = (
   // so a file written for 0.6 keeps its numbers. A value both versions take, such as month 0 or the
   // unit "D", shows nothing.
   let old = removed || defines.some((path) => isInstall(path, path.node.arguments[0], false));
-  let current = false;
+  let current = datePack;
   let numbers = false;
   // NOTE: The dates, and the other objects whose numbers or `date` key count differently.
   const inputs = (path: Loose): Loose[] => {
@@ -1214,8 +1235,7 @@ const once = (
       continue;
     }
     if (node.type.endsWith("Literal")) {
-      current ||=
-        textOf(node) === "dayOfWeek" || String(node.value).startsWith("yugajs/locale/date/");
+      current ||= textOf(node) === "dayOfWeek";
     }
     if (!isCall(node)) {
       continue;

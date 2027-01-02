@@ -24,7 +24,7 @@ What may be invalid:
 - `periods`, `parseZone`, `min`, `max`, `median` and `preciseDiff` given text.
 - A unit, a time zone or an offset from a `string` variable, and `set` with `{ overflow: "reject" }`.
 
-`yuga()`, a valid value and a `Temporal` value give valid values.
+`yuga()`, a valid value and a `Temporal` value in the ISO calendar give valid values.
 
 **Breaking:** a calculation with a number written in the code gives a valid value, with a `number` one that may be invalid: `add`, `subtract`, `set`, `businessAdd`, `businessSubtract`, and `add` and `subtract` of a duration. To walk over days without a check per step, iterate an interval:
 
@@ -47,7 +47,7 @@ New on dates, durations, intervals and rules:
 - `isValid()` narrows the type both ways.
 - `or(fallback)` gives the value, or the fallback (a valid value or `null`) when it's invalid.
 - `reason` says why an invalid value is invalid:
-  - date and rule: `"unreadable"`, `"unknown-zone"`, `"unknown-calendar"`, `"out-of-range"`
+  - date and rule: `"unreadable"`, `"unknown-zone"`, `"unknown-calendar"`, `"out-of-range"`, and of a date with the `disambiguation` addon `"skipped-time"` and `"repeated-time"`
   - duration: `"unreadable"`, `"out-of-range"`
   - interval: those of a date, and `"end-before-start"`
 

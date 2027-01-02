@@ -40,6 +40,42 @@ const body = (lines: string): string => {
 const reasonsOf = (source: string, addons?: string[]): string[] =>
   run(source, "file.ts", addons).listed.map(({ reason }) => reason);
 
+const withPack = (folder: string, rest: string): string =>
+  `import { yuga } from "yugajs";\nimport de from "yugajs/locale/${folder}/de";\nexport const packs = [de];\n${rest}`;
+
+const loading = (folder: string, month: number): string =>
+  `import { yuga } from "yugajs";\nexport const load = (tag: string) => import(\`yugajs/locale/${folder}/\${tag}\`);\nexport const may = yuga([2024, ${month}, 1]);\n`;
+
+const loader = (folder: string): string =>
+  `export const load = (tag: string) => import(/* @vite-ignore */ \`yugajs/locale/${folder}/\${tag}\`);\nexport const de = () => import(/* webpackChunkName: "de" */ "yugajs/locale/${folder}/de");\n`;
+
+describe("the paths of range packs", () => {
+  test("a path renamed here is no sign of 0.6: months are counted anew", () => {
+    const { output, listed } = run(withPack("range", "export const may = yuga([2024, 4, 1]);\n"));
+    expect(output).toBe(withPack("date", "export const may = yuga([2024, 5, 1]);\n"));
+    expect(listed).toEqual([]);
+  });
+
+  test("a path of 0.6 is one: months stay", () => {
+    const { output, listed } = run(
+      withPack("date", "export const may = yuga([2024, 4, 1]);\nexport const y = may.year();\n")
+    );
+    expect(output).toBe(
+      withPack("date", "export const may = yuga([2024, 4, 1]);\nexport const y = may.year;\n")
+    );
+    expect(listed).toHaveLength(1);
+  });
+
+  test("a file with nothing else of yugajs is renamed too, with its comments", () => {
+    expect(run(loader("range")).output).toBe(loader("date"));
+  });
+
+  test("a path written with a language in it is renamed", () => {
+    expect(run(loading("range", 4)).output).toBe(loading("date", 5));
+    expect(run(loading("date", 4)).output).toBeUndefined();
+  });
+});
+
 describe("the fields of a date", () => {
   test.each([
     ["d.year()", "d.year"],
