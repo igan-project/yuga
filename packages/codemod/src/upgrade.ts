@@ -464,7 +464,7 @@ const once = (
   // NOTE: The names imported from yugajs, by what they are imported as.
   const fromYugajs = new Map<string, string>();
   // NOTE: A re-export or an `import()` of a pack has no import declaration.
-  let uses = /["']yugajs\/locale\/range\//.test(file.source);
+  let uses = /["'`]yugajs\/locale\/range\//.test(file.source);
   for (const { node } of paths(j.ImportDeclaration) as Loose[]) {
     const source = String(node.source.value);
     uses ||= librarySource.test(source);
@@ -535,7 +535,7 @@ const once = (
       if (/^yugajs\/locale\/range(\/|$)/.test(node.value)) {
         node.value = node.value.replace("/locale/range", "/locale/date");
         // NOTE: Printed anew, the parser keeps the old text.
-        path.replace(j.stringLiteral(node.value));
+        path.replace(Object.assign(j.stringLiteral(node.value), { comments: node.comments }));
         change();
         removed = true;
       } else if (node.value.startsWith("yugajs/locale/date/")) {
@@ -547,12 +547,11 @@ const once = (
       if (start.startsWith("yugajs/locale/range/")) {
         const text = start.replace("/locale/range", "/locale/date");
         const [, ...rest] = node.quasis;
-        path.replace(
-          j.templateLiteral(
-            [j.templateElement({ cooked: text, raw: text }, rest.length === 0), ...rest],
-            node.expressions
-          )
+        const renamed = j.templateLiteral(
+          [j.templateElement({ cooked: text, raw: text }, rest.length === 0), ...rest],
+          node.expressions
         );
+        path.replace(Object.assign(renamed, { comments: node.comments }));
         change();
         removed = true;
       } else if (start.startsWith("yugajs/locale/date/")) {
