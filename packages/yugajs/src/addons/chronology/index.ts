@@ -1031,29 +1031,21 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>({
       const [year, month, date, ...time] = wall;
       const whole = mathTrunc(year!);
       const calendar = rulesOf(id, whole);
-      const start = calendar?.[0](whole);
-      const day =
-        calendar && monthAt(calendar, monthsBefore(calendar, whole) + mathTrunc(month!))?.[0];
-
-      // NOTE: The first of the year and of the month are day numbers, not Temporal's dates, so they
-      // may be past the range (the first of the month of the earliest date is): only the date they
-      // add up to has to be within it, `epochOf` writes it out as an ISO date. The epoch is then
-      // within the range of epochs. This is what `set("date")` far from the ends gets from core's
-      // arithmetic, which skips `fromWall` there (see `sameWindow`).
-      if (day !== undefined && start !== undefined) {
-        const result = day + mathTrunc(date!) - 1;
-
-        return inRange(result) ? epochOf(result, time, zone, prefer) : NaN;
-      }
-
-      // NOTE: The Chinese and Dangi year of the earliest date starts before the range, where Temporal
-      // can't read it (see `lunarYearOf`), nor can its first of the year (it throws): the months come
-      // from the date of the earliest day instead (see `lunarEarliest`), and only the date they add
-      // up to has to be within the range, as in the arithmetic calendars'.
       const index = mathTrunc(month!);
-      const first = lunar(id)
-        ? (lunarMonthAt(id, whole, index) ?? lunarEarliest(id, whole, index))
-        : undefined;
+      // NOTE: The first day of the month, from the arithmetic or the known lunar years. It and the
+      // first of the year are day numbers, not Temporal's dates, so it may be past the range (the
+      // first of the month of the earliest date is): only the date asked for has to be within it,
+      // `epochOf` writes it out as an ISO date. The epoch is then within the range of epochs. This
+      // is what `set("date")` far from the ends gets from core's arithmetic, which skips `fromWall`
+      // there (see `sameWindow`).
+      // NOTE: The Chinese and Dangi year of the earliest date starts before the range, where
+      // Temporal can't read it (see `lunarYearOf`), nor can its first of the year (it throws): the
+      // months come from the date of the earliest day instead (see `lunarEarliest`).
+      const first =
+        (calendar && monthAt(calendar, monthsBefore(calendar, whole) + index)?.[0]) ??
+        (lunar(id)
+          ? (lunarMonthAt(id, whole, index) ?? lunarEarliest(id, whole, index))
+          : undefined);
 
       if (first !== undefined) {
         const result = first + mathTrunc(date!) - 1;
@@ -1251,9 +1243,7 @@ export const chronology: Addon<undefined, Id> = defineAddon<undefined, Id>({
           }
         }
 
-        const { year, month, day } = date.withCalendar("iso8601");
-
-        return onDay(instance, dayOf(year, month, day), prefer);
+        return onDay(instance, daysOf(date), prefer);
       } catch {
         return NaN;
       }
