@@ -28,12 +28,13 @@ const year = ({ $ }: yuga.Factory<Id>, instance: yuga.Yuga): number =>
  * NOTE: Day.js rewrites the template before formatting, here they are format tokens (the same
  * output, and brackets still escape them).
  */
-export const buddhistEra: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, __, factory) => {
+export const buddhistEra: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "buddhistEra",
+  requires: [format],
+  install({ yuga: factory }) {
     const { $ } = factory;
 
     $.formatToken("BBBB", (instance) => pad(year(factory, instance), 4));
     $.formatToken("BB", (instance) => String(year(factory, instance)).slice(-2).padStart(2, "0"));
   },
-  [format]
-);
+});

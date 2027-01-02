@@ -266,8 +266,9 @@ const valuesOf = (object: object | null, settings: Settings): Values | null => {
 /**
  * Adds `set` and `utcOffset(value)`. `yugajs/addons/setters`.
  */
-export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "setters">(
-  (_, { prototype, create }, { $ }) => {
+export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "setters">({
+  id: "setters",
+  install({ Class: { prototype, create }, yuga: { $ } }) {
     // NOTE: An addon with a field of its own says how it is set (`shared/set-field.ts`), in
     // whatever order the addons are installed in.
     const settings = ((<typeof $ & { settings?: Settings }>$).settings ??= Object.create(null));
@@ -584,5 +585,5 @@ export const setters: Addon<undefined, "setters"> = defineAddon<undefined, "sett
         return isNumber && this.$v && !result.$v ? derive(result, Number.NaN, 0) : result;
       }
     );
-  }
-);
+  },
+});

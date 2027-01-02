@@ -26,13 +26,14 @@ declare module "yugajs" {
  * NOTE: Another calendar's leap years come from `yuga.$.calendar.inLeapYear`, read when it's
  * called, so `yugajs/addons/chronology` can be installed before or after.
  */
-export const isLeapYear: Addon<undefined, "isLeapYear"> = defineAddon<undefined, "isLeapYear">(
-  (_, Class, { $ }) => {
+export const isLeapYear: Addon<undefined, "isLeapYear"> = defineAddon<undefined, "isLeapYear">({
+  id: "isLeapYear",
+  install({ Class, yuga: { $ } }) {
     Class.prototype.isLeapYear = function (this: yuga.Yuga): boolean {
       const { year: y } = this;
 
       // NOTE: `false` for the `NaN` year of an invalid instance, which `leapDay` counts as leap.
       return $.calendar.inLeapYear?.(this) ?? (y === y && leapDay(y) === 1);
     };
-  }
-);
+  },
+});

@@ -158,6 +158,38 @@ office.recurrence(
 
 The other methods of a date work on plain values too, each with its addon and in any order: `startOf` and `endOf` (`bounds`; the last day of a date, the last nanosecond of a date and time), `dayOfYear`, `isLeapYear`, the week numbers of `weeks`, `preciseDiff`, `locale("fr")` (`locales`), `isBetween`, `yuga.min`, `yuga.max` and `yuga.median` of one kind (`min-max`), `toObject` and `toArray` (no time for a date), `round`, `floor` and `ceil` on a date and time, `calendar()` (`calendar`; no time for a date), and `isToday`, `isTomorrow`, `isYesterday`, `fromNow` and `toNow`. The last five, and `calendar()` without a reference, compare with today in the system's time zone. `yuga.preciseDiff(a, b)` takes plain values, and with `custom-parse-format` they are read with a format: `yuga.plainDate("15/03/2024", "DD/MM/YYYY")`. With `chronology`, parts may name the month by `monthCode`.
 
+## Your own addons
+
+An addon is one object: its `id`, the addons it `requires`, its `install`, and a part in `when` for each other addon it does more with. A part runs once for a factory that has both, in whatever order they are given.
+
+```ts
+import { defineAddon, type yuga as Types, yuga as base } from "yugajs";
+import { diff } from "yugajs/addons/diff";
+import { interval } from "yugajs/addons/interval";
+
+// A `toString` that is the ISO string.
+const isoToString = defineAddon<undefined, "isoToString" | "diff">({
+  id: "isoToString",
+  requires: [diff],
+  install({ Class, yuga }) {
+    const previous = yuga.$.previous("toString");
+
+    Class.prototype.toString = function (this: Types.Yuga): string {
+      return this.isValid() ? this.toISOString() : previous.f!.call(this);
+    };
+  },
+  when: {
+    interval({ yuga }) {
+      // `yuga.interval` is here, with its types.
+    },
+  },
+});
+
+const yuga = base.with(isoToString, interval);
+```
+
+To type the members an addon adds, and to make its `id` known to the `when` of other addons, declare an entry of `yuga.AddonKinds` (see the comment of `defineAddon`).
+
 ## Times that happen twice, or not at all
 
 Clocks that spring forward skip a time, clocks that fall back repeat one. Reading takes `Temporal`'s `"compatible"` choice: a skipped time moves forward, a repeated one is the earlier. `yugajs/addons/disambiguation` adds the choice to the options: `"compatible"`, `"earlier"`, `"later"` or `"reject"`, which gives an invalid date whose `reason` is `"skipped-time"` or `"repeated-time"`.

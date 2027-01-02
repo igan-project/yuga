@@ -11,7 +11,13 @@ import { read } from "../shared/valid.js";
  */
 // NOTE: A factory of its own: `with(addon)` is cached and `tz.default` is memoized, so a factory a
 // test can put its hooks on is one made with an addon no other call has.
-const own = () => yuga.with(defineAddon<undefined>(() => {}));
+const own = () =>
+  yuga.with(
+    defineAddon<undefined>({
+      id: "own",
+      install() {},
+    })
+  );
 
 describe("creating from a number, a Date or nothing", () => {
   const { parse, zone } = yuga.$;

@@ -142,8 +142,10 @@ type Id = "parseFormat" | "locales";
  * yuga.parseFormat("2014-09-04T01:20:28+02:00"); // "YYYY-MM-DDTHH:mm:ssZ"
  * ```
  */
-export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, __, yuga) => {
+export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "parseFormat",
+  requires: [locales],
+  install({ yuga }) {
     // NOTE: perf, the words of a locale's own long and medium dates, built once, and only for a
     // word between the numbers of a date.
     const cache = new WeakMap<object, string[]>();
@@ -560,5 +562,4 @@ export const parseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return /[A-Za-z]/.test(format.replace(/\[[^\]]*]|T/g, "")) ? format : null;
     };
   },
-  [locales]
-);
+});

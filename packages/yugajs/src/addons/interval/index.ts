@@ -1692,8 +1692,10 @@ const wire = (rule: object, factory: object): void => {
  * addon (`yugajs/addons/recurrence`) installed too, in either order, a rule has `intervals()` and
  * takes an interval as the range of `between()`.
  */
-export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, __, yuga) => {
+export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "interval",
+  requires: [duration, diff, boundsAddon, formatAddon],
+  install({ yuga }) {
     // NOTE: The factory keeps the date packs it is given (`yuga.locale(tag, packs)`).
     takePacks(yuga, "date");
     yuga.interval = Object.assign(
@@ -1727,9 +1729,5 @@ export const interval: Addon<undefined, Id> = defineAddon<undefined, Id>(
     const rule = (<{ recurrence?: { $p?: object } }>yuga).recurrence?.$p;
 
     if (rule) wire(rule, yuga);
-
-    // NOTE: `plain`'s, when it was installed first: it adds plain intervals now there are intervals.
-    (<{ $pi?: () => void }>(<object>yuga)).$pi?.();
   },
-  [duration, diff, boundsAddon, formatAddon]
-);
+});

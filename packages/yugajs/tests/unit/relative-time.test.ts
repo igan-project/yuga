@@ -180,7 +180,7 @@ describe("relativeTime thresholds and rounding", () => {
   });
 
   it("Should use rounding the addon was installed with", () => {
-    relativeTime({ rounding: Math.floor }, Class, yuga);
+    relativeTime.install({ config: { rounding: Math.floor }, Class, yuga });
 
     try {
       expect(yuga(base).from(yuga(base).add(90, "second"))).toBe("a minute ago");
@@ -188,7 +188,7 @@ describe("relativeTime thresholds and rounding", () => {
         "a minute ago"
       );
     } finally {
-      relativeTime(undefined, Class, yuga);
+      relativeTime.install({ config: undefined, Class, yuga });
     }
 
     expect(yuga(base).from(yuga(base).add(90, "second"))).toBe("2 minutes ago");
@@ -415,7 +415,7 @@ describe("relativeTime numeric", () => {
   });
 
   it("Should use the numeric relativeTime was installed with", () => {
-    relativeTime({ numeric: "always" }, Class, yuga);
+    relativeTime.install({ config: { numeric: "always" }, Class, yuga });
 
     try {
       expect(at("en").from(later(60, "second"))).toBe("1 minute ago");
@@ -427,25 +427,25 @@ describe("relativeTime numeric", () => {
         "1 minute ago"
       );
     } finally {
-      relativeTime(undefined, Class, yuga);
+      relativeTime.install({ config: undefined, Class, yuga });
     }
 
-    relativeTime({ numeric: "auto" }, Class, yuga);
+    relativeTime.install({ config: { numeric: "auto" }, Class, yuga });
 
     try {
       expect(at("fr").from(later(1, "day"))).toBe("hier");
     } finally {
-      relativeTime(undefined, Class, yuga);
+      relativeTime.install({ config: undefined, Class, yuga });
     }
   });
 
   it("Should keep the installed thresholds when a call sets numeric", () => {
-    relativeTime({ thresholds: [{ l: "ss", d: "second" }] }, Class, yuga);
+    relativeTime.install({ config: { thresholds: [{ l: "ss", d: "second" }] }, Class, yuga });
 
     try {
       expect(at("en").from(later(120, "second"), { numeric: "always" })).toBe("120 seconds ago");
     } finally {
-      relativeTime(undefined, Class, yuga);
+      relativeTime.install({ config: undefined, Class, yuga });
     }
   });
 
@@ -649,7 +649,7 @@ describe("relativeTime never throws", () => {
   const expected = start.from(after);
 
   afterEach(() => {
-    relativeTime(undefined, Class, yuga);
+    relativeTime.install({ config: undefined, Class, yuga });
   });
 
   it("Should use the default thresholds and rounding for ones that aren't", () => {
@@ -710,7 +710,7 @@ describe("relativeTime never throws", () => {
     expect(from.from(yuga("2024-05-22"), <never>{ thresholds })).toBe("3 weeks ago");
     expect(from.from(yuga("2024-05-09"), <never>{ thresholds })).toBe("a week ago");
     // NOTE: Installed, and with Intl's words (a locale without its own).
-    relativeTime({ thresholds }, Class, yuga);
+    relativeTime.install({ config: { thresholds }, Class, yuga });
 
     expect(from.from(yuga("2024-05-22"))).toBe("3 weeks ago");
     expect(yuga("2024-05-01").locale("de").from(yuga("2024-05-22"))).toBe("vor 3 Wochen");

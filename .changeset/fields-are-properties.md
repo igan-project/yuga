@@ -36,7 +36,7 @@ Units and objects:
 
 - `set(unit, value)` and `set(object)` take `{ overflow: "constrain" | "reject" }`, as Temporal's `with`. The order of the keys does not matter.
 - By default a value that is too large is clamped: day 32 in January is January 31. With `"reject"` the date is invalid.
-- Keys that conflict, such as `dayOfYear` with `month`, give an invalid date. `dayOfYear` can be set only with the setters addon.
+- Keys that conflict, such as `dayOfYear` with `month`, give an invalid date. Setting `dayOfYear` needs the setters and the day-of-year addons.
 - `yuga.$.handlers` no longer have `set`.
 
 Other changes:

@@ -37,8 +37,10 @@ type Id = "preParsePostFormat" | "locales";
  * object that has them. Unlike Day.js, `fromNow` and `toNow` (`relativeTime`) don't apply
  * `postformat`.
  */
-export const preParsePostFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, __, factory) => {
+export const preParsePostFormat: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "preParsePostFormat",
+  requires: [locales],
+  install({ yuga: factory }) {
     // NOTE: Both compose with the hooks of other addons (`hook`), the locale's rewrites what the
     // one set before returns.
     // NOTE: The locale's type is the factory's own, the hooks are on the addon's `Locale` kind.
@@ -56,5 +58,4 @@ export const preParsePostFormat: Addon<undefined, Id> = defineAddon<undefined, I
       return localeOf(instance).postformat?.(output) ?? output;
     });
   },
-  [locales]
-);
+});

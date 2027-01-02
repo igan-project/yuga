@@ -3,7 +3,10 @@ import { defineAddon, yuga } from "yugajs";
 import { locales } from "yugajs/addons/locales";
 
 const factory = yuga.with(locales);
-const defineOther = defineAddon<undefined, "other">(() => {});
+const defineOther = defineAddon<undefined, "other">({
+  id: "other",
+  install() {},
+});
 
 const custom: yuga.Locale = { ...factory.en, name: "en-custom", weekStart: 1, yearStart: 4 };
 

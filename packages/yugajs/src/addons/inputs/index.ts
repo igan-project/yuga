@@ -200,8 +200,10 @@ type Id = "inputs" | "setters";
  * day past the end is the last one (`{ month: 1, day: 32 }` is January 31st), as `set` constrains
  * it, below 1 is invalid. Arrays the same.
  */
-export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefined, Id>(
-  (_, Class, factory) => {
+export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefined, Id>({
+  id: "inputs",
+  requires: [setters],
+  install({ Class, yuga: factory }) {
     const { handlers } = factory.$;
     const get = handlers.get.bind(handlers);
 
@@ -356,5 +358,4 @@ export const inputs: Addon<undefined, "inputs" | "setters"> = defineAddon<undefi
         values && addObject(instance, factory, values, sign),
     });
   },
-  [setters]
-);
+});

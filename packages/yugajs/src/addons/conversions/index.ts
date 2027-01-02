@@ -39,8 +39,9 @@ declare module "yugajs" {
  * `Temporal.ZonedDateTime` (`toInstant()` is `toTemporal()?.toInstant()`, `toPlainDate()` is
  * `toTemporal()?.toPlainDate()`) and `yuga.unix(seconds)` is in core.
  */
-export const conversions: Addon<undefined, "conversions"> = defineAddon<undefined, "conversions">(
-  (_, Class) => {
+export const conversions: Addon<undefined, "conversions"> = defineAddon<undefined, "conversions">({
+  id: "conversions",
+  install({ Class }) {
     const prototype = <yuga.Mutable<"conversions">>Class.prototype;
 
     prototype.unix = function (this: yuga.Yuga) {
@@ -71,5 +72,5 @@ export const conversions: Addon<undefined, "conversions"> = defineAddon<undefine
 
       return new Temporal.PlainDate(y, M + 1, D);
     };
-  }
-);
+  },
+});

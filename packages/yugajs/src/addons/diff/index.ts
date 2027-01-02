@@ -95,8 +95,9 @@ const finerDiff = (
 /**
  * - `yugajs/addons/diff`.
  */
-export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
-  (_, Class, factory) => {
+export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">({
+  id: "diff",
+  install({ Class, yuga: factory }) {
     const { unit: shortUnit, valueOfAdd, calendar } = factory.$;
 
     /**
@@ -218,5 +219,5 @@ export const diff: Addon<undefined, "diff"> = defineAddon<undefined, "diff">(
         options
       );
     };
-  }
-);
+  },
+});

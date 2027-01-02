@@ -58,8 +58,9 @@ const listOf = (args: Args) => {
 /**
  * Min / max / median of instances, Day.js's `minMax` plugin plus `median`.
  */
-export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax">(
-  (_, Class, yuga) => {
+export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax">({
+  id: "minMax",
+  install({ Class, yuga }) {
     // NOTE: An instance of another factory is copied into this one, the result belongs to it.
     const instanceOf = (item: yugaType.Parsable<"minMax">) => {
       if (item instanceof Class) return item;
@@ -133,5 +134,5 @@ export const minMax: Addon<undefined, "minMax"> = defineAddon<undefined, "minMax
     yuga.max = (...args: Args) => extreme(args, 1);
 
     yuga.median = (...args: Args) => extreme(args, 0);
-  }
-);
+  },
+});

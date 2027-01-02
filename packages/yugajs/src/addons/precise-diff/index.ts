@@ -247,8 +247,10 @@ type Id = "preciseDiff" | "diff" | "duration" | "locales";
  * addon, whose `exact` option it adds.
  */
 export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" | "locales"> =
-  defineAddon<undefined, Id>(
-    (_, Class, factory) => {
+  defineAddon<undefined, Id>({
+    id: "preciseDiff",
+    requires: [diff, duration],
+    install({ Class, yuga: factory }) {
       const { prototype } = Class;
       const { fromWall, isoWallOf, daysInMonth, previous, unit: shortUnit, calendar } = factory.$;
 
@@ -702,5 +704,4 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
           .map(([unit, count]) => `${count} ${count === 1 ? unit.slice(0, -1) : unit}`)
           .join(" ");
     },
-    [diff, duration]
-  );
+  });

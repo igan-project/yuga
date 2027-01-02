@@ -29,7 +29,10 @@ const make = () =>
       localizedFormat,
       localeData,
       bounds,
-      defineAddon<undefined>(() => {})
+      defineAddon<undefined>({
+        id: "make",
+        install() {},
+      })
     )
   );
 let yuga = make();

@@ -1543,8 +1543,10 @@ type Id = "duration" | "locales";
  *
  * NOTE: `humanize` uses the words and thresholds of `relativeTime` (`yugajs/addons/relative-time`).
  */
-export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, Class, yuga) => {
+export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "duration",
+  requires: [locales],
+  install({ Class, yuga }) {
     // NOTE: The class is shared by every factory, so each gets its own subclass: what another addon
     // (`duration-format`) sets on the durations of a factory stays with it. Its durations are built
     // as the class of the receiver (`add`, `locale`, `clone`).
@@ -1671,5 +1673,4 @@ export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>(
       add: (instance, { $d, $e }: Duration, sign) => moveParts(instance, $e ?? $d, sign),
     });
   },
-  [locales]
-);
+});

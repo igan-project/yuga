@@ -48,7 +48,7 @@ let yuga = <yugaType.Factory<Ids>>root;
  * An addon installed on the current factory itself, after what is set on it.
  */
 const direct = (addon: Addon<undefined, string>): void =>
-  addon(undefined, yuga().constructor, yuga);
+  addon.install({ config: undefined, Class: yuga().constructor, yuga });
 
 /**
  * A factory with the addons installed in `order`, whatever the order the hooks compose the same.
@@ -56,7 +56,10 @@ const direct = (addon: Addon<undefined, string>): void =>
 const install = (order: readonly Name[]): void => {
   // NOTE: Always a new factory, so the hooks a test sets are its own.
   yuga = <yugaType.Factory<Ids>>root.with(
-    defineAddon<undefined>(() => {}),
+    defineAddon<undefined>({
+      id: "test1",
+      install() {},
+    }),
     bounds,
     formatAddon,
     locales,

@@ -58,7 +58,7 @@ export function statements(text: string): number[] {
       members = /^(export )?(default )?(declare )?(abstract )?(class|interface|namespace)\b/.test(
         line
       );
-      addon = /\bdefineAddon\b.*\($/.test(line);
+      addon = /\bdefineAddon\b.*\(\{?$/.test(line);
     }
 
     if (blank && /^[^\s})\]*]/.test(line)) starts.push(index + 1);

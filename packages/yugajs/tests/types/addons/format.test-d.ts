@@ -78,7 +78,12 @@ test("addons/format types, core and a factory with another addon have none of it
   void yuga.$.format;
   // @ts-expect-error -- an addon that doesn't install `format` leaves the factory without it.
   yuga.with(isLeapYear)().format();
-  const other = yuga.with(defineAddon<undefined, "other">(() => {}));
+  const other = yuga.with(
+    defineAddon<undefined, "other">({
+      id: "other",
+      install() {},
+    })
+  );
   // @ts-expect-error -- nor an addon of an app's own.
   other().format();
   // @ts-expect-error -- nor `locale()`.

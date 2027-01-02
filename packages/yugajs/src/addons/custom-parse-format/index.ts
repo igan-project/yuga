@@ -730,8 +730,10 @@ type Id = "customParseFormat" | "format" | "locales";
  * yuga("15/05/2024", "DD/MM/YYYY");
  * ```
  */
-export const customParseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, Class, { $ }) => {
+export const customParseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "customParseFormat",
+  requires: [formatAddon],
+  install({ Class, yuga: { $ } }) {
     const context: Context = {
       $,
       create: Class.create,
@@ -779,5 +781,4 @@ export const customParseFormat: Addon<undefined, Id> = defineAddon<undefined, Id
       },
     });
   },
-  [formatAddon]
-);
+});

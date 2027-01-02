@@ -1,6 +1,17 @@
 import { defineAddon, type Addon } from "yugajs";
 import { daysInMonth, fromWall, offsetMinutes } from "../../internal.js";
 
+declare module "yugajs" {
+  export namespace yuga {
+    /**
+     * The rfc2822 addon adds no members to the types: the entry is its id, for a `when`.
+     */
+    export interface AddonKinds<Ids extends string> {
+      rfc2822: {};
+    }
+  }
+}
+
 /**
  * RFC 2822 (and RFC 5322) dates, without comments (see `uncomment`): `[ddd, ]D MMM YYYY HH:mm[:ss]`
  * and a zone, `±hhmm`, `ut`, `gmt`, a US name (`est`…) or a military letter (not `j`), in any case
@@ -40,8 +51,9 @@ const uncomment = (text: string): string => {
  * `Z`, V8 ignores a wrong weekday). With it a wrong weekday or a field out of its range is invalid
  * in every engine.
  */
-export const rfc2822: Addon<undefined, "rfc2822"> = defineAddon<undefined, "rfc2822">(
-  (_, __, { $ }) => {
+export const rfc2822: Addon<undefined, "rfc2822"> = defineAddon<undefined, "rfc2822">({
+  id: "rfc2822",
+  install({ yuga: { $ } }) {
     $.rfc = (parsable) => {
       // NOTE: perf, ISO 8601 has a digit at its fourth character (the year), RFC 2822 a letter or a
       // space (or starts with a space or a comment), or a comment right after the day (an ISO 8601
@@ -105,5 +117,5 @@ export const rfc2822: Addon<undefined, "rfc2822"> = defineAddon<undefined, "rfc2
         ? NaN
         : epoch - offsetMinutes(($.offset = text)) * 6e4;
     };
-  }
-);
+  },
+});

@@ -78,8 +78,10 @@ type Id = "weeks" | "format" | "locales" | "setters";
  * A date with its own periods (`yugajs/addons/periods`) prints its own week for `w` and `ww`;
  * parsing them reads the locale's week, the text doesn't say whose it is.
  */
-export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, Class, factory) => {
+export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "weeks",
+  requires: [format, setters],
+  install({ Class, yuga: factory }) {
     const { $ } = factory;
 
     /**
@@ -200,5 +202,4 @@ export const weeks: Addon<undefined, Id> = defineAddon<undefined, Id>(
       (instance) => ((instance.dayOfWeek - weekStartOf(instance) + 7) % 7) + 1
     );
   },
-  [format, setters]
-);
+});

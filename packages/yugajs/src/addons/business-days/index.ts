@@ -240,8 +240,10 @@ const clock = (i: Instance): number =>
 export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAddon<
   BusinessDaysConfig | undefined,
   Id
->(
-  (config, Class, factory) => {
+>({
+  id: "businessDays",
+  requires: [bounds, locales],
+  install({ config, Class, yuga: factory }) {
     const prototype = <yuga.Mutable<Id>>Class.prototype;
     const { $ } = factory;
     const resolved = new WeakMap<yuga.Locale, Resolved>();
@@ -640,5 +642,4 @@ export const businessDays: Addon<BusinessDaysConfig | undefined, Id> = defineAdd
       return weeks;
     };
   },
-  [bounds, locales]
-);
+});

@@ -201,8 +201,10 @@ type Id = "calendar" | "format" | "locales";
  * yuga("2024-05-15T10:20").or(null)?.calendar("2024-05-14"); // "Tomorrow at 10:20 AM"
  * ```
  */
-export const calendar: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, Class, factory) => {
+export const calendar: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "calendar",
+  requires: [format],
+  install({ Class, yuga: factory }) {
     const { $ } = factory;
 
     (<yuga.Mutable<Id>>Class.prototype).calendar = function (
@@ -242,5 +244,4 @@ export const calendar: Addon<undefined, Id> = defineAddon<undefined, Id>(
       return `${dayName(locale, name, diff)} ${this.format(time)}`;
     };
   },
-  [format]
-);
+});

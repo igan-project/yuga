@@ -211,8 +211,10 @@ const boundsOf = (
  * Moment.js's `moment-round`, rounded the same as Temporal's `ZonedDateTime#round`.
  * `yugajs/addons/round`.
  */
-export const round: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, { prototype, create }, { $ }) => {
+export const round: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "round",
+  requires: [bounds, setters],
+  install({ Class: { prototype, create }, yuga: { $ } }) {
     /**
      * An instance rounded to an increment of a unit, in a direction.
      */
@@ -309,5 +311,4 @@ export const round: Addon<undefined, Id> = defineAddon<undefined, Id>(
     prototype.floor = method("floor");
     prototype.ceil = method("ceil");
   },
-  [bounds, setters]
-);
+});

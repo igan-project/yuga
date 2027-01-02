@@ -63,6 +63,36 @@ const inspect = (value: yugaType.Yuga): string =>
  * Compares the public API against Day.js (core, `customParseFormat`, `utc`), Moment.js and
  * Temporal. `TZ` is "America/New_York" (see `vitest.config.ts`), the nightly run sets others.
  */
+interface ShiftsFactory {
+  testShiftName(): string;
+  testShiftDays(from: string, to: string): string;
+  testRoster(): string;
+}
+
+declare module "yugajs" {
+  export namespace yuga {
+    export interface AddonKinds<Ids extends string> {
+      testShifts: {
+        Factory: { testShiftName(): string } & ("interval" extends Ids
+          ? { testShiftDays(from: string, to: string): string }
+          : {});
+      };
+    }
+  }
+}
+
+// NOTE: Every built-in addon's export name, which is its `id`, is one of its type's ids and one a
+// `when` takes. `pnpm typescript` checks it.
+type Misnamed = {
+  [Name in keyof typeof everyAddon]: Name extends NonNullable<
+    (typeof everyAddon)[Name]["$ids"]
+  >[number] &
+    keyof yugaType.AddonKinds<string>
+    ? never
+    : Name;
+}[keyof typeof everyAddon];
+export const misnamed: [Misnamed] extends [never] ? true : Misnamed = true;
+
 describe("Factory", () => {
   it("should read the quarter, not the week, on a factory with no addon", () => {
     const date = base("2024-05-15 10:20");
@@ -410,8 +440,13 @@ describe("augment", () => {
   it.runIf(isNode)("does nothing for an addon, or for what isn't a function", async () => {
     const { yuga: root, defineAddon: define } = await freshAugment();
     const { isLeapYear: leap } = await import("@/addons/is-leap-year/index.js");
-    const ran: Parameters<yugaType.Addon<undefined>>[] = [];
-    const own = define<undefined>((...args) => ran.push(args));
+    const ran: yugaType.Context<undefined>[] = [];
+    const own = define<undefined>({
+      id: "own",
+      install(context) {
+        ran.push(context);
+      },
+    });
 
     // @ts-expect-error An addon is not a function of `augment`.
     root.augment({ "fn-13": leap }, { quiet: true });
@@ -489,10 +524,13 @@ describe("with", () => {
 
   it("doesn't cache an addon that throws, it throws again", () => {
     let calls = 0;
-    const thrower = defineAddon<undefined>(() => {
-      calls++;
+    const thrower = defineAddon<undefined>({
+      id: "thrower",
+      install() {
+        calls++;
 
-      throw new Error("broken");
+        throw new Error("broken");
+      },
     });
 
     expect(() => valid(base.with(thrower))).toThrow("broken");
@@ -517,8 +555,18 @@ describe("with", () => {
 
   it("takes a config only as a tuple, tuples and bare addons mix", () => {
     const seen: ({ option: number } | undefined)[] = [];
-    const first = defineAddon<{ option: number }>((config) => seen.push(config));
-    const second = defineAddon<undefined>((config) => seen.push(config));
+    const first = defineAddon<{ option: number }>({
+      id: "first",
+      install({ config }) {
+        seen.push(config);
+      },
+    });
+    const second = defineAddon<undefined>({
+      id: "second",
+      install({ config }) {
+        seen.push(config);
+      },
+    });
     const options = { option: 1 };
 
     expect(base.with(second, [first, options], isLeapYear)).not.toBe(base);
@@ -536,12 +584,19 @@ describe("with", () => {
 
   it("installs the dependencies first with their default config, and keeps one that is installed", () => {
     const configs: ({ option: number } | "dependent" | undefined)[] = [];
-    const dependency = defineAddon<{ option: number } | undefined>((config) => {
-      configs.push(config);
+    const dependency = defineAddon<{ option: number } | undefined>({
+      id: "dependency",
+      install({ config }) {
+        configs.push(config);
+      },
     });
-    const dependent = defineAddon<undefined>(() => {
-      configs.push("dependent");
-    }, [dependency]);
+    const dependent = defineAddon<undefined>({
+      id: "dependent",
+      requires: [dependency],
+      install() {
+        configs.push("dependent");
+      },
+    });
     const options = { option: 1 };
 
     base.with(dependent);
@@ -558,10 +613,17 @@ describe("with", () => {
 
   it("an explicit config in the call wins over a dependency and a bare mention, whatever the order", () => {
     const seen: ({ option: number } | undefined)[] = [];
-    const cfgAddon = defineAddon<{ option: number } | undefined>((config) => {
-      seen.push(config);
+    const cfgAddon = defineAddon<{ option: number } | undefined>({
+      id: "cfgAddon",
+      install({ config }) {
+        seen.push(config);
+      },
     });
-    const dependent = defineAddon<undefined>(() => {}, [cfgAddon]);
+    const dependent = defineAddon<undefined>({
+      id: "dependent",
+      requires: [cfgAddon],
+      install() {},
+    });
     const c = { option: 1 };
     const d = { option: 2 };
     const last = () => seen.at(-1);
@@ -601,16 +663,19 @@ describe("with", () => {
 
   it("wraps once whatever the chain, and leaves the receiver alone", () => {
     const calls: string[] = [];
-    const counting = defineAddon<undefined>((_, Class) => {
-      const { add } = Class.prototype;
+    const counting = defineAddon<undefined>({
+      id: "counting",
+      install({ Class }) {
+        const { add } = Class.prototype;
 
-      Class.prototype.add = <typeof add>(
-        function (this: yugaType.Yuga, ...args: Parameters<typeof add>) {
-          calls.push("add");
+        Class.prototype.add = <typeof add>(
+          function (this: yugaType.Yuga, ...args: Parameters<typeof add>) {
+            calls.push("add");
 
-          return add.apply(this, args);
-        }
-      );
+            return add.apply(this, args);
+          }
+        );
+      },
     });
     const once = valid(base.with(counting, inputs, duration));
     const chained = valid(
@@ -635,10 +700,21 @@ describe("with", () => {
   });
 
   it("skips an addon met twice in a dependency cycle", () => {
-    const itself: Addon<undefined> = defineAddon<undefined>(() => {});
+    const itself: Addon<undefined> = defineAddon<undefined>({
+      id: "itself",
+      install() {},
+    });
     const loop: Addon<undefined>[] = [];
-    const first = defineAddon<undefined>(() => {}, loop);
-    const second = defineAddon<undefined>(() => {}, [first]);
+    const first = defineAddon<undefined>({
+      id: "first",
+      requires: loop,
+      install() {},
+    });
+    const second = defineAddon<undefined>({
+      id: "second",
+      requires: [first],
+      install() {},
+    });
 
     Object.assign(itself, { dependencies: [itself] });
     loop.push(second);
@@ -651,8 +727,11 @@ describe("with", () => {
 
   it("lets the throw of an addon that throws when installed reach the caller, and leaves the factory as it was", () => {
     const error = new Error("broken");
-    const thrower = defineAddon<undefined>(() => {
-      throw error;
+    const thrower = defineAddon<undefined>({
+      id: "thrower",
+      install() {
+        throw error;
+      },
     });
 
     expect(() => valid(base.with(thrower))).toThrow(error);
@@ -1467,15 +1546,25 @@ type Probe = {
 // NOTE: What a config does, through the factory: `from` rounds as the config says.
 const from = (factory: yugaType.Factory<"relativeTime">) =>
   checked(factory("2024-05-15T10:00:00Z")).from("2024-05-15T11:40:00Z");
-const optionAddon = defineAddon<{ option: number } | undefined>((config, Class) => {
-  Object.assign(Class.prototype, { option: () => config?.option ?? null });
+const optionAddon = defineAddon<{ option: number } | undefined>({
+  id: "optionAddon",
+  install({ config, Class }) {
+    Object.assign(Class.prototype, { option: () => config?.option ?? null });
+  },
 });
-const dependent = defineAddon<undefined>(() => {}, [optionAddon]);
+const dependent = defineAddon<undefined>({
+  id: "dependent",
+  requires: [optionAddon],
+  install() {},
+});
 const option = (factory: typeof base) => (<Probe & typeof factory>factory)("2024-05-15").option();
 const markOf = (factory: typeof base) => (<Probe & typeof factory>factory)("2024-05-15").mark?.();
 const marking = (mark: string) =>
-  defineAddon<undefined>((_, Class) => {
-    Object.assign(Class.prototype, { mark: () => mark });
+  defineAddon<undefined>({
+    id: "marking",
+    install({ Class }) {
+      Object.assign(Class.prototype, { mark: () => mark });
+    },
   });
 
 describe("combining factories", () => {
@@ -2157,5 +2246,191 @@ describe("equals", () => {
     expect(invalid.equals("no date")).toBe(false);
     expect(factory().equals(invalid)).toBe(false);
     expect(invalid.equals(factory())).toBe(false);
+  });
+});
+
+const days = (factory: object): string | undefined =>
+  (<Partial<ShiftsFactory>>factory).testShiftDays?.("2024-01-01", "2024-01-05");
+
+const read = (factory: object): string | undefined => (<{ testRead?: string }>factory).testRead;
+
+describe("defineAddon", () => {
+  const ran: string[] = [];
+  const shifts = defineAddon<string | undefined, "testShifts" | "diff">({
+    id: "testShifts",
+    requires: [diff],
+    install({ config, yuga: factory }) {
+      factory.testShiftName = () => config ?? "day";
+    },
+    when: {
+      interval({ config, yuga: factory }) {
+        ran.push("interval");
+        factory.testShiftDays = (start, end) =>
+          `${config ?? "day"} ${factory.interval(start, end).or(null)?.count("day")}`;
+      },
+    },
+  });
+  const roster = defineAddon({
+    id: "testRoster",
+    install() {},
+    when: {
+      testShifts({ yuga: factory }) {
+        ran.push("testShifts");
+        (<ShiftsFactory>(<object>factory)).testRoster = () => factory.testShiftName();
+      },
+    },
+  });
+  beforeEach(() => {
+    ran.length = 0;
+  });
+
+  it.each([
+    ["the partner first", () => core.with(interval, shifts)],
+    ["the partner last", () => core.with(shifts, interval)],
+    ["chained", () => core.with(shifts).with(interval)],
+    ["chained the other way", () => core.with(interval).with(shifts)],
+    ["a factory as an entry", () => core.with(core.with(shifts), interval)],
+    ["a locale", () => core.with(shifts, interval).locale("en-gb")],
+    ["a time zone", () => core.with(shifts, interval).tz.default("Asia/Tokyo")],
+  ])("should run a part of when with both addons: %s", (_, make) => {
+    expect(days(make())).toBe("day 4");
+  });
+
+  it("should give a part of when the addon's own config", () => {
+    expect(days(core.with([shifts, "night"]).with(interval))).toBe("night 4");
+    expect(days(core.with(interval, [shifts, "late"]))).toBe("late 4");
+  });
+
+  it("should run a part once for each factory that has both", () => {
+    // NOTE: A tuple makes one factory in one step, bare addons make one for each, cached or not by
+    // the tests run before.
+    const factory = core.with([shifts, "once"], interval);
+
+    expect(ran).toEqual(["interval"]);
+    expect(factory.with([shifts, "once"])).toBe(factory);
+    factory("2024-01-01");
+    expect(ran).toEqual(["interval"]);
+    factory.tz.default("Asia/Tokyo");
+    expect(ran).toEqual(["interval", "interval"]);
+  });
+
+  it("should not run a part without the other addon", () => {
+    expect(days(core.with(shifts))).toBeUndefined();
+    expect("testRoster" in core.with(roster)).toBe(false);
+    expect(ran).toEqual([]);
+  });
+
+  it("should pair two addons of a developer in either order", () => {
+    for (const factory of [
+      core.with([shifts, "a"], roster),
+      core.with(roster, [shifts, "a"]),
+      core.with(roster).with([shifts, "a"]),
+    ])
+      expect((<ShiftsFactory>(<object>factory)).testRoster()).toBe("a");
+  });
+
+  it("should install what an addon requires first, whatever the order given", () => {
+    for (const factory of [
+      core.with(shifts, diff),
+      core.with(diff, shifts),
+      core.with(shifts).with(diff),
+    ])
+      expect(checked(factory("2024-01-05")).diff("2024-01-01", "day")).toBe(4);
+  });
+
+  // NOTE: Reads what `plain`'s part for `interval` adds.
+  const reader = defineAddon<undefined, "testReader" | "interval">({
+    id: "testReader",
+    requires: [interval],
+    install() {},
+    when: {
+      plain({ yuga: factory }) {
+        Object.assign(factory, { testRead: typeof factory.plainDate.interval });
+      },
+    },
+  });
+  it.each([
+    ["the partner last", () => core.with(reader, plain)],
+    ["the partner first", () => core.with(plain, reader)],
+    ["the partner between", () => core.with(interval, plain, reader)],
+    ["chained", () => core.with(reader).with(plain)],
+    ["a factory first", () => core.with(core.with(reader), plain)],
+  ])("should run a part after what a required addon's part added: %s", (_, make) => {
+    expect(read(make())).toBe("function");
+  });
+
+  const later = defineAddon({
+    id: "testLater",
+    install({ yuga: factory }) {
+      Object.assign(factory, {
+        testRead: typeof (<yugaType.Factory<"plain" | "interval">>(<object>factory)).plainDate
+          ?.interval,
+      });
+    },
+  });
+
+  it.each([
+    ["in one call", () => core.with(interval, plain, later)],
+    ["plain first", () => core.with(plain, interval, later)],
+    ["a factory first", () => core.with(core.with(interval, plain), later)],
+    ["chained", () => core.with(interval).with(plain).with(later)],
+  ])("should run a pair's parts before a later addon's install: %s", (_, make) => {
+    expect(read(make())).toBe("function");
+  });
+
+  it("should leave the factory it was made from without the parts", () => {
+    const one = core.with(reader);
+    const other = core.with(plain);
+
+    one.with(plain);
+    other.with(reader);
+    expect(read(one)).toBeUndefined();
+    expect(read(other)).toBeUndefined();
+    expect("interval" in other.plainDate).toBe(false);
+  });
+
+  it("should never run a part under the addon's own id", () => {
+    const own = defineAddon({
+      id: "testShifts",
+      install() {},
+      when: {
+        testShifts() {
+          ran.push("own");
+        },
+      },
+    });
+
+    core.with(own);
+    expect(ran).toEqual([]);
+  });
+
+  it("should not take the old form", () => {
+    const old = <never>(() => {});
+
+    expect(() => defineAddon(old)).toThrow("one object with `id` and `install`");
+    expect(() => core.with(old)).toThrow("one object with `id` and `install`");
+  });
+
+  it("should warn in development about two addons with one id", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const first = defineAddon({ id: "testTwin", install() {} });
+    const second = defineAddon({ id: "testTwin", install() {} });
+
+    core.with(first).with(first);
+    expect(warn).not.toHaveBeenCalled();
+    core.with(first, second);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('the id "testTwin"'));
+    warn.mockRestore();
+  });
+
+  it("should give every built-in addon an id of its own, its export's name", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const addons = Object.entries(everyAddon);
+
+    for (const [name, addon] of addons) expect(addon.id).toBe(name);
+
+    core.with(...addons.map(([, addon]) => <Addon<undefined>>addon));
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

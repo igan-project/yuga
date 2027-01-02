@@ -9,7 +9,10 @@ const { yuga, DateTime, dayjs, moment } = libraries;
 const { TZDate } = dateFns;
 const { date } = fixtures;
 const extension = () => {};
-const addon = defineAddon<undefined>(() => {});
+const addon = defineAddon<undefined>({
+  id: "addon",
+  install() {},
+});
 const localized = valid(yuga.with(locales));
 const withExtension = valid(yuga.with(addon));
 const withExtensionDate = withExtension(fixtures.date);

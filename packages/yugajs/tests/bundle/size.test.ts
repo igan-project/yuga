@@ -68,7 +68,8 @@ describe("Size budgets", () => {
 
   it("should round the budgets", () => {
     for (const [key, budget] of Object.entries(budgets))
-      expect(budget % (budget < 1000 ? 10 : 50), `${key}`).toBe(0);
+      // NOTE: Core's is exact to 10 bytes, it has a cap of its own.
+      expect(budget % (budget < 1000 || key === "index" ? 10 : 50), `${key}`).toBe(0);
   });
 
   for (const file of files) {

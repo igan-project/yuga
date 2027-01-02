@@ -684,8 +684,10 @@ const wire = (make: (input: string) => object) => {
 // NOTE: The ids of a factory with the addon: its own, and `bounds` that it installs.
 type Id = "observable" | "bounds";
 
-export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>(
-  (_, yugaClass, yuga) => {
+export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>({
+  id: "observable",
+  requires: [bounds],
+  install({ Class: yugaClass, yuga }) {
     const states = new WeakMap<object, State>();
 
     Object.assign(yugaClass.prototype, {
@@ -769,5 +771,4 @@ export const observable: Addon<undefined, Id> = defineAddon<undefined, Id>(
         },
       });
   },
-  [bounds]
-);
+});

@@ -1,5 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
-import { coreMethods, defined, onFactory } from "../../methods.js";
+import { coreMethods, onFactory } from "../../methods.js";
 import type { Yuga } from "../../index.js";
 
 declare module "yugajs" {
@@ -180,8 +180,9 @@ const register = (Child: Class) => {
  * NOTE: Without it a factory has no `augment` and core keeps no registry of factories, install
  * addons with `with`.
  */
-export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augment">(
-  (_, Class, factory) => {
+export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augment">({
+  id: "augment",
+  install({ Class, yuga: factory }) {
     // NOTE: A factory made by `with` is a subclass of core's own class, whichever factory it is
     // installed on, and core's class holds the root factory.
     const core: Class = Object.getPrototypeOf(Class);
@@ -213,8 +214,8 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
       for (const key of Object.keys(augmenters)) {
         const fn = augmenters[key];
 
-        // NOTE: An addon is skipped, `defineAddon` made it for `with`.
-        if (typeof fn !== "function" || defined.has(fn)) continue;
+        // NOTE: An addon is an object, so it is skipped too: it is for `with`.
+        if (typeof fn !== "function") continue;
 
         const known = entries.find((e) => e.key === key);
 
@@ -270,5 +271,5 @@ export const augment: Addon<undefined, "augment"> = defineAddon<undefined, "augm
         }
       } catch {}
     };
-  }
-);
+  },
+});

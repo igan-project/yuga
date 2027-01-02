@@ -428,8 +428,9 @@ const periodOf = (format: Intl.DateTimeFormat, date: Date): string =>
  * date where they differ (its genitive "мая", `$months` of `yuga.Locale`). There's no `Intl` API
  * for ordinal suffixes so only English has them.
  */
-export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "locales">(
-  (_, Class, factory) => {
+export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "locales">({
+  id: "locales",
+  install({ Class, yuga: factory }) {
     const { $ } = factory;
     const { prototype } = Class;
 
@@ -1083,5 +1084,5 @@ export const locales: Addon<undefined, "locales"> = defineAddon<undefined, "loca
 
     // NOTE: The names of the packs are in `factory.locales` from the start.
     for (const [name] of held ?? []) share(name);
-  }
-);
+  },
+});

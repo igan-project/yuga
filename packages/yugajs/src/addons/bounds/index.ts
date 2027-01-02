@@ -121,8 +121,9 @@ const nanosAt = (
  *
  * NOTE: Without it, an instance can only be compared by `valueOf()`.
  */
-export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds">(
-  (_, { prototype, create }, factory) => {
+export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds">({
+  id: "bounds",
+  install({ Class: { prototype, create }, yuga: factory }) {
     const { $ } = factory;
     /**
      * The start (`which` 1), the end (2) or both (3) of a unit of an instance, in its time zone and
@@ -256,5 +257,5 @@ export const bounds: Addon<undefined, "bounds"> = defineAddon<undefined, "bounds
     ): boolean {
       return order(this, boundsOfUnit(this, unit, 1)[0], that, unit, 1) > 0;
     };
-  }
-);
+  },
+});

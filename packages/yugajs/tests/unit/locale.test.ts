@@ -1481,7 +1481,10 @@ const make = () =>
       bounds,
       formatAddon,
       localizedFormat,
-      defineAddon<undefined>(() => {})
+      defineAddon<undefined>({
+        id: "make",
+        install() {},
+      })
     )
   );
 
@@ -3170,7 +3173,10 @@ const withData = () =>
       localeData,
       formatAddon,
       bounds,
-      defineAddon(() => {})
+      defineAddon({
+        id: "withData",
+        install() {},
+      })
     )
   );
 

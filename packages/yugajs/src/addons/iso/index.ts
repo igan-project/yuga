@@ -1,5 +1,16 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
 
+declare module "yugajs" {
+  export namespace yuga {
+    /**
+     * The iso addon adds no members to the types: the entry is its id, for a `when`.
+     */
+    export interface AddonKinds<Ids extends string> {
+      iso: {};
+    }
+  }
+}
+
 /**
  * An ISO 8601 week date (`2024-W20-3`, `2024W203`, `2024-W20` is the Monday) or ordinal date
  * (`2024-136`, `2024136`), and the rest of the string: a time, an offset, annotations.
@@ -64,57 +75,60 @@ const calendar = (input: string): string | undefined => {
  * `PlainDateTime` that core reads in the instance's time zone). Strings it doesn't match are left
  * to the hooks set before it (`lenient-parse`'s `Date`), otherwise invalid.
  */
-export const iso: Addon<undefined, "iso"> = defineAddon<undefined, "iso">((_, __, { $ }) => {
-  // NOTE: Added with `hook`, on top of the hooks of other addons: a string that isn't ISO 8601
-  // (or has no annotation) is left to the one set before, a date that doesn't exist is invalid.
-  $.hook(
-    "parseString",
-    (previous) =>
-      function (this: yugaType.Utils, input, config, timeZone) {
-        const date = calendar(input);
+export const iso: Addon<undefined, "iso"> = defineAddon<undefined, "iso">({
+  id: "iso",
+  install({ yuga: { $ } }) {
+    // NOTE: Added with `hook`, on top of the hooks of other addons: a string that isn't ISO 8601
+    // (or has no annotation) is left to the one set before, a date that doesn't exist is invalid.
+    $.hook(
+      "parseString",
+      (previous) =>
+        function (this: yugaType.Utils, input, config, timeZone) {
+          const date = calendar(input);
 
-        if (date === undefined) return NaN;
+          if (date === undefined) return NaN;
 
-        const match = ISO.exec(date);
+          const match = ISO.exec(date);
 
-        // NOTE: Another calendar needs `yugajs/addons/chronology`, which reads its name. Before a
-        // week date is read as a calendar date, the reason is left on this config.
-        if (match && !this.calendar.chronology && /u-ca=(?!iso8601])/i.test(match[5]!)) {
-          (<{ $n?: number }>config).$n = -3;
+          // NOTE: Another calendar needs `yugajs/addons/chronology`, which reads its name. Before a
+          // week date is read as a calendar date, the reason is left on this config.
+          if (match && !this.calendar.chronology && /u-ca=(?!iso8601])/i.test(match[5]!)) {
+            (<{ $n?: number }>config).$n = -3;
 
-          return NaN;
+            return NaN;
+          }
+
+          if (date !== input) return this.parse({ ...config, parsable: date }, timeZone);
+          if (!match) return previous?.(input, config, timeZone);
+
+          // NOTE: Outside the `try`: without `Temporal` it throws, it doesn't give an invalid date.
+          const { Instant, PlainDateTime } = Temporal;
+
+          try {
+            // NOTE: Core reads the ones with a time zone, what gets here with one is one it refused.
+            return match[4]
+              ? NaN
+              : match[3]
+                ? // NOTE: The offset as written, see `yuga.$.offset`.
+                  ((this.offset = match[3]), Instant.from(input).epochMilliseconds)
+                : // NOTE: Normalized (basic format, a `,` fraction, annotations) for core's wall-clock
+                  // regex, which reads it in the instance's time zone. 3 digits, it reads `.5` as 5 ms.
+                  // Without the calendar, `chronology` reads its name from the config's own text.
+                  this.parse(
+                    {
+                      ...config,
+                      parsable: PlainDateTime.from(input).toString({
+                        calendarName: "never",
+                        fractionalSecondDigits: 3,
+                      }),
+                    },
+                    timeZone
+                  );
+          } catch {
+            // NOTE: An unknown time zone, or an offset it doesn't have.
+            return NaN;
+          }
         }
-
-        if (date !== input) return this.parse({ ...config, parsable: date }, timeZone);
-        if (!match) return previous?.(input, config, timeZone);
-
-        // NOTE: Outside the `try`: without `Temporal` it throws, it doesn't give an invalid date.
-        const { Instant, PlainDateTime } = Temporal;
-
-        try {
-          // NOTE: Core reads the ones with a time zone, what gets here with one is one it refused.
-          return match[4]
-            ? NaN
-            : match[3]
-              ? // NOTE: The offset as written, see `yuga.$.offset`.
-                ((this.offset = match[3]), Instant.from(input).epochMilliseconds)
-              : // NOTE: Normalized (basic format, a `,` fraction, annotations) for core's wall-clock
-                // regex, which reads it in the instance's time zone. 3 digits, it reads `.5` as 5 ms.
-                // Without the calendar, `chronology` reads its name from the config's own text.
-                this.parse(
-                  {
-                    ...config,
-                    parsable: PlainDateTime.from(input).toString({
-                      calendarName: "never",
-                      fractionalSecondDigits: 3,
-                    }),
-                  },
-                  timeZone
-                );
-        } catch {
-          // NOTE: An unknown time zone, or an offset it doesn't have.
-          return NaN;
-        }
-      }
-  );
+    );
+  },
 });

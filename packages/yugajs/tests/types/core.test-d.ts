@@ -186,12 +186,18 @@ withFormat.define({ locales: { "en-wide": { ...base, yearStart: 0 } } });
 const en: yuga.Locale = withFormat.en;
 
 // Addons of an app's own (declarations/addons.d.ts).
-const extension = defineAddon<{ suffix: string }>((extensionConfig, Class) => {
-  const suffix: string = extensionConfig.suffix;
-  return new Class({ parsable: suffix });
+const extension = defineAddon<{ suffix: string }>({
+  id: "extension",
+  install({ config: extensionConfig, Class }) {
+    const suffix: string = extensionConfig.suffix;
+    return new Class({ parsable: suffix });
+  },
 });
-const plugin = defineAddon<undefined>((_, __, yugaFactory) => {
-  return yugaFactory();
+const plugin = defineAddon<undefined>({
+  id: "plugin",
+  install({ yuga: yugaFactory }) {
+    return yugaFactory();
+  },
 });
 export const chained: yuga.Factory = yuga
   .with([extension, { suffix: "!" }])
@@ -203,14 +209,20 @@ export const chained: yuga.Factory = yuga
     },
   ]);
 
-const optionalConfig = defineAddon<{ suffix: string } | undefined>(() => {});
+const optionalConfig = defineAddon<{ suffix: string } | undefined>({
+  id: "optionalConfig",
+  install() {},
+});
 void yuga.with([optionalConfig]);
 void yuga.with([optionalConfig, { suffix: "!" }]);
 // @ts-expect-error -- a required config is only accepted with its config.
 void yuga.with([extension]);
 
 // NOTE: A callback of a required config takes its parameters' types from the addon, in one entry.
-const callbackConfig = defineAddon<{ f: (n: number) => string }, "callbackConfig">(() => {});
+const callbackConfig = defineAddon<{ f: (n: number) => string }, "callbackConfig">({
+  id: "callbackConfig",
+  install() {},
+});
 void yuga.with([
   callbackConfig,
   {
@@ -222,7 +234,10 @@ void yuga.with([
 ]);
 
 const nestedConfig = defineAddon<{ deep: { n: number; f: (n: number) => string } }, "nestedConfig">(
-  () => {}
+  {
+    id: "nestedConfig",
+    install() {},
+  }
 );
 void yuga.with([
   nestedConfig,
@@ -555,40 +570,97 @@ if (readDay.isValid()) {
 const bundle = defineAddon<
   undefined,
   "recurrence" | "inputs" | "zoneNames" | "bounds" | "format" | "locales" | "setters" | "plain"
->(() => {}, [recurrence, inputs]);
+>({
+  id: "recurrence",
+  requires: [recurrence, inputs],
+  install() {},
+});
 export const bundled: Yuga = yuga
   .with(bundle)
   .recurrence({ frequency: "daily" })
   .or(null)!
   .all()[0]!
   .add({ days: 1 });
-// @ts-expect-error the ids of the dependencies are missing from the addon's
-defineAddon<undefined, "recurrence">(() => {}, [recurrence, inputs]);
+defineAddon<undefined, "recurrence">({
+  id: "recurrence",
+  // @ts-expect-error the ids of the dependencies are missing from the addon's
+  requires: [recurrence, inputs],
+  install() {},
+});
 // Every dependency with dependencies of its own, named by its id alone.
-const ofFormat = defineAddon<undefined, "ofFormat" | "format">(() => {}, [formatAddon]);
+const ofFormat = defineAddon<undefined, "ofFormat" | "format">({
+  id: "ofFormat",
+  requires: [formatAddon],
+  install() {},
+});
 void yuga.with(ofFormat)().locale("fr").format();
 void yuga
-  .with(defineAddon<undefined, "ofCalendar" | "calendar">(() => {}, [calendar]))()
+  .with(
+    defineAddon<undefined, "ofCalendar" | "calendar">({
+      id: "ofCalendar",
+      requires: [calendar],
+      install() {},
+    })
+  )()
   .format();
 void yuga
-  .with(defineAddon<undefined, "ofDuration" | "duration">(() => {}, [duration]))
+  .with(
+    defineAddon<undefined, "ofDuration" | "duration">({
+      id: "ofDuration",
+      requires: [duration],
+      install() {},
+    })
+  )
   .locale("fr");
-void defineAddon<undefined, "ofInterval" | "interval">(() => {}, [interval]);
-void defineAddon<undefined, "ofRelativeTime" | "relativeTime">(() => {}, [relativeTime]);
-void defineAddon<undefined, "ofIsBetween" | "isBetween">(() => {}, [isBetween]);
-// @ts-expect-error -- `duration` isn't declared, though `locales` of its ids is (by `format`).
-defineAddon<undefined, "ofWrong" | "format">(() => {}, [duration]);
+void defineAddon<undefined, "ofInterval" | "interval">({
+  id: "ofInterval",
+  requires: [interval],
+  install() {},
+});
+void defineAddon<undefined, "ofRelativeTime" | "relativeTime">({
+  id: "ofRelativeTime",
+  requires: [relativeTime],
+  install() {},
+});
+void defineAddon<undefined, "ofIsBetween" | "isBetween">({
+  id: "ofIsBetween",
+  requires: [isBetween],
+  install() {},
+});
+defineAddon<undefined, "ofWrong" | "format">({
+  id: "ofWrong",
+  // @ts-expect-error -- `duration` isn't declared, though `locales` of its ids is (by `format`).
+  requires: [duration],
+  install() {},
+});
 // With only a config type the dependencies are taken as they are, and the type gets none of them.
-const configured = defineAddon<{ n: number } | undefined>(() => {}, [formatAddon]);
+const configured = defineAddon<{ n: number } | undefined>({
+  id: "configured",
+  requires: [formatAddon],
+  install() {},
+});
 void yuga.with([configured, { n: 1 }]);
 // @ts-expect-error -- no ids, so no `format`.
 void yuga.with(configured)().format;
 // The ids inferred from the dependencies, as before.
 void yuga
-  .with(defineAddon((none: undefined) => void none, [formatAddon]))()
+  .with(
+    defineAddon({
+      id: "test1",
+      requires: [formatAddon],
+      install({ config: none }) {
+        void none;
+      },
+    })
+  )()
   .format();
-// @ts-expect-error without the dependencies' ids the factory has nothing of them
-void yuga.with(defineAddon<undefined>(() => {})).recurrence;
+void yuga.with(
+  defineAddon<undefined>({
+    id: "test2",
+    install() {},
+  })
+  // @ts-expect-error without the dependencies' ids the factory has nothing of them
+).recurrence;
 
 // Twelve addons chained: the type keeps every one through the chain, and an error names the
 // factory's type, not a dump of its members (`Yuga<"dayOfYear" | "inputs" | ...>`).
@@ -806,11 +878,26 @@ test("core types, the internals", () => {
 // NOTE: `with` infers an entry differently when it is the only one: every shape of config that needs
 // its callback's parameter inferred, alone and among others.
 test("with types a callback of a config in one entry as in several", () => {
-  const lambda = defineAddon<{ f: (n: number) => string }, "lambda">(() => {});
-  const method = defineAddon<{ f(n: number): string }, "method">(() => {});
-  const optional = defineAddon<{ f?: (n: number) => string; o?: number }, "optional">(() => {});
-  const nested = defineAddon<{ deep: { f: (n: number) => string } }, "nested">(() => {});
-  const maybe = defineAddon<{ f: (n: number) => string } | undefined, "maybe">(() => {});
+  const lambda = defineAddon<{ f: (n: number) => string }, "lambda">({
+    id: "lambda",
+    install() {},
+  });
+  const method = defineAddon<{ f(n: number): string }, "method">({
+    id: "method",
+    install() {},
+  });
+  const optional = defineAddon<{ f?: (n: number) => string; o?: number }, "optional">({
+    id: "optional",
+    install() {},
+  });
+  const nested = defineAddon<{ deep: { f: (n: number) => string } }, "nested">({
+    id: "nested",
+    install() {},
+  });
+  const maybe = defineAddon<{ f: (n: number) => string } | undefined, "maybe">({
+    id: "maybe",
+    install() {},
+  });
 
   yuga.with([lambda, { f: (n) => n.toFixed() }]);
   yuga.with([lambda, { f: (n) => n.toFixed() }], formatAddon);
@@ -1008,10 +1095,13 @@ test("types, an app types its own functions with the names of values that may be
 
 // NOTE: A method with a `string` unit overload takes an override with the one signature it had
 // before (#733), and so do `subtract`, `tz` and the rest.
-defineAddon((_, { prototype }) => {
-  prototype.add = function (this: Yuga, value: number, unit?: yuga.Unit): Yuga {
-    return value === 0 && unit === undefined ? this : this.clone();
-  };
+defineAddon<undefined>({
+  id: "test3",
+  install({ Class: { prototype } }) {
+    prototype.add = function (this: Yuga, value: number, unit?: yuga.Unit): Yuga {
+      return value === 0 && unit === undefined ? this : this.clone();
+    };
+  },
 });
 
 // NOTE: The class's types declare no member of their own, one would hide the interface's (#733).
@@ -1050,4 +1140,124 @@ test("equals takes what a date is read from", () => {
   date.equals(Temporal.Now.zonedDateTimeISO());
   // @ts-expect-error an invalid date isn't one to compare with
   date.equals(yuga("2024-01-01"));
+});
+
+// `defineAddon` takes one object. Its `id` can't be left out.
+// @ts-expect-error no id
+defineAddon({ install() {} });
+// @ts-expect-error nor with a config type
+defineAddon<number>({ install() {} });
+// @ts-expect-error the id is one of the ids of the addon's type
+defineAddon<undefined, "own" | "diff">({ id: "other", requires: [diff], install() {} });
+// A part of `when` has the types of a factory with both addons, and the addon's own config.
+defineAddon<{ n: number }, "pair">({
+  id: "pair",
+  install({ yuga: installed }) {
+    // @ts-expect-error `interval` may not be there
+    void installed.interval;
+  },
+  when: {
+    interval({ config: own, Class, yuga: both }) {
+      expectTypeOf(own).toEqualTypeOf<{ n: number }>();
+      void Class.prototype;
+      void both.interval("2024-01-01", "2024-01-05").or(null)?.count("day");
+    },
+  },
+});
+defineAddon({
+  id: "unknownPartner",
+  install() {},
+  when: {
+    // @ts-expect-error no addon has this id
+    nothingHasThisId() {},
+  },
+});
+// An addon made in the call of `with` leaves the factory's type whole.
+expectTypeOf(
+  yuga.with(dayOfYear, defineAddon({ id: "inline", install() {} }))().dayOfYear
+).toEqualTypeOf<number>();
+
+// The factory's types in `install` and in `when`, with no type argument, one and two, with and
+// without `requires`.
+defineAddon({
+  id: "wrapper",
+  install({ config: none, Class: { prototype }, yuga: { $ } }) {
+    expectTypeOf(none).toEqualTypeOf<undefined>();
+    const add = $.previous("add");
+
+    prototype.add = function (this: yuga.Yuga, value: number, unit?: yuga.Unit) {
+      return <yuga.Yuga>add.f!.call(this, value, unit!);
+    };
+  },
+  when: {
+    interval({ yuga: both }) {
+      void both.interval("2024-01-01", "2024-01-05");
+    },
+  },
+});
+defineAddon({
+  id: "needsInterval",
+  requires: [interval],
+  install({ yuga: own }) {
+    void own.interval("2024-01-01", "2024-01-05");
+  },
+  when: {
+    duration({ yuga: both }) {
+      void both.interval("2024-01-01", "2024-01-05");
+      void both.duration(1, "day");
+    },
+  },
+});
+defineAddon<undefined>({
+  id: "configOnly",
+  install({ yuga: own }) {
+    // @ts-expect-error no ids, no addon's members
+    void own.interval;
+  },
+  when: {
+    interval({ yuga: both }) {
+      void both.interval("2024-01-01", "2024-01-05");
+    },
+  },
+});
+defineAddon<undefined>({
+  id: "configOnlyRequires",
+  requires: [interval],
+  install({ Class: { prototype }, yuga: { $ } }) {
+    const add = $.previous("add");
+
+    prototype.add = function (this: yuga.Yuga, value: number, unit?: yuga.Unit) {
+      return <yuga.Yuga>add.f!.call(this, value, unit!);
+    };
+  },
+  when: {
+    duration({ yuga: both }) {
+      void both.duration(1, "day");
+    },
+  },
+});
+defineAddon<undefined, "twoArguments">({
+  id: "twoArguments",
+  install({ yuga: own }) {
+    // @ts-expect-error the id has no members of its own
+    void own.interval;
+  },
+  when: {
+    interval({ yuga: both }) {
+      void both.interval("2024-01-01", "2024-01-05");
+    },
+  },
+});
+defineAddon<undefined, "twoRequires" | "interval">({
+  id: "interval",
+  requires: [interval],
+  install({ yuga: own }) {
+    void own.interval("2024-01-01", "2024-01-05");
+  },
+  when: {
+    duration({ yuga: both }) {
+      void both.interval("2024-01-01", "2024-01-05");
+      void both.duration(1, "day");
+    },
+  },
 });

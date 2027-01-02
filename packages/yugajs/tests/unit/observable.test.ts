@@ -1332,12 +1332,15 @@ describe("subscribe", () => {
   const withMax = () =>
     valid(
       stream.with(
-        defineAddon<undefined>((_, yugaClass) => {
-          Object.assign(yugaClass.prototype, {
-            clamp(this: yugaType.Yuga, _min: yugaType.Yuga, upper: yugaType.Yuga) {
-              return upper;
-            },
-          });
+        defineAddon<undefined>({
+          id: "withMax",
+          install({ Class: yugaClass }) {
+            Object.assign(yugaClass.prototype, {
+              clamp(this: yugaType.Yuga, _min: yugaType.Yuga, upper: yugaType.Yuga) {
+                return upper;
+              },
+            });
+          },
         })
       )
     );
@@ -1605,12 +1608,15 @@ describe("subscribe", () => {
       it("should notify for a method added by an addon installed after this one", () => {
         const factory = valid(
           stream.with(
-            defineAddon<undefined>((_, yugaClass) => {
-              Object.assign(yugaClass.prototype, {
-                nextWeekLater(this: yugaType.Yuga) {
-                  return this.add(1, "week");
-                },
-              });
+            defineAddon<undefined>({
+              id: "factory",
+              install({ Class: yugaClass }) {
+                Object.assign(yugaClass.prototype, {
+                  nextWeekLater(this: yugaType.Yuga) {
+                    return this.add(1, "week");
+                  },
+                });
+              },
             })
           )
         );
@@ -2107,15 +2113,18 @@ describe("subscribe", () => {
       it("should call a subscriber only for a method that returns another instance", () => {
         const factory = valid(
           stream.with(
-            defineAddon<undefined>((_, yugaClass) => {
-              Object.assign(yugaClass.prototype, {
-                self(this: yugaType.Yuga) {
-                  return this;
-                },
-                tag(this: yugaType.Yuga) {
-                  return "tag";
-                },
-              });
+            defineAddon<undefined>({
+              id: "factory",
+              install({ Class: yugaClass }) {
+                Object.assign(yugaClass.prototype, {
+                  self(this: yugaType.Yuga) {
+                    return this;
+                  },
+                  tag(this: yugaType.Yuga) {
+                    return "tag";
+                  },
+                });
+              },
             })
           )
         );
@@ -2153,11 +2162,14 @@ describe("subscribe", () => {
       it("should leave a value that isn't a method as it is", () => {
         const factory = valid(
           stream.with(
-            defineAddon<undefined>((_, yugaClass) => {
-              Object.defineProperties(yugaClass.prototype, {
-                answer: { value: 42, configurable: true, writable: true },
-                lazy: { get: () => "lazy", configurable: true },
-              });
+            defineAddon<undefined>({
+              id: "factory",
+              install({ Class: yugaClass }) {
+                Object.defineProperties(yugaClass.prototype, {
+                  answer: { value: 42, configurable: true, writable: true },
+                  lazy: { get: () => "lazy", configurable: true },
+                });
+              },
             })
           )
         );
