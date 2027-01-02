@@ -127,6 +127,11 @@ export interface FieldsContext {
    * No module is written: yuga has none of `setters`, what `set()` and `utcOffset()` come from.
    */
   bare: boolean;
+  /**
+   * The upgrade from yugajs 0.5: what is read as a date rolls over in 0.6 too, and with `keep` the
+   * numbers that count differently (months, weekdays) may be 0.6's already: they stay, reported.
+   */
+  upgrade?: { keep: ((path: ASTPath<Node>) => void) | undefined };
 }
 
 const nameOf = (node: Loose): string | undefined =>
@@ -199,7 +204,8 @@ export const rewriteFields = ({
   ofYugajs,
   change,
   bare,
-}: FieldsContext): void => {
+  upgrade,
+}: FieldsContext): { isDuration: (path: ASTPath<Node>, node: Loose) => boolean } => {
   const literal = (value: number): Loose =>
     value < 0 ? j.unaryExpression("-", j.numericLiteral(-value)) : j.numericLiteral(value);
   const plus = (node: Loose, amount: number): Loose => {
@@ -529,12 +535,16 @@ export const rewriteFields = ({
   const reads = (path: ASTPath<Node>, value: Loose, property: string): boolean =>
     isMember(value) && nameOf(value.property) === property && isDate(path, value.object);
 
+  // NOTE: Objects and arrays roll over in yugajs as in 0.5, only `set()` clamps.
+  let setting = false;
   const clamped = (path: ASTPath<Node>, unit: string): void =>
-    flag(
-      path,
-      "field-range",
-      `Day.js rolls a ${unit} past its range over, yugajs clamps it (and a text is not added to): check this value.`
-    );
+    upgrade && !setting
+      ? undefined
+      : flag(
+          path,
+          "field-range",
+          `Day.js rolls a ${unit} past its range over, yugajs clamps it (and a text is not added to): check this value.`
+        );
 
   /**
    * A month of Day.js's object or array, counted from 1.
@@ -608,6 +618,7 @@ export const rewriteFields = ({
       }
       return;
     }
+    setting = mode === "set";
     let inMonth: number | undefined;
     let year: number | undefined;
     for (const { property, key } of found) {
@@ -661,6 +672,7 @@ export const rewriteFields = ({
    * An array of Day.js's `arraySupport`: the month is the second, the day the third.
    */
   const items = (path: ASTPath<Node>, array: Loose): void => {
+    setting = false;
     const [year, value, third] = array.elements;
     if (array.elements.some((item: Loose) => item?.type === "SpreadElement")) {
       flag(path, "field-array", "yugajs's arrays have months from 1, Day.js's months from 0.");
@@ -889,8 +901,13 @@ export const rewriteFields = ({
     }
 
     for (const at of inputsOf(path)) {
-      if (args[at] !== undefined) {
+      if (args[at] === undefined) {
+        continue;
+      }
+      if (!upgrade?.keep) {
         input(path, args[at]);
+      } else if (isListed(path, args[at])) {
+        upgrade.keep(path);
       }
     }
     // NOTE: Day.js reads an object or array of `tz` in the system's zone and then converts,
@@ -989,6 +1006,13 @@ export const rewriteFields = ({
     if ((method === "get" && args.length === 1) || (method === "set" && args.length === 2)) {
       const unit = textOf(first);
       const known = unit === undefined ? undefined : unitOf(unit);
+      // NOTE: Every other unit reads the same in 0.6, which has no "date".
+      if (upgrade?.keep && known !== "date") {
+        if (known === "month" || known === "day") {
+          upgrade.keep(path);
+        }
+        continue;
+      }
       if (!dated) {
         const differs =
           known === "month"
@@ -1003,6 +1027,10 @@ export const rewriteFields = ({
         }
         continue;
       }
+      // NOTE: A unit only 0.6 has, such as "dayOfYear".
+      if (known === undefined && upgrade && unit !== undefined) {
+        continue;
+      }
       if (known === undefined) {
         flag(
           path,
@@ -1014,7 +1042,9 @@ export const rewriteFields = ({
       name = known;
       values = args.slice(1);
     } else if (method === "set" && args.length === 1 && dated) {
-      if (first.type === "ObjectExpression") {
+      if (upgrade?.keep) {
+        upgrade.keep(path);
+      } else if (first.type === "ObjectExpression") {
         keys(path, first, "set");
       } else {
         flag(
@@ -1026,7 +1056,8 @@ export const rewriteFields = ({
       continue;
     }
 
-    if (dated && (method === "toObject" || method === "toArray")) {
+    // NOTE: In a file that may be 0.6's, these are read as 0.6 gives them.
+    if (dated && !upgrade?.keep && (method === "toObject" || method === "toArray")) {
       flag(
         path,
         "field-convert",
@@ -1069,6 +1100,10 @@ export const rewriteFields = ({
       continue;
     }
 
+    // NOTE: `week()` of yugajs 0.5 is the ISO week, Day.js's is the locale's.
+    if (upgrade && name === "week") {
+      name = "isoWeek";
+    }
     if (!Object.hasOwn(fields, name) || values.length > 1) {
       continue;
     }
@@ -1107,4 +1142,5 @@ export const rewriteFields = ({
       put(path, next);
     }
   }
+  return { isDuration };
 };

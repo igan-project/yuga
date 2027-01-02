@@ -16,6 +16,7 @@ import { basename, dirname, extname, join, relative, resolve, sep } from "node:p
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import type { JSCodeshift } from "jscodeshift";
 import { addonsOf, mergeModule } from "./merge.ts";
 import { buildModule, defaultModule, elsewhereNote, header, type Install } from "./module.ts";
 import {
@@ -26,11 +27,13 @@ import {
   providerOf,
   type Provider,
 } from "./packages.ts";
+import { localModules, reasons, upgrade, upgradeGuide, type Reason } from "./upgrade.ts";
 import { foldersUp, packageOf, resolveImport, workspaceOf } from "./resolve.ts";
 import transform, { specifiersOf, uncheckedText, usageOf, type Usage } from "./transform.ts";
 import { exportsOf, type Wrappers } from "./wrappers.ts";
 
 const usage = `Usage: npx @yugajs/codemod <paths...> [--module <path>] [--dry]
+       npx @yugajs/codemod <paths...> --upgrade [--dry]
 
 Moves Day.js code to yugajs: rewrites the imports, the plugin setup and the types, and leaves
 "// TODO(yuga): ..." where the behavior differs.
@@ -41,6 +44,8 @@ Moves Day.js code to yugajs: rewrites the imports, the plugin setup and the type
                yuga.js, next to the first dayjs.extend call, else the first file that uses Day.js).
                The extend calls move into it, and every dayjs import imports it. In a run over
                several packages each gets its own, --module is its package's.
+  --upgrade    Upgrade a project from yugajs 0.5 to 0.6, and nothing of the Day.js conversion: the
+               files that import yugajs, or a module of theirs that makes the factory.
   --dry, -d    Don't write anything, only show what would change.
   --help, -h   Show this.
 `;
@@ -686,6 +691,90 @@ const moduleLines = ({ module, outcome, added, missing }: Written, dry: boolean)
   }
 };
 
+/**
+ * The addons the files import from yugajs.
+ */
+const importedAddons = (sources: string[]): Set<string> =>
+  new Set(
+    sources.flatMap((source) =>
+      [...source.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']yugajs\/addons["']/g)].flatMap(
+        (match) => match[1]!.split(",").map((name) => name.trim().split(/\s/)[0]!)
+      )
+    )
+  );
+
+/**
+ * `--upgrade`: rewrites yugajs 0.5 code for 0.6, and lists what it can't.
+ */
+const upgradeRun = (files: string[], dry: boolean, write: (text: string) => void): number => {
+  const j: JSCodeshift = createRequire(import.meta.url)("jscodeshift");
+  const passes = localModules(j);
+  const sources = new Map<string, string>();
+  for (const file of files) {
+    sources.set(file, readFileSync(file, "utf8"));
+  }
+  const addons = importedAddons([...sources.values()]);
+  let changed = 0;
+  let failed = 0;
+  const todos: string[] = [];
+  const listed = new Map<Reason, string[]>();
+  const needs = new Set<string>();
+  const results: [string, string][] = [];
+  // NOTE: All read before any is written: a module is followed as it was.
+  for (const [path, source] of sources) {
+    const name = relative(process.cwd(), path);
+    try {
+      const result = upgrade({ path, source }, { jscodeshift: j }, passes, addons);
+      if (result.output !== undefined) {
+        changed++;
+        results.push([path, result.output]);
+      }
+      todos.push(...result.todos.map(({ line, message }) => `  ${name}:${line} ${message}`));
+      for (const { reason, line } of result.listed) {
+        listed.set(reason, [...(listed.get(reason) ?? []), `${name}:${line}`]);
+      }
+      for (const addon of result.needs) {
+        needs.add(addon);
+      }
+    } catch (error) {
+      failed++;
+      write(`Couldn't upgrade ${name}: ${(error as Error).message}\n`);
+    }
+  }
+  if (!dry) {
+    for (const [path, output] of results) {
+      writeFileSync(path, output);
+    }
+  }
+  const missing = [...needs].filter((addon) => !addons.has(addon)).toSorted();
+  write(
+    [
+      "",
+      `${dry ? "Would change" : "Changed"} ${changed} ${changed === 1 ? "file" : "files"}, ${files.length - changed - failed} unchanged, ${failed} failed.`,
+      ...(missing.length > 0
+        ? [
+            `The new code calls ${missing.join(" and ")}: check that your factory has ${missing.length === 1 ? "that addon" : "those addons"}.`,
+          ]
+        : []),
+      ...(todos.length > 0 ? ["", "TODO(yuga) comments added:", ...todos] : []),
+      ...(listed.size > 0
+        ? [
+            "",
+            "Check these by hand, they may run and give another result:",
+            ...[...listed].flatMap(([reason, places]) => [
+              `  ${reasons[reason]}:`,
+              `    ${places.join(", ")}`,
+            ]),
+          ]
+        : []),
+      "",
+      `Then run the TypeScript compiler and read ${upgradeGuide}`,
+      "",
+    ].join("\n")
+  );
+  return failed > 0 ? 1 : 0;
+};
+
 const run = async (argv: string[], write: (text: string) => void): Promise<number> => {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -693,6 +782,7 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
     options: {
       dry: { type: "boolean", short: "d", default: false },
       module: { type: "string", short: "m" },
+      upgrade: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
   });
@@ -712,6 +802,9 @@ const run = async (argv: string[], write: (text: string) => void): Promise<numbe
   }
   for (const line of leftLines(left)) {
     write(`${line}\n`);
+  }
+  if (values.upgrade) {
+    return upgradeRun(files, values.dry, write);
   }
   const given = values.module === undefined ? undefined : resolve(values.module);
   // NOTE: Read before the run writes anything.

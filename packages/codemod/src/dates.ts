@@ -253,7 +253,12 @@ export const shapeReader = (
  */
 export const annotatedDates = (
   program: object,
-  passes: (specifier: string, name: string) => Shape | undefined
+  passes: (specifier: string, name: string) => Shape | undefined,
+  {
+    from = (source: string) => /^dayjs(\/esm)?$/.test(source),
+    type: dateType = "Dayjs",
+    also = undefined as ((reference: object) => boolean) | undefined,
+  } = {}
 ): Annotated => {
   let imported = false;
   const shapes = new WeakMap<object, Shape>();
@@ -265,11 +270,12 @@ export const annotatedDates = (
   const declared = new Map<string, Node>();
   const others = new Map<string, Shape>();
   walk(program as Node, (node) => {
-    if (node.type === "ImportDeclaration" && /^dayjs(\/esm)?$/.test(node.source.value)) {
+    if (node.type === "ImportDeclaration" && from(node.source.value)) {
       for (const specifier of node.specifiers ?? []) {
-        if (specifier.type !== "ImportSpecifier") {
+        // NOTE: yugajs's namespace (`yuga.Yuga`) is the named import, Day.js's the default one.
+        if (specifier.type !== "ImportSpecifier" || specifier.imported.name === "yuga") {
           modules.add(specifier.local.name);
-        } else if (specifier.imported.name === "Dayjs") {
+        } else if (specifier.imported.name === dateType) {
           types.add(specifier.local.name);
         }
       }
@@ -292,8 +298,11 @@ export const annotatedDates = (
     declared,
     (reference) => {
       const name = (reference as Node).typeName;
+      if (also?.(reference)) {
+        return true;
+      }
       return name.type === "TSQualifiedName"
-        ? modules.has(name.left.name) && name.right.name === "Dayjs"
+        ? modules.has(name.left.name) && name.right.name === dateType
         : types.has(name.name);
     },
     (name) => others.get(name)

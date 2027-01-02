@@ -248,7 +248,7 @@ interface DateExpression {
  * The binding of `name` at `path`. The scopes know no blocks: a `const` of a block is looked for in
  * the blocks around the path first.
  */
-const bindingOf = (path: ASTPath<Node>, name: string) => {
+export const bindingOf = (path: ASTPath<Node>, name: string) => {
   for (let current = path; current; current = current.parent) {
     const { type } = current.node;
     if (/Function|Method/.test(type)) {
