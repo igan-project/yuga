@@ -480,6 +480,15 @@ describe("Reading", () => {
     );
   });
 
+  it("should count the hours of an interval in another calendar as in the ISO one", () => {
+    const calendars = typedFactory(core.with(interval, chronology));
+    const at = (epoch: number) =>
+      calendars.tz(epoch, "Pacific/Chatham").chronology("islamic-civil");
+
+    // NOTE: Temporal's wall hours with their offsets, a month of this calendar isn't an ISO one.
+    expect(calendars.interval(at(2856669300000), at(2866241700000)).count("hour")).toBe(2660);
+  });
+
   it("should count the hours of an interval of 200 years in Chatham as the hours it lasts", () => {
     // NOTE: Past a stride of a week between probes (190 years) the transitions off the hour aren't
     // looked for: the wall hours at both ends and the hours between them are the elapsed ones.
