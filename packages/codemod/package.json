@@ -1,6 +1,6 @@
 {
   "name": "@yugajs/codemod",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "A codemod to yugajs, from Day.js or from yugajs 0.5: rewrites the code, flags behavior differences",
   "keywords": [
     "codemod",

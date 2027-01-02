@@ -1,5 +1,339 @@
 # yugajs
 
+## 0.6.0
+
+### Minor Changes
+
+<details>
+<summary>35 changes</summary>
+
+- 366095b: Date packs (`yugajs/locale/date/<tag>`) now also fix `toLocaleString` with the `locales` addon, where Chromium, Firefox or Safari write a date differently from Node.js, and `formatRange` matches Node.js in more cases, thin spaces and `hourCycle` `h11` and `h24` included. A pack is for its own region: `fr`'s pack leaves `fr-CA` to the engine, so load that region's pack. Options a pack has no pattern for, and some languages (`ku-Latn-IQ`, `ps`, `sd` and `gd` among them), are still written by the engine. With the `ar-SA` pack, dates and ranges are Gregorian in every engine, Safari too, unless a calendar was chosen.
+- 366095b: **Breaking:** the range packs are now date packs, one per language: `yugajs/locale/range/*` is `yugajs/locale/date/*` and the type `yuga.RangePack` is `yuga.DatePack`. Change `import de from "yugajs/locale/range/de"` to `import de from "yugajs/locale/date/de"`.
+- ae29b72: **Breaking:** `defineAddon` takes one object instead of a function and a list of addons. There is no alias for the old form, so every addon made with `defineAddon` has to change.
+
+  ```ts
+  // Before
+  export const shifts = defineAddon<undefined, "shifts" | "diff">(
+    (config, Class, yuga) => {
+      // …
+    },
+    [diff]
+  );
+
+  // After
+  export const shifts = defineAddon<undefined, "shifts" | "diff">({
+    id: "shifts",
+    requires: [diff],
+    install({ config, Class, yuga }) {
+      // …
+    },
+    when: {
+      interval({ yuga }) {
+        // runs when `interval` is in the factory too
+      },
+    },
+  });
+  ```
+
+  - `id` is required: other addons ask for it in their `when`. Two addons of one factory with the same id give a warning during development.
+  - `requires` was the second argument, and `addon.dependencies` is now `addon.requires`. It is optional, as is `when`.
+  - An addon is an object: to install it by hand, call `addon.install({ config, Class, yuga })`.
+  - A part of `when` runs once for each factory that has both addons, in any order, with the types of a factory with both.
+
+- f2e1dd0: A new addon, `yugajs/addons/disambiguation`, chooses what happens to a clock time that a time zone skips or repeats, with `Temporal`'s choices: `yuga(text, { zone: "America/New_York", disambiguation: "later" })`. `"reject"` gives an invalid date whose `reason` is `"skipped-time"` or `"repeated-time"`.
+- 3bf3b50: **Breaking:** the fields of durations, intervals and rules are read-only properties.
+
+  | Before                                                    | After                                                                              |
+  | --------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+  | `duration.years()` to `duration.milliseconds()`           | `duration.years` to `duration.milliseconds`, and new `microseconds`, `nanoseconds` |
+  | `duration.locale()`, `interval.locale()`, `rule.locale()` | `localeName`                                                                       |
+  | `interval.length()`                                       | `interval.length` (milliseconds)                                                   |
+  | `interval.length("day")`                                  | `end.diff(start, "day")`                                                           |
+  | `interval.duration()`, `interval.tz()`                    | `interval.duration`, `interval.timeZoneId`                                         |
+  | `rule.count()`                                            | `rule.count`                                                                       |
+
+  Below a second a duration splits as Temporal's does: 1.5 ms is `milliseconds` 1 and `microseconds` 500. `get("us")` and `get("ns")` do the same. `as(unit)` and `asDays()` and the like are still methods.
+
+- c7a2c3e: **Breaking:** `endOf(unit)` ends at the last nanosecond of the unit: `endOf("day")` is `23:59:59.999999999`, not `23:59:59.999`. A time in the last millisecond of a day, which a database or Temporal can give, is now within `startOf("day")` and `endOf("day")`.
+
+  - This is for every unit of a millisecond or longer, `endOf("millisecond")` included. `endOf("microsecond")` is the last nanosecond of the microsecond. Adding 1 ns to the end of a unit gives the start of the next one.
+  - `toISOString()`, `toJSON()` and `toTemporal()` of an end have nine digits. `valueOf()`, `toDate()` and `format("SSS")` are still `999`, so code that compares `valueOf()` behaves as before.
+  - To get the end of 0.5, use `date.endOf(unit).startOf("millisecond")`.
+  - `preciseDiff` between the start and the end of a unit ends in `.999999999S`, and `diff` with a fraction is closer to the whole unit. In whole units of a millisecond or longer, that `diff` is the same as before. From the end of a unit to the start of the next one, `diff` in milliseconds was 1 and is 0.
+  - An interval you make from `startOf` to `endOf` ends 999,999 ns later: its text has nine digits, and `count` without a unit counts one more millisecond (86,400,000 for a day).
+  - `round` and `ceil` to `"ms"` or `"us"` of an end of a unit give the start of the next one, not `.999`.
+  - `isSame`, `isAfter`, `isBefore`, `yuga.max` and the like give other results against a stored value that ends in `.999`: `date.endOf("day").isSame("2024-05-15T23:59:59.999Z")` was `true` and is `false`.
+  - The end of a millisecond or microsecond of the last date JavaScript has is invalid.
+
+- c53294e: **Breaking:** a date given to a factory made with `yuga.locale(tag)` takes that factory's locale: `he(date)` is in Hebrew, also when the date's locale was set with `.locale()`. To keep another locale, pass it in the call, `he(date, { locale: date.localeName })`. A factory whose locale was never chosen keeps the date's, as do the methods of a date. A recurrence rule follows the same rule for dates from another factory. `min`, `max`, intervals and rules keep a locale set by hand on a date of their own factory. This is also so for a factory made with a locale pack. `yuga.locale("en")` on a factory whose locale was never chosen is now a new factory, not the same one: it has the same locale data, `updateLocale` on either is seen by both, but a factory made from it with `with` is not the one `yuga.with` makes.
+- 3bf3b50: **Breaking:** fields are read-only properties, and `set()` is the only way to change them.
+
+  Read a field without calling it: `date.year`, not `date.year()`. Writing to it throws, as for any getter. An invalid date gives `NaN` for numbers and `null` for texts.
+
+  | Before                                                      | After                                                         |
+  | ----------------------------------------------------------- | ------------------------------------------------------------- |
+  | `year()`, `hour()`, `minute()`, `second()`, `millisecond()` | `year`, `hour`, `minute`, `second`, `millisecond`             |
+  | `quarter()`, `daysInMonth()`                                | `quarter`, `daysInMonth`, and new `microsecond`, `nanosecond` |
+  | `month()` (0 to 11)                                         | `month` (1 to 12)                                             |
+  | `date()`                                                    | `day` (day of the month)                                      |
+  | `day()` (0 is Sunday), `isoWeekday()`                       | `dayOfWeek` (1 is Monday, 7 is Sunday)                        |
+  | `weekday()` (0 to 6)                                        | `localeDayOfWeek` (1 to 7)                                    |
+  | `week()`, `isoWeek()`                                       | `weekOfYear` (ISO) or `localeWeek`                            |
+  | `weekYear()`, `isoWeekYear()`                               | `localeWeekYear`, `yearOfWeek` (ISO)                          |
+  | `isoWeeksInYear()`                                          | `weeksInYear`                                                 |
+  | `dayOfYear()`, `monthCode()`, `businessDaysIntoMonth()`     | `dayOfYear`, `monthCode`, `businessDaysIntoMonth`             |
+  | `tz()`, `locale()`, `chronology()` on a date                | `timeZoneId`, `localeName`, `calendarId`                      |
+  | `utcOffset()` (minutes)                                     | `offset` (text, such as `"-04:00"`)                           |
+  | `year(2025)`, `hour(9)`                                     | `set("year", 2025)`, `set("hour", 9)`                         |
+  | `month(0)`, `date(5)`, `day(1)`                             | `set("month", 1)`, `set("day", 5)`, `set("dayOfWeek", 1)`     |
+  | `week(3)`, `dayOfYear(40)`                                  | `set("weekOfYear", 3)`, `set("dayOfYear", 40)`                |
+
+  `tz(zone)`, `locale(name)`, `utcOffset(value)` and `chronology(id)` still convert a date.
+
+  The short getters `y`, `M`, `D`, `h`, `m`, `s`, `ms`, `d`, `q` and `w` are removed: read the properties. `M` was 0 to 11 and `d` was 0 (Sunday) to 6, and in JavaScript a removed getter is `undefined` without an error.
+
+  Units and objects:
+
+  - `"date"` is no longer a unit. In `get`, `set` and objects, `"day"` (or `"d"`, `"D"`) is the day of the month, and `"dayOfWeek"` is the weekday. In `add`, `subtract`, `diff`, `startOf`, `endOf` and `round`, `"day"` works as before.
+  - `toObject()` gives `{ year, month, day, hour, minute, second, millisecond, microsecond, nanosecond }`. Object input takes the same keys.
+  - Months are 1 to 12 in objects and arrays, in and out. An object or array with a month or day below 1 is invalid, and so is an object with a `week` or `quarter` key.
+  - A month or day past the end in an object or array is the last one, as in Temporal, where it rolled over: `yuga([2024, 13, 1])` is December 1, 2024 and `yuga({ year: 2024, month: 2, day: 31 })` is February 29. Nothing warns about it, so check code that counts on it, such as `month + 1` in December or day 0 for the end of a month. Use `add` and `endOf` instead. Hours and smaller units still roll over.
+
+  `set()` (from `yugajs/addons/setters`):
+
+  - `set(unit, value)` and `set(object)` take `{ overflow: "constrain" | "reject" }`, as Temporal's `with`. The order of the keys does not matter.
+  - By default a value that is too large is clamped: day 32 in January is January 31. With `"reject"` the date is invalid.
+  - Keys that conflict, such as `dayOfYear` with `month`, give an invalid date. Setting `dayOfYear` needs the setters and the day-of-year addons.
+  - `yuga.$.handlers` no longer have `set`.
+
+  Other changes:
+
+  - `weeksInYear` counts the weeks of `yearOfWeek`, not of the calendar year. It is `NaN` for an invalid date.
+  - An invalid date or duration gives `null` for text fields, such as `monthCode`.
+  - `get` returns `NaN` for a unit it does not know.
+  - Business days `workingDays` and the periods `week` option count 1 (Monday) to 7 (Sunday).
+  - The types `yuga.Fields`, `yuga.Fields.Values` and `yuga.Fields.Accessors` are removed.
+
+- 0ec0852: **Breaking:** in `yuga.interval(text)` (the `interval` addon), an end without its own offset or time zone is now wall-clock time in the start's time zone (the bracketed one, else the written offset): `2024-05-15T10:00Z/2024-05-16T12:00` ends at 12:00 UTC and `2024-05-15T10:00[Europe/Paris]/2024-05-17` at midnight in Paris, an end like these was read in the default time zone. A short end with only a time zone of its own no longer takes the start's offset: `2024-05-15T10:00Z/12:00[Europe/Paris]` ends at 12:00 in Paris, it was 12:00 UTC.
+
+  To keep the old reading, write the end's own offset, for a date with its time: `2024-05-15T10:00Z/2024-05-17T00:00-04:00`. Text that only `Date` reads, such as `2024-05-16 3:00 PM` with `lenient-parse`, is still read in the system's time zone.
+
+  Also fixed: the start's time zone name is no longer searched for the time, so a short end such as `12:00` works after `[America/Toronto]`, `[Asia/Tokyo]`, `[UTC]` or a `[u-ca=…]` annotation, and an end with its own time zone, such as `17[Europe/Paris]`, is read.
+
+- 0ec0852: **Breaking:** `toString()`, `toJSON()` and `toLocaleString()` of an interval (the `interval` addon) write both ends as a date does, with the offset, the time zone and the calendar, where they wrote them in UTC. An interval in New York was `2024-05-15T14:00:00.000Z/2024-05-16T14:00:00.000Z` and is `2024-05-15T10:00:00-04:00[America/New_York]/2024-05-16T10:00:00-04:00[America/New_York]`. The code doesn't change and nothing fails to compile, so check what reads the text: a server, a JSON schema or a database column that takes only `Z` can reject the new JSON. Write `toISOString()` where you need UTC with `Z`.
+
+  `yuga.interval(text)` reads the new text back to the same moments, time zones and calendars (a calendar other than ISO's needs `chronology`; without it the interval is invalid with the reason `"unknown-calendar"`). Text in UTC is read as before.
+
+- 01e0cf8: **Breaking:** invalid values have a type of their own, so TypeScript makes you check a value that was read before you use it. What runs gives the same results.
+
+  ```ts
+  // Before
+  yuga(input).add(1, "day");
+
+  // After: `yuga(input)` is a `Yuga | Yuga.Invalid`
+  yuga(input).or(null)?.add(1, "day");
+
+  const date = yuga(input);
+  if (date.isValid()) date.add(1, "day");
+  else date.reason; // why
+  ```
+
+  What may be invalid:
+
+  - Text, numbers, `Date`s, `null`, objects and arrays read by `yuga()`, `utc`, `tz`, `unix` or a format.
+  - `yuga.duration()` of text, or of an amount typed `number`. Amounts written in the code (`duration({ minutes: 5 })`, `as const`) give a `Duration`.
+  - `yuga.interval()` and `yuga.recurrence()`, and their methods that can fail (`withStart`, `withEnd`, `rule.with`, `rule.cancel`, `rule.move`, `keepLocalTime` on an interval).
+  - `periods`, `parseZone`, `min`, `max`, `median` and `preciseDiff` given text.
+  - A unit, a time zone or an offset from a `string` variable, and `set` with `{ overflow: "reject" }`.
+
+  `yuga()`, a valid value and a `Temporal` value in the ISO calendar give valid values.
+
+  **Breaking:** a calculation with a number written in the code gives a valid value, with a `number` one that may be invalid: `add`, `subtract`, `set`, `businessAdd`, `businessSubtract`, and `add` and `subtract` of a duration. To walk over days without a check per step, iterate an interval:
+
+  ```ts
+  // `monday.add(i, "day")` may be invalid: `i` is a `number`
+  for (let i = 0; i < 7; i++) monday.add(i, "day").or(null)?.format("ddd");
+
+  // Every `day` is valid
+  for (const day of yuga.interval({ start: monday, duration: { days: 7 } }).iterate(1, "day")) {
+    day.format("ddd");
+  }
+  ```
+
+  `interval({ start, duration })` (or `end`) of a valid date and a duration written in the code that isn't negative is a valid interval. A generic wrapper around `round`, `floor` or `ceil` needs a constraint narrower than `number` (`<const N extends 15 | 30>`); one around `utcOffset` takes `(n: number)`, a narrower generic constraint doesn't work.
+
+  A handler set with `yuga.$.handlers` may return an invalid date. A method that takes another date takes a valid one, or text as before, never an unchecked value.
+
+  New on dates, durations, intervals and rules:
+
+  - `isValid()` narrows the type both ways.
+  - `or(fallback)` gives the value, or the fallback (a valid value or `null`) when it's invalid.
+  - `reason` says why an invalid value is invalid:
+    - date and rule: `"unreadable"`, `"unknown-zone"`, `"unknown-calendar"`, `"out-of-range"`, and of a date with the `disambiguation` addon `"skipped-time"` and `"repeated-time"`
+    - duration: `"unreadable"`, `"out-of-range"`
+    - interval: those of a date, and `"end-before-start"`
+
+  New type names: `yuga.Yuga.Invalid`, `yuga.Yuga.Unchecked` (valid or not), and the same for `Duration`, `Interval` and `Recurrence`; `yuga.Readable` and `yuga.Duration.Readable` (what reading takes); `yuga.Of<typeof factory>` (the types of your factory's values); `yuga.ValueClass` (for an addon with its own kind of value).
+
+  `Yuga.Valid`, `Duration.Valid`, `Interval.Valid` and `Recurrence.Valid` are removed: `Yuga`, `Duration`, `Interval` and `Recurrence` are the valid values.
+
+  **Breaking:** numbers and texts written in the code that are not allowed are now type errors: the increments of `round`, `floor` and `ceil`, a `utcOffset` of a day or more, and the `year` and `day` starts of `periods`. With a `number` or `string` variable the result may be invalid.
+
+- ce3675e: **Breaking:** With a list of formats and no strict parsing, a format that reads the whole text now wins over one that reads only its start: `yuga("3/4/2026 2:05 PM", ["M/D/YYYY", "M/D/YYYY h:mm A"])` keeps the time, whatever the order of the list. `Do` still takes any text right after its digits, so for a list with it the order can matter, as before (`15-May` with `Do` and `D-MMM`).
+- 025219c: The addons keep microseconds and nanoseconds too.
+
+  - `set` takes the units `microsecond` and `nanosecond`, and objects given to `add` or `subtract` take those keys. Other calendars, periods, `parseZone`, `toInstant` and object input keep both.
+  - `diff`, `preciseDiff`, intervals, business days and recurrence queries are exact to the nanosecond, and `from` and `to` tell past from future within a millisecond. `diff`, interval steps, `preciseDiff`, `round`, `floor` and `ceil` take the units `microsecond` (`us`) and `nanosecond` (`ns`). The dates of a recurrence rule are still whole seconds.
+  - A duration takes microseconds and nanoseconds, `as` totals in them, `add` and `subtract` take a number of them, and adding a duration to a date moves it by exactly that much (a fraction of a year, month, week or day is still to the nearest millisecond). The difference of two dates (`preciseDiff`, an interval's `duration()`) prints every digit and adds back exactly.
+  - `format` and custom parse formats read and write 4 to 9 digits of a second's fraction (`SSSS` to `SSSSSSSSS`).
+
+  **Breaking:**
+
+  - `format("SSSS")` to `format("SSSSSSSSS")` used to write the milliseconds followed by `S`.
+  - A duration's `toISOString()`, `toJSON()` and `toString()` write its part below a millisecond: `duration(1.5)` is `"PT0.0015S"`, it was rounded to the millisecond.
+  - Adding or subtracting a duration with a fraction of a millisecond moves a date by it: `date.add(duration(1.5))` is 1.5 milliseconds later.
+  - An interval made from a duration with a part below a millisecond (`{ start, duration: 1.5 }`) ends exactly that much later, it was rounded to the millisecond.
+  - `splitBy` and `iterate` take any step down to a nanosecond, however it is spelled: `splitBy(0.5)`, `splitBy(0.5, "ms")`, `splitBy({ ms: 0.5 })` and `splitBy(duration(0.5))` step by half a millisecond, they made no parts. A fraction of a year, month, week or day is still rounded to the millisecond, so `splitBy(1e-9, "d")` makes none.
+  - A step with a fraction of a millisecond is taken exactly: `splitBy(1.5)` over 2 milliseconds makes two parts, it made one.
+  - `add` and `subtract` of a duration keep what is below a millisecond: `duration(1.5).add(1, "ms").toISOString()` is `"PT0.0025S"`, and sums and differences are exact to the nanosecond.
+
+- b33ee64: **Breaking:** dates keep microseconds and nanoseconds, which were dropped before.
+
+  - ISO 8601 strings are read to 9 fraction digits, and `Temporal.ZonedDateTime` and `Temporal.Instant` exactly.
+  - `microsecond` and `nanosecond` read them. `add` and `subtract` take the units `microsecond` (`us`) and `nanosecond` (`ns`), and so do `get`, `startOf`, `endOf` and the comparisons.
+  - A fraction of `ms`, `s`, `m` or `h` is kept to the nanosecond: `add(0.5, "ms")` moves 500 microseconds. Before 1970, `valueOf()` rounds such a date down: `yuga(-499).add(0.5, "ms").valueOf()` is -499, it was -498.
+  - `isBefore`, `isAfter`, `isSame`, `isBetween`, `yuga.min`, `yuga.max` and `yuga.median` tell dates apart that are less than a millisecond apart. `valueOf()`, `toDate()` and `unix` stay in milliseconds, so `<` can't.
+  - `toISOString()`, `toJSON()` and `toTemporal()` have the extra digits of a date that has them. A date without them prints as before.
+
+- 8e037d7: **Breaking:** with the inputs addon, the order of the keys of an object given to `add` or `subtract` no longer matters. All amounts are added in one move, as `Temporal` and durations do: years, quarters and months first, then weeks and days, then hours and smaller units as time. Before, each key was added to the result of the one before: `yuga("2024-01-30").add({ days: 1, months: 1 })` was February 29 and is now March 1, the same as `add({ months: 1, days: 1 })`.
+- 056b581: **Breaking:** `months` and `monthsShort` of your own, given without `$months` and `$monthsShort`, are now used in every template, also next to a day (`D MMM`). Before, a language `Intl` knows kept its own names there. Each of the two lists is decided on its own. To keep other names next to a day, give them as `$months` or `$monthsShort`. They are also what parsing reads there: the names `Intl` writes in a date are no longer read.
+- 949de57: **Breaking:** `parseFormat` now returns `null` when there is no month name and a word it does not know stands between the numbers of a date, where it used to guess a format that could read the day as the month: `"4 März 2026"` in English, `"3/4 of 2026"`, `"2026-W14-2"`. Words of the locale's own long and medium dates (Spanish `"de"`, Japanese `"年"`) are still literal text. An engine without the locale's data doesn't know its words (Chromium has none for Mongolian). Two dates joined by a word (`"2024-01-04 to 2024-01-05"`) now give `null` too, as do long dates of locales whose month names change form in a date and were read right only in January (Hebrew, Basque, Kurdish, Mongolian, Tibetan). Some text in another language is still misread, such as `"März 4, 2026"` in English. Pass the `locale` the text is written in.
+- 0fad6e4: **Breaking:** with `periods`, the order of the addons no longer matters. `w`, `ww`, `wo` and `gggg` are the week of the date's own periods, and `chronology()` or `locale()` with another calendar on such a date is invalid (`"unknown-calendar"`), whichever addon was installed first. Parsing still reads `w` and `ww` as the locale's week, so a custom week printed with them may not read back.
+- b0b8d5f: Dates and date-times without a time zone: the `plain` addon adds `yuga.plainDate(value)` for a birthday or a holiday and `yuga.plainDateTime(value)` for a clock time that is the same everywhere. They are values of their own, with no zone to convert and no offset, so their date can't change by accident. Names and results follow `Temporal.PlainDate` and `Temporal.PlainDateTime`, `in(zone)` gives the moment in a zone, and `toTemporal()` gives the Temporal value. `set`, `diff`, `isBefore` and `until` come with the addons that give them to dates.
+- 62e2c9b: Plain dates and date-times print in every locale: `format` (with the `localized-format` and `advanced-format` tokens), `toLocaleString`, and `from` and `to` of `relative-time`, with the same text as a date of the same clock. A token a value can't answer (the zone, the offset, the timestamp, the time of a `plainDate`) is written as it is, and a `plainDate`'s `LLL` and `LLLL` are its date. A `plainDate`'s relative time counts in days and longer ("today", "tomorrow", "in 3 days"), by the installed thresholds of a day and longer, and a locale's own `relativeTime` strings or an explicit `numeric` are used instead of those words. With the `disambiguation` addon, `in(zone)` takes its `disambiguation` option.
+- 7f8aa36: **Breaking:** every interval has a `kind`, so an object of your own that implements `yuga.Interval` needs it. Plain dates and date-times now have intervals, business days and other calendars.
+
+  - With the `interval` and `plain` addons, `yuga.interval(a, b)` of plain values, `yuga.plainDate.interval(…)` and `yuga.plainDateTime.interval(…)` make `PlainDateInterval` and `PlainDateTimeInterval`, with the methods of an interval. They exclude their end. `{ start, last }` makes a date interval from its last day, `last` reads it, and `format` and `formatRange` name the first and last day it contains, in every language. `kind` is `"zoned"`, `"date"` or `"date-time"`.
+  - `intervals()` of an all-day or floating recurrence rule gives plain intervals: an all-day rule gives one of a day, or of its `duration`. `between()` takes them, and `merge` and `xor` do too.
+  - With `business-days`, a plain value has `isBusinessDay`, `businessAdd`, `businessDiff` and the rest, and `holidays` may be plain dates.
+  - With `chronology`, a plain value has `chronology(id)`.
+
+- a371009: Plain dates and date-times have more of the methods of a date, each with its addon: `startOf`, `endOf`, `dayOfYear`, `isLeapYear`, week numbers, `preciseDiff`, `locale()`, `isBetween`, `yuga.min`, `yuga.max` and `yuga.median`, `toObject`, `toArray`, `round`, `floor` and `ceil` on a date-time, `calendar()`, `isToday`, `isTomorrow`, `isYesterday`, `fromNow` and `toNow`. With the chronology addon, their parts may name the month by `monthCode`. `yuga.preciseDiff(a, b)` takes plain values, and with the custom-parse-format addon `yuga.plainDate` and `yuga.plainDateTime` read text with a format.
+- 1baf85d: **Breaking:** `toTemporal()` gives equal values, but not always the same object, also for a date made from a `Temporal.ZonedDateTime`: compare two results with `equals`, not `===`. For addon authors, `create` of a factory's class takes four arguments, it no longer takes a `Temporal.ZonedDateTime` as a fifth.
+
+  Creating a date is faster.
+
+- 413a87f: **Breaking:** an ISO 8601 date or time that doesn't exist is now invalid, with and without an offset, where it was read as another date: month `00` or `13`, day `00` or past the end of its month (`2026-02-30`), hour `24` and up, minute `60` and up, second `61` and up (a leap second, `:60`, is still read as `:59`). An offset past `+23:59` or `-23:59` is invalid too (`2024-05-15 10:20+24:00`), as in Temporal. Day.js rolls these over. This covers `yuga()`, `yuga.utc`, `yuga.tz` and `parseZone`. Clock times that a time zone skipped still move, and formats with a template still roll over. With `lenientParse`, text in the shapes core reads is checked the same (`2026-02-30Z` is invalid), and shapes only the addon reads still roll over (`20260230`). A space-separated time with an offset out of range is still read by `lenientParse`, as before.
+- d509549: **Breaking:** `yuga.recurrence(text)` reads a whole iCalendar event, alone or in a `VCALENDAR`: its length from `DTEND` or `DURATION`, and events with a `RECURRENCE-ID` that cancel or move single occurrences. Other properties and components are left out, so text with a `UID`, a `SUMMARY` or a `DTEND`, invalid before, is now a rule. A strict rule reads the same text as before.
+- 4b6adf1: **Breaking:** in a recurrence rule, a date without a time in `exclude` (`"2027-03-16"`, a `plainDate`, iCalendar `EXDATE;VALUE=DATE`) skips every occurrence that starts on that day in the rule's time zone. It used to mean midnight. To remove only the occurrence at midnight, write the time: `"2027-03-16 00:00"`.
+
+  **Breaking:** `until` as a date without a time (`"2027-03-16"` or a `plainDate`) includes that whole day, with `strict` too. It used to end at midnight. For the old end, give the time: `until: "2027-03-16 00:00"`. Reading iCalendar with `strict` now takes a date-only `UNTIL` on a rule with a time, as reading without it does.
+
+  `exclude` takes intervals with the `interval` addon: every occurrence that starts in one is skipped, its end excluded. `rule.options.exclude` can then hold days as `"2027-03-16"` and intervals, so its type includes `string`. `toString()` writes each skipped occurrence as an `EXDATE`; a rule with more than 1,000,000 of them is written as `"Invalid Recurrence"`. In development, an excluded time that is no occurrence, on a day that has one, logs a warning.
+
+- b44f20a: Recurrence rules have `cancel(date)` and `move(from, to)`, which return a new rule with one occurrence cancelled or moved. An occurrence can be moved again or back.
+- 6d48d2d: Recurrence rules have an `overrides` option: occurrences that happen at another time or with another length. `rule.move(from, to)` adds one, `rule.move(from, to, { duration })` changes the length too, and `rule.duration(date)` is the length of that occurrence. `contains`, `intervals` and `conflicts` use an occurrence's own length. `toString` writes them as `EXDATE` and `RDATE` (with `VALUE=PERIOD` for a length of its own), `yuga.recurrence(text)` reads periods, also in a changed event with another length. `tz`, `utc` and `local` keep each override on its occurrence, and a change with `with` drops the overrides whose occurrence is gone. RFC 5545 has no period of no time, so an occurrence that an override gives no length, in an all-day rule or one with a `duration`, is written as `PT0S`, which other readers may reject. `humanize()` says a moved occurrence as "with 1 moved date"; locale packs have a new `movedDates` phrase, and an `order` without `{moved}` writes it last.
+- dab85e6: **Breaking:** an all-day recurrence rule gives dates (`plainDate`), and a rule can repeat at a floating time (`plainDateTime`). Before, both were instances in a time zone, so converting an all-day occurrence to another zone could move it to the day before.
+
+  ```ts
+  const start = yuga.tz("2024-05-10", "Asia/Jerusalem");
+
+  if (start.isValid()) {
+    const birthday = yuga.recurrence({ frequency: "yearly", start, allDay: true });
+
+    // Before: an instance, 2025-05-09 17:00 in New York
+    // After: the date 2025-05-10, the same everywhere
+    birthday.or(null)?.next("2025-01-01");
+  }
+  ```
+
+  `rule.kind` is `"zoned"`, `"date"` or `"date-time"` and narrows the rule's type. A rule read from text, or with `allDay` as a `boolean`, can be any of the three.
+
+  What changes in code:
+
+  - The occurrences and dates of `options` of a date or date-time rule have no `toDate` or time zone. `yuga.tz(String(day), zone)` gives an instance.
+  - `timeZoneId` is `null` for these rules, `utc`, `local` and `tz` return a date rule as it is, and `tz` gives a date-time rule a zone at the same clock times.
+  - An ordinary date given to such a rule is read as the clock it shows, a `with({ start })` included. A moment (a `Temporal.Instant`, text with a `Z`, a number) is read by the clock `yuga()` shows for it. `conflicts` reads these rules in the other rule's time zone.
+  - Text whose `DTSTART` has no `TZID` or `Z` is a floating rule, not one in the default time zone. Add a `TZID`, or call `rule.tz(zone)`. Text that an earlier version wrote for a rule in the system's zone without a default zone reads this way too.
+  - All-day rules are written without `X-YUGA-TZID`, and it is ignored when read.
+  - The annotation `yuga.Recurrence<Ids>` means a rule of any kind, `yuga.Recurrence<Ids, "zoned">` one with a time zone.
+  - The recurrence addon installs the `plain` addon. An addon that lists recurrence in its `requires` names `"plain"` among its ids too.
+
+- a27d658: **Breaking:** with a default time zone, a rule in the system's zone (a `start` made with `local()`) reads text without an offset in its own zone, not in the default one: in `until`, `dates`, `exclude` and the queries (`next`, `between`, `contains` and the others). With the default zone `Asia/Tokyo` on a system in New York, `contains("2024-05-17 05:00")` matched the occurrence at 16:00 New York time on 16 May; now write `contains("2024-05-16 16:00")`.
+- 8c0cf80: Recurrence rules have `utc()` and `local()`, as intervals do, and `timeZoneId`, the id of the rule's time zone.
+- 0d845a5: **Breaking:** `toString()` and `toJSON()` of a date give Temporal's text, `2024-05-15T10:00:00-04:00[America/New_York]` (`[u-ca=hebrew]` for another calendar), where `toString()` gave `Wed May 15 2024 10:00:00 GMT-0400` and `toJSON()` gave `2024-05-15T14:00:00.000Z`. The code doesn't change and nothing fails to compile, so check what reads the text: a server, a JSON schema or a database column that takes only `Z` can reject the new JSON. Write `toISOString()` where you need UTC with `Z`, and `format("ddd MMM DD YYYY HH:mm:ss [GMT]ZZ")` (the `format` addon) for the old text of `toString()`: it keeps the date's time zone, where `toDate().toString()` writes the system's. Writing the new text takes longer than before, `toJSON()` most of all, since it now writes the wall clock and the zone: where a UTC string is enough, `toISOString()` is the fast one.
+
+  `yuga()` reads that text back to the same moment and time zone, without the `iso` addon. A calendar other than ISO's needs `chronology`; without it the date is invalid with the new reason `"unknown-calendar"`. With `chronology` and `iso`, text with a calendar and no time zone (`2024-05-15[u-ca=hebrew]`, `PlainDate`'s `toString()`) is read too.
+
+  **Breaking:** `toTemporal()` and `toPlainDate()` keep the date's calendar, so with `chronology` their fields are that calendar's. Where you need ISO fields, write `toTemporal().withCalendar("iso8601")` or `toPlainDate().withCalendar("iso8601")`. A `Temporal` value in another calendar keeps it with `chronology`, and is invalid (`"unknown-calendar"`) without it. `periods` of a date in another calendar gives that reason too.
+
+  **Breaking:** `toLocaleString()` of a date gives `Intl`'s text (`5/15/2024, 10:00:00 AM GMT+2`), where it gave the text of `toString()`, and it now uses its locales and options: `date.toLocaleString("de", { dateStyle: "long" })` is `15. Mai 2024`. Node.js writes a date before 15 October 1582 as the Julian day (1500-01-01 as `12/23/1499`), which `Intl.DateTimeFormat` does not; the `locales` addon fixes this except in the `buddhist`, `roc` and `japanese` calendars. A duration's `toLocaleString(locales, options)` uses its arguments too.
+
+  **Breaking:** a duration's `toLocaleString` takes the locales first, as `Intl` does: with `duration-format`, write `duration.toLocaleString(undefined, { style: "long" })` where you wrote `duration.toLocaleString({ style: "long" })`. Without that addon it gave the ISO text (`P1D`) and now gives words (`1 day`): write `toISOString()` for the ISO text.
+
+  **Breaking:** `zone-names` no longer adds the zone's name to `toString()`; use `offsetName()`.
+
+- 2cfd55c: Three new methods, with `Temporal`'s names and results.
+
+  - `a.equals(b)` is whether two dates are the same moment (to the nanosecond), in the same time zone and of the same calendar. `isSame` still compares the moment only. A `Temporal.ZonedDateTime` can be given, its calendar is compared too.
+  - `a.until(b)` and `a.since(b)`, in `yugajs/addons/duration`, give the time between two dates as a duration: hours and smaller by default, or years, months and so on with `largestUnit`, rounded with `smallestUnit`, `roundingMode` and `roundingIncrement`. `until` is positive when `b` is later, the opposite sign of `diff`. Nothing throws: where `Temporal` does, the duration is invalid.
+
+- 7a1dd92: **Breaking:** `add` and `subtract` move by a fraction of a day, week, month, quarter or year the same as `interval({ start, duration })`: the whole units on the calendar first, then the rest as time, with a day of 24 hours, a week of 7 days, a month of 30 days and a year of 365 days. Before, the amount was rounded or cut: `yuga("2024-01-01").add(1.5, "month")` was February 1 and is now February 16. The same holds for a duration or a plain object with such a part (`{ days: 1.5 }`) added to a date. `Temporal` throws for these.
+- 28f3f52: Calendar files with Windows time zone names, as Outlook and Exchange write them (`DTSTART;TZID=Pacific Standard Time:…`), can be read: `yuga.define({ zones: windows })` with `import windows from "yugajs/zones/windows"`, on a factory with the `recurrence` addon. `zones` also takes an app's own names (`{ "Head Office": "Europe/Paris" }`). A rule keeps the IANA name, so `toString()` writes that.
+
+</details>
+
+### Patch Changes
+
+<details>
+<summary>24 changes</summary>
+
+- 6c92547: Apps get less code for addons they don't use: what `recurrence` does with `chronology`, `interval` and `observable`, and `weeks` with `customParseFormat`, is now in an app only when it imports both (Rollup, Rolldown, Vite and webpack drop it, esbuild keeps it). `core.with()` works as before, in either order.
+
+  A `w` or `ww` token that your own addon adds to `yuga.$.parseTokens` before `weeks` now stays.
+
+- 9bc4a44: `businessAdd` and `businessSubtract` by months, quarters and years step on the calendar date. A time that the clocks skipped at midnight no longer moves the count to the next day, which skipped a month when that day wasn't a working day.
+- 2397364: `diff` in months, quarters and years with `float` no longer returns `0` between the two times of a repeated hour (the same wall time before and after the clock goes back): they are not the same moment.
+- 2cfd55c: A copy of a duration keeps every part: `locale()`, `clone()` and `yuga.duration(duration)` no longer rebalance it, so `PT24H` stays 24 hours and `PT90M` stays 90 minutes in another language.
+- 0d845a5: The text the engine writes is CLDR's in two more places where WebKit on Linux differed: Spanish's `p. m.` has a plain space, and `ar` (without a region) has Latin digits, in ranges, durations, relative times and, with the `locales` addon, `toLocaleString`. Ask for Arabic digits with `ar-u-nu-arab` or the `numberingSystem` option.
+- 9bc4a44: A locale object that inherits from a built-in or loaded one (`Object.create`, a class instance) uses its own `months` and `monthsShort` next to a day too (`D MMMM`), as a copy made with `{ ...locale, months }` does. Nothing is written to the object, and a frozen one no longer throws when it is formatted.
+- ecd4de6: With the inputs addon, `add` and `subtract` of a date take a `Temporal.Duration`, as their types say. They threw a `TypeError`.
+- 51efbd0: Fixed: `count("hour")` of an interval in another calendar could miss hours in a time zone whose offset isn't a whole number of hours.
+- c762997: Business days: where the clocks skip the hour before midnight, `businessAdd`, `businessSubtract`, `nextBusinessDay` and `previousBusinessDay` (by days and by weeks) now stay on the working day, an hour earlier, instead of keeping the day or ending on the day after.
+
+  A holiday function is asked about the day being tested there too, not the day after. Moves by several weeks now keep the start's time of day after a week on which the clocks skipped it (`2024-03-03T02:30` in New York plus 2 weeks is 02:30, no longer 03:30), and a week move with a holiday function that was invalid across such a change now gives a date.
+
+  A holiday function is no longer asked about a day that the zone skipped (it was given the day after).
+
+- 3bf3b50: An object with a `NaN` field (`toObject()` of an invalid date) is an invalid date, not today.
+- 0d845a5: A negative duration keeps the direction mark before its minus in the words of a locale pack (Arabic, Urdu), so right-to-left text doesn't move the minus to the other side of the number. On Safari, a short Hebrew duration (`style: "narrow"`) that starts with a negative two keeps its minus too.
+- 9bc4a44: The year `-000000` is an invalid date, as in `Date.parse` and Temporal, also with a format string (`YYYY`, `Y`). Before, it was read as the year 0.
+- 9bc4a44: `parseFormat` reads a number with 年, 月 or 日 (or 号, 년, 월, 일) after it as that part of the date, whatever the locale's order. Before, `"2024年1月4日"` in `zh-HK` and `zh-MO` had the day before the month. In locales that don't write these characters, a text such as `"1月4日"` is now `null` instead of being read as hours and minutes.
+- 9bc4a44: `parseFormat` reads a weekday written right after 日 or 일 (`"2024年1月4日星期四"` with `{ locale: "zh" }` is `YYYY[年]M[月]D[日]dddd`).
+- 3bf3b50: Periods with a `day` start: a change that lands in the repeated hour of a fall back keeps the offset of the date, as without periods.
+- 7a1dd92: Duration text no longer writes numbers with an exponent: `yuga.duration({ seconds: 1e22 }).toString()` is `PT10000000000000000000000S`, not `PT1e+22S`.
+- 6d48d2d: A date in a recurrence rule's `exclude` stays excluded when the rule moves to another time zone with `tz`, `utc` or `local`, also when it is in `dates`. Before, it could come back after a clock change that one zone has and the other doesn't.
+- a27d658: The iCalendar text of a rule in the system's time zone (`toString()`, `toJSON()`) names that zone, so it reads back as the same moments on another computer and with a default time zone. Before, the text had no zone.
+
+  ```ts
+  // The system's zone is Europe/Paris
+  yuga.recurrence({ frequency: "daily", count: 2 }, "2024-05-14 09:00").toString();
+
+  // Before: DTSTART:20240514T090000
+  // After:  DTSTART;TZID=Europe/Paris:20240514T090000
+  ```
+
+- a27d658: `toString()` of a rule keeps more of the second times of a repeated hour: an added date and an excluded one there are written in UTC (`Z`), on a line of their own, where they read back an hour earlier before. The rule's start there still reads back as the first time.
+- a5afa9b: A yearly rule with `BYWEEKNO` finds its dates of a week that runs across New Year with `contains`, `next`, `previous` and `between` too: `all()` listed them, the others could miss them. The same goes for a date that a clock change moves past the end of its day (Singapore skipped the last half hour of 1981).
+- a27d658: `Temporal`, native or a polyfill, is required. Without it, recurrence rules in a named time zone, `$.offsetWindow` in one, `duration.toTemporal()` and `yuga.with(inputs)` throw a `ReferenceError`, as core does, instead of giving an empty or wrong result.
+- 825d91f: Strict parsing now reads the text of a locale registered under a different key from its `name`. For example, a copy of English with its own month names works even if its `name` is still `"en"`.
+- 366095b: A value typed as a union of factories with different addons (`withRelativeTime | withChronology`) can be called. Before, `yugajs/addons/relative-time`, `yugajs/addons/disambiguation` or another addon that adds a key to a locale could make it "not callable".
+- 056b581: `updateLocale` now keeps `$months` and `$monthsShort` given together with `months` and `monthsShort`, whatever the order of the keys. Before, one written first was dropped.
+
+</details>
+
+<!-- -->
+
 ## 0.5.2
 
 ### Patch Changes

@@ -1,5 +1,0 @@
----
-"yugajs": patch
----
-
-`toString()` of a rule keeps more of the second times of a repeated hour: an added date and an excluded one there are written in UTC (`Z`), on a line of their own, where they read back an hour earlier before. The rule's start there still reads back as the first time.
