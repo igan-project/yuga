@@ -91,12 +91,11 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
 
   // NOTE: A page that loads yugajs without a bundler has no `process`.
   it.runIf(isNode)("should change the locale of a date without any process", () => {
-    const localized = base.with(locales);
     vi.stubGlobal("process", undefined);
 
     try {
-      expect(valid(valid(localized(0)).locale("fr")).locale()).toBe("fr");
-      expect(valid(localized.locale("de")(0)).locale()).toBe("de");
+      expect(yuga("2024-05-15").locale("fr").format("MMMM")).toBe("mai");
+      expect(yuga.locale("de")("2024-05-15").format("MMMM")).toBe("Mai");
     } finally {
       vi.unstubAllGlobals();
     }
