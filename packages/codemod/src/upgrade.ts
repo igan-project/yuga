@@ -36,6 +36,8 @@ export const reasons = {
   "format-list": "of a list of formats, the one that reads the whole text now wins",
   "no-such-date": "a date that doesn't exist is now invalid, not rolled over",
   addon: "defineAddon() wasn't converted to the object form: convert it by hand",
+  sunday: "if these workingDays are the businessDays addon's, Sunday is 7, not 0",
+  "date-key": 'if this object is a duration or is added, its key "date" is now "day"',
   "input-unknown": "if an object or array is given here as a date, count its month from 1",
   "duration-options":
     "a duration's toLocaleString(options) takes the locale first: pass undefined before the options",
@@ -123,7 +125,20 @@ const unitAt: Readonly<Record<string, number>> = {
 };
 // NOTE: The methods that take dates, beside the comparisons `fields.ts` knows.
 const dateArguments: Readonly<Record<string, Readonly<Record<string, number>>>> = {
-  date: { calendar: 1, preciseDiff: 1, businessDiff: 1 },
+  date: {
+    isSame: 1,
+    isBefore: 1,
+    isAfter: 1,
+    isSameOrBefore: 1,
+    isSameOrAfter: 1,
+    isBetween: 2,
+    diff: 1,
+    from: 1,
+    to: 1,
+    calendar: 1,
+    preciseDiff: 1,
+    businessDiff: 1,
+  },
   interval: { contains: 1, isBefore: 1, isAfter: 1, withStart: 1, withEnd: 1, splitAt: Infinity },
   recurrence: {
     between: 2,
@@ -529,7 +544,12 @@ const once = (
         : undefined;
     }
     // NOTE: A property of the class: `this.span`.
-    if (isMember(node) && node.object.type === "ThisExpression" && !node.computed) {
+    if (
+      isMember(node) &&
+      node.object.type === "ThisExpression" &&
+      !node.computed &&
+      nameOf(node.property) !== undefined
+    ) {
       let up: Loose = path;
       while (up && up.node.type !== "ClassBody") {
         up = up.parent;
@@ -561,72 +581,139 @@ const once = (
       : undefined;
   };
 
-  // --- What else takes dates ---------------------------------------------------------------------
+  // --- What takes dates --------------------------------------------------------------------------
 
-  // NOTE: The values read as dates by a call, beyond `yuga()` and the comparisons of dates.
-  const otherInputs = (path: Loose, unsure?: () => void): Loose[] => {
+  // NOTE: A const of the file that is an object or an array, and read by nothing else: not exported,
+  // and an argument of the calls that take it wherever it is named.
+  const written = (path: Loose, node: Loose, unsure?: () => void): Loose => {
+    if (node?.type !== "Identifier") {
+      return /^(Object|Array)Expression$/.test(node?.type ?? "") ? node : undefined;
+    }
+    const binding: Loose = bindingOf(path, node.name);
+    const declarator = binding?.parent;
+    const init = declarator?.node.init;
+    const own =
+      /^(Object|Array)Expression$/.test(init?.type ?? "") &&
+      declarator.parent.node.kind === "const" &&
+      declarator.parent.parent.node.type !== "ExportNamedDeclaration" &&
+      root
+        .find(j.Identifier, { name: node.name })
+        .paths()
+        .every((other: Loose) => {
+          const parent = other.parent.node;
+          return (
+            other.node === binding.node ||
+            (isMember(parent) && parent.property === other.node && !parent.computed) ||
+            (isProperty(parent) && parent.key === other.node && parent.value !== other.node) ||
+            bindingOf(other, node.name)?.node !== binding.node ||
+            (isCall(parent) &&
+              isMember(parent.callee) &&
+              /^(recurrence|interval|with|max|min|median)$/.test(
+                nameOf(parent.callee.property) ?? ""
+              ))
+          );
+        });
+    if (!own) {
+      unsure?.();
+    }
+    return own ? init : undefined;
+  };
+
+  /**
+   * All that the call at `path` reads as dates, the positions that take a `yuga.Parsable`.
+   */
+  const datesOf = (path: Loose, unsure?: () => void): Loose[] => {
     const { callee } = path.node;
     const args: Loose[] = path.node.arguments;
+    if (callee.type === "Identifier") {
+      return isFactory(path, callee.name) ? args.slice(0, 1) : [];
+    }
+    if (isCall(callee) && isFactoryMethod(callee.callee)) {
+      // NOTE: `base.with(inputs)(value)`: the factory has no name to follow.
+      if (bindings.has(chainRoot(callee) ?? "") && args.length > 0) {
+        unsure?.();
+      }
+      return [];
+    }
     if (!isMember(callee) || callee.computed) {
       return [];
     }
     const name = nameOf(callee.property) ?? "";
     const found: Loose[] = [];
-    // NOTE: A const of the file that is an object or an array.
-    const written = (node: Loose): Loose => {
-      const init =
-        node?.type === "Identifier" ? bindingOf(path, node.name)?.parent?.node.init : node;
-      return /^(Object|Array)Expression$/.test(init?.type ?? "") ? init : undefined;
-    };
+    // NOTE: The entries of an object of options, `false` when it has none of the keys.
     const entriesOf = (node: Loose, keys: RegExp): boolean => {
-      const object = written(node);
-      const entries = (object?.type === "ObjectExpression" ? object.properties : []).filter(
-        (each: Loose) => keys.test(keyOf(each) ?? "")
-      );
-      for (const entry of entries) {
-        const key = keyOf(entry)!;
-        if (key === "dates" || key === "exclude" || key === "holidays") {
-          if (entry.value.type === "ArrayExpression") {
-            for (const each of entry.value.elements) {
-              if (each && !entriesOf(each, /^(start|end|from|to)$/)) {
-                found.push(each);
-              }
+      const object = written(path, node, unsure);
+      let has = false;
+      for (const each of object?.type === "ObjectExpression" ? object.properties : []) {
+        if (!isProperty(each)) {
+          unsure?.();
+          continue;
+        }
+        const key = keyOf(each) ?? "";
+        if (!keys.test(key)) {
+          continue;
+        }
+        has = true;
+        if (key !== "dates" && key !== "exclude" && key !== "holidays") {
+          found.push(each.value);
+          continue;
+        }
+        const items = written(path, each.value, unsure);
+        if (items?.type === "ArrayExpression") {
+          for (const value of items.elements) {
+            if (value && !entriesOf(value, /^(start|end|from|to)$/)) {
+              found.push(value);
             }
-          } else if (
-            written(entry.value)?.elements.some((each: Loose) =>
-              /^(Object|Array)Expression$/.test(each?.type ?? "")
-            )
-          ) {
-            unsure?.();
           }
-        } else {
-          found.push(entry.value);
+        } else if (each.value.type !== "Identifier" && !/Function/.test(each.value.type)) {
+          unsure?.();
         }
       }
-      return entries.length > 0;
+      return has;
     };
-    const options = /^(start|until|dates|exclude)$/;
+    // NOTE: The options of a rule, what isn't written here can't be followed.
+    const ruleOptions = (node: Loose): void => {
+      if (node && !entriesOf(node, /^(start|until|dates|exclude)$/)) {
+        if (!/^(Object|Identifier)/.test(node.type)) {
+          unsure?.();
+        } else if (node.type === "Identifier" && !written(path, node)) {
+          unsure?.();
+        }
+      }
+    };
     if (isFactory(path, nameOf(callee.object) ?? "")) {
-      if (name === "interval") {
+      if (/^(utc|tz|parseZone)$/.test(name)) {
+        found.push(args[0]);
+      } else if (/^(preciseDiff|periods)$/.test(name)) {
+        found.push(...args.slice(0, 2));
+      } else if (/^(max|min|median)$/.test(name)) {
+        // NOTE: The dates, or one list of them.
+        const single = args.length === 1 ? written(path, args[0], unsure) : undefined;
+        found.push(...(single?.type === "ArrayExpression" ? single.elements : args));
+      } else if (name === "interval") {
         if (args.length > 1 || !entriesOf(args[0], /^(start|end)$/)) {
           found.push(...args.slice(0, 2));
         }
       } else if (name === "recurrence") {
-        entriesOf(args[0], options);
-      } else if (/^(max|min)$/.test(name) && args[0]?.type === "ArrayExpression") {
-        found.push(...args[0].elements.filter((each: Loose) => each?.type === "ArrayExpression"));
+        ruleOptions(args[0]);
       }
     }
-    if (name === "with" || name === "define") {
+    if ((name === "with" || name === "define") && isFactory(path, chainRoot(callee.object) ?? "")) {
       for (const arg of args) {
         for (const each of arg.type === "ArrayExpression" ? arg.elements : [arg]) {
-          entriesOf(each, /^holidays$/);
+          // NOTE: An addon is no config.
+          if (
+            each?.type !== "Identifier" ||
+            bindingOf(path, each.name)?.parent?.node.init?.type === "ObjectExpression"
+          ) {
+            entriesOf(each, /^holidays$/);
+          }
         }
       }
     }
     const kind = isDate(path, callee.object) ? "date" : kindOf(path, callee.object);
     if (kind === "recurrence" && name === "with") {
-      entriesOf(args[0], options);
+      ruleOptions(args[0]);
     }
     const counts = dateArguments[kind ?? ""];
     if (counts && Object.hasOwn(counts, name)) {
@@ -637,38 +724,35 @@ const once = (
 
   // --- Is this 0.5 code? -----------------------------------------------------------------------
 
+  // NOTE: 0.5's `defineAddon` takes the function, 0.6's the object, which may be in a const.
+  function isInstall(path: Loose, node: Loose, maybe: boolean): boolean {
+    if (node?.type !== "Identifier") {
+      return node !== undefined && node.type !== "ObjectExpression";
+    }
+    const binding: Loose = bindingOf(path, node.name);
+    const init = binding?.parent?.node.init ?? binding?.parent?.node;
+    return init?.type === "ObjectExpression" ? false : maybe || /Function/.test(init?.type ?? "");
+  }
+
   // NOTE: A month or weekday number means something else in 0.6, and a number doesn't say which it
   // is. They are rewritten only in a file with syntax that only 0.5 has and none that only 0.6 has,
   // so a file written for 0.6 keeps its numbers. A value both versions take, such as month 0 or the
   // unit "D", shows nothing.
-  let old =
-    removed ||
-    defines.some(({ node }) => node.arguments[0] && node.arguments[0].type !== "ObjectExpression");
+  let old = removed || defines.some((path) => isInstall(path, path.node.arguments[0], false));
   let current = false;
   let numbers = false;
+  // NOTE: The dates, and the other objects whose numbers or `date` key count differently.
   const inputs = (path: Loose): Loose[] => {
     const { callee } = path.node;
     const args: Loose[] = path.node.arguments;
-    const factory =
-      (callee.type === "Identifier" && isFactory(path, callee.name)) ||
-      (isMember(callee) &&
-        /^(utc|tz)$/.test(nameOf(callee.property) ?? "") &&
-        isFactory(path, nameOf(callee.object) ?? ""));
-    const set =
+    const name = isMember(callee) ? (nameOf(callee.property) ?? "") : "";
+    const changes =
       isMember(callee) &&
-      nameOf(callee.property) === "set" &&
-      args.length === 1 &&
-      isDate(path, callee.object);
-    const adds =
-      isMember(callee) &&
-      /^(add|subtract)$/.test(nameOf(callee.property) ?? "") &&
-      (isDate(path, callee.object) || kindOf(path, callee.object) === "duration");
-    const duration =
-      isMember(callee) &&
-      nameOf(callee.property) === "duration" &&
-      isFactory(path, nameOf(callee.object) ?? "");
-    const first = factory || set || adds || duration ? [args[0]] : [];
-    return [...first, ...otherInputs(path)];
+      ((name === "set" && args.length === 1 && isDate(path, callee.object)) ||
+        (/^(add|subtract)$/.test(name) &&
+          (isDate(path, callee.object) || kindOf(path, callee.object) === "duration")) ||
+        (name === "duration" && isFactory(path, nameOf(callee.object) ?? "")));
+    return [...(changes ? [args[0]] : []), ...datesOf(path)];
   };
   const oldGetters =
     /^(year|month|date|day|hour|minute|second|millisecond|quarter|daysInMonth|dayOfYear|week|isoWeek|weekYear|isoWeekYear|weekday|isoWeekday|isoWeeksInYear|businessDaysIntoMonth|monthCode|microsecond|nanosecond)$/;
@@ -784,7 +868,7 @@ const once = (
             }
           }
         : undefined,
-      inputs: (path) => otherInputs(path, () => list(path, "input-unknown")),
+      inputs: (path) => datesOf(path, () => list(path, "input-unknown")),
     },
     flag: (path, code, message) => {
       // NOTE: A field read without a call is 0.6's own.
@@ -847,7 +931,15 @@ const once = (
   };
 
   // NOTE: 0.5 read the `date` and `dates` of a duration's object as days.
-  const renameKeys = (object: Loose): void => {
+  const renameKeys = (path: Loose, object: Loose): void => {
+    if (
+      object?.type === "Identifier" &&
+      bindingOf(path, object.name)?.parent?.node.init?.properties?.some((each: Loose) =>
+        dateUnit.test(keyOf(each) ?? "")
+      )
+    ) {
+      list(path, "date-key");
+    }
     for (const each of object?.type === "ObjectExpression" ? object.properties : []) {
       const key = keyOf(each);
       if (key !== undefined && dateUnit.test(key)) {
@@ -918,7 +1010,7 @@ const once = (
     }
     if (isFactory(path, nameOf(object) ?? "")) {
       if (name === "duration") {
-        renameKeys(first);
+        renameKeys(path, first);
       }
       if (name === "parseFormat") {
         list(path, "parse-format");
@@ -972,7 +1064,7 @@ const once = (
     if (isDuration(path, object) || kindOf(path, object) === "duration") {
       renameUnit();
       if (name === "add" || name === "subtract") {
-        renameKeys(first);
+        renameKeys(path, first);
       }
       if (name === "toLocaleString") {
         if (args.length === 0 && !addons.has("durationFormat")) {
@@ -1117,7 +1209,12 @@ const once = (
     }
     const key = keyOf(node);
     // NOTE: Sunday is 7, there is no weekday 0 in 0.6, so a 0 can only be 0.5's.
-    if (key === "workingDays" && node.value.type === "ArrayExpression" && isConfig(path.parent)) {
+    const sundays = key === "workingDays" && node.value.type === "ArrayExpression";
+    if (sundays && !isConfig(path.parent)) {
+      if (node.value.elements.some((each: Loose) => numberOf(each) === 0)) {
+        list(path, "sunday");
+      }
+    } else if (sundays) {
       node.value.elements.forEach((each: Loose, index: number) => {
         if (numberOf(each) === 0) {
           node.value.elements[index] = j.numericLiteral(7);
@@ -1167,7 +1264,7 @@ const once = (
     if (variable) {
       addonNames.add(variable);
     }
-    if (fn === undefined || fn.type === "ObjectExpression") {
+    if (!isInstall(path, fn, true)) {
       continue;
     }
     const types = (call.typeParameters ?? call.typeArguments)?.params[1];
@@ -1216,7 +1313,13 @@ const once = (
         j.tsTypeLiteral(
           fn.params.flatMap((param: Loose, index: number) =>
             isUsed(param.name)
-              ? [j.tsPropertySignature(j.identifier(keys[index]!), param.typeAnnotation)]
+              ? [
+                  j.tsPropertySignature(
+                    j.identifier(keys[index]!),
+                    param.typeAnnotation,
+                    Boolean(param.optional)
+                  ),
+                ]
               : []
           )
         )

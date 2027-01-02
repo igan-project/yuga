@@ -134,7 +134,7 @@ export interface FieldsContext {
   upgrade?: {
     keep: ((path: ASTPath<Node>) => void) | undefined;
     /**
-     * What else the call at `path` reads as dates: options of rules, an interval's ends.
+     * All that the call at `path` reads as dates, instead of Day.js's positions and rewrites.
      */
     inputs: (path: ASTPath<Node>) => Loose[];
   };
@@ -770,8 +770,9 @@ export const rewriteFields = ({
     const at = parent.arguments.indexOf(current.node);
     return (
       !isYugajs(current.parent, parent.callee) &&
-      (inputsOf(current.parent).includes(at) ||
-        (upgrade?.inputs(current.parent).includes(current.node) ?? false))
+      (upgrade
+        ? upgrade.inputs(current.parent).includes(current.node)
+        : inputsOf(current.parent).includes(at))
     );
   };
 
@@ -924,6 +925,15 @@ export const rewriteFields = ({
     );
   };
 
+  // NOTE: The one way an object or array given as a date is converted, or listed and left.
+  const read = (path: ASTPath<Node>, value: Loose): void => {
+    if (!upgrade?.keep) {
+      input(path, value);
+    } else if (isListed(path, value)) {
+      upgrade.keep(path);
+    }
+  };
+
   const calls = root.find(j.CallExpression).paths().toReversed();
   for (const path of calls) {
     const node: Loose = path.node;
@@ -943,20 +953,16 @@ export const rewriteFields = ({
       continue;
     }
 
-    const dates = inputsOf(path).map((at) => args[at]);
-    for (const value of [...dates, ...(upgrade?.inputs(path) ?? [])]) {
-      if (value === undefined) {
-        continue;
-      }
-      if (!upgrade?.keep) {
-        input(path, value);
-      } else if (isListed(path, value)) {
-        upgrade.keep(path);
+    const dates = upgrade ? upgrade.inputs(path) : inputsOf(path).map((at) => args[at]);
+    for (const value of dates) {
+      if (value !== undefined) {
+        read(path, value);
       }
     }
     // NOTE: Day.js reads an object or array of `tz` in the system's zone and then converts,
     // yugajs's `tz` reads its wall-clock time in the zone.
     if (
+      !upgrade &&
       args.length === 2 &&
       isMember(callee) &&
       nameOf(callee.property) === "tz" &&
@@ -967,6 +973,7 @@ export const rewriteFields = ({
       continue;
     }
     if (
+      !upgrade &&
       isMember(callee) &&
       /^(max|min)$/.test(nameOf(callee.property) ?? "") &&
       onFactory(path, callee.object)
