@@ -361,10 +361,17 @@ a month or day below 1 is invalid. Numbers known to fit are counted anew. Others
 `{ month: d.month() + 1 }`, `[year, month, 0]` or a variable, get 1 added to the month and a
 `// TODO(yuga):` comment: rewrite those with `add()`.
 
-At the end it lists, with file and line, the calls that may now give another result without an
-error: text and JSON of dates and intervals, `endOf()`, all-day rules, `exclude` and `until` days,
-dates that don't exist, values that may be an object or array given as a date, and the others of the
-upgrade page.
+**Read the list at the end first.** It has one line per place, under the reason:
+
+- **Converted:** objects and arrays written in a call that takes a date, or in a `const` of the same
+  file that isn't exported and is only read there.
+- **Listed:** every other value given as a date that isn't shown to be a text, a number, a `Date` or
+  a date of yugajs (a property such as `T.start`, what a function returns, a parameter without a
+  type, a destructured or loop variable, an import that holds something else), and, in a file with
+  0.5 code, each literal that looks like a date and wasn't converted.
+- Listed too are the calls that may now give another result without an error: text and JSON of dates
+  and intervals, `endOf()`, all-day rules, `exclude` and `until` days, dates that don't exist, and the
+  others of the upgrade page.
 
 It can't:
 
@@ -372,8 +379,6 @@ It can't:
   type-check. The same for what a function or a factory method it doesn't follow returns
   (`require("yugajs")`, a factory kept in an object, a date in a type of yours from another module);
 - rewrite `d?.month()` and other calls on a value that may be missing: they stay and throw;
-- count the months of an object or array that isn't written in the call, or in a `const` of the same
-  file that isn't exported and is only read as a date: it lists the call;
 - check dates that may be invalid: TypeScript does;
 - find where a date's text is read by another program (a server, a database, a JSON schema), or
   every change of the upgrade page: microseconds and nanoseconds now kept, `toTemporal()`'s
