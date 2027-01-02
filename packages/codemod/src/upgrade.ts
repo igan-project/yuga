@@ -1,3 +1,4 @@
+// cspell:ignore quasis
 import { readFileSync } from "node:fs";
 import type { API, ASTPath, JSCodeshift, Node } from "jscodeshift";
 import { annotatedDates } from "./dates.ts";
@@ -538,6 +539,23 @@ const once = (
         change();
         removed = true;
       } else if (node.value.startsWith("yugajs/locale/date/")) {
+        datePack = true;
+      }
+    } else if (node.type === "TemplateLiteral") {
+      // NOTE: import(`yugajs/locale/range/${language}`).
+      const start = node.quasis[0].value.raw as string;
+      if (start.startsWith("yugajs/locale/range/")) {
+        const text = start.replace("/locale/range", "/locale/date");
+        const [, ...rest] = node.quasis;
+        path.replace(
+          j.templateLiteral(
+            [j.templateElement({ cooked: text, raw: text }, rest.length === 0), ...rest],
+            node.expressions
+          )
+        );
+        change();
+        removed = true;
+      } else if (start.startsWith("yugajs/locale/date/")) {
         datePack = true;
       }
     } else if (node.type === "TSQualifiedName") {
