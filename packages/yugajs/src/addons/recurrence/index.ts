@@ -955,8 +955,7 @@ declare module "yugajs" {
        * cancelled by the date it is at now. The date is read as `dates` and `exclude` are: in the
        * rule's time zone, and as a day for an all-day rule. A date that isn't an occurrence changes
        * nothing, an invalid one makes an invalid rule. A cancelled occurrence still counts toward
-       * `count`, and stays cancelled in another time zone (see `tz`). A rule in the system's zone
-       * reads date strings in the factory's default zone when it has one.
+       * `count`, and stays cancelled in another time zone (see `tz`).
        *
        * @example
        *   yuga
@@ -979,8 +978,7 @@ declare module "yugajs" {
        * cancelled by the date it is at now. The date is read as `dates` and `exclude` are: in the
        * rule's time zone, and as a day for an all-day rule. A date that isn't an occurrence changes
        * nothing, an invalid one makes an invalid rule. A cancelled occurrence still counts toward
-       * `count`, and stays cancelled in another time zone (see `tz`). A rule in the system's zone
-       * reads date strings in the factory's default zone when it has one.
+       * `count`, and stays cancelled in another time zone (see `tz`).
        *
        * @example
        *   yuga
@@ -1054,9 +1052,9 @@ declare module "yugajs" {
       utc(keepLocalTime?: boolean): Recurrence<Ids, RecurrenceZoned<K>>;
       /**
        * The same rule in the system's time zone, as `tz` moves it to another. A rule in the
-       * system's zone reads date strings as `yuga(string)` does: in the factory's default zone when
-       * it has one. Later occurrences and by-parts follow the new zone's clock changes, `exclude`
-       * and `overrides` stay on their occurrences, as with `tz`.
+       * system's zone reads date strings without an offset in the system's zone, also when the
+       * factory has a default zone. Later occurrences and by-parts follow the new zone's clock
+       * changes, `exclude` and `overrides` stay on their occurrences, as with `tz`.
        *
        * @example
        *   yuga
