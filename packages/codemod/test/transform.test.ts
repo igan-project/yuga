@@ -2296,11 +2296,23 @@ describe("fields are properties: no silent difference", () => {
   });
 
   test.each([
+    "[d.year(), d.month(), d.date()]",
+    "{ year: d.year(), month: d.month(), date: d.date() }",
+  ])("the parts of one date are in range: %s", (parts) => {
+    expect(convert(`dayjs(${parts});`)).not.toContain("TODO");
+  });
+
+  test.each([
     ["d.set({ date: d.date() + 7 });", "past its range"],
     ["d.set({ month: 12 });", "past its range"],
     ["dayjs({ month: n });", "past its range"],
     ["dayjs([2024, 1, 31]);", "past its range"],
     ["d.add({ date: 1 });", "Day.js adds milliseconds"],
+    ["dayjs([2024, 12, 1]);", "past its range"],
+    ["dayjs([d.year(), d.month() + 1, 1]);", "past its range"],
+    ["dayjs([d.year(), d.month(), 0]);", "below 1 is invalid"],
+    ["dayjs({ year: 2024, month: -1 });", "below 1 is invalid"],
+    ["dayjs([d.year() + 1, d.month(), d.date()]);", "past its range"],
     ["const parts = { month: 0 };\n  console.log(parts);\n  dayjs(parts);", "months from 0"],
     ["dayjs(...[n]);", "months from 0"],
     ['d.get("date");\n  ((x) => x.get("date"))(n);', "if this is a date"],

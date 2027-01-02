@@ -19,7 +19,8 @@ Moves a codebase from [Day.js](https://day.js.org) to [yugajs](https://yuga.igan
 imports, the plugin setup and the types, and leaves a `// TODO(yuga): ...` comment where yuga behaves
 differently, for you to review.
 
-It writes code for yugajs 0.5.
+It writes code for yugajs 0.6. A project on yugajs 0.5 is upgraded with
+[`--upgrade`](#upgrade-from-yugajs-05).
 
 ## Usage
 
@@ -73,7 +74,7 @@ import {
 export const yuga = base
   .with(diff, bounds, conversions, format, get, lenientParse, rfc2822, setters, zoneNames, duration)
   .with([relativeTime, { rounding: Math.floor }]);
-export type Yuga = ReturnType<typeof yuga>;
+export type Yuga = import("yugajs").yuga.Of<typeof yuga>["Yuga"];
 ```
 
 - `diff`, `bounds`, `conversions`, `format`, `get`, `lenientParse`, `rfc2822`, `setters` and
@@ -142,7 +143,8 @@ recognizes, the codemod rewrites both, with Day.js's results:
 It leaves a TODO where it can't keep Day.js's result, among others:
 
 - a value that may be out of range, which Day.js rolls over and `set()` clamps: an hour, minute,
-  second or millisecond that isn't known to fit, and a month or a day in an object;
+  second or millisecond that isn't known to fit, and a month or a day in an object or array (there
+  one past the end is the last one, and one below 1 is invalid);
 - a setter that needs the date twice on a chain of calls, `?.`, a getter passed without being
   called, a unit that isn't a literal, `toObject()`, `toArray()`, `add({ date })`;
 - a getter on a value it doesn't know to be a date;
@@ -307,6 +309,96 @@ ones need no check.
 - `import dayjs = require("dayjs")` is flagged, not rewritten. Other re-exports from `dayjs` and a
   `declare module` of it are flagged.
 - The module is ESM, also in a CommonJS project: `require` of it needs Node.js 22.12 or later.
+
+## Upgrade from yugajs 0.5
+
+```sh
+npx @yugajs/codemod <paths...> --upgrade --dry   # show what would change
+npx @yugajs/codemod <paths...> --upgrade         # change it
+```
+
+It runs the rewrites of the [upgrade page](https://yuga.igan.dev/start/upgrade/) on the files that
+import `yugajs`, or a module of yours that makes the factory, and nothing of the Day.js conversion.
+Update `yugajs` first, run it over the whole project at once, then your formatter and the TypeScript
+compiler.
+
+```ts
+// Before
+const next = yuga({ year: 2024, month: 0, date: 31 }).add(1, "month");
+const label = `${next.date()}/${next.month() + 1}`;
+export const shifts = defineAddon<undefined, "shifts">((config, Class) => {}, [diff]);
+
+// After
+const next = yuga({ year: 2024, month: 1, day: 31 }).add(1, "month");
+const label = `${next.day}/${next.month}`;
+export const shifts = defineAddon<undefined, "shifts">({
+  id: "shifts",
+  requires: [diff],
+  install() {},
+});
+```
+
+It rewrites, on values the file shows are dates, durations, intervals or rules:
+
+- field calls to properties and `set()`, the removed short getters (`d.M`, `d.w`) and the `"date"` unit
+  and key;
+- months to 1 to 12 in objects, arrays (also the ones given to intervals and rules), `set("month", …)`
+  and `get("month")`, and Sunday to 7 in the `workingDays` of `businessDays` and in the `week` of
+  `periods`;
+- `interval.length("day")`, a duration's `toLocaleString(options)`, `defineAddon`,
+  `addon.dependencies`, the `yugajs/locale/range/*` paths and the types `yuga.RangePack` and
+  `Yuga.Valid` (and its siblings).
+
+A month or weekday number doesn't say which version wrote it. So they are counted anew only in a
+file with code that only 0.5 takes (a field called as a method such as `d.year()`, `d.M`, the unit or
+key `date`, `defineAddon` with a function, a removed path or type) and none that only 0.6 has (such as
+`d.day`). In another file they are left and listed, so a second run and code written for 0.6 keep
+their numbers. Month `0` and the unit `"D"` don't count: 0.6 takes them too. If a listed file is 0.5
+code, count its months from 1 yourself.
+
+yugajs 0.5 rolled a month or a day past its range over into the next one. 0.6 takes the last one, and
+a month or day below 1 is invalid. Numbers known to fit are counted anew. Others, such as
+`{ month: d.month() + 1 }`, `[year, month, 0]` or a variable, get 1 added to the month and a
+`// TODO(yuga):` comment: rewrite those with `add()`.
+
+**Read the list at the end first.** It has one line per place, under the reason:
+
+- **Converted:** objects and arrays written in a call that takes a date, also as a branch of `?:`,
+  `??`, `||` or `&&`, or in a `const` of the same file that isn't exported and is only read there.
+- **Listed:** any other value given as a date that isn't shown to be a text, a number, a `Date` or a
+  date of yugajs, by what is written or by its declared type (what a function returns, a parameter
+  without a type, a loop variable, an import that isn't a `const`), and, in a file with 0.5 code,
+  each literal that looks like a date and wasn't converted. A branch is judged by itself.
+- **Listed last, one line per file:** a property of an unknown type, such as `row.createdAt` where
+  nothing says what `row` is. Most are texts or dates; check the ones that can be objects or arrays.
+- Listed too are the `"date"` unit of a value of unknown kind, and the calls that may now give another
+  result without an error: text and JSON of dates and intervals, `endOf()`, all-day rules, `exclude`
+  and `until` days, dates that don't exist, and the others of the upgrade page.
+
+It says nothing, although a value could be wrong, where:
+
+- a type lies: `[2024, 0, 1] as unknown as string`, an `any` given to a `Date`, `JSON.parse()` into a
+  `string`;
+- a type of yours is named `Yuga`, `Interval` or `Duration` and holds an array or object, a type
+  declared in a function hides one of the same name, or your own `toJSON()` or `toString()` gives an
+  object;
+- a value reaches a date through code it doesn't follow: `require("yugajs")`, a factory kept in an
+  object, or a file that imports no factory and no module of yours that makes one.
+
+It can't:
+
+- follow a value it doesn't know to be a date: a field call on one stays, and throws or doesn't
+  type-check. The same for what a function or a factory method it doesn't follow returns
+  (`require("yugajs")`, a factory kept in an object, a `yuga.Yuga` inside a type of yours from another
+  module);
+- rewrite `d?.month()` and other calls on a value that may be missing: they stay and throw;
+- check dates that may be invalid: TypeScript does;
+- find where a date's text is read by another program (a server, a database, a JSON schema), or
+  every change of the upgrade page: microseconds and nanoseconds now kept, `toTemporal()`'s
+  calendar and objects, ISO 8601 text that doesn't exist when it isn't written in the code;
+- add addons: it names `setters` or `diff` when the new code calls one the run imports nowhere;
+- rewrite a `defineAddon` that takes a function by name, uses `arguments`, has typed and untyped
+  parameters, or has no name to be its `id`.
 
 ## With jscodeshift
 

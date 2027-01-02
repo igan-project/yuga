@@ -401,6 +401,18 @@ describe("main", () => {
     expect(read(file)).toContain("Q in a format is the quarter");
   });
 
+  test("main follows no link of a node_modules folder it's given", async () => {
+    const root = `${folder}/linked-package`;
+    const source = `import { yuga } from "yugajs";\nexport const month = yuga().month();\n`;
+    write(root, "library/index.ts", source);
+    mkdirSync(`${root}/app/node_modules`, { recursive: true });
+    symlinkSync(`${root}/library`, `${root}/app/node_modules/library`);
+
+    await codemod(`${root}/app/node_modules`, "--upgrade");
+
+    expect(read(`${root}/library/index.ts`)).toBe(source);
+  });
+
   test("main skips node_modules and other file types, and counts one TODO as a comment", async () => {
     const root = `${folder}/skips`;
     write(
