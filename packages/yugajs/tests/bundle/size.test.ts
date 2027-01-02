@@ -198,14 +198,18 @@ describe("One entry of every addon", () => {
       `import { recurrence } from ${JSON.stringify(join(output, "addons/recurrence/index.js"))};\nconsole.log(recurrence);\n`
     );
 
-    // NOTE: The names the minifier gives differ, up to about 130 bytes of brotli either way for the same
-    // code.
+    // NOTE: The length of the minified code, not its brotli size: the names the minifier gives differ,
+    // which is a few characters but up to about 130 bytes of brotli, as much as the smallest addon.
     // Without tree shaking the barrel is the size of all 37 addons.
+    const lengthOf = (name: string) =>
+      readFileSync(join(output, "app", "out", `${name}.js`), "utf8").length;
+
     expect(direct, "the entry of the addon").toBeGreaterThan(10_000);
     expect(barrel, "through yugajs/addons").toBeGreaterThan(10_000);
-    expect(barrel - direct, `${barrel} B through yugajs/addons, ${direct} B`).toBeLessThanOrEqual(
-      200
-    );
+    expect(
+      lengthOf("barrel") - lengthOf("direct"),
+      `${barrel} B through yugajs/addons, ${direct} B`
+    ).toBeLessThanOrEqual(150);
   });
 
   // NOTE: The packs are imported by the app (`yugajs/locale/<tag>`), no addon holds one or loads one:
