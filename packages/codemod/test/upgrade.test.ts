@@ -501,6 +501,12 @@ export const needs = shifts.dependencies;
     expect(output).not.toContain("requires");
   });
 
+  test("an unconverted default export is listed at its line", () => {
+    const source =
+      'import { defineAddon } from "yugajs";\nexport default defineAddon((c, Class) => {\n  Class.prototype.x = function () {\n    return this.day();\n  };\n});\n';
+    expect(run(source).listed).toStrictEqual([{ reason: "addon", line: 2 }]);
+  });
+
   test("parameter annotations are kept", () => {
     const { output } = run(
       'import { defineAddon } from "yugajs";\nexport const a = defineAddon((config: Options) => use(config));\n'

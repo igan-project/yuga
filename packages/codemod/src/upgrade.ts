@@ -318,7 +318,12 @@ const once = (
   };
   const paths = (type: Loose): ASTPath<Node>[] => root.find(type).paths();
   const list = (path: ASTPath<Node>, reason: Reason): void => {
-    const line = (path.node as Loose).loc?.start.line ?? 0;
+    // NOTE: A node a rewrite printed anew has no place, what is around it does.
+    let placed: Loose = path;
+    while (placed.parent && !placed.node.loc) {
+      placed = placed.parent;
+    }
+    const line = placed.node.loc?.start.line ?? 0;
     if (!result.listed.some((each) => each.reason === reason && each.line === line)) {
       result.listed.push({ reason, line });
     }
