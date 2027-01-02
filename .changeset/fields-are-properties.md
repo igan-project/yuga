@@ -6,25 +6,27 @@
 
 Read a field without calling it: `date.year`, not `date.year()`. Writing to it throws, as for any getter. An invalid date gives `NaN` for numbers and `null` for texts.
 
-| Before                                                        | After                                                     |
-| ------------------------------------------------------------- | --------------------------------------------------------- |
-| `year()`, `hour()`, `minute()`, `second()`, `millisecond()`   | `year`, `hour`, `minute`, `second`, `millisecond`         |
-| `microsecond()`, `nanosecond()`, `quarter()`, `daysInMonth()` | `microsecond`, `nanosecond`, `quarter`, `daysInMonth`     |
-| `month()` (0 to 11)                                           | `month` (1 to 12)                                         |
-| `date()`                                                      | `day` (day of the month)                                  |
-| `day()` (0 is Sunday), `isoWeekday()`                         | `dayOfWeek` (1 is Monday, 7 is Sunday)                    |
-| `weekday()` (0 to 6)                                          | `localeDayOfWeek` (1 to 7)                                |
-| `week()`, `isoWeek()`                                         | `weekOfYear` (ISO) or `localeWeek`                        |
-| `weekYear()`, `isoWeekYear()`                                 | `localeWeekYear`, `yearOfWeek` (ISO)                      |
-| `isoWeeksInYear()`                                            | `weeksInYear`                                             |
-| `dayOfYear()`, `monthCode()`, `businessDaysIntoMonth()`       | `dayOfYear`, `monthCode`, `businessDaysIntoMonth`         |
-| `tz()`, `locale()`, `chronology()` on a date                  | `timeZoneId`, `localeName`, `calendarId`                  |
-| `utcOffset()` (minutes)                                       | `offset` (text, such as `"-04:00"`)                       |
-| `year(2025)`, `hour(9)`                                       | `set("year", 2025)`, `set("hour", 9)`                     |
-| `month(0)`, `date(5)`, `day(1)`                               | `set("month", 1)`, `set("day", 5)`, `set("dayOfWeek", 1)` |
-| `week(3)`, `dayOfYear(40)`                                    | `set("weekOfYear", 3)`, `set("dayOfYear", 40)`            |
+| Before                                                      | After                                                         |
+| ----------------------------------------------------------- | ------------------------------------------------------------- |
+| `year()`, `hour()`, `minute()`, `second()`, `millisecond()` | `year`, `hour`, `minute`, `second`, `millisecond`             |
+| `quarter()`, `daysInMonth()`                                | `quarter`, `daysInMonth`, and new `microsecond`, `nanosecond` |
+| `month()` (0 to 11)                                         | `month` (1 to 12)                                             |
+| `date()`                                                    | `day` (day of the month)                                      |
+| `day()` (0 is Sunday), `isoWeekday()`                       | `dayOfWeek` (1 is Monday, 7 is Sunday)                        |
+| `weekday()` (0 to 6)                                        | `localeDayOfWeek` (1 to 7)                                    |
+| `week()`, `isoWeek()`                                       | `weekOfYear` (ISO) or `localeWeek`                            |
+| `weekYear()`, `isoWeekYear()`                               | `localeWeekYear`, `yearOfWeek` (ISO)                          |
+| `isoWeeksInYear()`                                          | `weeksInYear`                                                 |
+| `dayOfYear()`, `monthCode()`, `businessDaysIntoMonth()`     | `dayOfYear`, `monthCode`, `businessDaysIntoMonth`             |
+| `tz()`, `locale()`, `chronology()` on a date                | `timeZoneId`, `localeName`, `calendarId`                      |
+| `utcOffset()` (minutes)                                     | `offset` (text, such as `"-04:00"`)                           |
+| `year(2025)`, `hour(9)`                                     | `set("year", 2025)`, `set("hour", 9)`                         |
+| `month(0)`, `date(5)`, `day(1)`                             | `set("month", 1)`, `set("day", 5)`, `set("dayOfWeek", 1)`     |
+| `week(3)`, `dayOfYear(40)`                                  | `set("weekOfYear", 3)`, `set("dayOfYear", 40)`                |
 
 `tz(zone)`, `locale(name)`, `utcOffset(value)` and `chronology(id)` still convert a date.
+
+The short getters `y`, `M`, `D`, `h`, `m`, `s`, `ms`, `d`, `q` and `w` are removed: read the properties. `M` was 0 to 11 and `d` was 0 (Sunday) to 6, and in JavaScript a removed getter is `undefined` without an error.
 
 Units and objects:
 

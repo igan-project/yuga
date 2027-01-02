@@ -2,4 +2,4 @@
 "yugajs": patch
 ---
 
-Duration text no longer writes numbers with an exponent: `yuga.duration("PT0.000000001S").toString()` is `PT0.000000001S`.
+Duration text no longer writes numbers with an exponent: `yuga.duration({ seconds: 1e22 }).toString()` is `PT10000000000000000000000S`, not `PT1e+22S`.

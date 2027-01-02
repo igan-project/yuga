@@ -8,7 +8,7 @@
 
 **Breaking:** `toTemporal()` and `toPlainDate()` keep the date's calendar, so with `chronology` their fields are that calendar's. Where you need ISO fields, write `toTemporal().withCalendar("iso8601")` or `toPlainDate().withCalendar("iso8601")`. A `Temporal` value in another calendar keeps it with `chronology`, and is invalid (`"unknown-calendar"`) without it. `periods` of a date in another calendar gives that reason too.
 
-`toLocaleString(locales, options)` of a date and of a duration now use their arguments, a list of locales and `Intl.Locale` objects too. With the `locales` addon, Bengali, Marathi and Urdu of India have their own digits in every engine, and Safari's marks and spaces in Arabic and Urdu text are CLDR's.
+**Breaking:** `toLocaleString()` of a date gives `Intl`'s text (`5/15/2024, 10:00:00 AM GMT+2`), where it gave the text of `toString()`, and it now uses its locales and options: `date.toLocaleString("de", { dateStyle: "long" })` is `15. Mai 2024`. Without the `locales` addon, a date before 15 October 1582 is written in the Julian calendar, as `Intl` does. A duration's `toLocaleString(locales, options)` uses its arguments too.
 
 **Breaking:** a duration's `toLocaleString` takes the locales first, as `Intl` does: with `duration-format`, write `duration.toLocaleString(undefined, { style: "long" })` where you wrote `duration.toLocaleString({ style: "long" })`. Without that addon it gave the ISO text (`P1D`) and now gives words (`1 day`): write `toISOString()` for the ISO text.
 
