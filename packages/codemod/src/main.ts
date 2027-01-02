@@ -141,11 +141,13 @@ const filesOf = (paths: string[], left = new Set<string>()): string[] => {
         const child = join(path, entry.name);
         if (entry.isSymbolicLink()) {
           // NOTE: A link into the folder names what the walk reads or skips at its own place, one
-          // into another folder's output is left alone.
+          // into another folder's output is left alone. In a `node_modules` named itself, a link is a
+          // package's own source (a workspace, `pnpm link`).
           const target = existsSync(child) ? realpathSync(child) : undefined;
           if (
             target === undefined ||
             !relative(root, target).startsWith("..") ||
+            /[\\/]node_modules([\\/]|$)/.test(root) ||
             /[\\/](node_modules|dist|build|coverage)([\\/]|$)/.test(target)
           ) {
             continue;
