@@ -1239,15 +1239,19 @@ const balance = (duration: Duration, ms: number): void => {
     return;
   }
 
-  const parts: Parts = {};
+  const y = truncate(ms / <number>lengths["y"]);
+  ms %= <number>lengths["y"];
+  const M = truncate(ms / <number>lengths["M"]);
+  ms %= <number>lengths["M"];
+  const d = truncate(ms / day);
+  ms %= day;
+  const h = truncate(ms / 36e5);
+  ms %= 36e5;
+  const m = truncate(ms / 6e4);
+  ms %= 6e4;
+  const s = truncate(ms / 1e3);
 
-  for (const key of stepped) {
-    parts[key] = truncate(ms / lengths[key]!);
-    ms %= lengths[key]!;
-  }
-
-  parts["ms"] = ms;
-  duration.$d = parts;
+  duration.$d = { y, M, d, h, m, s, ms: ms % 1e3 };
   // NOTE: perf, a fraction of a millisecond isn't marked here, `balance` would be too big to inline:
   // its parts are exact as they are.
   duration.$e = undefined;

@@ -1103,6 +1103,9 @@ const make = (
     const i = patch.i ?? settings.i;
     const key = `${l}|${z}|${k}|${i}`;
 
+    if (l === settings.l && z === settings.z && k === $.calendar.id && i === settings.i)
+      return yuga;
+
     let found = derived.get(key);
 
     if (!found)

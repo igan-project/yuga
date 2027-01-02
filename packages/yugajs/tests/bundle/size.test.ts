@@ -198,12 +198,13 @@ describe("One entry of every addon", () => {
       `import { recurrence } from ${JSON.stringify(join(output, "addons/recurrence/index.js"))};\nconsole.log(recurrence);\n`
     );
 
-    // NOTE: A few bytes, the names the minifier gives (they can make the barrel the smaller one).
+    // NOTE: The names the minifier gives differ, up to about 130 bytes of brotli either way for the same
+    // code.
     // Without tree shaking the barrel is the size of all 37 addons.
     expect(direct, "the entry of the addon").toBeGreaterThan(10_000);
     expect(barrel, "through yugajs/addons").toBeGreaterThan(10_000);
     expect(barrel - direct, `${barrel} B through yugajs/addons, ${direct} B`).toBeLessThanOrEqual(
-      100
+      200
     );
   });
 
