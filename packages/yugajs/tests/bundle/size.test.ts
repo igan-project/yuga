@@ -271,3 +271,73 @@ describe("Plain intervals", () => {
     }
   });
 });
+
+const folderOf = (addon: string) => addon.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
+/**
+ * The code of an app with core and `addons`, bundled from the build above.
+ */
+const appOf = async (name: string, ...addons: string[]) => {
+  const directory = join(output, "app");
+
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(
+    join(directory, `${name}.js`),
+    [
+      `import { yuga } from "yugajs";`,
+      ...addons.map((addon) => `import { ${addon} } from "yugajs/addons/${folderOf(addon)}";`),
+      `console.log(yuga.with(${addons.join()}));`,
+    ].join("\n")
+  );
+
+  await build({
+    config: false,
+    entry: { [name]: join(directory, `${name}.js`) },
+    outDir: join(directory, "out"),
+    define: { "process.env.NODE_ENV": '"production"' },
+    minify: true,
+    deps: { alwaysBundle: [/^yugajs/] },
+    // NOTE: The package's own name is `dist`, this is the build in `output`.
+    plugins: [
+      {
+        name: "yugajs",
+        resolveId: (id: string) =>
+          /^yugajs($|\/)/.test(id) ? join(output, id.slice("yugajs".length), "index.js") : null,
+      },
+    ],
+    platform: "neutral",
+    dts: false,
+    logLevel: "silent",
+    clean: false,
+  });
+
+  return readFileSync(join(directory, "out", `${name}.js`), "utf8");
+};
+
+describe("Code for two addons", () => {
+  // NOTE: Code of one addon that only runs with another is held by the first and read by the second
+  // (`src/shared/plain-interval.ts`), so an app has it only with both. `mark` is text of that code
+  // and of nothing else in the app.
+  it.each([
+    { pair: "calendars of a rule", app: "chronology", other: "recurrence", mark: /\b2400\b/ },
+    { pair: "intervals of a rule", app: "interval", other: "recurrence", mark: /\.intervals\s*=/ },
+    { pair: "observe of a rule", app: "observable", other: "recurrence", mark: /\$ms\b/ },
+    { pair: "parsing of weeks", app: "weeks", other: "customParseFormat", mark: /\.ww\s*\?\?=/ },
+    { pair: "relative time of a plain date", app: "plain", other: "relativeTime", mark: /864e8/ },
+    {
+      pair: "localized formats of a plain date",
+      app: "plain",
+      other: "localizedFormat",
+      mark: /\^\(lll\|LLL\)/,
+    },
+    {
+      pair: "durations of a plain value",
+      app: "plain",
+      other: "duration",
+      mark: /%\s*1\)?\s*\*\s*365/,
+    },
+  ])("should only have the $pair in an app with both", async ({ app, other, mark }) => {
+    expect(await appOf(`${app}-alone`, app)).not.toMatch(mark);
+    expect(await appOf(`${app}-${other}`, app, other)).toMatch(mark);
+  });
+});

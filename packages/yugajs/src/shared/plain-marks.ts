@@ -1,6 +1,7 @@
 // NOTE: What the plain addon puts on the instance it keeps a plain value in, for the addons whose
-// methods the value has. Types only: the logic is the plain addon's, an app without it has only
-// these calls.
+// methods the value has, and the code of the plain addon that only runs with one of them: each
+// `set` is called by `plain`'s module and each `get` by the other addon's alone, so a bundler drops
+// the code from an app without that addon (as `plain-interval.ts`). `plain` never reads them.
 import type { yuga } from "yugajs";
 import type { RelativeTimeNumeric, RelativeTimeThreshold, unitWords } from "./relative-words.js";
 import type { dayWord, intlNameOf, rtfOf } from "./rtf.js";
@@ -13,13 +14,20 @@ export interface PlainMarks {
    */
   $write?: ((template: string) => string) | undefined;
   /**
-   * A plain date's only.
+   * Whether it's a plain date.
    */
-  $date?: PlainDateMarks | undefined;
+  $date?: boolean | undefined;
 }
 
-export interface PlainDateMarks {
-  template(of: typeof templateFor, locale: yuga.Locale, token: string): string;
+/**
+ * The localized formats of a plain date.
+ */
+export type PlainTemplate = (of: typeof templateFor, locale: yuga.Locale, token: string) => string;
+
+/**
+ * The relative time of a plain date.
+ */
+export interface PlainRelative {
   /**
    * The words of the days next to each other, nothing further apart.
    */
@@ -32,3 +40,19 @@ export interface PlainDateMarks {
   ): string | undefined;
   steps(thresholds: readonly RelativeTimeThreshold[]): readonly RelativeTimeThreshold[];
 }
+
+let template: PlainTemplate | undefined;
+
+export const setPlainTemplate = (of: PlainTemplate): void => {
+  template = of;
+};
+
+export const getPlainTemplate = (): PlainTemplate | undefined => template;
+
+let relative: PlainRelative | undefined;
+
+export const setPlainRelative = (of: PlainRelative): void => {
+  relative = of;
+};
+
+export const getPlainRelative = (): PlainRelative | undefined => relative;

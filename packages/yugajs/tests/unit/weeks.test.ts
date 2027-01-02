@@ -492,3 +492,31 @@ describe("week(n) and isoWeek(n)", () => {
     }
   });
 });
+
+// NOTE: Reading `w` is code of the weeks addon that customParseFormat reads, whatever the order the
+// two come in.
+const weekRead = (factory: { (text: string, format: string): object }) =>
+  (<{ toISOString(): string | null }>factory("2024 20", "YYYY w")).toISOString()?.slice(0, 10);
+
+describe("parsing w with the customParseFormat addon", () => {
+  it("should work in every order and way of installing the two", () => {
+    for (const factory of [
+      base.with(weeks, customParseFormat),
+      base.with(customParseFormat, weeks),
+      base.with(weeks).with(customParseFormat),
+      base.with(customParseFormat).with(weeks),
+    ]) {
+      expect(weekRead(factory.tz.default("UTC"))).toBe("2024-05-13");
+      expect(weekRead(factory.tz.default("America/New_York"))).toBe("2024-05-13");
+    }
+  });
+
+  it("should leave the factory before without it", () => {
+    const parser = base.tz.default("UTC").with(customParseFormat);
+    const before = weekRead(parser);
+
+    expect(weekRead(parser.with(weeks))).toBe("2024-05-13");
+    expect(weekRead(parser)).toBe(before);
+    expect(before).not.toBe("2024-05-13");
+  });
+});

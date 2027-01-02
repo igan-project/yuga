@@ -8,6 +8,7 @@ import {
   type RelativeTimeNumeric,
 } from "../../shared/relative-words.js";
 import { moveParts, msOf, roundOut, partsOfTemporal } from "../../shared/move-parts.js";
+import { type MoveByDuration, getPlainDuration } from "../../shared/plain-duration.js";
 
 /**
  * The increments `until` and `since` take for a smallest unit.
@@ -1546,6 +1547,13 @@ type Id = "duration" | "locales";
 export const duration: Addon<undefined, Id> = defineAddon<undefined, Id>({
   id: "duration",
   requires: [locales],
+  when: {
+    // NOTE: A plain value's `add` and `subtract` of a duration are the plain addon's code, see
+    // `shared/plain-duration.ts`.
+    plain({ yuga }) {
+      (<{ $pm?: MoveByDuration | undefined }>(<object>yuga)).$pm = getPlainDuration();
+    },
+  },
   install({ Class, yuga }) {
     // NOTE: The class is shared by every factory, so each gets its own subclass: what another addon
     // (`duration-format`) sets on the durations of a factory stays with it. Its durations are built

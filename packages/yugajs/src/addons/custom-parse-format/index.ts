@@ -1,6 +1,7 @@
 // cspell:ignore gener Tháng sexta feira
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { format as formatAddon } from "yugajs/addons/format";
+import { getWeekTokens } from "../../shared/week-tokens.js";
 
 declare module "yugajs" {
   export namespace yuga {
@@ -733,6 +734,12 @@ type Id = "customParseFormat" | "format" | "locales";
 export const customParseFormat: Addon<undefined, Id> = defineAddon<undefined, Id>({
   id: "customParseFormat",
   requires: [formatAddon],
+  when: {
+    // NOTE: Reading `w` and `ww` is the weeks addon's code, see `shared/week-tokens.ts`.
+    weeks({ yuga }) {
+      getWeekTokens()?.(yuga);
+    },
+  },
   install({ Class, yuga: { $ } }) {
     const context: Context = {
       $,

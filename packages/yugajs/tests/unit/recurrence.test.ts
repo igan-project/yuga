@@ -4677,6 +4677,26 @@ describe("Durations (#302)", () => {
       expect(rule.between(fresh.interval("2024-01-01", "2024-01-31"))).toHaveLength(5);
       expect(rule.next("2024-01-01")!.format("HH")).toBe("09");
     });
+
+    it("should have them chained and in derived factories, not in the factory before", () => {
+      const [before, both] = order.startsWith("recurrence")
+        ? [core.with(recurrence), core.with(recurrence).with(intervalAddon)]
+        : [core.with(intervalAddon), core.with(intervalAddon).with(recurrence)];
+
+      for (const factory of [both, both.tz.default("Asia/Tokyo")]) {
+        const rule = asValid(
+          (<yugaType.Factory<"recurrence" | "interval">>factory).recurrence(
+            weekly,
+            "2024-01-01T09:00"
+          )
+        );
+
+        expect(rule.intervals("2024-01-01", "2024-01-31")).toEqual([]);
+        expect("intervals" in rule).toBe(true);
+      }
+
+      expect("recurrence" in before && "interval" in before).toBe(false);
+    });
   });
 });
 
@@ -12166,5 +12186,43 @@ describe("exclusions of whole days and intervals", () => {
 
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+// NOTE: The calendars of a rule are code of the chronology addon that the recurrence addon reads,
+// whatever the order the two come in.
+const hebrewMonthsOf = (factory: yugaType.Factory<"recurrence" | "chronology">) =>
+  asValid(
+    factory.tz
+      .default("UTC")
+      .recurrence({ frequency: "monthly", calendar: "hebrew", start: "2024-01-11", count: 2 })
+  )
+    .all()
+    .map((date) => asValid(date).toISOString().slice(0, 10));
+
+describe("calendar of a rule with the chronology addon", () => {
+  const expected = ["2024-01-11", "2024-02-10"];
+
+  it("should work in every order and way of installing the two", () => {
+    for (const factory of [
+      core.with(recurrence, chronology),
+      core.with(chronology, recurrence),
+      core.with(recurrence).with(chronology),
+      core.with(chronology).with(recurrence),
+    ]) {
+      expect(hebrewMonthsOf(factory)).toEqual(expected);
+      expect(hebrewMonthsOf(factory.tz.default("Asia/Tokyo"))).toEqual(expected);
+    }
+  });
+
+  it("should leave a factory without chronology as it was", () => {
+    const base = core.with(recurrence);
+
+    expect(hebrewMonthsOf(base.with(chronology))).toEqual(expected);
+    expect(
+      base
+        .recurrence({ frequency: "monthly", calendar: "hebrew", start: "2024-01-11", count: 2 })
+        .isValid()
+    ).toBe(false);
   });
 });

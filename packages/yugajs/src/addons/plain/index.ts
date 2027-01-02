@@ -3,11 +3,13 @@ import { defineAddon, type yuga, type Addon } from "yugajs";
 import { offsetMinutes, shortUnit, toNumber, wallEpoch } from "../../internal.js";
 import { timeOptions } from "../../shared/time-options.js";
 import { getPlainInterval } from "../../shared/plain-interval.js";
+import { type MoveByDuration, setPlainDuration } from "../../shared/plain-duration.js";
 import { getMonthCode } from "../../shared/plain-month-code.js";
 import { getPlainCalendar } from "../../shared/plain-calendar.js";
 import type { Disambiguation } from "../disambiguation/index.js";
 import type { RelativeTimeOptions } from "../../shared/relative-words.js";
-import type { PlainDateMarks, PlainMarks } from "../../shared/plain-marks.js";
+import type { PlainMarks } from "../../shared/plain-marks.js";
+import { setPlainRelative, setPlainTemplate } from "../../shared/plain-marks.js";
 
 // NOTE: Every spelling of a unit shorter than a day. An upper case "M" is the month.
 type TimeName = "nanosecond" | "microsecond" | "millisecond" | "second" | "minute" | "hour";
@@ -877,36 +879,37 @@ const perDay: Record<string, number> = { h: 24, m: 1440, s: 86400, ms: 864e5, us
 // NOTE: The time tokens, bracketed text is taken out first.
 const REGEX_TIME = /LTS?|[Hhmsk]/;
 
-const dateMarks: PlainDateMarks = {
-  // NOTE: The localized formats with a time are the date: `LLL` is `LL`, `LLLL` is the date part of
-  // the locale's, its `LL` and weekday, or `Intl`'s full date when it can't be taken out (no `LL` in
-  // it, or a time between them).
-  template(templateFor, locale, token) {
-    if (!/^(lll|LLL)/.test(token)) return templateFor(locale, token);
-    if (token.length === 3) return templateFor(locale, token.slice(1));
+// NOTE: The localized formats with a time are the date: `LLL` is `LL`, `LLLL` is the date part of
+// the locale's, its `LL` and weekday, or `Intl`'s full date when it can't be taken out (no `LL` in
+// it, or a time between them).
+setPlainTemplate((templateFor, locale, token) => {
+  if (!/^(lll|LLL)/.test(token)) return templateFor(locale, token);
+  if (token.length === 3) return templateFor(locale, token.slice(1));
 
-    const full = templateFor(locale, token);
-    const date = templateFor(locale, token.slice(2));
-    const fallback = templateFor(locale, token === "LLLL" ? "FULL" : "full");
-    const at = full.indexOf(date);
-    // NOTE: Bracketed text blanked, so the positions stay.
-    const bare = full.replace(/\[[^\]]*]/g, (text) => " ".repeat(text.length));
-    const weekday = bare.indexOf("ddd");
-    // NOTE: Many locales have the weekday after the date.
-    let end = Math.max(
-      at + date.length,
-      ...Array.from(bare.matchAll(/ddd+/g), (m) => m.index + m[0].length)
-    );
-    // NOTE: A word of the weekday after it (Mongolian's "гараг"), as `Intl`'s full date has it.
-    const after = fallback.split(/ddd+/)[1];
+  const full = templateFor(locale, token);
+  const date = templateFor(locale, token.slice(2));
+  const fallback = templateFor(locale, token === "LLLL" ? "FULL" : "full");
+  const at = full.indexOf(date);
+  // NOTE: Bracketed text blanked, so the positions stay.
+  const bare = full.replace(/\[[^\]]*]/g, (text) => " ".repeat(text.length));
+  const weekday = bare.indexOf("ddd");
+  // NOTE: Many locales have the weekday after the date.
+  let end = Math.max(
+    at + date.length,
+    ...Array.from(bare.matchAll(/ddd+/g), (m) => m.index + m[0].length)
+  );
+  // NOTE: A word of the weekday after it (Mongolian's "гараг"), as `Intl`'s full date has it.
+  const after = fallback.split(/ddd+/)[1];
 
-    if (after && full.startsWith(after, end)) end += after.length;
+  if (after && full.startsWith(after, end)) end += after.length;
 
-    // NOTE: A time before the date is left out, with what separates them.
-    const start = REGEX_TIME.test(bare.slice(0, at)) ? Math.min(at, weekday < 0 ? at : weekday) : 0;
+  // NOTE: A time before the date is left out, with what separates them.
+  const start = REGEX_TIME.test(bare.slice(0, at)) ? Math.min(at, weekday < 0 ? at : weekday) : 0;
 
-    return at < 0 || REGEX_TIME.test(bare.slice(start, end)) ? fallback : full.slice(start, end);
-  },
+  return at < 0 || REGEX_TIME.test(bare.slice(start, end)) ? fallback : full.slice(start, end);
+});
+
+setPlainRelative({
   // NOTE: The days next to each other have names.
   words(days, locale, withoutSuffix, numeric, [unitWords, rtfOf, intlNameOf, intlTag, dayWord]) {
     if (!(Math.abs(days) <= 1)) return undefined;
@@ -951,7 +954,35 @@ const dateMarks: PlainDateMarks = {
       return per ? [{ l: step.l, r: step.r && step.r / per, d: "day" }] : [step];
     });
   },
-};
+});
+
+// NOTE: The duration addon reads it when a factory has both, see `shared/plain-duration.ts`.
+setPlainDuration((factory, value, u, isDate, move) => {
+  const duration = factory.duration(value);
+
+  if (!duration.isValid()) return move(u, NaN);
+  if (!isDate) return move(u, duration);
+
+  // NOTE: As Temporal: the whole days of the time, and of a fraction, rounded toward zero.
+  const { $d, $e } = <{ $d: Parts; $e?: Parts }>(<object>duration);
+  const { y = 0, M = 0, w = 0, d = 0, h = 0, m = 0, s = 0, ms = 0, us = 0, ns = 0 } = $e ?? $d;
+  const rest =
+    (y % 1) * 365 +
+    (M % 1) * 30 +
+    (w % 1) * 7 +
+    (d % 1) +
+    (h * 36e5 + m * 6e4 + s * 1e3 + ms + us / 1e3 + ns / 1e6) / 864e5;
+
+  return move(
+    u,
+    factory.duration(<yuga.DurationObject>{
+      y: Math.trunc(y),
+      M: Math.trunc(M),
+      w: Math.trunc(w),
+      d: Math.trunc(d) + Math.trunc(rest),
+    })
+  );
+});
 
 /**
  * - `yugajs/addons/plain`.
@@ -1155,12 +1186,11 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
     const make = (kind: "date" | "date-time") => {
       const isDate = kind === "date";
       const write = writer(isDate ? noTime : noZone);
-      const marks = isDate ? dateMarks : undefined;
       const mark = (instance: yuga.Yuga): void => {
         const marked = <PlainMarks>(<object>instance);
 
         marked.$write = write;
-        marked.$date = marks;
+        marked.$date = isDate;
       };
 
       class PlainValue implements Plain {
@@ -1198,39 +1228,10 @@ export const plain: Addon<undefined, "plain"> = defineAddon<undefined, "plain">(
             call(on, method, amount, of);
 
           if (typeof value === "object" && value !== null) {
-            const duration = dates.duration?.(<yuga.DurationInput>value);
+            // NOTE: Put there by the duration addon, without it there is no duration to move by.
+            const by = (<{ $pm?: MoveByDuration }>(<object>factory)).$pm;
 
-            if (!duration?.isValid()) return new PlainValue(move(u, NaN));
-            if (!isDate) return new PlainValue(move(u, duration));
-
-            // NOTE: As Temporal: the whole days of the time, and of a fraction, rounded toward zero.
-            const { $d, $e } = <{ $d: Parts; $e?: Parts }>(<object>duration);
-            const {
-              y = 0,
-              M = 0,
-              w = 0,
-              d = 0,
-              h = 0,
-              m = 0,
-              s = 0,
-              ms = 0,
-              us = 0,
-              ns = 0,
-            } = $e ?? $d;
-            const rest =
-              (y % 1) * 365 +
-              (M % 1) * 30 +
-              (w % 1) * 7 +
-              (d % 1) +
-              (h * 36e5 + m * 6e4 + s * 1e3 + ms + us / 1e3 + ns / 1e6) / 864e5;
-            const whole = dates.duration(<yuga.DurationObject>{
-              y: Math.trunc(y),
-              M: Math.trunc(M),
-              w: Math.trunc(w),
-              d: Math.trunc(d) + Math.trunc(rest),
-            });
-
-            return new PlainValue(move(u, whole));
+            return new PlainValue(by ? by(dates, value, u, isDate, move) : move(u, NaN));
           }
 
           if (!isDate) return new PlainValue(move(u, value, unit));

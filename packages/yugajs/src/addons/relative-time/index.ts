@@ -1,6 +1,7 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
 import { diff } from "yugajs/addons/diff";
 import type { PlainMarks } from "../../shared/plain-marks.js";
+import { getPlainRelative } from "../../shared/plain-marks.js";
 import {
   configureWords,
   defaultThresholds,
@@ -94,7 +95,11 @@ const wordsOf = (
   let config: (RelativeTimeOptions & RelativeTimeConfig) | undefined = settings;
 
   // NOTE: Between plain dates (two midnights in UTC), see `PlainMarks`.
-  const date = (<PlainMarks>(<object>from)).$date ?? (<PlainMarks>(<object>to)).$date;
+  // NOTE: A plain value is of the plain addon, which has set this.
+  const date =
+    (<PlainMarks>(<object>from)).$date || (<PlainMarks>(<object>to)).$date
+      ? getPlainRelative()
+      : undefined;
 
   if (date) {
     const words = date.words(
