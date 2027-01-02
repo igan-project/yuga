@@ -523,6 +523,8 @@ const once = (
 
   // NOTE: Syntax only 0.5 has.
   let removed = false;
+  // NOTE: A path only 0.6 has, as it was written: the ones renamed here are 0.5's.
+  let datePack = false;
 
   // --- Imports and types -----------------------------------------------------------------------
 
@@ -535,6 +537,8 @@ const once = (
         path.replace(j.stringLiteral(node.value));
         change();
         removed = true;
+      } else if (node.value.startsWith("yugajs/locale/date/")) {
+        datePack = true;
       }
     } else if (node.type === "TSQualifiedName") {
       let head = node.left;
@@ -1172,7 +1176,7 @@ const once = (
   // so a file written for 0.6 keeps its numbers. A value both versions take, such as month 0 or the
   // unit "D", shows nothing.
   let old = removed || defines.some((path) => isInstall(path, path.node.arguments[0], false));
-  let current = false;
+  let current = datePack;
   let numbers = false;
   // NOTE: The dates, and the other objects whose numbers or `date` key count differently.
   const inputs = (path: Loose): Loose[] => {
@@ -1214,8 +1218,7 @@ const once = (
       continue;
     }
     if (node.type.endsWith("Literal")) {
-      current ||=
-        textOf(node) === "dayOfWeek" || String(node.value).startsWith("yugajs/locale/date/");
+      current ||= textOf(node) === "dayOfWeek";
     }
     if (!isCall(node)) {
       continue;
