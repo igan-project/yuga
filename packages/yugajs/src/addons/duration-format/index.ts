@@ -1,4 +1,5 @@
 import { defineAddon, type yuga as yugaType, type Addon } from "yugajs";
+import { opposite, roundingModes } from "../../shared/rounding-modes.js";
 import { duration } from "yugajs/addons/duration";
 import { locales } from "yugajs/addons/locales";
 import { takePacks } from "../../shared/packs.js";
@@ -452,23 +453,6 @@ interface Item {
   e: string;
 }
 
-const roundingModes = new Set([
-  "ceil",
-  "floor",
-  "expand",
-  "trunc",
-  "halfCeil",
-  "halfFloor",
-  "halfExpand",
-  "halfTrunc",
-  "halfEven",
-]);
-const opposite: Record<string, string> = {
-  ceil: "floor",
-  floor: "ceil",
-  halfCeil: "halfFloor",
-  halfFloor: "halfCeil",
-};
 // NOTE: perf, templates are parsed once and cached (the same as the core's, a full cache is
 // dropped), so are the number formatters.
 const parsed = new Map<string, Token[]>();
@@ -685,7 +669,7 @@ function format(
   // NOTE: The rounding of the size, Temporal's by sign (a negative duration's floor is the size's
   // ceil), the default (trunc) for an unknown one.
   const asked: string = o.roundingMode ?? "";
-  const named = roundingModes.has(asked) ? asked : "trunc";
+  const named = roundingModes.test(asked) ? asked : "trunc";
   const rounding = negative ? (opposite[named] ?? named) : named;
   // NOTE: Before trim, a template function may set it. A template that isn't a string is the
   // default one.
