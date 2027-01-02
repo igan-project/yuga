@@ -1,9 +1,10 @@
 import type { Yuga, yuga } from "./index.js";
+import { offsetString } from "./text.js";
 
 /**
  * NOTE: The purpose of these functions is to minimize the overall size of the library. They are not
- * part of the public API (not re-exported from the entry point). This module has no runtime
- * imports, so every other module can import it without a cycle.
+ * part of the public API (not re-exported from the entry point). Its one runtime import is
+ * `text.ts`, which imports nothing, so every other module can import it without a cycle.
  */
 
 /**
@@ -270,9 +271,7 @@ export const systemZoneId = (epoch?: number): string => {
 
   const minutes = Math.round(offsetWindowOf(epoch ?? Date.now(), "")[2] / 6e4) || 0;
 
-  return zoneIdOf(
-    `${minutes < 0 ? "-" : "+"}${String(Math.trunc(Math.abs(minutes) / 60)).padStart(2, "0")}:${String(Math.abs(minutes) % 60).padStart(2, "0")}`
-  );
+  return zoneIdOf(offsetString(minutes, ":"));
 };
 
 const readSystemZone = (): string => {
@@ -786,18 +785,9 @@ export class Cache {
   static fields(instance: yuga.Yuga): number[] {
     const cache = (<Writable>instance).$h;
 
-    return (cache !== undefined && #c in cache ? cache.#c : undefined) ?? Cache.fill(instance);
-  }
-
-  // NOTE: A `Proxy` of the cache (Vue) has no private fields, and an instance of an older copy of
-  // the library no cache: the fields are computed and not kept.
-  private static fill(instance: yuga.Yuga): number[] {
-    const cache = (<Writable>instance).$h;
-    const fields = fieldsAt(instance.$e, instance.$z);
-
-    if (#c in (cache || {})) cache.#c = fields;
-
-    return fields;
+    return cache !== undefined && #c in cache
+      ? (cache.#c ??= fieldsAt(instance.$e, instance.$z))
+      : fieldsAt(instance.$e, instance.$z);
   }
 }
 

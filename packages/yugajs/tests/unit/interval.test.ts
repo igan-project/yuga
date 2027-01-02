@@ -13,6 +13,7 @@ import { Yuga, yuga as core, type yuga as yugaType } from "@/index.js";
 import { interval } from "@/addons/interval/index.js";
 import { locales as localesAddon } from "@/addons/locales/index.js";
 import dateWriter from "@/shared/date-writer.js";
+import { rangeWriter } from "@/shared/range-writer.js";
 import { plain } from "@/addons/plain/index.js";
 import { rfc2822 } from "@/addons/rfc2822/index.js";
 import { lenientParse } from "@/addons/lenient-parse/index.js";
@@ -477,6 +478,15 @@ describe("Reading", () => {
     expect(between(-1691971200000, -1691971200000 + 5 * hour, "Europe/Dublin").count("hour")).toBe(
       6
     );
+  });
+
+  it("should count the hours of an interval in another calendar as in the ISO one", () => {
+    const calendars = typedFactory(core.with(interval, chronology));
+    const at = (epoch: number) =>
+      calendars.tz(epoch, "Pacific/Chatham").chronology("islamic-civil");
+
+    // NOTE: Temporal's wall hours with their offsets, a month of this calendar isn't an ISO one.
+    expect(calendars.interval(at(2856669300000), at(2866241700000)).count("hour")).toBe(2660);
   });
 
   it("should count the hours of an interval of 200 years in Chatham as the hours it lasts", () => {
@@ -4756,16 +4766,7 @@ describe.runIf(isNode && Number(globalThis.process?.versions?.["cldr"]) >= 48)(
             const asked = new Intl.DateTimeFormat(name, { ...choice, timeZone: "UTC" });
 
             for (const end of [evening, later]) {
-              const got = pack.write.range(
-                asked,
-                morning,
-                end,
-                patterns,
-                choice,
-                choice,
-                tag,
-                false
-              );
+              const got = rangeWriter!(asked, morning, end, patterns, choice, choice, tag, false);
 
               if (got !== asked.formatRange(morning, end))
                 wrong.push(`${tag} for ${region}: ${got}`);
@@ -4821,10 +4822,11 @@ describe.runIf(isNode)("a language's date pack for its regions", () => {
     for (const [language, load] of Object.entries(rangeLoaders)) {
       if (language.includes("-")) continue;
 
-      const { default: pack } = await load();
       // NOTE: A registry of its own for each language: at most 512 tags are built in one, and the
-      // other tests keep theirs.
+      // other tests keep theirs. The pack is loaded in it too, its writer is a variable of a module.
       vi.resetModules();
+
+      const { default: pack } = await load();
 
       const { yuga: fresh } = await import("@/index.js");
       const { locales: freshLocales } = await import("@/addons/locales/index.js");
@@ -5275,4 +5277,22 @@ describe("date pack day periods of a range", () => {
           }
       }
     );
+});
+
+describe("a date pack of a user's own", () => {
+  it("should write ranges with the `write` of the pack it starts from", async () => {
+    const { default: de } = await import("@/locale/date/de.js");
+    const own: yugaType.DatePack = {
+      kind: "date",
+      tag: "de",
+      write: de.write,
+      range: { ".M": "D bis D 7|~|~|~|~|~" },
+    };
+    const factory = typedFactory(core.with(localesAddon, interval));
+    const written = factory
+      .locale("de", [own])
+      .interval(Date.UTC(2024, 4, 15), Date.UTC(2024, 4, 17));
+
+    expect(written.formatRange()).toMatch(/ bis /);
+  });
 });
