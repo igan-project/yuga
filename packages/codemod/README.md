@@ -363,21 +363,31 @@ a month or day below 1 is invalid. Numbers known to fit are counted anew. Others
 
 **Read the list at the end first.** It has one line per place, under the reason:
 
-- **Converted:** objects and arrays written in a call that takes a date, or in a `const` of the same
-  file that isn't exported and is only read there.
-- **Listed:** every other value given as a date that isn't shown to be a text, a number, a `Date` or
-  a date of yugajs (a property such as `T.start`, what a function returns, a parameter without a
-  type, a destructured or loop variable, an import that holds something else), and, in a file with
-  0.5 code, each literal that looks like a date and wasn't converted.
-- Listed too are the calls that may now give another result without an error: text and JSON of dates
-  and intervals, `endOf()`, all-day rules, `exclude` and `until` days, dates that don't exist, and the
-  others of the upgrade page.
+- **Converted:** objects and arrays written in a call that takes a date, also as a branch of `?:`,
+  `??`, `||` or `&&`, or in a `const` of the same file that isn't exported and is only read there.
+- **Listed:** any other value given as a date that isn't shown to be a text, a number, a `Date` or a
+  date of yugajs, by what is written or by its declared type (what a function returns, a parameter
+  without a type, a loop variable, an import that isn't a `const`), and, in a file with 0.5 code,
+  each literal that looks like a date and wasn't converted. A branch is judged by itself.
+- **Listed last, one line per file:** a property of an unknown type, such as `row.createdAt` where
+  nothing says what `row` is. Most are texts or dates; check the ones that can be objects or arrays.
+- Listed too are the `"date"` unit of a value of unknown kind, and the calls that may now give another
+  result without an error: text and JSON of dates and intervals, `endOf()`, all-day rules, `exclude`
+  and `until` days, dates that don't exist, and the others of the upgrade page.
+
+It says nothing, although a value could be wrong, where:
+
+- a type lies: `[2024, 0, 1] as unknown as string`, an `any` given to a `Date`, `JSON.parse()` into a
+  `string`;
+- a value reaches a date through code it doesn't follow: `require("yugajs")`, a factory kept in an
+  object, or a file that imports no factory and no module of yours that makes one.
 
 It can't:
 
 - follow a value it doesn't know to be a date: a field call on one stays, and throws or doesn't
   type-check. The same for what a function or a factory method it doesn't follow returns
-  (`require("yugajs")`, a factory kept in an object, a date in a type of yours from another module);
+  (`require("yugajs")`, a factory kept in an object, a `yuga.Yuga` inside a type of yours from another
+  module);
 - rewrite `d?.month()` and other calls on a value that may be missing: they stay and throw;
 - check dates that may be invalid: TypeScript does;
 - find where a date's text is read by another program (a server, a database, a JSON schema), or
