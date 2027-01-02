@@ -277,7 +277,7 @@ const folderOf = (addon: string) => addon.replace(/[A-Z]/g, (c) => `-${c.toLower
 /**
  * The code of an app with core and `addons`, bundled from the build above.
  */
-const appOf = async (name: string, ...addons: string[]) => {
+const appOf = async (name: string, addons: string[], extra = "") => {
   const directory = join(output, "app");
 
   mkdirSync(directory, { recursive: true });
@@ -287,6 +287,7 @@ const appOf = async (name: string, ...addons: string[]) => {
       `import { yuga } from "yugajs";`,
       ...addons.map((addon) => `import { ${addon} } from "yugajs/addons/${folderOf(addon)}";`),
       `console.log(yuga.with(${addons.join()}));`,
+      extra,
     ].join("\n")
   );
 
@@ -301,8 +302,12 @@ const appOf = async (name: string, ...addons: string[]) => {
     plugins: [
       {
         name: "yugajs",
+        // NOTE: A locale pack is a file, not a folder with an `index.js`.
         resolveId: (id: string) =>
-          /^yugajs($|\/)/.test(id) ? join(output, id.slice("yugajs".length), "index.js") : null,
+          /^yugajs($|\/)/.test(id)
+            ? join(output, id.slice("yugajs".length), /\/locale\//.test(id) ? "" : "index.js") +
+              (/\/locale\//.test(id) ? ".js" : "")
+            : null,
       },
     ],
     platform: "neutral",
@@ -337,7 +342,19 @@ describe("Code for two addons", () => {
       mark: /%\s*1\)?\s*\*\s*365/,
     },
   ])("should only have the $pair in an app with both", async ({ app, other, mark }) => {
-    expect(await appOf(`${app}-alone`, app)).not.toMatch(mark);
-    expect(await appOf(`${app}-${other}`, app, other)).toMatch(mark);
+    expect(await appOf(`${app}-alone`, [app])).not.toMatch(mark);
+    expect(await appOf(`${app}-${other}`, [app, other])).toMatch(mark);
+  });
+});
+
+describe("A date pack's ranges", () => {
+  // NOTE: The same rule for a pack and an addon (`src/shared/range-writer.ts`).
+  it("should only be in an app with `interval`", async () => {
+    const pack = `import de from "yugajs/locale/date/de";\nconsole.log(de);`;
+    const mark = /h11\|h24/;
+
+    expect(await appOf("pack-alone", [], pack)).not.toMatch(mark);
+    expect(await appOf("pack-interval", ["interval"], pack)).toMatch(mark);
+    expect(await appOf("interval-pack-alone", ["interval"])).not.toMatch(mark);
   });
 });

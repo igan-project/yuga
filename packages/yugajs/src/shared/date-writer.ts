@@ -2,6 +2,7 @@ import type { yuga } from "yugajs";
 import { fields, names } from "./date-options.js";
 import { difference, keyOf, patternText, writePattern } from "./date-pattern.js";
 import { cached } from "./formatters.js";
+import { type RangeWriter, setRangeWriter } from "./range-writer.js";
 import { thinOf } from "./thin-space.js";
 
 const extension = /-u-.*/i;
@@ -164,15 +165,15 @@ const cldrTag = (
  * engine's whole text where the pack isn't made for the format's locale (`holds`), no `tag` for an
  * instance of the pack's own locale.
  */
-const range = (
-  format: Intl.DateTimeFormat,
-  start: number,
-  end: number,
-  patterns: yuga.RangeRules,
-  options: Intl.DateTimeFormatOptions | undefined,
-  used: Intl.DateTimeFormatOptions | undefined,
-  tag: string | undefined,
-  chronology: boolean
+const range: RangeWriter = (
+  format,
+  start,
+  end,
+  patterns,
+  options,
+  used,
+  tag,
+  chronology
 ): string => {
   // NOTE: perf, read once, `resolvedOptions` makes an object.
   const resolved = rangeResolved.get(format) ?? format.resolvedOptions();
@@ -439,6 +440,9 @@ const calendared = (
  * What writes a date pack's patterns. Every pack of `yugajs/locale/date/*` brings it (`write`), an
  * app without a pack has none of it.
  */
-const dateWriter: yuga.DateWriter = { range, date: calendared };
+// NOTE: Not a property of the writer, which every app with a pack has (see `range-writer.ts`).
+setRangeWriter(range);
+
+const dateWriter: yuga.DateWriter = { date: calendared };
 
 export default dateWriter;

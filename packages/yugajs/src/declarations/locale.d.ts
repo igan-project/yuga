@@ -145,25 +145,18 @@ declare module "yugajs" {
       range: RangeRules;
       date?: RangeRules;
       /**
-       * The code that writes the patterns, so only apps with a date pack have it.
+       * The code that writes the patterns, so only apps with a date pack have it. For yuga's own
+       * use.
        */
       write: DateWriter;
     }
 
     /**
-     * What writes a date pack's patterns (`range` for `formatRange`, `date` for `toLocaleString`).
+     * What writes a date pack's `toLocaleString` dates, for yuga's own use: a pack of your own
+     * takes the `write` of the pack it starts from. `formatRange`'s text is written by code the
+     * `interval` addon gets from the date pack's module.
      */
     export interface DateWriter {
-      range(
-        format: Intl.DateTimeFormat,
-        start: number,
-        end: number,
-        patterns: RangeRules,
-        options: Intl.DateTimeFormatOptions | undefined,
-        used: Intl.DateTimeFormatOptions | undefined,
-        tag: string | undefined,
-        chronology: boolean
-      ): string;
       date(
         date: Yuga,
         locales: Intl.LocalesArgument,

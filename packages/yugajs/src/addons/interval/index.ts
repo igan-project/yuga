@@ -10,6 +10,7 @@ import { takePacks } from "../../shared/packs.js";
 import { utcOffsetOf } from "../../shared/utc-offset.js";
 import { setPlainInterval } from "../../shared/plain-interval.js";
 import { setRuleIntervals } from "../../shared/rule-intervals.js";
+import { rangeWriter } from "../../shared/range-writer.js";
 import { installPlain } from "./plain.js";
 
 export type * from "./plain-types.js";
@@ -1326,8 +1327,9 @@ class Interval {
       // NOTE: A date pack's text, its patterns and what writes them; without one the engine's own.
       // Apple's marks and spaces are CLDR's either way.
       return cldrText(
-        locale?.write && locale.range
-          ? locale.write.range(
+        // NOTE: The writer is set by the module that gave the locale its `write`.
+        locale?.write && locale.range && rangeWriter
+          ? rangeWriter(
               format,
               start,
               end,
