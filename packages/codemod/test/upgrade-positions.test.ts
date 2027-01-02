@@ -260,3 +260,13 @@ test.each(["export const a = yuga(D);", "export const a = yuga(when);"])(
     expect(listed).toStrictEqual([]);
   }
 );
+
+test.each([
+  ['export const f = (x, unit: "month" | "day") => x.get(unit);', "numbers"],
+  ['export const f = (x) => x.set("month", 3);', "numbers"],
+  ["const o = { date: 3 };\nexport const a = d.add(o);", "date-key"],
+])("is listed: %s", (line, reason) => {
+  expect(pass(source("1", "", `d.year();\n${line}`)).listed.map((each) => each.reason)).toContain(
+    reason
+  );
+});

@@ -1086,6 +1086,27 @@ const once = (
     }
   }
 
+  // NOTE: A month or weekday read or set by a parameter of unknown type.
+  for (const path of paths(j.CallExpression) as Loose[]) {
+    const { callee, arguments: args } = path.node;
+    const name = isMember(callee) ? nameOf(callee.property) : undefined;
+    if (args.length !== (name === "get" ? 1 : name === "set" ? 2 : -1)) {
+      continue;
+    }
+    const receiver: Loose = bindingOf(path, nameOf(callee.object) ?? "");
+    const unit: Loose = bindingOf(path, nameOf(args[0]) ?? "");
+    const type = unit?.node.typeAnnotation;
+    const counted = /^(months?|M|days?|d)$/.test(textOf(args[0]) ?? "");
+    if (
+      receiver?.parent &&
+      /Function/.test(receiver.parent.node.type) &&
+      !receiver.node.typeAnnotation &&
+      (counted || (type && /["'](month|day)["']/.test(j(type).toSource())))
+    ) {
+      list(path, "numbers");
+    }
+  }
+
   // --- What only 0.5 of yugajs had -------------------------------------------------------------
 
   const property = (path: Loose, name: string): void => {
@@ -1216,6 +1237,9 @@ const once = (
     };
     if (isDate(path, object)) {
       renameUnit();
+      if (name === "add" || name === "subtract") {
+        renameKeys(path, first);
+      }
       if (args.length === 0 && Object.hasOwn(renamed, name)) {
         property(path, renamed[name]!);
         continue;
