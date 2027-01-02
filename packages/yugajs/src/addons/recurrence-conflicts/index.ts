@@ -94,9 +94,9 @@ declare module "yugajs" {
              * An entry that isn't a rule pairs with every other with `decided` `false`, as the
              * single form gives for an argument that isn't a rule. Not a list: no pairs.
              *
-             * Faster than calling `conflicts` on every pair: what a rule is calculated from is read
-             * once, and the pairs that are on other times of the day are decided without a search
-             * (a sweep of the times of the day finds the ones that meet).
+             * What a rule is calculated from is read once, and the pairs that are on other times of
+             * the day are decided without a search (a sweep of the times of the day finds the ones
+             * that meet).
              *
              * @example
              *   ```ts
