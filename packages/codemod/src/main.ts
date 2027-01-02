@@ -696,11 +696,15 @@ const moduleLines = ({ module, outcome, added, missing }: Written, dry: boolean)
  */
 const importedAddons = (sources: string[]): Set<string> =>
   new Set(
-    sources.flatMap((source) =>
-      [...source.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']yugajs\/addons["']/g)].flatMap(
+    sources.flatMap((source) => [
+      ...[...source.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']yugajs\/addons["']/g)].flatMap(
         (match) => match[1]!.split(",").map((name) => name.trim().split(/\s/)[0]!)
-      )
-    )
+      ),
+      // NOTE: An addon's own path, named as its export is.
+      ...[...source.matchAll(/from\s*["']yugajs\/addons\/([a-z0-9-]+)["']/g)].map((match) =>
+        match[1]!.replaceAll(/-(\w)/g, (_, letter: string) => letter.toUpperCase())
+      ),
+    ])
   );
 
 /**

@@ -95,7 +95,8 @@ describe("the fields of a date", () => {
     ['d.set("date", 3)', 'd.set("day", 3)'],
     ["d.set({ month: 1, date: 2 })", "d.set({ month: 2, day: 2 })"],
     ['d.startOf("date")', 'd.startOf("day")'],
-    ['d.isSame(d, "D")', 'd.isSame(d, "day")'],
+    ['d.isSame(d, "date")', 'd.isSame(d, "day")'],
+    ['d.diff(d, "dates")', 'd.diff(d, "day")'],
     ['d.add(1, "date")', 'd.add(1, "day")'],
     ['d.add(1, "day")', 'd.add(1, "day")'],
   ])("%s", (before, after) => {
@@ -112,8 +113,28 @@ describe("the fields of a date", () => {
     );
   });
 
-  test("a month 0 alone shows the file is 0.5 code", () => {
-    expect(run(`${header}export const a = yuga([2024, 0, 1]);\n`).output).toContain("[2024, 1, 1]");
+  test.each([
+    "export const a = yuga([2024, 0, 1]);",
+    'export const f = (d: Yuga) => [d.add(1, "D"), d.get("D"), d.format("D"), yuga([2024, 12, 1])];',
+    "export const f = (d: Yuga) => [d.startOf('d'), yuga({ year: 2024, month: 0 })];",
+    "export const f = (r: Failure) => [r.reason, r.value.or(1)];",
+  ])("what 0.6 takes too shows nothing: %s", (line) => {
+    expect(run(`${header}${line}\n`).output).toBeUndefined();
+  });
+
+  test("a format letter or a unit is not a sign, so a second run keeps the months", () => {
+    const { output } = run(
+      `${header}export const a = yuga([2024, 5, 1]);\nexport const b = a.format("D");\n`
+    );
+    expect(output).toBeUndefined();
+  });
+
+  test("numbers aren't counted where a second run would count them again", () => {
+    const line = "export const f = (d: Yuga) => {\n  d.M = 1;\n  return yuga([2024, 0, 1]);\n};\n";
+    const { output, todos, listed } = run(`${header}${line}`);
+    expect(output).toContain("[2024, 0, 1]");
+    expect(todos).toHaveLength(1);
+    expect(listed.map(({ reason }) => reason)).toContain("numbers");
   });
 
   test("the numbers of a file that shows nothing else of 0.5 are listed and left", () => {
@@ -199,6 +220,143 @@ export const Header = ({ start }: Props) => {
     expect(output).toContain('first.set("day", 1).add(i + 1 - 1, "day")');
     expect(output).toContain("title={String(first.month)}");
     expect(output).toContain("{first.year}");
+  });
+});
+
+const upgraded = (line: string): Upgraded =>
+  run(`${header}export const f = (d: Yuga, m: number) => [d.year(), ${line}];\n`);
+
+describe("months and days of objects and arrays", () => {
+  test.each([
+    "yuga([d.year(), d.month(), d.date()])",
+    "yuga({ year: d.year(), month: d.month(), date: d.date() })",
+    "yuga([2024, 0, 31])",
+    "yuga([d.year(), 11, 31])",
+    "yuga({ year: m, month: 1, date: 28 })",
+  ])("in range: %s", (line) => {
+    expect(upgraded(line).todos).toStrictEqual([]);
+  });
+
+  test.each([
+    "yuga({ year: d.year(), month: d.month() + 1, date: 1 })",
+    "yuga([d.year(), d.month(), 0])",
+    "yuga({ year: 2024, month: 2, date: 0 })",
+    "yuga([2024, -1, 1])",
+    "yuga([2024, 12, 1])",
+    "yuga([2024, m])",
+    "yuga({ year: 2024, month: 1, date: 30 })",
+    "yuga([d.year() + 1, d.month(), d.date()])",
+    "d.isSame({ month: m })",
+  ])("past the end or below 1 gets a TODO: %s", (line) => {
+    expect(upgraded(line).todos.length).toBeGreaterThan(0);
+  });
+
+  test("the options and methods of intervals and rules", () => {
+    const { output } = run(code`
+import { yuga as base } from "yugajs";
+import { businessDays, interval, recurrence } from "yugajs/addons";
+const yuga = base.with(interval, recurrence, [businessDays, { holidays: [[2024, 0, 1]] }]);
+export const a = yuga.interval({ year: 2024, month: 5, date: 1 }, [2024, 6, 1]);
+export const b = yuga.interval({ start: [2024, 5, 1], end: [2024, 6, 1] });
+export const c = [a.contains([2024, 5, 2]), a.splitAt([2024, 5, 3], { month: 5, day: 4 })];
+export const rule = yuga.recurrence({
+  frequency: "daily",
+  start: { year: 2024, month: 5, date: 1 },
+  until: [2024, 6, 1],
+  exclude: [[2024, 5, 2]],
+  dates: [{ year: 2024, month: 8, day: 1 }],
+});
+export const d = [rule.contains([2024, 5, 3]), rule.between([2024, 5, 1], [2024, 5, 9])];
+`);
+    expect(output).toContain("holidays: [[2024, 1, 1]]");
+    expect(output).toContain("yuga.interval({ year: 2024, month: 6, day: 1 }, [2024, 7, 1])");
+    expect(output).toContain("{ start: [2024, 6, 1], end: [2024, 7, 1] }");
+    expect(output).toContain("a.contains([2024, 6, 2])");
+    expect(output).toContain("a.splitAt([2024, 6, 3], { month: 6, day: 4 })");
+    expect(output).toContain("start: { year: 2024, month: 6, day: 1 }");
+    expect(output).toContain("until: [2024, 7, 1]");
+    expect(output).toContain("exclude: [[2024, 6, 2]]");
+    expect(output).toContain("dates: [{ year: 2024, month: 9, day: 1 }]");
+    expect(output).toContain("rule.between([2024, 6, 1], [2024, 6, 9])");
+  });
+
+  test("a value that may be an object is listed, without a comment", () => {
+    const { todos, listed } = run(
+      `import { yuga as base } from "yugajs";\nimport { inputs } from "yugajs/addons/inputs";\nconst yuga = base.with(inputs);\nexport const f = (x) => [yuga(x), yuga().date()];\n`,
+      "file.ts",
+      ["inputs"]
+    );
+    expect(todos).toStrictEqual([]);
+    expect(listed.map(({ reason }) => reason)).toContain("input-unknown");
+  });
+});
+
+describe("what else only 0.5 had", () => {
+  test("the ISO week of d.w", () => {
+    expect(body("use(d.w, d.M! * 2, d.d! + 1);")).toBe(
+      "use(d.weekOfYear, (d.month - 1) * 2, d.dayOfWeek % 7 + 1);"
+    );
+  });
+
+  test.each(["yuga.Yuga", "Yuga.Valid", "yuga.Yuga.Valid"])("a date typed %s", (type) => {
+    const { output } = run(
+      `import type { yuga, Yuga } from "yugajs";\nexport const f = (d: ${type}) => d.month() + d.date();\n`
+    );
+    expect(output).toContain("=> d.month - 1 + d.day;");
+  });
+
+  test("date keys of add and durations", () => {
+    expect(body("use(d.add({ date: 2 }), d.subtract({ dates: 1 }));")).toBe(
+      "use(d.add({ day: 2 }), d.subtract({ days: 1 }));"
+    );
+    const { output } = run(
+      `${header}export const s = yuga.duration({ date: 2 });\nexport const t = s.add(1, "date");\n`
+    );
+    expect(output).toContain("yuga.duration({ day: 2 })");
+    expect(output).toContain('s.add(1, "day")');
+  });
+
+  test("packs of a re-export and an import()", () => {
+    const { output } = run(
+      'export { default } from "yugajs/locale/range/de";\nexport const load = () => import("yugajs/locale/range/fr");\n'
+    );
+    expect(output).toContain('"yugajs/locale/date/de"');
+    expect(output).toContain('import("yugajs/locale/date/fr")');
+  });
+
+  test("length() by a unit, of a property of a class", () => {
+    const { output } = run(code`
+import { yuga as base } from "yugajs";
+import { interval } from "yugajs/addons";
+const yuga = base.with(interval);
+const span = yuga.interval(yuga(), yuga());
+export const a = span.length("date");
+export class C {
+  span = span;
+  get n() {
+    return this.span.length("day");
+  }
+}
+`);
+    expect(output).toContain('span.end.diff(span.start, "day")');
+    expect(output).toContain('this.span.end.diff(this.span.start, "day")');
+  });
+
+  test("toLocaleString() with options in a const or of unknown kind", () => {
+    const source = `import { yuga as base } from "yugajs";\nimport { duration } from "yugajs/addons";\nconst yuga = base.with(duration);\nconst span = yuga.duration(1);\n`;
+    const line = 'const opts = { style: "long" } as const;\nuse(span.toLocaleString(opts));\n';
+    expect(run(`${source}${line}`, "file.ts", ["durationFormat"]).output).toContain(
+      "span.toLocaleString(undefined, opts)"
+    );
+    const other = "export const f = (o: Options) => span.toLocaleString(o);\n";
+    expect(reasonsOf(`${source}${other}`, ["durationFormat"])).toStrictEqual(["duration-options"]);
+  });
+
+  test("workingDays of other objects are left", () => {
+    const { output } = run(
+      `${header}export const f = (d: Yuga) => [d.date(), { workingDays: [0, 1] }];\n`
+    );
+    expect(output).toContain("workingDays: [0, 1]");
   });
 });
 
@@ -341,6 +499,22 @@ export const needs = shifts.dependencies;
     expect(output).toContain("yuga: factory");
     expect(output).toContain("patch(factory);");
     expect(output).not.toContain("requires");
+  });
+
+  test("parameter annotations are kept", () => {
+    const { output } = run(
+      'import { defineAddon } from "yugajs";\nexport const a = defineAddon((config: Options) => use(config));\n'
+    );
+    expect(output?.replaceAll(/\s+/g, " ")).toContain(
+      "install( { config }: { config: Options; } )"
+    );
+  });
+
+  test("the id of the variable when the type argument names several", () => {
+    const { output } = run(
+      'import { defineAddon } from "yugajs";\nexport const own = defineAddon<undefined, "diff" | "shifts">((c) => {});\n'
+    );
+    expect(output).toContain('id: "own",');
   });
 
   test.each([

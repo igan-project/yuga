@@ -36,6 +36,9 @@ export const reasons = {
   "format-list": "of a list of formats, the one that reads the whole text now wins",
   "no-such-date": "a date that doesn't exist is now invalid, not rolled over",
   addon: "defineAddon() wasn't converted to the object form: convert it by hand",
+  "input-unknown": "if an object or array is given here as a date, count its month from 1",
+  "duration-options":
+    "a duration's toLocaleString(options) takes the locale first: pass undefined before the options",
 } as const;
 
 export type Reason = keyof typeof reasons;
@@ -72,6 +75,11 @@ const isMember = (node: Loose): boolean =>
   node?.type === "MemberExpression" || node?.type === "OptionalMemberExpression";
 const isCall = (node: Loose): boolean =>
   node?.type === "CallExpression" || node?.type === "OptionalCallExpression";
+// NOTE: An expression that can be written twice: no call.
+const isStable = (node: Loose): boolean =>
+  node.type === "Identifier" ||
+  node.type === "ThisExpression" ||
+  (isMember(node) && !node.computed && isStable(node.object));
 const isProperty = (node: Loose): boolean =>
   node?.type === "ObjectProperty" || node?.type === "Property";
 const keyOf = (property: Loose): string | undefined =>
@@ -92,7 +100,42 @@ const noSuchDate = (text: string | undefined): boolean => {
 };
 
 const librarySource = /^yugajs($|\/)/;
-const dateUnit = /^(D|[Dd][Aa][Tt][Ee][Ss]?)$/;
+// NOTE: Gone in 0.6, which has "D" and "day".
+const dateUnit = /^dates?$/i;
+// NOTE: Where the methods of a date, a duration and an interval take a unit.
+const unitAt: Readonly<Record<string, number>> = {
+  startOf: 0,
+  endOf: 0,
+  get: 0,
+  set: 0,
+  as: 0,
+  length: 0,
+  add: 1,
+  subtract: 1,
+  diff: 1,
+  isSame: 1,
+  isBefore: 1,
+  isAfter: 1,
+  isSameOrBefore: 1,
+  isSameOrAfter: 1,
+  contains: 1,
+  isBetween: 2,
+};
+// NOTE: The methods that take dates, beside the comparisons `fields.ts` knows.
+const dateArguments: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  date: { calendar: 1, preciseDiff: 1, businessDiff: 1 },
+  interval: { contains: 1, isBefore: 1, isAfter: 1, withStart: 1, withEnd: 1, splitAt: Infinity },
+  recurrence: {
+    between: 2,
+    move: 2,
+    next: 1,
+    previous: 1,
+    contains: 1,
+    cancel: 1,
+    iterate: 1,
+    duration: 1,
+  },
+};
 const dateOnly = /^\s*\d{4}-?\d{2}-?\d{2}\s*$/;
 
 // NOTE: The methods of a factory that give a factory.
@@ -230,7 +273,8 @@ const count = (text: string, call: RegExp): number => text.match(call)?.length ?
 const bodies = /^(Program|BlockStatement|TSModuleBlock|StaticBlock|SwitchCase)$/;
 
 /**
- * Upgrades one file from yugajs 0.5 to 0.6.
+ * Upgrades one file from yugajs 0.5 to 0.6. A second run changes nothing: where it would, the
+ * numbers are listed and left, marked with a TODO.
  *
  * @param passes - Which exports of local modules are yugajs's, from {@link localModules}.
  * @param addons - The addons the run's files import from yugajs.
@@ -241,9 +285,27 @@ export const upgrade = (
   passes: ReturnType<typeof localModules>,
   addons: ReadonlySet<string> = new Set()
 ): Upgraded => {
+  const result = once(file, api, passes, addons, false);
+  // NOTE: A number doesn't say whether it was counted anew: what a second run reads must.
+  const again =
+    result.output !== undefined &&
+    once({ path: file.path, source: result.output }, api, passes, addons, false).output;
+  return again ? once(file, api, passes, addons, true) : result;
+};
+
+/**
+ * One pass of {@link upgrade}, with `leave` the numbers aren't counted anew.
+ */
+const once = (
+  file: { path: string; source: string },
+  api: Pick<API, "jscodeshift">,
+  passes: ReturnType<typeof localModules>,
+  addons: ReadonlySet<string>,
+  leave: boolean
+): Upgraded => {
   const result: Upgraded = { output: undefined, listed: [], todos: [], needs: new Set() };
   // NOTE: Cheap exit: what imports nothing has no factory.
-  if (!file.source.includes("import")) {
+  if (!file.source.includes("import") && !file.source.includes("yugajs/locale/range")) {
     return result;
   }
   const j: JSCodeshift = /\.[cm]?ts$/.test(file.path)
@@ -271,7 +333,8 @@ export const upgrade = (
   };
   // NOTE: The names imported from yugajs, by what they are imported as.
   const fromYugajs = new Map<string, string>();
-  let uses = false;
+  // NOTE: A re-export or an `import()` of a pack has no import declaration.
+  let uses = /["']yugajs\/locale\/range\//.test(file.source);
   for (const { node } of paths(j.ImportDeclaration) as Loose[]) {
     const source = String(node.source.value);
     uses ||= librarySource.test(source);
@@ -325,6 +388,41 @@ export const upgrade = (
           bind(name, scope);
           grew = true;
         }
+      }
+    }
+  }
+
+  // NOTE: Syntax only 0.5 has.
+  let removed = false;
+
+  // --- Imports and types -----------------------------------------------------------------------
+
+  for (const path of paths(j.Node) as Loose[]) {
+    const { node } = path;
+    if (node.type.endsWith("Literal") && typeof node.value === "string") {
+      if (/^yugajs\/locale\/range(\/|$)/.test(node.value)) {
+        node.value = node.value.replace("/locale/range", "/locale/date");
+        // NOTE: Printed anew, the parser keeps the old text.
+        path.replace(j.stringLiteral(node.value));
+        change();
+        removed = true;
+      }
+    } else if (node.type === "TSQualifiedName") {
+      let head = node.left;
+      while (head.type === "TSQualifiedName") {
+        head = head.left;
+      }
+      const imported = fromYugajs.get(head.name);
+      const right = node.right.name;
+      const last = node.left.right?.name ?? fromYugajs.get(node.left.name);
+      if (imported === "yuga" && right === "RangePack") {
+        node.right = j.identifier("DatePack");
+        change();
+        removed = true;
+      } else if (right === "Valid" && /^(Yuga|Duration|Interval|Recurrence)$/.test(last ?? "")) {
+        path.replace(node.left);
+        change();
+        removed = true;
       }
     }
   }
@@ -425,6 +523,21 @@ export const upgrade = (
         ? kindOf(path, node.callee.object, seen)
         : undefined;
     }
+    // NOTE: A property of the class: `this.span`.
+    if (isMember(node) && node.object.type === "ThisExpression" && !node.computed) {
+      let up: Loose = path;
+      while (up && up.node.type !== "ClassBody") {
+        up = up.parent;
+      }
+      const member = up?.node.body.find(
+        (each: Loose) => nameOf(each.key) === nameOf(node.property)
+      );
+      const type = member?.typeAnnotation?.typeAnnotation?.typeName;
+      if (type !== undefined) {
+        return typeKinds[(type.right ?? type).name];
+      }
+      return member?.value ? kindOf(up, member.value, seen) : undefined;
+    }
     if (node.type !== "Identifier") {
       return undefined;
     }
@@ -443,12 +556,89 @@ export const upgrade = (
       : undefined;
   };
 
+  // --- What else takes dates ---------------------------------------------------------------------
+
+  // NOTE: The values read as dates by a call, beyond `yuga()` and the comparisons of dates.
+  const otherInputs = (path: Loose, unsure?: () => void): Loose[] => {
+    const { callee } = path.node;
+    const args: Loose[] = path.node.arguments;
+    if (!isMember(callee) || callee.computed) {
+      return [];
+    }
+    const name = nameOf(callee.property) ?? "";
+    const found: Loose[] = [];
+    // NOTE: A const of the file that is an object or an array.
+    const written = (node: Loose): Loose => {
+      const init =
+        node?.type === "Identifier" ? bindingOf(path, node.name)?.parent?.node.init : node;
+      return /^(Object|Array)Expression$/.test(init?.type ?? "") ? init : undefined;
+    };
+    const entriesOf = (node: Loose, keys: RegExp): boolean => {
+      const object = written(node);
+      const entries = (object?.type === "ObjectExpression" ? object.properties : []).filter(
+        (each: Loose) => keys.test(keyOf(each) ?? "")
+      );
+      for (const entry of entries) {
+        const key = keyOf(entry)!;
+        if (key === "dates" || key === "exclude" || key === "holidays") {
+          if (entry.value.type === "ArrayExpression") {
+            for (const each of entry.value.elements) {
+              if (each && !entriesOf(each, /^(start|end|from|to)$/)) {
+                found.push(each);
+              }
+            }
+          } else if (
+            written(entry.value)?.elements.some((each: Loose) =>
+              /^(Object|Array)Expression$/.test(each?.type ?? "")
+            )
+          ) {
+            unsure?.();
+          }
+        } else {
+          found.push(entry.value);
+        }
+      }
+      return entries.length > 0;
+    };
+    const options = /^(start|until|dates|exclude)$/;
+    if (isFactory(path, nameOf(callee.object) ?? "")) {
+      if (name === "interval") {
+        if (args.length > 1 || !entriesOf(args[0], /^(start|end)$/)) {
+          found.push(...args.slice(0, 2));
+        }
+      } else if (name === "recurrence") {
+        entriesOf(args[0], options);
+      } else if (/^(max|min)$/.test(name) && args[0]?.type === "ArrayExpression") {
+        found.push(...args[0].elements.filter((each: Loose) => each?.type === "ArrayExpression"));
+      }
+    }
+    if (name === "with" || name === "define") {
+      for (const arg of args) {
+        for (const each of arg.type === "ArrayExpression" ? arg.elements : [arg]) {
+          entriesOf(each, /^holidays$/);
+        }
+      }
+    }
+    const kind = isDate(path, callee.object) ? "date" : kindOf(path, callee.object);
+    if (kind === "recurrence" && name === "with") {
+      entriesOf(args[0], options);
+    }
+    const counts = dateArguments[kind ?? ""];
+    if (counts && Object.hasOwn(counts, name)) {
+      found.push(...args.slice(0, counts[name]));
+    }
+    return found.filter(Boolean);
+  };
+
   // --- Is this 0.5 code? -----------------------------------------------------------------------
 
   // NOTE: A month or weekday number means something else in 0.6, and a number doesn't say which it
-  // is. They are rewritten only in a file with code that only 0.5 has and none that only 0.6 has,
-  // so a second run and a file written for 0.6 keep their numbers.
-  let old = false;
+  // is. They are rewritten only in a file with syntax that only 0.5 has and none that only 0.6 has,
+  // so a file written for 0.6 keeps its numbers. A value both versions take, such as month 0 or the
+  // unit "D", shows nothing.
+  let old =
+    removed ||
+    defines.some(({ node }) => node.arguments[0] && node.arguments[0].type !== "ObjectExpression");
   let current = false;
   let numbers = false;
   const inputs = (path: Loose): Loose[] => {
@@ -464,7 +654,16 @@ export const upgrade = (
       nameOf(callee.property) === "set" &&
       args.length === 1 &&
       isDate(path, callee.object);
-    return factory || set ? [args[0]] : [];
+    const adds =
+      isMember(callee) &&
+      /^(add|subtract)$/.test(nameOf(callee.property) ?? "") &&
+      (isDate(path, callee.object) || kindOf(path, callee.object) === "duration");
+    const duration =
+      isMember(callee) &&
+      nameOf(callee.property) === "duration" &&
+      isFactory(path, nameOf(callee.object) ?? "");
+    const first = factory || set || adds || duration ? [args[0]] : [];
+    return [...first, ...otherInputs(path)];
   };
   const oldGetters =
     /^(year|month|date|day|hour|minute|second|millisecond|quarter|daysInMonth|dayOfYear|week|isoWeek|weekYear|isoWeekYear|weekday|isoWeekday|isoWeeksInYear|businessDaysIntoMonth|monthCode|microsecond|nanosecond)$/;
@@ -480,10 +679,14 @@ export const upgrade = (
       const name = nameOf(node.property) ?? "";
       const called = isCall(path.parent.node) && path.parent.node.callee === node;
       if (called) {
-        current ||= name === "or";
-      } else if (name === "reason" || (newFields.test(name) && isDate(path, node.object))) {
+        current ||=
+          name === "or" && (isDate(path, node.object) || kindOf(path, node.object) !== undefined);
+      } else if (
+        (newFields.test(name) && isDate(path, node.object)) ||
+        (name === "reason" && (isDate(path, node.object) || kindOf(path, node.object)))
+      ) {
         current = true;
-      } else if (/^(y|M|D|h|m|s|ms|d|q)$/.test(name) && isDate(path, node.object)) {
+      } else if (/^(y|M|D|h|m|s|ms|d|q|w)$/.test(name) && isDate(path, node.object)) {
         old = true;
       }
       continue;
@@ -500,14 +703,9 @@ export const upgrade = (
     for (const input of inputs(path)) {
       if (input?.type === "ArrayExpression") {
         numbers = true;
-        old ||= numberOf(input.elements[1]) === 0;
       } else if (input?.type === "ObjectExpression") {
         numbers = true;
-        old ||= input.properties.some(
-          (each: Loose) =>
-            /^(date|dates)$/.test(keyOf(each) ?? "") ||
-            (/^(month|months|M)$/.test(keyOf(each) ?? "") && numberOf(each.value) === 0)
-        );
+        old ||= input.properties.some((each: Loose) => /^dates?$/.test(keyOf(each) ?? ""));
       }
     }
     if (!isMember(callee) || callee.computed) {
@@ -515,22 +713,25 @@ export const upgrade = (
     }
     const name = nameOf(callee.property) ?? "";
     const { object } = callee;
+    const unit = Object.hasOwn(unitAt, name) ? textOf(args[unitAt[name]!]) : undefined;
+    const removedUnit = dateUnit.test(unit ?? "");
     if (isDate(path, object)) {
       old ||=
         oldGetters.test(name) ||
         (args.length === 0 && /^(tz|chronology|locale|utcOffset)$/.test(name)) ||
-        args.some((each: Loose) => dateUnit.test(textOf(each) ?? ""));
+        removedUnit;
       numbers ||= (name === "get" || name === "set") && args.length > 0;
     } else {
       const kind = kindOf(path, object);
       old ||=
-        args.length === 0 &&
-        ((kind === "duration" && (plurals.test(name) || name === "locale")) ||
-          (kind === "recurrence" && (name === "count" || name === "locale")) ||
-          (kind === "interval" && /^(length|duration|tz|locale)$/.test(name)));
+        (kind !== undefined && removedUnit) ||
+        (args.length === 0 &&
+          ((kind === "duration" && (plurals.test(name) || name === "locale")) ||
+            (kind === "recurrence" && (name === "count" || name === "locale")) ||
+            (kind === "interval" && /^(length|duration|tz|locale)$/.test(name))));
     }
   }
-  const keep = !old || current;
+  const keep = leave || !old || current;
 
   // --- Fields ----------------------------------------------------------------------------------
 
@@ -565,7 +766,21 @@ export const upgrade = (
     ofYugajs: new Set(),
     bare: false,
     change,
-    upgrade: { keep: keep ? (path) => list(path, "numbers") : undefined },
+    upgrade: {
+      keep: keep
+        ? (path) => {
+            list(path, "numbers");
+            // NOTE: The comment keeps a second run from counting them.
+            if (leave) {
+              todo(
+                path,
+                "the month and weekday numbers of this file weren't counted anew: count its months from 1, Sunday is 7."
+              );
+            }
+          }
+        : undefined,
+      inputs: (path) => otherInputs(path, () => list(path, "input-unknown")),
+    },
     flag: (path, code, message) => {
       // NOTE: A field read without a call is 0.6's own.
       if (code === "field-unknown" || code === "field-reference") {
@@ -578,6 +793,11 @@ export const upgrade = (
         code === "field-optional" ||
         (code === "field-set" && !message.includes("clamps"));
       if (loud && (keep || !numbers)) {
+        return;
+      }
+      // NOTE: Most values of an unknown kind are no object: listed, with no comment at each.
+      if (code === "field-input") {
+        list(path, "input-unknown");
         return;
       }
       todo(
@@ -621,6 +841,41 @@ export const upgrade = (
     return isDate(path, node) || kindOf(path, node) === "interval";
   };
 
+  // NOTE: 0.5 read the `date` and `dates` of a duration's object as days.
+  const renameKeys = (object: Loose): void => {
+    for (const each of object?.type === "ObjectExpression" ? object.properties : []) {
+      const key = keyOf(each);
+      if (key !== undefined && dateUnit.test(key)) {
+        each.key = j.identifier(key.endsWith("s") ? "days" : "day");
+        each.shorthand = false;
+        change();
+      }
+    }
+  };
+
+  // NOTE: Whether the only argument of toLocaleString() is a locale or options.
+  const localeArgument = (path: Loose, node: Loose): "locale" | "options" | "unknown" => {
+    let value = node;
+    if (value.type === "Identifier") {
+      const binding: Loose = bindingOf(path, value.name);
+      const type = binding?.node.typeAnnotation?.typeAnnotation;
+      if (type?.type === "TSStringKeyword" || type?.type === "TSArrayType") {
+        return "locale";
+      }
+      const declarator = binding?.parent?.node;
+      value = declarator?.type === "VariableDeclarator" ? declarator.init : undefined;
+    }
+    while (/^TS(As|Satisfies)Expression$/.test(value?.type ?? "")) {
+      value = value.expression;
+    }
+    if (value?.type === "ObjectExpression") {
+      return "options";
+    }
+    return value && (textOf(value) !== undefined || value.type === "ArrayExpression")
+      ? "locale"
+      : "unknown";
+  };
+
   for (const path of (paths(j.CallExpression) as Loose[]).toReversed()) {
     const { callee } = path.node;
     const args: Loose[] = path.node.arguments;
@@ -657,6 +912,9 @@ export const upgrade = (
       list(path, "text");
     }
     if (isFactory(path, nameOf(object) ?? "")) {
+      if (name === "duration") {
+        renameKeys(first);
+      }
       if (name === "parseFormat") {
         list(path, "parse-format");
       } else if (name === "interval" && first && textOf(first) !== undefined) {
@@ -664,7 +922,17 @@ export const upgrade = (
       }
       continue;
     }
+    const renameUnit = (): void => {
+      if (/^(add|subtract|diff|length|as|contains)$/.test(name)) {
+        const at = unitAt[name]!;
+        if (dateUnit.test(textOf(args[at]) ?? "")) {
+          args[at] = j.stringLiteral("day");
+          change();
+        }
+      }
+    };
     if (isDate(path, object)) {
+      renameUnit();
       if (args.length === 0 && Object.hasOwn(renamed, name)) {
         property(path, renamed[name]!);
         continue;
@@ -676,10 +944,6 @@ export const upgrade = (
         addons.has("inputs")
       ) {
         list(path, "object-add");
-      }
-      if (/^(add|subtract|diff)$/.test(name) && dateUnit.test(textOf(args[1]) ?? "")) {
-        args[1] = j.stringLiteral("day");
-        change();
       }
       if (name === "toString" || name === "toJSON") {
         list(path, "text");
@@ -701,41 +965,44 @@ export const upgrade = (
       continue;
     }
     if (isDuration(path, object) || kindOf(path, object) === "duration") {
+      renameUnit();
+      if (name === "add" || name === "subtract") {
+        renameKeys(first);
+      }
       if (name === "toLocaleString") {
         if (args.length === 0 && !addons.has("durationFormat")) {
           list(path, "duration-text");
-        } else if (args.length === 1 && first.type === "ObjectExpression") {
-          args.unshift(j.identifier("undefined"));
-          change();
-        } else if (
-          args.length === 1 &&
-          first.type === "Identifier" &&
-          values.only(path, first.name)?.node?.type === "ObjectExpression"
-        ) {
-          args.unshift(j.identifier("undefined"));
-          change();
+        } else if (args.length === 1) {
+          const kind = localeArgument(path, first);
+          if (kind === "options") {
+            args.unshift(j.identifier("undefined"));
+            change();
+          } else if (kind === "unknown") {
+            list(path, "duration-options");
+          }
         }
       }
       continue;
     }
     const kind = kindOf(path, object);
     if (kind === "interval") {
+      renameUnit();
       if (name === "toString" || name === "toJSON") {
         list(path, "text");
       } else if (args.length === 0 && (name === "length" || name === "duration")) {
         property(path, name);
       } else if (args.length === 0 && (name === "tz" || name === "locale")) {
         property(path, name === "tz" ? "timeZoneId" : "localeName");
-      } else if (
-        name === "length" &&
-        args.length === 1 &&
-        /^(Identifier|ThisExpression)$/.test(object.type)
-      ) {
+      } else if (name === "length" && args.length === 1) {
+        if (!isStable(object)) {
+          todo(path, "length(unit) is end.diff(start, unit) in 0.6: rewrite this call.");
+          continue;
+        }
         const end = j.memberExpression(object, j.identifier("end"));
         const start = j.memberExpression(object, j.identifier("start"));
         const next = j.callExpression(j.memberExpression(end, j.identifier("diff")), [
           start,
-          first,
+          args[0],
         ]);
         next.comments = path.node.comments;
         path.replace(next);
@@ -771,6 +1038,8 @@ export const upgrade = (
     ms: "millisecond",
     d: "dayOfWeek",
     q: "quarter",
+    // NOTE: The ISO week, of the weeks addon.
+    w: "weekOfYear",
   };
   for (const path of paths(j.MemberExpression) as Loose[]) {
     const { node, parent } = path;
@@ -785,12 +1054,54 @@ export const upgrade = (
     }
     node.property = j.identifier(short[name]!);
     change();
-    if (name === "M") {
-      path.replace(j.binaryExpression("-", node, j.numericLiteral(1)));
-    } else if (name === "d") {
-      path.replace(j.binaryExpression("%", node, j.numericLiteral(7)));
+    if (name === "M" || name === "d") {
+      // NOTE: `d.M!` would be `d.month - 1!`, and what is read is never missing.
+      let at: Loose = path;
+      while (at.parent.node.type === "TSNonNullExpression") {
+        at = at.parent;
+      }
+      at.replace(
+        j.binaryExpression(name === "M" ? "-" : "%", node, j.numericLiteral(name === "M" ? 1 : 7))
+      );
     }
   }
+
+  // Whether the object at `path` is the config of a yugajs addon: `[businessDays, { ... }]`, an
+  // argument of `with()` of a factory, or typed as one.
+  const isConfig = (path: Loose): boolean => {
+    let value: Loose = path;
+    while (/^TS(As|Satisfies)Expression$/.test(value.parent.node.type)) {
+      if (/BusinessDaysConfig/.test(j(value.parent.node.typeAnnotation).toSource())) {
+        return true;
+      }
+      value = value.parent;
+    }
+    const parent: Loose = value.parent.node;
+    if (parent.type === "ArrayExpression") {
+      return fromYugajs.has(nameOf(parent.elements[0]) ?? "");
+    }
+    if (isCall(parent)) {
+      return (
+        isMember(parent.callee) &&
+        nameOf(parent.callee.property) === "with" &&
+        isFactory(value, chainRoot(parent.callee.object) ?? "")
+      );
+    }
+    if (parent.type !== "VariableDeclarator") {
+      return false;
+    }
+    const { id } = parent;
+    if (/BusinessDaysConfig/.test(id.typeAnnotation ? j(id.typeAnnotation).toSource() : "")) {
+      return true;
+    }
+    return root
+      .find(j.Identifier, { name: id.name })
+      .paths()
+      .some(
+        (other: Loose) =>
+          other.node !== id && other.parent.node.type === "ArrayExpression" && isConfig(other)
+      );
+  };
 
   // --- Options ---------------------------------------------------------------------------------
 
@@ -801,7 +1112,7 @@ export const upgrade = (
     }
     const key = keyOf(node);
     // NOTE: Sunday is 7, there is no weekday 0 in 0.6, so a 0 can only be 0.5's.
-    if (key === "workingDays" && node.value.type === "ArrayExpression") {
+    if (key === "workingDays" && node.value.type === "ArrayExpression" && isConfig(path.parent)) {
       node.value.elements.forEach((each: Loose, index: number) => {
         if (numberOf(each) === 0) {
           node.value.elements[index] = j.numericLiteral(7);
@@ -837,35 +1148,6 @@ export const upgrade = (
     }
   }
 
-  // --- Imports and types -----------------------------------------------------------------------
-
-  for (const path of paths(j.Node) as Loose[]) {
-    const { node } = path;
-    if (node.type.endsWith("Literal") && typeof node.value === "string") {
-      if (/^yugajs\/locale\/range(\/|$)/.test(node.value)) {
-        node.value = node.value.replace("/locale/range", "/locale/date");
-        // NOTE: Printed anew, the parser keeps the old text.
-        path.replace(j.stringLiteral(node.value));
-        change();
-      }
-    } else if (node.type === "TSQualifiedName") {
-      let head = node.left;
-      while (head.type === "TSQualifiedName") {
-        head = head.left;
-      }
-      const imported = fromYugajs.get(head.name);
-      const right = node.right.name;
-      const last = node.left.right?.name ?? fromYugajs.get(node.left.name);
-      if (imported === "yuga" && right === "RangePack") {
-        node.right = j.identifier("DatePack");
-        change();
-      } else if (right === "Valid" && /^(Yuga|Duration|Interval|Recurrence)$/.test(last ?? "")) {
-        path.replace(node.left);
-        change();
-      }
-    }
-  }
-
   // --- defineAddon -----------------------------------------------------------------------------
 
   const addonNames = new Set<string>();
@@ -884,10 +1166,12 @@ export const upgrade = (
       continue;
     }
     const types = (call.typeParameters ?? call.typeArguments)?.params[1];
-    const named = (types?.type === "TSUnionType" ? types.types : [types]).find(
-      (each: Loose) => typeof each?.literal?.value === "string"
-    );
-    const id: string | undefined = named?.literal.value ?? variable;
+    // NOTE: The union names the required addons too.
+    const required = new Set((requires?.elements ?? []).map(nameOf));
+    const own: string[] = (types?.type === "TSUnionType" ? types.types : [types])
+      .map((each: Loose) => each?.literal?.value)
+      .filter((each: Loose) => typeof each === "string" && !required.has(each));
+    const id: string | undefined = own.length === 1 ? own[0] : variable;
     const keys = ["config", "Class", "yuga"];
     const inline =
       /^(ArrowFunctionExpression|FunctionExpression)$/.test(fn.type) &&
@@ -897,11 +1181,18 @@ export const upgrade = (
       fn.params.every((each: Loose) => each.type === "Identifier") &&
       (fn.type !== "FunctionExpression" ||
         (fn.id === null && j(fn).find(j.Identifier, { name: "arguments" }).size() === 0));
-    if (!inline || id === undefined) {
+    const isUsed = (name: string): boolean => j(fn.body).find(j.Identifier, { name }).size() > 0;
+    // NOTE: The annotations of the parameters are kept, which needs one for each that is taken.
+    const typed = inline
+      ? fn.params.filter((param: Loose) => isUsed(param.name) && param.typeAnnotation)
+      : [];
+    const untyped = inline
+      ? fn.params.filter((param: Loose) => isUsed(param.name) && !param.typeAnnotation)
+      : [];
+    if (!inline || id === undefined || (typed.length > 0 && untyped.length > 0)) {
       list(path, "addon");
       continue;
     }
-    const isUsed = (name: string): boolean => j(fn.body).find(j.Identifier, { name }).size() > 0;
     const taken = fn.params.flatMap((param: Loose, index: number) => {
       if (!isUsed(param.name)) {
         return [];
@@ -914,10 +1205,22 @@ export const upgrade = (
       fn.body.type === "BlockStatement"
         ? fn.body
         : j.blockStatement([j.expressionStatement(fn.body)]);
+    const pattern: Loose = j.objectPattern(taken);
+    if (typed.length > 0) {
+      pattern.typeAnnotation = j.tsTypeAnnotation(
+        j.tsTypeLiteral(
+          fn.params.flatMap((param: Loose, index: number) =>
+            isUsed(param.name)
+              ? [j.tsPropertySignature(j.identifier(keys[index]!), param.typeAnnotation)]
+              : []
+          )
+        )
+      );
+    }
     const install = j.objectMethod(
       "method",
       j.identifier("install"),
-      taken.length > 0 ? [j.objectPattern(taken)] : [],
+      taken.length > 0 ? [pattern] : [],
       body
     );
     const entries: Loose[] = [j.objectProperty(j.identifier("id"), j.stringLiteral(id))];

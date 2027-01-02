@@ -131,7 +131,13 @@ export interface FieldsContext {
    * The upgrade from yugajs 0.5: what is read as a date rolls over in 0.6 too, and with `keep` the
    * numbers that count differently (months, weekdays) may be 0.6's already: they stay, reported.
    */
-  upgrade?: { keep: ((path: ASTPath<Node>) => void) | undefined };
+  upgrade?: {
+    keep: ((path: ASTPath<Node>) => void) | undefined;
+    /**
+     * What else the call at `path` reads as dates: options of rules, an interval's ends.
+     */
+    inputs: (path: ASTPath<Node>) => Loose[];
+  };
 }
 
 const nameOf = (node: Loose): string | undefined =>
@@ -535,16 +541,13 @@ export const rewriteFields = ({
   const reads = (path: ASTPath<Node>, value: Loose, property: string): boolean =>
     isMember(value) && nameOf(value.property) === property && isDate(path, value.object);
 
-  // NOTE: Objects and arrays roll over in yugajs as in 0.5, only `set()` clamps.
-  let setting = false;
+  // NOTE: yugajs constrains objects, arrays and `set()` like Temporal, nothing rolls over.
   const clamped = (path: ASTPath<Node>, unit: string): void =>
-    upgrade && !setting
-      ? undefined
-      : flag(
-          path,
-          "field-range",
-          `Day.js rolls a ${unit} past its range over, yugajs clamps it (and a text is not added to): check this value.`
-        );
+    flag(
+      path,
+      "field-range",
+      `Day.js rolls a ${unit} past its range over, yugajs clamps it (a month or day below 1 is invalid, a text is not added to): check this value.`
+    );
 
   /**
    * A month of Day.js's object or array, counted from 1.
@@ -568,10 +571,34 @@ export const rewriteFields = ({
     return { next: plus(next, 1), index: fits ? index : undefined };
   };
 
+  const sourceOf = (node: Loose): string => j(node).toSource();
+
+  /**
+   * The date whose month and year these are, if they are one date's.
+   */
+  const dateOf = (path: ASTPath<Node>, year: Loose, second: Loose): string | undefined =>
+    year &&
+    second &&
+    reads(path, year, "year") &&
+    reads(path, second, "month") &&
+    sourceOf(year.object) === sourceOf(second.object)
+      ? sourceOf(year.object)
+      : undefined;
+
   /**
    * Flags a day of the month that is not in every month it can be in.
    */
-  const day = (path: ASTPath<Node>, value: Loose, inMonth?: number, year?: number): void => {
+  const day = (
+    path: ASTPath<Node>,
+    value: Loose,
+    inMonth?: number,
+    year?: number,
+    from?: string
+  ): void => {
+    // NOTE: The day of the same date as the month and the year exists.
+    if (from !== undefined && reads(path, value, "day") && sourceOf(value.object) === from) {
+      return;
+    }
     const last =
       inMonth === undefined ? 28 : new Date(Date.UTC(year ?? 2023, inMonth + 1, 0)).getUTCDate();
     const number = numberFrom(path, value);
@@ -609,6 +636,15 @@ export const rewriteFields = ({
       change();
     };
     if (mode === "add") {
+      // NOTE: 0.5 added days for them.
+      if (upgrade) {
+        for (const { property, key } of found) {
+          if (/^dates?$/.test(key)) {
+            rename(property, key === "date" ? "day" : "days");
+          }
+        }
+        return;
+      }
       if (found.some(({ key }) => dateKeys.has(key))) {
         flag(
           path,
@@ -618,17 +654,20 @@ export const rewriteFields = ({
       }
       return;
     }
-    setting = mode === "set";
     let inMonth: number | undefined;
     let year: number | undefined;
+    let yearNode: Loose;
+    let monthNode: Loose;
     for (const { property, key } of found) {
       if (monthKeys.has(key)) {
         const { next, index } = month(path, property.value);
         inMonth = index;
+        monthNode = next;
         rename(property, "month");
         property.value = next;
       } else if (/^(y|years?)$/.test(key)) {
         year = numberFrom(path, property.value);
+        yearNode = property.value;
       }
     }
     for (const { property, key } of found) {
@@ -637,7 +676,7 @@ export const rewriteFields = ({
         ? fields[unitOf(key) ?? ""]
         : undefined;
       if (dateKeys.has(key)) {
-        day(path, value, inMonth, year);
+        day(path, value, inMonth, year, dateOf(path, yearNode, monthNode));
         rename(property, "day");
       } else if (weekdayKeys.has(key)) {
         flag(
@@ -672,7 +711,6 @@ export const rewriteFields = ({
    * An array of Day.js's `arraySupport`: the month is the second, the day the third.
    */
   const items = (path: ASTPath<Node>, array: Loose): void => {
-    setting = false;
     const [year, value, third] = array.elements;
     if (array.elements.some((item: Loose) => item?.type === "SpreadElement")) {
       flag(path, "field-array", "yugajs's arrays have months from 1, Day.js's months from 0.");
@@ -686,7 +724,8 @@ export const rewriteFields = ({
       change();
     }
     if (third) {
-      day(path, third, inMonth, year ? numberFrom(path, year) : undefined);
+      const from = dateOf(path, year, array.elements[1]);
+      day(path, third, inMonth, year ? numberFrom(path, year) : undefined, from);
     }
   };
 
@@ -729,7 +768,11 @@ export const rewriteFields = ({
       return false;
     }
     const at = parent.arguments.indexOf(current.node);
-    return !isYugajs(current.parent, parent.callee) && inputsOf(current.parent).includes(at);
+    return (
+      !isYugajs(current.parent, parent.callee) &&
+      (inputsOf(current.parent).includes(at) ||
+        (upgrade?.inputs(current.parent).includes(current.node) ?? false))
+    );
   };
 
   // NOTE: The types that are no object and no array.
@@ -900,13 +943,14 @@ export const rewriteFields = ({
       continue;
     }
 
-    for (const at of inputsOf(path)) {
-      if (args[at] === undefined) {
+    const dates = inputsOf(path).map((at) => args[at]);
+    for (const value of [...dates, ...(upgrade?.inputs(path) ?? [])]) {
+      if (value === undefined) {
         continue;
       }
       if (!upgrade?.keep) {
-        input(path, args[at]);
-      } else if (isListed(path, args[at])) {
+        input(path, value);
+      } else if (isListed(path, value)) {
         upgrade.keep(path);
       }
     }
@@ -958,7 +1002,10 @@ export const rewriteFields = ({
       } else if (method === "locale" && args.length === 0) {
         callee.property = j.identifier("localeName");
         put(path, callee);
-      } else if (method === "get" && /^(d|D|date|dates)$/.test(unit ?? "")) {
+      } else if (
+        method === "get" &&
+        (upgrade ? /^dates?$/i : /^(d|D|date|dates)$/).test(unit ?? "")
+      ) {
         args[0] = j.stringLiteral("day");
         change();
       }
@@ -968,7 +1015,7 @@ export const rewriteFields = ({
     // NOTE: "date" and "D" are gone as units, a boundary's unit is the day.
     if (boundaries.has(method)) {
       const at = method === "isBetween" ? 2 : method.startsWith("is") ? 1 : 0;
-      if (/^(D|[Dd][Aa][Tt][Ee][Ss]?)$/.test(textOf(args[at]) ?? "")) {
+      if ((upgrade ? /^dates?$/i : /^(D|[Dd][Aa][Tt][Ee][Ss]?)$/).test(textOf(args[at]) ?? "")) {
         args[at] = j.stringLiteral("day");
         change();
       }
@@ -1005,6 +1052,10 @@ export const rewriteFields = ({
     let values: Loose[] = args;
     if ((method === "get" && args.length === 1) || (method === "set" && args.length === 2)) {
       const unit = textOf(first);
+      // NOTE: "D" is the day of the month in 0.6 as in 0.5.
+      if (upgrade && unit === "D") {
+        continue;
+      }
       const known = unit === undefined ? undefined : unitOf(unit);
       // NOTE: Every other unit reads the same in 0.6, which has no "date".
       if (upgrade?.keep && known !== "date") {
