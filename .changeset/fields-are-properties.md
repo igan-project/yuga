@@ -31,6 +31,7 @@ Units and objects:
 - `"date"` is no longer a unit. In `get`, `set` and objects, `"day"` (or `"d"`, `"D"`) is the day of the month, and `"dayOfWeek"` is the weekday. In `add`, `subtract`, `diff`, `startOf`, `endOf` and `round`, `"day"` works as before.
 - `toObject()` gives `{ year, month, day, hour, minute, second, millisecond, microsecond, nanosecond }`. Object input takes the same keys.
 - Months are 1 to 12 in objects and arrays, in and out. An object or array with a month or day below 1 is invalid, and so is an object with a `week` or `quarter` key.
+- A month or day past the end in an object or array is the last one, as in Temporal, where it rolled over: `yuga([2024, 13, 1])` is December 1, 2024 and `yuga({ year: 2024, month: 2, day: 31 })` is February 29. Nothing warns about it, so check code that counts on it, such as `month + 1` in December or day 0 for the end of a month. Use `add` and `endOf` instead. Hours and smaller units still roll over.
 
 `set()` (from `yugajs/addons/setters`):
 
