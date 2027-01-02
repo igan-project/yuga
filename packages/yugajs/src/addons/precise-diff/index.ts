@@ -1,4 +1,5 @@
 import { defineAddon, type yuga, type Addon } from "yugajs";
+import { opposite as reverse, roundingModes } from "../../shared/rounding-modes.js";
 import { diff } from "yugajs/addons/diff";
 import { duration } from "yugajs/addons/duration";
 
@@ -192,22 +193,6 @@ const names: Partial<Record<yuga.Unit.Short, string>> = {
 const order = Object.values(names);
 
 /**
- * The modes of the other direction, the duration is the difference from the instance to `other`
- * negated.
- */
-const reverse: Record<string, string> = {
-  ceil: "floor",
-  floor: "ceil",
-  halfCeil: "halfFloor",
-  halfFloor: "halfCeil",
-};
-
-/**
- * Temporal's rounding modes, any of them leaves whole nanoseconds as they are.
- */
-const modes = /^(ceil|floor|expand|trunc|half(Ceil|Floor|Expand|Trunc|Even))$/;
-
-/**
  * The time units of a duration (Temporal's names) and their milliseconds.
  */
 const timeUnits = ["hour", "minute", "second", "millisecond"];
@@ -384,7 +369,7 @@ export const preciseDiff: Addon<undefined, "preciseDiff" | "diff" | "duration" |
                   : "ms")
             )!
           ]!;
-        const mode = modes.test(roundingMode) ? roundingMode : "";
+        const mode = roundingModes.test(roundingMode) ? roundingMode : "";
         const options = {
           // NOTE: A duration's nanoseconds are one number, inexact past 104 days: they are asked for
           // in microseconds, the duration addon keeps both exact.

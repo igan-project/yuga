@@ -89,6 +89,18 @@ describe("the limit of locales built out of Intl", { shuffle: false }, () => {
     }
   });
 
+  // NOTE: A page that loads yugajs without a bundler has no `process`.
+  it.runIf(isNode)("should change the locale of a date without any process", () => {
+    vi.stubGlobal("process", undefined);
+
+    try {
+      expect(yuga("2024-05-15").locale("fr").format("MMMM")).toBe("mai");
+      expect(yuga.locale("de")("2024-05-15").format("MMMM")).toBe("Mai");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it.runIf(isNode)("should warn once, naming the first tag it refuses", async () => {
     // NOTE: `en` is built in, so 513 tags make 512 built and refuse the 513th.
     expect(await warnings(600)).toEqual([

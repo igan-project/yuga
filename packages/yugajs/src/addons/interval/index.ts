@@ -7,9 +7,11 @@ import { format as formatAddon } from "yugajs/addons/format";
 import { cldrText, intlName } from "../locales/intl-name.js";
 import { cached } from "../../shared/formatters.js";
 import { takePacks } from "../../shared/packs.js";
+import { fieldsOf } from "../../internal.js";
 import { utcOffsetOf } from "../../shared/utc-offset.js";
 import { setPlainInterval } from "../../shared/plain-interval.js";
 import { setRuleIntervals } from "../../shared/rule-intervals.js";
+import { rangeWriter } from "../../shared/range-writer.js";
 import { installPlain } from "./plain.js";
 
 export type * from "./plain-types.js";
@@ -565,15 +567,8 @@ const hoursOf = ({ start, end }: Interval): number | undefined => {
   if (step > 7 * day) return undefined;
 
   // NOTE: The exact offset in milliseconds (a local mean time has seconds), from the wall clock.
-  const offsetAt = (epoch: number) => {
-    const wall = at(start, epoch);
-    const date = new Date(0);
-
-    date.setUTCFullYear(wall.year, wall.month - 1, wall.day);
-    date.setUTCHours(wall.hour, wall.minute, wall.second, wall.millisecond);
-
-    return date.getTime() - epoch;
-  };
+  // NOTE: The offset in milliseconds (see `fieldsAt`).
+  const offsetAt = (epoch: number) => fieldsOf(at(start, epoch))[8]! * 1e3;
   const probes: number[] = [];
   for (let epoch = from; epoch < to; epoch += step) probes.push(epoch);
   probes.push(Math.max(to - 1, from));
@@ -1326,8 +1321,9 @@ class Interval {
       // NOTE: A date pack's text, its patterns and what writes them; without one the engine's own.
       // Apple's marks and spaces are CLDR's either way.
       return cldrText(
-        locale?.write && locale.range
-          ? locale.write.range(
+        // NOTE: The writer is set by the module that gave the locale its `write`.
+        locale?.write && locale.range && rangeWriter
+          ? rangeWriter(
               format,
               start,
               end,

@@ -590,41 +590,19 @@ declare module "yugajs" {
 const day = 864e5;
 const invalid = "Invalid Duration";
 // NOTE: The short unit, the plural (the getters) and the length.
-const units = <const>[
-  ["y", "years", day * 365],
-  ["M", "months", (day * 365) / 12],
-  ["w", "weeks", day * 7],
-  ["d", "days", day],
-  ["h", "hours", 36e5],
-  ["m", "minutes", 6e4],
-  ["s", "seconds", 1e3],
-  ["ms", "milliseconds", 1],
-];
-const lengths: Record<string, number> = {};
-// NOTE: The width of each format token, `YYYY` and `SSS` are the longer ones.
-const tokens: Record<string, [string, number]> = {
-  YYYY: ["y", 4],
-  SSS: ["ms", 3],
+const lengths: Record<string, number> = {
+  y: day * 365,
+  M: (day * 365) / 12,
+  q: (day * 365) / 4,
+  w: day * 7,
+  d: day,
+  h: 36e5,
+  m: 6e4,
+  s: 1e3,
+  ms: 1,
 };
-
-for (const [key, , length] of units) {
-  lengths[key] = length;
-}
-
-// NOTE: Three months, which has no part of its own: `get` gives `NaN`, `as` and the input count it.
-lengths["q"] = 3 * <number>lengths["M"];
-
-for (const [key, letter] of <const>[
-  ["y", "Y"],
-  ["M", "M"],
-  ["d", "D"],
-  ["h", "H"],
-  ["m", "m"],
-  ["s", "s"],
-]) {
-  tokens[letter] = [key, 0];
-  tokens[letter + letter] = [key, 2];
-}
+// NOTE: the units a length is split into, largest first; what is left of it is milliseconds
+const stepped = ["y", "M", "d", "h", "m", "s"];
 
 // NOTE: The same as Day.js's pattern, `P1Y2M3W4DT5H6M7S` with decimals and signs.
 const isoPattern =
@@ -686,16 +664,17 @@ const split = (ms: number, us: number, ns: number): Parts => {
   return left ? { ms: total, ns: left } : { ms: total };
 };
 
-// NOTE: Whole milliseconds and nanoseconds as `split`'s, both of one sign.
-const normalized = (ms: number, ns: number): [ms: number, ns: number] => {
-  let whole = ms + Math.trunc(ns / 1e6);
-  let rest = ns % 1e6;
+// NOTE: Whole milliseconds and nanoseconds as `split`'s, both of one sign. With `per` 1e9, whole
+// seconds and nanoseconds.
+const normalized = (ms: number, ns: number, per = 1e6): [ms: number, ns: number] => {
+  let whole = ms + Math.trunc(ns / per);
+  let rest = ns % per;
 
   if (whole * rest < 0) {
     const sign = Math.sign(whole);
 
     whole -= sign;
-    rest += sign * 1e6;
+    rest += sign * per;
   }
 
   return [whole, rest];
@@ -943,9 +922,11 @@ class Duration {
     return (template || "YYYY-MM-DDTHH:mm:ss").replace(formatPattern, (match, escaped?: string) => {
       if (escaped) return escaped;
 
-      const [key, width] = tokens[match]!;
+      // NOTE: a token's letter names its unit, and its length is the width to pad to
+      const letter = match[0]!;
+      const key = match === "SSS" ? "ms" : "YDH".includes(letter) ? letter.toLowerCase() : letter;
 
-      return plain(this.$d[key] ?? 0).padStart(width, "0");
+      return plain(this.$d[key] ?? 0).padStart(match.length, "0");
     });
   }
 
@@ -967,19 +948,11 @@ class Duration {
       s = Math.round((s + ms / 1e3) * 1e3) / 1e3;
     } else if (ms || ns) {
       // NOTE: Whole seconds and nanoseconds apart, one number would lose the last digits.
-      let whole = Math.trunc(s) + Math.trunc(ms / 1e3);
-      let rest = roundOut((s % 1) * 1e9 + (ms % 1e3) * 1e6 + ns);
-
-      whole += Math.trunc(rest / 1e9);
-      rest %= 1e9;
-
-      // NOTE: Parts of different signs.
-      if (whole * rest < 0) {
-        const sign = Math.sign(whole);
-
-        whole -= sign;
-        rest += sign * 1e9;
-      }
+      const [whole, rest] = normalized(
+        Math.trunc(s) + Math.trunc(ms / 1e3),
+        roundOut((s % 1) * 1e9 + (ms % 1e3) * 1e6 + ns),
+        1e9
+      );
 
       const digits = String(Math.abs(rest)).padStart(9, "0").replace(/0+$/, "");
 
@@ -1053,63 +1026,43 @@ class Duration {
     const d = this.$e ?? this.$d;
     // NOTE: Numbers, a string part (`{ hours: "1" }`) would be concatenated with the spill.
     const time = [d["h"], d["m"], d["s"], d["ms"]].map((value) => +value! || 0);
+    // NOTE: days, hours, minutes, seconds and milliseconds
+    const parts = [+d["d"]! || 0, ...time];
+    const sizes = [24, 60, 60, 1e3];
+
     // NOTE: A fraction of hours, minutes, seconds or milliseconds spills into the next smaller part
     // (a microsecond, then a nanosecond), rounded to kill floating point noise.
-    const factors = [60, 60, 1e3];
-    const result: number[] = [];
-    let spill = 0;
+    for (let index = 1; index < 4; index++) {
+      const value = parts[index]!;
 
-    for (let index = 0; index < 3; index++) {
-      const value = time[index]! + spill;
-      const whole = truncate(value);
-
-      result.push(whole);
-      spill = Math.round((value - whole) * factors[index]! * 1e6) / 1e6;
+      parts[index] = truncate(value);
+      parts[index + 1]! += Math.round((value - parts[index]!) * (index < 3 ? 60 : 1e3) * 1e6) / 1e6;
     }
 
     // NOTE: The fraction of the milliseconds is rounded once to whole nanoseconds, then split by
     // integer division, so `369.999999...` microseconds carry instead of leaving 1000 nanoseconds.
-    const milliseconds = time[3]! + spill;
-    const wholeMs = truncate(milliseconds);
-    const rest = roundOut((milliseconds - wholeMs) * 1e6 + (d["ns"] || 0));
+    const milliseconds = parts[4]!;
+
+    parts[4] = truncate(milliseconds);
+
+    const rest = roundOut((milliseconds - parts[4]) * 1e6 + (d["ns"] || 0));
     const carry = truncate(rest / 1e6);
-    let dayAdd = 0;
 
     // NOTE: A carry that fills a part (`999.9999999` ms is a second) goes on up the parts, only
     // where the rounding filled it, a part given as it is (`{ minutes: 90 }`) is kept.
-    const parts = [...result, wholeMs];
-    const sizes = [24, 60, 60, 1e3];
-    let up = 0;
-    let index = 3;
-
     if (carry) {
-      parts[3] = wholeMs + carry;
-      up = carry;
+      parts[4] += carry;
 
-      while (
-        index > 0 &&
-        Math.abs(parts[index]!) === sizes[index]! &&
-        Math.abs(time[index]!) < sizes[index]!
+      for (
+        let index = 4;
+        index &&
+        Math.abs(parts[index]!) === sizes[index - 1]! &&
+        Math.abs(time[index - 1]!) < sizes[index - 1]!;
       ) {
         parts[index] = 0;
-        parts[--index]! += up;
+        parts[--index]! += carry;
       }
     }
-
-    // NOTE: Hours that reach a day, when the hours were under one before the rounding.
-    const hours = parts[0]!;
-    const dayCarry = up && index === 0 && Math.abs(hours) === 24 && Math.abs(time[0]!) < 24;
-
-    result.length = 0;
-    result.push(
-      dayCarry ? 0 : hours,
-      parts[1]!,
-      parts[2]!,
-      parts[3]!,
-      truncate((rest % 1e6) / 1e3),
-      truncate(rest % 1e3)
-    );
-    dayAdd = dayCarry ? up : 0;
 
     // NOTE: Outside the `try`: without `Temporal` this throws, rather than giving `null`.
     const temporal = Temporal.Duration;
@@ -1119,13 +1072,13 @@ class Duration {
         years: d["y"] || 0,
         months: d["M"] || 0,
         weeks: d["w"] || 0,
-        days: dayAdd ? (+d["d"]! || 0) + dayAdd : d["d"] || 0,
-        hours: result[0]!,
-        minutes: result[1]!,
-        seconds: result[2]!,
-        milliseconds: result[3]!,
-        microseconds: result[4]!,
-        nanoseconds: result[5]!,
+        days: parts[0]!,
+        hours: parts[1]!,
+        minutes: parts[2]!,
+        seconds: parts[3]!,
+        milliseconds: parts[4],
+        microseconds: truncate((rest % 1e6) / 1e3),
+        nanoseconds: truncate(rest % 1e3),
       });
     } catch {
       // NOTE: Fractions of days or longer, parts of different signs or past Temporal's range.
@@ -1181,25 +1134,20 @@ const humanized = function (
     const size = Math.abs(ms);
 
     // NOTE: The largest whole unit, the same as the balanced parts (weeks are days).
-    for (const [key, , length] of units) {
-      if (key === "w" || key === "ms" || size < length) continue;
+    let unit = "s"; // NOTE: under a second it is "0 seconds"
+    let count = 0;
 
-      const count = Math.trunc(size / length);
+    for (const key of stepped) {
+      if (size < lengths[key]!) continue;
 
-      return unitWords(
-        count === 1 ? key : key + key,
-        count,
-        ms > 0,
-        this.$f.locales?.[this.$locale],
-        !suffix,
-        numeric,
-        wordsOptions(this.$f)
-      );
+      unit = key;
+      count = Math.trunc(size / lengths[key]!);
+      break;
     }
 
     return unitWords(
-      "s",
-      0,
+      count > 1 ? unit + unit : unit,
+      count,
       ms > 0,
       this.$f.locales?.[this.$locale],
       !suffix,
@@ -1516,8 +1464,19 @@ getter("milliseconds", (duration) => fraction(duration)[0] + 0);
 getter("microseconds", (duration) => Math.trunc(fraction(duration)[1] / 1e3) + 0);
 getter("nanoseconds", (duration) => Math.trunc(fraction(duration)[1] % 1e3) + 0);
 
-// NOTE: The other fields (`hours`) and the totals (`asHours()`) come from the list of units.
-for (const [key, plural] of units) {
+// NOTE: The other fields (`hours`) and the totals (`asHours()`) come from the units' names.
+for (const plural of <const>[
+  "years",
+  "months",
+  "weeks",
+  "days",
+  "hours",
+  "minutes",
+  "seconds",
+  "milliseconds",
+]) {
+  // NOTE: a unit's key is its first letter, but for months and milliseconds
+  const key = plural === "milliseconds" ? "ms" : plural === "months" ? "M" : plural[0]!;
   const prototype = <Duration & Record<string, () => number>>Duration.prototype;
 
   if (key !== "ms") getter(plural, (duration) => part(duration, key));
