@@ -10,9 +10,11 @@ import {
 } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import jscodeshift from "jscodeshift";
 import { afterAll, describe, expect, test } from "vitest";
 import { main } from "../src/main.ts";
 import { buildModule, type Install } from "../src/module.ts";
+import { localModules, upgrade } from "../src/upgrade.ts";
 import { run } from "./helpers.ts";
 
 // NOTE: The snippet is run for real, as Node.js loads it: the original against Day.js and the
@@ -692,5 +694,246 @@ describe("end to end, module resolution", () => {
   test("the nodenext output runs as Node.js loads it", () => {
     const root = `${resolved}nodenext/`;
     expect(sh(process.execPath, ["out/main.js"], root)).toBe("2024-05-16\n");
+  });
+});
+
+// NOTE: Written for yugajs 0.5: upgraded and run against the built library, it gives what 0.5.2
+// gave, which `before` is (printed by it in America/New_York).
+const upgradeSnippet = `
+import { defineAddon, yuga as base } from "yugajs";
+import { bounds, businessDays, dayOfYear, get, diff, duration, inputs, interval, isBetween, recurrence, setters, weeks } from "yugajs/addons";
+
+const shifts = defineAddon(
+  (config, Class, factory) => {
+    Class.prototype.shift = function () {
+      return this.M * 100 + this.D;
+    };
+  },
+  [diff]
+);
+
+const yuga = base.with(get, dayOfYear, diff, bounds, setters, weeks, inputs, duration, interval, isBetween, recurrence, shifts, [
+  businessDays,
+  { workingDays: [0, 1, 2, 3, 4] },
+]);
+
+const results = [];
+const at = (date) => results.push(date.toISOString());
+for (const text of [
+  "2024-01-31T00:00:00",
+  "2024-02-29T23:59:59.999",
+  "2024-03-10T12:30:15.500",
+  "2023-12-31T01:02:03",
+  "2021-01-03T08:00:00",
+  "2025-06-01T17:45:00",
+]) {
+  const d = yuga(text);
+  results.push([d.year(), d.month(), d.month() + 1, d.date(), d.day(), 12 - d.month()]);
+  results.push([d.hour(), d.minute(), d.second(), d.millisecond(), d.quarter(), d.daysInMonth()]);
+  results.push([d.week(), d.weekYear(), d.weekday(), d.isoWeek(), d.isoWeekYear(), d.isoWeekday()]);
+  results.push([d.isoWeeksInYear(), d.dayOfYear(), d.utcOffset(), d.tz(), d.locale(), d.shift()]);
+  at(d.year(2025));
+  at(d.month(0));
+  at(d.month(13));
+  at(d.date(5));
+  at(d.date(31));
+  at(d.day(0));
+  at(d.day(1));
+  at(d.week(3));
+  at(d.isoWeek(3));
+  at(d.weekday(2));
+  at(d.isoWeekday(7));
+  at(d.quarter(2));
+  at(d.dayOfYear(40));
+  at(d.set("month", 1));
+  at(d.set("date", 3));
+  at(d.set("day", 3));
+  results.push([d.get("month"), d.get("date"), d.get("day"), d.get("M"), d.get("d"), d.isBusinessDay()]);
+  at(d.startOf("date"));
+  results.push(d.isSame("2024-01-31", "date"));
+}
+at(yuga({ year: 2024, month: 0, date: 31 }));
+at(yuga([2024, 1, 29]));
+at(yuga([2024, 11]));
+const span = yuga.duration({ days: 1, hours: 2, minutes: 3 });
+results.push([span.days(), span.hours(), span.minutes(), span.locale()]);
+const range = yuga.interval(yuga("2024-01-01"), yuga("2024-01-03T12:00"));
+results.push([range.length(), range.length("day"), range.duration().days(), range.tz(), range.locale()]);
+const rule = yuga.recurrence({ frequency: "daily", start: yuga("2024-01-01T09:00"), count: 3 });
+results.push([rule.count(), rule.locale()]);
+
+console.log(JSON.stringify(results));
+`;
+
+const before = [
+  [2024, 0, 1, 31, 3, 12],
+  [0, 0, 0, 0, 1, 31],
+  [5, 2024, 3, 5, 2024, 3],
+  [52, 31, -300, "America/New_York", "en", 31],
+  "2025-01-31T05:00:00.000Z",
+  "2024-01-31T05:00:00.000Z",
+  "2025-02-28T05:00:00.000Z",
+  "2024-01-05T05:00:00.000Z",
+  "2024-01-31T05:00:00.000Z",
+  "2024-01-28T05:00:00.000Z",
+  "2024-01-29T05:00:00.000Z",
+  "2024-01-17T05:00:00.000Z",
+  "2024-01-17T05:00:00.000Z",
+  "2024-01-30T05:00:00.000Z",
+  "2024-02-04T05:00:00.000Z",
+  "2024-04-30T04:00:00.000Z",
+  "2024-02-09T05:00:00.000Z",
+  "2024-02-29T05:00:00.000Z",
+  "2024-01-03T05:00:00.000Z",
+  "2024-01-31T05:00:00.000Z",
+  [0, 31, 3, 0, 3, true],
+  "2024-01-31T05:00:00.000Z",
+  true,
+  [2024, 1, 2, 29, 4, 11],
+  [23, 59, 59, 999, 1, 29],
+  [9, 2024, 4, 9, 2024, 4],
+  [52, 60, -300, "America/New_York", "en", 129],
+  "2025-03-01T04:59:59.999Z",
+  "2024-01-30T04:59:59.999Z",
+  "2025-03-01T04:59:59.999Z",
+  "2024-02-06T04:59:59.999Z",
+  "2024-03-03T04:59:59.999Z",
+  "2024-02-26T04:59:59.999Z",
+  "2024-02-27T04:59:59.999Z",
+  "2024-01-19T04:59:59.999Z",
+  "2024-01-19T04:59:59.999Z",
+  "2024-02-28T04:59:59.999Z",
+  "2024-03-04T04:59:59.999Z",
+  "2024-05-30T03:59:59.999Z",
+  "2024-02-10T04:59:59.999Z",
+  "2024-03-01T04:59:59.999Z",
+  "2024-02-04T04:59:59.999Z",
+  "2024-02-29T04:59:59.999Z",
+  [1, 29, 4, 1, 4, true],
+  "2024-02-29T05:00:00.000Z",
+  false,
+  [2024, 2, 3, 10, 0, 10],
+  [12, 30, 15, 500, 1, 31],
+  [10, 2024, 0, 10, 2024, 7],
+  [52, 70, -240, "America/New_York", "en", 210],
+  "2025-03-10T16:30:15.500Z",
+  "2024-01-10T17:30:15.500Z",
+  "2025-02-10T17:30:15.500Z",
+  "2024-03-05T17:30:15.500Z",
+  "2024-03-31T16:30:15.500Z",
+  "2024-03-10T16:30:15.500Z",
+  "2024-03-11T16:30:15.500Z",
+  "2024-01-21T17:30:15.500Z",
+  "2024-01-21T17:30:15.500Z",
+  "2024-03-12T16:30:15.500Z",
+  "2024-03-10T16:30:15.500Z",
+  "2024-06-10T16:30:15.500Z",
+  "2024-02-09T17:30:15.500Z",
+  "2024-02-10T17:30:15.500Z",
+  "2024-03-03T17:30:15.500Z",
+  "2024-03-13T16:30:15.500Z",
+  [2, 10, 0, 2, 0, true],
+  "2024-03-10T05:00:00.000Z",
+  false,
+  [2023, 11, 12, 31, 0, 1],
+  [1, 2, 3, 0, 4, 31],
+  [52, 2024, 0, 52, 2023, 7],
+  [52, 365, -300, "America/New_York", "en", 1131],
+  "2025-12-31T06:02:03.000Z",
+  "2023-01-31T06:02:03.000Z",
+  "2024-02-29T06:02:03.000Z",
+  "2023-12-05T06:02:03.000Z",
+  "2023-12-31T06:02:03.000Z",
+  "2023-12-31T06:02:03.000Z",
+  "2024-01-01T06:02:03.000Z",
+  "2023-01-22T06:02:03.000Z",
+  "2023-01-22T06:02:03.000Z",
+  "2024-01-02T06:02:03.000Z",
+  "2023-12-31T06:02:03.000Z",
+  "2023-06-30T05:02:03.000Z",
+  "2023-02-09T06:02:03.000Z",
+  "2023-02-28T06:02:03.000Z",
+  "2023-12-03T06:02:03.000Z",
+  "2024-01-03T06:02:03.000Z",
+  [11, 31, 0, 11, 0, true],
+  "2023-12-31T05:00:00.000Z",
+  false,
+  [2021, 0, 1, 3, 0, 12],
+  [8, 0, 0, 0, 1, 31],
+  [53, 2021, 0, 53, 2020, 7],
+  [52, 3, -300, "America/New_York", "en", 3],
+  "2025-01-03T13:00:00.000Z",
+  "2021-01-03T13:00:00.000Z",
+  "2022-02-03T13:00:00.000Z",
+  "2021-01-05T13:00:00.000Z",
+  "2021-01-31T13:00:00.000Z",
+  "2021-01-03T13:00:00.000Z",
+  "2021-01-04T13:00:00.000Z",
+  "2020-01-19T13:00:00.000Z",
+  "2020-01-19T13:00:00.000Z",
+  "2021-01-05T13:00:00.000Z",
+  "2021-01-03T13:00:00.000Z",
+  "2021-04-03T12:00:00.000Z",
+  "2021-02-09T13:00:00.000Z",
+  "2021-02-03T13:00:00.000Z",
+  "2021-01-03T13:00:00.000Z",
+  "2021-01-06T13:00:00.000Z",
+  [0, 3, 0, 0, 0, true],
+  "2021-01-03T05:00:00.000Z",
+  false,
+  [2025, 5, 6, 1, 0, 7],
+  [17, 45, 0, 0, 2, 30],
+  [22, 2025, 0, 22, 2025, 7],
+  [52, 152, -240, "America/New_York", "en", 501],
+  "2025-06-01T21:45:00.000Z",
+  "2025-01-01T22:45:00.000Z",
+  "2026-02-01T22:45:00.000Z",
+  "2025-06-05T21:45:00.000Z",
+  "2025-07-01T21:45:00.000Z",
+  "2025-06-01T21:45:00.000Z",
+  "2025-06-02T21:45:00.000Z",
+  "2025-01-19T22:45:00.000Z",
+  "2025-01-19T22:45:00.000Z",
+  "2025-06-03T21:45:00.000Z",
+  "2025-06-01T21:45:00.000Z",
+  "2025-06-01T21:45:00.000Z",
+  "2025-02-09T22:45:00.000Z",
+  "2025-02-01T22:45:00.000Z",
+  "2025-06-03T21:45:00.000Z",
+  "2025-06-04T21:45:00.000Z",
+  [5, 1, 0, 5, 0, true],
+  "2025-06-01T04:00:00.000Z",
+  false,
+  "2024-01-31T05:00:00.000Z",
+  "2024-02-29T05:00:00.000Z",
+  "2024-12-01T05:00:00.000Z",
+  [1, 2, 3, "en"],
+  [216000000, 2, 0, "America/New_York", "en"],
+  [3, "en"],
+];
+
+describe("the upgrade from yugajs 0.5", () => {
+  test("the upgraded code gives what 0.5.2 gave", () => {
+    const j = jscodeshift.withParser("tsx");
+    const path = `${folder}upgrade/snippet.mjs`;
+    const { output, todos } = upgrade(
+      { path, source: upgradeSnippet },
+      { jscodeshift: j },
+      localModules(j)
+    );
+    expect(todos).toStrictEqual([]);
+    mkdirSync(`${folder}upgrade/node_modules`, { recursive: true });
+    symlinkSync(
+      fileURLToPath(new URL("../../yugajs", import.meta.url)),
+      `${folder}upgrade/node_modules/yugajs`,
+      "dir"
+    );
+    writeFileSync(path, output!);
+    const { stdout, stderr } = spawnSync(process.execPath, [path], {
+      encoding: "utf8",
+      env: { ...process.env, TZ: "America/New_York" },
+    });
+    expect(stderr).toBe("");
+    expect(JSON.parse(stdout)).toStrictEqual(before);
   });
 });
