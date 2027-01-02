@@ -19,7 +19,8 @@ Moves a codebase from [Day.js](https://day.js.org) to [yugajs](https://yuga.igan
 imports, the plugin setup and the types, and leaves a `// TODO(yuga): ...` comment where yuga behaves
 differently, for you to review.
 
-It writes code for yugajs 0.5.
+It writes code for yugajs 0.6. A project on yugajs 0.5 is upgraded with
+[`--upgrade`](#upgrade-from-yugajs-05).
 
 ## Usage
 
@@ -73,7 +74,7 @@ import {
 export const yuga = base
   .with(diff, bounds, conversions, format, get, lenientParse, rfc2822, setters, zoneNames, duration)
   .with([relativeTime, { rounding: Math.floor }]);
-export type Yuga = ReturnType<typeof yuga>;
+export type Yuga = import("yugajs").yuga.Of<typeof yuga>["Yuga"];
 ```
 
 - `diff`, `bounds`, `conversions`, `format`, `get`, `lenientParse`, `rfc2822`, `setters` and
@@ -307,6 +308,66 @@ ones need no check.
 - `import dayjs = require("dayjs")` is flagged, not rewritten. Other re-exports from `dayjs` and a
   `declare module` of it are flagged.
 - The module is ESM, also in a CommonJS project: `require` of it needs Node.js 22.12 or later.
+
+## Upgrade from yugajs 0.5
+
+```sh
+npx @yugajs/codemod <paths...> --upgrade --dry   # show what would change
+npx @yugajs/codemod <paths...> --upgrade         # change it
+```
+
+It runs the rewrites of the [upgrade page](https://yuga.igan.dev/start/upgrade/) on the files that
+import `yugajs`, or a module of yours that makes the factory, and nothing of the Day.js conversion.
+Update `yugajs` first, run it over the whole project at once, then your formatter and the TypeScript
+compiler.
+
+```ts
+// Before
+const next = yuga({ year: 2024, month: 0, date: 31 }).add(1, "month");
+const label = `${next.date()}/${next.month() + 1}`;
+export const shifts = defineAddon<undefined, "shifts">((config, Class) => {}, [diff]);
+
+// After
+const next = yuga({ year: 2024, month: 1, day: 31 }).add(1, "month");
+const label = `${next.day}/${next.month}`;
+export const shifts = defineAddon<undefined, "shifts">({
+  id: "shifts",
+  requires: [diff],
+  install() {},
+});
+```
+
+It rewrites, on values the file shows are dates, durations, intervals or rules:
+
+- field calls to properties and `set()`, the removed short getters (`d.M`) and the `"date"` unit;
+- months to 1 to 12 in objects, arrays, `set("month", …)` and `get("month")`, and Sunday to 7 in
+  `workingDays` and in the `week` of `periods`;
+- `interval.length("day")`, a duration's `toLocaleString(options)`, `defineAddon`,
+  `addon.dependencies`, the `yugajs/locale/range/*` paths and the types `yuga.RangePack` and
+  `Yuga.Valid` (and its siblings).
+
+A month or weekday number doesn't say which version wrote it. So they are counted anew only in a
+file with code that only 0.5 has (such as `d.year()`, a `date` key or month `0`) and none that only
+0.6 has (such as `d.day`). In another file they are left and listed, so a second run and code written
+for 0.6 keep their numbers. If a listed file is 0.5 code, change its numbers yourself.
+
+At the end it lists, with file and line, the calls that may now give another result without an
+error: text and JSON of dates and intervals, `endOf()`, all-day rules, `exclude` and `until` days,
+dates that don't exist, and the others of the upgrade page. A `// TODO(yuga):` comment marks what it
+rewrote or left that is now wrong without an error.
+
+It can't:
+
+- follow a value it doesn't know to be a date: a field call on one stays, and throws or doesn't
+  type-check. The same for what a factory method it doesn't follow returns (`require("yugajs")`, a
+  factory kept in an object, a date in a type of yours imported from another module);
+- check dates that may be invalid: TypeScript does;
+- find where a date's text is read by another program (a server, a database, a JSON schema), or
+  every change of the upgrade page: microseconds and nanoseconds now kept, `toTemporal()`'s
+  calendar and objects, ISO 8601 text that doesn't exist when it isn't written in the code;
+- add addons: it names `setters` or `diff` when the new code calls one the run imports nowhere;
+- rewrite a `defineAddon` that takes a function by name, uses `arguments`, or has no name to be its
+  `id`.
 
 ## With jscodeshift
 
