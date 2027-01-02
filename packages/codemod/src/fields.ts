@@ -211,7 +211,13 @@ export const rewriteFields = ({
   change,
   bare,
   upgrade,
-}: FieldsContext): { isDuration: (path: ASTPath<Node>, node: Loose) => boolean } => {
+}: FieldsContext): {
+  isDuration: (path: ASTPath<Node>, node: Loose) => boolean;
+  /**
+   * The objects and arrays rewritten.
+   */
+  converted: WeakSet<object>;
+} => {
   const literal = (value: number): Loose =>
     value < 0 ? j.unaryExpression("-", j.numericLiteral(-value)) : j.numericLiteral(value);
   const plus = (node: Loose, amount: number): Loose => {
@@ -616,6 +622,7 @@ export const rewriteFields = ({
    * shift.
    */
   const keys = (path: ASTPath<Node>, object: Loose, mode: "input" | "set" | "add"): void => {
+    converted.add(object);
     const found: { property: Loose; key: string }[] = [];
     for (const property of object.properties) {
       if (!/^(Object)?Property$/.test(property.type) || property.computed) {
@@ -832,6 +839,7 @@ export const rewriteFields = ({
         input(path, value.right, seen);
         return;
       case "TSAsExpression":
+      case "TSSatisfiesExpression":
       case "TSNonNullExpression":
       case "ParenthesizedExpression":
         input(path, value.expression, seen);
@@ -870,7 +878,7 @@ export const rewriteFields = ({
       binding.parent.parent.node.kind === "const"
     ) {
       let init = declarator.init;
-      while (init.type === "TSAsExpression") {
+      while (/^(TSAs|TSSatisfies)Expression$/.test(init.type)) {
         init = init.expression;
       }
       if (/^(Object|Array|Conditional|Logical)Expression$/.test(init.type)) {
@@ -1020,7 +1028,7 @@ export const rewriteFields = ({
     }
 
     // NOTE: "date" and "D" are gone as units, a boundary's unit is the day.
-    if (boundaries.has(method)) {
+    if (boundaries.has(method) && (!upgrade || isDate(path, object))) {
       const at = method === "isBetween" ? 2 : method.startsWith("is") ? 1 : 0;
       if ((upgrade ? /^dates?$/i : /^(D|[Dd][Aa][Tt][Ee][Ss]?)$/).test(textOf(args[at]) ?? "")) {
         args[at] = j.stringLiteral("day");
@@ -1200,5 +1208,5 @@ export const rewriteFields = ({
       put(path, next);
     }
   }
-  return { isDuration };
+  return { isDuration, converted };
 };

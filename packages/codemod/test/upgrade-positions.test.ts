@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import jscodeshift from "jscodeshift";
 import { describe, expect, test } from "vitest";
 import { localModules, upgrade, type Upgraded } from "../src/upgrade.ts";
@@ -88,28 +91,33 @@ const pass = (text: string): Upgraded =>
   upgrade({ path: "a.ts", source: text }, { jscodeshift: j }, localModules(j), new Set(["inputs"]));
 
 /**
- * `"ok"`, or what the first run did wrong: a 0.5 file is converted or listed, a 0.6 file stays.
+ * `"ok"`, or what the first run did wrong. In a 0.5 file a value written in the call is rewritten
+ * (with a TODO past the end), and one in a const is rewritten or listed on the call's line.
  */
 const verdict = (
   kind: string,
-  written: string,
+  form: string,
   converted: string | undefined,
-  { output, listed }: Upgraded
+  line: number,
+  { output, listed, todos }: Upgraded
 ): string => {
-  const text = output?.replaceAll(/\s+/g, " ");
+  const text = output?.replaceAll(/\s+/g, " ") ?? "";
   if (kind === "new") {
     return output === undefined ? "ok" : `a 0.6 file changed: ${text}`;
   }
-  if (kind === "old" && converted !== undefined && text?.includes(converted)) {
-    return "ok";
+  const here = listed.some((each) => each.line === line);
+  const rewritten = kind === "old" && converted !== undefined && text.includes(converted);
+  if (form === "variable" || form === "exported" || kind === "mixed") {
+    return rewritten || here ? "ok" : `neither rewritten nor listed on line ${line}: ${text}`;
   }
-  const left = output === undefined || text!.includes(written.replaceAll(/\s+/g, " "));
-  const told = listed.some(({ reason }) => reason === "numbers" || reason === "input-unknown");
-  return left && told ? "ok" : `neither converted nor listed (${kind}): ${text}`;
+  if (!rewritten) {
+    return `not rewritten: ${text}`;
+  }
+  return form !== "pastEnd" || todos.length > 0 ? "ok" : "no TODO for a month past the end";
 };
 
 describe.each(Object.entries(positions))("%s", (_name, position) => {
-  test.each(Object.entries(forms))("%s", (_form, { value, before = "", converted }) => {
+  test.each(Object.entries(forms))("%s", (form, { value, before = "", converted }) => {
     for (const [kind, sign] of Object.entries(kinds)) {
       const text = source(position(value), before, sign);
       const first = pass(text);
@@ -118,7 +126,8 @@ describe.each(Object.entries(positions))("%s", (_name, position) => {
       const second = pass(output);
       const third = pass(second.output ?? output);
       expect([second.output, third.output]).toStrictEqual([undefined, undefined]);
-      expect(verdict(kind, before || value, converted, first)).toBe("ok");
+      const line = text.split("\n").findIndex((each) => each.startsWith("export const result")) + 1;
+      expect(verdict(kind, form, converted, line, first)).toBe("ok");
     }
   });
 });
@@ -177,3 +186,77 @@ test("an optional parameter of an addon stays optional", () => {
   );
   expect(output).toContain("config?: Options");
 });
+
+// NOTE: The ways a value reaches a call.
+const indirections: Readonly<Record<string, string>> = {
+  member: "const T = { start: [2024, 0, 1] };\nexport const result = CALL(T.start);",
+  result:
+    "const make = () => ({ year: 2024, month: 3, date: 4 });\nexport const result = CALL(make());",
+  parameter: "export const f = (p) =>\n  CALL(p);",
+  defaulted: "export const f = (a = [2024, 0, 1]) =>\n  CALL(a);",
+  destructured: "const { first } = config;\nexport const result = CALL(first);",
+  loop: "for (const h of [[2024, 11, 25]])\n  CALL(h);",
+  callback: "const all = [[2024, 11, 25]];\nexport const result = all.map((h) =>\n  CALL(h));",
+  imported: 'import { other } from "./other";\nexport const result = CALL(other);',
+  reassigned: "let later = [2024, 0, 1];\nexport const result = CALL(later);",
+  wrapped: "export const result = CALL((T.start as const) satisfies object);",
+};
+
+describe.each(["yuga", "d.isSame", "yuga.utc", "span.contains", "rule.next"])("%s", (call) => {
+  test.each(Object.entries(indirections))("lists a %s on its line", (_name, code) => {
+    for (const sign of ["", "d.year();"]) {
+      const text = source("1", "", code.replace("CALL", call))
+        .replace("export const result = 1;\n", "")
+        .concat(sign);
+      const line = text.slice(0, text.lastIndexOf(`${call}(`)).split("\n").length;
+      const { listed } = pass(text);
+      expect(listed.filter((each) => each.line === line).map(({ reason }) => reason)).toContain(
+        "input-unknown"
+      );
+    }
+  });
+});
+
+test.each(["", " as const", " satisfies object"])(
+  "a config const of an addon is rewritten%s",
+  (wrapper) => {
+    for (const use of ["base.with([businessDays, config])", "base.define(config)"]) {
+      const { output } = pass(
+        source(use, `const config = { holidays: [[2024, 0, 1]] }${wrapper};`, "d.year();")
+      );
+      expect(output).toContain("[[2024, 1, 1]]");
+    }
+  }
+);
+
+test("a date far from its use is listed once", () => {
+  const { listed } = pass(
+    source(
+      "1",
+      "",
+      "d.year();\nexport const rows = [\n  { year: 2024, month: 3, date: 4 },\n  [2024, 0, 1],\n];"
+    )
+  );
+  expect(listed.map(({ reason }) => reason)).toStrictEqual(["literal", "literal"]);
+});
+
+test.each(["export const a = yuga(D);", "export const a = yuga(when);"])(
+  "an imported text or date is quiet: %s",
+  (line) => {
+    const folder = mkdtempSync(join(tmpdir(), "yuga-upgrade-"));
+    writeFileSync(
+      join(folder, "c.ts"),
+      'export const D = "2024-01-01";\nexport const when: Date = x;\n'
+    );
+    const { listed } = upgrade(
+      {
+        path: join(folder, "a.ts"),
+        source: `import { yuga } from "yugajs";\nimport { D, when } from "./c";\n${line}\n`,
+      },
+      { jscodeshift: j },
+      localModules(j)
+    );
+    rmSync(folder, { recursive: true, force: true });
+    expect(listed).toStrictEqual([]);
+  }
+);

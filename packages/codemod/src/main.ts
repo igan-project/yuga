@@ -767,7 +767,7 @@ const upgradeRun = (files: string[], dry: boolean, write: (text: string) => void
             "Check these by hand, they may run and give another result:",
             ...[...listed].flatMap(([reason, places]) => [
               `  ${reasons[reason]}:`,
-              `    ${places.join(", ")}`,
+              `    ${places.join("\n    ")}`,
             ]),
           ]
         : []),
