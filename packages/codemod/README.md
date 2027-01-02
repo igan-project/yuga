@@ -372,8 +372,8 @@ It can't:
   type-check. The same for what a function or a factory method it doesn't follow returns
   (`require("yugajs")`, a factory kept in an object, a date in a type of yours from another module);
 - rewrite `d?.month()` and other calls on a value that may be missing: they stay and throw;
-- count the months of an object or array that isn't written in the call or in a `const` of the same
-  file: it lists the call;
+- count the months of an object or array that isn't written in the call, or in a `const` of the same
+  file that isn't exported and is only read as a date: it lists the call;
 - check dates that may be invalid: TypeScript does;
 - find where a date's text is read by another program (a server, a database, a JSON schema), or
   every change of the upgrade page: microseconds and nanoseconds now kept, `toTemporal()`'s
